@@ -1,0 +1,146 @@
+/// Reads the sessions of this machine that changed since the last time, and writes their records and pages.
+///
+/// It may be stopped at any point. The claims of a session are written first, then its record, then that it was read, and a
+/// run after a stop does the same again where the last of them is missing. Of two runs at once, the second one does nothing.
+namespace telemetry
+
+/// What to collect, and where to.
+pub struct Job {
+    pub harness: Harness
+    /// The folder with the transcripts.
+    pub from: str
+    /// The folder of the records, which a telemetry repository has at its root.
+    pub folder: str
+    /// The folder for what this package has to remember, which must not be shared.
+    pub memory: str
+    pub machine: str
+    pub environment: Environment
+    pub os: Os
+    /// The version of HolyAgent.
+    pub version: str
+    /// How long it may take until it leaves the rest for the next time, in seconds.
+    pub seconds: Option<u64>
+}
+
+/// What came of it.
+@derive(Copy, Eq, Show)
+pub struct Collected {
+    /// The sessions with a record that is new or changed.
+    pub written: u64 = 0
+    /// The files that cannot be read or are too large.
+    pub unreadable: u64 = 0
+    /// The sessions that are left for the next time.
+    pub left: u64 = 0
+}
+
+/// Another run is collecting into the same folder.
+@derive(Copy, Eq, Show)
+pub struct Busy {}
+
+/// The record that is in the repository of a session, read once more, as another machine may have changed it.
+priv fn known_record(folder: str, path: str) -> Option<Session> needs { std.sys.Fs } {
+    let it = session_in(bytes_of(std.path.join(folder, path), MAX_RECORD)?) catch { Unsound {} => return .None }
+    .Some(it)
+}
+
+/// Whether `new` should replace `old`: not when the transcript has lost what the record still knows, and not when nothing
+/// but the time of the reading is new.
+priv fn is_news(new: Session, old: Session, is_whole: bool) -> bool {
+    let has_less = old.counted().beats(new.counted()) || new.prompts.first + new.prompts.follow_up < old.prompts.first + old.prompts.follow_up
+    is_whole && !has_less && Session { collected_at: old.collected_at.clone(), ..new.clone() } != old
+}
+
+/// The state of a run.
+struct Run { job: Job, claims: Claims, progress: Progress, done: Collected }
+
+/// Whether nothing of `found` has to be read.
+fn Run.is_read(it: Run, found: Found, now: u64) -> bool needs { std.sys.Fs } {
+    let .Some(reading) = it.progress.readings.get_view(found.key) else { return false }
+    if reading.mark != found.mark || (reading.due_at > 0 && reading.due_at <= now) { return false }
+    if reading.month == NO_MONTH { return true }
+    std.sys.Fs.exists(std.path.join(it.job.folder, "${it.job.machine}/$SESSIONS/${reading.month}/${it.job.harness.name()}-${found.key}.json")) ?? false
+}
+
+/// Reads a session and writes its record.
+fn Run.read(mut it: Run, found: Found, now: u64) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let story = new_story()
+    let is_whole = true
+    for file in found.files {
+        read_transcript(it.job.harness, mut story, file) catch { usage.Unreadable {} => {
+            is_whole = false
+            it.done.unreadable += 1
+        } }
+    }
+    let owner = number_of(found.key)
+    it.claims.claim(story.ids(), owner)?
+    story.drop_copies { id => it.claims.is_taken(id, owner) }
+    let about = About {
+        harness: it.job.harness, key: found.key.clone(), machine: it.job.machine.clone(), environment: it.job.environment, os: it.job.os
+        version: it.job.version.clone(), collected_at: now
+    }
+    let last_month = if it.progress.readings.get_view(found.key) is .Some(reading) { reading.month.clone() } else { NO_MONTH.clone() }
+    let .Some(session) = record_of(about, move story) else {
+        // A record that is there stays, as the transcript may have been cut since.
+        it.progress.note(found.key, Reading { mark: found.mark.clone(), month: last_month, due_at: 0 })?
+        return
+    }
+    let path = session.record_path()
+    let old_path = if last_month == NO_MONTH { path.clone() } else { "${it.job.machine}/$SESSIONS/$last_month/${session.file_name()}.json" }
+    let old = known_record(it.job.folder, old_path)
+    let text = session.text()
+    let month = month_of(session.started_at)
+    if old is .Some(known) && !is_news(session, known, is_whole) {
+        month = month_of(known.started_at)
+    } else if text.len() <= MAX_RECORD {
+        write_new(it.job.folder, path, text)?
+        if old_path != path {
+            for name in [old_path.clone(), "${old_path[..old_path.len() - ".json".len()]}.md"] { let _ = (try std.sys.Fs.remove(std.path.join(it.job.folder, name))).ok() }
+        }
+        it.done.written += 1
+    } else { it.done.unreadable += 1 }
+    let due_at = if session.state == .Final { 0 } else { sure_ms(session.last_at) + FINAL_AFTER }
+    it.progress.note(found.key, Reading { mark: found.mark.clone(), month, due_at })?
+}
+
+/// The key of a session as a number.
+priv fn number_of(key: str) -> u64 {
+    let number: u64 = 0
+    for c in std.bytes.of_str(key) { number = number << 4 | (if c <= '9' { c - '0' } else { c - 'a' + 10 }).to_u64() }
+    number
+}
+
+priv fn now_ms() -> u64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_000).to_u64() }
+
+/// Does `job`, unless another run is at it.
+pub fn collect(job: Job) -> Collected needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Busy } {
+    std.sys.Fs.make_dir_all(job.memory)?
+    let .Some(lock) = std.sys.Fs.try_lock_path(std.path.join(job.memory, "collect"))? else { fail Busy {} }
+    defer std.sys.Fs.Lock.release(move lock)
+    let start = std.sys.Clock.now()
+    let progress = read_progress(std.path.join(job.memory, "progress"))?
+    let run = Run { job: job.clone(), claims: Claims { file: "", owners: Map.new() }, progress, done: Collected {} }
+    // The pages are due from before the first record is written until all of them are.
+    let mark = std.path.join(job.memory, "pages-due")
+    let is_due = std.sys.Fs.exists(mark)?
+    let now = now_ms()
+    clear_parts(job.folder, job.machine, now.to_i64())
+    clear_parts(job.memory, "", now.to_i64())
+    let changed = [found.clone() for found in sessions_of(job.harness, job.from) if !run.is_read(found, now)]
+    if !changed.is_empty() { run.claims = read_claims(std.path.join(job.memory, "claims"))? }
+    for i in 0..changed.len() {
+        if job.seconds is .Some(most) && (std.sys.Clock.now() - start) / 1_000_000_000 >= most {
+            run.done.left = changed.len() - i
+            break
+        }
+        if !is_due {
+            std.sys.Fs.write_atomic(mark, "")?
+            is_due = true
+        }
+        run.read(changed[i], now)?
+    }
+    if is_due {
+        write_pages(job.folder, job.machine)?
+        std.sys.Fs.remove(mark)?
+    }
+    run.done
+}

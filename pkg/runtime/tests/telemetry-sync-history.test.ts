@@ -5,8 +5,8 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
+import { SPARSE_PATTERNS } from "../src/telemetry/layout.ts"
 import { MAX_FILE_BYTES, MAX_TOTAL_BYTES } from "../src/telemetry/limits.ts"
-import { SPARSE_PATTERNS } from "../src/telemetry/v2/layout.ts"
 import {
   type Machine,
   cli,

@@ -1,0 +1,228 @@
+/// Makes the record of a session from its story.
+namespace telemetry
+
+/// What a record says of a session besides what happened in it.
+struct About {
+    harness: Harness
+    key: str
+    machine: str
+    environment: Environment
+    os: Os
+    /// The version of HolyAgent.
+    version: str
+    collected_at: u64
+}
+
+/// A prompt, from its message until the agent is done, with all the work that came of it.
+priv struct Prompt { at: u64, active_ms: u64, steering: u64, autonomous_turns: u64, tool_calls: u64, spent: Spent }
+
+/// The time that the agent is at work, from `start` until the last thing it did, or for `exact` where the host tells it. The
+/// time that a person takes to read and write is in none.
+@derive(Copy)
+priv struct Stretch { start: u64, last: u64, exact: Option<u64> }
+
+/// What is known of a session while its story is read. Everything in `counts`, `agents` and `latency` is added as it comes.
+struct Building {
+    prompts: Vec<Prompt> = []
+    steering: u64 = 0
+    autonomous_turns: u64 = 0
+    stretch: Option<Stretch> = .None
+    main: Spent = NOTHING_SPENT
+    agents_spent: Spent = NOTHING_SPENT
+    models: Map<str, Spent> = Map.new()
+    by_day: Map<str, DayTotals> = Map.new()
+    retrieved: Option<str> = .None
+    open_tools: Map<u64, (u64, str)> = Map.new()
+    open_agents: Map<u64, u64> = Map.new()
+    latency: Latency = NO_LATENCY
+    counts: Counts = NO_COUNTS
+    agents: Agents = NO_AGENTS
+    /// Where the times are from.
+    origin: Origin
+}
+
+/// One more of `name`.
+priv fn count_in(mut counts: Map<str, u64>, name: str) { let _ = counts.update_or_insert_str(name, { => 1 }) { count => count += 1 } }
+
+priv fn add_times(mut all: Option<Times>, more: Times) {
+    let sum = more.clone()
+    if all is .Some(known) { sum.add(known) }
+    all = .Some(move sum)
+}
+
+priv fn add_times_to(mut all: Map<str, Times>, name: str, more: Times) {
+    let _ = all.update_or_insert_str(name, { => more.clone() }) { known => known.add(more) }
+}
+
+priv fn add_day(mut days: Map<str, DayTotals>, day: str, more: DayTotals) { days.insert(day.clone(), (days.get_cloned(day) ?? EMPTY_DAY).plus(more)) }
+
+priv fn day_of(at: u64) -> str { moment_of(at)[..10].clone() }
+
+/// Notes that the agent is at work since `at`, if it was not before.
+fn Building.start(mut it: Building, at: u64) { if it.stretch.is_none() { it.stretch = .Some(Stretch { start: at, last: at, exact: .None }) } }
+
+fn Building.stop(mut it: Building) {
+    if it.stretch is .Some(stretch) && !it.prompts.is_empty() {
+        it.prompts[it.prompts.len() - 1].active_ms += stretch.exact ?? stretch.last - stretch.start
+    }
+    it.stretch = .None
+}
+
+fn Building.hear(mut it: Building, at: u64, delivery: Delivery) {
+    if delivery == .Idle {
+        it.stop()
+        it.prompts.push(Prompt { at, active_ms: 0, steering: 0, autonomous_turns: 0, tool_calls: 0, spent: NOTHING_SPENT })
+        add_day(mut it.by_day, day_of(at), DayTotals { prompts: 1, usage: NOTHING_SPENT })
+        it.start(at)
+        return
+    }
+    let is_steering = delivery == .Running
+    if is_steering { it.steering += 1 } else { it.autonomous_turns += 1 }
+    if it.prompts.is_empty() { return }
+    let last = it.prompts.len() - 1
+    if is_steering { it.prompts[last].steering += 1 } else { it.prompts[last].autonomous_turns += 1 }
+    it.start(at)
+}
+
+/// What a request used, and the day of its price.
+priv fn spent_on(asked: Asked) -> (Spent, Option<str>) {
+    let tokens = asked.tokens
+    let spent = Spent {
+        cache_read: tokens.cache_read, cache_write: tokens.cache_write, cache_write_1h: std.num.min(asked.kept_an_hour, tokens.cache_write)
+        calls: 1, output: tokens.output, uncached_input: tokens.input, ..NOTHING_SPENT
+    }
+    match asked.charge {
+        .Full { usd, retrieved } => (Spent { cost_micros: in_micros(usd), priced_calls: 1, ..spent }, .Some(retrieved.clone()))
+        .Partial { usd, retrieved } => (Spent { cost_micros: in_micros(usd), partial_calls: 1, ..spent }, .Some(retrieved.clone()))
+        .Unpriced => (Spent { unpriced_calls: 1, ..spent }, .None)
+    }
+}
+
+priv fn in_micros(usd: f64) -> u64 { std.f64.round(usd * 1_000_000.0).to_u64() }
+
+fn Building.ask(mut it: Building, at: u64, asked: Asked) {
+    let (spent, retrieved) = spent_on(asked)
+    if retrieved is .Some(day) && day > (it.retrieved ?? "") { it.retrieved = .Some(day.clone()) }
+    if asked.is_agent { it.agents_spent = it.agents_spent.plus(spent) } else { it.main = it.main.plus(spent) }
+    it.models.insert(asked.model.clone(), (it.models.get_cloned(asked.model) ?? NOTHING_SPENT).plus(spent))
+    let day = at
+    if !it.prompts.is_empty() {
+        let last = it.prompts.len() - 1
+        it.prompts[last].spent = it.prompts[last].spent.plus(spent)
+        day = it.prompts[last].at
+    }
+    add_day(mut it.by_day, day_of(day), DayTotals { prompts: 0, usage: spent })
+}
+
+fn Building.take(mut it: Building, event: Event) {
+    let at = event.at
+    if it.stretch is .Some(stretch) { it.stretch = .Some(Stretch { last: at, ..stretch }) }
+    match event.what {
+        .Input(delivery) => it.hear(at, delivery)
+        .Request(asked) => it.ask(at, asked)
+        .ToolStart { id, kind } => {
+            count_in(mut it.counts.tool_calls, kind)
+            if !it.prompts.is_empty() { it.prompts[it.prompts.len() - 1].tool_calls += 1 }
+            it.open_tools.insert(id, (at, kind.clone()))
+        }
+        .ToolEnd { id, is_error, ms, origin } => {
+            let start = it.open_tools.remove(id)
+            let kind = if start is .Some(open) { open.1.clone() } else { OTHER.clone() }
+            if is_error { count_in(mut it.counts.tool_errors, kind) }
+            let took: Option<u64> = if ms.is_some() { ms } else if start is .Some(open) { .Some(at - open.0) } else { .None }
+            if took is .Some(long) {
+                let times = time_of_one(long, origin ?? it.origin)
+                add_times(mut it.latency.tool, times)
+                add_times_to(mut it.latency.tool_by_kind, kind, times)
+            }
+        }
+        .Hook { event: name, ms, origin } => {
+            count_in(mut it.counts.hook_runs, name)
+            let times = time_of_one(ms, origin ?? it.origin)
+            add_times(mut it.latency.hook, times)
+            add_times_to(mut it.latency.hook_by_event, name, times)
+        }
+        .AgentStart { id, kind } => {
+            if it.open_agents.contains(id) { return }
+            it.agents.spawned += 1
+            count_in(mut it.agents.by_type, kind)
+            it.open_agents.insert(id, at)
+        }
+        .AgentEnd { id, outcome } => {
+            let .Some(start) = it.open_agents.remove(id) else { return }
+            match outcome {
+                .Completed => it.agents.completed += 1
+                .Failed => it.agents.failed += 1
+                .Stopped => it.agents.stopped += 1
+            }
+            add_times(mut it.latency.agent, time_of_one(at - start, it.origin))
+        }
+        .Compaction => it.counts.compactions += 1
+        .Interrupt => it.counts.interrupts += 1
+        .Stop { ms, first_token_ms } => {
+            if ms.is_some() && it.stretch is .Some(stretch) { it.stretch = .Some(Stretch { exact: ms, ..stretch }) }
+            if first_token_ms is .Some(long) { add_times(mut it.latency.first_token, time_of_one(long, it.origin)) }
+            it.stop()
+        }
+    }
+}
+
+/// Counts a prompt in the spreads of its session.
+fn Spreads.observe(mut it: Spreads, prompt: Prompt) {
+    let spent = prompt.spent
+    let input = spent.uncached_input + spent.cache_read + spent.cache_write
+    it.prompt_autonomous_turns.observe(prompt.autonomous_turns.to_f64())
+    if input > 0 { it.prompt_cache_hit.observe(spent.cache_read.to_f64() / input.to_f64()) }
+    // A cost that is known in part would count as a small one.
+    if spent.calls > 0 && spent.calls == spent.priced_calls { it.prompt_cost_micros.observe(spent.cost_micros.to_f64()) }
+    it.prompt_ms.observe(prompt.active_ms.to_f64())
+    it.prompt_tokens.observe(spent.tokens().to_f64())
+    it.prompt_tool_calls.observe(prompt.tool_calls.to_f64())
+}
+
+priv fn row_of(prompt: Prompt, kind: PromptKind) -> PromptRow {
+    let spent = prompt.spent
+    PromptRow {
+        at: moment_of(prompt.at), autonomous_turns: prompt.autonomous_turns, calls: spent.calls, cost_micros: spent.cost_micros, kind, ms: prompt.active_ms
+        steering: prompt.steering, tool_calls: prompt.tool_calls
+        tokens: RowTokens { cache_read: spent.cache_read, cache_write: spent.cache_write, output: spent.output, uncached_input: spent.uncached_input }
+    }
+}
+
+/// The record of the session that `story` tells, or none when nothing was asked in it.
+priv fn record_of(about: About, move story: Story) -> Option<Session> {
+    let events = move story.events
+    if !events.any({ event => event.what is .Input(_) | .Request(_) }) { return .None }
+    // The files of the subagents are told after the one of the session. What happened at the same time stays as it was told.
+    events.sort_by { a, b => a.at.cmp(b.at) }
+    let built = Building { origin: if about.harness == .Codex { .Rollout } else { .Transcript } }
+    for event in events { built.take(event) }
+    built.stop()
+    let spreads = empty_spreads()
+    let totals = TotalsByKind { first: NO_PROMPTS, follow_up: NO_PROMPTS }
+    let rows: Vec<PromptRow> = []
+    for prompt in built.prompts {
+        let kind: PromptKind = if totals.first.count == 0 { .First } else { .FollowUp }
+        let own = PromptTotals {
+            autonomous_turns: prompt.autonomous_turns, count: 1, ms: prompt.active_ms, steering: prompt.steering, tool_calls: prompt.tool_calls, usage: prompt.spent
+        }
+        if kind == .First { totals.first = own } else { totals.follow_up = totals.follow_up.plus(own) }
+        add_times(mut built.latency.prompt, time_of_one(prompt.active_ms, built.origin))
+        spreads.observe(prompt)
+        if rows.len() < MAX_PROMPT_ROWS { rows.push(row_of(prompt, kind)) }
+    }
+    built.agents.unfinished = built.open_agents.len()
+    let last = events[events.len() - 1].at
+    let session = Session {
+        agent_usage: built.agents_spent, agents: built.agents.clone(), by_day: built.by_day.clone(), collected_at: moment_of(about.collected_at)
+        counts: built.counts.clone(), environment: about.environment, harness: about.harness, histograms: move spreads, key: about.key.clone()
+        last_at: moment_of(last), latency: built.latency.clone(), machine: about.machine.clone(), main_usage: built.main, models: built.models.clone()
+        os: about.os, prices: PriceDate { retrieved: built.retrieved.clone() }, prompt_rows_dropped: built.prompts.len() - rows.len(), prompt_rows: move rows
+        prompt_totals: totals
+        prompts: PromptCounts { autonomous_turns: built.autonomous_turns, first: totals.first.count, follow_up: totals.follow_up.count, steering: built.steering }
+        schema: SCHEMA, started_at: moment_of(events[0].at), state: if about.collected_at >= last + FINAL_AFTER { .Final } else { .Open }
+        usage: built.main.plus(built.agents_spent), versions: Versions { holyagent: about.version.clone(), host: story.version.clone() }
+    }
+    session.sort()
+    .Some(move session)
+}

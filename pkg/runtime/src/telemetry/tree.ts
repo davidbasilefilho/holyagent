@@ -1,4 +1,5 @@
 import { EVENTS_FOLDER } from "./folder.ts"
+import { ROOT_README } from "./layout.ts"
 import {
   MAX_MACHINE_FILES,
   MAX_MACHINES,
@@ -9,7 +10,6 @@ import {
 } from "./limits.ts"
 import { isMachineId } from "./machine.ts"
 import { isKnownFile } from "./runs.ts"
-import { ROOT_README } from "./v2/layout.ts"
 
 /** The folder at the root of the repository that a path is in; empty for a file at the root. */
 const folderOf = (path: string): string => path.slice(0, Math.max(0, path.indexOf("/")))

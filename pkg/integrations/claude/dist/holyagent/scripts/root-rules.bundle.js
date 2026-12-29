@@ -7645,8 +7645,7 @@ var MAX_FILE_BYTES = 16 * 1024 * 1024;
 var MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 var sizeOf = (path) => fileSize(path);
 var MAX_TREE_BYTES = 1024 * 1024 * 1024;
-var MAX_SUMMARY_BYTES = 8 * 1024 * 1024;
-var MAX_SUMMARIES_BYTES = 64 * 1024 * 1024;
+var MAX_SESSION_RECORD_BYTES = 512 * 1024;
 
 var MACHINE_FILE = "machine.json";
 var MACHINE_ID = /^[0-9a-f]{12}$/;
@@ -7828,6 +7827,7 @@ var ERROR_NAMES = [
   "CloudAuthor",
   "CodexCloudExportFailure",
   "CodexCloudProfileFailure",
+  "CollectFailed",
   "CommandFailed",
   "ConfigInvalid",
   "CorruptRecord",
@@ -7836,7 +7836,6 @@ var ERROR_NAMES = [
   "CriterionLocked",
   "DeadlineExceeded",
   "DependencyNotAccepted",
-  "DeriveFailed",
   "DetachedHead",
   "DirectStartRefused",
   "DistributionError",
@@ -7878,7 +7877,6 @@ var ERROR_NAMES = [
   "NullDeviceRefused",
   "OutputUnreadable",
   "OverBudget",
-  "OverlappingSessions",
   "OwnershipConflict",
   "PatchContextError",
   "PatchFileError",
@@ -7910,7 +7908,6 @@ var ERROR_NAMES = [
   "StateSyncRefused",
   "StdinMissing",
   "TelemetryFailed",
-  "TelemetryRecordInvalid",
   "TuiUnavailable",
   "Unauthorized",
   "UnknownCriterion",

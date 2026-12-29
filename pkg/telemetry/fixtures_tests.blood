@@ -1,0 +1,134 @@
+/// Holds the records, summaries and pages against those that the version in TypeScript made of the same stories, before it
+/// was replaced by this package: `fixtures/sessions.json` has the stories and `fixtures/repository` what came of them. One
+/// cost of 804,850 millionths was corrected there from $0.8048 to $0.8049, as that version rounded a binary fraction.
+namespace telemetry
+
+priv const FIXTURES: str = "pkg/telemetry/fixtures"
+
+@derive(std.Json)
+priv struct ToldCharge { status: str, @std.Json(rename: "costMicros") cost_micros: u64, retrieved: Option<str> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Told {
+    at: u64, kind: str, id: Option<u64>, delivery: Option<str>, model: Option<str>, tokens: Option<usage.Tokens>, cache_write1h: Option<u64>, agent: Option<bool>
+    charge: Option<ToldCharge>, tool: Option<str>, error: Option<bool>, duration_ms: Option<u64>, first_token_ms: Option<u64>, source: Option<Origin>
+    event: Option<str>, @std.Json(rename: "type") agent_type: Option<str>, outcome: Option<str>
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Case {
+    harness: Harness, host_session_id: str, machine: str, environment: Environment, os: Os, collected_at: str, holyagent: str, host: Option<str>, record: str
+    events: Vec<Told>
+}
+
+priv fn charge_in(it: ToldCharge) -> usage.Charge {
+    let usd = it.cost_micros.to_f64() / 1_000_000.0
+    let retrieved = it.retrieved.clone() ?? ""
+    match it.status {
+        "priced" => .Full { usd, retrieved }
+        "partial" => .Partial { usd, retrieved }
+        _ => .Unpriced
+    }
+}
+
+priv fn tell(mut story: Story, it: Told) {
+    let id = it.id ?? 0
+    match it.kind {
+        "input" => story.hear(it.at, 0, if it.delivery == .Some("idle") { .Idle } else if it.delivery == .Some("running") { .Running } else { .Autonomous })
+        "request" => {
+            let .Some(charge) = it.charge else { return }
+            // A request that was told twice counts at its first time there.
+            if story.requests.contains(id) { return }
+            story.ask(it.at, id, Asked {
+                model: model_id(it.model), tokens: it.tokens ?? usage.Tokens {}, kept_an_hour: it.cache_write1h ?? 0, is_agent: it.agent ?? false, charge: charge_in(charge)
+            })
+        }
+        "toolStart" => story.tell(it.at, .ToolStart { id, kind: tool_kind(it.tool ?? "") })
+        "toolEnd" => story.tell(it.at, .ToolEnd { id, is_error: it.error ?? false, ms: it.duration_ms, origin: it.source })
+        "hook" => story.tell(it.at, .Hook { event: hook_event(it.event ?? ""), ms: it.duration_ms ?? 0, origin: it.source })
+        "agentStart" => story.tell(it.at, .AgentStart { id, kind: agent_type(it.agent_type ?? "") })
+        "agentEnd" => {
+            let outcome: Outcome = if it.outcome == .Some("completed") { .Completed } else if it.outcome == .Some("failed") { .Failed } else { .Stopped }
+            story.tell(it.at, .AgentEnd { id, outcome })
+        }
+        "compaction" => story.tell(it.at, .Compaction)
+        "interrupt" => story.tell(it.at, .Interrupt)
+        _ => story.tell(it.at, .Stop { ms: it.duration_ms, first_token_ms: it.first_token_ms })
+    }
+}
+
+priv fn session_of(it: Case) -> Option<Session> {
+    let story = new_story()
+    if it.host is .Some(version) { story.name_version(version) }
+    for told in it.events { tell(mut story, told) }
+    let about = About {
+        harness: it.harness, key: session_key(it.harness, it.host_session_id), machine: it.machine.clone(), environment: it.environment, os: it.os
+        version: it.holyagent.clone(), collected_at: sure_ms(it.collected_at)
+    }
+    record_of(about, move story)
+}
+
+priv fn files_in(folder: str, mut files: Vec<str>) needs { std.sys.Fs } {
+    for entry in std.sys.Fs.list(folder) ?? [] {
+        let path = std.path.join(folder, entry.name)
+        if entry.kind == .Dir { files_in(path, mut files) } else { files.push(path) }
+    }
+}
+
+/// The first line in which two texts differ.
+priv fn difference(want: str, got: str) -> str {
+    let wanted = want.lines()
+    let made = got.lines()
+    for i in 0..std.num.min(wanted.len(), made.len()) { if wanted[i] != made[i] { return "line ${i + 1}\nwant ${wanted[i]}\ngot  ${made[i]}" } }
+    if want == got { "" } else { "one has more lines" }
+}
+
+test "makes the records of the stories" {
+    provide { std.sys.SystemFs } {
+        let cases = std.json.decode<Vec<Case>>(std.sys.Fs.read_text("$FIXTURES/sessions.json")?)?
+        for it in cases {
+            let .Some(session) = session_of(it) else { assert false; return }
+            assert session.is_sound()
+            assert session.record_path() == it.record
+            let want = std.sys.Fs.read_text("$FIXTURES/repository/${it.record}.txt")?
+            assert difference(want, session.text()) == ""
+            assert session_in(std.bytes.of_str(want))? == session
+        }
+        assert cases.len() == 8
+    }
+}
+
+/// Every file of the repository of the fixtures, by its path in there. They end in `.txt` for no tool to format them.
+priv fn wanted_files() -> Vec<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let paths: Vec<str> = []
+    files_in("$FIXTURES/repository", mut paths)
+    let files: Vec<(str, str)> = []
+    for path in paths { files.push((path["$FIXTURES/".len()..path.len() - ".txt".len()].clone(), std.sys.Fs.read_text(path)?)) }
+    files
+}
+
+test "makes the summaries and pages of the records" {
+    let wanted: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { wanted = wanted_files()? }
+    provide { std.sys.MemFs } {
+        for (path, text) in wanted {
+            if path.ends_with("meta.json") || (path.contains("/sessions/") && path.ends_with(".json")) {
+                std.sys.Fs.make_dir_all(std.path.parent(path)?)?
+                std.sys.Fs.write_atomic(path, text)?
+            }
+        }
+        // The first one knows the summary of no other machine yet.
+        for _ in 0..2 { for machine in ["0123456789ab", "ba9876543210", "00000000000c", "00000000000d"] { write_pages("repository", machine)? } }
+        let differences = ""
+        for (path, text) in wanted {
+            let found = difference(text, std.sys.Fs.read_text(path) ?? "")
+            if found != "" { differences.push("\n$path $found") }
+        }
+        assert differences == ""
+        let written: Vec<str> = []
+        files_in("repository", mut written)
+        assert written.len() == wanted.len()
+    }
+}

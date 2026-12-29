@@ -1,0 +1,42 @@
+/// What the JavaScript of `holyagent-cli telemetry` leaves to this program, once it knows that the person wants it.
+namespace holyagent
+
+/// The processor priority below everything else.
+priv const LOWEST_PRIORITY: i32 = 19
+
+/// What came of a collection.
+@derive(Copy, std.Json)
+priv struct Collection { written: u64, unreadable: u64, left: u64, is_busy: bool }
+
+priv fn give_way() -> () needs { lease.Priorities } { let _ = lease.Priorities.set_priority(0, 0, LOWEST_PRIORITY) }
+
+/// `holyagent collect <host> <sessions> <folder> <memory> <machine> <environment> <version> <seconds>`: writes what changed in the
+/// sessions of a host into `<folder>`, and prints what it did.
+priv fn run_collect(words: Vec<str>) -> u8 needs { CommandHost } fails { std.sys.IoError } {
+    let harness = std.json.decode<telemetry.Harness>("\"${words[1]}\"") catch { std.json.Bad { .. } => return 2 }
+    let environment = std.json.decode<telemetry.Environment>("\"${words[6]}\"") catch { std.json.Bad { .. } => return 2 }
+    let seconds = std.num.parse_u64(words[8]) catch { std.Malformed { .. } | std.Overflow { .. } => return 2 }
+    if !harness.is_read() || !telemetry.is_machine(words[5]) { return 2 }
+    give_way()
+    let job = telemetry.Job {
+        harness, from: words[2].clone(), folder: words[3].clone(), memory: words[4].clone(), machine: words[5].clone(), environment
+        os: if std.os.target() is .MacOs { .Darwin } else { .Linux }, version: words[7].clone(), seconds: .Some(seconds)
+    }
+    let came = try {
+        let it = telemetry.collect(job)?
+        Collection { written: it.written, unreadable: it.unreadable, left: it.left, is_busy: false }
+    } catch {
+        telemetry.Busy {} => Collection { written: 0, unreadable: 0, left: 0, is_busy: true },
+        _ => ?,
+    }
+    std.sys.Stdio.write_out("${std.json.encode(came)}\n")?
+    0
+}
+
+/// `holyagent pages <folder> <machine>`: makes the summaries and pages of a repository again from its records.
+priv fn run_pages(folder: str, machine: str) -> u8 needs { CommandHost } fails { std.sys.IoError } {
+    if !telemetry.is_machine(machine) { return 2 }
+    give_way()
+    telemetry.write_pages(folder, machine)?
+    0
+}

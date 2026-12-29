@@ -3,7 +3,7 @@ namespace usage
 
 /// The file cannot be read, is none, or is larger than what is read of its kind.
 @derive(Copy, Eq, Show)
-priv struct Unreadable {}
+pub struct Unreadable {}
 
 /// How much is read at once.
 priv const PIECE: u64 = 262_144
@@ -26,7 +26,7 @@ priv fn opened(path: str) -> std.os.Fd needs { std.sys.Fs } fails { Unreadable }
 }
 
 /// Gives `take` each line of a file of at most `most` bytes, from the first to the last.
-priv fn each_line(path: str, most: u64, take: [u8] -> () fails E) -> () needs { std.sys.Fs } fails { Unreadable, E } {
+pub fn each_line(path: str, most: u64, take: [u8] -> () fails E) -> () needs { std.sys.Fs } fails { Unreadable, E } {
     let fd = opened(path)?
     defer std.sys.close_quiet(move fd)
     let size = size_of_file(fd, most)?
@@ -78,4 +78,4 @@ priv fn each_line_back(path: str, most: u64, take: [u8] -> bool) -> () needs { s
 }
 
 /// Whether `line` has `word` in it, which tells the lines that cannot matter without reading what they say.
-priv fn has(line: [u8], word: [u8]) -> bool { std.bytes.find(line, 0, line.len(), word) < line.len() }
+pub fn has(line: [u8], word: [u8]) -> bool { std.bytes.find(line, 0, line.len(), word) < line.len() }

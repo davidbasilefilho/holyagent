@@ -1,0 +1,216 @@
+/// Collects the sessions of `fixtures/claude` into a repository in memory. `ZEBRA-MARK` stands there in every field that a
+/// person, a project or a tool could have filled.
+namespace telemetry
+
+priv const MARK: str = "ZEBRA-MARK"
+
+/// The time that a test runs at.
+priv layer ClockAt(move ns: i64): std.sys.Clock {
+    fn now() -> u64 { 0 }
+    fn wall() -> std.time.Timestamp { std.time.Timestamp { ns } }
+    fn zone_offset(_t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { 0 }
+    fn sleep(_d: std.time.Duration) { () }
+}
+
+/// An hour after the last entry of the sessions, and two days.
+priv const SOON: i64 = 1_796_300_610_000_000_000
+
+priv const LATER: i64 = 1_796_473_410_000_000_000
+
+/// The files of the made-up sessions, the one with a copy of another last.
+priv fn transcripts() -> Vec<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let paths: Vec<str> = []
+    files_in("$FIXTURES/claude", mut paths)
+    let files: Vec<(str, str)> = []
+    for path in paths { files.push(("claude${path["$FIXTURES/claude".len()..]}", std.sys.Fs.read_text(path)?)) }
+    files
+}
+
+priv fn put(files: Vec<(str, str)>) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.NotFound } {
+    for (path, text) in files {
+        std.sys.Fs.make_dir_all(std.path.parent(path)?)?
+        std.sys.Fs.write_atomic(path, text)?
+    }
+}
+
+priv fn job() -> Job {
+    Job {
+        harness: .Claude, from: "claude", folder: "out", memory: "out/.collect", machine: "0123456789ab", environment: .Local, os: .Linux, version: "0.5.3", seconds: .None
+    }
+}
+
+/// The files that are shared, with what they say.
+priv fn shared_files() -> Map<str, str> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let paths: Vec<str> = []
+    files_in("out", mut paths)
+    let files: Map<str, str> = Map.new()
+    for path in paths { if !path.starts_with("out/.collect") { files.insert(path.clone(), std.sys.Fs.read_text(path)?) } }
+    files
+}
+
+priv fn sessions() -> Vec<Session> needs { std.sys.Fs } {
+    let all: Vec<Session> = []
+    each_session("out", "0123456789ab") { it => all.push(it.clone()) }
+    all
+}
+
+test "tells what happened in a session of Claude Code" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        assert collect(job())? == Collected { written: 2, unreadable: 0, left: 0 }
+        let key = session_key(.Claude, "one-$MARK")
+        let one = [it.clone() for it in sessions() if it.key == key][0].clone()
+        assert one.prompts == PromptCounts { autonomous_turns: 2, first: 1, follow_up: 2, steering: 1 }
+        assert (one.main_usage.calls, one.agent_usage.calls) == (8, 2)
+        assert (one.main_usage.output, one.main_usage.cache_write, one.main_usage.cache_write_1h) == (544, 250, 100)
+        assert one.agents == Agents { by_type: in_order(one.agents.by_type), completed: 1, failed: 0, spawned: 2, stopped: 1, unfinished: 0 }
+        assert std.json.encode(one.agents.by_type) == r#"{"default-writer":1,"other":1}"#
+        assert std.json.encode(one.counts) == r#"{"compactions":1,"hookRuns":{"stop":1},"interrupts":1,"toolCalls":{"agent":2,"mcp":1,"other":1,"shell":1},"toolErrors":{"mcp":1}}"#
+        assert std.json.encode(one.models.keys()) == r#"["claude-haiku-5-5","claude-opus-5-5","other"]"#
+        // What Claude Code measured, and the two times that the agent was at work afterwards without a prompt.
+        assert one.prompt_rows[0].ms == 54_000 + 2000 + 3000
+        assert (one.started_at, one.last_at) == (at_second(0), at_second(2006))
+        assert one.versions.host == .Some("2.1.348")
+        assert one.state == .Open
+    }
+}
+
+priv fn at_second(seconds: u64) -> str { moment_of(1_796_292_000_000 + seconds * 1000) }
+
+test "counts what two sessions have in common once" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        let _ = collect(job())?
+        let summary = summary_in(std.sys.Fs.read("out/summary.json")?)?
+        assert summary.usage.calls == 11
+        assert summary.prompts.first.count + summary.prompts.follow_up.count == 4
+        assert summary.agents.spawned == 2
+    }
+}
+
+test "writes no word of a transcript" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        let _ = collect(job())?
+        let paths: Vec<str> = []
+        files_in("out", mut paths)
+        assert paths.len() > 9
+        for path in paths {
+            let text = "$path ${std.text.from_utf8_lossy(std.sys.Fs.read(path)?)}"
+            assert !std.text.lower(text).contains("zebra")
+        }
+    }
+}
+
+test "writes nothing again where nothing changed, and makes a session final after a day" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs } {
+        put(files)?
+        provide { ClockAt(SOON) } {
+            let _ = collect(job())?
+            let first = shared_files()?
+            assert collect(job())? == Collected {}
+            assert shared_files()? == first
+        }
+        provide { ClockAt(LATER) } {
+            assert collect(job())?.written == 2
+            assert sessions().all { it => it.state == .Final && it.collected_at == moment_of((LATER / 1_000_000).to_u64()) }
+            assert collect(job())? == Collected {}
+        }
+    }
+}
+
+test "goes on after a stop at any point" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        let _ = collect(job())?
+        let whole = shared_files()?
+        let claims = std.sys.Fs.read("out/.collect/claims")?
+        let progress = std.sys.Fs.read("out/.collect/progress")?
+        let records = [path.clone() for path in whole.keys() if path.contains("/sessions/") && path.ends_with(".json")]
+        // How much of the claims and of what was read was written, and how many of the records.
+        for cut in [0u64, 7, 16, 100, claims.len()] {
+            for noted in [0u64, 20, progress.len()] {
+                for kept in 0..records.len() + 1 {
+                    // A session is noted as read only once its record is there.
+                    if noted == progress.len() && (kept < records.len() || cut < claims.len()) { continue }
+                    std.sys.Fs.remove_tree("out")?
+                    std.sys.Fs.make_dir_all("out/.collect")?
+                    std.sys.Fs.write_atomic("out/.collect/claims", claims.view_of()[..cut])?
+                    std.sys.Fs.write_atomic("out/.collect/progress", progress.view_of()[..noted])?
+                    std.sys.Fs.write_atomic("out/.collect/pages-due", "")?
+                    for path in records.slice(0, kept) { put([(path.clone(), whole.get(path)?)])? }
+                    let _ = collect(job())?
+                    assert shared_files()? == whole
+                    assert std.sys.Fs.read("out/.collect/claims")? == claims
+                    assert !std.sys.Fs.exists("out/.collect/pages-due")?
+                }
+            }
+        }
+    }
+}
+
+test "leaves the rest for the next time when its time is over" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        assert collect(Job { seconds: .Some(0), ..job() })? == Collected { written: 0, unreadable: 0, left: 3 }
+        assert collect(job())?.written == 2
+    }
+}
+
+test "does nothing while another run collects" {
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        std.sys.Fs.make_dir_all("out/.collect")?
+        let lock = std.sys.Fs.lock_path("out/.collect/collect")?
+        defer std.sys.Fs.Lock.release(move lock)
+        let is_busy = try {
+            let _ = collect(job())?
+            false
+        } catch { Busy {} => true, std.sys.IoError { .. } => false }
+        assert is_busy
+    }
+}
+
+test "keeps a record whose transcript lost its start" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts()? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        let _ = collect(job())?
+        let before = sessions()
+        for (path, text) in files {
+            let lines = text.lines()
+            std.sys.Fs.write_atomic(path, std.text.join(lines.slice(lines.len() - 1, lines.len()), "\n"))?
+        }
+        assert collect(job())?.written == 0
+        assert sessions() == before
+    }
+}
+
+test "refuses a record that another machine filled with anything else" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = wanted_files()? }
+    let text = [file.1.clone() for file in files if file.0.ends_with("claude-9d5a16a5f83300b0.json")][0].clone()
+    assert (try session_in(text)).is_ok()
+    for (from, to) in [
+        ("{\"agentUsage\"", "{\"about\":\"$MARK\",\"agentUsage\""), ("\"harness\":\"claude\"", "\"harness\":\"$MARK\""), ("\"os\":\"linux\"", "\"os\":\"$MARK\"")
+        ("\"shell\":", "\"$MARK\":"), ("\"gpt-6-sol\":", "\"$MARK\":"), ("\"holyagent\":\"0.5.3\"", "\"holyagent\":\"0.5.3-$MARK\"")
+        ("\"state\":\"open\"", "\"state\":\"$MARK\""), ("\"at\":\"2026", "\"at\":\"2O26"), ("\"compactions\":", "\"compactions\":9999999999999999")
+        ("\"spawned\":", "\"spawned\":9"), ("\"scale\":\"ms\"", "\"scale\":\"usd\""),
+    ] {
+        assert text.contains(from)
+        let changed = text.replace(from, to)
+        assert (try session_in(changed)).is_err()
+    }
+}

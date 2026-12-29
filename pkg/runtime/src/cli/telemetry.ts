@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { mainScript } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
@@ -262,6 +265,46 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
       }),
   },
   {
+    path: ["telemetry", "collect"],
+    usage: "telemetry collect [--from <sessions> --to <folder>]",
+    summary:
+      "Read the Claude Code sessions of this machine that changed since the last time and write how much they used and how long they took into the telemetry repository: a record and a page for each, and pages of all of them. The background sync does this first; safe to run again and to stop",
+    output: "`sessions`: in one line, what was written, or why nothing was",
+    notes: [
+      "a record holds counts, tokens, costs, durations, times and names from fixed lists (kinds of tools, models, types of agents), and nothing else: no text of a session, command, path, name or session id",
+      "needs telemetry on and a telemetry repository, which the first `telemetry sync` makes; sends nothing",
+      "--from and --to read the transcripts below one folder and write the same files into another, with no git, network or setting, for a measurement of its own such as a benchmark",
+    ],
+    flags: { from: "string", to: "string" },
+    stateless: true,
+    positionals: 0,
+    run: (call) =>
+      Effect.gen(function* () {
+        const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")]
+        const { collectBetween, collectSessions } = yield* Effect.promise(
+          () => import("../telemetry/collect.ts"),
+        )
+        if (from !== undefined && to !== undefined) {
+          const [source, target] = [resolve(call.cwd, from), resolve(call.cwd, to)]
+          if (!existsSync(source))
+            return yield* new Usage({
+              message: `There is no folder ${source}`,
+              hint: "Give --from a folder with transcripts of Claude Code (*.jsonl).",
+            })
+          return { sessions: yield* collectBetween(source, target, call.env) }
+        }
+        if (from !== undefined || to !== undefined)
+          return yield* new Usage({
+            message: "--from and --to go together",
+            hint: "Give both, or neither for the sessions of this machine.",
+          })
+        const env = { ...call.env, HOLYAGENT_HOST: "claude" }
+        return {
+          sessions: yield* collectSessions(telemetryFolder("claude", env, mainScript()), env),
+        }
+      }),
+  },
+  {
     path: ["telemetry", "register"],
     usage: "telemetry register",
     summary:
@@ -306,6 +349,7 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
             done.synced.length === 0
               ? "no harness has telemetry.autosync on with a telemetry folder"
               : done.synced.map(({ harness }) => harness).join(", "),
+          ...(done.sessions === undefined ? {} : { sessions: done.sessions }),
           schedule: yield* describeSchedule(call.env),
         }
       }),

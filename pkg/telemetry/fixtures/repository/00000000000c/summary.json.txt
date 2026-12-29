@@ -1,0 +1,443 @@
+{
+  "agents": {
+    "byType": {
+      "heavy-reader": 1
+    },
+    "completed": 1,
+    "failed": 0,
+    "spawned": 1,
+    "stopped": 0,
+    "unfinished": 0
+  },
+  "before": {
+    "prompts": 0,
+    "usage": {
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "cacheWrite1h": 0,
+      "calls": 0,
+      "costMicros": 0,
+      "output": 0,
+      "partialCalls": 0,
+      "pricedCalls": 0,
+      "uncachedInput": 0,
+      "unpricedCalls": 0
+    }
+  },
+  "byDay": {
+    "2026-12-13": {
+      "prompts": 2,
+      "usage": {
+        "cacheRead": 193873,
+        "cacheWrite": 9433,
+        "cacheWrite1h": 5335,
+        "calls": 5,
+        "costMicros": 2565990,
+        "output": 5747,
+        "partialCalls": 1,
+        "pricedCalls": 3,
+        "uncachedInput": 9843,
+        "unpricedCalls": 1
+      }
+    }
+  },
+  "byHarness": {
+    "claude": {
+      "prompts": 2,
+      "sessions": 1,
+      "steering": 1,
+      "usage": {
+        "cacheRead": 193873,
+        "cacheWrite": 9433,
+        "cacheWrite1h": 5335,
+        "calls": 5,
+        "costMicros": 2565990,
+        "output": 5747,
+        "partialCalls": 1,
+        "pricedCalls": 3,
+        "uncachedInput": 9843,
+        "unpricedCalls": 1
+      }
+    }
+  },
+  "byModel": {
+    "claude-opus-5-6": {
+      "cacheRead": 69835,
+      "cacheWrite": 3824,
+      "cacheWrite1h": 2112,
+      "calls": 1,
+      "costMicros": 779920,
+      "output": 1793,
+      "partialCalls": 0,
+      "pricedCalls": 1,
+      "uncachedInput": 510,
+      "unpricedCalls": 0
+    },
+    "gemini-2@001": {
+      "cacheRead": 110622,
+      "cacheWrite": 2769,
+      "cacheWrite1h": 1354,
+      "calls": 3,
+      "costMicros": 1523366,
+      "output": 2707,
+      "partialCalls": 1,
+      "pricedCalls": 1,
+      "uncachedInput": 6974,
+      "unpricedCalls": 1
+    },
+    "other": {
+      "cacheRead": 13416,
+      "cacheWrite": 2840,
+      "cacheWrite1h": 1869,
+      "calls": 1,
+      "costMicros": 262704,
+      "output": 1247,
+      "partialCalls": 0,
+      "pricedCalls": 1,
+      "uncachedInput": 2359,
+      "unpricedCalls": 0
+    }
+  },
+  "counts": {
+    "compactions": 1,
+    "hookRuns": {},
+    "interrupts": 0,
+    "toolCalls": {
+      "read": 1,
+      "shell": 1
+    },
+    "toolErrors": {
+      "shell": 1
+    }
+  },
+  "histograms": {
+    "promptAutonomousTurns": {
+      "counts": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "count"
+    },
+    "promptCacheHit": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ],
+      "scale": "ratio"
+    },
+    "promptCostMicros": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "usd"
+    },
+    "promptMs": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "ms"
+    },
+    "promptTokens": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "tokens"
+    },
+    "promptToolCalls": {
+      "counts": [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "count"
+    }
+  },
+  "keys": [
+    {
+      "calls": 5,
+      "harness": "claude",
+      "key": "9c263bd9607fce63",
+      "lastAt": "2026-12-13T08:25:29.486Z",
+      "machine": "00000000000c",
+      "state": "open"
+    }
+  ],
+  "latency": {
+    "agent": {
+      "count": 1,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 223361,
+      "sources": [
+        "transcript"
+      ],
+      "sumMs": 223361
+    },
+    "hookByEvent": {},
+    "prompt": {
+      "count": 2,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 274567,
+      "sources": [
+        "transcript"
+      ],
+      "sumMs": 299006
+    },
+    "tool": {
+      "count": 2,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 27543,
+      "sources": [
+        "transcript"
+      ],
+      "sumMs": 49598
+    },
+    "toolByKind": {
+      "read": {
+        "count": 1,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 22055,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 22055
+      },
+      "shell": {
+        "count": 1,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 27543,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 27543
+      }
+    }
+  },
+  "machines": [
+    "00000000000c"
+  ],
+  "period": {
+    "from": "2026-12-13T08:08:53.271Z",
+    "to": "2026-12-13T08:25:29.486Z"
+  },
+  "prompts": {
+    "autonomousTurns": 2,
+    "first": {
+      "autonomousTurns": 1,
+      "count": 1,
+      "ms": 24439,
+      "steering": 1,
+      "toolCalls": 1,
+      "usage": {
+        "cacheRead": 70554,
+        "cacheWrite": 870,
+        "cacheWrite1h": 366,
+        "calls": 2,
+        "costMicros": 747765,
+        "output": 1966,
+        "partialCalls": 1,
+        "pricedCalls": 0,
+        "uncachedInput": 4590,
+        "unpricedCalls": 1
+      }
+    },
+    "followUp": {
+      "autonomousTurns": 1,
+      "count": 1,
+      "ms": 274567,
+      "steering": 0,
+      "toolCalls": 1,
+      "usage": {
+        "cacheRead": 123319,
+        "cacheWrite": 8563,
+        "cacheWrite1h": 4969,
+        "calls": 3,
+        "costMicros": 1818225,
+        "output": 3781,
+        "partialCalls": 0,
+        "pricedCalls": 3,
+        "uncachedInput": 5253,
+        "unpricedCalls": 0
+      }
+    },
+    "steering": 1
+  },
+  "schema": 2,
+  "scope": "machine",
+  "sessions": {
+    "all": 1,
+    "byEnvironment": {
+      "cloud": 1
+    },
+    "byHarness": {
+      "claude": 1
+    },
+    "open": 1
+  },
+  "usage": {
+    "cacheRead": 193873,
+    "cacheWrite": 9433,
+    "cacheWrite1h": 5335,
+    "calls": 5,
+    "costMicros": 2565990,
+    "output": 5747,
+    "partialCalls": 1,
+    "pricedCalls": 3,
+    "uncachedInput": 9843,
+    "unpricedCalls": 1
+  }
+}

@@ -25,7 +25,7 @@ fn Tokens.total(it: Tokens) -> u64 { it.prompt() + it.output }
 /// What a call was besides its tokens. `kept_an_hour` of the tokens written to the cache stay there for an hour and the
 /// others for five minutes.
 @derive(Eq, Show)
-priv struct Request { tokens: Tokens, kept_an_hour: u64, speed: Option<str>, place: Option<str> }
+pub struct Request { pub tokens: Tokens, pub kept_an_hour: u64 = 0, pub speed: Option<str> = .None, pub place: Option<str> = .None }
 
 /// Dollars for a million tokens, none where the page of the vendor gives no price. `in_us` is what a price is multiplied
 /// with for a call that has to run in the United States.
@@ -43,7 +43,8 @@ priv struct Prices {
 /// The prices of a call whose prompt has more than `above` tokens.
 priv struct LongPrices { above: u64, prices: Prices }
 
-priv struct Listed { usual: Prices, long: Option<LongPrices> = .None }
+/// The prices of a model as its vendor's page had them on the day `retrieved`.
+priv struct Listed { retrieved: str, usual: Prices, long: Option<LongPrices> = .None }
 
 /// The name the price list has for a model: in lower case, without its provider, a mark such as `[1m]` and a date.
 priv fn listed_name(model: str) -> str {
@@ -76,23 +77,51 @@ priv fn Prices.times(it: Prices, factor: f64) -> Prices {
     }
 }
 
-/// What a call of `model` costs in dollars, or none when the list has no price for a part of it.
-priv fn cost_of(model: str, call: Request) -> Option<f64> {
-    let listed = listed_prices(listed_name(model))?
+/// What the price lists say of a call.
+@derive(Eq, Show)
+pub enum Charge {
+    Full { usd: f64, retrieved: str }
+    /// The lists have no price for a part of its tokens, and `usd` is what the others cost.
+    Partial { usd: f64, retrieved: str }
+    /// The lists do not have the model, or no price for what the call was. That is not the same as a cost of nothing.
+    Unpriced
+}
+
+/// The prices that hold for `call`.
+priv fn Listed.for_call(it: Listed, call: Request) -> Option<Prices> {
     let is_fast = call.speed == .Some("fast")
-    let prices = listed.usual.clone()
-    if listed.long is .Some(long) && call.tokens.prompt() > long.above {
+    let prices = it.usual.clone()
+    if it.long is .Some(long) && call.tokens.prompt() > long.above {
         if is_fast { return .None }
         prices = long.prices.clone()
     }
     if is_fast { prices = prices.in_fast_mode()? }
     if call.place == .Some("us") { prices = prices.times(prices.in_us?) }
+    .Some(prices)
+}
+
+/// What a call of `model` costs by the price lists.
+pub fn charge_of(model: str, call: Request) -> Charge {
+    let .Some(listed) = listed_prices(listed_name(model)) else { return .Unpriced }
+    let .Some(prices) = listed.for_call(call) else { return .Unpriced }
     let for_an_hour = std.num.min(call.kept_an_hour, call.tokens.cache_write)
     let parts: [(u64, Option<f64>); 5] = [
         (call.tokens.input, prices.input), (call.tokens.cache_read, prices.cache_read), (call.tokens.cache_write - for_an_hour, prices.written),
         (for_an_hour, prices.written_for_an_hour), (call.tokens.output, prices.output),
     ]
     let usd = 0.0
-    for part in parts { if part.0 > 0 { usd += part.0.to_f64() * part.1? / 1_000_000.0 } }
-    .Some(usd)
+    let priced: u64 = 0
+    let missing: u64 = 0
+    for part in parts {
+        if part.0 == 0 { continue }
+        if part.1 is .Some(price) {
+            usd += part.0.to_f64() * price / 1_000_000.0
+            priced += 1
+        } else { missing += 1 }
+    }
+    if missing == 0 { return .Full { usd, retrieved: listed.retrieved } }
+    if priced > 0 { .Partial { usd, retrieved: listed.retrieved } } else { .Unpriced }
 }
+
+/// What a call of `model` costs in dollars, or none when the list has no price for a part of it.
+priv fn cost_of(model: str, call: Request) -> Option<f64> { if charge_of(model, call) is .Full { usd, .. } { .Some(usd) } else { .None } }

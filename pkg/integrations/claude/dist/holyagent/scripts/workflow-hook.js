@@ -29,7 +29,6 @@ var SYSTEM = `${process.platform}-${process.arch}`;
 var NATIVE = `${SYSTEM}-native`;
 var AOT_VARIABLE = "HOLYAGENT_AOT";
 var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
-
 var here = fileURLToPath(import.meta.url);
 var name = basename(here, ".js");
 var args = process.argv.slice(2);
@@ -50,9 +49,9 @@ var start = () => {
       stdio: ["ignore", "ignore", "ignore"],
       detached: true
     }).unref();
-  if (!fitsBun("1.5.0-b24ebbb199ed"))
+  if (!fitsBun("1.5.0-3401d67a4d28"))
     return;
-  const program = programFile(folder, "1.5.0-b24ebbb199ed");
+  const program = programFile(folder, "1.5.0-3401d67a4d28");
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
     return;
@@ -71,4 +70,5 @@ var start = () => {
 try {
   start();
 } catch {}
+Object.assign(globalThis, { AOT_ID: "1.5.0-3401d67a4d28" });
 await import(new URL(`./${name}.bundle.js`, import.meta.url).href);

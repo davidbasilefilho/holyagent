@@ -2,11 +2,11 @@
 namespace usage
 
 /// The most bytes of a session file that is read. A larger one counts as unreadable.
-priv const MAX_SESSION: u64 = 134_217_728
+pub const MAX_SESSION: u64 = 134_217_728
 
 /// Adds the files with the lines of sessions in `folder` and the folders in it. A link with such a name is one of them,
 /// but a link to a folder is not followed.
-priv fn find_sessions(folder: str, mut found: Vec<str>) needs { std.sys.Fs } {
+pub fn find_sessions(folder: str, mut found: Vec<str>) needs { std.sys.Fs } {
     for entry in listed(folder) {
         if entry.name.starts_with(".") { continue }
         let path = std.path.join(folder, entry.name)
@@ -31,24 +31,30 @@ priv fn pi_sessions() -> str needs { std.sys.Env } fails { Unclear } {
     std.path.join(folder, "sessions")
 }
 
-/// Counts a line of a session of `source`.
-priv fn count_line(mut tally: Tally, source: Source, mut doc: std.json.Doc, line: [u8]) -> () fails { Unclear } {
-    if is_blank(line) { return }
-    try {
-        read_line(mut doc, line)?
-        if source == .Claude { count_claude(mut tally, doc.root())? } else { count_pi(mut tally, doc.root())? }
-    } catch { Odd {} => tally.skipped_lines += 1, Unclear {} => fail Unclear {} }
+/// Gives `take` each entry of a session file whose line `matters`, which says whether it is one of its host. Tells how many
+/// of these lines are none.
+pub fn each_entry(file: str, matters: [u8] -> bool, take: std.json.DocNode -> bool fails E) -> u64 needs { std.sys.Fs } fails { Unreadable, E } {
+    let doc = std.json.Doc.new()
+    let is_first = true
+    let odd: u64 = 0
+    each_line(file, MAX_SESSION) { line =>
+        // Some editors put a mark before the text of a file.
+        let own = if is_first && line.starts_with(b"\xEF\xBB\xBF") { line[3..] } else { line }
+        is_first = false
+        if is_blank(own) || !matters(own) { return }
+        let is_read = (try read_line(mut doc, own)).is_ok()
+        if !is_read || !take(doc.root())? { odd += 1 }
+    }?
+    odd
 }
 
 /// Counts what a session of `source` used.
 priv fn count_session(mut tally: Tally, source: Source, file: str) -> () needs { std.sys.Fs } fails { Unreadable, Unclear } {
-    let doc = std.json.Doc.new()
-    let is_first = true
-    each_line(file, MAX_SESSION) { line =>
-        // Some editors put a mark before the text of a file.
-        let has_mark = is_first && line.starts_with(b"\xEF\xBB\xBF")
-        is_first = false
-        count_line(mut tally, source, mut doc, if has_mark { line[3..] } else { line })?
+    tally.skipped_lines += each_entry(file, { _ => true }) { line =>
+        try {
+            if source == .Claude { count_claude(mut tally, line)? } else { count_pi(mut tally, line)? }
+            true
+        } catch { Odd {} => false, Unclear {} => fail Unclear {} }
     }?
     tally.sessions += 1
 }
