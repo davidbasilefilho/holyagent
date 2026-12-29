@@ -49,6 +49,12 @@ priv fn report_of_agent(context: Context, place: state.Place, row: state.Assignm
 /// report tells what it is evidence for, and where evidence or the report of a success is missing.
 pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> state.Ended
     needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    end_assignment(context, input, false)?
+}
+
+/// Ends an Assignment. With `is_again` its report also takes the place of one that was accepted.
+priv fn end_assignment(context: Context, input: AssignmentClosing, is_again: bool) -> state.Ended
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let place = context.place()?
     let found = context.read(place)?
     let row = found.project.assignment(input.id)?
@@ -61,14 +67,14 @@ pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> s
     if input.accept is .Some(why) {
         accept = .Some(writer.acceptance_from(found.project, row, report, why) catch { state.Unclear {} => fail NotHere {} })
     }
-    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, usage: spend_at_end(context, row)? })?
+    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, is_again, usage: spend_at_end(context, row)? })?
 }
 
 /// Accepts work that succeeded, by the report it has or a better one.
 pub fn Context.accept_assignment(context: Context, input: Accepting) -> state.Ended
     needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     if input.report.is_some() && !input.carry_forward {
-        return context.close_assignment(AssignmentClosing { id: input.id.clone(), outcome: .Success, accept: .Some(input.rationale.clone()), report: input.report.clone() })?
+        return end_assignment(context, AssignmentClosing { id: input.id.clone(), outcome: .Success, accept: .Some(input.rationale.clone()), report: input.report.clone() }, true)?
     }
     if input.report.is_some() { fail NotHere {} }
     let place = context.place()?

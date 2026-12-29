@@ -182,11 +182,11 @@ priv fn follow(
     end
 }
 
-/// Runs a command under the line of this user and answers how it ended. It waits for its turn, and `on_wait` hears why
-/// when there is none at first. The slot is given back when the command ends, or when SIGINT, SIGTERM or SIGHUP ends it.
+/// Runs a command under the line of this user and answers how it ended. It waits for its turn, and `say` hears why
+/// when there is none at first, and after a measurement how much else ran beside it. The slot is given back when the command ends, or when SIGINT, SIGTERM or SIGHUP ends it.
 /// After an `IoError` the command has not started and no slot is held, so the caller may still run it in another way.
 pub fn run(
-    call: Call, on_wait: str -> (),
+    call: Call, say: str -> (),
 ) -> Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { std.sys.IoError, NoStart, Lost } {
     let directory = line_folder()
     let sleeper = Sleeper.open()?
@@ -210,14 +210,22 @@ pub fn run(
         until: .None
         from: .Some(call.from.clone())
     }
-    let path = match wait_turn(mut sleeper, directory, move job, on_wait)? {
+    let path = match wait_turn(mut sleeper, directory, move job, say)? {
         .Taken(path) => path.clone()
         .Stopped(signal) => return .Stopped(code_after(signal))
     }
     defer { let _ = (try release(path)).ok() }
     let start = std.sys.Clock.now()
+    let before = Machine.cpu_times()
+    let own_before = children_seconds()
     let end = follow(mut sleeper, call, .Some(path.clone()))?
-    let minutes = (std.sys.Clock.now() - start).to_f64() / 60_000_000_000.0
+    let seconds = (std.sys.Clock.now() - start).to_f64() / 1_000_000_000.0
+    let minutes = seconds / 60.0
+    let cores = Machine.cores()
+    if asked.measure && !end.is_stopped && busy_cores(before, Machine.cpu_times(), cores) is .Some(busy) {
+        let others = std.f64.max(0.0, busy - (children_seconds() - own_before) / seconds)
+        say("other programs used ${std.text.fmt_f64_fixed(others, 1)} of $cores cores while this measured")
+    }
     if minutes >= KEPT_FROM_MINUTES && !end.is_stopped {
         // One that failed says nothing of its length, but the memory it reached was needed.
         let spent: Option<f64> = if end.code == 0 { .Some(std.f64.round(minutes * 10.0) / 10.0) } else { took.minutes }

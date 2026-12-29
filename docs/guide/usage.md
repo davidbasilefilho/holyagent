@@ -163,7 +163,7 @@ Inspect or change the mode with `holyagent-cli state mode`, `state mode <branch|
 
 The active mode is chosen in this order: (1) your clone's Git config (`holyagent.stateMode` / `stateBranch`), (2) your global Git config for that remote URL, and (3) `vcs.stateMode` / `vcs.stateBranch` in `.holyagent/config.json` read strictly from `origin/HEAD` (never from an unmerged branch).
 
-HolyAgent refuses mode switches that would strand existing records (such as leaving `branch` once the branch exists, entering `branch` while `work` or `local` records exist, or switching to `local` while Git tracks `.holyagent/`). Files under `.holyagent/local/` are always kept out of Git. Because `branch` and `work` records may be public, HolyAgent keeps [personal facts](state.md#what-stays-out-of-shared-records) out of them and stores requests as points rather than chat quotes.
+When you leave `branch` for `local` or `work`, the records go with you: `local` puts them in every work tree of the clone, `work` in the one you are in. HolyAgent refuses mode switches that would strand existing records (such as entering `branch` while `work` or `local` records exist, or switching to `local` while Git tracks `.holyagent/`). Files under `.holyagent/local/` are always kept out of Git. Because `branch` and `work` records may be public, HolyAgent keeps [personal facts](state.md#what-stays-out-of-shared-records) out of them and stores requests as points rather than chat quotes.
 
 ## Defaults and how to override them
 

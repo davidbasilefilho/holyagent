@@ -130,8 +130,21 @@ export const removeFile = (path: string): Promise<void> => {
   return bun === undefined ? unlink(path) : bun.file(path).delete()
 }
 
-/** The whole standard input as text: `Bun.stdin.text()` on Bun, Node's stream consumer on Node. */
-export const readStdin = (): Promise<string> => {
+/**
+ * The whole standard input as text: `Bun.stdin` on Bun, Node's stream consumer on Node. The signal
+ * lets go of a pipe that stays open, which would otherwise keep the process alive.
+ */
+export const readStdin = async (signal?: AbortSignal): Promise<string> => {
   const bun = bunRuntime()
-  return bun === undefined ? text(process.stdin) : bun.stdin.text()
+  if (bun === undefined) {
+    signal?.addEventListener("abort", () => process.stdin.destroy())
+    return text(process.stdin)
+  }
+  const reader = bun.stdin.stream().getReader()
+  signal?.addEventListener("abort", () => void reader.cancel())
+  const decoder = new TextDecoder()
+  let read = ""
+  for (let part = await reader.read(); !part.done; part = await reader.read())
+    read += decoder.decode(part.value, { stream: true })
+  return read + decoder.decode()
 }

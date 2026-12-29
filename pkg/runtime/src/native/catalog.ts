@@ -16,6 +16,7 @@ import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { decodeInput } from "@holyagent/core/domain/input.ts"
+import { STATUS_CHARS } from "@holyagent/core/domain/project-data.ts"
 import { Data, Effect, type Schema } from "effect"
 
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
@@ -132,7 +133,12 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     (context, input: typeof overviewSchemas.status.Encoded) =>
       status(context, input).pipe(
         Effect.map((snapshot) =>
-          statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip }),
+          statusFrom(snapshot, {
+            spend: true,
+            requireShip: snapshot.requireShip,
+            statusChars: STATUS_CHARS,
+            statusAt: snapshot.statusAt,
+          }),
         ),
       ),
   ),

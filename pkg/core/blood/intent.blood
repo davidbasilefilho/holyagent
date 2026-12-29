@@ -52,6 +52,8 @@ pub struct IntentNote { pub id: str, pub text: str, pub path: str }
 @derive(Eq, Show, std.Json)
 pub struct WholeIntent {
     pub intent: state.Intent
+    /// When its status was written.
+    pub status_at: Option<str>
     pub spend: Option<state.Spend>
     /// The branches it has commits on, the first one first.
     pub branches: Vec<str>
@@ -113,9 +115,11 @@ pub fn Context.create_intent(context: Context, draft: state.IntentDraft) -> Crea
 
 pub fn Context.show_intent(context: Context, input: Choice) -> WholeIntent
     needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
-    let found = context.read(context.place()?)?
+    let place = context.place()?
+    let found = context.read(place)?
     let intent = found.project.chosen(found.local, input.id)?
     WholeIntent {
+        status_at: place.status_time(intent),
         spend: found.project.spend(intent.id), branches: branches_of(found.project, intent.id), pulls: pulls_of(found.project, intent.id),
         notes: notes_for(intent.id), links: state.Links { branches: found.project.branches.clone(), pulls: found.project.pulls.clone() }, intent,
     }

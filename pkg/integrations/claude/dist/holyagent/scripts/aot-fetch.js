@@ -6847,6 +6847,10 @@ var spawnProcess = (options) => {
       stdout: streamOf(child.stdout),
       stderr: streamOf(child.stderr),
       kill: (signal) => child.kill(signal),
+      cpuSeconds: () => {
+        const took = child.resourceUsage()?.cpuTime.total;
+        return took === undefined ? undefined : Number(took) / 1e6;
+      },
       unref: () => child.unref()
     };
   }
@@ -6876,6 +6880,9 @@ var spawnProcess = (options) => {
     stderr: child.stderr === null ? empty3() : streamOf(Readable.toWeb(child.stderr)),
     kill: (signal) => {
       child.kill(signal);
+    },
+    cpuSeconds: () => {
+      return;
     },
     unref: () => child.unref()
   };
@@ -7081,7 +7088,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-4bd6966384cf", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-556cbe7c8388", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));

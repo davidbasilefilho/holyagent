@@ -37,6 +37,7 @@ whether another died, which nothing announces.
 | ------------------------------------ | ----------------------------------------------------------------------- |
 | `line_folder()`                      | The folder of this user's line, `directory` below                       |
 | `read_line(directory)`               | The jobs that run, and those that wait in the order of service          |
+| `busy_under(holders)`                | How many cores each job in a slot used while it watched for a second    |
 | `order_line(directory, ids, said)`   | Puts jobs first because the person said so; answers the ids not in line |
 | `reserve_turn(directory, folder, …)` | Keeps a turn for the work a folder prepares                             |
 | `cancel_turn(directory, folder)`     | Gives it back                                                           |

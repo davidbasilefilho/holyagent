@@ -27,6 +27,7 @@ import { renameLegacyNames } from "./migration-names.ts"
 import { personHere, requireImpersonal } from "./person.ts"
 import { recordTouched } from "./reminders.ts"
 import { scanMatching } from "./scan.ts"
+import { statusTimeFile } from "./status-time.ts"
 import { commitState, type Environment, type Resolved } from "./tree.ts"
 
 /** The relative paths below the state folder that match, in a stable order. */
@@ -384,11 +385,13 @@ const persist = (
         )
     const intents = [...(change.intents ?? []), ...project.intents]
     const files: Array<File> = []
-    for (const intent of change.intents ?? [])
-      files.push({
-        path: intentFile(directory, intent),
-        content: yield* encodeJson(Intent, intent),
-      })
+    for (const intent of change.intents ?? []) {
+      const before = project.intents.find(({ id }) => id === intent.id)
+      files.push(
+        { path: intentFile(directory, intent), content: yield* encodeJson(Intent, intent) },
+        ...(yield* statusTimeFile(directory, intent, before)),
+      )
+    }
     for (const assignment of change.assignments ?? []) {
       const intent = intents.find((candidate) => candidate.id === assignment.intentId)
       if (intent === undefined)

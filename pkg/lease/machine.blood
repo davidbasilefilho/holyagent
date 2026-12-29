@@ -19,7 +19,7 @@ pub struct Memory {
 pub struct CpuTimes { pub idle: u64, pub total: u64 }
 
 /// The calls into the system that this package makes, for `main` to provide beside `std.sys.Host`.
-pub bundle System = { std.os.Libc, std.os.KqueueSys, std.sys.ProcSys, Priorities, Averages, LinuxCalls, MacCalls }
+pub bundle System = { std.os.Libc, std.os.KqueueSys, std.sys.ProcSys, Priorities, Averages, Usages, LinuxCalls, MacCalls }
 
 /// The mean load of the last minute, five minutes and quarter of an hour, as C has them.
 @repr(C)

@@ -86,6 +86,15 @@ pub fn keep_session_intent(directory: str, session: str, intent: str) -> () need
     write_json(local_path(directory, "active-intent/session-$session.json"), ChosenIntent { intent_id: intent.clone() })?
 }
 
+/// Whether a session put the Intent in use, for a caller that has it only because no other is open. A choice nobody can
+/// read counts as none.
+pub fn is_session_intent(directory: str, intent: str) -> bool needs { std.sys.Fs } {
+    for name in json_files(local_path(directory, "active-intent")) ?? [] {
+        if name.starts_with("session-") && (chosen(directory, "active-intent/$name") ?? .None) == .Some(intent.clone()) { return true }
+    }
+    false
+}
+
 /// The start of the SHA-1 of `text`, in hexadecimal digits.
 priv fn sha1_start(text: str, digits: u64) -> str { std.enc.hex_str(std.crypto.sha1(text))[..digits].clone() }
 

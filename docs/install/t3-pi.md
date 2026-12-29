@@ -38,7 +38,7 @@ holyagent update --dry-run   # preview what will update
 holyagent update             # update the CLI and Pi package together
 ```
 
-To install a specific stable release that is newer than yours, pass `--version <0.x.y>`.
+To install a specific stable release that is newer than yours, pass `--version <0.x.y>`. A version from the `next` or `dev` channel is not updated this way: the command names the `npm install` line of its channel instead.
 
 ## What setup configures
 

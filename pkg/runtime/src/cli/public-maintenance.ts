@@ -29,6 +29,15 @@ const failure = (message: string, result?: ShellResult) => {
   return new Verbatim("", details ? `${message}\n${details}\n` : `${message}\n`, 1)
 }
 
+/** The version of the running package, whose bundle can say less than the manifest it came with. */
+const runningVersion = (root: string | undefined) =>
+  root === undefined
+    ? Effect.succeed(installedVersion)
+    : readJsonObject(join(root, "package.json")).pipe(
+        Effect.map(({ version }) => (typeof version === "string" ? version : installedVersion)),
+        Effect.orElseSucceed(() => installedVersion),
+      )
+
 /** Installs the same verified stable npm version in Pi and on the global command path. */
 export const updateInstallation = Effect.fn("updateInstallation")(function* (
   env: Env,
@@ -38,6 +47,12 @@ export const updateInstallation = Effect.fn("updateInstallation")(function* (
 ) {
   const target =
     requested === undefined ? undefined : yield* choiceFlag(RELEASE, "version", requested, USAGE)
+  // A prerelease follows the channel its version names, which this command never installs from.
+  const channel = /-(dev|next)\./.exec(yield* runningVersion(installedPackageRoot))?.[1]
+  if (target === undefined && channel !== undefined) {
+    const said = `This HolyAgent is from the ${channel} channel, and \`holyagent update\` installs stable versions only. Update it with \`npm install -g holyagent@${channel}\`, and where Pi loads HolyAgent from npm also with \`pi install npm:holyagent@${channel}\`. To move to a stable version, name it with --version.`
+    return dryRun ? new Verbatim(`${said}\n`, "", 0) : failure(said)
+  }
   const shell = yield* Shell
   if (Option.isNone(yield* shell.which("npm")))
     return failure("npm was not found. Install Node.js and reopen your terminal.")

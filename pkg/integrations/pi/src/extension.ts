@@ -1568,7 +1568,10 @@ export const createExtension =
           const status =
             snapshot === undefined
               ? yield* coreServices!.status(project, signal)
-              : statusFrom(snapshot, { requireShip: snapshot.requireShip })
+              : statusFrom(snapshot, {
+                  requireShip: snapshot.requireShip,
+                  statusAt: snapshot.statusAt,
+                })
           const reconcile = RECONCILED.has(reason)
             ? coreServices === undefined && nativeContext !== undefined
               ? reconcileRows(yield* coreReconcile(nativeContext, {}), wordsFor("pi"))

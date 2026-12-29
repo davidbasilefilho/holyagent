@@ -15,6 +15,8 @@ pub struct Place { pub id: str, pub job: Job }
 pub struct Line {
     /// The jobs that hold a slot: none for one whose file does not describe it.
     pub running: Vec<Option<Job>>
+    /// The process that holds the slot of each of them, where its file says it.
+    pub holders: Vec<Option<u64>>
     /// The jobs in line and the turns kept for one, in the order of service.
     pub waiting: Vec<Place>
     /// What the person said of the order, while a job it names still waits.
@@ -99,7 +101,12 @@ pub fn read_line(directory: str) -> Line needs { std.sys.Fs, std.sys.Clock, std.
     let order = order_in(files)
     serve(mut places, ids_in(order), last_spoken(directory)?, now)
     let is_in_use = places.any { place => ids_in(order).contains(place.id) }
-    Line { running: running_in(files), waiting: places, order: if is_in_use { order } else { .None } }
+    Line {
+        running: running_in(files)
+        holders: [pid_in(file.text) for file in files if file.kind == .Slot]
+        waiting: places
+        order: if is_in_use { order } else { .None }
+    }
 }
 
 /// Puts the places with these ids at the head of the line, in this order, with the person's words beside it. Answers the

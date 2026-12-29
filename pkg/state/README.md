@@ -35,12 +35,12 @@ may not exist.
 
 ## Modes
 
-| Function                                                     | Does                                                                                                |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `read_mode(folder)`, `read_branch(folder)`                   | Says the state mode or the state branch, and who chose it: the clone, the person or the project     |
-| `set_mode(folder, mode, scope)`                              | Chooses the mode for the person or the clone. The records of the branch go with it to the work tree |
-| `set_branch(folder, name, scope)`                            | Chooses the state branch                                                                            |
-| `repository_to_ask(folder)`, `choose_mode(folder, scope, …)` | Finds the mode a project should have, or the question for the person. Neither writes anything       |
+| Function                                                     | Does                                                                                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `read_mode(folder)`, `read_branch(folder)`                   | Says the state mode or the state branch, and who chose it: the clone, the person or the project                            |
+| `set_mode(folder, mode, scope)`                              | Chooses the mode for the person or the clone. The records of the branch go with it: to every work tree in the mode `local` |
+| `set_branch(folder, name, scope)`                            | Chooses the state branch                                                                                                   |
+| `repository_to_ask(folder)`, `choose_mode(folder, scope, …)` | Finds the mode a project should have, or the question for the person. Neither writes anything                              |
 
 This package has no network of its own, so the caller asks GitHub about `repository_to_ask` (`GET repos/<owner>/<name>`)
 and gives the answer to `choose_mode` as `GitHubSays`. `ModeRefused` says why a choice was not taken.

@@ -1066,6 +1066,60 @@ const migrationMarker = (common: string, top: string) =>
     ),
   )
 
+/** The file that names the commit of the state branch whose records were copied into a work tree. */
+const copyMark = (common: string, top: string) =>
+  migrationMarker(common, top).pipe(
+    Effect.map((marker) => join(common, "holyagent", "copied", basename(marker))),
+  )
+
+/**
+ * Removes from a work tree the records that a change away from `branch` copied there and that
+ * nobody changed since. The branch has them, and the one of another work tree may be newer.
+ */
+const dropCopies = (common: string, top: string, worktree: string, env: Environment) =>
+  Effect.gen(function* () {
+    const mark = yield* copyMark(common, top)
+    const commit = (yield* readText(mark))?.trim()
+    if (commit === undefined) return
+    const listing = yield* git(worktree, env, [
+      "ls-tree",
+      "-r",
+      "-z",
+      "--full-tree",
+      commit,
+      `${STATE_DIRECTORY}/`,
+    ])
+    const copied = new Map(
+      listing.stdout.split("\0").map((row) => {
+        const [facts = "", path = ""] = row.split("\t")
+        return [path, facts.split(" ")[2]] as const
+      }),
+    )
+    const source = stateDirectory(top)
+    for (const { path, status } of yield* workTreeEntries(top, env)) {
+      const blob = copied.get(`${STATE_DIRECTORY}/${path}`)
+      if (blob === undefined || status !== "??" || !(yield* isPlainFile(source, path))) continue
+      if ((yield* kindAt(join(stateDirectory(worktree), path))) === undefined) continue
+      const file = join(source, path)
+      const bytes = yield* io(file, () => readFile(file))
+      const digest = createHash(blob.length === 64 ? "sha256" : "sha1")
+        .update(`blob ${bytes.length}\0`)
+        .update(bytes)
+        .digest("hex")
+      if (digest !== blob) continue
+      yield* io(file, () => rm(file))
+      for (let folder = dirname(file); folder.startsWith(source); folder = dirname(folder)) {
+        const emptied = folder
+        const removed = yield* io(emptied, () => rmdir(emptied)).pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        )
+        if (!removed) break
+      }
+    }
+    yield* io(mark, () => rm(mark))
+  })
+
 /** One clone-wide journal protects readers from an incomplete migration. */
 const migrationJournalPath = (common: string) =>
   join(common, "holyagent", "migration", "journal.json")
@@ -1108,6 +1162,10 @@ const migrateWorkTree = <E>(
       target,
       Effect.gen(function* () {
         if (!(yield* pendingMigration(common)) && (yield* fileExists(marker))) return
+        if (!(yield* pendingMigration(common))) {
+          yield* authorize
+          yield* dropCopies(common, top, worktree, env)
+        }
         if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
           yield* authorize
           yield* io(marker, () =>
@@ -1993,21 +2051,21 @@ const valueRestore = (top: string, env: Environment, flag: "--local" | "--global
     ),
   )
 
-/** The per-clone files of the state folder that go with the records when the mode changes. */
+/**
+ * The per-clone files of the state folder that go with the records when the mode changes, with the
+ * one that hides them from git.
+ */
 const LOCAL_WITH_RECORDS =
-  /^local\/(?:specialists\.json|work-trees\.json|active-intent\/[^/]+\.json)$/
+  /^local\/(?:\.gitignore|specialists\.json|work-trees\.json|active-intent\/[^/]+\.json)$/
 
 /**
- * Copies the records of the state worktree into the `.holyagent/` of the work tree at `top`, for a
- * mode that keeps them there. The branch keeps its own, so nothing is lost by the change. A file
- * that is there already with other content stops the copy before it writes anything, unless git
- * holds it as it is.
+ * The records of the state worktree as files of the `.holyagent/` of the work tree at `top`. A file
+ * that is there already with other content is refused, unless git holds it as it is.
  */
-const copyRecordsHere = (top: string, worktree: string, env: Environment) =>
+const copiesFor = (top: string, worktree: string, env: Environment) =>
   Effect.gen(function* () {
     const from = stateDirectory(worktree)
     const to = stateDirectory(top)
-    if (!(yield* isDirectory(from))) return
     yield* requireStateFolder(to)
     const paths = (yield* io(from, () => scanFiles(from))).filter(
       (path) => path !== CONFIG_FILE && (STATE_FILE.test(path) || LOCAL_WITH_RECORDS.test(path)),
@@ -2033,14 +2091,53 @@ const copyRecordsHere = (top: string, worktree: string, env: Environment) =>
         !(yield* sameBytes(join(from, path), target))
       )
         return yield* new StateModeRefused({
-          reason: `${STATE_DIRECTORY}/${path} of this work tree differs from the record on the state branch; keep the one that is right, then change the mode`,
+          reason: `${STATE_DIRECTORY}/${path} of the work tree ${top} differs from the record on the state branch; keep the one that is right, then change the mode`,
         })
       records.push({
         path: target,
         content: yield* io(path, () => readFile(join(from, path), "utf8")),
       })
     }
-    for (const { path, content } of records) yield* commitFile(path, content)
+    return records
+  })
+
+/**
+ * The work trees that get the records in the mode `local`, which keeps them in each: all but the
+ * one of the branch, those whose folder is gone and those whose branch has state in git.
+ */
+const localTrees = (
+  top: string,
+  worktree: string,
+  listed: ReadonlyArray<Listed>,
+  env: Environment,
+) =>
+  Effect.filter(
+    listed.map((tree) => tree.path).filter((path) => path !== top && path !== worktree),
+    (path) =>
+      Effect.gen(function* () {
+        if ((yield* kindAt(join(path, ".git"))) === undefined) return false
+        return (yield* gitText(path, env, ["ls-files", "--", ...TRACKED_STATE_PATHSPEC])) === ""
+      }),
+  )
+
+/**
+ * Copies the records of the state worktree into the `.holyagent/` of the work trees `tops`, for a
+ * mode that keeps them there. The branch keeps its own, so nothing is lost by the change. All are
+ * checked before the first file is written. Each gets a mark of the commit it was copied from, by
+ * which {@link dropCopies} tells what nobody changed.
+ */
+const copyRecords = (
+  tops: ReadonlyArray<string>,
+  worktree: string,
+  common: string,
+  env: Environment,
+) =>
+  Effect.gen(function* () {
+    if (!(yield* isDirectory(stateDirectory(worktree)))) return
+    const records = yield* Effect.forEach(tops, (top) => copiesFor(top, worktree, env))
+    const commit = yield* gitText(worktree, env, ["rev-parse", "HEAD"])
+    for (const top of tops) yield* commitFile(yield* copyMark(common, top), commit)
+    for (const { path, content } of records.flat()) yield* commitFile(path, content)
   })
 
 /**
@@ -2058,12 +2155,13 @@ const takeRecordsIn = (common: string, branch: string) =>
  * Sets the state mode in the user's entry for the project or in the clone's git config, holding the
  * worktree lock that creating the state branch also holds, so a branch is not made between the
  * checks and the write. The records go with the mode: a change away from `branch` copies them into
- * the `.holyagent/` of this work tree and leaves the branch as it is, and one onto it takes in
- * those of every work tree, as a clone from before the state branch does; `local` is refused while
- * git tracks state in `.holyagent/` (its config file is settings), which an exclude entry cannot
- * hide. The checks apply to the mode that results: a clone's own setting outranks the user's entry,
- * so a write to the entry can leave the mode as it is. Setting `local` adds the exclude entry
- * before the mode, so the records are never exposed to git, and any other mode removes it after.
+ * the `.holyagent/` of this work tree, and for `local` of every other one too, since each has its
+ * own there; it leaves the branch as it is, and one onto it takes in those of every work tree, as a
+ * clone from before the state branch does; `local` is refused while git tracks state in
+ * `.holyagent/` (its config file is settings), which an exclude entry cannot hide. The checks apply
+ * to the mode that results: a clone's own setting outranks the user's entry, so a write to the
+ * entry can leave the mode as it is. Setting `local` adds the exclude entry before the mode, so the
+ * records are never exposed to git, and any other mode removes it after.
  */
 export const setStateMode = (
   cwd: string,
@@ -2102,7 +2200,10 @@ export const setStateMode = (
             reason: `the repository tracks state in ${STATE_DIRECTORY}/, which an exclude entry cannot hide; use local only after the tracked state is removed from git, work only in a repository its owner controls (it commits the state with the work), or ask the owner; see docs/guide/usage.md`,
           })
         if (effective === "local") yield* excludeState(top, common, env)
-        if (worktree !== undefined) yield* copyRecordsHere(top, worktree, env)
+        if (worktree !== undefined) {
+          const others = effective === "local" ? yield* localTrees(top, worktree, listed, env) : []
+          yield* copyRecords([top, ...others], worktree, common, env)
+        }
         if (joining && branch !== undefined && (yield* holdsRecords(top, listed)))
           yield* takeRecordsIn(common, branch)
         // Leaving local removes the entry after the mode write, so a failure there must put the

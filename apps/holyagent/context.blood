@@ -48,8 +48,9 @@ priv fn section(title: str, value: toon.Value, step: Step) -> str {
         // The step after the name of a list is a row, and the one after that a field.
         if path.len() > 1 && path[1] is .Index(row) && row >= step.rows { .Omit }
         else if path.len() == 3 && path[1] is .Index(_) && part is .Text(text) {
-            let most = if key == "objective" { step.chars } else if key == "status" { step.status_chars } else { OTHER_CHARS }
-            .With(.Text(clip(text, most)))
+            if key == "status" { .With(.Text(state.first_lines(text, step.status_chars))) } else {
+                .With(.Text(clip(text, if key == "objective" { step.chars } else { OTHER_CHARS })))
+            }
         } else { .Keep }
     }
     let lines: Vec<str> = ["$title:", toon.encode(narrowed)]

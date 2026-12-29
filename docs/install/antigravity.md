@@ -35,7 +35,7 @@ In a T3 Code thread, the session-start hook delivers both the root instructions 
 
 ### If you install Node.js with mise
 
-When `node` comes from [mise](https://mise.jdx.dev), untrusted directories—including newly created Git worktrees—block `node` and `holyagent-cli`. Trust the parent directory where you keep your repositories once:
+HolyAgent's commands run in a folder [mise](https://mise.jdx.dev) does not trust, such as a new Git worktree, even when `node` or `bun` is mise's shim. The exception is `holyagent-cli` installed into mise's own Node with only mise's shims on your `PATH`, because then mise starts the command itself. In that case, trust the parent directory where you keep your repositories once:
 
 ```sh
 mise settings add trusted_config_paths <projects-dir>
