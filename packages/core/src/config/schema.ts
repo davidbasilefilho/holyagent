@@ -1,14 +1,13 @@
 import { Effect, Schema, SchemaGetter } from "effect"
 
 import { CouncilRole } from "../domain/council.ts"
-import { RoleTask } from "../domain/route.ts"
+import type { RoleTask } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
 import { orchestrationOrder } from "../pi/domains.ts"
 import { fastRoute } from "../pi/fast.ts"
 import { MINIMAX_ROUTES } from "../pi/minimax/routes.ts"
 import { OPENCODE_GO_ROUTES } from "../pi/opencode-go/routes.ts"
 import { ZAI_ROUTES } from "../pi/zai/routes.ts"
-import { EvidenceDataset } from "../routing/evidence.ts"
 import { StateMode } from "../state/mode.ts"
 import { CAPABILITIES, type CapabilityFeature } from "./capabilities.ts"
 import { COUNCIL_INTEGRATIONS } from "./integrations.ts"
@@ -474,43 +473,6 @@ const PiSection = defaulted(
   {},
 )
 
-/** A declared candidate is a configured allowlist entry, not a live entitlement check. */
-const DeclaredCandidate = Schema.Struct({
-  role: RoleTask,
-  harness: Schema.Literals(["pi", "claude"]),
-  provider: Schema.Literals([...PiProvider.literals, "anthropic"]),
-  model: ModelId,
-  effort: Thinking,
-  plan: Schema.String,
-  tier: Schema.Literals(["normal", "fast"]),
-  availability: Schema.Literals(["yes", "no", "unknown"]),
-  capabilities: Schema.Record(Schema.String, Schema.Literals(["yes", "no", "unknown"])),
-  requiredCapabilities: Schema.Array(Schema.String),
-  identityStable: Schema.Boolean,
-})
-
-/** The exact benchmark and required model capabilities for one role and harness. */
-const RoutingBenchmark = Schema.Struct({
-  role: RoleTask,
-  harness: Schema.Literals(["pi", "claude"]),
-  benchmark: Schema.String,
-  benchmarkVersion: Schema.String,
-  benchmarkHarness: Schema.String,
-  qualityUnit: Schema.String,
-  requiredCapabilities: Schema.Array(Schema.String),
-})
-
-/** Versioned routing evidence and declared candidate allowlist. */
-export const RoutingSettings = Schema.Struct({
-  version: Schema.Literal(1),
-  evidence: EvidenceDataset,
-  candidates: Schema.Array(DeclaredCandidate),
-  benchmarks: Schema.Array(RoutingBenchmark),
-  maxAgeDays: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
-})
-/** One configured routing dataset. */
-export type RoutingSettings = typeof RoutingSettings.Type
-
 /**
  * The `claude` section: read only by the Claude plugin. It holds the integration's switch, `enable`
  * (on until the user turns it off; only the user's config decides it, see `USER_ONLY` in
@@ -555,7 +517,6 @@ export const Config = Schema.Struct({
   claude: ClaudeSection,
   codex: CodexSection,
   agy: AgySection,
-  routing: Schema.optionalKey(RoutingSettings),
 })
 /** The HolyAgent config with every default filled in. */
 export type Config = typeof Config.Type

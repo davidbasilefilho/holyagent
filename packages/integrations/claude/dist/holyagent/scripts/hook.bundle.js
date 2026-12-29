@@ -12958,14 +12958,14 @@ var init_routes = __esm(() => {
   };
 });
 
-var ROLE_DOMAIN, maintainer = (point, evidence) => evidence === undefined ? { kind: "maintainer", point } : { kind: "maintainer", point, evidence }, evidence = (row) => ({ kind: "evidence", row }), GLM_OVER_KIMI, GO_LAST, DOMAIN_ORDER, providersFor = (domain, enabled) => {
-  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider);
-  const present = new Set(enabled);
+var ROLE_DOMAIN, maintainer = (point, evidence) => evidence === undefined ? { kind: "maintainer", point } : { kind: "maintainer", point, evidence }, evidence = (row) => ({ kind: "evidence", row }), GLM_OVER_KIMI, GO_LAST, DOMAIN_ORDER, orchestrationOrder = (written) => {
+  const named = DOMAIN_ORDER.orchestration.map((entry) => entry.provider);
+  const present = new Set(written);
   return [
     ...named.filter((provider) => present.has(provider)),
     ...[...present].filter((provider) => !named.includes(provider))
   ];
-}, orchestrationOrder = (written) => providersFor("orchestration", written);
+};
 var init_domains = __esm(() => {
   ROLE_DOMAIN = {
     "Explorer.map": "light",
@@ -13190,53 +13190,6 @@ var init_fast = __esm(() => {
     zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
     "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
   };
-});
-
-var observation, EvidenceDataset;
-var init_evidence = __esm(() => {
-  init_dist();
-  observation = {
-    role: String6,
-    harness: String6,
-    provider: String6,
-    model: String6,
-    effort: String6,
-    plan: String6,
-    tier: Literals(["normal", "fast"]),
-    benchmark: String6,
-    benchmarkVersion: String6,
-    benchmarkHarness: String6,
-    qualityUnit: String6,
-    direction: Literals(["higher", "lower"]),
-    quality: Number6,
-    measuredAt: String6,
-    sourceUrl: String6,
-    confidence: String6
-  };
-  EvidenceDataset = Struct({
-    version: Literal2(1),
-    revision: String6,
-    retrievedAt: String6,
-    generatedAt: String6,
-    rows: ArraySchema(Union2([
-      Struct({
-        ...observation,
-        costKind: Literal2("quality-only")
-      }),
-      Struct({
-        ...observation,
-        region: String6,
-        monthlyUsd: Number6,
-        allowance: String6,
-        utilization: String6,
-        cacheAssumptions: String6,
-        taskCostUsd: Number6,
-        costKind: Literals(["subscription", "api-fallback"]),
-        planSourceUrl: String6,
-        planSourceDate: String6
-      })
-    ]))
-  });
 });
 
 var BILLION_CONTEXT_GUARDRAILS_FILE;
@@ -13827,18 +13780,16 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
     })()
   ]));
   return { ...pi, routes };
-}, PiSection, DeclaredCandidate, RoutingBenchmark, RoutingSettings, ClaudeSection, CodexSection, AgySection, Config, ConfigFile, defaultConfig;
+}, PiSection, ClaudeSection, CodexSection, AgySection, Config, ConfigFile, defaultConfig;
 var init_schema = __esm(() => {
   init_dist();
   init_council();
-  init_route();
   init_routes();
   init_domains();
   init_fast();
   init_routes2();
   init_routes4();
   init_routes3();
-  init_evidence();
   init_mode();
   init_capabilities();
   init_integrations();
@@ -13964,35 +13915,6 @@ var init_schema = __esm(() => {
     decode: transform(withProviderRoutes),
     encode: transform((pi) => pi)
   })), {});
-  DeclaredCandidate = Struct({
-    role: RoleTask,
-    harness: Literals(["pi", "claude"]),
-    provider: Literals([...PiProvider.literals, "anthropic"]),
-    model: ModelId,
-    effort: Thinking,
-    plan: String6,
-    tier: Literals(["normal", "fast"]),
-    availability: Literals(["yes", "no", "unknown"]),
-    capabilities: Record(String6, Literals(["yes", "no", "unknown"])),
-    requiredCapabilities: ArraySchema(String6),
-    identityStable: Boolean3
-  });
-  RoutingBenchmark = Struct({
-    role: RoleTask,
-    harness: Literals(["pi", "claude"]),
-    benchmark: String6,
-    benchmarkVersion: String6,
-    benchmarkHarness: String6,
-    qualityUnit: String6,
-    requiredCapabilities: ArraySchema(String6)
-  });
-  RoutingSettings = Struct({
-    version: Literal2(1),
-    evidence: EvidenceDataset,
-    candidates: ArraySchema(DeclaredCandidate),
-    benchmarks: ArraySchema(RoutingBenchmark),
-    maxAgeDays: Int.check(isBetween2({ minimum: 1, maximum: 365 }))
-  });
   ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
   CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
   AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
@@ -14006,8 +13928,7 @@ var init_schema = __esm(() => {
     pi: PiSection,
     claude: ClaudeSection,
     codex: CodexSection,
-    agy: AgySection,
-    routing: optionalKey2(RoutingSettings)
+    agy: AgySection
   });
   ConfigFile = toEncoded2(Config);
   defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});
@@ -14040,7 +13961,7 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
     return value;
   const entries = Object.entries(value);
   return Object.fromEntries(rest.length === 0 ? entries.filter(([name]) => name !== key) : entries.map(([name, item]) => [name, name === key ? withoutAt(item, rest) : item]));
-}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value, current = (value) => withLegacyWords(withoutNullVcs(value)), readConfigFile = (path) => readText3(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
+}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, withoutRemovedSettings = (value) => isRecord(value) && Object.hasOwn(value, "routing") ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "routing")) : value, withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value, current = (value) => withLegacyWords(withoutNullVcs(withoutRemovedSettings(value))), readConfigFile = (path) => readText3(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
   const userPath = userConfigFile(env);
   const user = yield* readConfigFile(userPath);
   let project;
@@ -17023,7 +16944,7 @@ __export(exports_settings, {
   unsetSetting: () => unsetSetting
 });
 import { join as join47 } from "path";
-var integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, OPAQUE, typeOf = (ast) => {
+var integrationOf = (name) => INTEGRATIONS.find((integration) => integration === name?.trim()), SETTING_GROUPS, HIDDEN, typeOf = (ast) => {
   switch (ast._tag) {
     case "Boolean":
       return { kind: "boolean" };
@@ -17067,7 +16988,7 @@ var integrationOf = (name) => INTEGRATIONS.find((integration) => integration ===
   const path = prefix.join(".");
   if (HIDDEN.has(path))
     return [];
-  if (ast._tag === "Objects" && ast.indexSignatures.length === 0 && !OPAQUE.has(path))
+  if (ast._tag === "Objects" && ast.indexSignatures.length === 0)
     return ast.propertySignatures.flatMap((signature) => typeof signature.name === "string" ? walk(signature.type, [...prefix, signature.name]) : []);
   return [
     {
@@ -17280,11 +17201,9 @@ var init_settings3 = __esm(() => {
     { name: "agy", title: "Antigravity CLI: the integration switch" },
     { name: "vcs", title: "Version control: commit and state settings" },
     { name: "intents", title: "Intents: whether they need a ship timing" },
-    { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
-    { name: "routing", title: "Routing evidence and the declared model candidates" }
+    { name: "council", title: "Council: other integrations' models, used only when you turn it on" }
   ];
   HIDDEN = new Set(["vcs.api"]);
-  OPAQUE = new Set(["routing.evidence"]);
   DESCRIPTIONS = [
     [
       "releaseChannel",
@@ -17353,7 +17272,10 @@ var init_settings3 = __esm(() => {
       "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
     ],
     ["pi.provider", "The default Pi model provider"],
-    ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
+    [
+      "pi.providers",
+      "The Pi model providers enabled for setup, packages, MCP servers and the root's default provider"
+    ],
     ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
     ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
     ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
@@ -17368,15 +17290,7 @@ var init_settings3 = __esm(() => {
     ["pi.t3.worktrees", "Whether T3 Code starts new threads in worktrees"],
     ["pi.t3.deviceAccess", "Whether setup prepares devices for T3 Code threads"],
     ["pi.autoReview.policy", "Policy text that replaces the Codex auto-review's default policy"],
-    ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"],
-    ["routing.version", "The version of the routing settings format"],
-    ["routing.evidence", "The routing evidence dataset: benchmark and price observations (JSON)"],
-    ["routing.candidates", "The declared model candidates for routing (JSON list)"],
-    [
-      "routing.benchmarks",
-      "The benchmark and capabilities each role and harness is judged by (JSON list)"
-    ],
-    ["routing.maxAgeDays", "The days after which routing evidence counts as stale"]
+    ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"]
   ];
   derived = walk(ConfigFile.ast, []);
   sharedPaths = new Set(derived.map(({ path }) => path));
@@ -25833,32 +25747,6 @@ var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 
 init_process();
 
-init_route();
-init_domains();
-init_evidence();
-var piRoutingProfile = (pi) => pi.profile ?? (pi.providers === undefined ? undefined : "normal");
-
-init_dist();
-init_files2();
-init_layout();
-var RouteBinding = Struct({
-  provider: String6,
-  model: String6
-});
-var ThreadMove = Struct({
-  at: String6,
-  from: RouteBinding,
-  to: RouteBinding,
-  reason: String6
-});
-var ThreadAffinity = Struct({
-  thread: String6,
-  route: RouteBinding,
-  effort: String6,
-  at: String6,
-  moves: ArraySchema(ThreadMove)
-});
-
 init_dist();
 init_files2();
 init_layout();
@@ -25880,43 +25768,11 @@ var saveReport = (cwd, env, id, text) => gen2(function* () {
 `);
 });
 
-init_dist();
-init_files2();
-init_layout();
-var ProviderCooldown = Struct({
-  provider: String6,
-  at: String6,
-  until: String6,
-  status: Int,
-  reason: String6
-});
-var MAX_COOLDOWN_MINUTES = 6 * 60;
-
 init_files2();
 init_layout();
 
 init_errors();
 init_files2();
-
-init_dist();
-init_files2();
-init_layout();
-var ProviderQuota = Struct({
-  provider: String6,
-  at: String6,
-  resetAt: String6,
-  source: String6
-});
-var RESET_HEADERS = new Set([
-  "x-codex-primary-reset-at",
-  "x-codex-secondary-reset-at",
-  "x-codex-primary-reset-after-seconds",
-  "x-codex-secondary-reset-after-seconds",
-  "x-ratelimit-reset",
-  "ratelimit-reset",
-  "x-ratelimit-reset-requests",
-  "x-ratelimit-reset-tokens"
-]);
 
 init_dist();
 
@@ -31165,7 +31021,7 @@ var executionConfig = (options, root) => gen2(function* () {
     return yield* new InvalidDraft({
       message: "HOLYAGENT_ROUTING_PROFILE must be normal or fast"
     });
-  const profileRouting = pinsAgents(host) || pi?.enable === false ? false : rawProfile !== undefined || pi !== undefined && piRoutingProfile(pi) !== undefined;
+  const profileRouting = pinsAgents(host) || pi?.enable === false ? false : rawProfile !== undefined || pi?.profile !== undefined;
   return {
     host,
     words: wordsFor(host, env),

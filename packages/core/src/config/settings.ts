@@ -99,14 +99,10 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
-  { name: "routing", title: "Routing evidence and the declared model candidates" },
 ]
 
 // A setting that no schema walk should list: kept in the schema so an older file still reads.
 const HIDDEN: ReadonlySet<string> = new Set(["vcs.api"])
-
-// A section that is data, not a list of settings: its keys are not listed one by one.
-const OPAQUE: ReadonlySet<string> = new Set(["routing.evidence"])
 
 type Ast = typeof ConfigFile.ast
 
@@ -157,7 +153,7 @@ const typeOf = (ast: Ast): SettingType => {
 const walk = (ast: Ast, prefix: ReadonlyArray<string>): ReadonlyArray<SettingKey> => {
   const path = prefix.join(".")
   if (HIDDEN.has(path)) return []
-  if (ast._tag === "Objects" && ast.indexSignatures.length === 0 && !OPAQUE.has(path))
+  if (ast._tag === "Objects" && ast.indexSignatures.length === 0)
     return ast.propertySignatures.flatMap((signature) =>
       typeof signature.name === "string" ? walk(signature.type, [...prefix, signature.name]) : [],
     )
@@ -242,7 +238,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
   ],
   ["pi.provider", "The default Pi model provider"],
-  ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
+  [
+    "pi.providers",
+    "The Pi model providers enabled for setup, packages, MCP servers and the root's default provider",
+  ],
   ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
   ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
   ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
@@ -258,14 +257,6 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ["pi.t3.deviceAccess", "Whether setup prepares devices for T3 Code threads"],
   ["pi.autoReview.policy", "Policy text that replaces the Codex auto-review's default policy"],
   ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"],
-  ["routing.version", "The version of the routing settings format"],
-  ["routing.evidence", "The routing evidence dataset: benchmark and price observations (JSON)"],
-  ["routing.candidates", "The declared model candidates for routing (JSON list)"],
-  [
-    "routing.benchmarks",
-    "The benchmark and capabilities each role and harness is judged by (JSON list)",
-  ],
-  ["routing.maxAgeDays", "The days after which routing evidence counts as stale"],
 ]
 
 const matches = (pattern: string, segments: ReadonlyArray<string>): boolean => {

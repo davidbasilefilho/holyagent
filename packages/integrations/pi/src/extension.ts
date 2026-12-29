@@ -49,7 +49,6 @@ import {
   toolArgs,
   toolMatches,
 } from "@holyagent/core/pi/tools.ts"
-import { piRoutingProfile } from "@holyagent/core/routing/selection.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { detectForm } from "@holyagent/core/setup/form.ts"
 import { isSessionId } from "@holyagent/core/state/delivery.ts"
@@ -81,7 +80,6 @@ import { SHELL_BUNDLE } from "../../../runtime/src/pi/bash/protocol.ts"
 import { bunFlags, fillPackageRoot, NODE_FLAGS } from "../../../runtime/src/pi/bun-flags.ts"
 import { validateModelCatalog } from "../../../runtime/src/pi/catalog.ts"
 import { APPLY_PATCH_TOOL } from "../../../runtime/src/pi/codex/apply-patch.ts"
-import { mixedProviderCheck } from "../../../runtime/src/pi/mixed-check.ts"
 import { type CommandRunner, requireProviderReady } from "../../../runtime/src/pi/readiness.ts"
 import { PI_ROOT_PROMPT, PI_ROOT_PROMPTS } from "../../../runtime/src/pi/root-prompt.ts"
 import {
@@ -99,13 +97,10 @@ import { subagentEventsKnown } from "./host-features.ts"
 import { registerLaunchRecord } from "./launch-record.ts"
 import { drivenByPerson, nativeRootGranted, registerNativeTools } from "./native-tools.ts"
 import {
-  authenticatedPiModels,
   checkProfileLaunch,
   currentProfileRouting,
   currentUserDisabled,
   isManagedProfileAgent,
-  recordProviderFailure,
-  recordProviderQuota,
   refuseProfileLaunch,
 } from "./profile-gate.ts"
 import { providerServers, registerProviderServers } from "./provider-mcp.ts"
@@ -1616,7 +1611,7 @@ export const createExtension =
           const role = yield* roleOf
           configured = {
             ...settingsFor(config, role, bound, machineForm()),
-            profileRouting: piRoutingProfile(config.pi) !== undefined,
+            profileRouting: config.pi.profile !== undefined,
             ...(user?.pi.enable === true ? { nativeEnabled: true as const } : {}),
           }
           // Status first, then reconcile: for a project that keeps state, status makes the state
@@ -1762,13 +1757,6 @@ export const createExtension =
             unanswered = true
             return Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })
           }),
-        )
-      if (enabledPiProviders(config).length > 1 && config.pi.providers !== undefined)
-        return mixedProviderCheck(run, config).pipe(
-          Effect.map((lines): Delivery | undefined =>
-            unanswered || lines.length === 0 ? undefined : notice(lines.join(" ")),
-          ),
-          Effect.timeoutOrElse({ duration: deadlineMs, orElse: () => Effect.succeed(undefined) }),
         )
       return requireProviderReady(run, config).pipe(
         Effect.andThen(validateModelCatalog(run, config)),
@@ -2363,12 +2351,7 @@ export const createExtension =
             const refusal = refuseProfileLaunch(event, active, registry)
             if (refusal !== undefined) return refusal
             if (active && managed) {
-              const reason = yield* checkProfileLaunch(
-                event.input,
-                ctx.cwd,
-                env,
-                authenticatedPiModels(() => registry),
-              )
+              const reason = yield* checkProfileLaunch(event.input, ctx.cwd, env)
               if (reason !== undefined) return { block: true, reason } satisfies ToolCallEventResult
             }
             return refuseNonSpecialist(event) ?? (yield* refuseNonSpecialistWorkflow(event))
@@ -2396,22 +2379,6 @@ export const createExtension =
         ),
       )
     })
-
-    // A provider that answers 401, 402 or 429 (Pi fires this for every 4xx and 5xx response) cools
-    // down in the clone's local state, so the next dispatch picks the next provider of the
-    // Assignment's fallback chain and shows why. The provider is the active model's, the session's
-    // own: a child's response is its child's provider.
-    // The same response names when the provider's quota window resets, which orders providers that
-    // serve a role equally.
-    const quotaSeen = new Map<string, number>()
-    pi.on("after_provider_response", (event, ctx) =>
-      Effect.runPromise(
-        recordProviderFailure(ctx.cwd, env, ctx.model?.provider, event).pipe(
-          Effect.andThen(recordProviderQuota(ctx.cwd, env, ctx.model?.provider, event, quotaSeen)),
-          Effect.asVoid,
-        ),
-      ),
-    )
 
     // Pi finishes the shutdown when the handler's promise settles, and the folder may be removed
     // then: it settles only after every child has exited or its stop grace (STOP_GRACE_MS, 2 s,

@@ -4,7 +4,7 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 
 **Effort** is how hard a model thinks: `low`, `medium`, `high`, `xhigh` or `max`. A **role** is a kind of work, such as `Worker.implementation` or `Reviewer.code`. A **route** is the provider, model and effort a role runs on.
 
-- To change a model, or to rank models with your own evidence, read [routing](../guide/routing.md).
+- To change a model, read [routing](../guide/routing.md).
 - To set up providers on Pi, read [providers](../guide/pi-providers.md).
 - To update the data on this page, follow [refresh the routing data](../maintain/routing-data-refresh.md). It is the only way: no score or cost here is edited by hand.
 
@@ -226,7 +226,7 @@ It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol
 
 ## Per-domain provider orders
 
-On Pi, a role takes the first provider in the order of its domain that you enabled, that lists its model and that is not cooling down. The order you write in `pi.providers` does not matter. The orders are `DOMAIN_ORDER` in `packages/core/src/pi/domains.ts`, and a test checks them for every combination of the five providers.
+T3 Code uses these orders to choose the provider of each specialist (`packages/core/src/domain/t3-room.ts`), and a Pi session uses `orchestrationOrder` to choose its default provider when `pi.providers` lists several. The orders are `DOMAIN_ORDER` in `packages/core/src/pi/domains.ts`.
 
 Each entry below gives its basis: a point `(1)` to `(3)` of [the maintainer's ranking](#the-maintainers-ranking), or a row of evidence.
 
@@ -458,7 +458,7 @@ The ranking wins in each of these. They are listed so you can see where the data
 8. **GLM-5.4 second in engineering, with M4 above it only in visual work and orchestration.** E5, E7 and E8 put M4 above GLM-5.4, and not all of what they measure is visual or orchestration.
 9. **Kimi below GLM-5.4 where the ranking says nothing.** E5 to E8 all agree.
 
-**Also open.** On Codex, the best index at max is GPT-6.2 Astra with 58.02, then GPT-6.1 Sol with 57.18 and GPT-6.2 Sol with 55.52. GPT-6.1 Sol is a near-tie with Sol, and its cost is no longer published, so cost cannot separate them. The ranking keeps Sol. The ranker for your own evidence on Pi (`packages/core/src/routing/evidence.ts`) still names AA's Pi index as its benchmark, and is not part of this page.
+**Also open.** On Codex, the best index at max is GPT-6.2 Astra with 58.02, then GPT-6.1 Sol with 57.18 and GPT-6.2 Sol with 55.52. GPT-6.1 Sol is a near-tie with Sol, and its cost is no longer published, so cost cannot separate them. The ranking keeps Sol.
 
 ## Settled defaults
 

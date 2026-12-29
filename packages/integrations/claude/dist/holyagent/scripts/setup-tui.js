@@ -7422,15 +7422,14 @@ var DOMAIN_ORDER = {
     { provider: "opencode-go", basis: GO_LAST }
   ]
 };
-var providersFor = (domain, enabled) => {
-  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider);
-  const present = new Set(enabled);
+var orchestrationOrder = (written) => {
+  const named = DOMAIN_ORDER.orchestration.map((entry) => entry.provider);
+  const present = new Set(written);
   return [
     ...named.filter((provider) => present.has(provider)),
     ...[...present].filter((provider) => !named.includes(provider))
   ];
 };
-var orchestrationOrder = (written) => providersFor("orchestration", written);
 
 var MINIMAX_STRONG = "MiniMax-M4";
 var MINIMAX_FLASH = "MiniMax-M3.1-Flash";
@@ -7535,49 +7534,6 @@ var fastRoute = (provider, role, row) => {
     return { ...row, thinking: stepDown(row.thinking, levels(row.model)) };
   return { ...row, model: flash, thinking: clamp(row.thinking, levels(flash)) };
 };
-
-var observation = {
-  role: String5,
-  harness: String5,
-  provider: String5,
-  model: String5,
-  effort: String5,
-  plan: String5,
-  tier: Literals(["normal", "fast"]),
-  benchmark: String5,
-  benchmarkVersion: String5,
-  benchmarkHarness: String5,
-  qualityUnit: String5,
-  direction: Literals(["higher", "lower"]),
-  quality: Number5,
-  measuredAt: String5,
-  sourceUrl: String5,
-  confidence: String5
-};
-var EvidenceDataset = Struct({
-  version: Literal2(1),
-  revision: String5,
-  retrievedAt: String5,
-  generatedAt: String5,
-  rows: ArraySchema(Union2([
-    Struct({
-      ...observation,
-      costKind: Literal2("quality-only")
-    }),
-    Struct({
-      ...observation,
-      region: String5,
-      monthlyUsd: Number5,
-      allowance: String5,
-      utilization: String5,
-      cacheAssumptions: String5,
-      taskCostUsd: Number5,
-      costKind: Literals(["subscription", "api-fallback"]),
-      planSourceUrl: String5,
-      planSourceDate: String5
-    })
-  ]))
-});
 
 class StateIo extends TaggedError2("StateIo") {
   get message() {
@@ -8283,35 +8239,6 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
   decode: transform(withProviderRoutes),
   encode: transform((pi) => pi)
 })), {});
-var DeclaredCandidate = Struct({
-  role: RoleTask,
-  harness: Literals(["pi", "claude"]),
-  provider: Literals([...PiProvider.literals, "anthropic"]),
-  model: ModelId,
-  effort: Thinking,
-  plan: String5,
-  tier: Literals(["normal", "fast"]),
-  availability: Literals(["yes", "no", "unknown"]),
-  capabilities: Record(String5, Literals(["yes", "no", "unknown"])),
-  requiredCapabilities: ArraySchema(String5),
-  identityStable: Boolean3
-});
-var RoutingBenchmark = Struct({
-  role: RoleTask,
-  harness: Literals(["pi", "claude"]),
-  benchmark: String5,
-  benchmarkVersion: String5,
-  benchmarkHarness: String5,
-  qualityUnit: String5,
-  requiredCapabilities: ArraySchema(String5)
-});
-var RoutingSettings = Struct({
-  version: Literal2(1),
-  evidence: EvidenceDataset,
-  candidates: ArraySchema(DeclaredCandidate),
-  benchmarks: ArraySchema(RoutingBenchmark),
-  maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
-});
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
@@ -8325,8 +8252,7 @@ var Config = Struct({
   pi: PiSection,
   claude: ClaudeSection,
   codex: CodexSection,
-  agy: AgySection,
-  routing: optionalKey2(RoutingSettings)
+  agy: AgySection
 });
 var ConfigFile = toEncoded2(Config);
 var defaultConfig = decodeUnknownEffect2(Config, { onExcessProperty: "error" })({});

@@ -11,7 +11,6 @@ import {
 } from "./b27eybvk.js";
 import {
   COUNCIL_INTEGRATIONS,
-  RoleTask,
   ROOT_EFFORTS,
   IntendedLaunch,
   isReviewer
@@ -46,16 +45,13 @@ import {
   optionalKey,
   toType,
   toEncoded,
-  Literal,
   Unknown,
   String2,
-  Number2,
   Boolean2,
   Struct,
   Record,
   ArraySchema,
   NonEmptyArray,
-  Union,
   Literals,
   decodeTo,
   withDecodingDefaultKey,
@@ -413,22 +409,13 @@ var DOMAIN_ORDER = {
     { provider: "opencode-go", basis: GO_LAST }
   ]
 };
-var providersFor = (domain, enabled) => {
-  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider);
-  const present = new Set(enabled);
+var orchestrationOrder = (written) => {
+  const named = DOMAIN_ORDER.orchestration.map((entry) => entry.provider);
+  const present = new Set(written);
   return [
     ...named.filter((provider) => present.has(provider)),
     ...[...present].filter((provider) => !named.includes(provider))
   ];
-};
-var orchestrationOrder = (written) => providersFor("orchestration", written);
-var REVIEWS = {
-  "Reviewer.code": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.testing": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.audit": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.security": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.artifact": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.visual": ["Worker.visual"]
 };
 
 var MINIMAX_PROVIDER_ID = "minimax";
@@ -536,139 +523,6 @@ var fastRoute = (provider, role, row) => {
   if (flash === undefined || isReviewer(role))
     return { ...row, thinking: stepDown(row.thinking, levels(row.model)) };
   return { ...row, model: flash, thinking: clamp(row.thinking, levels(flash)) };
-};
-
-var observation = {
-  role: String2,
-  harness: String2,
-  provider: String2,
-  model: String2,
-  effort: String2,
-  plan: String2,
-  tier: Literals(["normal", "fast"]),
-  benchmark: String2,
-  benchmarkVersion: String2,
-  benchmarkHarness: String2,
-  qualityUnit: String2,
-  direction: Literals(["higher", "lower"]),
-  quality: Number2,
-  measuredAt: String2,
-  sourceUrl: String2,
-  confidence: String2
-};
-var AA_PI_COMPARISON = {
-  benchmark: "Artificial Analysis Coding Agent Index",
-  benchmarkVersion: "2.1",
-  benchmarkHarness: "Pi",
-  qualityUnit: "index"
-};
-var officialPiIndex = (url) => /^https:\/\/artificialanalysis\.ai\/agents\/coding-agents\/?([?#][^\s]*)?$/.test(url);
-var EvidenceDataset = Struct({
-  version: Literal(1),
-  revision: String2,
-  retrievedAt: String2,
-  generatedAt: String2,
-  rows: ArraySchema(Union([
-    Struct({
-      ...observation,
-      costKind: Literal("quality-only")
-    }),
-    Struct({
-      ...observation,
-      region: String2,
-      monthlyUsd: Number2,
-      allowance: String2,
-      utilization: String2,
-      cacheAssumptions: String2,
-      taskCostUsd: Number2,
-      costKind: Literals(["subscription", "api-fallback"]),
-      planSourceUrl: String2,
-      planSourceDate: String2
-    })
-  ]))
-});
-var rankCandidates = (dataset, candidates, comparison) => {
-  const now = Date.parse(comparison.now);
-  const fresh = (date) => {
-    const age = now - Date.parse(date);
-    return Number.isFinite(age) && age >= 0 && age <= comparison.maxAgeDays * 86400000;
-  };
-  const evaluated = candidates.map((candidate) => {
-    const reasons = [];
-    let unknown = false;
-    if (candidate.role !== comparison.role || candidate.harness !== comparison.harness || candidate.tier !== comparison.tier)
-      reasons.push("noncomparable_candidate");
-    if (candidate.availability !== "yes") {
-      reasons.push(`availability_${candidate.availability}`);
-      unknown ||= candidate.availability === "unknown";
-    }
-    for (const capability of new Set([
-      ...comparison.requiredCapabilities,
-      ...candidate.requiredCapabilities
-    ])) {
-      const state = candidate.capabilities[capability] ?? "unknown";
-      if (state !== "yes") {
-        reasons.push(`capability_${capability}_${state}`);
-        unknown ||= state === "unknown";
-      }
-    }
-    if (!candidate.identityStable)
-      reasons.push("unstable_identity");
-    const rows = dataset.rows.filter((row) => (comparison.objective === "pi-index" ? row.costKind === "quality-only" : row.costKind !== "quality-only") && row.role === candidate.role && row.harness === candidate.harness && row.provider === candidate.provider && row.model === candidate.model && row.effort === candidate.effort && row.plan === candidate.plan && row.tier === candidate.tier && row.benchmark === comparison.benchmark && row.benchmarkVersion === comparison.benchmarkVersion && row.benchmarkHarness === comparison.benchmarkHarness && row.qualityUnit === comparison.qualityUnit);
-    const row = rows[0];
-    if (rows.length !== 1 || row === undefined)
-      reasons.push(rows.length === 0 ? "missing_evidence" : "ambiguous_evidence");
-    else {
-      if (!fresh(dataset.retrievedAt) || !fresh(dataset.generatedAt) || !fresh(row.measuredAt))
-        reasons.push("stale_evidence");
-      const comparable = row.direction === "higher" && Number.isFinite(row.quality) && row.quality >= 0 && /^https?:\/\/\S+$/i.test(row.sourceUrl) && !!row.confidence.trim() && !!candidate.plan.trim() && !!row.benchmark.trim() && !!row.benchmarkVersion.trim() && !!row.benchmarkHarness.trim() && !!row.qualityUnit.trim() && !!dataset.revision.trim();
-      if (row.costKind === "quality-only") {
-        if (!comparable || comparison.harness !== "pi" || !officialPiIndex(row.sourceUrl) || row.quality > 1 || !Object.entries(AA_PI_COMPARISON).every(([key, value]) => row[key] === value))
-          reasons.push("noncomparable_evidence");
-      } else {
-        if (!fresh(row.planSourceDate) && !reasons.includes("stale_evidence"))
-          reasons.push("stale_evidence");
-        if (row.costKind !== "subscription")
-          reasons.push("api_price_fallback");
-        if (row.monthlyUsd > (comparison.tier === "normal" ? 100 : 20))
-          reasons.push("plan_exceeds_target");
-        if (!comparable || !Number.isFinite(row.taskCostUsd) || row.taskCostUsd <= 0 || !/^https?:\/\/\S+$/i.test(row.planSourceUrl) || !row.region.trim() || !row.allowance.trim() || !row.utilization.trim() || !row.cacheAssumptions.trim() || !Number.isFinite(row.monthlyUsd) || row.monthlyUsd <= 0)
-          reasons.push("noncomparable_evidence");
-      }
-    }
-    const value = row === undefined ? 0 : row.costKind === "quality-only" ? row.quality : row.quality / row.taskCostUsd;
-    if (reasons.length === 0 && !Number.isFinite(value))
-      reasons.push("noncomparable_evidence");
-    return { candidate, reasons, unknown, value };
-  });
-  const max = Math.max(0, ...evaluated.filter((item) => item.reasons.length === 0).map((item) => item.value));
-  return {
-    candidates: evaluated.map(({ candidate, reasons, unknown, value }) => reasons.length > 0 ? { candidate, eligibility: unknown ? "unknown" : "excluded", reasons } : { candidate, eligibility: "eligible", reasons, score: max === 0 ? 0 : value / max }),
-    optimization: evaluated.some(({ reasons }) => reasons.length > 0) ? "pending" : "complete"
-  };
-};
-var selectRoute = (dataset, candidates, comparison, policy) => {
-  const ranked = rankCandidates(dataset, candidates, comparison);
-  const winner = ranked.candidates.filter((item) => item.eligibility === "eligible" && item.score !== undefined).toSorted((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
-  if (winner?.score !== undefined)
-    return {
-      kind: "ranked",
-      candidate: winner.candidate,
-      score: winner.score,
-      optimization: ranked.optimization,
-      diagnostics: ranked.candidates
-    };
-  const reasons = [
-    ...policy.role === comparison.role && policy.harness === comparison.harness && policy.tier === comparison.tier ? [] : ["noncomparable_policy"],
-    ...policy.availability === "yes" ? [] : [`availability_${policy.availability}`],
-    ...[...new Set([...comparison.requiredCapabilities, ...policy.requiredCapabilities])].flatMap((capability) => policy.capabilities[capability] === "yes" ? [] : [`capability_${capability}_${policy.capabilities[capability] ?? "unknown"}`])
-  ];
-  return reasons.length > 0 ? { kind: "unavailable", reasons, optimization: "pending", diagnostics: ranked.candidates } : {
-    kind: "unscored-policy",
-    candidate: policy,
-    optimization: "pending",
-    diagnostics: ranked.candidates
-  };
 };
 
 var StateMode = Literals(["branch", "work", "local"]);
@@ -1369,35 +1223,6 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo(PiResolved, {
   decode: transform(withProviderRoutes),
   encode: transform((pi) => pi)
 })), {});
-var DeclaredCandidate = Struct({
-  role: RoleTask,
-  harness: Literals(["pi", "claude"]),
-  provider: Literals([...PiProvider.literals, "anthropic"]),
-  model: ModelId,
-  effort: Thinking,
-  plan: String2,
-  tier: Literals(["normal", "fast"]),
-  availability: Literals(["yes", "no", "unknown"]),
-  capabilities: Record(String2, Literals(["yes", "no", "unknown"])),
-  requiredCapabilities: ArraySchema(String2),
-  identityStable: Boolean2
-});
-var RoutingBenchmark = Struct({
-  role: RoleTask,
-  harness: Literals(["pi", "claude"]),
-  benchmark: String2,
-  benchmarkVersion: String2,
-  benchmarkHarness: String2,
-  qualityUnit: String2,
-  requiredCapabilities: ArraySchema(String2)
-});
-var RoutingSettings = Struct({
-  version: Literal(1),
-  evidence: EvidenceDataset,
-  candidates: ArraySchema(DeclaredCandidate),
-  benchmarks: ArraySchema(RoutingBenchmark),
-  maxAgeDays: Int.check(isBetween({ minimum: 1, maximum: 365 }))
-});
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
@@ -1411,8 +1236,7 @@ var Config = Struct({
   pi: PiSection,
   claude: ClaudeSection,
   codex: CodexSection,
-  agy: AgySection,
-  routing: optionalKey(RoutingSettings)
+  agy: AgySection
 });
 var ConfigFile = toEncoded(Config);
 var defaultConfig = decodeUnknownEffect(Config, { onExcessProperty: "error" })({});
@@ -1465,8 +1289,9 @@ var withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(ke
 var mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge(user, withoutUserOnly(project)));
 var JsonValue = fromJsonString(Unknown);
 var withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value;
+var withoutRemovedSettings = (value) => isRecord(value) && Object.hasOwn(value, "routing") ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "routing")) : value;
 var withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value;
-var current = (value) => withLegacyWords(withoutNullVcs(value));
+var current = (value) => withLegacyWords(withoutNullVcs(withoutRemovedSettings(value)));
 var readConfigFile = (path) => readText(path).pipe(flatMap((text) => text === undefined ? succeed3(undefined) : decodeUnknownEffect(JsonValue)(text).pipe(map3(current), flatMap(decodeUnknownEffect(ConfigFile, { onExcessProperty: "error" })), mapError((error) => new ConfigInvalid({ path, reason: error.message })))));
 var readConfigLayers = ({ projectDirectories, env = process.env }) => gen(function* () {
   const userPath = userConfigFile(env);
@@ -2075,4 +1900,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { SettingRefused, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, problemsOf, decodeInput, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, providersFor, orchestrationOrder, REVIEWS, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, AA_PI_COMPARISON, selectRoute, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, RELEASE_CHANNEL_RULE, ReleaseChannel, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, savedChannel, pluginRef, releaseCore, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };
+export { SettingRefused, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, problemsOf, decodeInput, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, orchestrationOrder, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, RELEASE_CHANNEL_RULE, ReleaseChannel, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, savedChannel, pluginRef, releaseCore, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };

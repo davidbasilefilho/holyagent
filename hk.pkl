@@ -15,6 +15,12 @@ hooks {
           argv = List("bun", "x", "--no-install", "mise", "run", "lint:fix", "--", "--no-error-on-unmatched-pattern", "--", "{{files}}")
         }
       }
+      ["blood"] {
+        glob = "**/*.blood"
+        check = new Command {
+          argv = List("blood", "lint")
+        }
+      }
       ["workflows"] {
         glob = List(".github/**/*.yml", ".github/**/*.yaml")
         check = new Command {

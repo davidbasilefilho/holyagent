@@ -7,7 +7,7 @@ import {
   OPENCODE_GO_PROVIDER_ID,
   defaultRootRoute,
   profileRoute
-} from "./670z0je0.js";
+} from "./mmak7r9j.js";
 import {
   CODEX_PROVIDER_ID,
   screenRoute
@@ -99,17 +99,32 @@ var rootModelSettings = (config) => {
 };
 var ROOT_MODEL_KEYS = [...ROOT_MODEL_PAIR, "defaultThinkingLevel"];
 var subagentModel = ({ provider, model }) => `${provider}/${model}`;
+var profiledRoute = (config, written, key, screen, profile) => {
+  const override = written.pi?.routes?.[key];
+  if (override?.provider !== undefined && !enabledPiProviders(config).includes(override.provider))
+    return {
+      ok: false,
+      error: "The explicit Pi route uses a disabled provider; enable it or change the route."
+    };
+  const provider = override?.provider ?? primaryProvider(config);
+  const route = enabledProviderRoute(key, provider, override, screen, profile);
+  if (screen && (override?.model !== undefined && override.model !== route.model || override?.thinking !== undefined && override.thinking !== route.thinking))
+    return {
+      ok: false,
+      error: "The explicit Pi route conflicts with the screen model or minimum thinking; choose a screen-compatible route."
+    };
+  return { ok: true, route };
+};
 var enabledPiProviders = (config) => config.pi.providers === undefined ? [
   ...new Set([
     config.pi.provider,
     ...Object.values(config.pi.routes).flatMap(({ provider }) => provider === undefined ? [] : [provider])
   ])
 ] : orchestrationOrder(config.pi.providers);
-var providerEnv = (config) => Object.fromEntries(enabledPiProviders(config).flatMap((provider) => Object.entries(PROVIDERS2[provider].env)));
 var WEB_KIT_TOOLS = ["web_search", "web_fetch"];
 var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] } : mode === "provider" ? { source: "provider", tools: PROVIDERS2["kimi-coding-global"].webTools } : {
   source: "pi-web-kit",
   tools: [...PROVIDERS2["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
 
-export { PROVIDERS2, providerProfile, routeModel, enabledProviderRoute, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, enabledPiProviders, providerEnv, webChoice };
+export { PROVIDERS2, providerProfile, routeModel, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, profiledRoute, enabledPiProviders, webChoice };
