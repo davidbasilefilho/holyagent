@@ -109,6 +109,7 @@ const addTree = async () => {
   await chmod(at("bin/gh"), 0o755)
   await hook("work-tree", {
     hook_event_name: "PostToolUse",
+    transcript_path: transcript(NEW),
     tool_name: "Bash",
     tool_input: { command },
     duration_ms: 50,
