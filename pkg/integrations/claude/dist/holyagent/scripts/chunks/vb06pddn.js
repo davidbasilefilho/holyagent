@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./d7s7ppdv.js";
+} from "./cmwd50c2.js";
 import {
   enabledPiProviders
 } from "./vfyccvnn.js";

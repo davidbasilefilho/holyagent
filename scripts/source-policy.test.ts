@@ -109,6 +109,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "pkg/runtime/src/cli/args.ts": { count: 1, reason: CALLER },
+  "pkg/runtime/src/cli/claude-plan.ts": { count: 1, reason: TOOL_OUTPUT },
   "pkg/runtime/src/cli/cloud-children.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/cli/config.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/cli/context.ts": { count: 1, reason: LEAF },

@@ -6682,7 +6682,10 @@ var dispatch = (context, input) => gen(function* () {
     const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
       projectDirectories: [stateDirectory(root)],
       env: context.env
-    }).pipe(map3(({ t3 }) => t3.plans), orElseSucceed(() => ({}))));
+    }).pipe(flatMap(({ t3: { plans } }) => {
+      const lookup = Object.keys(plans).length > 0 && plans["claude"] === undefined && providers.some(({ driver }) => driver === T3_DRIVERS.claude) ? context.claudePlanPrice : undefined;
+      return (lookup ?? succeed3(undefined)).pipe(map3((claude) => claude === undefined ? plans : { ...plans, claude }));
+    }), orElseSucceed(() => ({}))));
     const { launchHost, place, reason } = yield* launchPlace(context, places, roleTask, request.provider);
     const budget = pinnedBudget(context.env[BUDGET_VARIABLE] ?? process.env[BUDGET_VARIABLE]) ?? (roleTask !== undefined && !isWriter(roleTask) ? undefined : writerBudget(yield* readMachine(leaseDirectory(context.env, tmpdir3()))));
     const asked = "workTree" in request ? request.workTree : undefined;
@@ -10310,7 +10313,8 @@ var makeContext = (options) => gen(function* () {
     ...options.firstPass === undefined ? {} : { firstPass: options.firstPass },
     ...options.methods === undefined ? {} : { methods: options.methods },
     ...options.agents === undefined ? {} : { agents: options.agents },
-    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels }
+    ...options.signedInPiModels === undefined ? {} : { signedInPiModels: options.signedInPiModels },
+    ...options.claudePlanPrice === undefined ? {} : { claudePlanPrice: options.claudePlanPrice }
   };
 });
 class StdinMissing extends TaggedError("StdinMissing") {
@@ -10632,7 +10636,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join34 } from "path";
 
-var loadSettings = () => promise(() => import("./vxyc46y3.js"));
+var loadSettings = () => promise(() => import("./4es1gesc.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10888,7 +10892,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./rg1mk1pz.js"));
+var setupCommands = () => promise(() => import("./vb06pddn.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
