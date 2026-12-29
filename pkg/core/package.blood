@@ -5,5 +5,7 @@ Package {
     // Blood reads no folder with symbolic links in it, as the node_modules beside this file.
     src: "blood"
     caps: []
-    deps: [Dep { name: "state" }, Dep { name: "vcs" }]
+    // For the budget of writers, which the package lease reads from the machine.
+    ffi: Ffi {}
+    deps: [Dep { name: "state" }, Dep { name: "route" }, Dep { name: "lease", allow_ffi: true }, Dep { name: "vcs" }]
 }

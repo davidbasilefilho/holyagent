@@ -1,0 +1,68 @@
+/// Chooses with this package, for a test that chooses the same with the JavaScript version.
+namespace route_trial
+
+@derive(std.Json)
+struct Limit { label: str, left: i64, gone: Option<i64>, resets: Option<str> }
+
+@derive(std.Json)
+struct Place { name: str, host: route.AgentHost, driver: str, left: Option<i64>, pace: Option<i64>, cuts: bool, takes: str, limits: Vec<Limit> }
+
+@derive(std.Json)
+struct Choice {
+    role: state.RoleTask, session: route.AgentHost, asked: str, places: Vec<Place>, host: route.AgentHost, name: Option<str>, reason: str, agent: str
+    note: Option<str>, target: route.Target
+}
+
+@derive(std.Json)
+struct PiLaunch { role: state.RoleTask, provider: route.PiProvider, fast: bool, model: str, effort: str }
+
+priv fn shown(it: route.Place) -> Place {
+    Place {
+        name: it.name.clone(), host: it.host, driver: it.driver.clone(), left: it.room.left, pace: it.room.pace, cuts: it.room.cuts_work
+        takes: match it.room.takes { .Any => "any", .Small => "small", .Nothing => "none" }
+        limits: [Limit { label: limit.label.clone(), left: limit.left, gone: limit.gone, resets: limit.resets_at.clone() } for limit in it.room.limits]
+    }
+}
+
+priv fn choice(role: state.RoleTask, session: route.AgentHost, asked: str, plans: Map<str, f64>) -> Choice
+    needs { std.sys.Fs, std.sys.Env, std.sys.Clock } fails { route.Unknown } {
+    let places = route.places_for(role, plans)?
+    let chosen = route.choose(places, role, session, if asked.is_empty() { .None } else { .Some(asked.clone()) })?
+    let agent = route.installed_agent(chosen.host, role)
+    Choice {
+        role, session, asked: asked.clone(), places: [shown(place) for place in places], host: chosen.host
+        name: if chosen.place is .Some(place) { .Some(place.name.clone()) } else { .None }, reason: chosen.reason.clone(), agent: agent.name.clone()
+        note: agent.note.clone(), target: chosen.target(session, role, agent.name)
+    }
+}
+
+/// `<roles> <names of places> <plans>`: a line for each role, session and place that is asked for, at the time 0. With
+/// `pi <roles> <providers>` the launches on Pi.
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let words = std.os.args()
+    if words[0] == "pi" {
+        for role in std.json.decode<Vec<state.RoleTask>>(words[1]) ?? [] {
+            for provider in std.json.decode<Vec<route.PiProvider>>(words[2]) ?? [] {
+                for fast in [false, true] {
+                    let settings = route.PiSettings { provider, profile: if fast { .Some(.Fast) } else { .None } }
+                    let launch = settings.launch(role)
+                    std.sys.Stdio.write_out("${std.json.encode(PiLaunch { role, provider, fast, model: launch.model, effort: launch.effort })}\n")?
+                }
+            }
+        }
+        return 0
+    }
+    let asked = std.json.decode<Vec<str>>(words[1]) ?? []
+    let plans = std.json.decode<Map<str, f64>>(words[2]) ?? Map.new()
+    provide { std.sys.Clock.Fixed } {
+        for role in std.json.decode<Vec<state.RoleTask>>(words[0]) ?? [] {
+            for session in [route.AgentHost.Claude, route.AgentHost.Codex, route.AgentHost.Agy] {
+                for name in asked {
+                    let line = try { std.json.encode(choice(role, session, name, plans)?) } catch { route.Unknown {} => "null" }
+                    std.sys.Stdio.write_out("$line\n")?
+                }
+            }
+        }
+    }
+    0
+}

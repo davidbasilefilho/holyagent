@@ -36,6 +36,70 @@ priv struct Noticed {
     notice: Option<str>
 }
 
+/// Where a dispatch works and what it launches, beside the Assignment.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct DispatchPlace { id: Option<str>, work_tree: Option<str>, provider: Option<str> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct PlaceJson {
+    root: str
+    @std.Json(omit_empty)
+    branch: Option<str>
+    threads_own: bool
+}
+
+/// What the launch of a host gets. `directive` is what the tier of the role stands for.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct DispatchJson {
+    assignment: state.Assignment
+    directive: Directive
+    assignments: Vec<state.Assignment>
+    brief_path: str
+    work_tree: PlaceJson
+    prompt: str
+    agent: str
+    launch: LaunchModel
+    @std.Json(omit_empty)
+    note: Option<str>
+}
+
+@derive(std.Json)
+priv struct Directive { agent: str, model: str, effort: str }
+
+@derive(std.Json)
+priv struct LaunchModel {
+    @std.Json(omit_empty)
+    model: Option<str>
+    @std.Json(omit_empty)
+    effort: Option<str>
+}
+
+/// The work that `input` says to start: an Assignment by its id, or a new one.
+priv fn dispatch_in(input: std.json.Value) -> Dispatch fails { NotHere } {
+    let it = request<DispatchPlace>(input)?
+    let rest = without(without(input, "workTree"), "provider")
+    let work: state.Work = if it.id.is_some() { .Planned(request<Reference>(rest)?.id) } else { .New(request<state.AssignmentDraft>(rest)?) }
+    Dispatch { work, work_tree: it.work_tree, provider: it.provider }
+}
+
+priv fn dispatch_json(it: Dispatched) -> DispatchJson {
+    let role = it.assignment.role_task
+    let launch = it.launch
+    let tier = role.tier()
+    let model = if launch.model is .Some(choice) { LaunchModel { model: .Some(choice.model.clone()), effort: .Some(choice.effort.clone()) } } else {
+        LaunchModel { model: .None, effort: .None }
+    }
+    DispatchJson {
+        assignment: it.assignment.clone(), directive: Directive { agent: route.agent_for(role), model: tier.model(), effort: tier.effort() }
+        assignments: [it.assignment.clone()], brief_path: launch.brief_path.clone(), prompt: launch.prompt.clone(), agent: launch.agent.clone()
+        work_tree: PlaceJson { root: launch.where.root.clone(), branch: launch.where.branch.clone(), threads_own: launch.where.known.is_some() }
+        launch: model, note: launch.note.clone()
+    }
+}
+
 /// An input without fields.
 @derive(Copy, std.Json)
 @std.Json(deny_unknown_fields)
@@ -99,7 +163,7 @@ priv fn hillclimb_to_save(input: std.json.Value) -> (HillclimbSource, bool) fail
 /// it does not know. A choice of where the records are and the words of a person need an approval that a tool cannot
 /// show, so only the command line takes them.
 pub fn Context.operate(context: Context, name: str, input: str) -> str
-    needs { Disk } fails { NotHere, std.sys.IoError, std.Malformed, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit, Failure } {
+    needs { Disk, lease.Machine, lease.System } fails { NotHere, std.sys.IoError, std.Malformed, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit, Failure } {
     let given = std.json.Value.parse(input) catch { std.json.Bad { .. } => fail NotHere {} }
     match name {
         "intent create" => {
@@ -134,6 +198,11 @@ pub fn Context.operate(context: Context, name: str, input: str) -> str
             let (said, clears_follow_up) = cleared(given, "followUpOf", "clearsFollowUp")?
             std.json.encode(context.update_assignment(state.AssignmentUpdate { clears_follow_up, ..request<state.AssignmentUpdate>(said)? })?)
         }
+        // In a thread of T3 Code more is told, which only the command line prints.
+        "assignment dispatch" => {
+            if context.host.is_in_thread() { fail NotHere {} }
+            std.json.encode(dispatch_json(context.dispatch(dispatch_in(given)?)?))
+        }
         "assignment start" => std.json.encode(context.start_assignment(request<DirectStart>(given)?)?)
         "assignment record" => std.json.encode(context.record_launch(request<LaunchRecord>(given)?)?.assignment)
         "assignment show" => std.json.encode(context.show_assignment(request<Reference>(given)?)?)
@@ -151,6 +220,10 @@ pub fn Context.operate(context: Context, name: str, input: str) -> str
         "hillclimb show" => std.json.encode(context.show_hillclimb(request<HillclimbName>(given)?)?)
         "hillclimb remove" => std.json.encode(context.remove_hillclimb(request<HillclimbChange>(given)?)?)
         "hillclimb start" => std.json.encode(context.start_hillclimb(request<HillclimbChange>(given)?)?)
+        "plan" => {
+            let _ = request<Nothing>(given)?
+            std.json.encode(context.plan()?)
+        }
         "status" => {
             let _ = request<Nothing>(given)?
             std.json.encode(context.status()?)

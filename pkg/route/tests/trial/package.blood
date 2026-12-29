@@ -1,0 +1,8 @@
+/// A program that lets a test ask this package for the same choices as the JavaScript version.
+Package {
+    name: "route_trial"
+    entry: "route_trial.main"
+    caps: [.Fs, .Clock, .Env, .Stdio]
+    ffi: Ffi {}
+    deps: [Dep { name: "route" }, Dep { name: "state", allow_ffi: true }]
+}

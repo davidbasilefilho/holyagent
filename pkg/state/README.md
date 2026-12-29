@@ -95,6 +95,7 @@ let row = w.create_assignment(state.AssignmentDraft {
 | `close_intent(reason, cancel)`                 | Closes the Intent in use, and with `cancel` drops the work that is left             |
 | `create_assignment`, `update_assignment`       | Plans work, and changes the plan while it is Ready                                  |
 | `dispatch_assignment`, `start_assignment`      | Starts Ready work for a specialist, or for the root itself                          |
+| `check_budget(id, writers, budget)`            | Refuses one more writer than the machine has room for                               |
 | `record_launch`, `raise_assignment`            | Says who runs it, that the launch failed, or why it runs above the tier of its role |
 | `close_assignment`, `accept_assignment`        | Ends work and accepts it, also work of an earlier revision with `carry_forward`     |
 | `record_commit`, `record_pull`                 | Adds a commit or a pull request to the Intent in use                                |

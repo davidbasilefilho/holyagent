@@ -25,24 +25,13 @@ pub struct Unsettled {
     pub next: Option<str>
 }
 
-/// What tells the root that an agent is gone.
-priv fn sign_of_end(host: AgentHost) -> str needs { std.sys.Env } {
-    if is_in_thread(host) { return "task_status" }
-    match host {
-        .Claude => "SendMessage or transcript"
-        .Pi => "get_subagent_result or transcript"
-        .Codex => "wait_agent or transcript"
-        .Agy => "manage_subagents or transcript"
-    }
-}
-
 pub fn Context.reconcile(context: Context) -> Unsettled
     needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
     let project = context.place()?.read(context.session, .Open)?.project
     let view = Unsettled { running: project.reconcile_rows(), stale_ready: project.left_rows(), next: .None }
     let steps: Vec<str> = []
     if !view.running.is_empty() {
-        steps.push("close as interrupted only an agent confirmed gone (${sign_of_end(context.host)}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted")
+        steps.push("close as interrupted only an agent confirmed gone (${context.host.sign_of_end()}; an exited parent session proves nothing): holyagent-cli assignment close <id> --outcome interrupted")
     }
     if !view.stale_ready.is_empty() { steps.push(LEFT_NEXT.clone()) }
     if !steps.is_empty() { view.next = .Some(std.text.join(steps, "; ")) }

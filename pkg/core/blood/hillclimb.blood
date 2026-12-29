@@ -128,7 +128,7 @@ priv fn crowded(approved: u64) -> Option<str> {
 priv fn standing_of(saved: state.SavedHillclimb) -> Standing { if saved.is_approved { .Approved } else { .Pending } }
 
 /// `ready` for the agent of `host`, which reads its skills from a folder of its own.
-priv fn made(ready: state.HillclimbReady, host: AgentHost) -> MadeHillclimb {
+priv fn made(ready: state.HillclimbReady, host: route.AgentHost) -> MadeHillclimb {
     let skill = state.skill_name(ready.record.name)
     let harness = if host == .Claude { "claude" } else { "agents" }
     let read = ready.skills.find({ file => file.harness == harness }).map({ move file => file.path })

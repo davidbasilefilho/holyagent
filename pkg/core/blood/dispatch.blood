@@ -1,0 +1,138 @@
+/// How the work of a specialist starts: what it runs on, where it works and what it is told.
+namespace core
+
+pub struct Dispatch {
+    pub work: state.Work
+    /// Relative to the folder of the call.
+    pub work_tree: Option<str>
+    /// The place in T3 Code that the person asked for.
+    pub provider: Option<str>
+}
+
+/// The places T3 Code offered for a specialist and the one that was taken.
+@derive(Eq, Show)
+pub struct Offered { pub places: Vec<route.Place>, pub taken: str, pub reason: str }
+
+/// A model and how much effort it makes.
+@derive(Eq, Show)
+pub struct ModelChoice { pub model: str, pub effort: str }
+
+/// All that a launch needs. `target` is there in a thread of T3 Code, and `model` where the launch has to name one.
+@derive(Eq, Show)
+pub struct Launch {
+    pub agent: str
+    pub note: Option<str>
+    pub target: Option<route.Target>
+    pub offered: Option<Offered>
+    pub model: Option<ModelChoice>
+    pub where: WorkPlace
+    pub brief_path: str
+    pub prompt: str
+}
+
+pub struct Dispatched { pub assignment: state.Assignment, pub launch: Launch }
+
+/// The number of writers that somebody set, when it is one.
+priv fn pinned_budget() -> Option<u64> needs { std.sys.Env } {
+    let count = (try std.num.parse_u64((variable("HOLYAGENT_WRITER_BUDGET") ?? "").trim())).ok() ?? 0
+    if count == 0 { .None } else { .Some(count) }
+}
+
+/// What the machine has room for. The number of heavy checks is only for the words of a refusal.
+priv fn read_budget() -> state.Budget needs { Disk, lease.Machine, lease.System } fails { NotHere } {
+    if pinned_budget() is .Some(count) { return .Pinned(count) }
+    let now = lease.read_spare()
+    let heavy_checks = (try lease.read_line(lease.line_folder())).ok().map({ move line => line.running.len() }) ?? 0
+    .Offered(state.Offer { cores: now.cores, free: now.memory.free, load: now.load, heavy_checks, busy: now.busy ?? fail NotHere {} })
+}
+
+/// The refusal of one more writer, if the machine has no room for it.
+priv fn no_room(project: state.Project, row: state.Assignment) -> Option<state.Refused> needs { Disk, lease.Machine, lease.System } fails { NotHere } {
+    let writers = project.running_writers()
+    if writers.is_empty() || !(row.role_task.kind() is .Writer | .Visual) { return .None }
+    (try state.check_budget(row.id, writers, read_budget()?)).err()
+}
+
+/// The line that sends a specialist to its rules where no hook may give them: Codex runs none, and another provider may
+/// have no HolyAgent.
+priv fn Context.rules_line(context: Context, host: route.AgentHost, agent: str, role: state.RoleTask) -> Option<str> needs { std.sys.Env } {
+    if host == .Codex { return .Some("Before it, read ${route.codex_profile(agent)}: its developer_instructions are your rules here.") }
+    if host == context.host { return .None }
+    let file = std.path.join(context.plugin.clone() ?? return .None, "agents/${route.agent_for(role)}.md")
+    .Some("Unless a hook already gave you the rules of $agent, read $file before it: they are your rules here, and those of a HolyAgent root are not.")
+}
+
+/// The folder with the ways of working of Claude Code, whose tools they name.
+priv fn Context.methods(context: Context) -> Option<str> needs { std.sys.Fs } {
+    if context.host != .Claude { return .None }
+    let folder = std.path.join(context.plugin.clone() ?? return .None, "skills/methods/references")
+    if std.sys.Fs.exists(std.path.join(folder, "reviewing.md")) ?? false { .Some(folder) } else { .None }
+}
+
+/// Chooses what the specialist of `row` runs on and writes its brief, unless the machine has no room for it.
+priv fn Context.prepare(
+    context: Context, place: state.Place, project: state.Project, row: state.Assignment, site: state.Site, provider: Option<str>,
+) -> (state.Answer, Option<Launch>) needs { Disk, lease.Machine, lease.System } fails { NotHere, std.sys.IoError } {
+    // A tool for the screen depends on the machine and the host, which only the TypeScript looks at.
+    if row.screen == .Some(true) { fail NotHere {} }
+    let role = row.role_task
+    let config = context.config(place.root)?
+    let is_in_thread = context.host.is_in_thread()
+    if provider.is_some() && !is_in_thread { fail NotHere {} }
+    let places = if is_in_thread { route.places_for(role, config.plans) catch { route.Unknown {} => fail NotHere {} } } else { [] }
+    let chosen = if is_in_thread { route.choose(places, role, context.host, provider) catch { route.Unknown {} => fail NotHere {} } } else {
+        route.Chosen { host: context.host, place: .None, reason: "" }
+    }
+    if no_room(project, row)? is .Some(why) { return (.Full(why), .None) }
+    let on_pi = if context.host == .Pi { Option.Some(config.pi.launch(role)) } else { Option<state.IntendedLaunch>.None }
+    let it = route.installed_agent(chosen.host, role)
+    let where = WorkPlace { root: site.root.clone(), branch: state.branch_in(site.root), known: if is_in_thread && !site.is_named { place.work_folders() } else { .None } }
+    let intent = project.intents.find({ intent => intent.id == row.intent_id }) ?? fail NotHere {}
+    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None })
+    if chosen.host == .Pi && route.first_pass(role) is .Some(first) { brief = "$first\n\n## Assignment\n\n$brief" }
+    let brief_path = place.brief_path(row.id)
+    std.sys.Fs.make_dir_all(std.path.parent(brief_path) ?? ".")?
+    std.sys.Fs.write_atomic(brief_path, "$brief\n")?
+    let prompt: Vec<str> = [role_line(row, it.name), chosen.host.brief_step(row.id, brief_path)]
+    if is_in_thread {
+        // A report that an earlier thread of the Assignment left is not this one's.
+        let _ = (try std.sys.Fs.remove(place.report_path(row.id))).ok()
+        prompt.push("The records of this Assignment are in ${place.root}: run `holyagent-cli` there.")
+        if context.rules_line(chosen.host, it.name, role) is .Some(line) { prompt.push(line) }
+    }
+    let model: Option<ModelChoice> = .None
+    if !is_in_thread && context.host == .Claude { model = .Some(ModelChoice { model: role.tier().model(), effort: role.tier().effort() }) }
+    if on_pi is .Some(launch) && config.pi.is_on { model = .Some(ModelChoice { model: launch.model.clone(), effort: launch.effort.clone() }) }
+    let taken = if chosen.place is .Some(found) { found.name.clone() } else { state.word_of(chosen.host) }
+    let start = state.Start { host: chosen.host.in_records(), intended_launch: if config.pi.profile.is_some() { on_pi } else { .None } }
+    (.Go(start), .Some(Launch {
+        target: if is_in_thread { .Some(chosen.target(context.host, role, it.name)) } else { .None }
+        offered: if places.is_empty() { .None } else { .Some(Offered { places, taken, reason: chosen.reason.clone() }) }
+        agent: it.name.clone(), note: it.note.clone(), model, where, brief_path, prompt: std.text.join(prompt, "\n")
+    }))
+}
+
+/// Starts the work of a specialist, whom the caller launches after.
+pub fn Context.dispatch(context: Context, input: Dispatch) -> Dispatched
+    needs { Disk, lease.Machine, lease.System }
+    fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let place = context.place()?
+    let tree = input.work_tree.clone().map({ move path => std.path.join(context.folder, path) })
+    let launch: Option<Launch> = .None
+    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(input.work, tree, { project, row, site =>
+        let (answer, made) = context.prepare(place, project, row, site, input.provider) catch { _ => fail NotHere {} }
+        launch = made
+        answer
+    })?
+    Dispatched { assignment, launch: launch ?? fail NotHere {} }
+}
+
+/// Fails with `NotHere` unless this version can dispatch each of `ids`, or say why it does not start.
+pub fn Context.check_dispatch(context: Context, ids: Vec<str>) -> ()
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let project = context.read(context.place()?, .Open)?.project
+    for id in ids {
+        let row = project.assignment(id)?
+        if row.screen == .Some(true) || row.operational_resources.is_some() { fail NotHere {} }
+    }
+}

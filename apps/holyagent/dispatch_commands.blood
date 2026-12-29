@@ -1,0 +1,66 @@
+/// The command `assignment dispatch` of `holyagent-cli`.
+namespace holyagent
+
+/// An Assignment that did not start, by its place in the call from 1 on.
+@derive(std.Json)
+priv struct NotStarted { item: u64, id: str, tag: str, message: str }
+
+@derive(std.Json)
+priv struct DispatchViews {
+    dispatched: u64,
+    launches: Vec<DispatchView>,
+    @std.Json(omit_empty)
+    failed: Vec<NotStarted>,
+}
+
+/// Starts one of several. Those before it may be Running by now, so whatever is wrong with this one is told.
+priv fn start_next(context: core.Context, input: core.Dispatch) -> DispatchView needs { CommandHost } fails { core.Failure } {
+    try { dispatch_view(context.dispatch(input)?) } catch {
+        state.Locked { path } => fail core.Failure.from_lock(state.Locked { path }),
+        state.NoCommit { path, reason } => fail core.Failure.from_state(path, reason),
+        state.Damaged { path, reason } => fail core.Failure.from_state(path, reason),
+        state.HandOver { path, reason } => fail core.Failure.from_state(path, reason),
+        state.NoPlace { reason } => fail core.Failure.from_state(context.folder, reason),
+        std.sys.IoError { path, kind } => fail core.Failure.from_state(path, kind.message()),
+        core.NotHere {} => fail core.Failure.from_state(context.folder, "dispatch this Assignment in a call of its own"),
+        why => fail core.Failure.from_refusal(why, context.host),
+    }
+}
+
+/// Starts each of `ids` in turn, as each start looks at the paths and the machine beside those before it.
+priv fn dispatch_each(context: core.Context, ids: Vec<str>, work_tree: Option<str>, provider: Option<str>) -> Answer
+    needs { CommandHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    context.check_dispatch(ids)?
+    let views = DispatchViews { dispatched: 0, launches: [], failed: [] }
+    let first: Option<core.Failure> = .None
+    for i in 0..ids.len() {
+        match try start_next(context, core.Dispatch { work: .Planned(ids[i].clone()), work_tree: work_tree.clone(), provider: provider.clone() }) {
+            .Ok(view) => views.launches.push(view),
+            .Err(why) => {
+                views.failed.push(NotStarted { item: i + 1, id: ids[i].clone(), tag: why.tag.clone(), message: why.message.clone() })
+                if first.is_none() { first = .Some(why) }
+            },
+        }
+    }
+    if views.launches.is_empty() && first is .Some(why) { return .Failed(why) }
+    views.dispatched = views.launches.len()
+    .Printed(toon_of(views))
+}
+
+/// Starts Ready Assignments by their ids, or plans one and starts it.
+priv fn dispatch_answer(context: core.Context, words: Vec<str>) -> Answer
+    needs { CommandHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let takes = draft_flags()
+    takes.one.append_move(["work-tree", "provider"])
+    takes.many.push("id")
+    let it = read_arguments(words, takes)?
+    let (work_tree, provider) = (it.value("work-tree"), it.value("provider"))
+    for name in ["work-tree", "provider"] { if it.value(name).is_some() { let _ = it.said(name)? } }
+    let ids = it.all("id")
+    if ids.is_empty() { return .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .New(draft_in(it)?), work_tree, provider })?))) }
+    // Nothing of a draft goes beside an id.
+    let others = it.values.keys_view().any { name => name != "id" && name != "work-tree" && name != "provider" }
+    if others || !it.switches.is_empty() { fail core.NotHere {} }
+    if ids.len() > 1 { return dispatch_each(context, ids, work_tree, provider)? }
+    .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .Planned(ids[0].clone()), work_tree, provider })?)))
+}

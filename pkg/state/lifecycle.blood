@@ -1,17 +1,24 @@
 /// The life of an Assignment after it is planned.
 namespace state
 
-/// Where the work starts, and on what.
+/// What to start: an Assignment that is Ready, or a new one.
+pub enum Work { Planned(str), New(AssignmentDraft) }
+
+/// The work tree to work in, by its top folder.
+@derive(Eq, Show)
+pub struct Site {
+    pub root: str
+    /// Whether somebody named it, now or at an earlier start of the same Assignment. Else it is the one of the command.
+    pub is_named: bool
+}
+
+/// What the specialist runs on.
 @derive(Eq, Show, std.Json)
 @std.Json(rename_all: "camelCase", deny_unknown_fields)
 pub struct Start {
-    pub id: str
     /// The program that runs it, which is Claude Code when absent.
     pub host: Option<Host>
     pub intended_launch: Option<IntendedLaunch>
-    /// The top folder of the work tree to work in: the one an earlier start of this Assignment asked for when absent,
-    /// else the one of the command.
-    pub work_tree: Option<str>
 }
 
 /// How the work ended.
@@ -61,18 +68,17 @@ struct AskedTree { work_tree: str }
 
 priv fn asked_path(directory: str, id: str) -> str { local_path(directory, "asked-work-trees/$id.json") }
 
-/// The top folder of the work tree to work in. One that is named has to be there and be a top folder, of this
-/// repository or of another.
+/// The work tree to work in. One that is named has to be there and be a top folder, of this repository or of another.
 fn Writer.work_tree(
     w: Writer, id: str, given: Option<str>,
-) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Damaged, Refused } {
+) -> Site needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Damaged, Refused } {
     let kept = if read_json<AskedTree>(asked_path(w.place.directory, id))? is .Some(asked) { Option.Some(asked.work_tree.clone()) } else { Option<str>.None }
-    let .Some(named) = either(given, kept) else { return w.place.root.clone() }
+    let .Some(named) = either(given, kept) else { return Site { root: w.place.root.clone(), is_named: false } }
     let real = std.sys.Fs.resolve(named) catch { std.sys.IoError { .. } => fail Refused.InvalidDraft("Work tree $named does not exist") }
-    if real == (std.sys.Fs.resolve(w.place.root) ?? w.place.root.clone()) { return w.place.root.clone() }
+    if real == (std.sys.Fs.resolve(w.place.root) ?? w.place.root.clone()) { return Site { root: w.place.root.clone(), is_named: true } }
     if !std.sys.Fs.exists(real)? { fail Refused.InvalidDraft("Work tree $named does not exist") }
     let top = answer(real, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
-    if top is .Some(path) && (std.sys.Fs.resolve(path.trim_end()) ?? "") == real { return path.trim_end() }
+    if top is .Some(path) && (std.sys.Fs.resolve(path.trim_end()) ?? "") == real { return Site { root: path.trim_end(), is_named: true } }
     fail Refused.InvalidDraft("Work tree $named is not the top folder of a git work tree")
 }
 
@@ -82,25 +88,48 @@ priv fn check_startable(opened: Opened, row: Assignment, tree: str) -> () fails 
     opened.project.check_start(row, tree)?
 }
 
-/// Starts a Ready Assignment for a specialist, who is launched after. How many writers the machine has room for is
-/// the caller's to say.
-pub fn Writer.dispatch_assignment(
-    w: Writer, start: Start,
-) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+/// What the caller of a start says to it.
+pub enum Answer {
+    Go(Start)
+    /// The machine has no room for the specialist now, and why.
+    Full(Refused)
+}
+
+/// Starts an Assignment for a specialist, who is launched after. Once nothing in the records is against it, `prepare`
+/// chooses what the specialist runs on and makes ready what it reads. When that fails nothing starts, though a new
+/// Assignment that the machine has no room for is kept Ready. `work_tree` is the top folder of the work tree to work in:
+/// the one an earlier start asked for when absent, else the one of the command.
+pub fn Writer.dispatch_assignment<E>(
+    w: Writer, work: Work, work_tree: Option<str>, prepare: (Project, Assignment, Site) -> Answer fails E,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit, E } {
     let opened = w.open()?
     defer w.close(opened)
-    let row = opened.project.assignment(start.id)?
-    let tree = w.work_tree(start.id, start.work_tree)?
+    let row = match work {
+        .Planned(id) => opened.project.assignment(id)?
+        .New(draft) => {
+            let planned = opened.planned(draft)?
+            opened.project.assignments.push(planned.clone())
+            planned
+        }
+    }
+    let tree = w.work_tree(row.id, work_tree)?
     // Kept also when it cannot start now, as the next start by its id has to go to the same place.
-    if start.work_tree.is_some() { write_json(asked_path(w.place.directory, start.id), AskedTree { work_tree: tree.clone() })? }
-    check_startable(opened, row, tree)?
+    if work_tree.is_some() { write_json(asked_path(w.place.directory, row.id), AskedTree { work_tree: tree.root.clone() })? }
+    check_startable(opened, row, tree.root)?
+    let start = match prepare(opened.project, row, tree)? {
+        .Go(start) => start
+        .Full(why) => {
+            if work is .New(_) { w.save(opened, Change { assignments: [row.clone()] })? }
+            fail why
+        }
+    }
     let tier = row.role_task.tier()
     row.state = .Running
     row.specialist = .Some(Specialist {
         agent_id: .None, direct: .None, host: start.host,
         model: if start.host.is_none() { .Some(tier.model()) } else { .None }, effort: if start.host.is_none() { .Some(tier.effort()) } else { .None },
         tier: .None, kind: .None, dispatched_tier: .Some(tier), raise_reason: .None, intended_launch: start.intended_launch.clone(),
-        started_at: now_text(), finished_at: .None, work_tree: .Some("${tree_key(tree)}@$tree"),
+        started_at: now_text(), finished_at: .None, work_tree: .Some("${tree_key(tree.root)}@${tree.root}"),
     })
     w.save(opened, Change { assignments: [row.clone()] })?
     row
@@ -113,7 +142,7 @@ pub fn Writer.start_assignment(
     let opened = w.open()?
     defer w.close(opened)
     let row = opened.project.assignment(id)?
-    let tree = w.work_tree(id, work_tree)?
+    let tree = w.work_tree(id, work_tree)?.root
     if row.role_task.is_reviewer() {
         fail Refused.DirectStartRefused { id: id.clone(), reason: "${word_of(row.role_task)} is a review, which an independent specialist gives" }
     }

@@ -58,23 +58,35 @@ priv fn ids_in(values: Vec<str>) -> Vec<str> {
     ids
 }
 
-priv fn plan_assignment(context: core.Context, words: Vec<str>) -> Answer
-    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
-    let it = read_arguments(words, Takes {
-        one: ["role-task", "role", "objective", "intent-id", "intent-revision", "follow-up-of"], switches: ["screen", "id-only"],
+/// The flags that say what a new Assignment is.
+priv fn draft_flags() -> Takes {
+    Takes {
+        one: ["role-task", "role", "objective", "intent-id", "intent-revision", "follow-up-of"], switches: ["screen"],
         many: ["scope", "constraint", "criterion", "evidence", "ownership-path", "dependency", "independent-from", "serves"],
-    })?
+    }
+}
+
+/// The new Assignment that `it` says.
+priv fn draft_in(it: Arguments) -> state.AssignmentDraft fails { core.NotHere } {
     let criteria: Vec<state.Criterion> = []
     for raw in it.all("criterion") { criteria.push(assignment_criterion(raw)?) }
     if criteria.is_empty() { fail core.NotHere {} }
     let revision: Option<u64> = .None
     if it.value("intent-revision") is .Some(text) { revision = .Some(count_in(text)?) }
-    let made = context.create_assignment(state.AssignmentDraft {
+    state.AssignmentDraft {
         intent_id: it.value("intent-id"), intent_revision: revision, role_task: named_as<state.RoleTask>(it.said("role-task")?)?, role: it.value("role"),
         objective: it.said("objective")?, scope: it.all("scope"), constraints: it.all("constraint"), criteria, evidence: it.all("evidence"),
         ownership_paths: it.all("ownership-path"), dependencies: it.all("dependency"), independent_from: it.all("independent-from"),
         follow_up_of: it.value("follow-up-of"), serves: ids_in(it.all("serves")), screen: it.has("screen"),
-    })?
+    }
+}
+
+priv fn plan_assignment(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let takes = draft_flags()
+    takes.switches.push("id-only")
+    let it = read_arguments(words, takes)?
+    let made = context.create_assignment(draft_in(it)?)?
     if it.has("id-only") { .Plain(made.id) } else { .Printed(toon_of(step_of(made))) }
 }
 
@@ -173,10 +185,12 @@ priv fn show_assignments(context: core.Context, name: str, words: Vec<str>) -> A
 
 /// Answers a call of `holyagent-cli assignment`. `words` are the ones after `name`.
 priv fn assignment_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
-    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    needs { CommandHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     match name {
         "create" => plan_assignment(context, words)?,
         "update" => update_assignment(context, words)?,
+        "dispatch" => dispatch_answer(context, words)?,
+        "brief" => .Plain(context.brief(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?.trim_end()),
         "close" => close_assignment(context, words)?,
         "accept" => accept_assignment(context, words)?,
         "show" | "list" => show_assignments(context, name, words)?,

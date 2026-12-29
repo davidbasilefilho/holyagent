@@ -42094,7 +42094,10 @@ var askedOf = (program, context, command, schema, input) => decodeInput(schema, 
   program,
   host: context.host,
   cwd: context.cwd,
-  env: context.env,
+  env: command === "plan" ? {
+    ...context.env,
+    HOLYAGENT_WORKFLOWS: context.execution.workflowsAvailable ? "1" : "0"
+  } : context.env,
   command,
   input: request
 })));
@@ -42427,7 +42430,7 @@ var readyProgram = (env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
   const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
-  const program = programFile(data, "1.5.0-6e85b139899c", NATIVE);
+  const program = programFile(data, "1.5.0-6b4485d500f5", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

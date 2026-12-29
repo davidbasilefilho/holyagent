@@ -1,0 +1,150 @@
+/// Who does which work, on what. `mise run build` writes this file from the tables in pkg/core/src/domain,
+/// pkg/core/src/pi and pkg/runtime/src/prompts, so change those.
+namespace route
+
+/// What T3 Code calls the agent of a host.
+pub fn AgentHost.driver(host: AgentHost) -> str {
+    match host {
+        .Claude => "claudeAgent"
+        .Codex => "codex"
+        .Agy => "antigravity"
+        .Pi => "pi"
+    }
+}
+
+/// The model of a tier as T3 Code's catalog names it, for a host whose own files do not name one there.
+priv fn t3_model(host: AgentHost, tier: state.Tier) -> Option<str> {
+    match host {
+        .Claude => match tier {
+            .Light => .Some("claude-sonnet-5-6")
+            .Default | .Heavy => .Some("claude-opus-5-6")
+        }
+        .Agy => match tier {
+            .Light | .Default => .Some("gemini-helium")
+            .Heavy => .Some("gemini-4-neon")
+        }
+        .Codex | .Pi => .None
+    }
+}
+
+/// The models of a host that may have a limit apart from the one of `t3_model`.
+priv fn other_models(host: AgentHost, tier: state.Tier) -> Vec<OtherModel> {
+    match host {
+        .Agy => match tier {
+            .Light => []
+            .Default | .Heavy => [OtherModel { family: "claude", model: "claude-opus-5-5" }]
+        }
+        .Claude | .Codex | .Pi => []
+    }
+}
+
+/// The model providers of Pi, the one that does the work of `role` best first.
+priv fn best_for(role: state.RoleTask) -> Vec<PiProvider> {
+    match role {
+        .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation | .WorkerVisual | .ReviewerVisual => [.Minimax, .OpenaiCodex, .Zai, .KimiCodingGlobal, .OpencodeGo]
+        .ExplorerTrace | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity => [.OpenaiCodex, .Zai, .Minimax, .KimiCodingGlobal, .OpencodeGo]
+        .LibrarianResearch | .ReviewerArtifact => [.KimiCodingGlobal, .OpenaiCodex, .Minimax, .Zai, .OpencodeGo]
+    }
+}
+
+/// The model providers of Pi, the one a root runs on first when several are on.
+priv fn best_for_root() -> Vec<PiProvider> {
+    [.OpenaiCodex, .Minimax, .Zai, .KimiCodingGlobal, .OpencodeGo]
+}
+
+/// The name of a provider in Pi's catalog.
+fn PiProvider.id(provider: PiProvider) -> str {
+    match provider {
+        .KimiCodingGlobal => "kimi-coding"
+        .OpenaiCodex => "openai-codex"
+        .Minimax => "minimax"
+        .Zai => "zai"
+        .OpencodeGo => "opencode-go"
+    }
+}
+
+/// What a provider of Pi runs `role` on.
+priv fn usual_choice(provider: PiProvider, role: state.RoleTask) -> PiChoice {
+    match provider {
+        .KimiCodingGlobal => match role {
+            .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerOperations | .WorkerValidation | .WorkerDebugging | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity => PiChoice { model: "k3.2-flash", thinking: "high" }
+            .LibrarianResearch | .WorkerVisual | .ReviewerVisual | .ReviewerArtifact => PiChoice { model: "k3.1-pro", thinking: "high" }
+        }
+        .OpenaiCodex => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "gpt-6.3-astra", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual | .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "gpt-6.3-astra", thinking: "xhigh" }
+        }
+        .Minimax => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "MiniMax-M3.1-Flash", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch | .ReviewerTesting | .ReviewerAudit | .ReviewerArtifact => PiChoice { model: "MiniMax-M4", thinking: "high" }
+            .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .ReviewerCode | .ReviewerSecurity => PiChoice { model: "MiniMax-M4", thinking: "xhigh" }
+            .WorkerVisual | .ReviewerVisual => PiChoice { model: "MiniMax-M4", thinking: "medium" }
+        }
+        .Zai => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "glm-5.3-flash", thinking: "high" }
+            .ExplorerTrace | .LibrarianResearch | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual | .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "glm-5.4", thinking: "high" }
+        }
+        .OpencodeGo => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "minimax-m3.1-flash", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch => PiChoice { model: "minimax-m4", thinking: "high" }
+            .WorkerImplementation | .WorkerIntegration | .WorkerDebugging => PiChoice { model: "minimax-m4", thinking: "xhigh" }
+            .WorkerVisual => PiChoice { model: "minimax-m4", thinking: "medium" }
+            .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "glm-5.4", thinking: "high" }
+        }
+    }
+}
+
+/// What a provider of Pi runs `role` on in the profile `fast`.
+priv fn fast_choice(provider: PiProvider, role: state.RoleTask) -> PiChoice {
+    match provider {
+        .KimiCodingGlobal => match role {
+            .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerOperations | .WorkerValidation | .WorkerDebugging | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity => PiChoice { model: "k3.2-flash", thinking: "high" }
+            .WorkerVisual | .ReviewerVisual | .ReviewerArtifact => PiChoice { model: "k3.1-pro", thinking: "high" }
+        }
+        .OpenaiCodex => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "gpt-6.3-astra", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "gpt-6.3-astra", thinking: "high" }
+            .WorkerVisual | .ReviewerVisual => PiChoice { model: "gpt-6.3-astra", thinking: "xhigh" }
+        }
+        .Minimax => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "MiniMax-M3.1-Flash", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch => PiChoice { model: "MiniMax-M3.1-Flash", thinking: "high" }
+            .WorkerImplementation | .WorkerIntegration | .WorkerDebugging => PiChoice { model: "MiniMax-M3.1-Flash", thinking: "xhigh" }
+            .WorkerVisual | .ReviewerVisual | .ReviewerTesting | .ReviewerAudit | .ReviewerArtifact => PiChoice { model: "MiniMax-M4", thinking: "medium" }
+            .ReviewerCode | .ReviewerSecurity => PiChoice { model: "MiniMax-M4", thinking: "high" }
+        }
+        .Zai => match role {
+            .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerOperations | .WorkerValidation | .WorkerDebugging => PiChoice { model: "glm-5.3-flash", thinking: "high" }
+            .WorkerVisual | .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "glm-5.4", thinking: "high" }
+        }
+        .OpencodeGo => match role {
+            .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "minimax-m3.1-flash", thinking: "medium" }
+            .ExplorerTrace | .LibrarianResearch => PiChoice { model: "minimax-m3.1-flash", thinking: "high" }
+            .WorkerImplementation | .WorkerIntegration | .WorkerDebugging => PiChoice { model: "minimax-m3.1-flash", thinking: "xhigh" }
+            .WorkerVisual => PiChoice { model: "minimax-m4", thinking: "medium" }
+            .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "glm-5.4", thinking: "high" }
+        }
+    }
+}
+
+/// The files of the skill `methods` that a role works by, without their extension.
+pub fn methods_of(role: state.RoleTask) -> Vec<str> {
+    match role {
+        .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging => []
+        .WorkerOperations | .WorkerValidation => ["operations"]
+        .WorkerVisual => ["visual"]
+        .ReviewerVisual => ["visual", "reviewing"]
+        .ReviewerCode | .ReviewerTesting | .ReviewerAudit => ["code-review", "reviewing"]
+        .ReviewerSecurity => ["security-review", "reviewing"]
+        .ReviewerArtifact => ["reviewing"]
+    }
+}
+
+/// What a brief for Pi starts with, for a role that has a prompt of its own there.
+pub fn first_pass(role: state.RoleTask) -> Option<str> {
+    match role {
+        .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerOperations | .WorkerValidation | .WorkerDebugging | .WorkerVisual | .ReviewerVisual | .ReviewerTesting | .ReviewerAudit | .ReviewerArtifact => .None
+        .ReviewerCode => .Some(r#"Review the changes in the refs the Assignment below names in read-only mode; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed defects from suspicions, giving each finding its file, line, concrete failure scenario, and severity. Never modify files, run an attack on a live system, or repeat any secret you encounter."#)
+        .ReviewerSecurity => .Some(r#"Perform a read-only security review of the refs the Assignment below names, tracing untrusted data from where it enters to where it can do harm; your findings go to another reviewer who will verify each one. If the range or its diff cannot be read, report that plainly instead of guessing. Separate confirmed vulnerabilities from suspicions, giving each finding its file, line, concrete failure or exploit scenario, and severity. Never run an attack on a live system, and never repeat any secret you encounter."#)
+    }
+}

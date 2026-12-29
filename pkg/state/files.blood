@@ -54,7 +54,7 @@ priv fn read_record<T: std.Json + Record>(path: str) -> Option<T> needs { std.sy
 }
 
 /// The word a value without fields is in a record.
-priv fn word_of<T: std.Json>(value: T) -> str { std.json.encode(value).replace("\"", "") }
+pub fn word_of<T: std.Json>(value: T) -> str { std.json.encode(value).replace("\"", "") }
 
 /// The text of a file with a value, as every version of HolyAgent writes it, so equal records are equal files.
 priv fn text_in_file<T: std.Json>(value: T) -> str { "${std.json.encode_pretty(value)}\n" }

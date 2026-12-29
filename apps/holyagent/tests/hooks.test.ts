@@ -465,7 +465,7 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
   },
   "a stop told a moment ago": {
     payload: stopping(),
-    prepare: withState({ local: { "reminders/fired/s1.json": told(5000) } }),
+    prepare: withState({ local: { "reminders/fired/s1.json": told(0) } }),
   },
   "a stop told a while ago": {
     payload: stopping(),

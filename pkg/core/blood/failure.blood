@@ -8,7 +8,7 @@ pub struct Failure { pub tag: str, pub message: str, pub hint: str, pub code: u8
 priv const MATERIAL: str = "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes."
 
 /// What to do about a refusal that the records gave.
-priv fn hint_of(refused: state.Refused, host: AgentHost) -> str needs { std.sys.Env } {
+priv fn hint_of(refused: state.Refused, host: route.AgentHost) -> str needs { std.sys.Env } {
     match refused {
         .UnknownRecord { .. } => "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`."
         .InvalidDraft(_) => "Check the typed flags in the command's --help. Unknown fields are refused."
@@ -21,8 +21,9 @@ priv fn hint_of(refused: state.Refused, host: AgentHost) -> str needs { std.sys.
         .DirectStartRefused { .. } => "Dispatch it to a specialist with `holyagent-cli assignment dispatch <id>`; direct work is for the root's own writing."
         .OwnershipConflict { .. } => "Wait for the Running writer to close, or narrow the ownership paths."
         .DependencyNotAccepted { .. } => "Close and accept the dependency first (`holyagent-cli assignment accept <id>`), then dispatch."
+        .OverBudget { .. } => "The Assignment is still Ready. Wait for what the message names, then dispatch it again; a session on any machine can resume it."
         .InsufficientAcceptance { id, .. } => {
-            let again = if has_workflows(host) { " For a workflow agent, draft a follow-up with followUpOf." } else { "" }
+            let again = if host.has_workflows() { " For a workflow agent, draft a follow-up with followUpOf." } else { "" }
             "Nothing was recorded. Get the missing support for the report, then run `holyagent-cli assignment close $id --outcome success --report-file <path> --accept <rationale>` with the corrected report. For a succeeded, unaccepted Assignment, run `holyagent-cli assignment accept $id --rationale <text> --report-file <path>`.$again"
         }
         .SpecialistMismatch { .. } => "Record the agent that was actually launched, or dispatch again."
@@ -55,6 +56,7 @@ priv fn tag_of(refused: state.Refused) -> str {
         .DirectStartRefused { .. } => "DirectStartRefused"
         .OwnershipConflict { .. } => "OwnershipConflict"
         .DependencyNotAccepted { .. } => "DependencyNotAccepted"
+        .OverBudget { .. } => "OverBudget"
         .InsufficientAcceptance { .. } => "InsufficientAcceptance"
         .SpecialistMismatch { .. } => "SpecialistMismatch"
         .SpecialistNotRecorded { .. } => "SpecialistNotRecorded"
@@ -79,7 +81,7 @@ priv fn is_wrong_request(refused: state.Refused) -> bool {
 }
 
 /// A change that the rules of the records refuse. Nothing was written.
-pub fn Failure.from_refusal(refused: state.Refused, host: AgentHost) -> Failure needs { std.sys.Env } {
+pub fn Failure.from_refusal(refused: state.Refused, host: route.AgentHost) -> Failure needs { std.sys.Env } {
     Failure { tag: tag_of(refused), message: refused.message(), hint: hint_of(refused, host), code: if is_wrong_request(refused) { 2 } else { 3 } }
 }
 
