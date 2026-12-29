@@ -107,8 +107,8 @@ export const T3_SETTING_GROUPS = {
 /** The name of one of {@link T3_SETTING_GROUPS}. */
 export type T3SettingGroup = keyof typeof T3_SETTING_GROUPS
 
-// What only Pi's setup writes, so taking back the chosen groups leaves it.
-const PI_KEYS: ReadonlyArray<string> = ["providerInstances", "defaultModelSelection"]
+/** What only Pi's setup writes, so taking back the chosen groups leaves it. */
+export const PI_KEYS: ReadonlyArray<string> = ["providerInstances", "defaultModelSelection"]
 
 /** The options of the T3 settings step. */
 export interface T3SettingsOptions {

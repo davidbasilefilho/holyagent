@@ -17,6 +17,8 @@ const ENTRIES = {
   host: join(import.meta.dir, "../src/cli/main.ts"),
   /** The entry of `holyagent-cli`. */
   agent: join(import.meta.dir, "../src/cli/agent-main.ts"),
+  /** The entry of the person's own `holyagent`. */
+  public: join(import.meta.dir, "../src/hooks/pi-public-entry.ts"),
 } as const
 
 /**

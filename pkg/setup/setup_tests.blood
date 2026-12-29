@@ -24,3 +24,14 @@ test "what is taken out leaves no empty object and nothing else changes" {
     assert without(value, ["k", "l"]).to_json() == "{\"z\":1,\"a\":{\"b\":{\"c\":1}},\"e\":{},\"k\":{\"m\":2}}"
     assert is_same(without(value, ["a", "x"]), value)
 }
+
+test "a version of Context7 and a word in a text" {
+    for text in ["1.2.3", "1.2.3-rc.1", "1.2.3-a+b", "1.2.3--"] { assert is_version(text) }
+    for text in ["1.2", "v1.2.3", "1.2.3-", "1.2.3-+a", "1.2.3+", "1.2.3 b", "1.2.3-a_b", "1..3"] { assert !is_version(text) }
+    assert has_word("a 429.", "429") && !has_word("14290 x4291", "429") && has_word("4290 429", "429")
+}
+
+test "a source that Pi could take for an option is no package" {
+    for source in ["npm:a", "npm:@a/b@^1.2", "npm:a@latest", "/opt/a"] { assert is_package(source) }
+    for source in ["--approve", "npm:", "npm:@a", "npm:@/b", "npm:a@", "npm:-a", "npm:a b", "a", ""] { assert !is_package(source) }
+}

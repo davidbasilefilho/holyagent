@@ -1,0 +1,136 @@
+/// Which settings of Claude Code a setup works on when nobody says so. A repository must not choose that, so what may have
+/// come with one does not count.
+namespace setup
+
+/// What a program printed and whether it did what it was asked.
+priv struct Ran { is_done: bool, stdout: str }
+
+priv fn run_git(folder: str, args: Vec<str>) -> Ran needs { std.sys.Process } fails { NotHere } {
+    let command = std.sys.command("git")
+    command.args = args.clone()
+    std.sys.in_dir(mut command, folder)
+    let ran = std.sys.run_bytes(command, 0) catch { std.sys.IoError { .. } => return Ran { is_done: false, stdout: "" } }
+    if ran.truncated { fail NotHere {} }
+    Ran { is_done: ran.status is .Code(0), stdout: std.text.from_utf8(ran.stdout) ?? fail NotHere {} }
+}
+
+/// The folder `.claude` of a project.
+pub struct ClaudeFolder {
+    pub path: str
+    root: str
+    /// Whether git keeps `root`, and the folder of the call is in it.
+    is_trusted: bool
+    /// Why this is not the folder that one would expect.
+    pub notice: Option<str>
+}
+
+priv fn is_within(parent: str, path: str) -> bool { path == parent || parent == "/" || path.starts_with("$parent/") }
+
+/// What is at `path` itself, or none when nothing is.
+priv fn entry_at(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } fails { NotHere } {
+    try { .Some(std.sys.Fs.lstat(path)?) } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => .None
+        _ => fail NotHere {}
+    }
+}
+
+/// The folder for the settings of the project that `folder` is in. What git says counts only where it is plausible, as a
+/// project can make it name any folder.
+pub fn claude_folder(folder: str) -> ClaudeFolder needs { std.sys.Fs, std.sys.Process } fails { NotHere } {
+    let ran = run_git(folder, ["rev-parse", "--show-toplevel"])?
+    let named = state.stripped(ran.stdout)
+    if !ran.is_done || named.is_empty() {
+        return ClaudeFolder { path: std.path.join(folder, ".claude"), root: folder.clone(), is_trusted: false, notice: .Some("not inside a git repository; using $folder") }
+    }
+    let real = (try std.sys.Fs.resolve(named)).ok() ?? fail NotHere {}
+    if is_within(real, folder) && entry_at(std.path.join(named, ".git"))?.is_some() {
+        return ClaudeFolder { path: std.path.join(named, ".claude"), root: named, is_trusted: true, notice: .None }
+    }
+    ClaudeFolder {
+        path: std.path.join(folder, ".claude"), root: folder.clone(), is_trusted: false
+        notice: .Some("git names $named as the top-level, which is not the current directory or an ancestor holding a .git entry; using $folder")
+    }
+}
+
+/// The file of `scope` in the folder. Through a link a project could lead the change anywhere, which is refused.
+pub fn ClaudeFolder.file(it: ClaudeFolder, scope: ClaudeScope) -> str needs { std.sys.Fs } fails { NotHere } {
+    let file = it.settings(scope)
+    if is_link(it.path)? || is_link(file)? { fail NotHere {} }
+    file
+}
+
+priv fn ClaudeFolder.settings(it: ClaudeFolder, scope: ClaudeScope) -> str { std.path.join(it.path, if scope == .Local { "settings.local.json" } else { "settings.json" }) }
+
+priv fn is_link(path: str) -> bool needs { std.sys.Fs } fails { NotHere } { entry_at(path)? is .Some(found) && found.kind == .Symlink }
+
+/// What settings say about the plugin.
+@derive(Copy, Eq, Show)
+priv enum Mention { On, Off, None, Unread }
+
+priv fn ClaudeFolder.mention(it: ClaudeFolder, scope: ClaudeScope) -> Mention needs { std.sys.Fs } fails { NotHere } {
+    let file = it.settings(scope)
+    if is_link(it.path)? || is_link(file)? { return .Unread }
+    let settings = read_settings(file)?.value ?? return .None
+    match at(settings, ["enabledPlugins", PLUGIN]) {
+        .Some(.Bool(is_on)) => if is_on { .On } else { .Off }
+        _ => .None
+    }
+}
+
+/// Why the file of the person in the folder may have come with the repository. None when it is their own.
+priv fn ClaudeFolder.control(it: ClaudeFolder) -> Option<str> needs { std.sys.Fs, std.sys.Process } fails { NotHere } {
+    if !it.is_trusted { return .Some("the folder is not a trusted git work tree") }
+    let file = it.settings(.Local)
+    let listed = run_git(it.root, ["ls-files", "--cached", "-z"])?
+    if !listed.is_done { return .Some("git could not say whether it tracks it") }
+    let entries = [entry.clone() for entry in listed.stdout.split("\0") if !entry.is_empty()]
+    // A file system that does not tell large letters from small reads another name as this one.
+    let below = [entry.clone() for entry in entries if std.text.lower(entry) == ".claude" || std.text.lower(entry).starts_with(".claude/")]
+    if below.any({ entry => std.text.lower(entry) == ".claude/settings.local.json" }) { return .Some("git tracks it") }
+    if below.any({ entry => std.text.lower(entry) == ".claude" }) { return .Some("git tracks .claude itself") }
+    let own = entry_at(file)?
+    for entry in below { if is_one_file(own, entry_at(std.path.join(it.root, entry))?) { return .Some("git tracks it") } }
+    let folder = entry_at(it.path)?
+    let seen: Set<str> = Set.new()
+    for entry in entries {
+        let top = entry.split("/")[0].clone()
+        if top == ".claude" || !seen.insert(top.clone()) { continue }
+        if is_one_file(folder, entry_at(std.path.join(it.root, top))?) { return .Some("git tracks $top as .claude") }
+    }
+    let inner = run_git(it.path, ["rev-parse", "--show-toplevel"])?
+    let named = state.stripped(inner.stdout)
+    if !inner.is_done || named.is_empty() { return .Some("git could not say whether it tracks it") }
+    let is_own = (try std.sys.Fs.resolve(named)).ok() is .Some(there) && (try std.sys.Fs.resolve(it.root)).ok() == .Some(there)
+    if is_own { .None } else { .Some(".claude is inside another git repository") }
+}
+
+priv fn is_one_file(a: Option<std.sys.Stat>, b: Option<std.sys.Stat>) -> bool {
+    a is .Some(one) && b is .Some(other) && one.dev == other.dev && one.inode == other.inode && one.inode_hi == other.inode_hi
+}
+
+/// The scope of a setup, and the lines that say why it is this one.
+pub struct ScopeChoice { pub scope: ClaudeScope, pub lines: Vec<str> }
+
+/// The scope that was asked for.
+pub fn chosen_scope(scope: ClaudeScope) -> ScopeChoice { ScopeChoice { scope, lines: ["~ scope: ${state.word_of(scope)} (from --scope)"] } }
+
+/// The scope where nobody asked for one: that of the person in this project when their own file there has the plugin on,
+/// else that of the person.
+pub fn found_scope(folder: ClaudeFolder) -> ScopeChoice needs { std.sys.Fs, std.sys.Process } fails { NotHere } {
+    let own = folder.settings(.Local)
+    let lines: Vec<str> = ["~ scope: user (default)"]
+    let mention = folder.mention(.Local)?
+    if mention == .Off {
+        lines.push("~ scope: $PLUGIN is set to false in $own, so HolyAgent is disabled for this project; using user")
+        return ScopeChoice { scope: .User, lines }
+    }
+    if mention == .On {
+        let .Some(reason) = folder.control()? else { return ScopeChoice { scope: .Local, lines: ["~ scope: local (inferred: $PLUGIN is enabled in $own)"] } }
+        lines.push("~ scope: $own enables HolyAgent but $reason, so it is not taken for your own uncommitted file; using user; --scope local targets it")
+    }
+    if mention == .Unread { lines.push("~ scope: $own is a symlink and was not read; using user") }
+    if folder.mention(.Project)? == .On {
+        lines.push("~ scope: the repository enables HolyAgent in ${folder.settings(.Project)}; --scope project targets it")
+    }
+    ScopeChoice { scope: .User, lines }
+}

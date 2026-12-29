@@ -47,6 +47,9 @@ priv fn has_telemetry_choice(config: Config) -> bool {
     config.sharing().any { it => it.enable.is_some() || it.autosync.is_some() }
 }
 
+/// Whether a config sends the telemetry by itself.
+priv fn has_autosync(config: Config) -> bool { config.sharing().any { it => it.autosync == .Some(true) } }
+
 /// Whether a config records the runs under Claude Code: its own setting, else the shared one, else yes.
 priv fn is_enabled(config: str) -> bool fails { std.json.Bad } {
     let read = std.json.decode<Config>(config)?
@@ -104,7 +107,7 @@ priv struct Schedule { minutes: f64, bun: str }
 /// says and did not fail, and the runs go where the person chose.
 priv fn is_synced(config: Config, to: Recording) -> bool needs { std.sys.Env, std.sys.Fs } {
     let shared = std.path.join(user_folder() ?? "", "telemetry")
-    let has_job = config.sharing().any { it => it.autosync == .Some(true) }
+    let has_job = has_autosync(config)
     if has_job && !is_opted_out() && is_there(std.path.join(shared, "schedule-failed")) { return false }
     let .On { folder, .. } = to else { return true }
     let git = text_of(std.path.join(folder, ".git/config")) ?? ""

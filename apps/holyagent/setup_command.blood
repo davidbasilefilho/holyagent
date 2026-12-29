@@ -1,0 +1,122 @@
+/// The setup of Claude Code by the person's own command line, `holyagent setup claude`.
+namespace holyagent
+
+/// What the telemetry leaves in its folder while something of its background sync is there, or this is a cloud machine.
+priv const SYNC_FILES: [str; 4] = ["schedule.json", "sync.ts", "schedule-failed", "cloud.json"]
+
+/// What the job of that sync is called where the system keeps it.
+priv const SYNC_JOB: str = "holyagent-telemetry-sync"
+
+/// Whether the setup has nothing to do about the telemetry, the integration or a cloud machine. The JavaScript does these.
+priv fn is_settled() -> bool needs { std.sys.Env, std.sys.Fs } {
+    let .Some(config) = user_config() else { return false }
+    if config.claude is .Some(own) && own.enable == .Some(false) { return false }
+    if in_cloud() || has_autosync(config) { return false }
+    let folder = std.path.join(user_folder() ?? return false, "telemetry")
+    !SYNC_FILES.any { name => is_there(std.path.join(folder, name)) }
+}
+
+/// Whether the system may still have the job of the background sync, whose files are gone.
+priv fn has_sync_job(home: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    if std.os.target() is .MacOs { return is_there(std.path.join(home, "Library/LaunchAgents/bun.cron.$SYNC_JOB.plist")) }
+    let command = std.sys.command("crontab")
+    command.args = ["-l"]
+    let ran = std.sys.run_bytes(command, 0) catch { std.sys.IoError { .. } => return false }
+    std.text.from_utf8_lossy(ran.stdout).contains(SYNC_JOB)
+}
+
+/// The folder that `name` says, else `usual` in the home folder.
+priv fn folder_named(name: str, home: str, usual: str) -> str needs { std.sys.Env } fails { core.NotHere } {
+    let folder = env_text(name) ?? std.path.join(home, usual)
+    if !std.path.is_abs(folder) { fail core.NotHere {} }
+    std.path.normalize(folder)
+}
+
+/// The lines of a setup, or fails with `NotHere` before it changed anything.
+priv fn setup_lines(words: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { core.NotHere, setup.NotHere } {
+    if asks_for_help(words) || words.contains("--") || !is_settled() { fail core.NotHere {} }
+    let given = read_arguments(words, Takes {
+        one: ["scope", "subagent-cache-ttl", "git-instructions", "compaction", "history-days"]
+        switches: ["undo", "dry-run", "skip-ctx7", "keep-effort", "no-tui", "non-interactive"]
+    })?
+    let git: Option<setup.Choice> = if given.value("git-instructions") is .Some(word) { .Some(named_as<setup.Choice>(word)?) } else { .None }
+    let compaction: Option<setup.Choice> = if given.value("compaction") is .Some(word) { .Some(named_as<setup.Choice>(word)?) } else { .None }
+    let history_days: Option<u64> = if given.value("history-days") is .Some(word) { .Some(count_in(word)?) } else { .None }
+    let lifetime = given.value("subagent-cache-ttl") ?? setup.usual_lifetime()
+    if !setup.is_lifetime(lifetime) { fail core.NotHere {} }
+    let is_undo = given.has("undo")
+    let is_dry = given.has("dry-run")
+
+    let home = env_text("HOME") ?? fail core.NotHere {}
+    if !std.path.is_abs(home) { fail core.NotHere {} }
+    let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => fail core.NotHere {} }
+    let claude = folder_named("CLAUDE_CONFIG_DIR", home, ".claude")?
+    let own = std.path.join(claude, "settings.json")
+    let record = std.path.join(claude, "holyagent/setup-records.json")
+
+    let asked = given.value("scope")
+    let folder: Option<setup.ClaudeFolder> = if asked is .Some("user") { .None } else { .Some(setup.claude_folder(here)?) }
+    let choice = if asked is .Some(word) { setup.chosen_scope(named_as<setup.ClaudeScope>(word)?) } else { setup.found_scope(folder ?? fail core.NotHere {})? }
+    let lines = choice.lines.clone()
+    let notes: Vec<str> = []
+    let label = "${state.word_of(choice.scope)} settings"
+    let file = own.clone()
+    if choice.scope != .User && folder is .Some(project) {
+        file = project.file(choice.scope)?
+        if project.notice is .Some(notice) { notes.push("~ $label: $notice") }
+    }
+    if is_undo && !is_dry && choice.scope == .User && has_sync_job(home) { fail core.NotHere {} }
+    // What cannot be read is found before the first change.
+    let t3 = folder_named("T3CODE_HOME", home, ".t3")?
+    let has_offer = followed(t3) is .Some(found) && found.kind == .Dir && !setup.read_records(record)?.has_t3_choice(std.path.join(t3, "userdata/settings.json"))?
+    let _ = setup.window_note(own)?
+
+    if is_undo { lines.push("~ ctx7: left installed; --undo only removes the settings setup recorded adding") }
+    else if given.has("skip-ctx7") { lines.push("- ctx7: skipped by flag; anonymous documentation readiness was not verified") }
+    else { lines.push(setup.context7_line(home, here, is_dry)?) }
+
+    try {
+        let told = if is_undo { setup.undo_claude(file, record, is_dry)? } else {
+            setup.write_claude(setup.ClaudeSetup {
+                scope: choice.scope, lifetime, git, compaction, history_days, keeps_effort: given.has("keep-effort"), is_dry
+            }, file, record)?
+        }
+        lines.append_cloned(notes)
+        lines.push(file.clone())
+        lines.append_cloned(told)
+    } catch {
+        setup.NotRecorded { path } => {
+            lines.push("! $label: $file changed, but $path cannot be written, so a later --undo will not know what this run changed")
+            return lines
+        }
+        setup.NotHere {} => fail setup.NotHere {}
+    }
+    if is_undo { return lines }
+    // The settings of the person decide the compaction of every session, whatever scope ran.
+    if (try setup.window_note(own)).ok() is .Some(.Some(note)) { lines.push(note.clone()) }
+    if has_offer && !has_failed(lines) {
+        lines.push("~ t3 settings: T3 Code is here and HolyAgent changed none of its settings; `holyagent setup t3-code` lists what you can choose")
+    }
+    lines
+}
+
+priv fn has_failed(lines: Vec<str>) -> bool { lines.any { line => line.starts_with("! ") } }
+
+/// `holyagent public <script…> -- <arguments…>`: answers a call of the person's command line, or lets `<script…>`, which
+/// is the same program in JavaScript, answer what this one does not know.
+priv fn run_public(words: Vec<str>) -> u8 needs { CommandHost } fails { std.sys.IoError } {
+    let end = words.find_index({ word => word == "--" }) ?? 0
+    if end < 2 {
+        std.sys.Stdio.eprintln("usage: holyagent public <script…> -- <arguments…>")
+        return 2
+    }
+    let script = words.slice(1, end)
+    let arguments = words.slice(end + 1, words.len())
+    script.append_cloned(arguments)
+    if arguments.len() < 2 || arguments[0] != "setup" || arguments[1] != "claude" { return become_script(script) }
+    let lines = setup_lines(arguments.slice(2, arguments.len())) catch {
+        core.NotHere {} | setup.NotHere {} => return become_script(script)
+    }
+    let _ = is_printed(std.text.join(lines, "\n"))?
+    if has_failed(lines) { 1 } else { 0 }
+}

@@ -42938,11 +42938,12 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-f113f459c73d", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-58e7374c8ede", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
-var readyProgram2 = (env) => readyProgram(join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent"), env);
+var PLUGIN_DATA = "plugins/data/holyagent-holyagent";
+var readyProgram2 = (env) => readyProgram(join51(claudeConfigDirectory(env), PLUGIN_DATA), env);
 
 init_dist();
 var providerServers = (config, form) => config.pi.features.mcp ? enabledCapabilities(config.pi.features, {

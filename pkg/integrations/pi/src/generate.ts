@@ -8,6 +8,7 @@ import { PI_ROOT_PLACEHOLDER } from "../../../runtime/src/hooks/pi-context.ts"
 import type { Family } from "../../../runtime/src/instructions/families.ts"
 import { jsonText } from "../../../runtime/src/instructions/generated.ts"
 import { skillFiles, validateOwnedSkills } from "../../../runtime/src/instructions/skills.ts"
+import { NATIVE, nativeApproval, programFile, SYSTEM } from "../../../runtime/src/native/aot.ts"
 import {
   SHELL_EXTERNAL,
   withoutSqlite,
@@ -34,6 +35,7 @@ import {
   SOURCES,
   STANDALONE_DIRECTORY,
 } from "./files.ts"
+import { PLUGIN_DATA } from "./program.ts"
 
 export { PI_FAMILY }
 
@@ -173,10 +175,26 @@ export const bundleExtension = (
     }),
   )
 
+const buildOfProgram = async () => buildId(await Effect.runPromise(programSource))
+
 /** The name of the build whose program in Blood this package's code runs, for the code to know it. */
-const buildName = async () => ({
-  AOT_ID: JSON.stringify(await buildId(await Effect.runPromise(programSource))),
-})
+const buildName = async () => ({ AOT_ID: JSON.stringify(await buildOfProgram()) })
+
+const LAUNCHER_PROGRAM = "const PROGRAM = undefined"
+
+/** The launcher, which is no bundle, with the place of that program written into it. */
+const launcher = async (): Promise<string> => {
+  const text = await readSource(LAUNCHER_SOURCE)
+  if (!text.includes(LAUNCHER_PROGRAM))
+    throw new Error(`${LAUNCHER_SOURCE} no longer has \`${LAUNCHER_PROGRAM}\` for the generator`)
+  const program = programFile(
+    `${PLUGIN_DATA}/aot`,
+    await buildOfProgram(),
+    NATIVE.replace(SYSTEM, "{system}"),
+  )
+  const places = [program, nativeApproval(program)].map((path) => `  ${JSON.stringify(path)},\n`)
+  return text.replace(LAUNCHER_PROGRAM, `const PROGRAM = [\n${places.join("")}]`)
+}
 
 const extension = async (): Promise<GeneratedFile> => ({
   path: inPackage(EXTENSION_OUTPUT),
@@ -278,7 +296,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     await bin("holyagent-public-bin.js", PUBLIC_BIN_SOURCE),
     {
       path: inPackage("scripts/launcher.js"),
-      content: `// ${generatedNote(LAUNCHER_SOURCE)}\n${await readSource(LAUNCHER_SOURCE)}`,
+      content: `// ${generatedNote(LAUNCHER_SOURCE)}\n${await launcher()}`,
     },
     { path: inPackage(`scripts/${SHELL_BUNDLE}`), content: await shell() },
     {

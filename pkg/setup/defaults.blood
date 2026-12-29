@@ -1,0 +1,106 @@
+/// Values that a file of the person should have, put in where nothing is, and taken out again while they are unchanged.
+namespace setup
+
+/// A value that a file should have at `path`, the names from the outside in.
+pub struct Default {
+    pub path: Vec<str>
+    pub value: toon.Value
+    /// It takes the place of another value, which stays otherwise.
+    pub is_forced: bool
+}
+
+/// What a file had where a default belongs.
+pub enum Found {
+    Nothing,
+    Same,
+    /// Another value, which stays.
+    Kept(toon.Value),
+    /// Another value, which the default took the place of.
+    Replaced(toon.Value),
+}
+
+/// What became of one default.
+pub struct Entry { pub path: str, pub wanted: toon.Value, pub found: Found }
+
+pub fn Entry.is_written(entry: Entry) -> bool { entry.found is .Nothing | .Replaced(_) }
+
+/// The line of a report about it.
+pub fn Entry.line(entry: Entry) -> str {
+    let wanted = entry.wanted.to_json()
+    match entry.found {
+        .Nothing => "+ ${entry.path}: added $wanted"
+        .Same => "= ${entry.path}: already $wanted"
+        .Kept(value) => "~ ${entry.path}: kept ${value.to_json()} (recommended $wanted)"
+        .Replaced(value) => "~ ${entry.path}: replaced ${value.to_json()} with $wanted"
+    }
+}
+
+/// How many of the names in `path` lead to a value that stands in the way of the rest, such as a text where an object is
+/// needed. Nothing when none does.
+priv fn blocked_after(value: toon.Value, path: [str]) -> Option<u64> {
+    for depth in 1..path.len() {
+        let .Some(inner) = at(value, path[..depth]) else { return .None }
+        if !(inner is .Object(_)) { return .Some(depth) }
+    }
+    .None
+}
+
+/// Puts each default into `value` where nothing is, and tells what became of it. Defaults that one value stands in the way
+/// of are told of once.
+pub fn fill(mut value: toon.Value, defaults: [Default]) -> Vec<Entry> {
+    let entries: Vec<Entry> = []
+    for it in defaults {
+        let depth = blocked_after(value, it.path)
+        let path = std.text.join(it.path.slice(0, depth ?? it.path.len()), ".")
+        let current = at(value, it.path[..depth ?? it.path.len()])
+        let found: Found = if depth.is_some() { .Kept(current ?? .Null) }
+        else if current is .Some(held) {
+            if is_equal(held, it.value) { .Same } else if it.is_forced { .Replaced(held.clone()) } else { .Kept(held.clone()) }
+        } else { .Nothing }
+        let entry = Entry { path, wanted: it.value.clone(), found }
+        if entry.is_written() { value = with(value, it.path, it.value) }
+        if !entries.any({ other => other.path == entry.path }) { entries.push(entry) }
+    }
+    entries
+}
+
+/// What became of a value that setup may have put into a file.
+pub enum Taken {
+    /// This was taken out: the value, or the items of a list that setup added.
+    Removed(toon.Value),
+    Nothing,
+    /// The person changed it.
+    Changed(toon.Value),
+    /// Nothing says that setup added it.
+    Unrecorded(toon.Value),
+}
+
+pub struct Removal { pub path: str, pub wanted: toon.Value, pub taken: Taken }
+
+/// The line of a report about it.
+pub fn Removal.line(removal: Removal) -> str {
+    let path = removal.path.clone()
+    match removal.taken {
+        .Removed(value) => "- $path: removed ${value.to_json()}"
+        .Nothing => "= $path: nothing to remove"
+        .Changed(value) => "~ $path: kept ${value.to_json()} (setup writes ${removal.wanted.to_json()})"
+        .Unrecorded(value) => "~ $path: kept ${value.to_json()} (setup did not record adding it; remove it by hand if you want it gone)"
+    }
+}
+
+/// Takes `wanted` out of `value` at `path` while it is what is there, and the objects that this leaves empty. Of a list
+/// only the items in `wanted` go.
+pub fn take(mut value: toon.Value, path: [str], wanted: toon.Value) -> Taken {
+    let .Some(current) = at(value, path) else { return .Nothing }
+    if wanted is .Array(named) {
+        let .Array(items) = current else { return .Changed(current.clone()) }
+        let gone = [item.clone() for item in items if named.any({ it => is_equal(it, item) })]
+        if gone.is_empty() { return .Nothing }
+        let left = [item.clone() for item in items if !named.any({ it => is_equal(it, item) })]
+        value = if left.is_empty() { without(value, path) } else { with(value, path, .Array(left)) }
+        return .Removed(.Array(gone))
+    }
+    if !is_equal(current, wanted) { return .Changed(current.clone()) }
+    value = without(value, path)
+    .Removed(current.clone())
+}
