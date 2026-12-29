@@ -51,7 +51,7 @@ describe("commit scope", () => {
     Effect.runPromise(commitScope(paths, separator))
 
   test("paths relative() gave with Windows separators name the same files as git's", async () => {
-    expect(await scope(["src\\a.ts", "packages\\runtime\\", "README.md"])).toEqual([
+    expect(await scope(["src\\a.ts", "pkg\\runtime\\", "README.md"])).toEqual([
       "src/a.ts",
       "pkg/runtime",
       "README.md",

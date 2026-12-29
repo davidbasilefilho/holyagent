@@ -58,7 +58,7 @@ export const DEFINITIONS: Definitions = {
     "^\\.claude-plugin/",
     "(^|/)package\\.json$",
     "^scripts/test-timings\\.json$",
-    "^pkg/runtime/src/setup/codex/instructions/",
+    "^packages/runtime/src/setup/codex/instructions/",
   ],
 }
 

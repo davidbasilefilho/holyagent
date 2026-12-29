@@ -146,7 +146,7 @@ env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{
 description = "Compare pkg/toon with @toon-format/toon on Node.js and Bun, and print the times as Markdown"
 run = [
   "mkdir -p dist && blood build toon_bench.main -o dist/toon-bench",
-  "bun packages/runtime/src/cli/main.ts lease run --measure --minutes 4 -- bun apps/toon-bench/run.ts",
+  "bun pkg/runtime/src/cli/main.ts lease run --measure --minutes 4 -- bun apps/toon-bench/run.ts",
 ]
 env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
 

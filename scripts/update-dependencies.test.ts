@@ -648,7 +648,7 @@ describe("workspace-only lock refresh", () => {
       await Bun.write(join(root, file), Bun.file(join(repository, file)))
     }
     await Bun.write(
-      join(root, "packages/new-fixture/package.json"),
+      join(root, "pkg/new-fixture/package.json"),
       JSON.stringify({ name: "@holyagent/new-fixture", version: "0.3.4", private: true }),
     )
     const before = Bun.JSONC.parse(await Bun.file(join(root, "bun.lock")).text()) as {
@@ -659,7 +659,7 @@ describe("workspace-only lock refresh", () => {
       packages: Record<string, unknown>
       workspaces: Record<string, unknown>
     }
-    expect(after.workspaces["packages/new-fixture"]).toBeDefined()
+    expect(after.workspaces["pkg/new-fixture"]).toBeDefined()
     const external = (packages: Record<string, unknown>) =>
       Object.fromEntries(
         Object.entries(packages).filter(([name]) => !name.startsWith("@holyagent/")),
