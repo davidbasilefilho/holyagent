@@ -33,7 +33,7 @@ import {
 } from "./5q2by66f.js";
 import {
   version
-} from "./myvykdbg.js";
+} from "./rmnq7jqe.js";
 import {
   decodeUnknownOption,
   String2,

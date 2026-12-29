@@ -11,7 +11,7 @@ import"./80sf84ea.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./12hp22q3.js";
+} from "./d4t0jryh.js";
 import {
   fillPackageRoot
 } from "./ntb6tmnd.js";
