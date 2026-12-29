@@ -11,7 +11,7 @@ import"./fbjqht0j.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./ekdf3dkt.js";
+} from "./v62k1634.js";
 import {
   fillPackageRoot
 } from "./e76rynxw.js";
