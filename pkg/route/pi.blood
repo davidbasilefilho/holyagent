@@ -1,0 +1,31 @@
+/// What Pi runs a specialist on.
+namespace route
+
+/// The model providers Pi has, as the config names them.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum PiProvider { KimiCodingGlobal, OpenaiCodex, Minimax, Zai, OpencodeGo }
+
+/// A model as its provider names it, and how much it thinks.
+@derive(Eq, Show)
+priv struct PiChoice { model: str, thinking: str }
+
+/// What the config says of Pi. An own route for a role is left to the TypeScript version, which has all of its rules.
+@derive(Eq, Show)
+pub struct PiSettings {
+    pub is_on: bool = true
+    /// The provider when `providers` names none.
+    pub provider: PiProvider = .KimiCodingGlobal
+    pub providers: Vec<PiProvider> = []
+    pub profile: Option<state.Profile>
+}
+
+/// What a launch on Pi runs on, as the record of it has it.
+pub fn PiSettings.launch(settings: PiSettings, role: state.RoleTask) -> state.IntendedLaunch {
+    let provider = best_for_root().find({ it => settings.providers.contains(it) }) ?? settings.provider
+    let choice = if settings.profile == .Some(.Fast) { fast_choice(provider, role) } else { usual_choice(provider, role) }
+    state.IntendedLaunch {
+        host: .Pi, provider: provider.id(), model: "${provider.id()}/${choice.model}", effort: choice.thinking,
+        profile: settings.profile ?? .Normal, evidence_revision: .None,
+    }
+}

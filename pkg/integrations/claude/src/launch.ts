@@ -7,7 +7,8 @@ import { basename, dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { pluginData } from "../../../runtime/src/telemetry/plugin-data.ts"
-import { AOT_VARIABLE, approval, fitsBun, programFile } from "./aot.ts"
+import { approval, fitsBun } from "./aot-bun.ts"
+import { AOT_VARIABLE, programFile } from "./aot.ts"
 
 // The build puts the name of the plugin's own build here (see `aotScripts` in generate.ts).
 declare const AOT_ID: string

@@ -5,16 +5,14 @@ namespace core
 @derive(Copy, Eq, Show)
 pub struct NotHere {}
 
-/// The program an agent works in.
-@derive(Copy, Eq, Show)
-pub enum AgentHost { Claude, Pi, Codex, Agy }
-
 pub struct Context {
     /// The folder of the call, from the root.
     pub folder: str
     /// The session of the host, whose choices the records of this clone keep apart.
     pub session: Option<str>
-    pub host: AgentHost
+    pub host: route.AgentHost
+    /// The folder of the plugin the agent runs with, where it has one: the rules and methods of the specialists are in it.
+    pub plugin: Option<str>
 }
 
 /// The variable `name`, or nothing when it is absent or empty.
@@ -41,21 +39,6 @@ pub fn requires_ship(root: str) -> bool needs { std.sys.Env, std.sys.Fs } {
         if config.intents is .Some(rules) && rules.require_ship is .Some(answer) { return answer }
     }
     false
-}
-
-/// Whether T3 Code runs the agent of `host` as one of its threads. Its terminal has the id of a thread as well.
-priv fn is_in_thread(host: AgentHost) -> bool needs { std.sys.Env } {
-    variable("T3CODE_THREAD_ID").is_some() && match host {
-        .Claude => variable("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code")
-        .Agy => variable("T3_ACP_MCP_ENDPOINT").is_some()
-        .Codex => true
-        .Pi => false
-    }
-}
-
-/// Whether the agent starts others by workflows.
-priv fn has_workflows(host: AgentHost) -> bool needs { std.sys.Env } {
-    host is .Claude | .Pi && !is_in_thread(host)
 }
 
 /// The place of the records.

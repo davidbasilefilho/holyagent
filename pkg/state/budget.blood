@@ -1,0 +1,83 @@
+/// How many writers a machine carries at once. Another machine's writers load that machine, and what the root does
+/// itself shows in the reading.
+namespace state
+
+/// What the machine offers at the moment of a dispatch, which is used at once and never kept.
+@derive(Copy, Eq, Show)
+pub struct Offer {
+    pub cores: u64
+    /// The memory new work can have, in bytes.
+    pub free: u64
+    /// The mean load of the last minute.
+    pub load: f64
+    pub heavy_checks: u64
+    /// The cores that were busy a moment ago.
+    pub busy: f64
+}
+
+/// The number of writers that somebody set, or what the machine says.
+@derive(Copy, Eq, Show)
+pub enum Budget { Pinned(u64), Offered(Offer) }
+
+priv const GIB: f64 = 1_073_741_824.0
+
+/// The memory a writer needs for its tools, its tests and its checkout.
+priv const WRITER_MEMORY: f64 = 1.5 * GIB
+
+/// A writer mostly waits for its model, so this only keeps many of them from using up the machine's processes.
+priv const WRITERS_PER_CORE: u64 = 2
+
+/// The idle cores a writer needs to start.
+priv const WRITER_CORES: f64 = 1.0
+
+/// How long the work of a new writer does not show in a reading, and the cores held back for it until then.
+priv const RAMP_MS: i64 = 60_000
+priv const RAMP_CORES: f64 = 0.5
+
+/// The Running writers that this clone gave out.
+pub fn Project.running_writers(project: Project) -> Vec<Assignment> {
+    [row.clone() for row in project.assignments if row.state == .Running && row.role_task.is_writer()
+        && row.specialist is .Some(who) && who.work_tree.is_some() && who.direct != .Some(true)]
+}
+
+priv fn counted(n: u64, thing: str) -> str { if n == 1 { "1 $thing" } else { "$n ${thing}s" } }
+
+priv fn tenths(x: f64) -> str { std.text.fmt_f64_fixed(x, 1) }
+
+priv fn Offer.by_cores(it: Offer) -> u64 { std.num.max(1, it.cores) * WRITERS_PER_CORE }
+
+priv fn Offer.by_memory(it: Offer) -> u64 { (it.free.to_f64() / WRITER_MEMORY).to_u64() }
+
+/// What the machine offers in words, with the `ramping` writers that just started.
+priv fn Offer.words(it: Offer, ramping: u64) -> str {
+    let cap = if it.by_cores() > it.by_memory() { "" } else { "at most $WRITERS_PER_CORE writers per core; " }
+    let parts: Vec<str> = ["$cap${it.cores} cores", "${tenths(it.free.to_f64() / GIB)} GiB free memory", "load ${tenths(it.load)}", "${tenths(it.busy)} cores busy"]
+    if ramping > 0 { parts.push("${counted(ramping, "writer")} started in the last minute holding ${tenths(ramping.to_f64() * RAMP_CORES)} cores") }
+    parts.push("${counted(it.heavy_checks, "heavy check")} running")
+    std.text.join(parts, ", ")
+}
+
+/// Refuses to start the writer `id` beside `writers` when the machine has no room for it. The first one always fits, so
+/// a busy machine slows the work and never stops it.
+pub fn check_budget(id: str, writers: Vec<Assignment>, budget: Budget) -> () needs { std.sys.Clock } fails { Refused } {
+    let running = writers.len()
+    if running == 0 { return }
+    let closing = "a Running writer to close"
+    let offer = match budget {
+        .Pinned(most) => {
+            if running < most { return }
+            fail Refused.OverBudget { id: id.clone(), running, writers: most, limit: "pinned", detail: "set by HOLYAGENT_WRITER_BUDGET", wait_for: closing }
+        }
+        .Offered(offer) => offer
+    }
+    let most = std.num.max(1, std.num.min(offer.by_cores(), offer.by_memory()))
+    if running >= most {
+        let is_memory = offer.by_memory() < offer.by_cores()
+        let wait_for = if is_memory { "memory to free up or $closing" } else if offer.heavy_checks > 0 { "a heavy check to finish or $closing" } else { closing.clone() }
+        fail Refused.OverBudget { id: id.clone(), running, writers: most, limit: if is_memory { "memory" } else { "cores" }, detail: offer.words(0), wait_for }
+    }
+    let now = now_ms()
+    let ramping = [row.id.clone() for row in writers if row.specialist is .Some(who) && now - ((try std.time.parse_rfc3339(who.started_at)).ok().map({ move at => at.ns / 1_000_000 }) ?? now) < RAMP_MS].len()
+    if offer.cores.to_f64() - offer.busy - ramping.to_f64() * RAMP_CORES >= WRITER_CORES { return }
+    fail Refused.OverBudget { id: id.clone(), running, writers: running, limit: "load", detail: offer.words(ramping), wait_for: "a core to free up or $closing" }
+}

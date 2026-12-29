@@ -1,0 +1,138 @@
+/// What is left of a plan, and how fast it is used.
+namespace route
+
+/// How much of a specialist's work a plan can take with what is left of it.
+@derive(Copy, Eq, Show)
+pub enum Takes { Any, Small, Nothing }
+
+/// A limit of a plan now, in percent.
+@derive(Eq, Show)
+pub struct Left {
+    pub label: str
+    pub left: i64
+    /// How much of its period has passed, when the period and its end are known.
+    pub gone: Option<i64>
+    pub resets_at: Option<str>
+}
+
+/// What is left of a plan for one model. A plan that T3 Code read long ago or never says nothing.
+@derive(Eq, Show)
+pub struct Room {
+    /// What is left of its tightest limit.
+    pub left: Option<i64>
+    /// The worst of its limits by how much of the period has passed less what is used: what is over 0 is to spare, and
+    /// what is under it is ahead of the time.
+    pub pace: Option<i64>
+    /// Whether a limit of a day or less runs out before it starts again, which stops work half done.
+    pub cuts_work: bool
+    pub limits: Vec<Left>
+    pub takes: Takes
+}
+
+priv const HOUR_MS: f64 = 3_600_000.0
+priv const DAY_MS: f64 = 24.0 * HOUR_MS
+
+/// T3 Code reads a plan again within minutes while it is used, so an older reading says nothing.
+priv const FRESH_MS: f64 = HOUR_MS
+
+/// Under this much left a plan takes small work only, and under the second none.
+priv const NEAR: f64 = 20.0
+priv const SPENT: f64 = 5.0
+
+/// The most that the same two are for a small plan, of which one piece of work takes a larger part.
+priv const NEAR_SMALL: f64 = 60.0
+priv const SPENT_SMALL: f64 = 30.0
+
+/// Under this pace a plan runs out early.
+priv const AHEAD: f64 = -10.0
+
+/// The words of a label that name a period and no model.
+priv const PERIODS: [str; 19] = [
+    "session", "h", "hour", "hours", "hourly", "d", "day", "days", "daily", "week", "weeks", "weekly", "month", "months", "monthly", "plan", "usage",
+    "limit", "quota",
+]
+
+/// How long the periods last that a limit names. The first one named counts.
+priv const LENGTHS: [([str; 2], f64); 5] = [
+    (["session", "5h"], 5.0 * HOUR_MS), (["week", "weekly"], 7.0 * DAY_MS), (["day", "daily"], DAY_MS), (["month", "monthly"], 30.0 * DAY_MS),
+    (["hour", "hourly"], HOUR_MS),
+]
+
+/// The families of models that the id of a limit may name. Any other word there says nothing of a model.
+priv const FAMILIES: [str; 10] = ["claude", "fable", "gemini", "glm", "gpt", "haiku", "kimi", "minimax", "opus", "sonnet"]
+
+priv fn is_letter(c: u8) -> bool { c >= 'a' && c <= 'z' }
+
+/// The runs of bytes in `text`, in lower case, that `is_part` holds for.
+priv fn runs(text: str, is_part: u8 -> bool) -> Vec<str> {
+    let lower = std.text.lower(text)
+    let found: Vec<str> = []
+    let at: u64 = 0
+    while at < lower.len() {
+        let end = lower.skip_bytes(at, is_part)
+        if end > at { found.push(lower[at..end].clone()) }
+        at = lower.skip_bytes(end, { c => !is_part(c) })
+    }
+    found
+}
+
+/// How long the period of a limit lasts, by its length or else by its kind and label.
+priv fn period_ms(limit: Limit) -> Option<f64> {
+    if limit.window_duration_mins is .Some(minutes) && minutes > 0.0 { return .Some(minutes * 60_000.0) }
+    let words = runs("${limit.kind ?? ""} ${limit.label}", { c => is_letter(c) || std.text.is_ascii_digit(c) || c == '_' })
+    for (names, length) in LENGTHS { if names.any({ name => words.contains(name) }) { return .Some(length) } }
+    .None
+}
+
+/// Whether a limit counts for `model`: by the ids it lists, else by its label, as some providers name the models only
+/// there ("Claude and GPT weekly"), else by its own id ("gemini-weekly", whose label is "Weekly").
+priv fn counts_for(limit: Limit, model: str) -> bool {
+    if limit.model_ids is .Some(ids) { return ids.contains(model) }
+    let name = std.text.lower(model)
+    if limit.provider_ids is .Some(ids) { return ids.contains(name.split("/")[0]) }
+    let labelled = [word.clone() for word in runs(limit.label, is_letter) if !PERIODS.any { period => period == word }]
+    let named = if labelled.is_empty() { [word.clone() for word in runs(limit.id ?? "", is_letter) if FAMILIES.any { family => family == word }] } else { labelled }
+    named.is_empty() || named.any { word => name.contains(word) }
+}
+
+/// The time of `moment` in milliseconds, or nothing when it is none.
+priv fn ms_of(moment: str) -> Option<f64> { (try std.time.parse_rfc3339(moment)).ok().map({ move time => time.ns.to_f64() / 1_000_000.0 }) }
+
+/// The nearest whole number, the one above when two are as near.
+priv fn whole(n: f64) -> i64 { std.f64.floor(n + 0.5).to_i64() }
+
+/// What is left of the plan of `provider` for `model` at the time `now`. `share` is the size of the plan beside the
+/// largest one.
+priv fn room_of(provider: Provider, model: str, now: f64, share: f64) -> Room {
+    let room = Room { left: .None, pace: .None, cuts_work: false, limits: [], takes: .Any }
+    let .Some(usage) = provider.usage else { return room }
+    let checked = ms_of(usage.checked_at) ?? return room
+    if now - checked >= FRESH_MS { return room }
+    let worst: Option<f64> = .None
+    for limit in usage.windows {
+        if !counts_for(limit, model) { continue }
+        let gone: Option<f64> = .None
+        let period = period_ms(limit)
+        if limit.resets_at is .Some(moment) {
+            // A limit that has started again since says nothing of what is used now.
+            let end = ms_of(moment) ?? continue
+            if end <= now { continue }
+            gone = period.map({ move length => std.num.clamp((1.0 - (end - now) / length) * 100.0, 0.0, 100.0) })
+        }
+        let left = whole(std.num.max(0.0, 100.0 - limit.used_percent))
+        room.left = .Some(std.num.min(left, room.left ?? left))
+        if gone is .Some(passed) {
+            let pace = passed - std.num.clamp(limit.used_percent, 0.0, 100.0)
+            worst = .Some(std.num.min(pace, worst ?? pace))
+            if (period ?? 0.0) <= DAY_MS && pace < AHEAD { room.cuts_work = true }
+        }
+        room.limits.push(Left { label: limit.label.clone(), left, gone: gone.map({ move n => whole(n) }), resets_at: limit.resets_at.clone() })
+    }
+    room.pace = worst.map({ move n => whole(n) })
+    if room.left is .Some(left) {
+        room.takes = if left.to_f64() >= std.num.min(NEAR_SMALL, NEAR / share) { .Any }
+            else if left.to_f64() >= std.num.min(SPENT_SMALL, SPENT / share) { .Small }
+            else { .Nothing }
+    }
+    room
+}

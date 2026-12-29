@@ -1,0 +1,80 @@
+/// What a specialist is told.
+namespace core
+
+/// Where the specialist works.
+@derive(Eq, Show)
+pub struct WorkPlace {
+    pub root: str
+    pub branch: Option<str>
+    /// The work trees that are there, when T3 Code may make one more for the thread and nobody named one.
+    pub known: Option<Vec<str>>
+}
+
+/// Heads the requirements of the Intent in the brief of a reviewer.
+priv const REQUESTED: str = "What the user asked for, as recorded (judge the work against it too; report what it asks and the work leaves out, and what the work adds that it does not ask for)"
+
+priv const CHECKS: str = "Standing rule: run here the checks that answer quickly for your change (type-check, lint, format, the build and the tests of what changed), and show that a fix fails before and passes after. Where the repository has CI, leave the full test suite, and any check that is slow or needs another platform, to CI and report it as left to CI. The user may be working on this machine: run checks one at a time at low priority, and leave to CI one that would load it for long. With no CI, run the full suite only when this Assignment asks for it: the root has it run once per branch. The user's limit or a project instruction on what runs locally outranks this rule."
+
+priv const END: str = "End your report with an `evidence:` line followed by one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`). The criterion's text before its first colon works too."
+
+/// The first line of a brief and of a prompt, by which a hook knows the Assignment.
+fn role_line(row: state.Assignment, agent: str) -> str { "Role: ${state.word_of(row.role_task)} ($agent). Assignment: ${row.id}." }
+
+priv fn add_section(mut lines: Vec<str>, heading: str, items: Vec<str>) {
+    if items.is_empty() { return }
+    lines.push("$heading:")
+    for item in items { lines.push("- $item") }
+}
+
+/// The lines that send the specialist to its work tree.
+priv fn WorkPlace.lines(it: WorkPlace) -> Vec<str> {
+    let branch = if it.branch is .Some(name) { " (branch $name)" } else { "" }
+    let lines: Vec<str> = [
+        "Work tree: ${it.root}$branch. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.",
+    ]
+    if it.known is .Some(known) {
+        lines.push("One exception: run `git rev-parse --show-toplevel` in the folder your session starts in. If that is a work tree of this repository that is not in the list below, T3 Code made it for this Assignment: work only there, and read ${it.root} as that folder in the rest of this brief, the ownership paths included. The work trees that were there before: ${std.text.join(known, ", ")}.")
+    }
+    lines
+}
+
+priv fn goal_line(it: state.GoalCriterion) -> str {
+    let target = if it.target is .Some(text) { ", $text" } else { "" }
+    let stretch = if it.stretch is .Some(text) { ", then try for $text" } else { "" }
+    "${it.id} [${state.word_of(it.kind)}$target$stretch] ${it.text}"
+}
+
+/// The brief of `agent` for the Assignment `row` of `intent`. `methods` is the folder with the ways of working of the
+/// host, when the specialist can use them.
+fn brief_text(row: state.Assignment, intent: state.Intent, agent: str, where: WorkPlace, methods: Option<str>) -> str {
+    let lines: Vec<str> = [role_line(row, agent), "Objective: ${row.objective}"]
+    let ways = route.methods_of(row.role_task)
+    if methods is .Some(folder) && !ways.is_empty() {
+        lines.push("Method: read ${std.text.join([std.path.join(folder, "$way.md") for way in ways], " and ")} together with your first calls.")
+    }
+    lines.append_cloned(where.lines())
+    if state.word_of(row.role_task).starts_with("Reviewer.") { add_section(mut lines, REQUESTED, intent.requirements) }
+    add_section(mut lines, "Scope", row.scope)
+    add_section(mut lines, "Constraints", row.constraints)
+    add_section(mut lines, "Ownership paths (write only here)", [if path == "." { where.root.clone() } else { std.path.join(where.root, path) } for path in row.ownership_paths])
+    lines.push(CHECKS.clone())
+    if !row.criteria.is_empty() { lines.push("Acceptance criteria:") }
+    for i in 0..row.criteria.len() {
+        let it = row.criteria[i]
+        lines.push("${i + 1}. [${if it.blocking { "blocking" } else { "non-blocking" }}] ${it.text} (${state.word_of(it.dimension)})")
+    }
+    add_section(mut lines, "Required evidence", row.evidence)
+    let served = row.serves.clone() ?? []
+    let goal = if intent.goal is .Some(it) { [goal_line(criterion) for criterion in it.criteria if served.contains(criterion.id)] } else { [] }
+    add_section(mut lines, "Goal criteria this Assignment serves (the goal's definition of better)", goal)
+    if !goal.is_empty() { lines.push("Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.") }
+    lines.push(END.clone())
+    std.text.join(lines, "\n")
+}
+
+/// The brief of an Assignment as its last dispatch wrote it.
+pub fn Context.brief(context: Context, input: Reference) -> str needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace } {
+    let place = context.place()?
+    if !state.is_id("assignment", input.id) { fail NotHere {} }
+    std.sys.Fs.read_text(place.brief_path(input.id)) catch { _ => fail NotHere {} }
+}

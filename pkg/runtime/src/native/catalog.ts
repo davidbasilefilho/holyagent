@@ -1,5 +1,6 @@
 import {
   assignment,
+  type Capability as Authority,
   type Context,
   intent,
   migrate,
@@ -14,10 +15,12 @@ import * as hillclimb from "@holyagent/core/api/hillclimb.ts"
 import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
+import { decodeInput } from "@holyagent/core/domain/input.ts"
 import { Data, Effect, type Schema } from "effect"
 
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { saveWithNotice } from "./hillclimb.ts"
+import { askProgram } from "./program.ts"
 
 /** Native operation availability; privilege is supplied only by the host adapter. */
 export type Capability =
@@ -322,11 +325,62 @@ export const inventory = (root: boolean): ReadonlyArray<string> =>
       )
     : []
 
-/** Runs a classified operation directly with its shared core decoder. */
+/** Whether the host authorizes an operation, by the names its API asks for (see `withState`). */
+const isAuthorized = (context: Context, command: string): boolean => {
+  const name =
+    command === "state mode"
+      ? "stateMode.read"
+      : command === "state branch"
+        ? "stateBranch.read"
+        : (command.replace(" ", ".") as Authority)
+  return context.authorize(name) === true && context.authorize("state.initialize") === true
+}
+
+/**
+ * What the program written in Blood answers, or undefined when it leaves the operation to this
+ * code. It gets the input as the operation's own schema reads it, which spells out the short forms
+ * and the defaults; an input the schema refuses, and a host without the authority, are for the
+ * operation here to tell.
+ */
+const askedOf = (
+  program: string,
+  context: Context,
+  command: string,
+  schema: Schema.Top,
+  input: unknown,
+) =>
+  decodeInput(schema as Schema.Decoder<unknown>, input).pipe(
+    Effect.orElseSucceed(() => undefined),
+    Effect.flatMap((request) =>
+      request === undefined || !isAuthorized(context, command)
+        ? Effect.succeed(undefined)
+        : askProgram({
+            program,
+            host: context.host,
+            cwd: context.cwd,
+            env:
+              command === "plan"
+                ? // Only the host sees which tools the session has.
+                  {
+                    ...context.env,
+                    HOLYAGENT_WORKFLOWS: context.execution.workflowsAvailable ? "1" : "0",
+                  }
+                : context.env,
+            command,
+            input: request,
+          }),
+    ),
+  )
+
+/**
+ * Runs a classified operation: by the program written in Blood when `program` names one and it
+ * knows the operation, else directly with its shared core decoder.
+ */
 export const executeNative = (
   context: Context,
   command: string,
   input: unknown,
+  program?: string,
 ): Effect.Effect<unknown, unknown> => {
   const capability = CAPABILITIES[command]
   if (capability?.kind !== "supported")
@@ -337,5 +391,10 @@ export const executeNative = (
       command,
       reason: `Changing the Git state ${changes} requires an approval contract unavailable to this native host; use the CLI.`,
     })
-  return capability.run(context, input)
+  if (program === undefined) return capability.run(context, input)
+  return askedOf(program, context, command, capability.schema, input).pipe(
+    Effect.flatMap((answer) =>
+      answer === undefined ? capability.run(context, input) : Effect.succeed(answer.done),
+    ),
+  )
 }

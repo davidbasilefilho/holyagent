@@ -7,7 +7,7 @@ Package {
     ffi: Ffi {
         symbols: [
             "getpriority", "setpriority", "statfs", "syscall", "mach_host_self", "host_statistics64", "sysctlbyname",
-            "getpagesize",
+            "getpagesize", "getloadavg",
         ]
     }
 }

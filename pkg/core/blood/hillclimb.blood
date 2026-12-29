@@ -1,0 +1,231 @@
+/// What is done with the saved hillclimbs, each of which is a skill in the work trees of the clone that approved it.
+namespace core
+
+/// What a hillclimb is saved from.
+@derive(Eq, Show)
+pub enum HillclimbSource {
+    /// A file with its definition: a path from the top of the work tree, or from the root.
+    File(str)
+    Written(state.HillclimbDraft)
+}
+
+/// The saved hillclimb with the name.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HillclimbName { pub name: str }
+
+/// With `force` a skill that was changed by hand is replaced or removed.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct HillclimbChange { pub name: str, pub force: bool = false }
+
+/// An approval of a record from another clone. `user_answer` is what the person said to it, as the text of the record
+/// becomes instructions.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct HillclimbApproval { pub name: str, pub user_answer: str, pub force: bool = false }
+
+/// Whether this clone approved a hillclimb as it is now.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Standing { Approved, Pending }
+
+@derive(Eq, Show, std.Json)
+pub struct StartedIntent { pub id: str, pub revision: u64 }
+
+/// A hillclimb whose skill is in the work tree, after it was saved, approved or started.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct MadeHillclimb {
+    pub name: str
+    pub revision: u64
+    /// Whether saving it changed the record.
+    @std.Json(omit_empty)
+    pub changed: Option<bool>
+    @std.Json(omit_empty)
+    pub state: Option<Standing>
+    /// The Intent of the run that was started.
+    @std.Json(omit_empty)
+    pub intent: Option<StartedIntent>
+    pub skills: Vec<state.SkillFile>
+    pub skill_changed: bool
+    /// The skill to read now, as a session lists it only later, and what to do with it.
+    @std.Json(omit_empty)
+    pub read: Option<str>
+    @std.Json(omit_empty)
+    pub next: Option<str>
+    @std.Json(omit_empty)
+    pub warning: Option<str>
+    /// What has to be decided, when nobody chose yet where the records are kept.
+    @std.Json(omit_empty)
+    pub notice: Option<str>
+    /// What a person can give Codex to go on by itself.
+    @std.Json(omit_empty)
+    pub goal: Option<str>
+    @std.Json(omit_empty)
+    pub goal_note: Option<str>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct HillclimbRow {
+    pub name: str
+    pub title: str
+    pub revision: u64
+    pub state: Standing
+    /// How long the description of its skill is, which every session lists.
+    pub description_chars: u64
+    pub skills: Vec<state.SkillFile>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct HillclimbList {
+    pub hillclimbs: Vec<HillclimbRow>
+    pub approved: u64
+    @std.Json(omit_empty)
+    pub warning: Option<str>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct WholeHillclimb {
+    pub name: str
+    pub title: str
+    pub trigger: str
+    pub objective: str
+    pub criteria: Vec<state.HillclimbCriterion>
+    pub checks: Vec<state.Check>
+    pub levers: Vec<str>
+    pub frozen: Vec<str>
+    pub stop: state.StopRule
+    pub record: str
+    pub revision: u64
+    pub created_at: str
+    pub updated_at: str
+    pub state: Standing
+    pub skills: Vec<state.SkillFile>
+    /// How to approve one that is pending.
+    @std.Json(omit_empty)
+    pub next: Option<str>
+}
+
+/// A file of a skill that stays, and what it is instead of the one that was made here.
+@derive(Eq, Show, std.Json)
+pub struct KeptSkill { pub path: str, pub reason: state.SkillStatus }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct RemovedHillclimb { pub name: str, pub removed: Vec<str>, pub kept: Vec<KeptSkill>, pub skill_changed: bool }
+
+/// The most hillclimbs a clone should have approved.
+priv const MANY_HILLCLIMBS: u64 = 20
+
+priv fn crowded(approved: u64) -> Option<str> {
+    if approved <= MANY_HILLCLIMBS { return .None }
+    .Some("$approved hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past $MANY_HILLCLIMBS. Remove the ones no longer used with `holyagent-cli hillclimb remove <name>`.")
+}
+
+priv fn standing_of(saved: state.SavedHillclimb) -> Standing { if saved.is_approved { .Approved } else { .Pending } }
+
+/// `ready` for the agent of `host`, which reads its skills from a folder of its own.
+priv fn made(ready: state.HillclimbReady, host: route.AgentHost) -> MadeHillclimb {
+    let skill = state.skill_name(ready.record.name)
+    let harness = if host == .Claude { "claude" } else { "agents" }
+    let read = ready.skills.find({ file => file.harness == harness }).map({ move file => file.path })
+    let next = read.clone().map({ move path =>
+        let later = match host {
+            .Claude => "Claude Code lists $skill from the next turn; if it is still missing from the skill list, ask the user to run /reload-skills."
+            .Pi => "HolyAgent reloads Pi's skills once this turn ends, so $skill is listed from the next turn."
+            .Codex | .Agy => "Codex lists $skill from a later turn."
+        }
+        "Read $path now and follow it. $later"
+    })
+    MadeHillclimb {
+        name: ready.record.name.clone(), revision: ready.record.revision, changed: .None, state: .None, intent: .None,
+        skills: ready.skills.clone(), skill_changed: ready.is_skill_changed, read, next, warning: .None, notice: .None, goal: .None, goal_note: .None,
+    }
+}
+
+/// The saved hillclimbs as they are now.
+priv fn Context.hillclimbs(context: Context, place: state.Place) -> Vec<state.SavedHillclimb>
+    needs { std.sys.Fs } fails { std.sys.IoError, state.Damaged, state.HandOver } {
+    if !place.is_prepared()? { fail state.HandOver { path: place.directory.clone(), reason: "the place of the records is not prepared" } }
+    place.hillclimbs()?
+}
+
+/// Saves a hillclimb, approves it for this clone and makes its skill. Saving what is saved changes nothing.
+pub fn Context.save_hillclimb(context: Context, source: HillclimbSource, is_forced: bool) -> MadeHillclimb
+    needs { Disk } fails { std.sys.IoError, std.Malformed, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit } {
+    let place = context.place()?
+    let draft = match source {
+        .File(path) => state.read_definition(std.sys.Fs.read_text(std.path.join(place.root, path))?)?
+        .Written(draft) => draft.clone()
+    }
+    let ready = context.writer_at(place).save_hillclimb(draft, is_forced)?
+    let notice: Option<str> = if place.is_chosen || place.git.is_none() { .None } else {
+        .Some("The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the state-mode skill to choose where state lives.")
+    }
+    MadeHillclimb { changed: .Some(ready.is_changed), state: .Some(.Approved), warning: crowded(ready.approved), notice, ..made(ready, context.host) }
+}
+
+/// The saved hillclimbs by name, and what each costs every session.
+pub fn Context.list_hillclimbs(context: Context) -> HillclimbList
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    let place = context.place()?
+    let saved = context.hillclimbs(place)?
+    let rows: Vec<HillclimbRow> = []
+    for it in saved {
+        rows.push(HillclimbRow {
+            name: it.record.name.clone(), title: it.record.title.clone(), revision: it.record.revision, state: standing_of(it),
+            description_chars: state.length_of(it.record.description()), skills: state.skill_files(place.root, it.record)?,
+        })
+    }
+    let approved = saved.count({ it => it.is_approved })
+    HillclimbList { hillclimbs: rows, approved, warning: crowded(approved) }
+}
+
+pub fn Context.show_hillclimb(context: Context, input: HillclimbName) -> WholeHillclimb
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let place = context.place()?
+    let saved = context.hillclimbs(place)?
+    let .Some(found) = saved.find({ it => it.record.name == input.name }) else {
+        fail state.Refused.UnknownHillclimb { name: input.name.clone(), known: [it.record.name.clone() for it in saved] }
+    }
+    let skills = state.skill_files(place.root, found.record)?
+    let next: Option<str> = if found.is_approved { .None } else {
+        .Some("Show this to the user: its text becomes a skill the model follows. When they approve, run `holyagent-cli hillclimb approve ${input.name} --user-answer \"<their words>\"`.")
+    }
+    let it = found.record.clone()
+    WholeHillclimb {
+        name: it.name, title: it.title, trigger: it.trigger, objective: it.objective, criteria: it.criteria, checks: it.checks,
+        levers: it.levers, frozen: it.frozen, stop: it.stop, record: it.record, revision: it.revision, created_at: it.created_at,
+        updated_at: it.updated_at, state: standing_of(found), skills, next,
+    }
+}
+
+/// Approves a hillclimb from another clone and makes its skill. One that is approved only gets its skill.
+pub fn Context.approve_hillclimb(context: Context, input: HillclimbApproval) -> MadeHillclimb
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit } {
+    let ready = context.writer()?.approve_hillclimb(input.name, input.user_answer, input.force)?
+    MadeHillclimb { state: .Some(.Approved), warning: crowded(ready.approved), ..made(ready, context.host) }
+}
+
+/// Removes a hillclimb with its approval and the skill in this work tree.
+pub fn Context.remove_hillclimb(context: Context, input: HillclimbChange) -> RemovedHillclimb
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let gone = context.writer()?.remove_hillclimb(input.name, input.force)?
+    let kept = [KeptSkill { path: file.path.clone(), reason: file.status } for file in gone.kept]
+    RemovedHillclimb { name: input.name.clone(), skill_changed: !gone.removed.is_empty(), removed: gone.removed, kept }
+}
+
+/// Starts a run of an approved hillclimb: an Intent with its criteria.
+pub fn Context.start_hillclimb(context: Context, input: HillclimbChange) -> MadeHillclimb
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit } {
+    let (ready, intent) = context.writer()?.start_hillclimb(input.name, input.force)?
+    let run = MadeHillclimb { intent: .Some(StartedIntent { id: intent.id.clone(), revision: intent.revision }), ..made(ready, context.host) }
+    if context.host == .Codex && run.read is .Some(path) {
+        run.goal = .Some(ready.record.goal_text(intent.id, path))
+        run.goal_note = .Some("Codex only: paste the goal after /goal (or /persistent where Persistent mode is available) to run the hillclimb to its stop rule. HolyAgent cannot turn the mode on.")
+    }
+    run
+}

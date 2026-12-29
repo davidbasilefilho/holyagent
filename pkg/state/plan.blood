@@ -1,0 +1,67 @@
+/// Which Ready Assignments to start next, and how.
+namespace state
+
+/// How to start some Assignments.
+@derive(Eq, Show)
+pub enum Shape {
+    /// Writers with the reviews of their work, as writer and review in turn. The `reviews` start after the writers.
+    Reviewed { reviews: Vec<str> }
+    /// Several that a workflow starts together.
+    Together
+    /// Agents that are started one by one.
+    Direct
+}
+
+@derive(Eq, Show)
+pub struct Advice { pub ids: Vec<str>, pub shape: Shape }
+
+/// Whether two Ready Assignments can run side by side: none builds on the other, and no path has two writers.
+priv fn is_independent(a: Assignment, b: Assignment) -> bool {
+    if a.dependencies.contains(b.id) || b.dependencies.contains(a.id) { return false }
+    let both_write = a.role_task.is_writer() && b.role_task.is_writer()
+    !both_write || !a.ownership_paths.any { path => b.ownership_paths.any { other => is_overlap(path, other) } }
+}
+
+/// The unfinished work that a review has to wait for, as it would judge a work tree that still changes.
+priv fn Project.awaited(project: Project, review: Assignment) -> Vec<str> {
+    if !review.role_task.is_reviewer() { return [] }
+    [id.clone() for id in review.independent_from if project.assignments.any { row => row.id == id && row.state is .Ready | .Running }]
+}
+
+priv fn Project.can_start(project: Project, row: Assignment, root: str) -> bool { (try project.check_start(row, root)).is_ok() }
+
+/// Each writer of `ready` with a review that waits for it alone, in turn. A review depends on no writer, as that needs
+/// the writer's acceptance first.
+priv fn Project.reviewed_writers(project: Project, ready: Vec<Assignment>, root: str) -> Vec<Assignment> {
+    let pairs: Vec<Assignment> = []
+    let writers: Vec<Assignment> = []
+    for writer in ready {
+        if !writer.role_task.is_writer() || !writers.all({ other => is_independent(other, writer) }) { continue }
+        let review = project.assignments.find { row =>
+            row.state == .Ready && row.role_task.is_reviewer() && !pairs.any { taken => taken.id == row.id } && row.independent_from.contains(writer.id)
+                && project.awaited(row).all { id => id == writer.id } && project.can_start(row, root)
+        }
+        if review is .Some(found) {
+            writers.push(writer.clone())
+            pairs.push(writer.clone())
+            pairs.push(found)
+        }
+    }
+    pairs
+}
+
+/// What to start next of the Intent `intent` from the work tree `root`, or nothing when no Assignment can start.
+pub fn Project.next_work(project: Project, intent: Intent, root: str, has_workflows: bool) -> Option<Advice> {
+    let rows = [row.clone() for row in project.assignments if row.intent_id == intent.id]
+    let own = Project { intents: [intent.clone()], assignments: rows, ..Project.new() }
+    let ready = [row.clone() for row in own.assignments if row.state == .Ready && own.can_start(row, root) && own.awaited(row).is_empty()]
+    if has_workflows {
+        let ids = [row.id.clone() for row in own.reviewed_writers(ready, root)]
+        if !ids.is_empty() { return .Some(Advice { shape: .Reviewed { reviews: [ids[i].clone() for i in 0..ids.len() if i % 2 == 1] }, ids }) }
+    }
+    let chosen: Vec<Assignment> = []
+    for row in ready { if chosen.all({ other => is_independent(other, row) }) { chosen.push(row.clone()) } }
+    if chosen.is_empty() { return .None }
+    let ids = [row.id.clone() for row in chosen]
+    .Some(Advice { shape: if has_workflows && ids.len() > 1 { .Together } else { .Direct }, ids })
+}

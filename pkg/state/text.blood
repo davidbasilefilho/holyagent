@@ -30,6 +30,13 @@ pub fn one_line(text: str) -> str {
     std.text.join([word.clone() for word in spaced.split(" ") if !word.is_empty()], " ")
 }
 
+/// How many characters `text` has, as JavaScript counts them.
+pub fn length_of(text: str) -> u64 {
+    let units: u64 = 0
+    for c in text.chars() { units += if c > 0xFFFF { 2 } else { 1 } }
+    units
+}
+
 priv fn is_any_blank(texts: [str]) -> bool {
     for text in texts {
         if is_blank(text) { return true }
@@ -54,7 +61,7 @@ priv fn is_words(text: str) -> bool {
 priv fn is_slug(text: str) -> bool { text.is_empty() || is_words(text) }
 
 /// Whether `id` is `kind`, a hyphen and words: `intent-0mg8k2x1a-7f3q`.
-priv fn is_id(kind: str, id: str) -> bool {
+pub fn is_id(kind: str, id: str) -> bool {
     id.starts_with(kind) && id.len() > kind.len() + 1 && id.byte(kind.len()) == '-' && is_words(id[kind.len() + 1..])
 }
 

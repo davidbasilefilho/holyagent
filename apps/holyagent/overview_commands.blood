@@ -1,12 +1,13 @@
-/// The commands `status` and `reconcile` of `holyagent-cli`.
+/// The commands `status`, `reconcile` and `plan` of `holyagent-cli`.
 namespace holyagent
 
 /// Answers one of them, whose name is `name`. A cloud session is told of its branch as well, which the JavaScript looks
 /// up.
 priv fn overview_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
-    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
     let _ = read_arguments(words, Takes {})?
     if name == "reconcile" { return .Printed(toon_of(context.reconcile()?)) }
+    if name == "plan" { return .Printed(toon_of(plan_view(context.plan()?, context.host))) }
     if in_cloud() { fail core.NotHere {} }
     .Printed(toon_of(context.status()?))
 }

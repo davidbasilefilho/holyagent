@@ -58,6 +58,8 @@ pub struct WholeIntent {
     /// By number.
     pub pulls: Vec<PullRow>
     pub notes: Vec<IntentNote>
+    /// Every commit and pull request recorded in the project, of which `branches` and `pulls` say what is its own.
+    pub links: state.Links
 }
 
 @derive(Eq, Show, std.Json)
@@ -115,7 +117,7 @@ pub fn Context.show_intent(context: Context, input: Choice) -> WholeIntent
     let intent = found.project.chosen(found.local, input.id)?
     WholeIntent {
         spend: found.project.spend(intent.id), branches: branches_of(found.project, intent.id), pulls: pulls_of(found.project, intent.id),
-        notes: notes_for(intent.id), intent,
+        notes: notes_for(intent.id), links: state.Links { branches: found.project.branches.clone(), pulls: found.project.pulls.clone() }, intent,
     }
 }
 
@@ -140,9 +142,10 @@ pub fn Context.record_baseline(context: Context, draft: state.BaselineDraft) -> 
     context.writer()?.record_baseline(draft)?
 }
 
-/// Closes the Intent in use, with the ids of the work that was dropped and what was left on the disk.
+/// Closes the Intent in use, and drops its open work when there is a reason to.
 pub fn Context.close_intent(context: Context, input: IntentClosing) -> state.ClosedIntent
-    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    if input.cancel is .Some(why) && state.stripped(why).is_empty() { fail NotHere {} }
     context.writer()?.close_intent(input.reason, input.cancel)?
 }
 

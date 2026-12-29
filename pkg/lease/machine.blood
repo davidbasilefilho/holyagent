@@ -19,7 +19,16 @@ pub struct Memory {
 pub struct CpuTimes { pub idle: u64, pub total: u64 }
 
 /// The calls into the system that this package makes, for `main` to provide beside `std.sys.Host`.
-pub bundle System = { std.os.Libc, std.os.KqueueSys, std.sys.ProcSys, Priorities, LinuxCalls, MacCalls }
+pub bundle System = { std.os.Libc, std.os.KqueueSys, std.sys.ProcSys, Priorities, Averages, LinuxCalls, MacCalls }
+
+/// The mean load of the last minute, five minutes and quarter of an hour, as C has them.
+@repr(C)
+@derive(Copy)
+priv struct Load { one: f64, five: f64, fifteen: f64 }
+
+pub extern service Averages {
+    fn load(mut into: Load, count: i32) -> i32 = "getloadavg"
+}
 
 /// What the machine says of itself.
 pub service Machine default Machine.Live {
@@ -73,6 +82,26 @@ pub struct Reading {
 /// How long the cores are watched: two ticks of the system for each of them. The caller waits for it, and what other
 /// programs do changes more between two readings than a longer watch would make this one exact.
 priv const WATCH_NS: u64 = 20_000_000
+
+/// What the machine has to spare for work that mostly waits: less than `read_machine` says, and sooner.
+@derive(Copy, Show)
+pub struct Spare {
+    pub cores: u64
+    pub memory: Memory
+    /// As `Reading.busy`.
+    pub busy: Option<f64>
+    /// The mean load of the last minute.
+    pub load: f64
+}
+
+pub fn read_spare() -> Spare needs { std.sys.Clock, Machine, System } {
+    let before = Machine.cpu_times()
+    std.sys.Clock.sleep(std.time.nanos(WATCH_NS))
+    let cores = Machine.cores()
+    let load = Load { one: 0.0, five: 0.0, fifteen: 0.0 }
+    let _ = Averages.load(mut load, 1)
+    Spare { cores, memory: Machine.memory(), busy: busy_cores(before, Machine.cpu_times(), cores), load: load.one }
+}
 
 /// Reads the machine. The cores are watched while the cards are asked, which takes longest where a program answers.
 pub fn read_machine() -> Reading needs { std.sys.Fs, std.sys.Clock, std.sys.Process, Machine, System } {

@@ -1,0 +1,87 @@
+/// What T3 Code says of its providers: which are on, and what is left of their plans.
+namespace route
+
+/// One limit of a plan, as T3 Code last read it.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Limit {
+    /// T3 Code's own name of the limit, which may name the models where the label does not.
+    id: Option<str>
+    label: str
+    used_percent: f64
+    resets_at: Option<str>
+    /// The kind of period, as `weekly`.
+    kind: Option<str>
+    window_duration_mins: Option<f64>
+    /// The models the limit is for, or the providers of an agent that runs several. All of them when absent.
+    model_ids: Option<Vec<str>>
+    provider_ids: Option<Vec<str>>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Usage { checked_at: str, windows: Vec<Limit> }
+
+/// All that is read of a provider's file in T3 Code's cache, which also says whose account it is.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Cached { usage_limits: Usage }
+
+/// A provider that is on.
+@derive(Eq, Show)
+priv struct Provider {
+    /// The account, which is named as the driver when it is the first one.
+    id: str
+    driver: str
+    usage: Option<Usage>
+}
+
+@derive(Copy, std.Json)
+priv struct Switch { enabled: Option<bool> }
+
+/// A provider in T3 Code's settings.
+@derive(std.Json)
+priv struct Instance { driver: str, enabled: Option<bool>, config: Option<Switch> }
+
+/// The text of the file at `path`, or nothing when it cannot be read.
+priv fn text_at(path: str) -> Option<str> needs { std.sys.Fs } {
+    try { Option.Some(std.sys.Fs.read_text(path)?) } catch {
+        std.sys.IoError { .. } => .None
+        std.Malformed { .. } => .None
+    }
+}
+
+/// The providers of T3 Code's settings with their switches. It has these two on until the person turns them off.
+priv fn instances() -> Map<str, Instance> needs { std.sys.Fs, std.sys.Env } {
+    let found: Map<str, Instance> = Map.new()
+    for host in [AgentHost.Claude, AgentHost.Codex] { found.insert(host.driver(), Instance { driver: host.driver(), enabled: .Some(true), config: .None }) }
+    let path = std.path.join(t3_home(), "userdata/settings.json")
+    if !is_there(path) { return found }
+    let settings = std.json.Value.parse(text_at(path) ?? "") ?? return Map.new()
+    if !(settings is .Object { .. }) { return Map.new() }
+    let .Some(listed) = settings.get_view("providerInstances") else { return found }
+    let .Object { keys, values } = listed else { return Map.new() }
+    for i in 0..keys.len() {
+        match try std.json.decode<Instance>(values[i].encode()) {
+            .Ok(instance) => found.insert(keys[i].clone(), instance)
+            .Err(_) => { let _ = found.shift_remove(keys[i]) }
+        }
+    }
+    found
+}
+
+/// The providers that are on, with what T3 Code last read of their plans.
+priv fn providers() -> Vec<Provider> needs { std.sys.Fs, std.sys.Env } {
+    let found: Vec<Provider> = []
+    instances().for_each { id, instance =>
+        let inner = if instance.config is .Some(config) { config.enabled } else { Option<bool>.None }
+        let is_usual = instance.driver == AgentHost.Claude.driver() || instance.driver == AgentHost.Codex.driver()
+        let is_off = instance.enabled == .Some(false) || inner == .Some(false)
+        if !is_off && (instance.enabled ?? inner ?? is_usual) {
+            let text = text_at(std.path.join(t3_home(), "caches/$id.json")) ?? ""
+            let usage = (try std.json.decode<Cached>(text)).ok().map({ move cached => cached.usage_limits })
+            found.push(Provider { id: id.clone(), driver: instance.driver.clone(), usage })
+        }
+    }
+    found
+}
