@@ -214,7 +214,7 @@ import {
   firstOverlap,
   toPosix,
   fromGitPath
-} from "./1yshqd8x.js";
+} from "./tcr14tzd.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -305,7 +305,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./2rtx92bd.js";
+} from "./9vcmf9s9.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -11413,7 +11413,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./ejq0k3de.js"));
+var setupCommands = () => promise(() => import("./1d6vax6b.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
