@@ -842,25 +842,25 @@ describe("validation.yml", () => {
     },
   )
 
-  test("a tree is recorded once Linux and macOS passed, and only when both ran the full suite", () => {
+  test("a tree is recorded once Linux and macOS passed, and as validated only when both ran the full suite", () => {
     const job = validation.jobs["record"]
     expect(job?.needs).toEqual(["reuse", "check", "macos"])
     expect(job?.if).toBe(
       "${{ !cancelled() && github.event_name == 'pull_request' && " +
         "needs.check.result == 'success' && needs.macos.result == 'success' }}",
     )
-    const [record, upload, merge] = job?.steps?.slice(-3) ?? []
-    // The tree lets a push skip the full suite, so only a full run may record it.
+    const [record, upload, tested] = job?.steps?.slice(-3) ?? []
+    // This name lets a release skip the full suite, so only a full run may record it.
     expect(upload?.if).toBe(
       "needs.check.outputs.mode == 'full' && needs.macos.outputs.mode == 'full'",
     )
-    expect(merge?.if).toBeUndefined()
-    expect(merge?.with).toEqual({ ...upload?.with, name: "${{ steps.tree.outputs.merge }}" })
+    expect(tested?.if).toBeUndefined()
+    expect(tested?.with).toEqual({ ...upload?.with, name: "${{ steps.tree.outputs.tested }}" })
     expect(record?.id).toBe("tree")
     expect(record?.run).toBe('bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"')
     expect(upload?.uses).toStartWith("actions/upload-artifact@")
     expect(upload?.with).toEqual({
-      name: "${{ steps.tree.outputs.name }}",
+      name: "${{ steps.tree.outputs.validated }}",
       path: "${{ runner.temp }}/tested-tree.txt",
       "if-no-files-found": "error",
       overwrite: true,

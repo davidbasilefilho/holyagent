@@ -7,10 +7,10 @@ import {
 import {
   cachePlace,
   copyName
-} from "./jaa54kse.js";
+} from "./ndq2fxvr.js";
 import {
   version
-} from "./vyd430j2.js";
+} from "./feas4wwa.js";
 import {
   decodeUnknownEffect,
   Literal,

@@ -12,10 +12,10 @@ import {
 } from "./0y1c0pt0.js";
 import {
   BUNDLED_VERSION
-} from "./nvhemx00.js";
+} from "./6zrsy9nw.js";
 import {
   sessionFolders2
-} from "./3azx827c.js";
+} from "./69jtx6g4.js";
 import {
   isMachineId2,
   sharedMachineFile2,
@@ -27,7 +27,7 @@ import {
 import {
   inCloud,
   optedOut
-} from "./4hrn73pj.js";
+} from "./gvmr8y19.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2
@@ -38,7 +38,7 @@ import {
 } from "./jn5dztv4.js";
 import {
   agyT3Profiles
-} from "./jaa54kse.js";
+} from "./ndq2fxvr.js";
 import {
   HARNESSES,
   telemetryFolder

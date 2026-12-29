@@ -4,26 +4,40 @@ name: catch-up
 description: "Bring HolyAgent Intents, pull requests, and work trees back in line with the live repository and forge, then continue with what remains. Open this to catch up on a project after other sessions or people have changed it."
 ---
 
-# Catch-up
+# Catch up
 
-A catch-up brings HolyAgent's Intents, pull requests, and work trees back in line with what is actually there. Start only after the previous session has stopped, beginning with `holyagent-cli state sync` and a fetch.
+HolyAgent records work as Intents. A catch-up brings a project's Intents, pull requests, and work trees back in line with what is really there.
 
-## What decides
+## Starting
 
-Records and notes go out of date while other sessions and other people keep working, so what is in the repository and on the forge decides, not the record. A recorded check counts only while the version it ran on is still the one in use.
+Start a catch-up only after the previous session has stopped. `holyagent-cli state sync` and a fetch come first.
 
-## Outside projects and versions
+Records and notes grow old while other sessions and other people go on, so what is really in the repository and on the forge decides, not the record. A recorded check counts only while the version it ran on is still the one in use.
 
-Check an outside project that this one depends on or follows only when it is named in this project's files or records. Look only at release notes and merged pull requests since the last catch-up, and only for what helps, breaks, or makes open work here unnecessary. Record the version or date checked up to.
+## Outside projects
 
-Compare pinned languages, tools, and packages with their newest releases, and record what an update would take. Put whether to update into one question at the end, with what each update gives and costs.
+Look at an outside project that this project depends on or follows when it is named in this project's files or records. Check only what changed since the last catch-up in release notes and merged pull requests, and keep only what helps, breaks, or makes open work here unnecessary. The record says up to which version or date it was checked.
 
-## Intents and cleanup
+When this project carries changes of its own on top of another project, as a fork with patches does, check every carried change against what the original has done since: whether it was taken in, replaced, or solved another way, which a tool that compares patches does not see. Tell the person, without asking, which carried changes are no longer needed and why, how many stay, and which were compared only by a tool or not at all.
 
-Leave alone work that another session is doing now and work the person paused. Close finished or superseded work with the evidence for it; work that only looks finished stays open or goes into the one question at the end. `holyagent-cli intent close` closes the Intent in use, so `holyagent-cli intent use <id>` comes first. `intent park` pauses an Intent and needs the person's words.
+## Pinned releases
 
-Close your own pull request if another one replaced it, with a comment that says why; leave someone else's open. Remove a work tree when everything in it is merged or saved elsewhere, and remove a branch proven merged. Keep stashes and anything with work found nowhere else. Archive sessions rather than deleting them, and never while a session runs something or waits for the person.
+Compare pinned languages, tools, and packages with their newest releases, and record what an update would take. Put whether to update into the one question at the end, with what each update gives and costs.
 
-## Next work
+## Intents
 
-The catch-up is not the end of the turn. After it, continue with the highest-priority work that remains.
+Close finished or superseded work with the evidence for it. Work that only looks finished stays open or goes into the one question at the end. Leave alone work that another session is doing now and work the person paused.
+
+`holyagent-cli intent close` closes the Intent in use, so `holyagent-cli intent use <id>` comes first. `intent park` pauses an Intent and needs the person's words.
+
+## Pull requests, work trees, and sessions
+
+Close your own pull request if another pull request replaced it, with a comment that says why. Leave someone else's pull request open.
+
+Remove a work tree when everything in it is merged or saved elsewhere, and remove a branch proven merged. Keep stashes and anything with work found nowhere else.
+
+Archive a session rather than deleting it, and do not archive one while it is running something or waiting for the person.
+
+## After the catch-up
+
+After the catch-up, continue with the highest-priority remaining work. The catch-up is not the end of the turn.
