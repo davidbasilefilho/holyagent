@@ -24,28 +24,31 @@ A standard change follows five steps:
 
 All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>`. Because `package.json` defines scripts named `check`, `lint`, and `fmt` that shadow Bun 1.5+'s built-ins, `mise.toml` invokes those built-ins with `--no-script`.
 
-| Task                                                        | Purpose                                                                                                 |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `verify`                                                    | Run `verify:static` and `test` without changing any files                                               |
-| `verify:static`                                             | Run `check`, `lint`, `lint:workflows`, `fmt:check`, and `test:node`                                     |
-| `check`, `lint`, `lint:fix`, `fmt`, `fmt:check`             | Bun 1.5+ type check (TypeScript 7.1), type-aware lint (`eslint-plugin-jsdoc`), and formatting           |
-| `lint:workflows`                                            | Check `.github/workflows/*.yml` with `arbitre`                                                          |
-| `test` / `test:run`                                         | Run the full parallel test suite (`test` queues via the heavy-check lease; `test:run` runs immediately) |
-| `test:impact`                                               | Run only tests reachable from changed files (`-- --base origin/dev`, with optional `--reuse`)           |
-| `test:node`                                                 | Run `*.node.test.ts` on Node.js to verify the Node fallback                                             |
-| `test:os`                                                   | Run the OS-sensitive tests listed in `scripts/os-sensitive-tests.txt`                                   |
-| `test:timings`                                              | Run the full suite and rewrite `scripts/test-timings.json` with measured durations                      |
-| `build`                                                     | Rebuild Claude Code, Codex, Antigravity, and Pi outputs from source                                     |
-| `bump:patch`, `bump:minor`                                  | Bump the ZeroVer version in root `package.json` and run `build`                                         |
-| `deps:update`, `deps:check`                                 | Update pinned dependencies and lockfiles (`-- --dry-run`), or fail when anything is behind              |
-| `routing:refresh`, `pricing:refresh`                        | Refresh [routing CSVs](routing-data-refresh.md) and [API prices](pricing-refresh.md)                    |
-| `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site |
-| `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                              |
+| Task                                                        | Purpose                                                                                                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `verify`                                                    | Run `verify:static` and `test` without changing any files                                                                                  |
+| `verify:static`                                             | Run `check`, `lint`, `lint:workflows`, `fmt:check`, `test:node`, and `test:blood`                                                          |
+| `check`, `lint`, `lint:fix`, `fmt`, `fmt:check`             | Bun 1.5+ type check (TypeScript 7.1), type-aware lint (`eslint-plugin-jsdoc`), and formatting; `check` and `lint` cover the Blood code too |
+| `lint:workflows`                                            | Check `.github/workflows/*.yml` with `arbitre`                                                                                             |
+| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; run it after an upgrade                                        |
+| `test` / `test:run`                                         | Run the full parallel test suite (`test` queues via the heavy-check lease; `test:run` runs immediately)                                    |
+| `test:impact`                                               | Run only tests reachable from changed files (`-- --base origin/dev`, with optional `--reuse`)                                              |
+| `test:node`                                                 | Run `*.node.test.ts` on Node.js to verify the Node fallback                                                                                |
+| `test:blood`, `build:blood`                                 | Run the tests written in Blood (`*_tests.blood`), and build its program into `dist/holyagent` (needs Clang 16 or newer)                    |
+| `test:os`                                                   | Run the OS-sensitive tests listed in `scripts/os-sensitive-tests.txt`                                                                      |
+| `test:timings`                                              | Run the full suite and rewrite `scripts/test-timings.json` with measured durations                                                         |
+| `build`                                                     | Rebuild Claude Code, Codex, Antigravity, and Pi outputs from source                                                                        |
+| `bump:patch`, `bump:minor`                                  | Bump the ZeroVer version in root `package.json` and run `build`                                                                            |
+| `deps:update`, `deps:check`                                 | Update pinned dependencies and lockfiles (`-- --dry-run`), or fail when anything is behind                                                 |
+| `routing:refresh`, `pricing:refresh`                        | Refresh [routing CSVs](routing-data-refresh.md) and [API prices](pricing-refresh.md)                                                       |
+| `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site                                    |
+| `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                                                                 |
 
 One check surprises contributors: `scripts/repo-paths.test.ts` fails if any tracked path exceeds 120 characters or if anything is tracked under `.holyagent/`, which belongs on the `holyagent/state` branch.
 
 ## Repository layout
 
+- `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which replaces the hooks and commands of `packages/runtime` one at a time. It hands an input it cannot answer yet to the JavaScript one, and `tests/` compares the two. `workspace.blood` lists the Blood packages; open the `blood` skill before changing one.
 - `packages/core/`: shared domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
 - `packages/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
 - `packages/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
@@ -81,7 +84,7 @@ mise run deps:check                 # fail if any dependency is behind or mise.l
 
 After an update finishes, run `mise run build` and `mise run verify`. If an update breaks a check, fix the code or revert that update and explain why. The updater checks downloads before writing, but if it fails after writing (for example when `bun update` fails partway through), restore the working tree with Git and run the updater again.
 
-- **Version forms:** npm packages use zeroed carets (`^X.0.0`, `^0.X.0`, `^0.0.X`), with `*` for workspace links and Pi peer dependencies; PyPI packages use `>=X.Y.Z,<next>`; mise tools use major or minor prefixes (`node = "lts"` stays a channel); GitHub Actions pin full commit SHAs with a `# vX.Y.Z` comment; the `hk.pkl` schema URL and `pr.yml` `NPM_CLI_VERSION`/`NPM_CLI_SHA512` stay exact.
+- **Version forms:** npm packages use zeroed carets (`^X.0.0`, `^0.X.0`, `^0.0.X`), with `*` for workspace links and Pi peer dependencies; PyPI packages use `>=X.Y.Z,<next>`; mise tools use major or minor prefixes (`node = "lts"` stays a channel, and a `0.0.X` tool such as `blood` is exact); GitHub Actions pin full commit SHAs with a `# vX.Y.Z` comment; the `hk.pkl` schema URL and `pr.yml` `NPM_CLI_VERSION`/`NPM_CLI_SHA512` stay exact.
 - **Release age guard:** `bunfig.toml` enforces `minimumReleaseAge = 86400` (24 hours), exempting lockstep `@earendil-works/*` packages by name. No install scripts run during an update; inspect the lockfile diff before running a plain `bun install`.
 - **Platform lockfile:** `mise.lock` tracks `linux-x64` and `macos-arm64` (`lockfile_platforms` in `mise.toml`). Do not commit entries generated for other local architectures.
 - **Pinned research links:** commit links in `docs/reference/pi-research.md` are historical references and stay untouched.

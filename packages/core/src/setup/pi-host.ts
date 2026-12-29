@@ -17,7 +17,7 @@ import {
 import { SetupFailure } from "./errors.ts"
 import { isJsonObject, readJsonObjectSnapshot } from "./json-file.ts"
 import { normalizePiProfilePath } from "./pi-profile.ts"
-import { pathKey, type Shell, type ShellResult, toolPathExclusions } from "./shell.ts"
+import { type Shell, type ShellResult, toolPathExclusions } from "./shell.ts"
 
 const PROBE_COMMAND = "holyagent-compatibility-probe"
 const PROBE_APIS = [
@@ -100,7 +100,7 @@ const liveRun = ({ executable, args, cwd, env, stdin }: PiProbeRequest) =>
     }
   }).pipe(Effect.catchDefect(() => Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })))
 
-const pathEntries = (env: Env) => (env[pathKey(env)] ?? "").split(":")
+const pathEntries = (env: Env) => (env["PATH"] ?? "").split(":")
 
 /** Pi candidate discovery is relative to the invocation, not the disposable probe profile. */
 interface PiLauncherOptions {
@@ -313,7 +313,7 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
       candidates: path === undefined ? [] : [{ path, source: "PATH" }],
       notes: [],
       explicit: false,
-      path: env[pathKey(env)],
+      path: env["PATH"],
     }
   }
 
@@ -453,7 +453,7 @@ export const hasPiLauncher = (env: Env, options: PiLauncherOptions = {}) =>
 
 const isolatedEnv = (env: Env, directory: string, path: string | undefined) =>
   definedEnv({
-    [pathKey(env)]: path,
+    PATH: path,
     HOME: directory,
     XDG_CONFIG_HOME: directory,
     XDG_STATE_HOME: directory,

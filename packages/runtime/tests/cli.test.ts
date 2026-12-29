@@ -30,7 +30,7 @@ const BUNDLE = await cliBundle()
 // for another) to pass Bun's 5 second default; a slow test there is not a hung one. Linux and macOS
 // keep the default.
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let project: string

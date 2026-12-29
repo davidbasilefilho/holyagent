@@ -21,7 +21,7 @@ import { run } from "../src/cli/program.ts"
 import { assignmentRow, assignmentView } from "../src/cli/views.ts"
 import { succeeded } from "./fixtures.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 describe("the role of an Assignment, in words", () => {

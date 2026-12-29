@@ -909,21 +909,18 @@ test.each([
   }
 })
 
-test.skipIf(process.platform === "win32")(
-  "does not migrate a non-private POSIX config or change its permissions",
-  async () => {
-    const fixture = await scratch("holyagent-codex-shared-delegation-")
-    try {
-      const p = await profile(await realpath(fixture.directory), "non-private")
-      const before = await seedLegacyConfig(p)
-      await chmod(p.config, 0o640)
-      await expect(p.apply({ force: true })).rejects.toMatchObject({
-        detail: expect.stringContaining("Could not verify private permissions"),
-      })
-      expect(await Bun.file(p.config).text()).toBe(before)
-      expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
-    } finally {
-      await fixture.remove()
-    }
-  },
-)
+test("does not migrate a non-private POSIX config or change its permissions", async () => {
+  const fixture = await scratch("holyagent-codex-shared-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "non-private")
+    const before = await seedLegacyConfig(p)
+    await chmod(p.config, 0o640)
+    await expect(p.apply({ force: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("Could not verify private permissions"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
+  } finally {
+    await fixture.remove()
+  }
+})

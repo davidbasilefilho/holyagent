@@ -19,7 +19,7 @@ import { run } from "../src/cli/program.ts"
 import { detectRender } from "../src/render/detect.ts"
 import { Shell, type ShellResult } from "../src/setup/shell.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let folder: string
@@ -172,49 +172,46 @@ describe("detectRender", () => {
 })
 
 describe("render detect", () => {
-  test.skipIf(process.platform === "win32")(
-    "prints the launch that works and the attempt before it that did not",
-    async () => {
-      // SIGTERM leaves no core dump, so the desktop of whoever runs this reports no crash.
-      const killed = await install("killed")
-      await Bun.write(killed, "#!/bin/sh\necho 'FATAL: no sandbox' >&2\nkill -TERM $$\n")
-      await chmod(killed, 0o755)
-      const good = await install("good")
-      await Bun.write(good, `#!/bin/sh\necho '${PAGE.trim()}'\n`)
-      await chmod(good, 0o755)
+  test("prints the launch that works and the attempt before it that did not", async () => {
+    // SIGTERM leaves no core dump, so the desktop of whoever runs this reports no crash.
+    const killed = await install("killed")
+    await Bun.write(killed, "#!/bin/sh\necho 'FATAL: no sandbox' >&2\nkill -TERM $$\n")
+    await chmod(killed, 0o755)
+    const good = await install("good")
+    await Bun.write(good, `#!/bin/sh\necho '${PAGE.trim()}'\n`)
+    await chmod(good, 0o755)
 
-      const result = await Effect.runPromise(
-        run(
-          ["render", "detect"],
-          {
-            cwd: folder,
-            env: {
-              HOME: folder,
-              PATH: "/usr/bin:/bin",
-              CHROME_BIN: killed,
-              PUPPETEER_EXECUTABLE_PATH: good,
-            },
-            stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
-          },
-          "agent",
-        ),
-      )
-
-      expect(result.code).toBe(0)
-      const output = decode(result.stdout) as Record<string, unknown>
-      expect(output["launch"]).toMatchObject({
-        executablePath: good,
-        source: "$PUPPETEER_EXECUTABLE_PATH",
-      })
-      expect(output["attempts"]).toEqual([
+    const result = await Effect.runPromise(
+      run(
+        ["render", "detect"],
         {
-          source: "$CHROME_BIN",
-          target: killed,
-          ok: false,
-          reason: expect.stringContaining("ended by SIGTERM"),
+          cwd: folder,
+          env: {
+            HOME: folder,
+            PATH: "/usr/bin:/bin",
+            CHROME_BIN: killed,
+            PUPPETEER_EXECUTABLE_PATH: good,
+          },
+          stdin: Effect.fail(new StdinMissing({ reason: "no stdin in this test" })),
         },
-        { source: "$PUPPETEER_EXECUTABLE_PATH", target: good, ok: true },
-      ])
-    },
-  )
+        "agent",
+      ),
+    )
+
+    expect(result.code).toBe(0)
+    const output = decode(result.stdout) as Record<string, unknown>
+    expect(output["launch"]).toMatchObject({
+      executablePath: good,
+      source: "$PUPPETEER_EXECUTABLE_PATH",
+    })
+    expect(output["attempts"]).toEqual([
+      {
+        source: "$CHROME_BIN",
+        target: killed,
+        ok: false,
+        reason: expect.stringContaining("ended by SIGTERM"),
+      },
+      { source: "$PUPPETEER_EXECUTABLE_PATH", target: good, ok: true },
+    ])
+  })
 })

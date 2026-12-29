@@ -151,7 +151,6 @@
         "packages/integrations/pi/src/launcher.js",
         "packages/integrations/pi/tests/bundles.node.test.ts",
         "packages/integrations/pi/tests/extension.test.ts",
-        "packages/integrations/pi/tests/failover.test.ts",
         "packages/integrations/pi/tests/launcher.test.ts",
         "packages/integrations/pi/tests/native-default.test.ts",
         "packages/integrations/pi/tests/native-direct.test.ts",
@@ -207,6 +206,7 @@
     "/packages/designbench-app/src/routeTree.gen.ts",
     "/packages/designbench-app/drizzle/**",
     "/.agents/skills/**",
+    "/.claude/skills/blood/**",
     "/.claude/skills/bun-prefs/**",
     "/.claude/skills/bun-stack-prefs/**",
     "/.claude/skills/upgrade-deps/**"

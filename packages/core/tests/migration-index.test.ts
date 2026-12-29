@@ -15,8 +15,7 @@ import {
 
 // Each integration case starts a real repository and launches multiple native Git processes.
 // On hosted Windows those processes can outlive Bun's default five-second unit-test budget.
-const test = (name: string, run: () => Promise<void>) =>
-  bunTest(name, run, process.platform === "win32" ? 15_000 : 5_000)
+const test = (name: string, run: () => Promise<void>) => bunTest(name, run, 5_000)
 
 const fixture = async (run: (cwd: string, git: (...args: string[]) => string) => Promise<void>) => {
   const cwd = await mkdtemp(join(tmpdir(), "holyagent-index-test-"))

@@ -17,7 +17,7 @@ import { Effect } from "effect"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let folder: string

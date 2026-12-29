@@ -618,7 +618,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       const found = await lstat(folder)
       expect(found.isDirectory()).toBe(true)
       // Windows keeps no POSIX mode or owner id: there only the real-directory check exists.
-      if (process.platform !== "win32") expect(found.mode & 0o777).toBe(0o700)
+      expect(found.mode & 0o777).toBe(0o700)
       expect(found.uid).toBe(process.getuid?.() ?? found.uid)
       expect(await readdir(env.TMPDIR!)).toEqual([folder.slice(env.TMPDIR!.length + 1)])
     })
@@ -654,23 +654,20 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
 
   // Windows has no mode bits to open to other users: `chmod` changes nothing there, and the folder
   // check, which is mode and owner, applies only where the system has user ids.
-  test.skipIf(process.platform === "win32")(
-    "a marker folder open to other users is not used",
-    async () => {
-      await withBlocked(
-        async (temporary) => {
-          await mkdir(folderIn(temporary))
-          await chmod(folderIn(temporary), 0o777)
-        },
-        async (env, temporary) => {
-          expect(await rootProcess("root-rules", tool("s12"), { ...env, ...CLOUD_ENV })).toEqual(
-            nothing,
-          )
-          expect(await readdir(folderIn(temporary))).toEqual([])
-        },
-      )
-    },
-  )
+  test("a marker folder open to other users is not used", async () => {
+    await withBlocked(
+      async (temporary) => {
+        await mkdir(folderIn(temporary))
+        await chmod(folderIn(temporary), 0o777)
+      },
+      async (env, temporary) => {
+        expect(await rootProcess("root-rules", tool("s12"), { ...env, ...CLOUD_ENV })).toEqual(
+          nothing,
+        )
+        expect(await readdir(folderIn(temporary))).toEqual([])
+      },
+    )
+  })
 
   test("a marker replaced by a link is not followed when session-start records the delivery", async () => {
     let victim = ""

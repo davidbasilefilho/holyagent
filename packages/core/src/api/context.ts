@@ -8,7 +8,6 @@ import { decodeInput } from "../domain/input.ts"
 import type { Intent } from "../domain/intent.ts"
 import { oneLine } from "../domain/project-data.ts"
 import type { RoleTask } from "../domain/route.ts"
-import type { PiRoutingAvailability } from "../routing/selection.ts"
 import { StateIo } from "../state/errors.ts"
 import { keepSessionIntent, Session, WorkTree } from "../state/local.ts"
 import { sessionOf } from "../state/reminders.ts"
@@ -64,7 +63,6 @@ export interface Context {
   readonly env: Readonly<Record<string, string | undefined>>
   readonly host: AgentHost
   readonly execution: ExecutionConfig
-  readonly piModels?: (config: Config) => Effect.Effect<PiRoutingAvailability | undefined>
   /**
    * Which of the configured council members can take part now: each integration's login is checked
    * by the host adapter, which runs the other integrations' commands. Absent, the plan and dispatch

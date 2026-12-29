@@ -163,6 +163,12 @@ const withoutNullVcs = (value: unknown): unknown =>
     ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs"))
     : value
 
+/** Drops removed top-level sections (`routing`) so older config files still load without error. */
+const withoutRemovedSettings = (value: unknown): unknown =>
+  isRecord(value) && Object.hasOwn(value, "routing")
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "routing"))
+    : value
+
 /**
  * A word that a 0.4.5 file used for a setting's disabled state reads as the boolean `false`:
  * `pi.features.web` took `"off"` then. The file itself is not rewritten.
@@ -173,7 +179,8 @@ const withLegacyWords = (value: unknown): unknown =>
     : value
 
 // What a config file holds, read as the schema takes it: older spellings made current.
-const current = (value: unknown): unknown => withLegacyWords(withoutNullVcs(value))
+const current = (value: unknown): unknown =>
+  withLegacyWords(withoutNullVcs(withoutRemovedSettings(value)))
 
 /**
  * Reads one config file and decodes it strictly: an unknown key or an invalid value, at any depth,

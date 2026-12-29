@@ -88,8 +88,7 @@ export const writeGhStub = async (home: string, options: GhOptions = {}) => {
 }
 
 /** The file name a program has in a bin directory: Windows finds programs by extension. */
-export const programName = (name: string): string =>
-  process.platform === "win32" ? `${name}.exe` : name
+export const programName = (name: string): string => name
 
 /** Puts an empty, executable `ctx7` file in Bun's global bin directory of a home. */
 export const installPrograms = async (home: string): Promise<string> => {

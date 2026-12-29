@@ -113,7 +113,7 @@ describe("the launcher's choice of runtime", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(process.platform === "win32")(
+  test(
     "a signal that ends the launcher ends the bundle it started",
     async () => {
       const node = Bun.which("node", { PATH: process.env.PATH ?? "" })

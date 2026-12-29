@@ -42,7 +42,6 @@ beforeEach(async () => {
     PATH: [bin(), dirname(process.execPath)].join(delimiter),
     SystemRoot: process.env["SystemRoot"],
     WINDIR: process.env["WINDIR"],
-    PATHEXT: process.platform === "win32" ? ".COM;.EXE;.BAT;.CMD" : undefined,
     // An interactive terminal can run local profile setup without a local browser/desktop
     // handoff. Keep these tests independent of registry and PowerShell probes on the runner.
     SSH_CONNECTION: "127.0.0.1 60000 127.0.0.1 22",
@@ -79,7 +78,7 @@ beforeEach(async () => {
   `,
   )
   await writeFile(
-    join(bin(), process.platform === "win32" ? "codex.cmd" : "codex"),
+    join(bin(), "codex"),
     process.platform === "win32"
       ? `@echo off\r\n"${process.execPath}" "${stub}" %*\r\nexit /b %errorlevel%\r\n`
       : `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`,
@@ -144,8 +143,7 @@ const tui = async (args: readonly string[], drive: (input: TuiInput) => Promise<
 test.each(["native", "environment", "explicit"] as const)(
   "the bare public TUI reviews and applies the %s Codex profile only",
   async (selection) => {
-    if (selection !== "native")
-      env[process.platform === "win32" ? "Codex_Home" : "CODEX_HOME"] = alternative()
+    if (selection !== "native") env["CODEX_HOME"] = alternative()
     const args = [
       "setup",
       "--skip-ctx7",

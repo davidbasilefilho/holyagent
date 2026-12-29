@@ -24,7 +24,7 @@ export const after = (minutes: number): string =>
  * The timeout of a test that starts the CLI or a bundle as a process: cold starts of the unbundled
  * CLI stall for long stretches on the slow Windows runners.
  */
-export const PROCESS_TIMEOUT_MS = process.platform === "win32" ? 120_000 : 30_000
+export const PROCESS_TIMEOUT_MS = 30_000
 
 /** An open Intent at revision 1; override any field. */
 export const intent = (over: Partial<Intent> = {}): Intent => ({

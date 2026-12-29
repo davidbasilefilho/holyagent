@@ -122,8 +122,8 @@ describe("public setup harnesses", () => {
     const holyagentHome = join(canonicalHome, "holyagent-profile")
     const opts = ["setup", "codex", "--non-interactive", "--dry-run"]
     const env = {
-      HOME: process.platform === "win32" ? home : nativeHome,
-      USERPROFILE: process.platform === "win32" ? nativeHome : home,
+      HOME: nativeHome,
+      USERPROFILE: home,
       HOLYAGENT_HOME: holyagentHome,
     }
     for (const [flags, configured, expected] of [
@@ -164,8 +164,8 @@ describe("public setup harnesses", () => {
       const otherFile = join(other, "settings.json")
       const before = await Bun.file(otherFile).text()
       const env = {
-        HOME: process.platform === "win32" ? home : nativeHome,
-        USERPROFILE: process.platform === "win32" ? nativeHome : home,
+        HOME: nativeHome,
+        USERPROFILE: home,
         CLAUDE_CONFIG_DIR: envDir,
       }
       const preview = await packagedCli([...args, "--dry-run"], env)

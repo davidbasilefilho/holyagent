@@ -8,26 +8,16 @@ import {
 } from "@holyagent/core"
 import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
 import { agentFor, routeFor } from "@holyagent/core/domain/route.ts"
-import {
-  type PiRoutingAvailability,
-  piRoutingProfile,
-  selectConfiguredRoute,
-} from "@holyagent/core/routing/selection.ts"
-import { recordThreadRun } from "@holyagent/core/state/affinity.ts"
-import {
-  activeCooldowns,
-  classifyProviderFailure,
-  writeProviderCooldown,
-} from "@holyagent/core/state/cooldowns.ts"
-import {
-  activeQuotas,
-  parseQuotaReset,
-  type ProviderQuota,
-  writeProviderQuota,
-} from "@holyagent/core/state/quota.ts"
+import { profiledRoute, subagentModel } from "@holyagent/core/pi/provider.ts"
 import { Effect } from "effect"
 
 import { AGENT_TYPES, isResume } from "./specialists.ts"
+
+/** The authenticated model catalog supplied by Pi, never by tool arguments. */
+export type PiModelAvailability = ReadonlyArray<{
+  readonly provider: string
+  readonly id: string
+}>
 
 /** Matches the names Pi resolves after trimming and case folding. */
 export const isManagedProfileAgent = (value: unknown): boolean =>
@@ -39,8 +29,8 @@ export const isManagedProfileAgent = (value: unknown): boolean =>
  * catalog says no model is authenticated, an unreadable one says nothing about the models.
  */
 export const authenticatedPiModels = (
-  getRegistry: () => { readonly getAvailable: () => PiRoutingAvailability } | undefined,
-): PiRoutingAvailability | undefined =>
+  getRegistry: () => { readonly getAvailable: () => PiModelAvailability } | undefined,
+): PiModelAvailability | undefined =>
   Effect.runSync(
     Effect.try(() => getRegistry()?.getAvailable()).pipe(Effect.orElseSucceed(() => undefined)),
   )
@@ -115,7 +105,7 @@ export const currentProfileRouting = (
       projectDirectories: [stateDirectory(root)],
       env,
     })
-    return piRoutingProfile(config.pi) !== undefined
+    return config.pi.profile !== undefined
   }).pipe(Effect.catch(() => Effect.succeed(undefined)))
 
 /** Validates a managed launch against fresh read-only Core state and configuration. */
@@ -123,7 +113,6 @@ export const checkProfileLaunch = (
   input: Readonly<Record<string, unknown>>,
   cwd: string,
   env: Readonly<Record<string, string | undefined>>,
-  available?: PiRoutingAvailability,
 ) =>
   Effect.gen(function* () {
     const prompt = input["prompt"]
@@ -149,62 +138,16 @@ export const checkProfileLaunch = (
       env,
     })
     const raw = env.HOLYAGENT_ROUTING_PROFILE?.trim()
-    const profile = raw ? raw : piRoutingProfile(config.pi)
+    const profile = raw ? raw : config.pi.profile
     if ((profile !== "normal" && profile !== "fast") || !config.pi.enable)
       return "The current routing profile is unavailable. Redispatch the Assignment."
-    const now = new Date()
-    const cooldowns = yield* activeCooldowns(stateDirectory(root), now)
-    const quotas = yield* activeQuotas(stateDirectory(root), now)
     const saved = found.specialist.intendedLaunch
-    // The dispatched route is the thread's earlier route: it stays the launch while it is eligible
-    // and available, so a quota reset or a provider that became first in order after the dispatch
-    // does not refuse a launch that is still good.
-    const dispatched = saved.model.startsWith(`${saved.provider}/`)
-      ? { provider: saved.provider, model: saved.model.slice(saved.provider.length + 1) }
-      : undefined
-    const selected = selectConfiguredRoute(
-      config,
-      written,
-      "pi",
-      found.roleTask,
-      found.screen === true,
-      profile,
-      now.toISOString(),
-      available,
-      { cooldowns, quotas, ...(dispatched === undefined ? {} : { affinity: dispatched }) },
-    )
-    if (
-      selected.error !== undefined ||
-      saved.host !== "pi" ||
-      saved.profile !== selected.profile ||
-      saved.evidenceRevision !== selected.evidenceRevision
-    )
+    const selected = profiledRoute(config, written, found.roleTask, found.screen === true, profile)
+    if (!selected.ok || saved.host !== "pi" || saved.profile !== profile)
       return "The Assignment routing selection is stale or conflicts with current configuration. Redispatch it."
-    // The call must be the first route that is eligible now. That is the dispatched route while it
-    // stays eligible, and the next one of its fallback chain once its model left the catalog or its
-    // provider is cooling down, so a failover launch is accepted and a skipped provider is not.
-    if (input["model"] !== selected.model || input["thinking"] !== selected.effort)
-      return `The Agent model or thinking does not match the first eligible route ${selected.model} at ${selected.effort}. ${selected.reason} Launch that route, or redispatch the Assignment.`
-    // A failover launch is where the thread runs now, so its next dispatch starts from that route and
-    // its record shows the move. A failed write forgets the route, never the launch.
-    const launched = {
-      provider: selected.provider,
-      model: selected.model.startsWith(`${selected.provider}/`)
-        ? selected.model.slice(selected.provider.length + 1)
-        : selected.model,
-    }
-    if (
-      dispatched !== undefined &&
-      (dispatched.provider !== launched.provider || dispatched.model !== launched.model)
-    )
-      yield* recordThreadRun(
-        stateDirectory(root),
-        id,
-        launched,
-        selected.effort,
-        now,
-        selected.thread?.reason ?? "the dispatched route was no longer the first eligible one",
-      ).pipe(Effect.ignore)
+    const expectedModel = subagentModel(selected.route)
+    if (input["model"] !== expectedModel || input["thinking"] !== selected.route.thinking)
+      return `The Agent model or thinking does not match the first eligible route ${expectedModel} at ${selected.route.thinking}. Launch that route, or redispatch the Assignment.`
     return undefined
   }).pipe(
     Effect.catch(() =>
@@ -213,68 +156,3 @@ export const checkProfileLaunch = (
       ),
     ),
   )
-
-/**
- * Records a provider's cooldown when its response is a 401, 402 or 429 (see
- * `classifyProviderFailure`), so the next dispatch picks the next provider and shows the reason. It
- * writes only while profile routing is active, and its own failure is swallowed: a hook that fails
- * must not break the provider call it observes. The result says whether a cooldown was written.
- */
-export const recordProviderFailure = (
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
-  provider: string | undefined,
-  response: { readonly status: number; readonly headers: Readonly<Record<string, string>> },
-  now: Date = new Date(),
-) =>
-  Effect.gen(function* () {
-    if (provider === undefined) return false
-    const cooldown = classifyProviderFailure(provider, response, now)
-    if (cooldown === undefined) return false
-    const { root } = yield* resolveState(cwd, env, "peek", false)
-    const { config } = yield* loadConfigWithSource({
-      projectDirectories: [stateDirectory(root)],
-      env,
-    })
-    if (piRoutingProfile(config.pi) === undefined) return false
-    yield* writeProviderCooldown(stateDirectory(root), cooldown)
-    return true
-  }).pipe(Effect.catch(() => Effect.succeed(false)))
-
-/** How far a provider's reset may move before it is written again: a reset seen twice is one note. */
-const QUOTA_SLACK_MS = 60_000
-
-/**
- * Records when a provider's quota window resets, from the rate-limit headers of a response it
- * already sent (see `parseQuotaReset`), so dispatch can put the provider whose window resets
- * soonest first among providers that serve a role equally. `seen` holds the reset last looked at
- * for each provider: a response that names the same reset again, within a minute, costs no read and
- * no write, since Pi fires the event for every model request. Like a cooldown it writes only while
- * profile routing is active and swallows its own failure. The result says whether a note was
- * written.
- */
-export const recordProviderQuota = (
-  cwd: string,
-  env: Readonly<Record<string, string | undefined>>,
-  provider: string | undefined,
-  response: { readonly headers: Readonly<Record<string, string>> },
-  seen: Map<string, number>,
-  now: Date = new Date(),
-) =>
-  Effect.gen(function* () {
-    if (provider === undefined) return false
-    const quota: ProviderQuota | undefined = parseQuotaReset(provider, response.headers, now)
-    if (quota === undefined) return false
-    const reset = Date.parse(quota.resetAt)
-    const last = seen.get(provider)
-    if (last !== undefined && Math.abs(reset - last) < QUOTA_SLACK_MS) return false
-    seen.set(provider, reset)
-    const { root } = yield* resolveState(cwd, env, "peek", false)
-    const { config } = yield* loadConfigWithSource({
-      projectDirectories: [stateDirectory(root)],
-      env,
-    })
-    if (piRoutingProfile(config.pi) === undefined) return false
-    yield* writeProviderQuota(stateDirectory(root), quota)
-    return true
-  }).pipe(Effect.catch(() => Effect.succeed(false)))

@@ -50,21 +50,13 @@ import {
 } from "../domain/t3.ts"
 import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
-import { routeModel, subagentModel } from "../pi/provider.ts"
-import {
-  piRoutingProfile,
-  type RoutingSelection,
-  selectConfiguredRoute,
-} from "../routing/selection.ts"
-import { readThreadAffinity, recordThreadRun } from "../state/affinity.ts"
+import { profiledRoute, routeModel, subagentModel } from "../pi/provider.ts"
 import { artifactFile } from "../state/artifacts.ts"
-import { activeCooldowns } from "../state/cooldowns.ts"
 import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { keepAskedWorkTree, readAskedWorkTree, workTreeKey } from "../state/local.ts"
 import { validateOperationalResources } from "../state/operational.ts"
-import { activeQuotas } from "../state/quota.ts"
 import type { Snapshot } from "../state/store.ts"
 import { t3Providers } from "../state/t3-providers.ts"
 import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
@@ -362,25 +354,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 })
               : undefined
           const profile =
-            requested ??
-            (context.host === "pi" && source !== undefined
-              ? piRoutingProfile(source.config.pi)
-              : undefined)
-          const available =
-            context.host === "pi" &&
-            source !== undefined &&
-            profile !== undefined &&
-            context.piModels !== undefined
-              ? yield* context.piModels(source.config)
-              : undefined
-          const routed = context.host === "pi" && profile !== undefined
-          const cooldowns = routed ? yield* activeCooldowns(directory, new Date(at)) : undefined
-          const quotas = routed ? yield* activeQuotas(directory, new Date(at)) : undefined
-          // The thread of a Pi specialist is its Assignment: a dispatch of one that ran before
-          // starts from the route it ran on.
-          const earlier =
-            routed && "id" in request ? yield* readThreadAffinity(directory, request.id) : undefined
-          let chosen: RoutingSelection | undefined
+            requested ?? (context.host === "pi" ? source?.config.pi.profile : undefined)
           // The machine is read now, at dispatch time, and the numbers are used and dropped. Only a
           // writer is held to the budget (see budgetBlock), so a reader's dispatch spends no
           // sample of the CPU; an Assignment that cannot be read here is held to it, as a writer is.
@@ -471,54 +445,41 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   message: `The screen capability is available under the pi host only; this is the ${context.host} host. Dispatch the Assignment without screen`,
                 })
               const selected =
-                context.host === "agy" || profile === undefined || source === undefined
-                  ? undefined
-                  : selectConfiguredRoute(
+                context.host === "pi" && profile !== undefined && source !== undefined
+                  ? profiledRoute(
                       source.config,
                       source.written,
-                      context.host,
                       assignment.roleTask,
                       assignment.screen === true,
                       profile,
-                      at,
-                      available,
-                      {
-                        ...(cooldowns === undefined ? {} : { cooldowns }),
-                        ...(quotas === undefined ? {} : { quotas }),
-                        ...(earlier === undefined ? {} : { affinity: earlier.route }),
-                      },
                     )
-              if (selected?.error !== undefined)
+                  : undefined
+              if (selected !== undefined && !selected.ok)
                 return yield* new InvalidDraft({ message: selected.error })
               const route =
-                context.host === "pi" && source !== undefined
-                  ? routeModel(source.config, assignment.roleTask, {
-                      screen: assignment.screen === true,
-                    })
-                  : undefined
-              const fallback =
+                selected !== undefined
+                  ? selected.route
+                  : context.host === "pi" && source !== undefined
+                    ? routeModel(source.config, assignment.roleTask, {
+                        screen: assignment.screen === true,
+                      })
+                    : undefined
+              const launch =
                 route === undefined
                   ? routeFor(assignment.roleTask)
                   : { model: subagentModel(route), effort: route.thinking }
-              const launch = selected ?? fallback
-              // Only a Pi dispatch routes between providers, so only its route is a thread's route.
-              chosen =
-                routed && selected !== undefined && selected.provider !== "" ? selected : undefined
               const execution =
-                context.host === "agy" || selected === undefined
+                selected === undefined
                   ? context.execution
                   : {
                       ...context.execution,
                       profileRouting: true as const,
                       intendedLaunch: {
-                        host: context.host,
-                        provider: selected.provider,
-                        model: selected.model,
-                        effort: selected.effort,
-                        profile: selected.profile,
-                        ...(selected.evidenceRevision === undefined
-                          ? {}
-                          : { evidenceRevision: selected.evidenceRevision }),
+                        host: "pi" as const,
+                        provider: selected.route.provider,
+                        model: subagentModel(selected.route),
+                        effort: selected.route.thinking,
+                        profile: profile ?? "normal",
                       },
                     }
               if (asked !== undefined) yield* keepAskedWorkTree(directory, id, workTree)
@@ -631,23 +592,6 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               screen: result.assignment.screen,
             },
           ])
-          // The route the thread now runs on is what its next dispatch starts from. A failed
-          // write forgets the route, never the dispatch.
-          if (chosen !== undefined)
-            yield* recordThreadRun(
-              directory,
-              result.assignment.id,
-              {
-                provider: chosen.provider,
-                model: chosen.model.startsWith(`${chosen.provider}/`)
-                  ? chosen.model.slice(chosen.provider.length + 1)
-                  : chosen.model,
-              },
-              chosen.effort,
-              new Date(at),
-              chosen.thread?.reason ??
-                "the configured providers no longer include its earlier route",
-            ).pipe(Effect.ignore)
           const dispatched: typeof result & { readonly council?: NonNullable<typeof council> } =
             council === undefined ? result : { ...result, council }
           return dispatched

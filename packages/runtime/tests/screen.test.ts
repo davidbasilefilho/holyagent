@@ -25,7 +25,6 @@ import type { Call } from "../src/cli/types.ts"
 import { assignment, ok, project as projectOf, refused, running } from "./fixtures.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
-if (process.platform === "win32") setDefaultTimeout(60_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let project: string

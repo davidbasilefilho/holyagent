@@ -187,14 +187,11 @@ describe("holyagent setup --scope", () => {
     })
   })
 
-  test.skipIf(process.platform === "win32")(
-    "the record file is readable by its owner alone",
-    async () => {
-      await runSetup("project")
-      const record = join(home, "claude", "holyagent", "setup-records.json")
-      expect((await stat(record)).mode & 0o777).toBe(0o600)
-    },
-  )
+  test("the record file is readable by its owner alone", async () => {
+    await runSetup("project")
+    const record = join(home, "claude", "holyagent", "setup-records.json")
+    expect((await stat(record)).mode & 0o777).toBe(0o600)
+  })
 
   test("outside a repository the current directory holds .claude", async () => {
     const shell = fakeShell({
@@ -380,81 +377,65 @@ describe("holyagent setup --scope guards", () => {
     expect(await exists(join(ancestor, ".claude", "settings.json"))).toBe(false)
   })
 
-  test.skipIf(process.platform === "win32")(
-    "a symlinked .claude folder is refused and nothing is written",
-    async () => {
-      const target = join(home, "target")
-      await mkdir(target, { recursive: true })
-      await symlink(target, join(repo(), ".claude"))
-      for (const scope of ["project", "local"] as const) {
-        for (const undo of [false, true]) {
-          const report = await runSetup(scope, { undo })
-          expect(report.ok).toBe(false)
-          expect(
-            report.lines.some(
-              (line) =>
-                line.startsWith("! ") && line.includes("is a symlink") && line.includes(".claude"),
-            ),
-          ).toBe(true)
-        }
+  test("a symlinked .claude folder is refused and nothing is written", async () => {
+    const target = join(home, "target")
+    await mkdir(target, { recursive: true })
+    await symlink(target, join(repo(), ".claude"))
+    for (const scope of ["project", "local"] as const) {
+      for (const undo of [false, true]) {
+        const report = await runSetup(scope, { undo })
+        expect(report.ok).toBe(false)
+        expect(
+          report.lines.some(
+            (line) =>
+              line.startsWith("! ") && line.includes("is a symlink") && line.includes(".claude"),
+          ),
+        ).toBe(true)
       }
-      expect(await readdir(target)).toEqual([])
-    },
-  )
+    }
+    expect(await readdir(target)).toEqual([])
+  })
 
-  test.skipIf(process.platform === "win32")(
-    "a symlinked settings file is refused and its target stays as it was",
-    async () => {
-      const victim = join(home, "victim.json")
-      await writeFile(victim, "{}")
-      await mkdir(dirname(projectFile()), { recursive: true })
-      await symlink(victim, projectFile())
-      const report = await runSetup("project")
-      expect(report.ok).toBe(false)
-      expect(report.lines.some((line) => line.startsWith("! project settings: "))).toBe(true)
-      expect(await Bun.file(victim).text()).toBe("{}")
-      expect(await exists(userFile())).toBe(false)
-    },
-  )
+  test("a symlinked settings file is refused and its target stays as it was", async () => {
+    const victim = join(home, "victim.json")
+    await writeFile(victim, "{}")
+    await mkdir(dirname(projectFile()), { recursive: true })
+    await symlink(victim, projectFile())
+    const report = await runSetup("project")
+    expect(report.ok).toBe(false)
+    expect(report.lines.some((line) => line.startsWith("! project settings: "))).toBe(true)
+    expect(await Bun.file(victim).text()).toBe("{}")
+    expect(await exists(userFile())).toBe(false)
+  })
 
-  test.skipIf(process.platform === "win32")(
-    "doctor reports a symlinked target as a failing settings check and fixes nothing",
-    async () => {
-      const victim = join(home, "victim.json")
-      await writeFile(victim, "{}")
-      await mkdir(dirname(localFile()), { recursive: true })
-      await symlink(victim, localFile())
-      const shell = fakeShell({
-        commands: ["bun", "ctx7"],
-        respond: (line) =>
-          line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
-      })
-      const report = await Effect.runPromise(
-        doctor(env(), { fix: true, scope: "local", cwd: nested() }).pipe(
-          Effect.provide(shell.layer),
-        ),
-      )
-      expect(report.ok).toBe(false)
-      expect(report.lines.find((line) => line.startsWith("FAIL settings"))).toContain(
-        "is a symlink",
-      )
-      expect(await Bun.file(victim).text()).toBe("{}")
-    },
-  )
+  test("doctor reports a symlinked target as a failing settings check and fixes nothing", async () => {
+    const victim = join(home, "victim.json")
+    await writeFile(victim, "{}")
+    await mkdir(dirname(localFile()), { recursive: true })
+    await symlink(victim, localFile())
+    const shell = fakeShell({
+      commands: ["bun", "ctx7"],
+      respond: (line) =>
+        line === "git rev-parse --show-toplevel" ? { stdout: `${repo()}\n` } : undefined,
+    })
+    const report = await Effect.runPromise(
+      doctor(env(), { fix: true, scope: "local", cwd: nested() }).pipe(Effect.provide(shell.layer)),
+    )
+    expect(report.ok).toBe(false)
+    expect(report.lines.find((line) => line.startsWith("FAIL settings"))).toContain("is a symlink")
+    expect(await Bun.file(victim).text()).toBe("{}")
+  })
 
-  test.skipIf(process.platform === "win32")(
-    "the user scope still writes through a symlinked settings file",
-    async () => {
-      const real = join(home, "dotfiles", "settings.json")
-      await mkdir(dirname(real), { recursive: true })
-      await writeFile(real, "{}")
-      await mkdir(dirname(userFile()), { recursive: true })
-      await symlink(real, userFile())
-      const report = await runSetup("user")
-      expect(report.ok).toBe(true)
-      expect(await readJson(real)).toMatchObject({ subagentPromptCacheTtl: "1h" })
-    },
-  )
+  test("the user scope still writes through a symlinked settings file", async () => {
+    const real = join(home, "dotfiles", "settings.json")
+    await mkdir(dirname(real), { recursive: true })
+    await writeFile(real, "{}")
+    await mkdir(dirname(userFile()), { recursive: true })
+    await symlink(real, userFile())
+    const report = await runSetup("user")
+    expect(report.ok).toBe(true)
+    expect(await readJson(real)).toMatchObject({ subagentPromptCacheTtl: "1h" })
+  })
 })
 
 describe("holyagent doctor --scope", () => {
@@ -778,7 +759,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     expect(await Bun.file(target.local).text()).toBe("{ not json")
   })
 
-  describe.skipIf(process.platform === "win32")("symlinks", () => {
+  describe("symlinks", () => {
     test("a bare run with a symlinked .claude folder installs for the user and says the folder was not read", async () => {
       const target = await initRepo()
       const linked = join(home, "linked")
@@ -816,7 +797,7 @@ describe("the default scope is user unless the local settings enable the plugin"
     })
   })
 
-  describe.skipIf(process.platform === "win32")("the Pi packages follow the same scope", () => {
+  describe("the Pi packages follow the same scope", () => {
     /** A `pi` on PATH, so the dry run reaches the install lines; it is never run. */
     const withPi = async () => {
       const bin = join(home, "bin")

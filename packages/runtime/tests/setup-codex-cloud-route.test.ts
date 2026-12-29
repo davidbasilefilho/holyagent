@@ -66,7 +66,7 @@ beforeEach(async () => {
   await mkdir(bin)
   const stub = join(home, "fake-codex.js")
   await Bun.write(stub, FAKE_CODEX)
-  const launcher = join(bin, process.platform === "win32" ? "codex.cmd" : "codex")
+  const launcher = join(bin, "codex")
   await Bun.write(
     launcher,
     process.platform === "win32"
@@ -91,7 +91,6 @@ const publicCli = (
         HOME: home,
         USERPROFILE: home,
         PATH: [bin, dirname(process.execPath)].join(delimiter),
-        PATHEXT: process.platform === "win32" ? ".COM;.EXE;.BAT;.CMD" : undefined,
         SystemRoot: process.env["SystemRoot"],
         WINDIR: process.env["WINDIR"],
         TERM: "xterm",

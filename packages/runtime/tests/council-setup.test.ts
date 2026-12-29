@@ -83,7 +83,7 @@ const setup = (argv: ReadonlyArray<string>, extra: Record<string, string> = {}) 
     ),
   )
 
-describe.skipIf(process.platform === "win32")("setup status and the council question", () => {
+describe("setup status and the council question", () => {
   test("asks once a member could take part, with the flags that record each answer", async () => {
     await completeSetup(home)
     await stub("codex", 0)
@@ -152,7 +152,7 @@ describe("setup --council and --council-members", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("holyagent doctor with the council", () => {
+describe("holyagent doctor with the council", () => {
   const doctor = async () => {
     const result = await Effect.runPromise(
       run(

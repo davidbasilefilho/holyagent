@@ -4,8 +4,6 @@ import { join } from "node:path"
 
 import { cleanup, fakeGitHub, initRepo, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
-// Each case runs a handful of git processes and the CLI in-process, slow on a Windows runner.
-if (process.platform === "win32") setDefaultTimeout(60_000)
 afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup)
 

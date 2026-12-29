@@ -54,7 +54,7 @@ const update = (
     directories,
     result: Effect.runPromise(
       updateInstallation(
-        { USERPROFILE: home, PI_CODING_AGENT_DIR: agentDirectory },
+        { HOME: home, PI_CODING_AGENT_DIR: agentDirectory },
         target,
         dry,
         installedPackageRoot,

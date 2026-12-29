@@ -947,38 +947,35 @@ describe("telling a child from the root", () => {
     )
   })
 
-  test.skipIf(process.platform === "win32")(
-    "Unix prompt commands execute the installed agent bundle with their arguments",
-    async () => {
-      const directory = await mkdtemp(join(tmpdir(), "holyagent-prompt-"))
-      try {
-        const root = join(directory, "My Apps' $(touch injected); package")
-        const scripts = join(root, "scripts")
-        await mkdir(scripts, { recursive: true })
-        await Bun.write(join(scripts, "empty-bunfig.toml"), "")
-        await Bun.write(
-          join(scripts, "holyagent-cli.js"),
-          'console.log(Bun.argv.slice(2).join("\\n"))',
-        )
-        for (const prompt of [
-          "`holyagent-cli status --project 'my project'`",
-          `${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status --project 'my project'`,
-        ]) {
-          const command = fillPackageRoot(prompt, root).replaceAll("`", "")
-          const child = Bun.spawn(["sh", "-c", command], {
-            cwd: directory,
-            stdout: "pipe",
-            stderr: "pipe",
-          })
-          expect(await child.exited).toBe(0)
-          expect(await new Response(child.stdout).text()).toBe("status\n--project\nmy project\n")
-        }
-        expect(await Bun.file(join(directory, "injected")).exists()).toBe(false)
-      } finally {
-        await removeTemporary(directory)
+  test("Unix prompt commands execute the installed agent bundle with their arguments", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "holyagent-prompt-"))
+    try {
+      const root = join(directory, "My Apps' $(touch injected); package")
+      const scripts = join(root, "scripts")
+      await mkdir(scripts, { recursive: true })
+      await Bun.write(join(scripts, "empty-bunfig.toml"), "")
+      await Bun.write(
+        join(scripts, "holyagent-cli.js"),
+        'console.log(Bun.argv.slice(2).join("\\n"))',
+      )
+      for (const prompt of [
+        "`holyagent-cli status --project 'my project'`",
+        `${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status --project 'my project'`,
+      ]) {
+        const command = fillPackageRoot(prompt, root).replaceAll("`", "")
+        const child = Bun.spawn(["sh", "-c", command], {
+          cwd: directory,
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        expect(await child.exited).toBe(0)
+        expect(await new Response(child.stdout).text()).toBe("status\n--project\nmy project\n")
       }
-    },
-  )
+      expect(await Bun.file(join(directory, "injected")).exists()).toBe(false)
+    } finally {
+      await removeTemporary(directory)
+    }
+  })
 })
 
 describe("the host and process variables", () => {

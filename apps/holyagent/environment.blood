@@ -1,0 +1,32 @@
+namespace holyagent
+
+/// The variable `name`, or nothing when it is absent or empty.
+priv fn env_text(name: str) -> Option<str> needs { std.sys.Env } {
+    std.sys.Env.var_non_empty(name)
+}
+
+/// The variable `name` without the space around it, or nothing when nothing is left.
+priv fn env_trimmed(name: str) -> Option<str> needs { std.sys.Env } {
+    if env_text(name) is .Some(value) && !value.trim().is_empty() { return .Some(value.trim().clone()) }
+    .None
+}
+
+/// The first of `names` that is set, else the folder for temporary files that every system has.
+priv fn temporary_folder(names: [str]) -> str needs { std.sys.Env } {
+    for name in names {
+        if env_text(name) is .Some(value) { return std.path.normalize(value) }
+    }
+    "/tmp"
+}
+
+/// Whether this is a claude.ai cloud session.
+priv fn in_cloud() -> bool needs { std.sys.Env } {
+    env_text("CLAUDE_CODE_REMOTE") is .Some(value) && value == "true"
+}
+
+/// Whether `delegate_task` of T3 Code opened this session as the thread of another one.
+priv fn is_t3_child() -> bool needs { std.sys.Env } {
+    let child = env_text("T3CODE_THREAD_ID") is .Some(thread) && thread.starts_with("thread:delegated-task:")
+    let claude = env_text("CLAUDE_CODE_ENTRYPOINT") is .Some(entry) && entry == "t3-code"
+    child && (claude || env_text("T3_ACP_MCP_ENDPOINT").is_some())
+}

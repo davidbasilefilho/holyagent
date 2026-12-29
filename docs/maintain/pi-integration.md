@@ -29,9 +29,8 @@ Every Pi capability is declared once in `CAPABILITIES` (`packages/core/src/confi
 
 ## Providers, routing, and auto-review
 
-- **Route tables:** defined in `packages/core/src/pi/{codex,minimax,zai,opencode-go}/routes.ts` and `KIMI_ROUTES` (`schema.ts`). Domain orders and reviewer-writer independence live in `packages/core/src/pi/domains.ts` (`DOMAIN_ORDER`, `REVIEWS`), and flash models in `fast.ts`. `packages/runtime/tests/routing-quality.test.ts` enforces the thinking floor (`medium`+) and ceiling (`xhigh`).
+- **Route tables:** defined in `packages/core/src/pi/{codex,minimax,zai,opencode-go}/routes.ts` and `KIMI_ROUTES` (`schema.ts`). Domain orders live in `packages/core/src/pi/domains.ts` (`DOMAIN_ORDER`, used by T3 Code through `t3-room.ts`, and `orchestrationOrder`, which selects the root's default provider when `pi.providers` lists several), and flash models in `fast.ts`. Each Pi session runs a single provider's routes (`profiledRoute` applies `pi.profile` or `HOLYAGENT_ROUTING_PROFILE`); `packages/runtime/tests/routing-quality.test.ts` enforces the thinking floor (`medium`+) and ceiling (`xhigh`).
 - **Startup provider checks:** run asynchronously through `pi auth check --provider <id> --json` and `pi --list-models` so startup never blocks.
-- **Quota reset headers:** parsed from `x-codex-*-reset-at`, `-reset-after-seconds`, `x-ratelimit-reset*`, `ratelimit-reset`, and `anthropic-ratelimit-*-reset` via `after_provider_response`.
 - **Codex auto-review:** `packages/integrations/pi/src/auto-review.ts` wraps `packages/runtime/src/pi/codex/auto-review/` (`classify.ts` runs first so read-only calls skip auth and history reads). It strips unsafe flags on `find`, `rg`, and `git`, resolves symlinks for protected paths (`.git`, `.holyagent`, `.pi`, `.codex`, `.claude`, `.agents`), wraps untrusted transcript and action blocks with anti-forgery delimiters, validates strict JSON verdicts (`risk_level`, `user_authorization`, `outcome`, `rationale`), and resets consecutive denial counts on allow, timeout, or a new run.
 
 ## Shell (`just-bash`) and `fff`

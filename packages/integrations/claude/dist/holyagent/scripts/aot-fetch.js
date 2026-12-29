@@ -6670,17 +6670,14 @@ var whichWith = (fs, command, options) => {
   return null;
 };
 var which = (command, options) => whichWith(nodeFileSystem, command, options);
-var pathKey = (_env, _insensitive = false) => "PATH";
 var pathWithBunBin = (env, options) => {
-  const key = pathKey(env, options.insensitive);
   const root = options.bunInstall ? options.bunInstall : join(options.home, ".bun");
   const bunBin = join(root, "bin");
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+  return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
 };
 var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value });
-var comparableToolPath = (_api, path) => path;
 var isInside = (api, parent, path) => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  const relative = api.relative(parent, path);
   return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
 };
 var checkoutAncestors = (api, cwd, fs) => {
@@ -6706,7 +6703,7 @@ var checkoutAncestors = (api, cwd, fs) => {
 };
 var isOutsideToolCheckouts = (api, paths) => {
   try {
-    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+    return paths.every((path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0);
   } catch {
     return false;
   }
@@ -6715,12 +6712,12 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   if (!api.isAbsolute(cwd))
     return;
   try {
-    const lexical = comparableToolPath(api, cwd);
-    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const lexical = cwd;
+    const physical = fs.realpathSync(cwd);
     const roots = new Set([lexical, physical]);
     if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home);
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      const home = options.home;
+      const physicalHome = fs.realpathSync(options.home);
       for (const root of roots) {
         if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
           roots.delete(root);
@@ -6732,7 +6729,7 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
         ...checkoutAncestors(api, physical, fs)
       ]) {
         roots.add(root);
-        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+        roots.add(fs.realpathSync(root));
       }
     }
     return [...roots];
@@ -7065,7 +7062,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-5a8174c4ae4c", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-01e18765c9c4", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));

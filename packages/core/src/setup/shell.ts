@@ -50,9 +50,6 @@ export interface ShellResult {
   readonly truncated?: true
 }
 
-/** The name the search path has in an environment (`PATH`). */
-export const pathKey = (_env: Env, _insensitive = false): string => "PATH"
-
 /**
  * The search path with Bun's global bin directory appended: `$BUN_INSTALL/bin`, else `bin` in
  * `.bun` of the home directory.
@@ -62,14 +59,11 @@ export const pathWithBunBin = (
   options: {
     readonly home: string
     readonly bunInstall?: string | undefined
-    readonly delimiter?: string
-    readonly insensitive?: boolean
   },
 ): { readonly key: string; readonly value: string; readonly bunBin: string } => {
-  const key = pathKey(env, options.insensitive)
   const root = options.bunInstall ? options.bunInstall : join(options.home, ".bun")
   const bunBin = join(root, "bin")
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin }
+  return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin }
 }
 
 /** Prepare a child environment, giving the verified search path precedence. */
@@ -108,12 +102,9 @@ export interface WhichOptions {
   readonly strict?: StrictLookup
 }
 
-/** Normalize a tool path for comparison. */
-export const comparableToolPath = (_api: typeof posix, path: string): string => path
-
 /** Whether `path` is `parent` or below it, by the path rules of `api`. */
 const isInside = (api: typeof posix, parent: string, path: string): boolean => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path))
+  const relative = api.relative(parent, path)
   return (
     relative === "" ||
     (relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative))
@@ -149,9 +140,7 @@ const checkoutAncestors = (
 export const isOutsideToolCheckouts = (api: typeof posix, paths: ReadonlyArray<string>) => {
   try {
     return paths.every(
-      (path) =>
-        checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem)
-          .length === 0,
+      (path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0,
     )
   } catch {
     return false
@@ -167,13 +156,13 @@ export const toolPathExclusions = (
 ): ReadonlyArray<string> | undefined => {
   if (!api.isAbsolute(cwd)) return undefined
   try {
-    const lexical = comparableToolPath(api, cwd)
-    const physical = comparableToolPath(api, fs.realpathSync(cwd))
+    const lexical = cwd
+    const physical = fs.realpathSync(cwd)
     const roots = new Set([lexical, physical])
     // Launching at HOME does not make it a project. A detected checkout at HOME still is one.
     if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home)
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home))
+      const home = options.home
+      const physicalHome = fs.realpathSync(options.home)
       for (const root of roots) {
         if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
           roots.delete(root)
@@ -185,7 +174,7 @@ export const toolPathExclusions = (
         ...checkoutAncestors(api, physical, fs),
       ]) {
         roots.add(root)
-        roots.add(comparableToolPath(api, fs.realpathSync(root)))
+        roots.add(fs.realpathSync(root))
       }
     }
     return [...roots]

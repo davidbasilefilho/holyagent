@@ -7,7 +7,7 @@ import { Effect } from "effect"
 
 import { pushFolder, pushReply } from "../src/cli/push-hook.ts"
 
-test.skipIf(process.platform === "win32")("a push is read with the folder it runs in", () => {
+test("a push is read with the folder it runs in", () => {
   for (const [command, folder] of [
     ["git push", "/work/site"],
     ["git add -A && git commit -m x && git push -u origin fix/a", "/work/site"],
@@ -23,7 +23,7 @@ test.skipIf(process.platform === "win32")("a push is read with the folder it run
     expect({ command, folder: pushFolder(command, "/work/site") }).toEqual({ command, folder })
 })
 
-describe.skipIf(process.platform === "win32")("before a push to an open pull request", () => {
+describe("before a push to an open pull request", () => {
   let folder: string
   beforeEach(async () => {
     folder = await mkdtemp(join(tmpdir(), "holyagent-push-hook-"))

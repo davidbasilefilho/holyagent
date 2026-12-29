@@ -79,7 +79,7 @@ const rowsOf = (output: Record<string, unknown>) =>
     }),
   )
 
-describe.skipIf(process.platform === "win32")("the council in plan and dispatch", () => {
+describe("the council in plan and dispatch", () => {
   test("dispatch lists each member that can take part, apart from the routing, and the ones it skips", async () => {
     await userConfig({
       council: { enable: true, members: [{ integration: "codex" }, { integration: "pi" }] },
@@ -138,7 +138,7 @@ describe.skipIf(process.platform === "win32")("the council in plan and dispatch"
   })
 })
 
-describe.skipIf(process.platform === "win32")("the council in plan under the state branch", () => {
+describe("the council in plan under the state branch", () => {
   afterEach(cleanup)
 
   test("a state write while the login checks run does not fail plan", async () => {

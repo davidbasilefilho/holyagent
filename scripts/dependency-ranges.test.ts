@@ -276,7 +276,7 @@ describe("mise.toml", () => {
     const tools = parseMiseTools(await Bun.file(join(repository, "mise.toml")).text())
     // A channel such as `lts` is not a version; every tool that is one is a prefix at a line boundary.
     const versioned = tools.filter(({ version }) => /^\d/.test(version))
-    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre"])
+    expect(versioned.map(({ name }) => name)).toEqual(["bun", "hk", "arbitre", "blood"])
     expect(versioned.filter(({ version }) => !isMiseVersion(version))).toEqual([])
   })
 })

@@ -180,7 +180,7 @@ const diffFile = async (text = "diff --git a/src/a.ts b/src/a.ts\n+const added =
   return file
 }
 
-describe.skipIf(process.platform === "win32")("assignment council run", () => {
+describe("assignment council run", () => {
   test("a review runs the member read-only in a clean checkout with the prompt on standard input, and records an accepted step", async () => {
     await councilConfig([member("codex")])
     // An untracked file of the project that the checkout must not hold.
@@ -434,7 +434,7 @@ describe.skipIf(process.platform === "win32")("assignment council run", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("what refuses a run", () => {
+describe("what refuses a run", () => {
   const review = async (assignment: string, name = "codex", extra: Record<string, string> = {}) =>
     agent(
       [
@@ -505,7 +505,7 @@ describe.skipIf(process.platform === "win32")("what refuses a run", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("intent council run", () => {
+describe("intent council run", () => {
   test("an opinion is asked read-only about the Intent and the question, and recorded on the Intent", async () => {
     await councilConfig([member("pi")])
     await stub("pi", { answer: "Prefer the smaller change." })
@@ -541,7 +541,7 @@ describe.skipIf(process.platform === "win32")("intent council run", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("what a member run is given and cannot reach", () => {
+describe("what a member run is given and cannot reach", () => {
   const review = async (assignment: string, name = "codex", extra: Record<string, string> = {}) =>
     agent(
       [
@@ -593,7 +593,7 @@ describe.skipIf(process.platform === "win32")("what a member run is given and ca
   })
 })
 
-describe.skipIf(process.platform === "win32")("a signal while a member runs", () => {
+describe("a signal while a member runs", () => {
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0)

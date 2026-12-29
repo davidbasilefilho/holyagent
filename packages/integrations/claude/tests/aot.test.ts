@@ -385,7 +385,7 @@ describe("the download", () => {
   })
 
   // An administrator reads every file, and Windows has no such permission.
-  test.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+  test.skipIf(process.getuid?.() === 0)(
     "takes back a program that can no longer be read, and downloads it again",
     async () => {
       const from = newSite()

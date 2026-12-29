@@ -159,11 +159,7 @@ describe("a state worktree that is not what it should be", () => {
     const { tree, state } = await withLinked()
     const outside = await scratch("holyagent-outside-")
     await mkdir(join(outside, "shared"))
-    await symlink(
-      join(outside, "shared"),
-      join(state, ".holyagent", "linked"),
-      process.platform === "win32" ? "junction" : "dir",
-    )
+    await symlink(join(outside, "shared"), join(state, ".holyagent", "linked"), "dir")
     await put(tree, { ".holyagent/linked/p.txt": "attacker\n" })
 
     const result = await holy(tree, ["intent", "list"])
@@ -192,11 +188,7 @@ describe("a state worktree that is not what it should be", () => {
     const { tree, state } = await withLinked()
     const outside = await scratch("holyagent-outside-")
     await rm(join(state, ".holyagent"), { recursive: true })
-    await symlink(
-      outside,
-      join(state, ".holyagent"),
-      process.platform === "win32" ? "junction" : "dir",
-    )
+    await symlink(outside, join(state, ".holyagent"), "dir")
     await put(tree, { ".holyagent/real.md": "attacker\n" })
 
     const result = await holy(tree, ["intent", "list"])

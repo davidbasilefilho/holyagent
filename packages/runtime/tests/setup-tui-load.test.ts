@@ -666,7 +666,7 @@ export const runSetupTui = async () => ({ _tag: "Cancelled" })`,
     await symlink(
       join(import.meta.dir, "../../../node_modules"),
       join(target, "node_modules"),
-      process.platform === "win32" ? "junction" : "dir",
+      "dir",
     )
     await writeFile(join(target, INSTALLED_MARKER), markerText(TUI_PACKAGES, TUI_LOCK))
     const bundle = join(

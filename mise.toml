@@ -7,6 +7,9 @@ bun = "1"
 hk = "2"
 # Checks the GitHub Actions workflows; the `lint:workflows` task runs it.
 arbitre = "3"
+# The compiler of the Blood code, exact because before 1.0 any release can break it. After an upgrade
+# run `mise run skill:blood`, so the skill in .claude/skills describes the version in use.
+blood = "0.0.25"
 
 [settings]
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
@@ -35,11 +38,30 @@ run = "bun scripts/prepare.ts"
 # every task passes --no-script to reach the built-in.
 
 [tasks.check]
-description = "Type-check the repository with bun check (TypeScript 7.1)"
+description = "Type-check the TypeScript with bun check (TypeScript 7.1), and run check:blood"
+depends = ["check:blood"]
 run = "bun check --no-script"
 
+# Two commands of Blood on the same code at once stop each other ("superseded by a newer owner"), so
+# its three checks take turns, and the build, which a test runs, has a store of its own.
+
+[tasks."check:blood"]
+description = "Check the types and the ownership of the Blood code"
+run = "blood check"
+
+[tasks."lint:blood"]
+wait_for = ["check:blood"]
+description = "Lint the Blood code"
+run = "blood lint"
+
+[tasks."test:blood"]
+wait_for = ["check:blood", "lint:blood"]
+description = "Run the tests written in Blood (*_tests.blood)"
+run = "blood test"
+
 [tasks.lint]
-description = "Lint the repository with bun lint and its type-aware rules, without fixing"
+description = "Lint the TypeScript with bun lint and its type-aware rules, without fixing, and run lint:blood"
+depends = ["lint:blood"]
 run = "bun lint --no-script"
 
 [tasks."lint:fix"]
@@ -114,6 +136,12 @@ run = [
   "bun packages/integrations/pi/build.ts",
 ]
 
+[tasks."build:blood"]
+description = "Build the program written in Blood into dist/holyagent (needs Clang 16 or newer)"
+run = "mkdir -p dist && blood build holyagent.main -o dist/holyagent"
+# Blood builds for processors of 2013 and newer unless told otherwise.
+env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
+
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
 description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
@@ -130,8 +158,8 @@ depends = ["verify:static", "test"]
 
 [tasks."verify:static"]
 # The `static` job of CI runs this and the `tests` jobs run `test:impact`, side by side.
-description = "Run every read-only gate but the test suite: check, lint, lint:workflows, fmt:check and test:node"
-depends = ["check", "lint", "lint:workflows", "fmt:check", "test:node"]
+description = "Run every read-only gate but the test suite: check, lint, lint:workflows, fmt:check, test:node and test:blood"
+depends = ["check", "lint", "lint:workflows", "fmt:check", "test:node", "test:blood"]
 
 # One version for every package and manifest (ZeroVer, 0.X.Y). A bump edits the root package.json
 # only; the build copies it to the workspace package.json files and bun.lock, then generates the
@@ -147,6 +175,17 @@ run = ["bun scripts/bump-version.ts patch", { task = "build" }]
 
 # Dependencies move only through the updater (see AGENTS.md): it keeps every pin on the newest
 # stable release line, never a prerelease.
+
+[tasks."skill:blood"]
+description = "Copy the Blood skill of the installed version into .claude/skills/blood (run it after an upgrade of Blood)"
+run = """
+set -eu
+blood_dir="$(dirname "$(mise which blood)")"
+rm -rf .claude/skills/blood
+mkdir -p .claude/skills/blood
+cp -R "$blood_dir/share/skill/SKILL.md" "$blood_dir/share/skill/examples" "$blood_dir/share/skill/references" "$blood_dir/LICENSE" .claude/skills/blood/
+chmod -R u+w .claude/skills/blood
+"""
 
 [tasks."deps:update"]
 description = "Move every pinned dependency to its newest stable release and refresh the lockfiles (--dry-run prints current -> next and writes nothing)"

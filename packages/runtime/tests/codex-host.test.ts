@@ -20,7 +20,6 @@ import { run } from "../src/cli/program.ts"
 import { codexRoleFiles } from "../src/setup/codex/assets.ts"
 
 // A test that makes a repository and a state worktree runs a dozen git processes; see cli.test.ts.
-if (process.platform === "win32") setDefaultTimeout(60_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let project: string

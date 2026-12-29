@@ -8,7 +8,6 @@ import { InvalidDraft } from "../domain/errors.ts"
 import { type AgentHost, pinsAgents, wordsFor } from "../domain/host.ts"
 import type { RoleTask } from "../domain/route.ts"
 import { inT3Thread } from "../domain/t3.ts"
-import { piRoutingProfile } from "../routing/selection.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -27,7 +26,6 @@ export interface ContextOptions {
   readonly signedInPiModels?: Context["signedInPiModels"]
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
-  readonly piModels?: Context["piModels"]
   readonly council?: Context["council"]
   /** Skip launch-only settings for operations that do not choose a model. */
   readonly deferRouting?: true
@@ -110,7 +108,7 @@ export const executionConfig = (options: ContextOptions, root: string) =>
     const profileRouting =
       pinsAgents(host) || pi?.enable === false
         ? false
-        : rawProfile !== undefined || (pi !== undefined && piRoutingProfile(pi) !== undefined)
+        : rawProfile !== undefined || pi?.profile !== undefined
     return {
       host,
       words: wordsFor(host, env),
@@ -135,7 +133,6 @@ export const makeContext = (options: ContextOptions) =>
       host: options.host,
       authorize: options.authorize,
       execution,
-      ...(options.piModels === undefined ? {} : { piModels: options.piModels }),
       ...(options.council === undefined ? {} : { council: options.council }),
       ...(options.firstPass === undefined ? {} : { firstPass: options.firstPass }),
       ...(options.methods === undefined ? {} : { methods: options.methods }),

@@ -119,7 +119,7 @@ test("apply refuses a change since review before starting the native runtime", (
     expect(await Bun.file(config).text()).toBe(external)
   }))
 
-test.skipIf(process.platform === "win32")("setup rejects symlinked role directories", () =>
+test("setup rejects symlinked role directories", () =>
   fixture(async (scratch) => {
     const home = join(scratch, "profile")
     await mkdir(home)
@@ -129,5 +129,4 @@ test.skipIf(process.platform === "win32")("setup rejects symlinked role director
     await expect(lstat(join(scratch, "holyagent-default-reader.toml"))).rejects.toMatchObject({
       code: "ENOENT",
     })
-  }),
-)
+  }))

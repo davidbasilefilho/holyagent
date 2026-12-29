@@ -71,37 +71,31 @@ describe("setup status", () => {
     expect(await status()).toContain("open: []")
   })
 
-  test.skipIf(process.platform === "win32")(
-    "a private repository that other machines record into is offered as one confirmation, then the sync",
-    async () => {
-      const calls = await writeGhStub(home, { repository: "private", machines: OTHERS })
-      const before = await files()
-      const text = await status()
-      expect(text).toContain(
-        "octo/holyagent-telemetry exists and is private; 2 other machines record into it",
-      )
-      expect(text).toContain(
-        "Record here the same way and share into octo/holyagent-telemetry, as 2 other machines already do?",
-      )
-      expect(text).toContain(`--telemetry true --telemetry-remote ${URL}`)
-      expect(text).toContain("--telemetry-autosync true")
-      // The full questions stay for a person who declines the confirmation.
-      expect(text).toContain("Where should the records be shared?")
-      // Read-only: gh only read, and nothing was written but gh's own log.
-      expect((await calls()).some((line) => /create|clone|push|--method/.test(line))).toBe(false)
-      expect((await files()).filter((file) => !before.includes(file))).toEqual(["gh.log"])
-    },
-  )
+  test("a private repository that other machines record into is offered as one confirmation, then the sync", async () => {
+    const calls = await writeGhStub(home, { repository: "private", machines: OTHERS })
+    const before = await files()
+    const text = await status()
+    expect(text).toContain(
+      "octo/holyagent-telemetry exists and is private; 2 other machines record into it",
+    )
+    expect(text).toContain(
+      "Record here the same way and share into octo/holyagent-telemetry, as 2 other machines already do?",
+    )
+    expect(text).toContain(`--telemetry true --telemetry-remote ${URL}`)
+    expect(text).toContain("--telemetry-autosync true")
+    // The full questions stay for a person who declines the confirmation.
+    expect(text).toContain("Where should the records be shared?")
+    // Read-only: gh only read, and nothing was written but gh's own log.
+    expect((await calls()).some((line) => /create|clone|push|--method/.test(line))).toBe(false)
+    expect((await files()).filter((file) => !before.includes(file))).toEqual(["gh.log"])
+  })
 
-  test.skipIf(process.platform === "win32")(
-    "a repository that is not private is said so and never offered",
-    async () => {
-      await writeGhStub(home, { repository: "public", machines: OTHERS })
-      const text = await status()
-      expect(text).toContain("is not private, so it is not offered")
-      expect(text).not.toContain(`--telemetry-remote ${URL}`)
-    },
-  )
+  test("a repository that is not private is said so and never offered", async () => {
+    await writeGhStub(home, { repository: "public", machines: OTHERS })
+    const text = await status()
+    expect(text).toContain("is not private, so it is not offered")
+    expect(text).not.toContain(`--telemetry-remote ${URL}`)
+  })
 
   test("lists what setup repairs by itself apart from the questions", async () => {
     const text = await status()

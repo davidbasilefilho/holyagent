@@ -226,7 +226,6 @@ const DIRECT_SPAWNS: Readonly<Record<string, string>> = {
   "packages/integrations/pi/src/launcher.js": `${NODE_ONLY}: it is the launcher that finds Bun and starts it`,
   "packages/integrations/pi/tests/bundles.node.test.ts": NODE_ONLY,
   "packages/integrations/pi/tests/extension.test.ts": HANDLE,
-  "packages/integrations/pi/tests/failover.test.ts": ONE_SHOT,
   "packages/integrations/pi/tests/launcher.test.ts": ONE_SHOT,
   "packages/integrations/pi/tests/native-default.test.ts": ONE_SHOT,
   "packages/integrations/pi/tests/native-direct.test.ts": ONE_SHOT,

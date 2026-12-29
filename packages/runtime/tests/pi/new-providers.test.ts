@@ -1,7 +1,4 @@
 import { describe, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 
 import {
   enabledCapabilities,
@@ -12,12 +9,6 @@ import { Config } from "@holyagent/core/config/schema.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
 import { enabledPiProviders, rootModelSettings, routeModel } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
-import {
-  activeCooldowns,
-  classifyProviderFailure,
-  MAX_COOLDOWN_MINUTES,
-  writeProviderCooldown,
-} from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
 
 const decode = (value: unknown) =>
@@ -114,102 +105,5 @@ describe("provider MCP capabilities", () => {
     expect(toolArgs(noMcp, "reader").tools.join(",")).not.toContain("holyagent_minimax")
     const kimi = await decode({ pi: { providers: ["kimi-coding-global"] } })
     expect(toolArgs(kimi, "reader").tools.join(",")).not.toContain("holyagent_")
-  })
-})
-
-describe("provider cooldowns", () => {
-  const now = new Date("2026-12-07T12:00:00.000Z")
-
-  test("401, 402 and 429 cool a provider down, any other status does not", () => {
-    const at = (status: number, headers: Record<string, string> = {}) =>
-      classifyProviderFailure("minimax", { status, headers }, now)
-    expect(at(429)).toMatchObject({ until: "2026-12-07T12:15:00.000Z", status: 429 })
-    expect(at(402)).toMatchObject({ until: "2026-12-07T12:30:00.000Z" })
-    expect(at(401)).toMatchObject({ until: "2026-12-07T13:00:00.000Z" })
-    expect(at(401)?.reason).toContain("sign in again")
-    for (const status of [200, 400, 403, 404, 500, 503]) expect(at(status)).toBeUndefined()
-  })
-
-  test("Retry-After sets the wait, capped at the longest plan window", () => {
-    const retry = (value: string) =>
-      classifyProviderFailure("zai", { status: 429, headers: { "Retry-After": value } }, now)
-    expect(retry("600")?.until).toBe("2026-12-07T12:10:00.000Z")
-    expect(Date.parse(retry("999999")?.until ?? "") - now.getTime()).toBe(
-      MAX_COOLDOWN_MINUTES * 60_000,
-    )
-    expect(retry("soon")?.until).toBe("2026-12-07T12:15:00.000Z")
-  })
-
-  test("Retry-After in HTTP-date form sets the wait; a past date, a bare decimal or a non-text value leaves the default", () => {
-    const retry = (value: unknown) =>
-      classifyProviderFailure(
-        "zai",
-        { status: 429, headers: { "retry-after": value as string } },
-        now,
-      )
-    expect(retry("Mon, 07 Dec 2026 12:20:00 GMT")?.until).toBe("2026-12-07T12:20:00.000Z")
-    expect(retry("2026-12-07T13:00:00Z")?.until).toBe("2026-12-07T13:00:00.000Z")
-    expect(retry("Mon, 07 Dec 2026 11:00:00 GMT")?.until).toBe("2026-12-07T12:15:00.000Z")
-    expect(retry("30.5")?.until).toBe("2026-12-07T12:15:00.000Z")
-    expect(retry(30)?.until).toBe("2026-12-07T12:15:00.000Z")
-    expect(retry(["30"])?.until).toBe("2026-12-07T12:15:00.000Z")
-    expect(Date.parse(retry("Tue, 08 Dec 2026 12:00:00 GMT")?.until ?? "") - now.getTime()).toBe(
-      MAX_COOLDOWN_MINUTES * 60_000,
-    )
-  })
-
-  test("a later cooldown never shortens an earlier, longer one", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-cooldown-"))
-    try {
-      const failure = (status: number, headers: Record<string, string>, at: Date) => {
-        const cooldown = classifyProviderFailure("zai", { status, headers }, at)
-        if (cooldown === undefined) throw new Error("no cooldown")
-        return cooldown
-      }
-      await Effect.runPromise(
-        writeProviderCooldown(directory, failure(429, { "retry-after": "7200" }, now)),
-      )
-      // A 429 a minute later names no wait: its default fifteen minutes end long before the first.
-      await Effect.runPromise(
-        writeProviderCooldown(directory, failure(429, {}, new Date(now.getTime() + 60_000))),
-      )
-      const [held] = await Effect.runPromise(
-        activeCooldowns(directory, new Date(now.getTime() + 120_000)),
-      )
-      expect(held?.until).toBe("2026-12-07T14:00:00.000Z")
-      // One that lasts longer replaces it.
-      await Effect.runPromise(
-        writeProviderCooldown(
-          directory,
-          failure(429, { "retry-after": "10800" }, new Date(now.getTime() + 60_000)),
-        ),
-      )
-      const [longer] = await Effect.runPromise(
-        activeCooldowns(directory, new Date(now.getTime() + 120_000)),
-      )
-      expect(longer?.until).toBe("2026-12-07T15:01:00.000Z")
-    } finally {
-      await rm(directory, { recursive: true, force: true })
-    }
-  })
-
-  test("a recorded cooldown is read until it expires, and a damaged file blocks nothing", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "holyagent-cooldown-"))
-    try {
-      const cooldown = classifyProviderFailure("minimax", { status: 429, headers: {} }, now)
-      if (cooldown === undefined) throw new Error("no cooldown")
-      await Effect.runPromise(writeProviderCooldown(directory, cooldown))
-      await Bun.write(join(directory, "local", "cooldowns", "broken.json"), "{not json")
-      const during = await Effect.runPromise(
-        activeCooldowns(directory, new Date(now.getTime() + 60_000)),
-      )
-      expect(during.map((entry) => entry.provider)).toEqual(["minimax"])
-      const after = await Effect.runPromise(
-        activeCooldowns(directory, new Date(now.getTime() + 16 * 60_000)),
-      )
-      expect(after).toEqual([])
-    } finally {
-      await rm(directory, { recursive: true, force: true })
-    }
   })
 })

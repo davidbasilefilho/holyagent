@@ -38,22 +38,19 @@ describe("writeFileAtomic", () => {
     expect(readdirSync(join(root, "a", "b"))).toEqual(["file.json"])
   })
 
-  test.skipIf(process.platform === "win32")(
-    "gives the file and the folders it makes the modes it was asked for, whatever the umask",
-    async () => {
-      await withoutUmask(async () => {
-        const file = join(root, "private", "inner", "file.json")
-        await Effect.runPromise(writeFileAtomic(file, "{}", { mode: 0o600, folderMode: 0o700 }))
-        expect(modeOf(file)).toBe(0o600)
-        expect(modeOf(join(root, "private", "inner"))).toBe(0o700)
-        expect(modeOf(join(root, "private"))).toBe(0o700)
-        // A folder that exists keeps its mode; the file is replaced with the mode asked for.
-        await Effect.runPromise(writeFileAtomic(file, "{}", { mode: 0o640, folderMode: 0o755 }))
-        expect(modeOf(file)).toBe(0o640)
-        expect(modeOf(join(root, "private", "inner"))).toBe(0o700)
-      })
-    },
-  )
+  test("gives the file and the folders it makes the modes it was asked for, whatever the umask", async () => {
+    await withoutUmask(async () => {
+      const file = join(root, "private", "inner", "file.json")
+      await Effect.runPromise(writeFileAtomic(file, "{}", { mode: 0o600, folderMode: 0o700 }))
+      expect(modeOf(file)).toBe(0o600)
+      expect(modeOf(join(root, "private", "inner"))).toBe(0o700)
+      expect(modeOf(join(root, "private"))).toBe(0o700)
+      // A folder that exists keeps its mode; the file is replaced with the mode asked for.
+      await Effect.runPromise(writeFileAtomic(file, "{}", { mode: 0o640, folderMode: 0o755 }))
+      expect(modeOf(file)).toBe(0o640)
+      expect(modeOf(join(root, "private", "inner"))).toBe(0o700)
+    })
+  })
 
   test("replaces a link at the file's name and never writes through it", async () => {
     const victim = join(root, "victim.txt")
@@ -78,24 +75,21 @@ describe("writeFileAtomic", () => {
     expect(readdirSync(root)).toEqual(["dir"])
   })
 
-  test.skipIf(process.platform === "win32")(
-    "never opens a temporary file that exists, so a link planted at its name is not written through",
-    async () => {
-      const victim = join(root, "victim.txt")
-      await writeFile(victim, "mine")
-      // The name of the temporary file is known to whoever can guess the random part; here it is fixed.
-      const random = spyOn(crypto, "randomUUID").mockReturnValue(
-        "abcdef12-0000-4000-8000-000000000000",
-      )
-      try {
-        const file = join(root, "file.json")
-        await symlink(victim, `${file}.${process.pid}.abcdef12`)
-        const failure = await Effect.runPromise(Effect.flip(writeFileAtomic(file, "new")))
-        expect(failure._tag).toBe("AtomicWriteFailed")
-        expect(await readFile(victim, "utf8")).toBe("mine")
-      } finally {
-        random.mockRestore()
-      }
-    },
-  )
+  test("never opens a temporary file that exists, so a link planted at its name is not written through", async () => {
+    const victim = join(root, "victim.txt")
+    await writeFile(victim, "mine")
+    // The name of the temporary file is known to whoever can guess the random part; here it is fixed.
+    const random = spyOn(crypto, "randomUUID").mockReturnValue(
+      "abcdef12-0000-4000-8000-000000000000",
+    )
+    try {
+      const file = join(root, "file.json")
+      await symlink(victim, `${file}.${process.pid}.abcdef12`)
+      const failure = await Effect.runPromise(Effect.flip(writeFileAtomic(file, "new")))
+      expect(failure._tag).toBe("AtomicWriteFailed")
+      expect(await readFile(victim, "utf8")).toBe("mine")
+    } finally {
+      random.mockRestore()
+    }
+  })
 })

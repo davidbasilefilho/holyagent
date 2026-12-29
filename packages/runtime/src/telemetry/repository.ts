@@ -179,12 +179,10 @@ const gitEnvironment = (env: Readonly<Record<string, string | undefined>>, forGh
  * telemetry folder with `git -C`, never inside it, so a program a remote smuggled into the folder
  * is never found by a search of the working directory.
  */
-export const neutralFolder = (_platform: NodeJS.Platform, _env: Env): string => "/"
-
-const NEUTRAL_FOLDER = neutralFolder(process.platform, process.env)
+const NEUTRAL_FOLDER = "/"
 
 /** The null device, which `core.hooksPath` points at so that no hook can run. */
-export const nullDevice = (_platform: NodeJS.Platform): string => "/dev/null"
+const NULL_DEVICE = "/dev/null"
 
 /**
  * The absolute path of a program found on the absolute entries of the environment's `PATH`, so the
@@ -250,7 +248,7 @@ const GIT_SETTINGS = [
   "-c",
   "core.symlinks=false",
   "-c",
-  `core.hooksPath=${nullDevice(process.platform)}`,
+  `core.hooksPath=${NULL_DEVICE}`,
   "-c",
   "core.fsmonitor=false",
   "-c",

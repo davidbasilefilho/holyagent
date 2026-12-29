@@ -1,0 +1,39 @@
+namespace holyagent
+
+/// Whether `c` is a letter, a digit or an underscore, as `\w` is in a pattern.
+priv fn is_word(c: u8) -> bool {
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
+}
+
+/// Whether `text` is digits only, one at least.
+priv fn is_digits(text: str) -> bool {
+    for c in std.bytes.of_str(text) {
+        if c < '0' || c > '9' { return false }
+    }
+    text.len() > 0
+}
+
+/// Whether `text` is a version: `major.minor.patch` with an optional prerelease.
+priv fn is_version(text: str) -> bool {
+    let dash = text.find("-") ?? text.len()
+    let core = text[..dash].clone()
+    let parts = core.split(".")
+    if parts.len() != 3 { return false }
+    for part in parts {
+        if !is_digits(part) { return false }
+    }
+    if dash == text.len() { return true }
+    for c in std.bytes.of_str(text[dash + 1..]) {
+        if !(is_word(c) && c != '_') && c != '.' && c != '-' { return false }
+    }
+    dash + 1 < text.len()
+}
+
+/// The start of the hash of `text` as `length` hexadecimal digits.
+priv fn short_hash(text: str, length: u64) -> str {
+    let digest = std.crypto.sha1(text)
+    let hex = std.bytes.Bytes.new()
+    for byte in digest { hex.push_hex(byte.to_u64(), 2, std.enc.Case.Lower) }
+    let whole = hex.to_str() ?? ""
+    whole[..length].clone()
+}
