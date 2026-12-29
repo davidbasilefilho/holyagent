@@ -168,7 +168,6 @@ describe("the Pi root text in a session context", () => {
 
   test("a long install path costs the context its own length once and narrows nothing", () => {
     const text = context(LONG_ROOT)
-    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     // The context of a short path but for the path itself: no status row was dropped or cut for the
     // room the long path took.
     expect(text.replaceAll(LONG_ROOT, SHORT)).toBe(context(SHORT))

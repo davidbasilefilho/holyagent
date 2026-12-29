@@ -40157,10 +40157,11 @@ var piContext = (role, piRoot, state, family = defaultFamily, legacy = [], runti
       return legacyContext(lead);
     return lead === undefined ? undefined : bareContext(lead);
   }
-  const build = (requirements) => sessionContext(state.status, lead, state.reconcile, requirements);
   const requirements = role === "specialist" ? undefined : state.requirements;
-  const text = build(requirements);
-  return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text;
+  const text = sessionContext(state.status, undefined, state.reconcile, requirements);
+  return lead === undefined ? text : `${lead}
+
+${text}`;
 };
 
 import { stat as stat12 } from "node:fs/promises";

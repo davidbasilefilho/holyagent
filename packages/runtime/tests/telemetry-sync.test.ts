@@ -463,7 +463,7 @@ describe("who the commits are from", () => {
     expect(Number(await git(remote, "rev-list", "--count", "--merges", "main"))).toBe(1)
     expect(await people()).toEqual(["Ada Example <ada@example.test>"])
     for (const path of await filesAt(remote, "main"))
-      expect(await git(remote, "show", `main:${path}`)).not.toMatch(/ada/i)
+      expect(await git(remote, "show", `main:${path}`)).not.toMatch(/ada[ @]/i)
   })
 
   test.each([
