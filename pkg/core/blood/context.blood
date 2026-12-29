@@ -6,7 +6,8 @@ namespace core
 pub struct NotHere {}
 
 /// The program an agent works in.
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
 pub enum AgentHost { Claude, Pi, Codex, Agy }
 
 pub struct Context {

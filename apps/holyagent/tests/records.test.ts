@@ -19,6 +19,7 @@ import { describeFailure } from "../../../pkg/runtime/src/cli/errors.ts"
 import { cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
 import { bloodProgram } from "../../../scripts/blood-program.ts"
 import { type Mode, stateFolder } from "./state.ts"
+import { CLIMB, filesIn, ID, steady } from "./steady.ts"
 
 // The commands about the records and version control in Blood against those in JavaScript: the same
 // calls on equal projects at the same path have to print the same, end the same and leave the same
@@ -141,35 +142,6 @@ const commandOf = (side: Side) => {
   return side === "JavaScript" ? [script] : [program, "cli", join(root, "data"), script, "--"]
 }
 
-/** What every file below `folder` says, by its path in it. */
-const filesIn = async (folder: string): Promise<Record<string, string>> => {
-  const entries = await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => [])
-  const files = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(folder.length + 1))
-    .toSorted()
-  return Object.fromEntries(
-    await Promise.all(
-      files.map(async (name) => [name, await readFile(join(folder, name), "utf8")] as const),
-    ),
-  )
-}
-
-const ID = /\b(?:intent|assignment|note)-([0-9a-z]{9}-[0-9a-z]{4}|[0-9a-z]{4,8})\b/g
-
-/** Puts equal names in place of what is another at each run: ids, times and hashes. */
-const steady = (value: unknown, ids: ReadonlyArray<string>) => {
-  let text = JSON.stringify(value)
-  for (const [i, id] of ids.entries()) text = text.replaceAll(id, `id${i}`)
-  return JSON.parse(
-    text
-      .replaceAll(/[0-9a-z]{9}-[0-9a-z]{4}\b/g, "<id>")
-      .replaceAll(/\d{4}-\d\d-\d\dT[\d:]+\.\d{3}Z/g, "<time>")
-      .replaceAll(/\b[0-9a-f]{40}\b/g, "<hash>")
-      .replaceAll(/(commit|head): (?:[0-9a-f]{7}|\\"[0-9a-f]{7}\\")(?=\\n)/g, "$1: <hash>"),
-  ) as unknown
-}
-
 /** Runs the calls by one side in a new project, and tells all that came of them. */
 const play = async (side: Side, calls: ReadonlyArray<Call>, mode?: Mode) => {
   await make(mode)
@@ -201,6 +173,14 @@ const play = async (side: Side, calls: ReadonlyArray<Call>, mode?: Mode) => {
     settings: (await git("config", "--local", "--list")).text(),
     global: await readFile(join(root, "home/.gitconfig"), "utf8"),
     status: (await git("status", "--porcelain")).text(),
+    approvals: await readFile(
+      join(root, "project/.git/holyagent/hillclimb-approvals.json"),
+      "utf8",
+    ).catch(() => ""),
+    skills: [
+      await filesIn(join(root, "project/.claude")),
+      await filesIn(join(root, "project/.agents")),
+    ],
     exclude: await readFile(join(root, "project/.git/info/exclude"), "utf8").catch(() => ""),
     log: await log("main"),
     // The names of files of one commit are in the order of random ids.
@@ -436,6 +416,73 @@ describe.each(MODES)("in the mode %s", (mode) => {
     ))
 })
 
+/** The work tree with a definition, and what another call changes of it. */
+const DEFINED = { files: { "climb.md": CLIMB } }
+const RECORD = ".holyagent/hillclimbs/fast-search.json"
+const SKILL = ".claude/skills/hillclimb-fast-search/SKILL.md"
+
+describe.each(MODES)("a hillclimb in the mode %s", (mode) => {
+  test("from its definition to its end", () =>
+    both(
+      [
+        FIRST,
+        call("hillclimb list"),
+        call("hillclimb save --from climb.md", DEFINED),
+        call("hillclimb save --from climb.md"),
+        call("hillclimb list"),
+        call("hillclimb show fast-search"),
+        call("hillclimb start fast-search"),
+        call("intent show"),
+        call("hillclimb save --from climb.md", {
+          files: { "climb.md": CLIMB.replace("two hours", "one hour") },
+        }),
+        handed("hillclimb save --from climb.md", {
+          files: { "climb.md": CLIMB.replace("two hours", "a day"), [SKILL]: "mine\n" },
+        }),
+        call("hillclimb show fast-search"),
+        call("hillclimb remove fast-search"),
+        handed("hillclimb remove fast-search"),
+        handed("hillclimb show fast-search"),
+        call("hillclimb list"),
+      ],
+      mode,
+    ))
+})
+
+test("a hillclimb from elsewhere becomes a skill only with the words of the person", async () => {
+  const changed = CLIMB.replace("two hours", "one hour")
+  const saved = await both([
+    FIRST,
+    call("state mode work --scope clone"),
+    call("hillclimb save --from climb.md", DEFINED),
+  ])
+  const record = JSON.parse(
+    (saved.left["records"] as Record<string, string>)["hillclimbs/fast-search.json"] ?? "",
+  ) as Record<string, unknown>
+  const foreign = {
+    [RECORD]: `${JSON.stringify({ ...record, createdAt: `${DATE.slice(0, -1)}.000Z`, updatedAt: `${DATE.slice(0, -1)}.000Z`, stop: { ceiling: "from elsewhere" } }, undefined, 2)}\n`,
+  }
+  const { told, left } = await both(
+    [
+      FIRST,
+      call("hillclimb save --from climb.md", { files: { "climb.md": changed } }),
+      call("hillclimb show fast-search", { files: foreign }),
+      handed("hillclimb start fast-search"),
+      handed("hillclimb approve fast-search"),
+      handed("hillclimb approve fast-search --user-answer ' '"),
+      call("hillclimb list"),
+      call("hillclimb approve fast-search --user-answer ' yes, use it '"),
+      call("hillclimb approve fast-search --user-answer again"),
+      call("hillclimb start fast-search"),
+    ],
+    "work",
+  )
+  expect(told[2]?.stdout).toContain("state: pending")
+  expect(told[6]?.stdout).toContain("pending")
+  expect(told[7]?.stdout).toContain("state: approved")
+  expect(left["approvals"]).toContain('"answer": "yes, use it"')
+})
+
 test("records a pull request on the Intent in use", async () => {
   const url = "git@github.com:octo/project.git"
   const after = async (side: Side) => {
@@ -609,6 +656,13 @@ const WRONG: ReadonlyArray<Call> = [
   handed("vcs pr --title x"),
   handed("vcs pr --base main --title x --body a --body-file b"),
   handed("vcs pr --update 0"),
+  handed("hillclimb"),
+  handed("hillclimb save"),
+  handed("hillclimb save --from nowhere.md"),
+  handed("hillclimb show"),
+  handed("hillclimb start a b"),
+  handed("hillclimb approve x --user-answer yes"),
+  handed("operation pi status"),
 ]
 
 test("leaves a wrong call to the JavaScript", () => both([FIRST, ...WRONG], "local"))

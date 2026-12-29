@@ -81,20 +81,24 @@ priv fn answer_to(arguments: Vec<str>) -> Answer needs { CommandHost } fails { c
     if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
     let group = arguments[0]
     if group == "lease" { return lease_answer(arguments)? }
-    let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs"))
+    let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }
+    records_answer(.Claude, group, arguments)?
+}
+
+/// Answers a call about the records or version control for the agent of `host`. What is wrong with a request that was not
+/// carried out is for the JavaScript to say, as it reads the same request with its own words for each fault.
+priv fn records_answer(host: core.AgentHost, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
     // What git and its hooks run must ask nothing of an agent.
     let patch = std.sys.EnvPatch.new()
     for (key, value) in quiet_variables() { patch = std.sys.EnvPatch.set(move patch, key, value) catch { std.Malformed { .. } => fail core.NotHere {} } }
-    provide { std.sys.Env.Overlay(move patch) } { records_answer(group, arguments)? }
+    provide { std.sys.Env.Overlay(move patch) } { answer_in(host, group, arguments)? }
 }
 
-/// Answers a call about the records or version control. What is wrong with a request that was not carried out is for the
-/// JavaScript to say, as it reads the same arguments with its own words for each fault.
-priv fn records_answer(group: str, arguments: Vec<str>) -> Answer needs { RecordHost } fails { core.NotHere } {
+priv fn answer_in(host: core.AgentHost, group: str, arguments: Vec<str>) -> Answer needs { RecordHost } fails { core.NotHere } {
     let words = arguments.slice(if is_alone(group) { 1 } else { 2 }, arguments.len())
     let folder = std.sys.Fs.resolve(".") ?? fail core.NotHere {}
-    let context = core.Context { folder, session: session_in_use(), host: .Claude }
+    let context = core.Context { folder, session: session_in_use(), host }
     try {
         match group {
             "intent" => intent_answer(context, arguments[1], words)?,
@@ -102,6 +106,8 @@ priv fn records_answer(group: str, arguments: Vec<str>) -> Answer needs { Record
             "state" => state_answer(context, arguments[1], words)?,
             "note" => note_answer(context, arguments[1], words)?,
             "vcs" => vcs_answer(context, arguments[1], words)?,
+            "hillclimb" => hillclimb_answer(context, arguments[1], words)?,
+            "operation" => .Plain(context.operate(arguments[1], words[0])?),
             _ => overview_answer(context, group, words)?,
         }
     } catch {

@@ -73,12 +73,7 @@ priv fn is_hillclimb_name(name: str) -> bool { is_words(name) && name.len() <= 5
 
 /// Whether `text` is a line of at most `most` characters, as JavaScript counts them.
 priv fn is_line(text: str, most: u64) -> bool {
-    let units: u64 = 0
-    for c in text.chars() {
-        if c == '\n' || c == '\r' { return false }
-        units += if c > 0xFFFF { 2 } else { 1 }
-    }
-    units <= most && !is_blank(text)
+    !text.contains("\n") && !text.contains("\r") && length_of(text) <= most && !is_blank(text)
 }
 
 priv fn are_lines(texts: Vec<str>, most: u64) -> bool {
@@ -251,19 +246,28 @@ priv fn Writer.let_go(w: Writer, held: Held) -> () needs { std.sys.Fs } {
     give_lock(w.lock_path(), held.records)
 }
 
-priv fn Writer.ready(
-    w: Writer, record: Hillclimb, is_changed: bool, is_forced: bool,
-) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, Obstacle, Refused } {
-    let (skills, is_skill_changed) = make_skill(w.place, record, is_forced)?
-    let approved = w.place.hillclimbs()?.count({ row => row.is_approved })
-    HillclimbReady { record: record.clone(), is_changed, is_skill_changed, skills, approved }
+/// Makes the skill of a record. The records may have changed before, so a failure is a `NoCommit`: the call that made
+/// them says so, and no other version does the same again.
+priv fn Writer.ready(w: Writer, record: Hillclimb, is_changed: bool, is_forced: bool) -> HillclimbReady needs { Disk } fails { NoCommit } {
+    try {
+        let (skills, is_skill_changed) = make_skill(w.place, record, is_forced)?
+        let approved = w.place.hillclimbs()?.count({ row => row.is_approved })
+        HillclimbReady { record: record.clone(), is_changed, is_skill_changed, skills, approved }
+    } catch {
+        std.sys.IoError { path, kind } => fail NoCommit { path, reason: kind.message() }
+        Obstacle { path, reason } => fail NoCommit { path, reason }
+        Damaged { path, reason } => fail NoCommit { path, reason }
+        NoPlace { reason } => fail NoCommit { path: w.place.root.clone(), reason }
+        Locked { path } => fail NoCommit { reason: (Locked { path: path.clone() }).message(), path }
+        refused => fail NoCommit { path: w.place.root.clone(), reason: refused.message() }
+    }
 }
 
 /// Saves a hillclimb, approves it for this clone and makes its skill. One that is saved as it is stays as it is. With
 /// `is_forced` a skill that was changed by hand is replaced, and else nothing is changed then.
 pub fn Writer.save_hillclimb(
     w: Writer, draft: HillclimbDraft, is_forced: bool,
-) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
+) -> HillclimbReady needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
     if draft.field_fault() is .Some(reason) { fail Refused.InvalidDraft("the input is no hillclimb: $reason") }
     if draft.fault() is .Some(reason) { fail Refused.InvalidDraft(reason) }
     let (record, is_changed) = w.write_hillclimb(draft, is_forced)?
@@ -291,9 +295,20 @@ priv fn Writer.write_hillclimb(
     let folder = std.path.join(w.place.directory, "hillclimbs")
     std.sys.Fs.make_dir_all(folder)?
     std.sys.Fs.write_atomic(std.path.join(folder, "${record.name}.json"), text)?
-    w.approve(record.name, .Some(Approval { hash: sha256_text(text), how: .Saved, at: record.updated_at.clone(), answer: .None }))?
-    w.place.commit("chore(state): record hillclimb ${record.name}")?
+    w.settle(record.name, .Some(Approval { hash: sha256_text(text), how: .Saved, at: record.updated_at.clone(), answer: .None }), "hillclimb ${record.name}")?
     (record, true)
+}
+
+/// Approves a record that was just written, or forgets one that was removed, and commits the change as `what`.
+priv fn Writer.settle(w: Writer, name: str, approval: Option<Approval>, what: str) -> () needs { Disk } fails { NoCommit } {
+    try {
+        w.approve(name, approval)?
+        w.place.commit("chore(state): record $what")?
+    } catch {
+        std.sys.IoError { path, kind } => fail NoCommit { path, reason: kind.message() }
+        Damaged { path, reason } => fail NoCommit { path, reason }
+        _ => ?
+    }
 }
 
 /// Writes the approval of a name, or takes it away.
@@ -306,7 +321,7 @@ priv fn Writer.approve(w: Writer, name: str, approval: Option<Approval>) -> () n
 /// Approves a hillclimb from elsewhere for this clone, with what the person said to it, and makes its skill.
 pub fn Writer.approve_hillclimb(
     w: Writer, name: str, answer: str, is_forced: bool,
-) -> HillclimbReady needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused } {
+) -> HillclimbReady needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
     if is_blank(answer) { fail Refused.InvalidDraft("the input has no answer of the person") }
     let record = w.write_approval(name, answer, is_forced)?
     w.ready(record, false, is_forced)?
@@ -328,7 +343,9 @@ pub fn Writer.remove_hillclimb(
     w: Writer, name: str, is_forced: bool,
 ) -> HillclimbGone needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
     let record = w.drop_hillclimb(name)?
-    let (removed, kept) = remove_skill(w.place.root, record, is_forced)?
+    let (removed, kept) = remove_skill(w.place.root, record, is_forced) catch {
+        std.sys.IoError { path, kind } => fail NoCommit { path, reason: kind.message() }
+    }
     HillclimbGone { removed, kept }
 }
 
@@ -337,8 +354,7 @@ priv fn Writer.drop_hillclimb(w: Writer, name: str) -> Hillclimb needs { Disk } 
     defer w.let_go(held)
     let saved = named(w.place.hillclimbs()?, name)?
     let _ = remove(std.path.join(w.place.directory, "hillclimbs/$name.json"))?
-    w.approve(name, .None)?
-    w.place.commit("chore(state): record remove hillclimb $name")?
+    w.settle(name, .None, "remove hillclimb $name")?
     saved.record
 }
 
@@ -349,15 +365,23 @@ priv fn Hillclimb.criteria_of(it: Hillclimb, source: Source) -> Vec<NewCriterion
 /// Makes the Intent of a run of an approved hillclimb, and its skill where it is missing.
 pub fn Writer.start_hillclimb(
     w: Writer, name: str, is_forced: bool,
-) -> (HillclimbReady, Intent) needs { Disk } fails { std.sys.IoError, NoPlace, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
+) -> (HillclimbReady, Intent) needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Obstacle, Refused, NoCommit } {
     let saved = named(w.place.hillclimbs()?, name)?
     if !saved.is_approved { fail Refused.HillclimbPending { name: name.clone() } }
+    // What is known to keep the Intent from being made comes before the skill.
+    if w.requires_ship { fail Refused.ShipRequired { is_new: true } }
+    require_ours(skill_files(w.place.root, saved.record)?, is_forced)?
+    let _ = read_opened(w.place, w.session, .Open)?
     let ready = w.ready(saved.record, false, is_forced)?
     let record = saved.record
     let intent = w.create_intent(IntentDraft {
         objective: record.objective.clone(), ship: .None, criteria: record.criteria_of(.User), additions: record.criteria_of(.Addition),
         requirements: ["Run the saved hillclimb ${record.name} (revision ${record.revision}) as its skill ${skill_name(record.name)} defines it."],
-    })?
+    }) catch {
+        // The skill is there by now.
+        std.sys.IoError { path, kind } => fail NoCommit { path, reason: kind.message() }
+        _ => ?
+    }
     (ready, intent)
 }
 

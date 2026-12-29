@@ -64,5 +64,5 @@ Each Pi child outcome (`PiOutcome`) maps to an Assignment status and `assignment
 
 ### Tests
 
-- **Tests:** `pkg/integrations/pi/tests/` runs extension handlers in-process without starting real Pi, browsers, or T3 Code. TypeScript validates event shapes against the devDependency Pi types.
+- **Tests:** `pkg/integrations/pi/tests/` runs extension handlers in-process without starting real Pi, browsers, or T3 Code. `native-program.test.ts` calls the native tools in sessions of Pi's SDK, with the program in Blood and without it, and compares results and records. TypeScript validates event shapes against the devDependency Pi types.
 - **Unverified live paths:** real `npx` and `uvx` screen-server startup, cloud Chromium flags with `browser-use`, `pi.setActiveTools` vs CLI flag equivalence, `@juicesharp/rpiv-*` on Pi 1.5+, and whether specialists share or duplicate `fff` indices.
