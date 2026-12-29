@@ -32,7 +32,7 @@ import { Effect, Schema } from "effect"
 import { memberStatuses } from "../council/eligibility.ts"
 import { createStateModeNotice } from "../hooks/state-mode-notice.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
-import { cliPiModelCatalog, signedInPiModels } from "../pi/cli-catalog.ts"
+import { signedInPiModels } from "../pi/cli-catalog.ts"
 import { firstPassPrompt } from "../prompts/index.ts"
 import { shellLive } from "../setup/shell.ts"
 import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
@@ -182,9 +182,6 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...(root === undefined ? {} : { agents: join(root, "agents") }),
           ...(name === "assignment dispatch"
             ? { signedInPiModels: signedInPiModels(call.cwd, call.env) }
-            : {}),
-          ...(host === "pi" && name === "assignment dispatch"
-            ? { piModels: cliPiModelCatalog(call.cwd, call.env) }
             : {}),
           // The login checks of the other integrations run only when the council is on.
           council: (config) =>

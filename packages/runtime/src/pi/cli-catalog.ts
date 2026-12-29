@@ -1,5 +1,3 @@
-import { type Config } from "@holyagent/core/config/schema.ts"
-import { providerEnv } from "@holyagent/core/pi/provider.ts"
 import { definedEnv, type Env, homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Effect, Option } from "effect"
@@ -31,12 +29,6 @@ const catalog = (cwd: string, env: Env, more: Env) =>
       Effect.timeoutOrElse({ duration: 2_000, orElse: () => Effect.succeed(undefined) }),
     )
   })
-
-/** The models Pi can route to, asked only when `config` enables several providers. */
-export const cliPiModelCatalog = (cwd: string, env: Env) => (config: Config) =>
-  (config.pi.providers?.length ?? 0) < 2 || !config.pi.enable
-    ? Effect.succeed(undefined)
-    : catalog(cwd, env, providerEnv(config))
 
 /** The `provider/model` ids of every provider Pi is signed in to; none when Pi does not say. */
 export const signedInPiModels = (cwd: string, env: Env) =>

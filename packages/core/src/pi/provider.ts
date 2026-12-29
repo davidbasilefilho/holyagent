@@ -1,6 +1,14 @@
 import { type PiPackageName, piPackageSource } from "../config/pi-packages.ts"
-import type { Config, PiProvider, RouteChoice, RouteKey, Thinking } from "../config/schema.ts"
+import type {
+  Config,
+  ConfigFile,
+  PiProvider,
+  RouteChoice,
+  RouteKey,
+  Thinking,
+} from "../config/schema.ts"
 import { defaultRootRoute, profileRoute } from "../config/schema.ts"
+import type { RoleTask } from "../domain/route.ts"
 type PiFamily = "kimi-k3.1" | "gpt-6" | "minimax-m4" | "glm-5.4"
 import { APPLY_PATCH_TOOL } from "./codex/names.ts"
 import { CODEX_PROVIDER_ID, screenRoute } from "./codex/routes.ts"
@@ -231,21 +239,38 @@ export const ROOT_MODEL_KEYS: ReadonlyArray<string> = [...ROOT_MODEL_PAIR, "defa
 export const subagentModel = ({ provider, model }: ModelRoute): string => `${provider}/${model}`
 
 /**
- * The rows of one enabled provider's route table as launched, the root first: the config's row
- * where it names this provider (or names none and this is the root's provider), the provider's own
- * table row under the config's profile otherwise. What the catalog check of a mixed config asks of
- * each provider.
+ * Resolves one Pi role route under an explicit cost profile (`normal` or `fast`), applying the
+ * role's written override and screen rule on a single provider.
  */
-export const providerRoutedModels = (
+export const profiledRoute = (
   config: Config,
-  provider: PiProvider,
-): ReadonlyArray<ModelRoute> =>
-  (Object.keys(config.pi.routes) as Array<RouteKey>).map((key) => {
-    const { provider: named } = config.pi.routes[key]
-    return (named ?? primaryProvider(config)) === provider
-      ? routeModel(config, key)
-      : enabledProviderRoute(key, provider, undefined, false, config.pi.profile)
-  })
+  written: ConfigFile,
+  key: RoleTask,
+  screen: boolean,
+  profile: "normal" | "fast",
+):
+  | { readonly ok: true; readonly route: ModelRoute }
+  | { readonly ok: false; readonly error: string } => {
+  const override = written.pi?.routes?.[key]
+  if (override?.provider !== undefined && !enabledPiProviders(config).includes(override.provider))
+    return {
+      ok: false,
+      error: "The explicit Pi route uses a disabled provider; enable it or change the route.",
+    }
+  const provider = override?.provider ?? primaryProvider(config)
+  const route = enabledProviderRoute(key, provider, override, screen, profile)
+  if (
+    screen &&
+    ((override?.model !== undefined && override.model !== route.model) ||
+      (override?.thinking !== undefined && override.thinking !== route.thinking))
+  )
+    return {
+      ok: false,
+      error:
+        "The explicit Pi route conflicts with the screen model or minimum thinking; choose a screen-compatible route.",
+    }
+  return { ok: true, route }
+}
 
 /** Every row of the route table, the root first, resolved with {@link routeModel}. */
 export const routedModels = (config: Config): ReadonlyArray<ModelRoute> =>

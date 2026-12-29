@@ -152,7 +152,6 @@
         "packages/integrations/pi/src/launcher.js",
         "packages/integrations/pi/tests/bundles.node.test.ts",
         "packages/integrations/pi/tests/extension.test.ts",
-        "packages/integrations/pi/tests/failover.test.ts",
         "packages/integrations/pi/tests/launcher.test.ts",
         "packages/integrations/pi/tests/native-default.test.ts",
         "packages/integrations/pi/tests/native-direct.test.ts",

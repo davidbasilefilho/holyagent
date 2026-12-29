@@ -92,10 +92,7 @@ describe("the settings catalogue", () => {
   test("has a key for every leaf of the config schema, so it cannot drift from it", () => {
     const keys = new Set(SETTINGS.map(({ path }) => path))
     const expected = leaves(ConfigFile.ast, []).filter((path) => path !== "vcs.api")
-    // The routing evidence is one dataset, not a list of settings.
-    const unlisted = expected.filter(
-      (path) => !keys.has(path) && !path.startsWith("routing.evidence."),
-    )
+    const unlisted = expected.filter((path) => !keys.has(path))
     expect(unlisted).toEqual([])
     expect(keys.has("telemetry.enable")).toBe(true)
     expect(keys.has("pi.routes.Worker.implementation.model")).toBe(true)
@@ -280,7 +277,6 @@ describe("settings set and unset", () => {
       ["telemetry.enable", "maybe", "telemetry.enable takes true or false."],
       ["pi.provider", "gpt", "one of kimi-coding-global"],
       ["pi.providers", "zai,nope", "comma-separated list of"],
-      ["routing.candidates", "{oops", "JSON"],
     ] as const) {
       const result = await cli("public", ["settings", "set", key, value])
       expect({ key, code: result.code }).toEqual({ key, code: 2 })
@@ -291,10 +287,29 @@ describe("settings set and unset", () => {
     expect(model.code).toBe(2)
     expect(model.stderr).toContain("cannot take that value")
     expect(model.stderr).toContain("Nothing was written")
-    // A value that is valid alone but breaks the file as a whole: routing needs its other keys.
-    const routing = await cli("public", ["settings", "set", "routing.maxAgeDays", "30"])
-    expect(routing.code).toBe(2)
     expect(existsSync(userFile())).toBe(false)
+  })
+
+  test("load a legacy config with removed routing settings and several pi.providers without error", async () => {
+    await write(userFile(), {
+      pi: { providers: ["kimi-coding-global", "openai-codex"] },
+      routing: {
+        version: 1,
+        maxAgeDays: 30,
+        candidates: [],
+        benchmarks: [],
+        evidence: {
+          version: 1,
+          revision: "legacy",
+          retrievedAt: "2026-12-01T00:00:00Z",
+          generatedAt: "2026-12-01T00:00:00Z",
+          rows: [],
+        },
+      },
+    })
+    const result = await agent(["settings", "get", "pi.providers"])
+    expect(result.code).toBe(0)
+    expect(result.data["value"]).toEqual(["kimi-coding-global", "openai-codex"])
   })
 
   test("refuse to change a file that is not a valid config, and leave it as it was", async () => {

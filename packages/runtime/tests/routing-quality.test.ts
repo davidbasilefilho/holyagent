@@ -7,26 +7,12 @@ import {
   type Thinking,
 } from "@holyagent/core/config/schema.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
-import { type DOMAIN_ORDER, REVIEWS, ROLE_DOMAIN } from "@holyagent/core/pi/domains.ts"
 import { FAST_PROFILES } from "@holyagent/core/pi/fast.ts"
-import {
-  enabledProviderRoute,
-  PROVIDERS,
-  rootModelSettings,
-  routeModel,
-} from "@holyagent/core/pi/provider.ts"
+import { enabledProviderRoute, rootModelSettings, routeModel } from "@holyagent/core/pi/provider.ts"
 import { THINKING_RANK } from "@holyagent/core/pi/thinking.ts"
-import { selectConfiguredRoute } from "@holyagent/core/routing/selection.ts"
-import { classifyProviderFailure, type ProviderCooldown } from "@holyagent/core/state/cooldowns.ts"
 import { Effect, Schema } from "effect"
 
-// The routing-quality numbers of the mixed-provider hillclimb. Each BEFORE constant is what the
-// recorded baseline (the base commit, measured with the same selection entry point on a Kimi plus
-// Codex config and a full catalog) produced; each test measures the same quantity now and pins the
-// result, so a regression in any increment fails here with the number it was measured against.
-
 const roles = RoleTask.literals as ReadonlyArray<RoleTask>
-const NOW = "2026-12-07T12:00:00.000Z"
 
 const decode = (value: unknown) =>
   Effect.runPromise(Schema.decodeUnknownEffect(Config, { onExcessProperty: "error" })(value))
@@ -49,41 +35,7 @@ const modelsOf = (provider: PiProvider): ReadonlySet<string> => {
   ])
 }
 
-/** The catalog Pi would list for these providers: every model their tables and flash models use. */
-const catalogOf = (providers: ReadonlyArray<PiProvider>) =>
-  providers.flatMap((provider) => {
-    const models = modelsOf(provider)
-    return [...models].map((id) => ({ provider: PROVIDERS[provider].id, id }))
-  })
-
-const select = (
-  config: Config,
-  providers: ReadonlyArray<PiProvider>,
-  role: RoleTask,
-  options: {
-    readonly profile?: "normal" | "fast"
-    readonly catalog?: ReadonlyArray<{ readonly provider: string; readonly id: string }>
-    readonly cooldowns?: ReadonlyArray<ProviderCooldown>
-  } = {},
-) =>
-  selectConfiguredRoute(
-    config,
-    { version: 1, pi: { providers: [...providers], profile: options.profile } } as never,
-    "pi",
-    role,
-    false,
-    options.profile ?? "normal",
-    NOW,
-    options.catalog,
-    options.cooldowns === undefined ? {} : { cooldowns: options.cooldowns },
-  )
-
-const KIMI_CODEX = ["kimi-coding-global", "openai-codex"] as const
-
-describe("increment (d): the fast profile moves specialists, never the root", () => {
-  // BEFORE: fast changed 0 specialist rows of the mixed Kimi plus Codex config (the root alone moved).
-  const BEFORE_FAST_SPECIALISTS_CHANGED = 0
-
+describe("the fast profile moves specialists, never the root", () => {
   test("the root is identical under fast and normal for every provider combination", async () => {
     let differing = 0
     for (const providers of COMBINATIONS) {
@@ -110,179 +62,20 @@ describe("increment (d): the fast profile moves specialists, never the root", ()
   test("fast changes specialist rows on every provider with a level or a flash model to move to, and never to a model outside the table or its flash model", async () => {
     const stuck: Array<PiProvider> = []
     for (const provider of PiProvider.literals) {
-      const catalog = catalogOf([provider])
-      const normal = await decode({ pi: { providers: [provider] } })
-      const fast = await decode({ pi: { providers: [provider], profile: "fast" } })
       const tableModels = modelsOf(provider)
       let changed = 0
       for (const role of roles) {
-        const a = select(normal, [provider], role, { catalog })
-        const b = select(fast, [provider], role, { catalog, profile: "fast" })
-        expect(tableModels.has(b.model.split("/").slice(1).join("/"))).toBe(true)
-        if (a.model !== b.model || a.effort !== b.effort) changed += 1
+        const a = enabledProviderRoute(role, provider, undefined, false, "normal")
+        const b = enabledProviderRoute(role, provider, undefined, false, "fast")
+        expect(tableModels.has(b.model)).toBe(true)
+        if (a.model !== b.model || a.thinking !== b.thinking) changed += 1
       }
       if (hasNothingToStepDownTo(provider)) {
         stuck.push(provider)
         expect(changed, provider).toBe(0)
-      } else expect(changed, provider).toBeGreaterThan(BEFORE_FAST_SPECIALISTS_CHANGED)
+      } else expect(changed, provider).toBeGreaterThan(0)
     }
     expect(stuck).toEqual(["kimi-coding-global"])
-  })
-})
-
-describe("increment (c): a missing catalog no longer fails every mixed dispatch", () => {
-  // BEFORE: all 18 roles of the mixed Kimi plus Codex config errored without a catalog.
-  const BEFORE_NO_CATALOG_ERRORS = 18
-
-  test("no role errors without a catalog, in any mixed combination", async () => {
-    expect(BEFORE_NO_CATALOG_ERRORS).toBe(roles.length)
-    let errors = 0
-    for (const providers of COMBINATIONS.filter((combination) => combination.length > 1)) {
-      const config = await decode({ pi: { providers } })
-      for (const role of roles) {
-        const selection = select(config, providers, role)
-        if (selection.error !== undefined || selection.model === "") errors += 1
-      }
-    }
-    expect(errors).toBe(0)
-  })
-})
-
-describe("increment (b): failover", () => {
-  // BEFORE: after a 429 from the provider that held 9 of the 18 roles, the next dispatch still put
-  // all 9 on it (no state), and a model missing from the catalog aborted the dispatch.
-  const BEFORE_ROLES_ON_FAILED_PROVIDER = 9
-
-  test("after a 429 no role is dispatched to the cooled provider while another is eligible", async () => {
-    const config = await decode({ pi: { providers: KIMI_CODEX } })
-    const catalog = catalogOf(KIMI_CODEX)
-    const before = roles.filter(
-      (role) => select(config, KIMI_CODEX, role, { catalog }).provider === "kimi-coding",
-    )
-    expect(BEFORE_ROLES_ON_FAILED_PROVIDER).toBe(9)
-    expect(before.length).toBeGreaterThan(0)
-    const cooldown = classifyProviderFailure(
-      "kimi-coding",
-      { status: 429, headers: {} },
-      new Date(NOW),
-    )
-    if (cooldown === undefined) throw new Error("429 must cool the provider")
-    const after = roles.filter((role) => {
-      const selection = select(config, KIMI_CODEX, role, { catalog, cooldowns: [cooldown] })
-      return selection.provider === "kimi-coding"
-    })
-    expect(after.length).toBe(0)
-  })
-
-  test("a model the catalog lacks fails over to the next provider, for every role and combination", async () => {
-    let aborted = 0
-    let onMissing = 0
-    for (const providers of COMBINATIONS.filter((combination) => combination.length > 1)) {
-      const config = await decode({ pi: { providers } })
-      const [lacking, ...rest] = providers
-      if (lacking === undefined) continue
-      const catalog = catalogOf(rest)
-      for (const role of roles) {
-        const selection = select(config, providers, role, { catalog })
-        if (selection.error !== undefined) aborted += 1
-        if (
-          selection.provider === PROVIDERS[lacking].id &&
-          !rest.some((p) => PROVIDERS[p].id === PROVIDERS[lacking].id)
-        )
-          onMissing += 1
-      }
-    }
-    expect(aborted).toBe(0)
-    expect(onMissing).toBe(0)
-  })
-})
-
-// The maintainer's order of each domain, written out here independently of the data module so the
-// test pins the selection, not the module against itself.
-const EXPECTED_ORDER = {
-  orchestration: ["openai-codex", "minimax", "zai", "kimi-coding-global", "opencode-go"],
-  visual: ["minimax", "openai-codex", "zai", "kimi-coding-global", "opencode-go"],
-  light: ["minimax", "openai-codex", "zai", "kimi-coding-global", "opencode-go"],
-  writing: ["kimi-coding-global", "openai-codex", "minimax", "zai", "opencode-go"],
-  engineering: ["openai-codex", "zai", "minimax", "kimi-coding-global", "opencode-go"],
-} as const satisfies Record<keyof typeof DOMAIN_ORDER, ReadonlyArray<PiProvider>>
-
-const idOf = (provider: PiProvider) => PROVIDERS[provider].id
-
-/** The provider a role should take when `providers` are enabled, from the written-out orders. */
-const expectedProvider = (providers: ReadonlyArray<PiProvider>, role: RoleTask): string => {
-  const order = EXPECTED_ORDER[ROLE_DOMAIN[role]].filter((provider) => providers.includes(provider))
-  const writers = new Set(
-    (REVIEWS[role] ?? []).map((writer) => {
-      const first = EXPECTED_ORDER[ROLE_DOMAIN[writer]].find((provider) =>
-        providers.includes(provider),
-      )
-      return first
-    }),
-  )
-  const apart = order.find((provider) => !writers.has(provider))
-  const chosen = order.length > 1 && writers.has(order[0]) && apart !== undefined ? apart : order[0]
-  if (chosen === undefined) throw new Error("no provider")
-  return idOf(chosen)
-}
-
-describe("increment (a): role selection by domain replaces the role-name hash", () => {
-  test("every role takes the first provider of its domain's order, in every combination, with and without a catalog", async () => {
-    let checked = 0
-    for (const providers of COMBINATIONS.filter((combination) => combination.length > 1)) {
-      const config = await decode({ pi: { providers } })
-      const catalog = catalogOf(providers)
-      for (const role of roles) {
-        for (const known of [catalog, undefined]) {
-          const selection = select(
-            config,
-            providers,
-            role,
-            known === undefined ? {} : { catalog: known },
-          )
-          expect(selection.provider).toBe(expectedProvider(providers, role))
-          checked += 1
-        }
-      }
-    }
-    expect(checked).toBe(320 * 18 * 2)
-  })
-})
-
-describe("increment (a): no writer shares a provider with its reviewer", () => {
-  // BEFORE, from the recorded baseline rows (Kimi plus Codex, full catalog): of the writer and
-  // reviewer pairs below, 6 shared a provider; across all six writers (Worker.mechanical,
-  // implementation, integration, operations, debugging, visual) and all six reviewers, 14 of 36.
-  const BEFORE_REVIEWED_PAIRS_SHARING = 6
-  const BEFORE_ALL_PAIRS_SHARING = 14
-  const REVIEWERS = [
-    "Reviewer.code",
-    "Reviewer.testing",
-    "Reviewer.audit",
-    "Reviewer.security",
-    "Reviewer.artifact",
-    "Reviewer.visual",
-  ] as const
-
-  test("no reviewed writer shares a provider with its reviewer, in every combination of two or more providers", async () => {
-    expect(BEFORE_REVIEWED_PAIRS_SHARING).toBe(6)
-    expect(BEFORE_ALL_PAIRS_SHARING).toBe(14)
-    let pairs = 0
-    let sharing = 0
-    for (const providers of COMBINATIONS.filter((combination) => combination.length > 1)) {
-      const config = await decode({ pi: { providers } })
-      const catalog = catalogOf(providers)
-      for (const reviewer of REVIEWERS) {
-        for (const writer of REVIEWS[reviewer] ?? []) {
-          pairs += 1
-          const a = select(config, providers, writer, { catalog }).provider
-          const b = select(config, providers, reviewer, { catalog }).provider
-          if (a === b) sharing += 1
-        }
-      }
-    }
-    expect(pairs).toBe(320 * 16)
-    expect(sharing).toBe(0)
   })
 })
 

@@ -5,7 +5,6 @@ import { pinsAgents } from "../domain/host.ts"
 import { IntentId } from "../domain/ids.ts"
 import { recommend } from "../domain/plan.ts"
 import { findIntent } from "../domain/project.ts"
-import { piRoutingProfile } from "../routing/selection.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { StateMode } from "../state/mode.ts"
@@ -72,8 +71,7 @@ export const plan = (context: Context, input: typeof schemas.plan.Encoded) =>
         const active =
           pinsAgents(context.host) || source?.config.pi.enable === false
             ? false
-            : requested !== undefined ||
-              (source !== undefined && piRoutingProfile(source.config.pi) !== undefined)
+            : requested !== undefined || source?.config.pi.profile !== undefined
         const execution = active
           ? {
               ...context.execution,

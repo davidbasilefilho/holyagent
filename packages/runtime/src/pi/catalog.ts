@@ -1,11 +1,5 @@
 import type { Config, RouteKey } from "@holyagent/core/config/schema.ts"
-import type { PiProvider } from "@holyagent/core/config/schema.ts"
-import {
-  providerProfile,
-  providerRoutedModels,
-  PROVIDERS,
-  routedModels,
-} from "@holyagent/core/pi/provider.ts"
+import { providerProfile, routedModels } from "@holyagent/core/pi/provider.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
 import { type CommandRunner, DETAIL_CHARS, outputDetail } from "./readiness.ts"
@@ -175,13 +169,10 @@ export const listModelCatalog = (
 export const checkModelCatalog = (
   config: Config,
   catalog: ReadonlyArray<CatalogEntry>,
-  provider?: PiProvider,
 ): Effect.Effect<void, ModelsNotInCatalog> => {
   const listed = new Set(catalog.map(({ provider, model }) => `${provider}/${model}`))
   const missing = new Map<string, Array<RouteKey>>()
-  for (const route of provider === undefined
-    ? routedModels(config)
-    : providerRoutedModels(config, provider)) {
+  for (const route of routedModels(config)) {
     if (!listed.has(`${route.provider}/${route.model}`)) {
       missing.set(route.model, [...(missing.get(route.model) ?? []), route.key])
     }
@@ -190,7 +181,7 @@ export const checkModelCatalog = (
     ? Effect.void
     : Effect.fail(
         new ModelsNotInCatalog({
-          provider: (provider === undefined ? providerProfile(config) : PROVIDERS[provider]).id,
+          provider: providerProfile(config).id,
           missing: [...missing].map(([model, routes]) => ({ model, routes })),
         }),
       )
