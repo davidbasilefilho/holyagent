@@ -24,9 +24,11 @@ Capable models already know how to program, search, and be careful. Keep only wh
 
 Keep fixed rules few and unmistakable. Where judgment is not wanted—real limits or formats a program parses—state the boundary plainly and exactly. Everywhere else, give the aim and the reason behind it, and trust the reader.
 
-## Briefing another agent
+## Writing for an agent
 
-A brief for another agent follows the same craft. Give the aim and why it matters, the limits, the facts the reader cannot find on their own, and what done means, and leave the way to the reader rather than writing a recipe.
+Writing for an agent differs from writing for people, who need context, polish, and gentle explanation. Another agent is equally capable, finding what it needs in its rules, project files, documentation, and records. In instructions, records, or command output, give it just enough plain text to act well on its own: where its part fits, the goal and why, specific limits, prior decisions, facts from the conversation or outside the project, and what done means.
+
+The common mistake is carrying over human thoroughness: steps, file lists, line numbers, repeated rules, accounts of every case, and background or reasons that change nothing. Extra text costs tokens on every read, goes stale, and replaces the reader's judgment with a guess made before seeing the work. If the reader would not go wrong without a sentence, cut it.
 
 ## Say it once, in the right place
 

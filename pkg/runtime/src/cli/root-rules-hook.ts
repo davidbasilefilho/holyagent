@@ -25,7 +25,7 @@ import { versionChangeNotice } from "../hooks/version-notice.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
-import { specialistLead, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
+import { specialistMessage, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
 export const ROOT_AGENTS: ReadonlySet<string | undefined> = new Set([
@@ -159,6 +159,7 @@ const noteMessage = (
 const threadReply = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
+  cwd: string,
 ): Effect.Effect<string> =>
   Effect.gen(function* () {
     if (payload.hook_event_name === "PreToolUse") {
@@ -175,9 +176,10 @@ const threadReply = (
     }
     if (payload.hook_event_name !== "UserPromptSubmit") return ""
     const folder = env.CLAUDE_PLUGIN_ROOT
-    const task = yield* takeThreadTask(env, payload.prompt)
+    const here = payload.cwd ?? cwd
+    const task = yield* takeThreadTask(env, payload.prompt, "claude", here)
     if (task !== undefined && folder !== undefined)
-      return reply("UserPromptSubmit", specialistLead(task, folder))
+      return reply("UserPromptSubmit", yield* specialistMessage(task, folder, here))
     if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id)) return ""
     const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(
       Effect.orElseSucceed(() => true),
@@ -203,8 +205,10 @@ const threadReply = (
 export const rootRulesReply = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
+  cwd: string = process.cwd(),
 ): Effect.Effect<string> => {
-  if (t3ChildThread(env) !== undefined && isMainThread(payload)) return threadReply(payload, env)
+  if (t3ChildThread(env) !== undefined && isMainThread(payload))
+    return threadReply(payload, env, cwd)
   const event = payload.hook_event_name
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined
   const sessionId = payload.session_id

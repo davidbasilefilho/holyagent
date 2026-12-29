@@ -19,7 +19,7 @@ Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist
 | `default` | Opus at `low`       | Ordinary work needing judgment: implementation, debugging, reviews, research, visual work |
 | `heavy`   | Opus at `medium`    | High-stakes or subtle work: cross-cutting bugs, security reviews, hard trade-offs         |
 
-`visual` and `inspector` have no `light` tier. Agent names are `holyagent:<tier>-<kind>` on Claude Code, `<tier>-<kind>` on Pi, and `holyagent-<tier>-<kind>` on Codex and `agy`; the Assignment brief tells the specialist its specific role. Visual reviews (`Reviewer.visual`) always run as an `inspector` so the reviewer cannot edit the files it is judging.
+`visual` and `inspector` have no `light` tier. Agent names are `holyagent:<tier>-<kind>` on Claude Code, `<tier>-<kind>` on Pi, and `holyagent-<tier>-<kind>` on Codex and `agy`; the Assignment brief tells the specialist its specific role. Visual reviews (`Reviewer.visual`) always run as an `inspector` so the reviewer cannot edit the files it is judging. A new `Worker.implementation` draft dispatched without `--decides` moves to `Worker.mechanical` (`light`) and prints why; pass `--decides "<what to judge>"` to keep `default` and append that text to the brief's objective.
 
 ### How tiers map on Pi, Codex, and `agy`
 

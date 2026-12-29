@@ -9,7 +9,14 @@ import { Effect, Schema } from "effect"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import { AGY_MESSAGE_BYTES } from "../setup/agy/instructions.ts"
 import { stdin } from "./stdin.ts"
-import { agentFile, specialistLead, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
+import {
+  agentFile,
+  readThreadBrief,
+  specialistLead,
+  takeThreadTask,
+  threadDenial,
+  threadTask,
+} from "./t3-child.ts"
 import { Bare, type Command } from "./types.ts"
 
 /** What the hooks read from the payload `agy` sends to every one of them. */
@@ -69,12 +76,17 @@ export const agySessionContext = (
   payload: AgyPayload = {},
   rules?: string,
   task?: DispatchedTask,
+  brief?: string,
 ): ReadonlyArray<string> => {
   if (isSubagent(payload)) return []
   const folder = env["PLUGIN_ROOT"] || undefined
   if (!inT3Thread("agy", env)) return folder === undefined ? [] : [takeover(folder)]
   if (task !== undefined && folder !== undefined && rules !== undefined)
-    return messages(`${specialistLead(task, folder)}\n\n${rules}`)
+    return messages(
+      [specialistLead(task, folder), rules, brief]
+        .filter((part) => part !== undefined)
+        .join("\n\n"),
+    )
   if (rules !== undefined) return messages(`${rules}\n\n${T3_RULES}`)
   return folder === undefined ? [T3_RULES] : [`${takeover(folder)}\n\n${T3_RULES}`]
 }
@@ -106,20 +118,23 @@ export const AGY_SESSION_START: Command = {
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) =>
+  run: ({ env, cwd }) =>
     Effect.gen(function* () {
       // The agent surface keeps a model's open pipe from blocking a command and so never reads stdin;
       // this one is `agy`'s to call, and the payload is there.
       const payload = yield* readPayload
       const folder = env["PLUGIN_ROOT"] || undefined
+      const here = payload.cwd ?? cwd
       const inThread = inT3Thread("agy", env) && folder !== undefined && !isSubagent(payload)
       const task = inThread
-        ? ((yield* takeThreadTask(env, payload.lastUserInput)) ?? (yield* threadTask(env)))
+        ? ((yield* takeThreadTask(env, payload.lastUserInput, "agy", here)) ??
+          (yield* threadTask(env)))
         : undefined
       const rules = inThread
         ? yield* readRules(task === undefined ? rootFile(folder) : agentFile(folder, task))
         : undefined
-      const context = agySessionContext(env, payload, rules, task)
+      const brief = inThread && task !== undefined ? yield* readThreadBrief(task, here) : undefined
+      const context = agySessionContext(env, payload, rules, task, brief)
       return new Bare(
         JSON.stringify(
           context.length === 0

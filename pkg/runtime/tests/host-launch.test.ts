@@ -45,6 +45,7 @@ const recorded = async (host: Host, agent: string, ...flags: ReadonlyArray<strin
   await cli(host, ["intent", "create"], { objective: "Parse everything" })
   const dispatched = await cli(host, ["assignment", "dispatch"], {
     roleTask: "Worker.implementation",
+    decides: "how to structure the parser",
     objective: "Build the parser",
     criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
     ownershipPaths: ["src/parser.ts"],
@@ -130,6 +131,7 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
     await cli("codex", ["intent", "create"], { objective: "Parse" })
     const dispatched = await cli("codex", ["assignment", "dispatch"], {
       roleTask: "Worker.implementation",
+      decides: "how to structure the parser",
       objective: "Build the parser",
       criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
       ownershipPaths: ["src/parser.ts"],

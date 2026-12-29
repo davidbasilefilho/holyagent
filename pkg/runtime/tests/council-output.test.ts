@@ -87,7 +87,10 @@ describe("the council in plan and dispatch", () => {
     await stub("codex", 0)
     await stub("pi", 1)
     await fields(["intent", "create"], { objective: "Council fixture" })
-    const dispatched = await fields(["assignment", "dispatch"], draft)
+    const dispatched = await fields(["assignment", "dispatch"], {
+      ...draft,
+      decides: "how to structure the fixture",
+    })
     const id = String(dispatched.id)
     // The routing is the session's own: Claude Code, on its tiers.
     expect(dispatched.model).toBe("opus")
@@ -129,7 +132,10 @@ describe("the council in plan and dispatch", () => {
     await projectConfig({ council: { enable: true, members: [{ integration: "codex" }] } })
     await stub("codex", 0)
     await fields(["intent", "create"], { objective: "Council fixture" })
-    const dispatched = await fields(["assignment", "dispatch"], draft)
+    const dispatched = await fields(["assignment", "dispatch"], {
+      ...draft,
+      decides: "how to structure the fixture",
+    })
     expect(dispatched).not.toHaveProperty("council")
     expect(dispatched).not.toHaveProperty("councilSkipped")
     const plan = await fields(["plan"])

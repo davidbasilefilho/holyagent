@@ -41,6 +41,7 @@ const cli = (argv: ReadonlyArray<string>, stdin?: unknown, env: Record<string, s
 
 const draft = (objective: string, roleTask = "Worker.implementation") => ({
   roleTask,
+  ...(roleTask === "Worker.implementation" ? { decides: "how to structure it" } : {}),
   objective,
   criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
   ...(roleTask.startsWith("Worker") ? { ownershipPaths: [`src/${objective}.ts`] } : {}),

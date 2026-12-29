@@ -33,7 +33,13 @@ describe("an Assignment under the agy host", () => {
       )
     await cli("intent", "create", "--objective", "Parse everything")
     const dispatch = async (roleTask: RoleTask) => {
-      const draft = ["--role-task", roleTask, "--objective", `Do ${roleTask}`]
+      const draft = [
+        "--role-task",
+        roleTask,
+        "--objective",
+        `Do ${roleTask}`,
+        ...(roleTask === "Worker.implementation" ? ["--decides", "how to structure it"] : []),
+      ]
       const paths = isWriter(roleTask) ? ["--ownership-path", `src/${roleTask}.ts`] : []
       const criterion = ["--criterion", "blocking:behavior:It is done"]
       const result = await cli("assignment", "dispatch", ...draft, ...criterion, ...paths)

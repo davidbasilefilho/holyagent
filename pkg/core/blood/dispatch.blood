@@ -7,6 +7,24 @@ pub struct Dispatch {
     pub work_tree: Option<str>
     /// The place in T3 Code that the person asked for.
     pub provider: Option<str>
+    /// What the specialist has to judge for itself on a new draft; absent moves Worker.implementation to light.
+    pub decides: Option<str>
+}
+
+/// What the printed `why` says when a Worker.implementation draft moves to light.
+priv const MOVED_WHY: str = "the brief leaves nothing to decide, so it runs on light; --decides names what is left"
+
+/// Applies `decides` to a new draft before it is planned and routed: Worker.implementation with
+/// nothing left to decide moves to Worker.mechanical (light tier), and `decides` is appended to the
+/// objective as a last paragraph.
+priv fn routed_draft(draft: state.AssignmentDraft, decides: Option<str>) -> (state.AssignmentDraft, bool) {
+    if decides is .Some(text) {
+        return (state.AssignmentDraft { objective: "${draft.objective.trim_end()}\n\nLeft to you to decide: $text", ..draft.clone() }, false)
+    }
+    if draft.role_task == .WorkerImplementation {
+        return (state.AssignmentDraft { role_task: .WorkerMechanical, ..draft.clone() }, true)
+    }
+    (draft.clone(), false)
 }
 
 /// The places T3 Code offered for a specialist and the one that was taken.
@@ -24,8 +42,10 @@ pub struct Launch {
     pub note: Option<str>
     pub target: Option<route.Target>
     pub offered: Option<Offered>
+    pub why: Option<str>
     pub model: Option<ModelChoice>
     pub where: WorkPlace
+    pub records_root: str
     pub brief_path: str
     pub prompt: str
 }
@@ -88,16 +108,25 @@ priv fn Context.prepare(
     let it = route.installed_agent(chosen.host, role)
     let where = WorkPlace { root: site.root.clone(), branch: state.branch_in(site.root), known: if is_in_thread && !site.is_named { place.work_folders() } else { .None } }
     let intent = project.intents.find({ intent => intent.id == row.intent_id }) ?? fail NotHere {}
-    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None })
+    let shared_tree = row.role_task.is_writer() && project.assignments.any { running =>
+        running.id != row.id && running.state == .Running && running.role_task.is_writer() && state.is_same_tree(running, site.root)
+    }
+    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None }, shared_tree)
     if chosen.host == .Pi && route.first_pass(role) is .Some(first) { brief = "$first\n\n## Assignment\n\n$brief" }
     let brief_path = place.brief_path(row.id)
     save_text(brief_path, brief)?
-    let prompt: Vec<str> = [role_line(row, it.name), chosen.host.brief_step(row.id, brief_path)]
     if is_in_thread {
         // A report that an earlier thread of the Assignment left is not this one's.
         let _ = (try std.sys.Fs.remove(place.report_path(row.id))).ok()
-        prompt.push("The records of this Assignment are in ${place.root}: run `holyagent-cli` there.")
-        if context.rules_line(chosen.host, it.name, role) is .Some(line) { prompt.push(line) }
+    }
+    let has_hook = chosen.host == .Claude || (chosen.host == .Agy && is_in_thread && route.agy_gives_brief())
+    let prompt: Vec<str> = [role_line(row, it.name)]
+    if !(is_in_thread && has_hook) {
+        prompt.push(chosen.host.brief_step(row.id, brief_path))
+        if is_in_thread {
+            prompt.push("The records of this Assignment are in ${place.root}: run `holyagent-cli` there.")
+            if context.rules_line(chosen.host, it.name, role) is .Some(line) { prompt.push(line) }
+        }
     }
     let model: Option<ModelChoice> = .None
     if !is_in_thread && context.host == .Claude { model = .Some(ModelChoice { model: role.tier().model(), effort: role.tier().effort() }) }
@@ -107,7 +136,8 @@ priv fn Context.prepare(
     (.Go(start), .Some(Launch {
         target: if is_in_thread { .Some(chosen.target(context.host, role, it.name)) } else { .None }
         offered: if places.is_empty() { .None } else { .Some(Offered { places, taken, reason: chosen.reason.clone() }) }
-        agent: it.name.clone(), note: it.note.clone(), model, where, brief_path, prompt: std.text.join(prompt, "\n")
+        why: .None
+        agent: it.name.clone(), note: it.note.clone(), model, where, records_root: place.root.clone(), brief_path, prompt: std.text.join(prompt, "\n")
     }))
 }
 
@@ -117,13 +147,24 @@ pub fn Context.dispatch(context: Context, input: Dispatch) -> Dispatched
     fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let place = context.place()?
     let tree = input.work_tree.clone().map({ move path => std.path.join(context.folder, path) })
+    let moved = false
+    let work = match input.work {
+        .Planned(id) => state.Work.Planned(id.clone())
+        .New(draft) => {
+            let (next, was_moved) = routed_draft(draft, input.decides)
+            moved = was_moved
+            state.Work.New(next)
+        }
+    }
     let launch: Option<Launch> = .None
-    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(input.work, tree, { project, row, site =>
+    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(work, tree, { project, row, site =>
         let (answer, made) = context.prepare(place, project, row, site, input.provider) catch { _ => fail NotHere {} }
         launch = made
         answer
     })?
-    Dispatched { assignment, launch: launch ?? fail NotHere {} }
+    let made = launch ?? fail NotHere {}
+    if moved { made.why = .Some(MOVED_WHY.clone()) }
+    Dispatched { assignment, launch: made }
 }
 
 /// Fails with `NotHere` unless this version can dispatch each of `ids`, or say why it does not start.

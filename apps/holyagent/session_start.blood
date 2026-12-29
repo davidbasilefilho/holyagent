@@ -1,15 +1,56 @@
 namespace holyagent
 
-/// The agent and the Assignment that the first message of this thread of T3 Code named, when it is a specialist's.
-priv fn specialist_line(root: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+priv const WORKTREE_EXCEPTION_PREFIX: str = "If `git rev-parse --show-toplevel` "
+
+priv fn same_folder(a: str, b: str) -> bool needs { std.sys.Fs } {
+    (std.sys.Fs.resolve(a) ?? a.clone()) == (std.sys.Fs.resolve(b) ?? b.clone())
+}
+
+/// Drops the `Work tree:` line for `work_tree` (and any T3 Code worktree exception directly below it).
+priv fn strip_work_tree_line(brief: str, work_tree: str) -> str {
+    let prefix = "Work tree: $work_tree"
+    let lines = brief.split("\n")
+    let at: Option<u64> = .None
+    for i in 0..lines.len() {
+        let line = lines[i]
+        if !line.starts_with(prefix) { continue }
+        let rest = line[prefix.len()..]
+        if rest.is_empty() || rest.starts_with(" ") || rest.starts_with("(") || rest.starts_with(",") || rest.starts_with(".") || rest.starts_with("—") {
+            at = .Some(i)
+            break
+        }
+    }
+    let .Some(found) = at else { return brief.clone() }
+    let drop = if found + 1 < lines.len() && lines[found + 1].starts_with(WORKTREE_EXCEPTION_PREFIX) { 2u64 } else { 1u64 }
+    let kept: Vec<str> = []
+    for i in 0..found { kept.push(lines[i].clone()) }
+    for i in (found + drop)..lines.len() { kept.push(lines[i].clone()) }
+    std.text.join(kept, "\n")
+}
+
+/// The agent and the Assignment that the first message of this thread of T3 Code named, when it is a specialist's,
+/// followed by its brief when its file can be read.
+priv fn specialist_line(root: str, here: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let thread = env_text("T3CODE_THREAD_ID") ?? return .None
     let name = "${std.enc.hex_32(std.crypto.sha256(thread))[..32]}.thread"
     let .Some(task) = marker_text(name, 8192) else { return .None }
     let lines = task.split("\n")
     if lines.len() < 2 { return .None }
     let agent = if lines[0].starts_with("holyagent:") { lines[0][10..].clone() } else { lines[0].clone() }
+    let id = lines[1].clone()
     let file = std.path.join(root, "agents/$agent.md")
-    .Some("You are a specialist on `${lines[1]}`, not the root. Follow `$file` and make your final message the plain-text report.")
+    let lead = "You are a specialist on `$id`, not the root. Follow `$file` and make your final message the plain-text report."
+    let brief_path = if lines.len() >= 4 && !lines[3].is_empty() { Option.Some(lines[3].clone()) } else { Option<str>.None }
+    let work_tree = if lines.len() >= 5 && !lines[4].is_empty() { Option.Some(lines[4].clone()) } else { Option<str>.None }
+    if (brief_path.is_none() || work_tree.is_none()) && read_dispatch_note(id) is .Some(note) {
+        if brief_path.is_none() { brief_path = .Some(note.brief_path) }
+        if work_tree.is_none() { work_tree = .Some(note.work_tree) }
+    }
+    let .Some(path) = brief_path else { return .Some(lead) }
+    let .Some(text) = text_of(path) else { return .Some(lead) }
+    let brief = text.trim_end()
+    let shown = if work_tree is .Some(tree) && same_folder(here, tree) { strip_work_tree_line(brief, tree) } else { brief }
+    .Some("$lead\n\n$shown")
 }
 
 /// What a project without an Intent in use is told of its records: that a session it had is gone, that nobody chose
@@ -153,7 +194,7 @@ priv fn session_start_reply(payload: Payload, root: str, version: str, to: Recor
     if !((try place.is_prepared()).ok() ?? false) { fail NotYet {} }
 
     let is_child = is_t3_child()
-    let task = if is_child && is_resumed { specialist_line(root) } else { Option<str>.None }
+    let task = if is_child && is_resumed { specialist_line(root, payload.cwd.clone() ?? here) } else { Option<str>.None }
     // A thread that another one opened learns from its first message what it is.
     let is_told = !is_child || (is_resumed && task.is_none())
     let is_lead = is_told && !is_root(payload.agent_type)

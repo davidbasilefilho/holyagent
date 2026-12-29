@@ -30,6 +30,7 @@ import {
   heavySlots,
   type MachineReading,
 } from "../domain/budget.ts"
+import type { Subprocess } from "../platform/index.ts"
 import { commitFile, hasCode } from "../state/files.ts"
 import { Conversation, lastSpoken, sameConversation } from "./conversation.ts"
 
@@ -976,15 +977,19 @@ export const signalGroup = (pid: number, signal: NodeJS.Signals): void => {
 
 /**
  * Lowers the processor priority of a process that has just started, and so of everything it starts,
- * so that heavy work gives way to the programs the user is using. A system that refuses, or a
- * process that already ended, leaves it as it is.
+ * so that heavy work gives way to the programs the user is using. macOS can refuse in the moment a
+ * process starts, so it is tried again for about a second. A system that keeps refusing leaves the
+ * process as it is.
  */
-export const giveWay = (pid: number): void => {
+export const giveWay = (child: Subprocess, tries = 20): void => {
+  if (child.exitCode !== null || child.signalCode !== null) return
   try {
-    if (getPriority(pid) < 10) setPriority(pid, 10)
+    if (getPriority(child.pid) >= 10) return
+    setPriority(child.pid, 10)
   } catch {
-    // Runs at the normal priority.
+    // Tried again below.
   }
+  if (tries > 1) setTimeout(() => giveWay(child, tries - 1), 50).unref()
 }
 
 /** Shows that the process behind a lease or waiting file is alive while it runs; never completes. */

@@ -33,6 +33,25 @@ pub fn agy_accounts() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
     [std.path.join(root, entry.name) for entry in found if is_digest(entry.name)]
 }
 
+@derive(std.Json)
+priv struct AgyPlugin { version: str }
+
+/// Whether the plugin at `path` is 0.6.5 or later, a prerelease of it included: its hook hands a specialist the brief.
+priv fn gives_brief(path: str) -> bool needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(path) catch { std.sys.IoError { .. } | std.Malformed { .. } => return false }
+    let plugin = std.json.decode<AgyPlugin>(text) catch { std.json.Bad { .. } => return false }
+    let numbers = [std.num.parse_u64(part) ?? 0 for part in plugin.version.split("-")[0].split(".")]
+    numbers.len() == 3 && std.Ord.cmp((numbers[0], numbers[1], numbers[2]), (0, 6, 5)) != .Less
+}
+
+/// Whether the plugin in every account that `agy` has in T3 Code hands a specialist its brief. The hook of an earlier
+/// version gives only the rules, so its specialist has to be told where the brief is.
+pub fn agy_gives_brief() -> bool needs { std.sys.Fs, std.sys.Env } {
+    let plugins = [std.path.join(account, "config/plugins/holyagent/plugin.json") for account in agy_accounts()]
+    let found = [path.clone() for path in plugins if is_there(path)]
+    !found.is_empty() && found.all { path => gives_brief(path) }
+}
+
 /// The folders with the agents of `agy` for these accounts.
 priv fn account_agents() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
     [std.path.join(account, "config/plugins/holyagent/agents") for account in agy_accounts()]

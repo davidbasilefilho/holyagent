@@ -109,6 +109,9 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
   const { cli, dispatch, launched, claude } = await threads()
   const { id, target, prompt } = await dispatch()
   expect(target).toEqual({ model: "claude-sonnet-5-6", options: { effort: "low" } })
+  // A T3 Code specialist on a provider with HolyAgent hooks gets only the role line.
+  expect(prompt.split("\n")).toHaveLength(1)
+  expect(prompt).toBe(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
   expect(
     await launched(prompt, {
       model: "claude-sonnet-5-6",
@@ -128,12 +131,23 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
     prompt: received(prompt),
   })
   expect(first).toContain("/plugin/agents/light-reader.md")
+  expect(first).toContain(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
+  expect(first).toContain("Objective: Find it")
+  // Same folder as the Assignment's work tree: no Work tree line.
+  expect(first).not.toContain("Work tree:")
   expect(first).not.toContain("# T3 Code")
+  // Must not overwrite the richer effort that agent-launch recorded.
+  expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
+    launch: { model: "sonnet", effort: "medium", tier: "light" },
+  })
   for (const tool of ["Agent", "mcp__t3-code__delegate_task", "AskUserQuestion", "Edit"])
     expect(await use(tool), tool).toContain('"permissionDecision":"deny"')
   expect(await use("Bash")).toBe("")
-  // A compaction drops the first message, so the thread is told again.
-  expect(await claude("session-start", { source: "compact" })).toContain("light-reader.md")
+  // A compaction drops the first message, so the thread is told the rules and brief again.
+  const compacted = await claude("session-start", { source: "compact" })
+  expect(compacted).toContain("light-reader.md")
+  expect(compacted).toContain("Objective: Find it")
+  expect(compacted).not.toContain("Work tree:")
 
   const stop = (last_assistant_message: string) =>
     claude("stop-reminder", { hook_event_name: "Stop", last_assistant_message })
@@ -141,6 +155,99 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
   await stop("You are welcome.")
   await cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
   expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
+}, 60_000)
+
+test("a Claude Code specialist thread starting in another project gets the brief with Work tree and records itself", async () => {
+  const { base, call, cli, dispatch } = await threads()
+  const other = await realpath(await mkdtemp(join(tmpdir(), "holyagent-t3-other-")))
+  const child = `thread:delegated-task:command%3Amcp%3A${crypto.randomUUID()}%3Adelegate-task`
+  try {
+    const { id, prompt } = await dispatch()
+    expect(prompt).toBe(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
+    const childEnv = {
+      ...base,
+      CLAUDE_CODE_ENTRYPOINT: "t3-code",
+      T3CODE_THREAD_ID: child,
+    }
+    const hook = (name: string, payload: object) =>
+      call("host", childEnv, ["hook", name], {
+        session_id: crypto.randomUUID(),
+        agent_type: "holyagent:holyagent",
+        cwd: other,
+        ...payload,
+      })
+    // No agent-launch ran: UserPromptSubmit delivers the brief with Work tree and records the thread.
+    const first = await hook("root-rules", {
+      hook_event_name: "UserPromptSubmit",
+      prompt: received(prompt),
+    })
+    expect(first).toContain("Objective: Find it")
+    expect(first).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
+    expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
+      agent: child,
+      launch: { model: "sonnet", effort: "low", tier: "light" },
+    })
+    // Resume from that other project delivers the brief with Work tree again.
+    const resumed = await hook("session-start", { source: "resume" })
+    expect(resumed).toContain("Objective: Find it")
+    expect(resumed).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
+  } finally {
+    await rm(other, { recursive: true, force: true, maxRetries: 5 })
+  }
+}, 60_000)
+
+test("an agy specialist with the plugin gets a one-line prompt, receives the brief from another project, and records itself", async () => {
+  const { cli, dispatch, agy } = await threads()
+  const other = await realpath(await mkdtemp(join(tmpdir(), "holyagent-t3-agy-other-")))
+  try {
+    await turned({ antigravity: true, codex: false })
+    const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
+    await Bun.write(join(folder, agents, "holyagent-light-reader.md"), "rules")
+    await Bun.write(join(folder, agents, "../plugin.json"), '{"version":"0.6.5"}')
+    await Bun.write(
+      join(folder, "plugin/agents/holyagent-light-reader.md"),
+      "---\nname: x\n---\n\n# Reader",
+    )
+    const { id, prompt } = await dispatch("--provider", "agy")
+    expect(prompt.split("\n")).toHaveLength(1)
+    expect(prompt).toBe(`Role: Explorer.lookup (holyagent-light-reader). Assignment: ${id}.`)
+    const lastUserInput = `<user_request>\n${received(prompt)}\n</user_request>`
+    // From another project: receives the brief with the Work tree line.
+    const start = await agy("agy-session-start", { cwd: other, lastUserInput })
+    expect(start).toContain("# Reader")
+    expect(start).toContain("Objective: Find it")
+    expect(start).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
+    // Thread recorded itself without agent-launch.
+    expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
+      launch: { host: "agy", tier: "light", kind: "reader" },
+    })
+    // From the Assignment's work tree (e.g., on resume): omits Work tree line.
+    const same = await agy("agy-session-start", { cwd: folder })
+    expect(same).toContain("Objective: Find it")
+    expect(same).not.toContain("Work tree:")
+  } finally {
+    await rm(other, { recursive: true, force: true, maxRetries: 5 })
+  }
+}, 60_000)
+
+test("providers without a HolyAgent hook keep the longer prompt", async () => {
+  const { dispatch } = await threads()
+  await mkdir(`${folder}-bin`, { recursive: true })
+  await writeFile(
+    `${folder}-bin/pi`,
+    "#!/bin/sh\nprintf 'provider model\\nzai glm-5.3-flash\\n'\n",
+    { mode: 0o755 },
+  )
+  await turned({ codex: true, pi: true })
+  const codex = await dispatch("--provider", "codex")
+  expect(codex.prompt.split("\n").length).toBeGreaterThan(1)
+  expect(codex.prompt).toContain("The records of this Assignment are in")
+  expect(codex.prompt).toContain("developer_instructions")
+  // Pi has no HolyAgent hook in T3 Code.
+  const pi = await dispatch("--provider", "pi/zai")
+  expect(pi.prompt.split("\n").length).toBeGreaterThan(1)
+  expect(pi.prompt).toContain("The records of this Assignment are in")
+  expect(pi.prompt).toContain("Unless a hook already gave you")
 }, 60_000)
 
 test("a thread opened with a request of its own works as a root in T3 Code", async () => {
@@ -327,6 +434,7 @@ posix(
     // What the user names wins.
     const asked = await dispatch(...judged, "--provider", "claude")
     expect(asked).toMatchObject({ provider: "claude", target: { model: "claude-opus-5-6" } })
+    expect(asked.prompt.split("\n")).toHaveLength(1)
 
     await cached("pi", 20, { usageLimits: { checkedAt: "2026-01-01T00:00:00.000Z", windows: [] } })
     await cached("antigravity", 40, { usageLimits: "moved" })

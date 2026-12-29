@@ -45,13 +45,39 @@ priv fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } 
     }
 }
 
-/// Writes down the version or the folder a session started with, for `started_with`.
-priv fn mark_started(session: str, copy: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
-    let file = std.path.join(markers()?, "$session.started")
+/// Writes `text` to the marker `name`, replacing an earlier one.
+priv fn write_marker(name: str, text: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
+    let file = std.path.join(markers()?, name)
     if std.sys.Fs.exists(file)? { std.sys.Fs.remove(file)? }
     let fd = std.sys.Fs.open(file, std.sys.OpenHow.CreateNew)?
     defer std.sys.Fs.close_quiet(move fd)
-    std.sys.Fs.write_all(fd, copy)?
+    std.sys.Fs.write_all(fd, text)?
+}
+
+/// Writes down the version or the folder a session started with, for `started_with`.
+priv fn mark_started(session: str, copy: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
+    write_marker("$session.started", copy)?
+}
+
+/// Where a dispatched Assignment's records, brief and work tree live on this machine.
+priv struct DispatchNote { folder: str, brief_path: str, work_tree: str }
+
+/// Notes where a dispatched Assignment's records, brief and work tree are, for the thread's hooks.
+priv fn record_dispatch_note(id: str, note: DispatchNote) -> ()
+    needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
+    if !state.is_id("assignment", id) { return }
+    write_marker("$id.brief", "${note.folder}\n${note.brief_path}\n${note.work_tree}")?
+}
+
+/// Reads the dispatch note stored for `id`, or nothing when absent or incomplete.
+priv fn read_dispatch_note(id: str) -> Option<DispatchNote>
+    needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    if !state.is_id("assignment", id) { return .None }
+    let .Some(text) = marker_text("$id.brief", 8192) else { return .None }
+    let lines = text.split("\n")
+    if lines.len() < 2 || lines[0].is_empty() || lines[1].is_empty() { return .None }
+    let work_tree = if lines.len() >= 3 && !lines[2].is_empty() { lines[2].clone() } else { lines[0].clone() }
+    .Some(DispatchNote { folder: lines[0].clone(), brief_path: lines[1].clone(), work_tree })
 }
 
 /// The version or the folder a session started with, as its start wrote it down.

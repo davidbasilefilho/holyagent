@@ -39,7 +39,7 @@ priv struct Noticed {
 /// Where a dispatch works and what it launches, beside the Assignment.
 @derive(std.Json)
 @std.Json(rename_all: "camelCase")
-priv struct DispatchPlace { id: Option<str>, work_tree: Option<str>, provider: Option<str> }
+priv struct DispatchPlace { id: Option<str>, work_tree: Option<str>, provider: Option<str>, decides: Option<str> }
 
 @derive(std.Json)
 @std.Json(rename_all: "camelCase")
@@ -64,6 +64,8 @@ priv struct DispatchJson {
     launch: LaunchModel
     @std.Json(omit_empty)
     note: Option<str>
+    @std.Json(omit_empty)
+    why: Option<str>
 }
 
 @derive(std.Json)
@@ -80,9 +82,10 @@ priv struct LaunchModel {
 /// The work that `input` says to start: an Assignment by its id, or a new one.
 priv fn dispatch_in(input: std.json.Value) -> Dispatch fails { NotHere } {
     let it = request<DispatchPlace>(input)?
-    let rest = without(without(input, "workTree"), "provider")
+    if it.decides is .Some(text) && (it.id.is_some() || state.stripped(text).is_empty()) { fail NotHere {} }
+    let rest = without(without(without(input, "workTree"), "provider"), "decides")
     let work: state.Work = if it.id.is_some() { .Planned(request<Reference>(rest)?.id) } else { .New(request<state.AssignmentDraft>(rest)?) }
-    Dispatch { work, work_tree: it.work_tree, provider: it.provider }
+    Dispatch { work, work_tree: it.work_tree, provider: it.provider, decides: it.decides }
 }
 
 priv fn dispatch_json(it: Dispatched) -> DispatchJson {
@@ -96,7 +99,7 @@ priv fn dispatch_json(it: Dispatched) -> DispatchJson {
         assignment: it.assignment.clone(), directive: Directive { agent: route.agent_for(role), model: tier.model(), effort: tier.effort() }
         assignments: [it.assignment.clone()], brief_path: launch.brief_path.clone(), prompt: launch.prompt.clone(), agent: launch.agent.clone()
         work_tree: PlaceJson { root: launch.where.root.clone(), branch: launch.where.branch.clone(), threads_own: launch.where.known.is_some() }
-        launch: model, note: launch.note.clone()
+        launch: model, note: launch.note.clone(), why: launch.why.clone()
     }
 }
 

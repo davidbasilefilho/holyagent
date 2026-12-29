@@ -14924,7 +14924,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.4", package_default;
+var version = "0.6.5", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -20387,7 +20387,7 @@ import {
   utimesSync,
   writeFileSync as writeFileSync5
 } from "fs";
-import { delimiter as delimiter3, dirname as dirname31, isAbsolute as isAbsolute17, join as join55, resolve as resolve18 } from "path";
+import { delimiter as delimiter3, dirname as dirname31, isAbsolute as isAbsolute17, join as join55, resolve as resolve19 } from "path";
 var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRANCH = "main", trackingOf = (branch) => `refs/remotes/origin/${branch}`, BRANCH_PREFIX = "machines/", branchOf = (machine, harness) => `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`, PASSED_VARIABLES, GH_VARIABLES, absoluteEntries = (value) => value.split(delimiter3).filter((directory) => isAbsolute17(directory)).join(delimiter3), gitEnvironment2 = (env, forGh) => ({
   ...Object.fromEntries(Object.entries(env).flatMap(([name, value]) => {
     const key = name.toUpperCase();
@@ -20419,7 +20419,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
 }, GIT_SETTINGS, git4 = (folder, env, args, maxOutputBytes) => flatMap2(CommitAuthor, (author) => runProgram("git", env, [
   "--literal-pathspecs",
   "-C",
-  resolve18(folder),
+  resolve19(folder),
   ...authorSettings(author),
   ...GIT_SETTINGS,
   ...args
@@ -22391,6 +22391,23 @@ var t3ChildThread = (env) => {
   const thread = env["T3CODE_THREAD_ID"];
   return isT3Child(thread) && (inT3Thread("claude", env) || inT3Thread("agy", env)) ? thread : undefined;
 };
+var WORKTREE_EXCEPTION_PREFIX = "If `git rev-parse --show-toplevel` ";
+var stripWorkTreeLine = (brief, workTree) => {
+  const prefix = `Work tree: ${workTree}`;
+  const lines = brief.split(`
+`);
+  const at = lines.findIndex((line) => {
+    if (!line.startsWith(prefix))
+      return false;
+    const next = line[prefix.length];
+    return next === undefined || next === " " || next === "(" || next === "," || next === "." || next === "\u2014";
+  });
+  if (at === -1)
+    return brief;
+  const drop = lines[at + 1]?.startsWith(WORKTREE_EXCEPTION_PREFIX) === true ? 2 : 1;
+  return [...lines.slice(0, at), ...lines.slice(at + drop)].join(`
+`);
+};
 var DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/;
 var dispatchedTask = (prompt) => {
   const [, agent, assignmentId] = DISPATCH_LINE.exec(prompt.split(`
@@ -23278,12 +23295,30 @@ var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
 var threadOf = (threadId) => markerOf(`${createHash2("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
 var THREAD_BYTES = 8192;
-var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join(`
+var briefOf = (assignmentId) => markerOf(`${assignmentId}.brief`);
+var readDispatchNote = (assignmentId) => isSessionId(assignmentId) ? readMarker(briefOf(assignmentId), THREAD_BYTES).pipe(map5((text) => {
+  const [folder, briefPath, workTree] = text?.split(`
+`) ?? [];
+  return folder && briefPath ? { folder, briefPath, workTree: workTree || folder } : undefined;
+})) : succeed6(undefined);
+var recordThreadTask = (threadId, task) => writeMarker(threadOf(threadId), [
+  task.agent,
+  task.assignmentId,
+  task.folder ?? "",
+  task.briefPath ?? "",
+  task.workTree ?? ""
+].join(`
 `));
 var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).pipe(map5((text) => {
-  const [agent, assignmentId, folder] = text?.split(`
+  const [agent, assignmentId, folder, briefPath, workTree] = text?.split(`
 `) ?? [];
-  return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
+  return agent === undefined || assignmentId === undefined ? undefined : {
+    agent,
+    assignmentId,
+    ...folder ? { folder } : {},
+    ...briefPath ? { briefPath } : {},
+    ...workTree ? { workTree } : {}
+  };
 }));
 
 init_files2();
@@ -27255,6 +27290,7 @@ var codexAgent = (route, env) => {
     };
   }).pipe(orElseSucceed2(() => ({ agent })));
 };
+var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })), { onExcessProperty: "ignore" });
 var codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)
@@ -27385,12 +27421,13 @@ var WorkTreeField = { workTree: optionalKey2(String6) };
 var ProviderField = {
   provider: optionalKey2(String6)
 };
+var DecidesField = { decides: optionalKey2(Text) };
 var schemas = {
   create: Draft,
   update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
     Struct({ ...Reference2.fields, ...WorkTreeField, ...ProviderField }),
-    Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField })
+    Struct({ ...Draft.fields, ...DecidesField, ...WorkTreeField, ...ProviderField })
   ]),
   start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union2([
@@ -31474,19 +31511,75 @@ var sessionContext = (status, lead, reconcile, intent, cloud, notice) => {
   return last;
 };
 
-import { join as join47 } from "path";
+init_project();
+import { realpath as realpath6 } from "fs/promises";
+import { join as join47, resolve as resolve18 } from "path";
+init_files2();
 init_dist();
+var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed6(task) : readDispatchNote(task.assignmentId).pipe(map5((note) => {
+  if (note === undefined)
+    return task;
+  const folder = task.folder ?? note.folder;
+  const briefPath = task.briefPath ?? note.briefPath;
+  const workTree = task.workTree ?? note.workTree;
+  return {
+    ...task,
+    folder,
+    briefPath,
+    workTree
+  };
+}));
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
-  return thread === undefined ? succeed6(undefined) : readThreadTask(thread);
+  return thread === undefined ? succeed6(undefined) : readThreadTask(thread).pipe(flatMap2((task) => task === undefined ? succeed6(undefined) : enrichTask(task)));
 };
-var takeThreadTask = (env, message) => {
+var recordThreadLaunch = (thread, task, env, cwd, host) => gen2(function* () {
+  const folder = task.folder ?? cwd;
+  const { directory } = yield* resolveState(folder, env, "peek", false);
+  if (!(yield* hasStateFolder(directory)))
+    return;
+  const snapshot = yield* readOpenState(directory);
+  const found = yield* findAssignment(snapshot.project, task.assignmentId);
+  if (found.specialist?.agentId === thread)
+    return;
+  yield* recordedLaunch({
+    prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
+    type: task.agent,
+    agentId: thread,
+    host,
+    cwd: folder,
+    env
+  });
+}).pipe(ignore2);
+var takeThreadTask = (env, message, host, cwd) => {
   const thread = t3ChildThread(env);
   const task = message === undefined ? undefined : t3DispatchedTask(message);
-  return thread === undefined || task === undefined ? succeed6(undefined) : recordThreadTask(thread, task).pipe(ignore2, as2(task));
+  if (thread === undefined || task === undefined)
+    return succeed6(undefined);
+  return enrichTask(task).pipe(tap2((full) => recordThreadTask(thread, full).pipe(ignore2)), tap2((full) => host !== undefined && cwd !== undefined ? recordThreadLaunch(thread, full, env, cwd, host) : void_3));
 };
+var realOf = (path) => tryPromise2(() => realpath6(path)).pipe(orElseSucceed2(() => resolve18(path)));
+var sameFolder = (a, b) => all2([realOf(a), realOf(b)]).pipe(map5(([x, y]) => x === y));
+var readThreadBrief = (task, cwd) => gen2(function* () {
+  const full = yield* enrichTask(task);
+  if (full.briefPath === undefined)
+    return;
+  const text = yield* readText2(full.briefPath).pipe(orElseSucceed2(() => {
+    return;
+  }));
+  if (text === undefined)
+    return;
+  const brief = text.trimEnd();
+  return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
+});
 var agentFile = (folder, { agent }) => join47(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
+var specialistMessage = (task, folder, cwd) => readThreadBrief(task, cwd).pipe(map5((brief) => {
+  const lead = specialistLead(task, folder);
+  return brief === undefined ? lead : `${lead}
+
+${brief}`;
+}));
 var threadDenial = (env, tool) => tool === undefined ? succeed6(undefined) : threadTask(env).pipe(map5((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
 var ROOT_AGENTS = new Set([
@@ -31538,7 +31631,7 @@ var pauseNoticeFor = (transcript) => typeof transcript !== "string" || transcrip
 }));
 var NOT_PERSON = /^\s*(?:\[T3 Code: |\[SYSTEM NOTIFICATION|<task-notification>|<system-reminder>|Delegated task|Update on pull request)/;
 var noteMessage = (payload, env) => payload.prompt === undefined || NOT_PERSON.test(payload.prompt) ? void_3 : conversationOf(env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd(), payload.session_id).pipe(flatMap2((conversation) => noteSpoken(leaseDirectory(env, tmpdir5()), conversation)), ignore2);
-var threadReply = (payload, env) => gen2(function* () {
+var threadReply = (payload, env, cwd) => gen2(function* () {
   if (payload.hook_event_name === "PreToolUse") {
     const reason = yield* threadDenial(env, payload.tool_name);
     return reason === undefined ? "" : `${JSON.stringify({
@@ -31553,9 +31646,10 @@ var threadReply = (payload, env) => gen2(function* () {
   if (payload.hook_event_name !== "UserPromptSubmit")
     return "";
   const folder = env.CLAUDE_PLUGIN_ROOT;
-  const task = yield* takeThreadTask(env, payload.prompt);
+  const here = payload.cwd ?? cwd;
+  const task = yield* takeThreadTask(env, payload.prompt, "claude", here);
   if (task !== undefined && folder !== undefined)
-    return reply("UserPromptSubmit", specialistLead(task, folder));
+    return reply("UserPromptSubmit", yield* specialistMessage(task, folder, here));
   if ((yield* threadTask(env)) !== undefined || !isSessionId(payload.session_id))
     return "";
   const first = yield* claimRulesDelivery(`${payload.session_id}.t3`).pipe(orElseSucceed2(() => true));
@@ -31566,9 +31660,9 @@ var threadReply = (payload, env) => gen2(function* () {
 
 ${T3_RULES}`);
 });
-var rootRulesReply = (payload, env) => {
+var rootRulesReply = (payload, env, cwd = process.cwd()) => {
   if (t3ChildThread(env) !== undefined && isMainThread(payload))
-    return threadReply(payload, env);
+    return threadReply(payload, env, cwd);
   const event = payload.hook_event_name;
   const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;
   const sessionId = payload.session_id;
@@ -39019,12 +39113,12 @@ var HOOK_COMMANDS = [
       if (task !== undefined && folder !== undefined)
         return output2({
           hookEventName: "SessionStart",
-          additionalContext: specialistLead(task, folder)
+          additionalContext: yield* specialistMessage(task, folder, payload.cwd ?? call.cwd)
         });
       return yield* start(rootLead(payload, call.env));
     });
   }),
-  hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
+  hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one", (payload, call) => rootRulesReply(payload, call.env, call.cwd).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("push-check", "PreToolUse for a shell command that runs `git push`: when the branch has an open pull request on GitHub with labels, set to merge by itself or with a comment of another person of the project, a denial that lists them, once per session for the same facts, so that the agent reads who has the pull request in hand before it sends anything and the same push then goes through; nothing for any other command, without such a pull request, or when `gh` does not answer within 8 seconds", (payload, call) => pushReply(payload, call).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("work-tree", "PostToolUse for a shell command that runs `git worktree add`: the program in Blood writes down the work tree, so that it can be removed once nothing needs it; without that program nothing is removed, so this one does nothing", () => succeed6(NOTHING), true),
   hook("agent-launch", "PostToolUse for Agent and T3 Code's delegate_task: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => {
@@ -39128,7 +39222,7 @@ init_folder();
 init_remote();
 init_shared_remote();
 import { existsSync as existsSync20 } from "fs";
-import { resolve as resolve19 } from "path";
+import { resolve as resolve20 } from "path";
 
 init_dist();
 var loadSettings = () => promise2(() => Promise.resolve().then(() => (init_settings3(), exports_settings)));
@@ -39356,7 +39450,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const host = stringFlag(call.args, "host");
       const { collectBetween, collectSessions } = yield* promise2(() => Promise.resolve().then(() => (init_collect(), exports_collect)));
       if (from !== undefined && to !== undefined) {
-        const [source, target] = [resolve19(call.cwd, from), resolve19(call.cwd, to)];
+        const [source, target] = [resolve20(call.cwd, from), resolve20(call.cwd, to)];
         if (!existsSync20(source))
           return yield* new Usage({
             message: `There is no folder ${source}`,
