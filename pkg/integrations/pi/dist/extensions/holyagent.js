@@ -42017,7 +42017,8 @@ var CAPABILITIES2 = {
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
-  "hook push-check": hook
+  "hook push-check": hook,
+  "hook work-tree": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
