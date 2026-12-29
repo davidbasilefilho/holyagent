@@ -1,6 +1,6 @@
 import { Data, Effect, Schema } from "effect"
 
-import { SYSTEM } from "./aot.ts"
+import { NATIVE, SYSTEM } from "./aot.ts"
 
 /** The ahead-of-time build could not be made ready; the plugin keeps using its JavaScript. */
 export class AotUnavailable extends Data.TaggedError("AotUnavailable")<{
@@ -19,11 +19,11 @@ const Build = Schema.Struct({
 export type Build = typeof Build.Type
 
 const AotRecord = Schema.Struct({
-  /** Names the JavaScript, the Bun and the options the programs were made from (see `buildId`). */
+  /** Names the sources, the tools and the options the programs were made from (see `buildId`). */
   id: Schema.String,
-  /** The `Bun.revision` that made them, the only one that runs them. */
+  /** The `Bun.revision` that made those in JavaScript, the only one that runs them. */
   bun: Schema.String,
-  /** The programs by `SYSTEM`. */
+  /** The programs in JavaScript by `SYSTEM`, and those in Blood by `NATIVE`. */
   systems: Schema.Record(Schema.String, Build),
 })
 /** What CI recorded of the programs of one id, once, as the `builds.json` of the id's tag. */
@@ -73,9 +73,12 @@ export const decodeRecord = (text: string, id: string, site: Site) =>
     ),
   )
 
-/** The program this Bun on this system can run. */
-export const buildFor = ({ bun, systems }: AotRecord): Effect.Effect<Build, AotUnavailable> => {
-  const build = Bun.revision === bun ? systems[SYSTEM] : undefined
+/** The program named `program` that this Bun and this system can run. */
+export const buildFor = (
+  { bun, systems }: AotRecord,
+  program = SYSTEM,
+): Effect.Effect<Build, AotUnavailable> => {
+  const build = program === NATIVE || Bun.revision === bun ? systems[program] : undefined
   return build === undefined
     ? Effect.fail(new AotUnavailable({ reason: "there is no build for this Bun and system" }))
     : Effect.succeed(build)

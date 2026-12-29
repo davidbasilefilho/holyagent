@@ -174,6 +174,19 @@ const hookCommand = (
   ...extra,
 })
 
+/** One hook that the program in Blood answers, once it is ready (`start-hook.sh`). */
+const nativeHookCommand = (
+  name: string,
+  extra: Readonly<Record<string, unknown>> = {},
+  script = "hook.js",
+) => ({
+  type: "command",
+  command: "sh",
+  args: [`${SCRIPTS}/start-hook.sh`, script, name],
+  timeout: 10,
+  ...extra,
+})
+
 /**
  * The tools the `PreToolUse` rules hook skips. They observe, look up or keep a task list and change
  * nothing, so a main thread can take its late rules at the next tool that acts, and each call to
@@ -232,7 +245,7 @@ const hooks = (): GeneratedFile => ({
           hooks: [hookCommand("session-start")],
         },
       ],
-      UserPromptSubmit: [{ hooks: [hookCommand("root-rules", {}, "root-rules.js")] }],
+      UserPromptSubmit: [{ hooks: [nativeHookCommand("root-rules", {}, "root-rules.js")] }],
       PreToolUse: [
         {
           matcher: "Workflow",
@@ -244,14 +257,14 @@ const hooks = (): GeneratedFile => ({
         },
         ...["Bash", "PowerShell"].map((tool) => ({
           matcher: tool,
-          hooks: [hookCommand("push-check", { if: `${tool}(git *push*)` })],
+          hooks: [nativeHookCommand("push-check", { if: `${tool}(git *push*)` })],
         })),
       ],
       PostToolUse: [
         { matcher: "Agent|mcp__t3-code__delegate_task", hooks: [hookCommand("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
       ],
-      Stop: [{ hooks: [hookCommand("stop-reminder")] }],
+      Stop: [{ hooks: [nativeHookCommand("stop-reminder")] }],
     },
   }),
 })
@@ -331,8 +344,9 @@ const bundle = (source: string, define: Readonly<Record<string, string>> = {}): 
 
 /**
  * The scripts that start and fetch the ahead-of-time build named `id`: one launcher under the name
- * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, and the download.
- * They carry the id and the site, so no setting can point them at another build.
+ * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, the start of the
+ * hooks the program in Blood answers, and the download. They carry the id and the site, so no
+ * setting can point them at another build.
  */
 export const aotScripts = async (
   id: string,
@@ -340,8 +354,15 @@ export const aotScripts = async (
 ): Promise<ReadonlyArray<GeneratedFile>> => {
   const define = { AOT_ID: JSON.stringify(id) }
   const launcher = await bundle(`${SOURCES}/launch.ts`, define)
+  const [shebang = "", ...start] = (await readSource(`${SOURCES}/start-hook.sh`)).split("\n")
   return [
     ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
+    {
+      path: inPlugin("scripts/start-hook.sh"),
+      content: [shebang, `# ${generatedNote(`${SOURCES}/start-hook.sh`)}`, ...start]
+        .join("\n")
+        .replace("{{AOT_ID}}", id),
+    },
     {
       path: inPlugin("scripts/aot-fetch.js"),
       content: await bundle(`${SOURCES}/aot-fetch-main.ts`, {
@@ -380,7 +401,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
       path: inPlugin(path),
       content: `# ${generatedNote(`${SOURCES}/empty-bunfig.toml`)}\n${toml}`,
     })),
-    ...(await aotScripts(buildId(await Effect.runPromise(programSource)))),
+    ...(await aotScripts(await buildId(await Effect.runPromise(programSource)))),
     { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },

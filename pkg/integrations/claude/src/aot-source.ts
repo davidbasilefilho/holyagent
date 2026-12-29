@@ -1,9 +1,10 @@
 import { join } from "node:path"
 
 import { sha256Hex } from "@holyagent/core/platform/index.ts"
+import { Glob, TOML } from "bun"
 
 import { bundleModule } from "../../../runtime/src/bundle.ts"
-import { generatedNote, PLUGIN_DIRECTORY, REPOSITORY } from "./files.ts"
+import { generatedNote, PLUGIN_DIRECTORY, readSource, REPOSITORY } from "./files.ts"
 
 const PROGRAM = `${PLUGIN_DIRECTORY}/src/program.ts`
 
@@ -19,9 +20,26 @@ export const programSource = bundleModule(join(REPOSITORY, PROGRAM), {
 /** The options of `bun build` that every system compiles with. */
 export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as const
 
+/** Everything the program in Blood is made from: its sources, the compiler and the way it is run. */
+const nativeSource = async (): Promise<string> => {
+  const paths = [...new Glob("{workspace,apps/holyagent/*,pkg/*/*}.blood").scanSync(REPOSITORY)]
+  const texts = paths
+    .filter((path) => !path.endsWith("_tests.blood"))
+    .toSorted()
+    .map(async (path) => `${path}\n${await readSource(path)}`)
+  const { tools, tasks } = TOML.parse(await readSource("mise.toml")) as {
+    readonly tools: { readonly blood: string }
+    readonly tasks: Readonly<Record<string, unknown>>
+  }
+  return JSON.stringify([tools.blood, tasks["build:blood"], ...(await Promise.all(texts))])
+}
+
 /**
- * The name of the builds of a source: the Bun that compiles it and the hash of the options and the
- * text. A published build cannot be replaced, so a change to either needs a new name.
+ * The name of the builds of a source: the Bun that compiles it and the hash of the options, the
+ * text and what the program in Blood is made from. A published build cannot be replaced, so a
+ * change to any of them needs a new name.
  */
-export const buildId = (source: string): string =>
-  `${Bun.version}-${sha256Hex([...COMPILE_OPTIONS, source].join("\n")).slice(0, 12)}`
+export const buildId = async (source: string): Promise<string> => {
+  const parts = [...COMPILE_OPTIONS, source, await nativeSource()]
+  return `${Bun.version}-${sha256Hex(parts.join("\n")).slice(0, 12)}`
+}

@@ -38,6 +38,11 @@ pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host, std.os.Libc } {
         let start = std.sys.Clock.now()
         let words = std.os.args()
+        // The plugin tries a build with this before it uses it (scripts/aot.ts, aot-fetch.ts).
+        if words == ["probe"] {
+            std.sys.Stdio.write_out("probe")?
+            return 0
+        }
         let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
         let name = if is_hook { words[1].clone() } else { "" }
         let .Some(hook) = hook_named(name) else {

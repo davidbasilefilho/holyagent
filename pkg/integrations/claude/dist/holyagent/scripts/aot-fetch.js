@@ -6914,11 +6914,13 @@ var writeFileAtomic = (file, text, options = {}) => {
 
 import { join as join2 } from "path";
 var SYSTEM = `${process.platform}-${process.arch}`;
+var NATIVE = `${SYSTEM}-native`;
 var PROBE = "probe";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id) => join2(folder, `${id}.${SYSTEM}.aot`);
+var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
+var nativeApproval = (program) => `${program}.any.ok`;
 var recordFile = (folder, id) => join2(folder, `${id}.json`);
-var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
+var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+(?:-native)?\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)
@@ -6949,8 +6951,8 @@ var tagOf = (id) => `holyagent-aot-${id}`;
 var recordUrl = ({ records }, id) => `${records}/refs/tags/${tagOf(id)}/builds.json`;
 var programUrl = ({ releases }, id, system) => `${releases}/${tagOf(id)}/${system}.aot.gz`;
 var decodeRecord = (text, id, site) => decodeUnknownEffect2(fromJsonString2(AotRecord), { onExcessProperty: "error" })(text).pipe(mapError2((error) => new AotUnavailable({ reason: `the record is not one: ${String(error)}` })), filterOrFail2((record) => record.id === id, (record) => new AotUnavailable({ reason: `the record is for ${record.id}, not ${id}` })), filterOrFail2(({ systems }) => Object.entries(systems).every(([system, { url }]) => url === programUrl(site, id, system)), () => new AotUnavailable({ reason: `the record names a file outside the release of ${id}` })));
-var buildFor = ({ bun, systems }) => {
-  const build = Bun.revision === bun ? systems[SYSTEM] : undefined;
+var buildFor = ({ bun, systems }, program = SYSTEM) => {
+  const build = program === NATIVE || Bun.revision === bun ? systems[program] : undefined;
   return build === undefined ? fail5(new AotUnavailable({ reason: "there is no build for this Bun and system" })) : succeed6(build);
 };
 
@@ -6988,9 +6990,21 @@ var download = (build) => gen2(function* () {
     return yield* new AotUnavailable({ reason: `${build.url} does not match its checksum` });
   return program;
 });
-var tryOut = (program) => attempt("cannot run the build", async () => {
+var JAVASCRIPT = {
+  name: SYSTEM,
+  mode: 384,
+  approval,
+  command: (program) => [process.execPath, "--aot-program-file", program]
+};
+var BLOOD = {
+  name: NATIVE,
+  mode: 448,
+  approval: nativeApproval,
+  command: (program) => [program]
+};
+var tryOut = (kind, program) => attempt("cannot run the build", async () => {
   const child = spawnProcess({
-    cmd: [process.execPath, "--aot-program-file", program, PROBE],
+    cmd: [...kind.command(program), PROBE],
     stderr: "ignore"
   });
   const late = setTimeout(() => child.kill(), TRIAL_MS);
@@ -6999,8 +7013,8 @@ var tryOut = (program) => attempt("cannot run the build", async () => {
   if (code !== 0 || answer !== PROBE)
     throw new Error(`exit code ${code}`);
 });
-var verified = (program, build) => attempt("cannot read the build", () => {
-  const approved = approval(program);
+var verified = (kind, program, build) => attempt("cannot read the build", () => {
+  const approved = kind.approval(program);
   return approved !== undefined && isWhole(readFileSync(program), build) ? approved : undefined;
 });
 var disapprove = (folder, program) => attempt("cannot remove an approval", () => {
@@ -7031,14 +7045,10 @@ var removeOld = (folder, id) => attempt("cannot remove an old build", () => {
 var storedRecord = (folder, id, site) => attempt("cannot read the record", () => readFileSync(recordFile(folder, id), "utf8")).pipe(flatMap2((text) => decodeRecord(text, id, site)), orElseSucceed2(() => {
   return;
 }));
-var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
-  if (!fitsBun(id))
-    return yield* new AotUnavailable({ reason: `Bun ${Bun.version} cannot run ${id}` });
-  if (lstatSync2(folder, { throwIfNoEntry: false })?.isSymbolicLink() === true)
-    return yield* new AotUnavailable({ reason: `${folder} is a link` });
-  const program = programFile(folder, id);
+var makeProgramReady = (folder, id, site, kind) => gen2(function* () {
+  const program = programFile(folder, id, kind.name);
   const stored = yield* storedRecord(folder, id, site);
-  let approved = stored && (yield* verified(program, yield* buildFor(stored)).pipe(orElseSucceed2(() => {
+  let approved = stored && (yield* verified(kind, program, yield* buildFor(stored, kind.name)).pipe(orElseSucceed2(() => {
     return;
   })));
   if (approved === undefined) {
@@ -7048,21 +7058,29 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
       mode: 384,
       folderMode: 448
     });
-    const build = yield* buildFor(record);
-    yield* writeFileAtomic(program, yield* download(build), { mode: 384 });
-    approved = yield* verified(program, build);
+    const build = yield* buildFor(record, kind.name);
+    yield* writeFileAtomic(program, yield* download(build), { mode: kind.mode });
+    approved = yield* verified(kind, program, build);
   }
   if (approved === undefined)
     return yield* new AotUnavailable({ reason: `${basename2(program)} changed meanwhile` });
   if (!existsSync3(approved)) {
     yield* flush(program);
-    yield* tryOut(program);
+    yield* tryOut(kind, program);
     yield* writeFileAtomic(approved, "", { mode: 384 });
   }
+});
+var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
+  if (lstatSync2(folder, { throwIfNoEntry: false })?.isSymbolicLink() === true)
+    return yield* new AotUnavailable({ reason: `${folder} is a link` });
+  const javascript = yield* exit2(fitsBun(id) ? makeProgramReady(folder, id, site, JAVASCRIPT) : new AotUnavailable({ reason: `Bun ${Bun.version} cannot run ${id}` }));
+  const blood = yield* exit2(makeProgramReady(folder, id, site, BLOOD));
+  yield* javascript;
+  yield* blood;
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-76c42f829538", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-a1e882470cef", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));
