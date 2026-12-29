@@ -16,7 +16,8 @@ import { $ } from "bun"
 
 import { CLAUDE_WORDS } from "../../../pkg/core/src/domain/host.ts"
 import { describeFailure } from "../../../pkg/runtime/src/cli/errors.ts"
-import { bloodProgram, cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
+import { cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
+import { bloodProgram } from "../../../scripts/blood-program.ts"
 import { type Mode, stateFolder } from "./state.ts"
 
 // The commands about the records and version control in Blood against those in JavaScript: the same
