@@ -9434,7 +9434,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.6";
+var version = "0.6.7";
 var package_default = {
   name: "holyagent",
   version,
@@ -11251,6 +11251,10 @@ var bareContext = (lead, cloud, notice) => [lead, cloud, notice].filter((text) =
 import { realpath as realpath5 } from "fs/promises";
 import { join as join31, resolve as resolve11 } from "path";
 
+var AIM = /^Time aim: about (\d+) /m;
+var briefNow = (brief) => AIM.test(brief) ? `${brief.trimEnd()}
+It is now ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.` : brief.trimEnd();
+
 var findAssignment = (project, id) => {
   const found = project.assignments.find((assignment) => assignment.id === id);
   return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
@@ -11591,6 +11595,7 @@ var AssignmentDraft = Struct({
   roleTask: RoleTaskName,
   role: optionalKey2(Text),
   objective: Text,
+  minutes: optionalKey2(Int.check(isGreaterThan2(0))),
   scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   criteria: NonEmptyArray(CriterionInput2),
@@ -17596,7 +17601,7 @@ var readThreadBrief = (task, cwd) => gen2(function* () {
   }));
   if (text === undefined)
     return;
-  const brief = text.trimEnd();
+  const brief = briefNow(text);
   return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
 });
 var agentFile = (folder, { agent }) => join31(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);

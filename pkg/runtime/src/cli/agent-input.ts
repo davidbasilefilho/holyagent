@@ -30,9 +30,10 @@ export interface AgentInputHelp {
 }
 
 const DRAFT_FLAGS =
-  "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
+  "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
 const DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
+  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -434,6 +435,7 @@ const draftFlags = {
   "role-task": one,
   role: one,
   objective: one,
+  minutes: one,
   scope: many,
   constraint: many,
   criterion: many,
@@ -547,6 +549,9 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision)))
     )
       problems.push("--intent-revision expects a positive safe integer")
+    const minutes = value(args, "minutes")
+    if (minutes !== undefined && !/^[1-9]\d{0,5}$/.test(minutes))
+      problems.push("--minutes expects a positive whole number")
     const list = (flag: string) => args.values[flag] ?? []
     const serves = (args.values["serves"] ?? []).flatMap((given) =>
       given.split(",").map((part) => part.trim()),
@@ -558,6 +563,7 @@ const assignmentInput = (command: string, argv: ReadonlyArray<string>, usage: st
       ...(role === undefined ? {} : { role }),
       objective: objective ?? STAND_IN.objective,
       criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
+      ...(minutes === undefined ? {} : { minutes: Number(minutes) }),
       scope: list("scope"),
       constraints: list("constraint"),
       evidence: list("evidence"),

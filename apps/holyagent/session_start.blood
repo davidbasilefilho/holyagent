@@ -30,7 +30,7 @@ priv fn strip_work_tree_line(brief: str, work_tree: str) -> str {
 
 /// The agent and the Assignment that the first message of this thread of T3 Code named, when it is a specialist's,
 /// followed by its brief when its file can be read.
-priv fn specialist_line(root: str, here: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+priv fn specialist_line(root: str, here: str) -> Option<str> needs { std.sys.Clock, std.sys.Env, std.sys.Fs, std.os.Libc } {
     let thread = env_text("T3CODE_THREAD_ID") ?? return .None
     let name = "${std.enc.hex_32(std.crypto.sha256(thread))[..32]}.thread"
     let .Some(task) = marker_text(name, 8192) else { return .None }
@@ -48,7 +48,7 @@ priv fn specialist_line(root: str, here: str) -> Option<str> needs { std.sys.Env
     }
     let .Some(path) = brief_path else { return .Some(lead) }
     let .Some(text) = text_of(path) else { return .Some(lead) }
-    let brief = text.trim_end()
+    let brief = state.brief_now(text)
     let shown = if work_tree is .Some(tree) && same_folder(here, tree) { strip_work_tree_line(brief, tree) } else { brief }
     .Some("$lead\n\n$shown")
 }

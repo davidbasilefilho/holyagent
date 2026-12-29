@@ -102,6 +102,27 @@ test("starts a specialist of every role, by a draft and by its id", async () => 
   expect(told.told.at(-3)?.stdout).toContain("prompt")
 })
 
+test("a time aim is in the brief with the time it is read, and beside the time taken at the end", async () => {
+  const env = { ...plugin(), ...AMPLE }
+  const { told } = await both(
+    [
+      { ...FIRST, files: { ...setUp(), "report.md": "Done." } },
+      call(`assignment dispatch ${draft("Explorer.trace", "--minutes 20")}`, { env, as: "one" }),
+      call("assignment brief $one", { env }),
+      call("assignment record $one --agent a1", { env, handed: "either" }),
+      call("assignment close $one --outcome success --report-file report.md", {
+        env,
+        handed: "either",
+      }),
+      handed(`assignment dispatch ${draft("Explorer.trace", "--minutes 0")}`, { env }),
+    ],
+    "local",
+  )
+  expect(told[2]?.stdout).toMatch(/Time aim: about 20 minutes\.[^]*\nIt is now <now>\.\n$/)
+  expect(told[4]?.stdout).toContain('took: "0 min, aim 20 min"')
+  expect(told[5]?.stdout).toContain("--minutes expects a positive whole number")
+})
+
 test("the report that a thread of agy left in its transcript", async () => {
   const env = { ...plugin(), ...AMPLE, ...THREAD }
   const at = new Date(Date.now() + 60_000).toISOString()

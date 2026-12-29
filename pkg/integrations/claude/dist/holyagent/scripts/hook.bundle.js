@@ -14924,7 +14924,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.6", package_default;
+var version = "0.6.7", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -22546,6 +22546,11 @@ init_primitives();
 init_dist();
 
 init_dist();
+
+var AIM = /^Time aim: about (\d+) /m;
+var briefNow = (brief) => AIM.test(brief) ? `${brief.trimEnd()}
+It is now ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.` : brief.trimEnd();
+
 init_council();
 init_errors();
 
@@ -23017,6 +23022,7 @@ var AssignmentDraft = Struct({
   roleTask: RoleTaskName,
   role: optionalKey2(Text),
   objective: Text,
+  minutes: optionalKey2(Int.check(isGreaterThan2(0))),
   scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   criteria: NonEmptyArray(CriterionInput2),
@@ -31523,9 +31529,9 @@ var sessionContext = (status, lead, reconcile, intent, cloud, notice) => {
   return last;
 };
 
-init_project();
 import { realpath as realpath6 } from "fs/promises";
 import { join as join48, resolve as resolve18 } from "path";
+init_project();
 init_files2();
 init_dist();
 var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed6(task) : readDispatchNote(task.assignmentId).pipe(map5((note) => {
@@ -31581,7 +31587,7 @@ var readThreadBrief = (task, cwd) => gen2(function* () {
   }));
   if (text === undefined)
     return;
-  const brief = text.trimEnd();
+  const brief = briefNow(text);
   return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
 });
 var agentFile = (folder, { agent }) => join48(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);

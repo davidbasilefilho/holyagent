@@ -72,6 +72,8 @@ import {
   CriterionKind,
   AdditionWhy,
   goalsToSet,
+  briefNow,
+  timeTaken,
   IntentId,
   AssignmentId,
   agentTypeName,
@@ -230,7 +232,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/vhcq16tv.js";
+} from "./chunks/jq3yqs16.js";
 import {
   agentScreen,
   describeScreen
@@ -245,7 +247,7 @@ import {
 } from "./chunks/cf7whss7.js";
 import {
   screenExecution
-} from "./chunks/rr0kkcwv.js";
+} from "./chunks/hkt9n5c0.js";
 import {
   Usage
 } from "./chunks/50z7ngqw.js";
@@ -271,14 +273,14 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/anfye6h6.js";
+} from "./chunks/zx50t8bv.js";
 import"./chunks/b0103m1r.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/41dh5e78.js";
+} from "./chunks/fxjwne3e.js";
 import"./chunks/zgf5gqcc.js";
 import"./chunks/0vmwh0k5.js";
 import {
@@ -299,7 +301,7 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/3709mykd.js";
-import"./chunks/sf5839ep.js";
+import"./chunks/3x9wwdhf.js";
 import {
   harnessOf,
   telemetryFolder
@@ -815,9 +817,10 @@ var readRoleTask = (given) => {
   return reading !== undefined && "name" in reading ? { value: reading.name, hint: `--role-task ${given} was read as ${reading.name}` } : undefined;
 };
 
-var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
+var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
+  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -1103,6 +1106,7 @@ var draftFlags = {
   "role-task": one,
   role: one,
   objective: one,
+  minutes: one,
   scope: many,
   constraint: many,
   criterion: many,
@@ -1188,6 +1192,9 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const revision = value(args, "intent-revision");
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
     problems.push("--intent-revision expects a positive safe integer");
+  const minutes = value(args, "minutes");
+  if (minutes !== undefined && !/^[1-9]\d{0,5}$/.test(minutes))
+    problems.push("--minutes expects a positive whole number");
   const list = (flag) => args.values[flag] ?? [];
   const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
   if (serves.some((part) => part === ""))
@@ -1197,6 +1204,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...role === undefined ? {} : { role },
     objective: objective ?? STAND_IN.objective,
     criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
+    ...minutes === undefined ? {} : { minutes: Number(minutes) },
     scope: list("scope"),
     constraints: list("constraint"),
     evidence: list("evidence"),
@@ -1553,7 +1561,7 @@ var readThreadBrief = (task, cwd) => gen(function* () {
   }));
   if (text === undefined)
     return;
-  const brief = text.trimEnd();
+  const brief = briefNow(text);
   return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
 });
 var agentFile = (folder, { agent }) => join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
@@ -2172,6 +2180,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         id,
         state: found.state,
         accepted: found.acceptance !== undefined,
+        took: timeTaken(found),
         notice: found.notice
       });
     }
@@ -2202,7 +2211,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           message: `Assignment ${id} has no brief in this clone`,
           hint: "`assignment dispatch` writes it, and closing the Intent removes it."
         });
-      return new Bare(text.trimEnd());
+      return new Bare(briefNow(text));
     }
     case "assignment show": {
       const found = yield* show(context, { id });
@@ -2715,10 +2724,11 @@ var runIntentMember = (call, pick) => gen(function* () {
   })).pipe(provide(shellLive(call.env)));
 });
 
-var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
+var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, minutes?: number, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
+  "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -3016,7 +3026,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/9n1eq718.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/js252mvv.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3039,7 +3049,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/fvn2ff6t.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/mpnswgsh.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5016,7 +5026,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/h1w00ydd.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/6g3qcza2.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5542,11 +5552,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/tc1xqw9f.js"));
-var scheduler = () => promise(() => import("./chunks/014aqx8p.js"));
+var repository = () => promise(() => import("./chunks/7fdq42s4.js"));
+var scheduler = () => promise(() => import("./chunks/7q7tswwt.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/bw3eeh70.js")),
+  promise(() => import("./chunks/aag0rm31.js")),
   promise(() => import("./chunks/vnw8ha82.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5737,7 +5747,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/kenb4dzd.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/58dvawvf.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5794,7 +5804,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/aeafk6qa.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/1m5njfrc.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5826,10 +5836,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/ksbz93fj.js")),
+  promise(() => import("./chunks/n17x5q0v.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/h0tqst1s.js"));
+var meterModule = () => promise(() => import("./chunks/dtd2sprb.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

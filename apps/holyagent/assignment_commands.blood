@@ -26,13 +26,15 @@ priv struct AssignmentStep {
     @std.Json(omit_empty)
     carried_from: Option<u64>,
     @std.Json(omit_empty)
+    took: Option<str>,
+    @std.Json(omit_empty)
     notice: Option<str>,
 }
 
 priv fn step_of(it: state.Assignment) -> AssignmentStep {
     AssignmentStep {
         id: it.id.clone(), state: it.state, agent: .None, already_recorded: .None, dispatched_tier: .None, raise_reason: .None, accepted: .None,
-        revision: .None, carried_from: .None, notice: .None,
+        revision: .None, carried_from: .None, took: .None, notice: .None,
     }
 }
 
@@ -63,7 +65,7 @@ priv fn ids_in(values: Vec<str>) -> Vec<str> {
 /// The flags that say what a new Assignment is.
 priv fn draft_flags() -> Takes {
     Takes {
-        one: ["role-task", "role", "objective", "intent-id", "intent-revision", "follow-up-of"], switches: ["screen"],
+        one: ["role-task", "role", "objective", "intent-id", "intent-revision", "follow-up-of", "minutes"], switches: ["screen"],
         many: ["scope", "constraint", "criterion", "evidence", "ownership-path", "dependency", "independent-from", "serves"],
     }
 }
@@ -75,9 +77,11 @@ priv fn draft_in(it: Arguments) -> state.AssignmentDraft fails { core.NotHere } 
     if criteria.is_empty() { fail core.NotHere {} }
     let revision: Option<u64> = .None
     if it.value("intent-revision") is .Some(text) { revision = .Some(count_in(text)?) }
+    let minutes: Option<u64> = .None
+    if it.value("minutes") is .Some(text) { minutes = .Some(count_in(text)?) }
     state.AssignmentDraft {
         intent_id: it.value("intent-id"), intent_revision: revision, role_task: named_as<state.RoleTask>(it.said("role-task")?)?, role: it.value("role"),
-        objective: it.said("objective")?, scope: it.all("scope"), constraints: it.all("constraint"), criteria, evidence: it.all("evidence"),
+        objective: it.said("objective")?, minutes, scope: it.all("scope"), constraints: it.all("constraint"), criteria, evidence: it.all("evidence"),
         ownership_paths: it.all("ownership-path"), dependencies: it.all("dependency"), independent_from: it.all("independent-from"),
         follow_up_of: it.value("follow-up-of"), serves: ids_in(it.all("serves")), screen: it.has("screen"),
     }
@@ -150,7 +154,7 @@ priv fn close_assignment(context: core.Context, words: Vec<str>) -> Answer
     let from_agent = it.has("from-agent")
     if outcome == .Success { if report.is_none() && !from_agent { fail core.NotHere {} } } else if accept.is_some() { fail core.NotHere {} }
     let ended = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report, from_agent })?
-    .Printed(toon_of(AssignmentStep { accepted: .Some(ended.assignment.acceptance.is_some()), notice: ended.notice.clone(), ..step_of(ended.assignment) }))
+    .Printed(toon_of(AssignmentStep { accepted: .Some(ended.assignment.acceptance.is_some()), took: ended.assignment.took(), notice: ended.notice.clone(), ..step_of(ended.assignment) }))
 }
 
 priv fn accept_assignment(context: core.Context, words: Vec<str>) -> Answer
@@ -193,7 +197,7 @@ priv fn assignment_answer(context: core.Context, name: str, words: Vec<str>) -> 
         "create" => plan_assignment(context, words)?,
         "update" => update_assignment(context, words)?,
         "dispatch" => dispatch_answer(context, words)?,
-        "brief" => .Plain(context.brief(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?.trim_end()),
+        "brief" => .Plain(state.brief_now(context.brief(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?)),
         "close" => close_assignment(context, words)?,
         "accept" => accept_assignment(context, words)?,
         "reports" => .Printed(toon_of(context.save_reports(core.Journal { source: read_arguments(words, Takes {}, 1)?.id()? })?)),
