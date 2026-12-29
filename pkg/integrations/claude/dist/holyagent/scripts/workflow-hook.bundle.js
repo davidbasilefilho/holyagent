@@ -7173,7 +7173,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.0";
+var version = "0.6.1";
 
 import { existsSync as existsSync5 } from "fs";
 import { dirname as dirname5, isAbsolute as isAbsolute4, join as join6 } from "path";
@@ -7634,6 +7634,7 @@ var ERROR_NAMES = [
   "DirectStartRefused",
   "DistributionError",
   "DuplicateRecord",
+  "FinishedPartWaits",
   "GitFailed",
   "GitHubFailed",
   "HillclimbPending",
@@ -7710,6 +7711,7 @@ var ERROR_NAMES = [
   "UnknownRole",
   "Usage",
   "UsageStatusUnavailable",
+  "VersionRefused",
   "Defect"
 ];
 var UNLISTED_ERROR = "Other";
@@ -8203,6 +8205,7 @@ var USAGE_ERRORS = new Set([
   "UnknownCriterion",
   "AdditionWithoutWhy",
   "ShipRequired",
+  "VersionRefused",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -8220,6 +8223,7 @@ var REFUSED_ERRORS = new Set([
   "CriteriaChangeNotMaterial",
   "BaselineAlreadyRecorded",
   "NoGoalCriteria",
+  "FinishedPartWaits",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -8256,6 +8260,8 @@ var HINTS = {
   UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+  VersionRefused: "Nothing was written. In JSON input the field is ship.",
+  FinishedPartWaits: "Nothing was written. In JSON input the flag is personInsists: true.",
   CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",

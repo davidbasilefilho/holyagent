@@ -424,7 +424,8 @@ test("the tools that plan and dispatch say and write the same for every role", (
     ],
     "local",
   )
-})
+  // Every role of every provider, twice: about 26 s on a runner of GitHub.
+}, 120_000)
 
 /** Asks for an Intent once by a tool, and tells the answer and the Intents that are there then. */
 const create = async (tools: Tools, signal?: AbortSignal) => {

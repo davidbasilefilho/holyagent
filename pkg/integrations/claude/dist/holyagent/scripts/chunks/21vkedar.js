@@ -10,7 +10,7 @@ import {
 } from "./46q8wn68.js";
 import {
   version
-} from "./xzkq80ek.js";
+} from "./7qat6hf8.js";
 import {
   decodeUnknownEffect,
   Literal,

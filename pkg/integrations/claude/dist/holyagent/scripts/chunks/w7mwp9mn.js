@@ -78,6 +78,7 @@ import {
   personOf,
   addedFact,
   reportsFor,
+  isRelease,
   Ship,
   UnknownRecord,
   DuplicateRecord,
@@ -103,6 +104,8 @@ import {
   BaselineAlreadyRecorded,
   NoGoalCriteria,
   ShipRequired,
+  VersionRefused,
+  FinishedPartWaits,
   decodeInput,
   Text,
   Revision,
@@ -179,7 +182,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./0jj2880a.js";
+} from "./vrw9jdq3.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -198,7 +201,7 @@ import {
   subagentModel,
   profiledRoute,
   enabledPiProviders
-} from "./3mwjjj8w.js";
+} from "./pjgg6mf8.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -239,7 +242,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./92ra5ch1.js";
+} from "./jygmk956.js";
 import {
   SetupFailure,
   errorMessage
@@ -264,12 +267,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./90vcp4wj.js";
+} from "./dn38gtk6.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./m9f9jj8e.js";
+} from "./9k61vhwa.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -305,7 +308,7 @@ import {
 } from "./zpjn4dhb.js";
 import {
   package_default
-} from "./xzkq80ek.js";
+} from "./7qat6hf8.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -7031,7 +7034,8 @@ var schemas2 = {
   update: Struct({
     ...IntentUpdate.fields,
     id: optionalKey(IntentId),
-    material: optionalKey(Boolean2)
+    material: optionalKey(Boolean2),
+    personInsists: optionalKey(Boolean2)
   }),
   baseline: Struct({ ...BaselineInput.fields, id: optionalKey(IntentId) }),
   close: IntentClosing,
@@ -7040,6 +7044,11 @@ var schemas2 = {
 };
 var now2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map3((config) => config.intents.requireShip), orElseSucceed(() => false));
+var keepsVersionsSmall = (env) => readConfigFile(userConfigFile(env)).pipe(map3((config) => config?.intents?.smallVersions === true), orElseSucceed(() => false));
+var refuseRelease = (env, ship) => gen(function* () {
+  if (typeof ship === "string" && isRelease(ship) && (yield* keepsVersionsSmall(env)))
+    return yield* new VersionRefused;
+});
 var create2 = (context, input) => gen(function* () {
   const draft = yield* decode(schemas2.create, input);
   const id = yield* newId("intent");
@@ -7047,6 +7056,7 @@ var create2 = (context, input) => gen(function* () {
   return yield* withState(context, "intent.create", "create", ({ root, update }) => gen(function* () {
     if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "create" });
+    yield* refuseRelease(context.env, draft.ship);
     return yield* update(({ project }) => createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(map3((change) => ({ ...change, activeIntent: id })))).pipe(map3(({ intent }) => intent));
   }));
 });
@@ -7088,20 +7098,27 @@ var editsAsRecordText = ({
   };
 };
 var update2 = (context, input) => gen(function* () {
-  const { id, ...request } = yield* decode(schemas2.update, input);
+  const { id, personInsists, ...request } = yield* decode(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "clear" });
+    yield* refuseRelease(context.env, request.ship);
+    const guarded = (request.requirements ?? request.editRequirements?.add ?? []).length > 0 && personInsists !== true && (yield* keepsVersionsSmall(context.env));
     const written = {
       ...asRecordText(request, context.env, root),
       ...editsAsRecordText(request, context.env, root)
     };
     return yield* apply((snapshot) => gen(function* () {
       const current = yield* named(snapshot, id);
-      return yield* updateIntent(snapshot.project, current.id, {
+      const change = yield* updateIntent(snapshot.project, current.id, {
         ...written,
         material: request.material ?? false
       });
+      const adds = request.requirements === undefined || request.requirements.length > current.requirements.length;
+      const hasFinishedPart = snapshot.project.assignments.some((row) => row.intentId === current.id && row.state === "Succeeded");
+      if (guarded && adds && hasFinishedPart)
+        return yield* new FinishedPartWaits;
+      return change;
     })).pipe(map3(({ intent }) => intent));
   }));
 });
@@ -10389,6 +10406,7 @@ var USAGE_ERRORS = new Set([
   "UnknownCriterion",
   "AdditionWithoutWhy",
   "ShipRequired",
+  "VersionRefused",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -10406,6 +10424,7 @@ var REFUSED_ERRORS = new Set([
   "CriteriaChangeNotMaterial",
   "BaselineAlreadyRecorded",
   "NoGoalCriteria",
+  "FinishedPartWaits",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -10442,6 +10461,8 @@ var HINTS = {
   UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+  VersionRefused: "Nothing was written. In JSON input the field is ship.",
+  FinishedPartWaits: "Nothing was written. In JSON input the flag is personInsists: true.",
   CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
@@ -10648,7 +10669,7 @@ var methodsFolder = (call) => gen(function* () {
 
 import { join as join33 } from "path";
 
-var loadSettings = () => promise(() => import("./g9pebj54.js"));
+var loadSettings = () => promise(() => import("./a5gqct2p.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10904,7 +10925,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./caaxbpfp.js"));
+var setupCommands = () => promise(() => import("./nspbqzat.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

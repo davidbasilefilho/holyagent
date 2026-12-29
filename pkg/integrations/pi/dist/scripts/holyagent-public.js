@@ -11602,7 +11602,7 @@ var init_personal_fact = __esm(() => {
   UNJUDGED = new Set(["operationalResources", "ownershipPaths", "slug"]);
 });
 
-var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
+var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), isRelease = (value) => RELEASE.test(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
   const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
   if (rank(a) !== rank(b))
     return rank(a) - rank(b);
@@ -11618,7 +11618,7 @@ var init_ship = __esm(() => {
   Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
 });
 
-var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, PersonalFact, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired;
+var UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, PersonalFact, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.", VersionRefused, FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.", FinishedPartWaits;
 var init_errors3 = __esm(() => {
   init_dist();
   init_personal_fact();
@@ -11738,6 +11738,16 @@ var init_errors3 = __esm(() => {
   ShipRequired = class ShipRequired extends TaggedError2("ShipRequired") {
     get message() {
       return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+    }
+  };
+  VersionRefused = class VersionRefused extends TaggedError2("VersionRefused") {
+    get message() {
+      return VERSION_REFUSED;
+    }
+  };
+  FinishedPartWaits = class FinishedPartWaits extends TaggedError2("FinishedPartWaits") {
+    get message() {
+      return FINISHED_PART;
     }
   };
 });
@@ -12673,7 +12683,8 @@ var init_schema = __esm(() => {
     stateBranch: optionalKey2(String6)
   });
   IntentSettings = Struct({
-    requireShip: defaulted(Boolean3, false)
+    requireShip: defaulted(Boolean3, false),
+    smallVersions: defaulted(Boolean3, false)
   });
   LeftoversSettings = Struct({
     enable: defaulted(Boolean3, true)
@@ -12871,7 +12882,8 @@ var init_load = __esm(() => {
     ["agy", "enable"],
     ["council"],
     ["t3"],
-    ["leftovers"]
+    ["leftovers"],
+    ["intents", "smallVersions"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -18188,7 +18200,7 @@ var init_json_file = __esm(() => {
   empty4 = {};
 });
 
-var version = "0.6.0", package_default;
+var version = "0.6.1", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -25223,13 +25235,17 @@ var init_assignment2 = __esm(() => {
 });
 
 import { rm as rm13 } from "fs/promises";
-var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false)), create4 = (context, input) => gen2(function* () {
+var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false)), keepsVersionsSmall = (env) => readConfigFile(userConfigFile(env)).pipe(map5((config) => config?.intents?.smallVersions === true), orElseSucceed2(() => false)), refuseRelease = (env, ship) => gen2(function* () {
+  if (typeof ship === "string" && isRelease(ship) && (yield* keepsVersionsSmall(env)))
+    return yield* new VersionRefused;
+}), create4 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
   const at = yield* now2;
   return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
     if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "create" });
+    yield* refuseRelease(context.env, draft.ship);
     return yield* update(({ project }) => createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
   }));
 }), show3 = (context, input) => gen2(function* () {
@@ -25266,20 +25282,27 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
     ...editAssumptions === undefined ? {} : { editAssumptions: edit(editAssumptions) }
   };
 }, update3 = (context, input) => gen2(function* () {
-  const { id, ...request } = yield* decode4(schemas2.update, input);
+  const { id, personInsists, ...request } = yield* decode4(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "clear" });
+    yield* refuseRelease(context.env, request.ship);
+    const guarded = (request.requirements ?? request.editRequirements?.add ?? []).length > 0 && personInsists !== true && (yield* keepsVersionsSmall(context.env));
     const written = {
       ...asRecordText(request, context.env, root),
       ...editsAsRecordText(request, context.env, root)
     };
     return yield* apply((snapshot) => gen2(function* () {
       const current = yield* named(snapshot, id);
-      return yield* updateIntent(snapshot.project, current.id, {
+      const change = yield* updateIntent(snapshot.project, current.id, {
         ...written,
         material: request.material ?? false
       });
+      const adds = request.requirements === undefined || request.requirements.length > current.requirements.length;
+      const hasFinishedPart = snapshot.project.assignments.some((row) => row.intentId === current.id && row.state === "Succeeded");
+      if (guarded && adds && hasFinishedPart)
+        return yield* new FinishedPartWaits;
+      return change;
     })).pipe(map5(({ intent }) => intent));
   }));
 }), baseline = (context, input) => gen2(function* () {
@@ -25321,12 +25344,14 @@ var schemas2, now2, requiresShip = (env, root) => loadConfig({ projectDirectorie
 var init_intent2 = __esm(() => {
   init_dist();
   init_load();
+  init_user_file();
   init_errors3();
   init_goal();
   init_ids();
   init_intent();
   init_portable_text();
   init_project();
+  init_ship();
   init_usage();
   init_artifacts();
   init_files();
@@ -25345,7 +25370,8 @@ var init_intent2 = __esm(() => {
     update: Struct({
       ...IntentUpdate.fields,
       id: optionalKey2(IntentId),
-      material: optionalKey2(Boolean3)
+      material: optionalKey2(Boolean3),
+      personInsists: optionalKey2(Boolean3)
     }),
     baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
     close: IntentClosing,
@@ -30807,6 +30833,7 @@ var init_errors6 = __esm(() => {
     "UnknownCriterion",
     "AdditionWithoutWhy",
     "ShipRequired",
+    "VersionRefused",
     "UnknownHillclimb"
   ]);
   REFUSED_ERRORS = new Set([
@@ -30824,6 +30851,7 @@ var init_errors6 = __esm(() => {
     "CriteriaChangeNotMaterial",
     "BaselineAlreadyRecorded",
     "NoGoalCriteria",
+    "FinishedPartWaits",
     "SpecialistMismatch",
     "SpecialistNotRecorded",
     "MigrationRefused",
@@ -30859,6 +30887,8 @@ var init_errors6 = __esm(() => {
     UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
     AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
     ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+    VersionRefused: "Nothing was written. In JSON input the field is ship.",
+    FinishedPartWaits: "Nothing was written. In JSON input the flag is personInsists: true.",
     CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
     CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
     BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
@@ -32207,6 +32237,7 @@ var init_errors7 = __esm(() => {
     "DirectStartRefused",
     "DistributionError",
     "DuplicateRecord",
+    "FinishedPartWaits",
     "GitFailed",
     "GitHubFailed",
     "HillclimbPending",
@@ -32283,6 +32314,7 @@ var init_errors7 = __esm(() => {
     "UnknownRole",
     "Usage",
     "UsageStatusUnavailable",
+    "VersionRefused",
     "Defect"
   ];
   NAMES = new Set(ERROR_NAMES);
@@ -33148,7 +33180,7 @@ var init_settings6 = __esm(() => {
     { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
     { name: "agy", title: "Antigravity CLI: the integration switch" },
     { name: "vcs", title: "Version control: commit and state settings" },
-    { name: "intents", title: "Intents: whether they need a ship timing" },
+    { name: "intents", title: "Intents: whether they need a ship timing and versions stay small" },
     { name: "leftovers", title: "Leftovers: the daily removal of what sessions left on the disk" },
     { name: "council", title: "Council: other integrations' models, used only when you turn it on" }
   ];
@@ -33191,6 +33223,10 @@ var init_settings6 = __esm(() => {
     [
       "intents.requireShip",
       "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+    ],
+    [
+      "intents.smallVersions",
+      "Publish finished work at once in small versions instead of letting more wishes pile on. Off by default; only your own settings turn it on. Made for the maintainer, who has trouble with scope."
     ],
     [
       "leftovers.enable",
@@ -40582,7 +40618,7 @@ import { join as join79 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join79(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join79(data, "aot"), "1.5.0-e87681f2bc81", NATIVE);
+  const program = programFile(join79(data, "aot"), "1.5.0-81a5cc257fe2", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -45897,7 +45933,7 @@ var createStateModeNotice = (context) => gen2(function* () {
   return only ? STATE_MODE_NOTICE : undefined;
 });
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Once everything asked for is done and reported, call `t3_thread_organize` last to settle your thread and clear it from the sidebar. Settling takes effect when the turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while anything remains or it waits on the person or something that will wake it. The same tool also snoozes or releases threads; never delete one.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -46259,12 +46295,18 @@ var coreCommand = (name) => (call) => gen2(function* () {
       };
     }
     case "intent update": {
-      const { id: _id, material: _material, ...fields } = schemas2.update.fields;
+      const {
+        id: _id,
+        material: _material,
+        personInsists: _insists,
+        ...fields
+      } = schemas2.update.fields;
       const edit = yield* call.input(Struct(fields));
       const updated = yield* update3(context, {
         ...edit,
         ...id === "" ? {} : { id },
-        material: booleanFlag(call.args, "material")
+        material: booleanFlag(call.args, "material"),
+        personInsists: booleanFlag(call.args, "person-insists")
       });
       return full ? intentView(updated) : intentChange(updated, Object.keys(edit));
     }
@@ -48592,6 +48634,74 @@ init_identity();
 init_message();
 init_settings4();
 init_dist();
+
+init_intent2();
+init_tree();
+
+init_dist();
+init_git();
+var MAIN_LINES = ["main", "master", "dev", "next"];
+var HEADS = "refs/heads/";
+var ORIGIN = "refs/remotes/origin/";
+var DAY_S = 86400;
+var waitingBranches = (stateBranch) => gen2(function* () {
+  const listed = yield* gitMaybe([
+    "for-each-ref",
+    "--sort=-committerdate",
+    "--format=%(refname) %(objectname) %(symref) %(worktreepath)",
+    HEADS,
+    ORIGIN
+  ]);
+  const refs = (listed ?? "").split(`
+`).map((line) => {
+    const [name = "", commit = "", target = "", tree = ""] = line.split(" ");
+    return { name, commit, target, isCheckedOut: tree !== "" };
+  });
+  const head = refs.find(({ name }) => name === `${ORIGIN}HEAD`)?.target.slice(ORIGIN.length);
+  const main = new Set([...MAIN_LINES, head]);
+  const isMain = ({ name }) => name.startsWith(HEADS) && main.has(name.slice(HEADS.length)) || name.startsWith(ORIGIN) && main.has(name.slice(ORIGIN.length));
+  const bases = refs.filter(isMain);
+  const branches = refs.filter((ref) => ref.isCheckedOut && ref.name.startsWith(HEADS) && !isMain(ref) && ref.name !== `${HEADS}${stateBranch}`);
+  if (bases.length === 0 || branches.length === 0)
+    return [];
+  const own = yield* gitMaybe([
+    "rev-list",
+    "--topo-order",
+    "--reverse",
+    "--format=%H %at %P",
+    ...branches.map(({ commit }) => commit),
+    "--not",
+    ...bases.map(({ commit }) => commit)
+  ]);
+  const since = new Map;
+  for (const line of (own ?? "").split(`
+`)) {
+    if (line === "" || line.startsWith("commit "))
+      continue;
+    const [commit = "", at, ...parents] = line.split(" ");
+    since.set(commit, Math.min(Number(at), ...parents.map((parent) => since.get(parent) ?? Infinity)));
+  }
+  const dayAgo = (yield* currentTimeMillis2) / 1000 - DAY_S;
+  return branches.filter(({ commit }) => (since.get(commit) ?? Infinity) < dayAgo).map(({ name }) => name.slice(HEADS.length));
+});
+
+init_dist();
+var WAITING_BRANCHES = "Branches older than a day have not reached the main line: <branches>. Finish and publish them, or tell the person why they are waiting.";
+var NAMED = 5;
+var waitingBranchesNotice = (call) => gen2(function* () {
+  if (!(yield* keepsVersionsSmall(call.env)))
+    return;
+  const { branch } = yield* readStateBranch(call.cwd, call.env);
+  const names = yield* waitingBranches(branch).pipe(provide4(call.vcs));
+  if (names.length === 0)
+    return;
+  const rest = names.length - NAMED;
+  const shown = `${names.slice(0, NAMED).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+  return WAITING_BRANCHES.replace("<branches>", () => shown);
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
+
 init_gaps();
 
 init_integration();
@@ -56243,6 +56353,7 @@ var HOOK_COMMANDS = [
         yield* pluginNotice(call),
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call),
+        yield* waitingBranchesNotice(call),
         inT3Thread("claude", call.env) ? T3_RULES : undefined
       ];
       const resumed = RESUMED.has(payload.source);
@@ -56491,7 +56602,12 @@ var INTENT_COMMANDS = [
       SHIP_NOTE,
       ...GOAL_NOTES
     ],
-    flags: { input: "string", material: "boolean", full: "boolean" },
+    flags: {
+      input: "string",
+      material: "boolean",
+      "person-insists": "boolean",
+      full: "boolean"
+    },
     positionals: 1,
     optional: true,
     core: true,
@@ -58314,6 +58430,7 @@ var intentInput = (command, argv, usage) => gen2(function* () {
       status: one,
       "clear-ship": toggle,
       material: toggle,
+      "person-insists": toggle,
       full: toggle,
       "clear-requirements": toggle,
       "edit-criterion": many,
@@ -58367,6 +58484,7 @@ var intentInput = (command, argv, usage) => gen2(function* () {
     argv: [
       ...id === undefined ? [] : [id],
       ...material ? ["--material"] : [],
+      ...args.switches.has("person-insists") ? ["--person-insists"] : [],
       ...args.switches.has("full") ? ["--full"] : []
     ],
     input: fields

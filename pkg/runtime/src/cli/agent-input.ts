@@ -347,6 +347,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
               status: one,
               "clear-ship": toggle,
               material: toggle,
+              "person-insists": toggle,
               full: toggle,
               "clear-requirements": toggle,
               "edit-criterion": many,
@@ -420,6 +421,7 @@ const intentInput = (command: string, argv: ReadonlyArray<string>, usage: string
       argv: [
         ...(id === undefined ? [] : [id]),
         ...(material ? ["--material"] : []),
+        ...(args.switches.has("person-insists") ? ["--person-insists"] : []),
         ...(args.switches.has("full") ? ["--full"] : []),
       ],
       input: fields,
