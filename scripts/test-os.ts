@@ -3,8 +3,10 @@ import { join } from "node:path"
 import { Effect } from "effect"
 
 import {
+  appendOutput,
   bunTest,
   mayReuse,
+  modeOf,
   parseRunOptions,
   plan,
   planOptions,
@@ -58,6 +60,7 @@ export const entriesToRun = (
  * the exit code is the first failure. `--shard <i>/<n>` runs one part of the list. A pull request
  * run, or `--base <ref>`, runs only the entries the change can affect (`scripts/test-impact.ts`);
  * every other run covers the whole list. `--reuse` repeats saved results where that is allowed.
+ * Once everything passed it writes the step output `mode-<i>`, as `scripts/test-impact.ts` does.
  */
 const main = async (args: ReadonlyArray<string>): Promise<number> => {
   const options = parseRunOptions(args)
@@ -81,15 +84,14 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
         : `Test impact: running every OS-sensitive file, because ${selection.reason}`,
     ),
   )
-  if (entries.length === 0) {
-    console.log("No OS-sensitive test file is affected.")
-    return 0
-  }
+  if (entries.length === 0) console.log("No OS-sensitive test file is affected.")
+  const reuses = reuse === true && mayReuse(run)
+  const mode = modeOf(selection, reuses, repoRoot)
   const whole = entries.filter((entry) => entry.pattern === undefined).map(({ file }) => file)
   const codes: number[] = []
   if (whole.length > 0)
     codes.push(
-      reuse === true && mayReuse(run)
+      reuses
         ? await reuseTests(whole, repoRoot, shard)
         : await bunTest(
             whole.map((file) => `./${file}`),
@@ -103,7 +105,11 @@ const main = async (args: ReadonlyArray<string>): Promise<number> => {
   for (const [at, { file, pattern = "" }] of patterned.entries())
     if (shard === undefined || shard.count - (at % shard.count) === shard.index)
       codes.push(await bunTest([`./${file}`, "-t", pattern], false, repoRoot))
-  return codes.find((code) => code !== 0) ?? 0
+  const code = codes.find((code) => code !== 0) ?? 0
+  const output = shard === undefined ? "mode" : `mode-${shard.index}`
+  if (code === 0)
+    await Effect.runPromise(appendOutput(process.env["GITHUB_OUTPUT"], [`${output}=${mode}`]))
+  return code
 }
 
 if (import.meta.main) process.exit(await main(Bun.argv.slice(2)))

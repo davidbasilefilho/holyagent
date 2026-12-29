@@ -35,10 +35,10 @@ const MAX_RUNS = 10
 
 /**
  * The name of the artifact a validation run uploads for the tree it tested. The tree is in the name
- * so a lookup lists artifacts by name and downloads nothing. Only a run whose `check` job ran the
- * full suite (`mode=full`) uploads one; a run that chose tests by impact, or fell back to the full
- * suite after a failure, leaves none, so a lookup never reuses it (see "Reusing a validated tree"
- * in docs/maintain/development.md).
+ * so a lookup lists artifacts by name and downloads nothing. Only a run whose `check` and `macos`
+ * jobs ran the full suite (`mode=full`) uploads one; a run that chose tests by impact, or fell back
+ * to the full suite after a failure, leaves none, so a lookup never reuses it (see "Reusing a
+ * validated tree" in docs/maintain/development.md).
  */
 export const artifactName = (tree: string) => `validated-tree-${tree}`
 

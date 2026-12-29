@@ -163,12 +163,30 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 - **`static`:** runs `verify:static` plus generated package and plugin drift checks.
 - **`tests` → `check`:** runs the Linux test suite across 4 shards; `check` passes once `static` and every shard pass.
-- **`macos`:** runs OS-sensitive tests on macOS (Apple silicon).
+- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 2 shards; `macos` passes once both do.
+- **`record`:** runs on pull requests only; keeps what the run tested, for [reuse](#reusing-a-validated-tree), once `check` and `macos` pass.
 - **`installers`:** packs `holyagent`, installs it with Bun and npm, and verifies both commands start.
 - **`branch-model`:** runs on pull requests only; rejects forks and bad titles, allows only this repository's `next` into `main`, and blocks work targeting a future version before the bump.
 - **`version`:** runs on pull requests into `main` only; requires a newer version than `main`.
-- **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only tests reachable from changed modules, falling back to `full` on pushes, pull requests into `main`, non-module edits, deletions, or renames. Pass `--reuse` to repeat unchanged test results from Vite+'s cache in `node_modules/.vite/task-cache`.
+- **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only the tests a change can affect, on Linux and macOS alike; see [Which tests run](#which-tests-run).
 - **Test timings:** workers run slowest-first using `scripts/test-timings.json`. Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
+
+### Which tests run
+
+`scripts/test-graph.ts` maps what every file uses, and a pull request into `dev` or `next` runs the tests that use a changed file, directly or through others. `mise run test:impact -- --base origin/dev` runs the same choice locally, and `bun scripts/test-impact.ts plan --base origin/dev` only prints it.
+
+- **TypeScript:** a file uses what it imports, and the files, folders, and mise tasks it names.
+- **Blood:** a package uses its sources and the packages in its `deps`. A program built from it reaches the Bun tests that build or run that program. The tests written in Blood (`*_tests.blood`) all run in `static` every time, because choosing among them saves nothing.
+- **Documents and data:** a file reaches the tests that name it, and a document also reaches those that name one linking to it.
+- **Generated files:** they count only for the tests that read them; the sources they are built from count for themselves, and `static` checks that both match.
+- **A new version:** when the root `package.json` changes only its version, the copies of that version elsewhere run only the tests that read it.
+- **`mise.toml`:** a changed task runs the tests that use it.
+- **Always run:** the tests that list the whole repository.
+- **Full suite:** pushes, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
+
+A test must name what it reads in a way the map can follow: an import, a path, or a folder written in the code. One that builds a path from outside data is not found.
+
+With `--reuse`, a later push of the same pull request repeats the results of the tests that no change reaches. Linux compares the files each test really read, through Vite+'s cache in `node_modules/.vite/task-cache`. macOS cannot watch what system programs read, so it compares every file the map says the test uses.
 
 ### The TOON benchmark
 
@@ -176,7 +194,7 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 ### Reusing a validated tree
 
-Full-suite green pull request runs upload a `validated-tree-<tree>` artifact (and `validated-merge-<base>-<head>` for title or body edits). Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
+Green pull request runs that ran the full suite on both Linux and macOS, with no saved results, upload a `validated-tree-<tree>` artifact; every green one uploads `validated-merge-<base>-<head>`, for title or body edits. Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
 
 ### Branch protection
 

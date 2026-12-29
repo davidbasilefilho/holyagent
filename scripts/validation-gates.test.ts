@@ -173,26 +173,34 @@ const running = (scenario: Scenario): string[] => {
   if (reuseRuns) ran.add("reuse")
   const output =
     scenario.lookup === "found" ? "true" : scenario.lookup === "none" ? "false" : undefined
-  const needs = {
+  const needs: Record<string, unknown> = {
     reuse: {
       result: reuseRuns ? (scenario.lookup === "crashed" ? "failure" : "success") : "skipped",
       outputs: reuseRuns && output !== undefined ? { reuse: output } : {},
     },
   }
-  for (const id of Object.keys(validation.jobs).filter((name) => name !== "reuse"))
-    if (decide(id, [validation.jobs[id]?.needs].flat().includes("reuse") ? needs : undefined))
-      ran.add(id)
+  for (const id of Object.keys(validation.jobs).filter((name) => name !== "reuse")) {
+    const runs = decide(
+      id,
+      [validation.jobs[id]?.needs].flat().includes("reuse") ? needs : undefined,
+    )
+    // The jobs of the file come after those they need, and each one that runs passes here.
+    needs[id] = { result: runs ? "success" : "skipped", outputs: {} }
+    if (runs) ran.add(id)
+  }
   return [...ran].sort()
 }
 
-const FULL = ["check", "installers", "macos", "static", "tests"]
+const FULL = ["check", "installers", "macos", "macos-tests", "static", "tests"]
+/** The same on a pull request, whose run also records what it tested. */
+const FULL_PR = [...FULL, "record"]
 
 describe("which jobs run", () => {
   test.each(["opened", "synchronize", "reopened"])(
     "a %s pull request into dev validates in full, with no lookup",
     (action) => {
       expect(running({ event: "pull_request", action })).toEqual(
-        ["branch-model", ...FULL, "preview-evidence"].sort(),
+        ["branch-model", ...FULL_PR, "preview-evidence"].sort(),
       )
     },
   )
@@ -218,7 +226,7 @@ describe("which jobs run", () => {
         // The earlier run failed, is still running, was cancelled or expired, or GitHub did not
         // answer: whatever the reason, the edit never reports jobs it did not run or look up.
         expect(running(edit({ title: { from: "old" } }, { lookup }))).toEqual(
-          ["branch-model", ...FULL, "reuse"].sort(),
+          ["branch-model", ...FULL_PR, "reuse"].sort(),
         )
       },
     )
@@ -227,7 +235,7 @@ describe("which jobs run", () => {
       const ran = running(
         edit({ body: { from: "old" } }, { headRepository: "fork/repo", lookup: "found" }),
       )
-      expect(ran).toEqual(["branch-model", ...FULL].sort())
+      expect(ran).toEqual(["branch-model", ...FULL_PR].sort())
     })
 
     test("looks up and runs branch-model for every base, and runs version for the release pull request", () => {
@@ -239,8 +247,8 @@ describe("which jobs run", () => {
         const none = running(edit({ title: { from: "old" } }, { base, lookup: "none" }))
         expect(none, base).toEqual(
           (base === "main"
-            ? ["branch-model", ...FULL, "reuse", "version"]
-            : ["branch-model", ...FULL, "reuse"]
+            ? ["branch-model", ...FULL_PR, "reuse", "version"]
+            : ["branch-model", ...FULL_PR, "reuse"]
           ).sort(),
         )
       }
@@ -251,14 +259,14 @@ describe("which jobs run", () => {
     const changes = { base: { ref: { from: "dev" }, sha: { from: "a".repeat(40) } } }
     const edit = { event: "pull_request", action: "edited", changes, lookup: "found" } as const
     expect(running({ ...edit, base: "dev" })).toEqual(
-      ["branch-model", ...FULL, "preview-evidence"].sort(),
+      ["branch-model", ...FULL_PR, "preview-evidence"].sort(),
     )
     expect(running({ ...edit, base: "main" })).toEqual(
-      ["branch-model", ...FULL, "preview-evidence", "version"].sort(),
+      ["branch-model", ...FULL_PR, "preview-evidence", "version"].sort(),
     )
     // Not even the release pull request looks for a validated tree after a retarget.
     expect(running({ ...edit, base: "main", head: "next" })).toEqual(
-      ["branch-model", ...FULL, "preview-evidence", "version"].sort(),
+      ["branch-model", ...FULL_PR, "preview-evidence", "version"].sort(),
     )
   })
 
@@ -278,7 +286,7 @@ describe("which jobs run", () => {
       "validates in full when the lookup finds nothing or crashes (%s)",
       (lookup) => {
         expect(running({ ...release, lookup })).toEqual(
-          ["branch-model", ...FULL, "preview-evidence", "reuse", "version"].sort(),
+          ["branch-model", ...FULL_PR, "preview-evidence", "reuse", "version"].sort(),
         )
       },
     )
@@ -292,7 +300,7 @@ describe("which jobs run", () => {
       ]) {
         const ran = running({ ...release, ...over, lookup: "found" })
         expect(ran, JSON.stringify(over)).not.toContain("reuse")
-        expect(ran, JSON.stringify(over)).toEqual(expect.arrayContaining(FULL))
+        expect(ran, JSON.stringify(over)).toEqual(expect.arrayContaining(FULL_PR))
       }
     })
   })
