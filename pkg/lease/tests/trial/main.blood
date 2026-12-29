@@ -1,0 +1,56 @@
+/// Starts and shows jobs of this package, for a test that runs them beside those of the JavaScript version.
+namespace lease_trial
+
+/// A machine with a number of slots that does not change while a test runs.
+priv layer Fixed(slots: u64): lease.Machine {
+    fn cores() -> u64 { slots * 4 }
+    fn memory() -> lease.Memory { lease.Memory { total: 64 << 30, free: 56 << 30 } }
+    fn cpu_times() -> lease.CpuTimes { lease.CpuTimes { idle: 0, total: 0 } }
+    fn disk_wait() -> Option<f64> { .None }
+}
+
+priv bundle Host = {
+    std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Poll, std.sys.Signals,
+}
+
+priv fn request_in(text: str) -> lease.Request { std.json.decode<lease.Request>(text) ?? lease.Request { minutes: .None } }
+
+/// `run <request> <word>…`, `status`, `machine`, `order <id>…`, `reserve <request> <minutes>` or `cancel`.
+priv fn act(words: Vec<str>) -> u8 needs { Host, lease.System, lease.Machine } fails { std.sys.IoError, std.json.Bad } {
+    let folder = std.sys.Env.var("PWD") ?? ""
+    let directory = lease.line_folder()
+    let from = lease.conversation_of(folder, std.sys.Env.var("CLAUDE_CODE_SESSION_ID"))
+    match words[0] {
+        "run" => {
+            let call = lease.Call { command: words.slice(2, words.len()), folder, request: request_in(words[1]), from, has_input: false }
+            return try { lease.run(call, { why => std.sys.Stdio.eprintln("holyagent: $why") })? } catch {
+                lease.NoStart { program, reason } => {
+                    std.sys.Stdio.eprintln("holyagent: cannot run $program: $reason")
+                    lease.NO_START
+                }
+                _ => ?
+            }
+        }
+        "status" => {
+            let line = lease.read_line(directory)?
+            for job in line.running { std.sys.Stdio.write_out("running ${if job is .Some(it) { it.command } else { "?" }}\n")? }
+            for place in line.waiting { std.sys.Stdio.write_out("waiting ${place.id} ${place.job.command}\n")? }
+            if line.order is .Some(order) { std.sys.Stdio.write_out("order ${order.said}\n")? }
+        }
+        "machine" => std.sys.Stdio.write_out("${lease.read_machine()}\n")?
+        "order" => std.sys.Stdio.write_out("unknown ${std.text.join(lease.order_line(directory, words.slice(1, words.len()), "as said")?, " ")}\n")?
+        "reserve" => std.sys.Stdio.write_out("${lease.reserve_turn(directory, folder, from, request_in(words[1]), std.num.parse_f64(words[2]) ?? 1.0)?}\n")?
+        "cancel" => std.sys.Stdio.write_out("${lease.cancel_turn(directory, folder)?}\n")?
+        _ => return 2
+    }
+    0
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, std.json.Bad } {
+    let slots = provide { std.sys.SystemEnv } { std.sys.Env.var("TRIAL_SLOTS") }
+    if slots is .Some(count) {
+        provide { std.sys.Host, lease.System, Fixed(std.num.parse_u64(count) ?? 1) } { act(std.os.args())? }
+    } else {
+        provide { std.sys.Host, lease.System, lease.Machine.Live } { act(std.os.args())? }
+    }
+}

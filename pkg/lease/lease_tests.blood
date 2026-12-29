@@ -1,0 +1,102 @@
+/// The rules a test beside the JavaScript version cannot show, as they hang on the machine. That jobs of both respect
+/// each other is in tests/both.test.ts.
+namespace lease
+
+priv fn job(minutes: Option<f64>, since: f64, first: bool = false) -> Job {
+    Job { command: "c", folder: "/f", since, first, minutes, memory: .None, turn: .None, until: .None, from: .None }
+}
+
+priv fn holding(memory: u64) -> Option<Job> {
+    let one = job(.None, 0.0)
+    one.memory = .Some(memory * GIB)
+    .Some(one)
+}
+
+test "a job of any version is read, with the fields nobody knows" {
+    let read = decoded<Job>("{\"command\":\"c\",\"folder\":\"/f\",\"since\":1767000000000.25,\"first\":false,\"minutes\":1.5,\"later\":[1,{}]}")
+    assert read is .Some(it) && it.minutes == .Some(1.5) && it.since == 1767000000000.25 && !it.measure
+}
+
+test "a machine has a slot for four cores, as far as its memory goes, and always one" {
+    assert slots(16, 64 * GIB) == 4
+    assert slots(16, 5 * GIB) == 2
+    assert slots(2, 0) == 1
+}
+
+test "the busy cores are those of the time between two readings" {
+    let before = CpuTimes { idle: 100, total: 1000 }
+    assert busy_cores(before, CpuTimes { idle: 125, total: 1100 }, 8) == .Some(6.0)
+    assert busy_cores(before, CpuTimes { idle: 90, total: 1100 }, 8) == .Some(8.0)
+    assert busy_cores(before, before, 8) == .None
+}
+
+test "memory and the disk hold a job back only beside another" {
+    let machine = Offer { cores: 16, slots: 4, memory: Memory { total: 16 * GIB, free: 7 * GIB }, is_disk_busy: false }
+    let mine = job(.None, 0.0)
+    mine.memory = .Some(5 * GIB)
+    assert obstacle(mine, [holding(2)], [], machine).is_none()
+    assert obstacle(mine, [holding(4)], [], machine) == .Some(.Memory)
+    assert obstacle(mine, [holding(2)], [holding(2)], machine) == .Some(.Memory)
+    let little = Offer { memory: Memory { total: 16 * GIB, free: GIB }, is_disk_busy: true, ..machine }
+    assert obstacle(mine, [], [], little).is_none()
+    assert obstacle(mine, [holding(1)], [], little) == .Some(.Disk)
+}
+
+test "a command may use what is free but 2 GiB, and a measurement all that heavy work has" {
+    let memory = Memory { total: 32 * GIB, free: 10 * GIB }
+    assert command_limits(memory, false) == Limits { memory: 8 * GIB, swap: 8 * GIB }
+    assert command_limits(Memory { free: GIB, ..memory }, false).memory == 2 * GIB
+    assert command_limits(memory, true) == Limits { memory: 24 * GIB, swap: 0 }
+}
+
+test "only a unit of a user's systemd can have a ceiling" {
+    assert unit_in("/user.slice/user-1.slice/user@1.service/app.slice/code.scope") == .Some("code.scope")
+    assert unit_in("/user.slice/user-1.slice/user@1.service/tmux.service/pane") == .Some("tmux.service")
+    assert unit_in("/user.slice/user-1.slice/session-2.scope") == .None
+    assert unit_in("/system.slice/sshd.service") == .None
+}
+
+test "a command under a ceiling has it, and the memory it holds is read" {
+    provide { std.sys.Host, Machine.Live } {
+        // The slice of this test alone, with the limits of this machine.
+        let slice = "app-holyagentleasetest.slice"
+        // systemd-run would make one `$` of the two.
+        let script = "test $$$$ -gt 1 || exit 1; x=$$(head -c 30000000 /dev/zero | tr '\\0' x); echo ready; read _; exit 7"
+        let line = under_ceiling(["sh", "-c", script], false, slice)
+        let has_systemd = std.sys.Env.var("XDG_RUNTIME_DIR").is_some() && unit_in(group_of("self") ?? "").is_some()
+        assert line.is_some() == has_systemd
+        let .Some(words) = line else { return }
+        let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Inherit, own_group: true, reset_sigpipe: true }
+        let child = std.sys.spawn_io(std.sys.argv_command(words), options)?
+        let said = std.bytes.Bytes.new()
+        let _ = (try child.read_stdout_some(mut said)).ok()
+        let held = if ceiling_group(child.pid(), slice) is .Some(group) { held_by(group) } else { 0 }
+        child.close_stdin()
+        let status = std.sys.IoChild.wait(move child)?
+        assert status == .Code(7)
+        assert held > 30_000_000
+        assert held < 200_000_000
+    }
+}
+
+test "a command is named on one line, with 120 characters at most" {
+    assert job_name(["sh", "-c", "a\n\tb  c"]) == "sh -c a b c"
+    let exact = job_name([std.text.repeat("x", 120)])
+    assert exact.len() == 120
+    assert job_name([std.text.repeat("x", 121)]) == "${std.text.repeat("x", 119)}…"
+}
+
+test "an install of dependencies is work for the disk" {
+    for name in ["bun install", "/usr/bin/npm ci", "sh -c cd a && uv pip install b"] { assert is_install(name) }
+    for name in ["bun run install", "npm test", "xbun install"] { assert !is_install(name) }
+}
+
+test "the cards are read from what each system says" {
+    let named = nvidia_cards("RTX 5090, 1024, 24576, 37\nA, B, [N/A], 8, 0\n")
+    assert named == [
+        Card { name: "RTX 5090", used: .Some(GIB), total: .Some(24 * GIB), busy: .Some(37) }
+        Card { name: "A, B", used: .None, total: .Some(8 * MIB), busy: .Some(0) }
+    ]
+    let said = "+-o AGXAcceleratorG15X  <class AGX, id 0x1>\n    \"model\" = \"Apple M3 Max\"\n    \"PerformanceStatistics\" = {\"In use system memory\"=512,\"Device Utilization %\"=9}\n"
+    assert mac_cards(said) == [Card { name: "Apple M3 Max", used: .Some(512), total: .None, busy: .Some(9) }]
+}
