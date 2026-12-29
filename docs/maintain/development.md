@@ -4,7 +4,7 @@ This page covers setting up a clone, running tasks, checking hooks and lint rule
 
 ## Quick start
 
-Install native [mise](https://mise.jdx.dev/getting-started.html). Then run these commands in a fresh clone, installing mise's tools before `bun install` because the Git hook installer needs `hk` from mise:
+Install native [mise](https://mise.jdx.dev/getting-started.html). Then run these commands in a fresh clone, installing mise's tools before `bun install` because the Git hook installer needs `hk` from mise. Building the program in Blood also needs Clang 16 or later on your `PATH`:
 
 ```sh
 bunx --no-install mise install
@@ -22,7 +22,7 @@ A standard change follows five steps:
 
 ## Commands
 
-All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>`. Because `package.json` defines scripts named `check`, `lint`, and `fmt` that shadow Bun 1.5+'s built-ins, `mise.toml` invokes those built-ins with `--no-script`.
+The repository has two toolchains side by side: Bun for TypeScript and [Blood](https://github.com/anomalyco/blood) for the native program. mise installs both. All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>`. Because `package.json` defines scripts named `check`, `lint`, and `fmt` that shadow Bun 1.5+'s built-ins, `mise.toml` invokes those built-ins with `--no-script`.
 
 | Task                                                        | Purpose                                                                                                                                    |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -40,6 +40,7 @@ All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>
 | `build`                                                     | Rebuild Claude Code, Codex, Antigravity, and Pi outputs from source                                                                        |
 | `bump:patch`, `bump:minor`                                  | Bump the ZeroVer version in root `package.json` and run `build`                                                                            |
 | `deps:update`, `deps:check`                                 | Update pinned dependencies and lockfiles (`-- --dry-run`), or fail when anything is behind                                                 |
+| `bench:speed`, `bench:toon`                                 | Time the hooks and the most used commands, or [compare `pkg/toon`](#the-toon-benchmark) with `@toon-format/toon`                           |
 | `routing:refresh`, `pricing:refresh`                        | Refresh [routing CSVs](routing-data-refresh.md) and [API prices](pricing-refresh.md)                                                       |
 | `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site                                    |
 | `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                                                                 |
@@ -48,10 +49,12 @@ One check surprises contributors: `scripts/repo-paths.test.ts` fails if any trac
 
 ## Repository layout
 
-- `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which replaces the hooks and commands of `pkg/runtime` one at a time. It hands an input it cannot answer yet to the JavaScript one, and `tests/` compares the two. `workspace.blood` lists the Blood packages; open the `blood` skill before changing one.
-- `pkg/core/`: shared domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
+- `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which answers most hooks and commands and hands the rest to `pkg/runtime` ([what it answers](aot-builds.md#what-the-program-in-blood-answers)). Its `tests/` give both versions the same input and compare them. Open the `blood` skill before changing Blood code.
+- `pkg/{state,vcs,lease,route,usage,telemetry,leftovers,toon}/`: the Blood packages behind it, each with a README. `pkg/core/blood/` holds the operations shared by the command line and Pi's tools.
+- `pkg/core/src/`: shared TypeScript domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
 - `pkg/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
 - `pkg/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
+- `apps/toon-bench/`: the [TOON benchmark](#the-toon-benchmark).
 - `apps/designbench-app/`: benchmark results site (TanStack Start, Elysia, and Drizzle on Cloudflare Workers and D1).
 - `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`: generated plugin marketplaces.
 - `scripts/`: task scripts, tests, and tooling for benchmarks, ablations, history metrics, pricing, and routing refreshes.
@@ -140,7 +143,7 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 - **Slot limit:** 1 slot per 4 cores, capped at `freeMem / 2 GiB`, and always at least 1 slot.
 - **Order of the line:** first what you ordered with `lease order`, then `--first`, then the job that has waited longest for its length. A short job passes a long measurement, and the measurement still gets its turn. In Claude Code, a wait counts four times for the project you wrote to last. What is already running is left to finish.
-- **Memory:** on Linux with systemd, a command gets the memory that is free when it starts, less 2 GiB for your own programs. Past that its own memory goes to swap, and in the end it is killed, instead of slowing down everything else. A measurement is not held back this way.
+- **Memory:** on Linux in a systemd user session, all heavy commands share one ceiling: half of the memory, or all but 8 GiB on machines with 16 GiB or more. Within it, a command gets what is free when it starts, less 2 GiB for your own programs. Past that its own memory goes to swap, and in the end it is killed. A measurement gets no swap. A command starts beside others only when what it used the last time fits.
 - **Processor priority:** commands run at low priority so your own programs stay responsive, except with `--first` or `--measure`.
 - **Disk:** one job that mostly writes to the disk runs at a time: an install of dependencies, or anything started with `--disk`. On Linux, nothing new starts beside a running job while the disk is what everything waits for.
 - **Special modes:** `--card` runs GPU work in its own slot alongside CPU jobs (requiring 2 GiB free memory); `--measure` runs exclusively with no other heavy jobs.
@@ -166,6 +169,10 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 - **`version`:** runs on pull requests into `main` only; requires a newer version than `main`.
 - **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only tests reachable from changed modules, falling back to `full` on pushes, pull requests into `main`, non-module edits, deletions, or renames. Pass `--reuse` to repeat unchanged test results from Vite+'s cache in `node_modules/.vite/task-cache`.
 - **Test timings:** workers run slowest-first using `scripts/test-timings.json`. Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
+
+### The TOON benchmark
+
+`.github/workflows/toon-bench.yml` runs when a pull request changes `pkg/toon`, `apps/toon-bench`, or the tool versions. It times `pkg/toon` beside `@toon-format/toon` on Node.js and Bun, on Linux and macOS, and puts the tables in the summary of the run. It fails when the three give different text, never because of a time. Run it on your machine with `mise run bench:toon`, which waits until no other heavy work runs.
 
 ### Reusing a validated tree
 

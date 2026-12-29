@@ -6,7 +6,7 @@ Recorded rounds live in `benchmark/rounds/`, summaries in [`benchmark/comparison
 
 ## Run a round
 
-Requires macOS, Linux, or WSL2 with Bun, Git, logged-in `claude` (plus `bubblewrap` and `socat` on Linux/WSL2; `xvfb` and `ffmpeg` for `desktop` rounds).
+Requires Linux or macOS with Bun, Git, logged-in `claude` (plus `bubblewrap` and `socat` on Linux; `xvfb` and `ffmpeg` for `desktop` rounds).
 
 1. **One-time setup:**
    ```sh
