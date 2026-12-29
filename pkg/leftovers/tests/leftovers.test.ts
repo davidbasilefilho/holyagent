@@ -507,6 +507,14 @@ rm "${at("worker")}"`,
     expect(await readdir(records())).toEqual(["last-run"])
   })
 
+  test("a work tree in the folder of T3 Code, which removes its own", async () => {
+    await git("project", "worktree", "add", "-q", "-b", "work", at(".t3/worktrees/project/work"))
+    await $`${trial} note ${records()} ${at(".t3/worktrees/project/work")} ${MAKER} ${at("claude/projects")} 0`
+      .env(env())
+      .quiet()
+    expect(await readdir(records()).catch(() => [])).not.toContain("made")
+  })
+
   test("what links lead to", async () => {
     await Bun.write(at("outside/node_modules/a.js"), "1")
     await Bun.write(at("outside/__pycache__/a.pyc"), "1")

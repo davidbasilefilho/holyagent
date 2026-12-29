@@ -31,6 +31,7 @@ has ended when its transcript is as old and Claude Code does not list it as open
 
 - A work tree whose branch is only pushed, or that has any other file git ignores: `.env`, or an ignored `dist`,
   `build`, `target`, `coverage` or `out`, where people keep results too.
+- A work tree in the folder of T3 Code, `~/.t3`, which T3 Code removes by its own settings.
 - A work tree that is locked, has submodules, or whose repository or person uses a content filter other than Git LFS,
   since a filter can hide a change from git.
 - Everything else in a scratch folder: files of any size, clones and all that is in them, and work trees. Git never runs
