@@ -42,8 +42,18 @@ const GIB = 1024 ** 3
 /** Memory one writer needs for its tools, test runs and checkout. */
 const WRITER_MEMORY_BYTES = 1.5 * GIB
 
-/** Memory one heavy check (a full suite or a build) needs. */
-const HEAVY_MEMORY_BYTES = 2 * GIB
+/** Memory one heavy check (a full suite or a build) needs, where what it used before is not known. */
+export const HEAVY_MEMORY_BYTES = 2 * GIB
+
+/** The most memory kept from the heavy checks on a large machine. */
+const KEPT_FROM_HEAVY_BYTES = 8 * GIB
+
+/**
+ * The memory all heavy checks of a machine may use together, of its `total`: half of it, and all
+ * but 8 GiB of a large one. The rest stays with the programs in use, whatever the checks do.
+ */
+export const heavyMemory = (total: number): number =>
+  Math.floor(total - Math.min(total / 2, KEPT_FROM_HEAVY_BYTES))
 
 /**
  * The most writers a measured reading allows per core. A writer spends most of its time waiting on
@@ -108,10 +118,6 @@ export const heavySlots = (reading: MachineReading): number =>
       Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES),
     ),
   )
-
-/** Whether free memory carries one more heavy check beside those that run. */
-export const roomForHeavy = (reading: MachineReading): boolean =>
-  reading.freeMemoryBytes >= HEAVY_MEMORY_BYTES
 
 /** The name of the environment variable that pins the writer budget. */
 export const BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET"

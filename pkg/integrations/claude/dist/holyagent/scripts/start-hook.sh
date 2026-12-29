@@ -17,7 +17,7 @@ elif [ -d /System/Library ]; then
   system=darwin-arm64
 fi
 case ${HOLYAGENT_AOT-} in [Oo][Ff][Ff]) system= ;; esac
-program=${CLAUDE_PLUGIN_DATA-}/aot/1.5.0-94a65c87e3e8.$system-native.aot
+program=${CLAUDE_PLUGIN_DATA-}/aot/1.5.0-b893242e1e8b.$system-native.aot
 case $program in /aot/*) system= ;; /*) ;; *) system= ;; esac
 if [ -n "$system" ] && [ -f "$program.any.ok" ] && [ -x "$program" ]; then
   exec "$program" hook "$name" -- "$@"

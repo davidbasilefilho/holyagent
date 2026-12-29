@@ -11,12 +11,25 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises"
-import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os"
+import {
+  availableParallelism,
+  cpus,
+  freemem,
+  getPriority,
+  loadavg,
+  setPriority,
+  totalmem,
+} from "node:os"
 import { basename, dirname, join } from "node:path"
 
 import { Data, Effect, Option, Schema } from "effect"
 
-import { heavySlots, type MachineReading, roomForHeavy } from "../domain/budget.ts"
+import {
+  HEAVY_MEMORY_BYTES,
+  heavyMemory,
+  heavySlots,
+  type MachineReading,
+} from "../domain/budget.ts"
 import { commitFile, hasCode } from "../state/files.ts"
 import { Conversation, lastSpoken, sameConversation } from "./conversation.ts"
 
@@ -151,6 +164,8 @@ export const HeavyJob = Schema.Struct({
   minutes: Schema.optionalKey(Schema.Finite),
   /** Whether `minutes` is what the same command took the last time, and not what its caller said. */
   asLastTime: Schema.optionalKey(Schema.Boolean),
+  /** The most memory the same command used the last time, in bytes. */
+  memory: Schema.optionalKey(Schema.Finite),
   /** The turn it took over from a reservation, which stays its id in line. */
   turn: Schema.optionalKey(Schema.String),
   /** When a reservation ends, in epoch milliseconds; a job has none. */
@@ -376,23 +391,30 @@ export const cancelTurn = (directory: string, folder: string) =>
     return held
   })
 
-const Took = Schema.Struct({ minutes: Schema.Finite })
+const Took = Schema.Struct({
+  /** Absent for a command that has not succeeded yet. */
+  minutes: Schema.optionalKey(Schema.Finite),
+  /** In bytes; absent where the system does not say. */
+  memory: Schema.optionalKey(Schema.Finite),
+})
+/** What a command took: how many minutes when it last succeeded, and how much memory. */
+export type Took = typeof Took.Type
 const decodeTook = Schema.decodeUnknownOption(Schema.fromJsonString(Took))
 const tookFile = (job: Pick<HeavyJob, "command" | "folder">) =>
   `took-${keyOf(`${job.folder}\n${job.command}`)}.json`
 
-/** How many minutes the same command took the last time it succeeded in this folder. */
-export const lastDuration = (directory: string, job: Pick<HeavyJob, "command" | "folder">) =>
+/** What the same command took the last time in this folder. */
+export const lastTook = (directory: string, job: Pick<HeavyJob, "command" | "folder">) =>
   textOf(join(directory, tookFile(job))).pipe(
-    Effect.map((text) => Option.getOrUndefined(decodeTook(text))?.minutes),
+    Effect.map((text): Took => Option.getOrElse(decodeTook(text), () => ({}))),
   )
 
-/** Keeps how long the command took, for {@link lastDuration}. */
-export const recordDuration = (
+/** Keeps what the command took, for {@link lastTook}. */
+export const recordTook = (
   directory: string,
   job: Pick<HeavyJob, "command" | "folder">,
-  minutes: number,
-) => written(directory, tookFile(job), { minutes }).pipe(Effect.ignore)
+  took: Took,
+) => written(directory, tookFile(job), took).pipe(Effect.ignore)
 
 /** CPU time summed over every core, in milliseconds since boot: what was idle, and all of it. */
 export interface CpuTimes {
@@ -693,8 +715,18 @@ export interface LeaseOptions {
   /** What the check is, for the other sessions of the machine to see. */
   readonly job?: Pick<
     HeavyJob,
-    "command" | "folder" | "measure" | "card" | "disk" | "minutes" | "asLastTime" | "from"
+    | "command"
+    | "folder"
+    | "measure"
+    | "card"
+    | "disk"
+    | "minutes"
+    | "asLastTime"
+    | "memory"
+    | "from"
   >
+  /** The memory of the machine and what is free of it, in bytes; as the system says when absent. */
+  readonly memory?: { readonly total: number; readonly free: number }
   /** Reads how long things wait on the disk; {@link diskWaitPercent} when absent. */
   readonly diskWait?: () => number | undefined
   /** Goes before the others in line, for work the user is using or waiting for. */
@@ -734,6 +766,21 @@ const describedHolder = (job: HeavyJob): string => {
   ].join(", ")})`
 }
 
+const memoryOf = (job: HeavyJob | undefined): number => job?.memory ?? HEAVY_MEMORY_BYTES
+
+/**
+ * Whether the memory carries `mine` beside `others`: what they are known to need fits in what all
+ * heavy work may use, and `mine` in what is free now.
+ */
+const fitsMemory = (
+  mine: HeavyJob,
+  others: ReadonlyArray<HeavyJob | undefined>,
+  { total, free }: { readonly total: number; readonly free: number },
+): boolean => {
+  const taken = others.reduce((sum, job) => sum + memoryOf(job), 0)
+  return memoryOf(mine) <= Math.min(free, heavyMemory(total) - taken)
+}
+
 /** From this share of time spent waiting on the disk, one more job makes the machine hard to use. */
 const DISK_BUSY_PERCENT = 50
 
@@ -749,10 +796,10 @@ let waits = 0
  * {@link earned}: one that has to wait leaves a file in the folder that says so, and the ones after
  * it start only when a slot is left over for them. A measurement waits until nothing else runs, and
  * nothing starts beside it or ahead of its turn; a job for the graphics card waits for the one that
- * has it and takes no slot of the processor, so it needs only memory to run beside the others.
- * While the disk is busy nothing starts beside a job that runs; with none running it is another
- * program's doing, and waiting for that could take forever. A turn that `job.folder` reserved is
- * taken over with its place.
+ * has it and takes no slot of the processor. Nothing starts beside a job when the memory does not
+ * carry both, by what each used the last time. While the disk is busy nothing starts beside a job
+ * that runs; with none running it is another program's doing, and waiting for that could take
+ * forever. A turn that `job.folder` reserved is taken over with its place.
  */
 export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
   Effect.gen(function* () {
@@ -786,14 +833,14 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
         const line = yield* queue(directory, place)
         const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job)
         const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job)
-        const room =
-          place.job.card === true
-            ? running.length === 0 || roomForHeavy(reading)
-            : onProcessor([...running, ...ahead]) < slots
+        const memory = options.memory ?? { total: totalmem(), free: reading.freeMemoryBytes }
+        // Alone it always may: it meets the ceiling of its own, and waiting would not end.
+        const fits = running.length === 0 || fitsMemory(place.job, [...running, ...ahead], memory)
+        const free = place.job.card === true || onProcessor([...running, ...ahead]) < slots
         const diskBusy =
           running.length > 0 && ((options.diskWait ?? diskWaitPercent)() ?? 0) >= DISK_BUSY_PERCENT
         const lease =
-          room && !diskBusy && !clashes(place.job, [...running, ...ahead])
+          free && fits && !diskBusy && !clashes(place.job, [...running, ...ahead])
             ? yield* tryAcquire(
                 directory,
                 // The jobs on the graphics card hold a file too, beside the slots.
@@ -832,9 +879,11 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
             [
               diskBusy
                 ? "waiting for the disk, which what runs keeps busy"
-                : place.job.card === true
-                  ? "waiting for the graphics card, or for the memory or the measurement that keeps it"
-                  : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
+                : free && !fits
+                  ? "waiting for memory: what this command needs does not fit beside what runs"
+                  : place.job.card === true
+                    ? "waiting for the graphics card, or for the measurement that keeps it"
+                    : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
               ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
               ...(ahead.length === 0 ? [] : [`${ahead.length} ahead in line`]),
               "light work needs no slot and can go on meanwhile",

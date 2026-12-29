@@ -20,7 +20,6 @@ import {
   CLOUD_IDENTITY,
   CONTEXT_BUDGET,
   ROOT_TAKEOVER,
-  ROOT_TEXT,
 } from "../../../runtime/src/cli/sessioncontext.ts"
 import { BUNDLED_VERSION } from "../../../runtime/src/cli/version.ts"
 import { T3_RULES } from "../../../runtime/src/instructions/t3-code.ts"
@@ -101,7 +100,7 @@ describe("hook session-start", () => {
         })
       for (const agent of [undefined, "general-purpose"])
         expect(await hook("session-start", start(agent), stated)).toEqual({
-          stdout: context(`${ROOT_TEXT}\n\n${DATA_NOTICE}\n\n${state}`),
+          stdout: context(`${ROOT_TAKEOVER}\n\n${DATA_NOTICE}\n\n${state}`),
           stderr: "",
           code: 0,
         })
@@ -110,7 +109,7 @@ describe("hook session-start", () => {
     }
   })
 
-  test("sends a main thread that is not the root to the root file, or gives it the root text where that file cannot be read", async () => {
+  test("sends a main thread that is not the root to the root file", async () => {
     const stated = await mkdtemp(join(tmpdir(), "holyagent-hook-readable-"))
     try {
       expect((await cli(["intent", "create"], '{"objective":"Ship it"}', stated)).code).toBe(0)
@@ -123,13 +122,7 @@ describe("hook session-start", () => {
               .stdout,
           )
           expect(text).toStartWith(takeover)
-          expect(text).not.toContain(ROOT_TEXT)
         }
-      // No plugin folder, or a folder without the file.
-      for (const env of [{}, { CLAUDE_PLUGIN_ROOT: "/opt/plugin" }]) {
-        const text = additional((await hook("session-start", start(), stated, env)).stdout)
-        expect(text).toContain(ROOT_TEXT)
-      }
     } finally {
       await rm(stated, { recursive: true, force: true })
     }
@@ -150,7 +143,7 @@ describe("hook session-start", () => {
           const result = await hook("session-start", payload, legacyOnly)
           expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
           const text = additional(result.stdout)
-          expect(text).toStartWith(ROOT_TEXT)
+          expect(text).toStartWith(ROOT_TAKEOVER)
           expect(text).toContain("holyagent-cli migrate --dry-run")
           expect(text).toContain("`holyagent-cli migrate`")
           expect(text).not.toContain("holyagent status:")
@@ -160,7 +153,7 @@ describe("hook session-start", () => {
           (await hook("session-start", start("holyagent"), legacyOnly)).stdout,
         )
         expect(root).toContain("holyagent-cli migrate --dry-run")
-        expect(root).not.toContain(ROOT_TEXT)
+        expect(root).not.toContain(ROOT_TAKEOVER)
         // A legacy folder ignored once `.holyagent` exists.
         await mkdir(join(legacyOnly, ".holyagent"))
         const migrated = additional((await hook("session-start", start(), legacyOnly)).stdout)
@@ -456,6 +449,9 @@ describe("hook agent-launch", () => {
   })
 })
 
+/** The takeover line as the hook fills it in for the plugin folder these tests name. */
+const SENT = ROOT_TAKEOVER.replaceAll("${CLAUDE_PLUGIN_ROOT}", () => "/opt/plugin")
+
 describe("hook root-rules, a main thread whose SessionStart output never arrived", () => {
   const PLUGIN = { CLAUDE_PLUGIN_ROOT: "/opt/plugin" }
   const prompt = (session_id: string, extra: Record<string, unknown> = {}) => ({
@@ -476,7 +472,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     source,
   })
   const delivery = (hookEventName: string) => ({
-    stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: ROOT_TEXT } })}\n`,
+    stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: SENT } })}\n`,
     stderr: "",
     code: 0,
   })
@@ -570,7 +566,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
   test("a SessionStart that did deliver is not followed by a second delivery", async () => {
     await withMarkers(async (env) => {
       const started = await hook("session-start", start("s6"), project, env)
-      expect(additionalOf(started.stdout)).toContain(ROOT_TEXT)
+      expect(additionalOf(started.stdout)).toContain(SENT)
       expect(await root("root-rules", prompt("s6"), env)).toEqual(nothing)
       expect(await root("root-rules", tool("s6"), env)).toEqual(nothing)
     })
@@ -580,7 +576,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     await withMarkers(async (env) => {
       expect(await root("root-rules", prompt("s8"), env)).toEqual(delivery("UserPromptSubmit"))
       const compacted = await hook("session-start", start("s8", "compact"), project, env)
-      expect(additionalOf(compacted.stdout)).toContain(ROOT_TEXT)
+      expect(additionalOf(compacted.stdout)).toContain(SENT)
       expect(await root("root-rules", tool("s8"), env)).toEqual(nothing)
     })
   })
@@ -675,7 +671,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       async (env) => {
         const started = await hook("session-start", start("s14"), project, env)
         expect({ code: started.code, stderr: started.stderr }).toEqual({ code: 0, stderr: "" })
-        expect(additionalOf(started.stdout)).toContain(ROOT_TEXT)
+        expect(additionalOf(started.stdout)).toContain(SENT)
         expect(await readFile(victim, "utf8")).toBe("keep me")
         expect(await root("root-rules", prompt("s14"), env)).toEqual(nothing)
       },
@@ -691,7 +687,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         ...temporaryIn(blocked),
       })
       expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
-      expect(additionalOf(result.stdout)).toContain(ROOT_TEXT)
+      expect(additionalOf(result.stdout)).toContain(SENT)
     } finally {
       await rm(blocked, { recursive: true, force: true })
     }
@@ -855,7 +851,7 @@ describe("hook session-start, when the project state cannot be read", () => {
       )
       expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
       const text = additionalOf(result.stdout)
-      expect(text).toContain(ROOT_TEXT)
+      expect(text).toContain(SENT)
       expect(text).toContain("Project state could not be read (CorruptRecord)")
     } finally {
       await rm(directory, { recursive: true, force: true })

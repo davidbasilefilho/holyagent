@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: waits-in-line-and-does-the-rest
+context:
+  scaffold_script: setup.sh

@@ -23,6 +23,11 @@ fi
 export TMPDIR="${HOLYAGENT_EVAL_TMPDIR:-$repo/.e}"
 mkdir -p "$TMPDIR"
 
+# A version manager's shim of Bun needs the user's home folder, which the run's sandbox hides, so the
+# folder of the real program goes first; the HolyAgent CLI and the fixtures' projects run on it.
+PATH="$(dirname "$(bun -p process.execPath)"):$PATH"
+export PATH
+
 cd "$checkout"
 claude plugin eval . \
   --eval-dir evals \

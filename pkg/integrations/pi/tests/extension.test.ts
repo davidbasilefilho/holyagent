@@ -16,6 +16,7 @@ import type {
 import { assignment, intent, makeContext } from "@holyagent/core"
 import { piPackageSource, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
 import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
+import { DATA_NOTICE } from "@holyagent/core/domain/project-data.ts"
 import { providerEnv, routedModels } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { Effect, Schema } from "effect"
@@ -502,8 +503,11 @@ describe("the context", () => {
         { flag, start: { reason: "resume" }, packageRoot: INSTALL_ROOT },
       )
       expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
-      expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
-      expect(delivered?.message?.content.length).toBeGreaterThan(1000)
+      const content = delivered?.message?.content ?? ""
+      // A session's root text leads the state and is not part of the budget.
+      const state = content.slice(content.indexOf(DATA_NOTICE))
+      expect(state.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      expect(state.length).toBeGreaterThan(1000)
     }
     await removeTemporary(directory)
   })
@@ -516,7 +520,6 @@ describe("the context", () => {
     expect(delivered?.message?.customType).toBe(CONTEXT_MESSAGE)
     expect(delivered?.message?.content).toContain("# Root agent")
     expect(delivered?.message?.content).not.toContain("holyagent status:")
-    expect(delivered?.message?.content.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
   })
 })
 
@@ -2974,7 +2977,7 @@ describe("the context after a resume or a compaction, read from the extension's 
     })
   })
 
-  test("a session role gets the root text within the budget, and a specialist's context is unchanged", async () => {
+  test("a session role gets the root text and the requirements, and a specialist's context is unchanged", async () => {
     await withProject(async ({ context, start }) => {
       await Effect.runPromise(
         intent.create(context, { objective: "Close the gaps", requirements: REQUIREMENTS }),
@@ -2982,7 +2985,7 @@ describe("the context after a resume or a compaction, read from the extension's 
       const session = (await start("resume", "session")).content ?? ""
       expect(session).toContain("# Root agent")
       expect(session).toContain("holyagent status:")
-      expect(session.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+      expect(session).toContain("holyagent requirements:")
       const specialist = (await start("resume", "specialist")).content ?? ""
       expect(specialist).toContain("holyagent status:")
       expect(specialist).not.toContain("holyagent requirements:")
