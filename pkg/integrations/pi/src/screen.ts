@@ -39,14 +39,14 @@ export const SCREEN_DESCRIPTION =
  * computer-use or browse tools.
  */
 export const HEADLESS_SCREEN_DESCRIPTION =
-  "Launched for an Assignment that carries the screen capability on a headless machine, or on one whose system gives agents a screen of its own: it uses the system's screen where there is one, and otherwise a headless browser (browser-use, or T3's preview tools in a session T3 hosts, where browser-use is not started), with no other desktop control."
+  "Use this agent for an Assignment needing a screen on a machine without a desktop or on one whose system gives agents their own screen; it uses the system screen when available, otherwise a headless browser (`browser-use`, or T3 Code's preview tools in a session T3 Code hosts), and has no other desktop control."
 
 /**
  * What the prompt of a headless screen specialist adds after the agent's. The file is the same on
  * every machine, so it sends the specialist to the brief for the system's screen.
  */
 export const HEADLESS_SCREEN_NOTE =
-  "You have a headless browser for web pages and no desktop control. Where the system gives agents a screen of its own, that screen takes the browser's place, and the brief names it and how to reach it."
+  "You have a headless browser for web pages and no control of a desktop. Where the system gives agents their own screen, that screen replaces the browser; your brief names it and explains how to reach it."
 
 /** Whether an agent name is a screen specialist's: a specialist's, with {@link SCREEN_AGENT_SUFFIX}. */
 export const isScreenAgent = (agent: string | undefined): boolean =>

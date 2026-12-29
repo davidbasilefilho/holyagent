@@ -7,8 +7,8 @@ bun = "1"
 hk = "2"
 # Checks the GitHub Actions workflows; the `lint:workflows` task runs it.
 arbitre = "3"
-# The compiler of the Blood code, exact because before 1.0 any release can break it. After an upgrade
-# run `mise run skill:blood`, so the skill in .claude/skills describes the version in use.
+# The compiler of the Blood code, exact because before 1.0 any release can break it. `deps:update`
+# also copies its skill, so the one in .claude/skills describes the version in use.
 blood = "0.0.26"
 
 [settings]
@@ -197,7 +197,7 @@ run = ["bun scripts/bump-version.ts patch", { task = "build" }]
 # stable release line, never a prerelease.
 
 [tasks."skill:blood"]
-description = "Copy the Blood skill of the installed version into .claude/skills/blood (run it after an upgrade of Blood)"
+description = "Copy the Blood skill of the installed version into .claude/skills/blood (deps:update runs it)"
 run = """
 set -eu
 blood_dir="$(dirname "$(mise which blood)")"

@@ -14,7 +14,7 @@ Put criteria on record before changing anything. User-stated criteria come first
 
 Capture the starting point before the first trial (noting the version it ran on and whether it was run or only read).
 
-After recording the baseline, each measured or observed criterion gets one target: a clear, realistic, worthwhile gain, not the ideal; yes/no checks need none. Given only a direction, set the target, note how to judge it, record it, and continue without waiting. Change yours only if the first real comparison shows it too easy or unreachable; never loosen or replace the user's. Stop once targets are met; extra trials cost usage. A stretch goal, further on the same measure without widening scope, exists only if requested or enabled in HolyAgent settings (the baseline command says when). Then continue while changes can realistically reach it; missing it is no failure.
+After recording the baseline, each measured or observed criterion gets one target: a clear, realistic, worthwhile gain, not the ideal; yes/no checks need none. Given only a direction, set the target, note how to judge it, record it, and continue without waiting. Change yours only if the first real comparison shows it too easy or unreachable; never loosen or replace the person's. Stop once targets are met; extra trials cost usage. A stretch goal, further on the same measure without widening scope, exists only if requested or enabled in HolyAgent settings (the baseline command says when). Then continue while changes can realistically reach it; missing it is no failure.
 
 ## Run honest, reversible trials
 

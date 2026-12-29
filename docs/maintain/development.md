@@ -30,7 +30,7 @@ The repository has two toolchains side by side: Bun for TypeScript and [Blood](h
 | `verify:static`                                             | Run `check`, `lint`, `lint:workflows`, `fmt:check`, `test:node`, and `test:blood`                                                          |
 | `check`, `lint`, `lint:fix`, `fmt`, `fmt:check`             | Bun 1.5+ type check (TypeScript 7.1), type-aware lint (`eslint-plugin-jsdoc`), and formatting; `check` and `lint` cover the Blood code too |
 | `lint:workflows`                                            | Check `.github/workflows/*.yml` with `arbitre`                                                                                             |
-| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; run it after an upgrade                                        |
+| `skill:blood`                                               | Copy the Blood skill of the installed compiler into `.claude/skills/blood`; `deps:update` runs it                                          |
 | `test` / `test:run`                                         | Run the full parallel test suite (`test` queues via the heavy-check lease; `test:run` runs immediately)                                    |
 | `test:impact`                                               | Run only tests reachable from changed files (`-- --base origin/dev`, with optional `--reuse`)                                              |
 | `test:node`                                                 | Run `*.node.test.ts` on Node.js to verify the Node fallback                                                                                |

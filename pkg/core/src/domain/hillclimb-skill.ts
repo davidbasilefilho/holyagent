@@ -89,7 +89,7 @@ const body = (record: Hillclimb): string =>
     "",
     "## Goals of this run",
     "",
-    "Right after recording the baseline, set the goals its `next` line asks for, with the command that line gives, which keeps the criterion text and the baseline as they are. Make a target a clear, realistic gain worth the work, not the ideal. Given only a direction, set and record one, note how to judge it, and proceed without waiting; revise yours only if the first real comparison shows it too easy or unreachable, never replacing or loosening the person's. Stop once the targets are met. With a stretch, continue toward it on the same measure without widening the scope while a change can plausibly reach it; missing it is no failure.",
+    "Right after recording the baseline, run the `next` line's command to set the requested goals; criteria and baseline stay intact. A target is a clear, realistic gain over baseline worth the work, not the ideal. Given only a direction, choose the target, record it with how it is judged, and continue without waiting. Change only goals you chose, and only if the first real comparison shows one too easy or out of reach. Stop when targets are met. With a stretch, continue on the same measure and scope while a change can reach it; missing it is no failure.",
     "",
     "## What a trial may change",
     "",

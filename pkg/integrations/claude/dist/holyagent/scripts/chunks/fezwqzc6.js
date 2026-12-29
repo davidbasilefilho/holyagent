@@ -251,7 +251,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./rx38aphv.js";
+} from "./6dhk0fqq.js";
 import {
   parseToml,
   readTextPrefix,
@@ -286,7 +286,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./7p94523d.js";
+} from "./jhrawk57.js";
 import {
   DEFAULT_CONFIG,
   PI_WORKFLOW_AGENT_PREFIX,
@@ -305,12 +305,12 @@ import {
   wordsFor,
   pinsAgents,
   launchedAgent
-} from "./3y8aa5qm.js";
+} from "./c960ea05.js";
 import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./0968f1wy.js";
+} from "./081r3d5x.js";
 import {
   HARNESSES,
   harnessOf,
@@ -318,7 +318,7 @@ import {
 } from "./ehzyjc6z.js";
 import {
   package_default
-} from "./adq9ndhe.js";
+} from "./myvykdbg.js";
 import {
   passthrough,
   transform,
@@ -10953,7 +10953,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./8sfh6n44.js"));
+var setupCommands = () => promise(() => import("./t827w2b3.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
