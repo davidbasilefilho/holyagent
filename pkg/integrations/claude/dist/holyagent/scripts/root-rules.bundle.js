@@ -9459,7 +9459,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.13";
+var version = "0.6.14";
 var package_default = {
   name: "holyagent",
   version,
@@ -11277,13 +11277,12 @@ var Said = fromJsonString2(Struct({
   })
 }));
 var isLong = (text) => text !== undefined && Array.from(text).length >= LONG_ANSWER;
-var answersUnseen = (tail) => {
+var answersUnseen = (newestFirst) => {
   let unseen = 0;
   let long = false;
   let drawn = false;
-  for (const line of tail.split(`
-`).toReversed()) {
-    if (line.includes('"type":"user"') && !line.includes('"tool_result"') && !line.includes('"isMeta":true')) {
+  for (const step of newestFirst) {
+    if (step === "asked") {
       if (long && drawn)
         return unseen;
       if (long)
@@ -11292,22 +11291,37 @@ var answersUnseen = (tail) => {
       drawn = false;
       continue;
     }
-    if (!line.includes('"type":"assistant"'))
-      continue;
-    const entry = getOrUndefined(decodeUnknownOption2(Said)(line));
-    for (const { text, name = "", input } of entry?.message.content ?? []) {
-      if (name.endsWith("__html_render"))
+    for (const { text, drew } of step) {
+      if (drew)
         drawn = true;
-      if (isLong(text) || name.endsWith("__send_to_user") && isLong(input?.message))
+      if (isLong(text))
         long = true;
     }
   }
   return unseen;
 };
-var visualsLine = (tail) => {
-  const unseen = answersUnseen(tail);
+function* transcriptSteps(tail) {
+  for (const line of tail.split(`
+`).toReversed()) {
+    if (line.includes('"type":"user"') && !line.includes('"tool_result"') && !line.includes('"isMeta":true')) {
+      yield "asked";
+      continue;
+    }
+    if (!line.includes('"type":"assistant"'))
+      continue;
+    const entry = getOrUndefined(decodeUnknownOption2(Said)(line));
+    if (entry !== undefined)
+      yield entry.message.content.map(({ text, name = "", input }) => ({
+        text: name.endsWith("__send_to_user") ? input?.message : text,
+        drew: name.endsWith("__html_render")
+      }));
+  }
+}
+var visualsLine = (newestFirst) => {
+  const unseen = answersUnseen(newestFirst);
   return unseen < UNSEEN_ANSWERS ? undefined : `The last ${unseen} longer answers in this thread had no visual.`;
 };
+var transcriptVisualsLine = (tail) => visualsLine(transcriptSteps(tail));
 
 var t3_code_default = `# T3 Code
 
@@ -17770,7 +17784,7 @@ var ANSWERS_TAIL = 8 * 1024 * 1024;
 var visualsNoticeFor = (transcript, env) => typeof transcript !== "string" || !env.T3CODE_THREAD_ID || env.CLAUDE_CODE_ENTRYPOINT !== "t3-code" ? succeed6(undefined) : gen2(function* () {
   const size = yield* sync2(() => fileSize(transcript));
   const bytes = yield* tryPromise2(() => readByteRange(transcript, Math.max(0, size - ANSWERS_TAIL), size));
-  return visualsLine(new TextDecoder().decode(bytes));
+  return transcriptVisualsLine(new TextDecoder().decode(bytes));
 }).pipe(orElseSucceed2(() => {
   return;
 }));

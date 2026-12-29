@@ -22165,7 +22165,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join20, resolve as resolve9 } from "node:path";
-var version = "0.6.13";
+var version = "0.6.14";
 var package_default = {
   name: "holyagent",
   version,
@@ -43193,7 +43193,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-63d61d7449b4", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-5793a0334d58", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
@@ -43317,17 +43317,75 @@ var clockText = (at) => {
 var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt >= ELAPSED_MS) ? undefined : `Now ${clockText(now)} (${spanText(now - repliedAt)} since last reply).`;
 var longCallLine = (startedAt, now) => startedAt === undefined || !(now - startedAt >= ELAPSED_MS) ? undefined : `Command ran for ${spanText(now - startedAt)}.`;
 
+init_dist();
+var LONG_ANSWER = 400;
+var UNSEEN_ANSWERS = 2;
+var Said = fromJsonString2(Struct({
+  message: Struct({
+    content: ArraySchema(Struct({
+      text: optional2(String6),
+      name: optional2(String6),
+      input: optional2(Struct({ message: optional2(String6) }))
+    }))
+  })
+}));
+var isLong = (text) => text !== undefined && Array.from(text).length >= LONG_ANSWER;
+var answersUnseen = (newestFirst) => {
+  let unseen = 0;
+  let long = false;
+  let drawn = false;
+  for (const step of newestFirst) {
+    if (step === "asked") {
+      if (long && drawn)
+        return unseen;
+      if (long)
+        unseen += 1;
+      long = false;
+      drawn = false;
+      continue;
+    }
+    for (const { text, drew } of step) {
+      if (drew)
+        drawn = true;
+      if (isLong(text))
+        long = true;
+    }
+  }
+  return unseen;
+};
+var visualsLine = (newestFirst) => {
+  const unseen = answersUnseen(newestFirst);
+  return unseen < UNSEEN_ANSWERS ? undefined : `The last ${unseen} longer answers in this thread had no visual.`;
+};
+
 var lastReply = (ctx) => {
   const entry = ctx.sessionManager.getBranch().findLast((item) => item.type === "message" && item.message.role === "assistant");
   return entry === undefined ? undefined : Date.parse(entry.timestamp);
 };
+function* branchSteps(ctx) {
+  for (const item of ctx.sessionManager.getBranch().toReversed()) {
+    if (item.type !== "message")
+      continue;
+    if (item.message.role === "user")
+      yield "asked";
+    if (item.message.role === "assistant")
+      yield item.message.content.map((part) => part.type === "text" ? { text: part.text } : {
+        drew: part.type === "toolCall" && /__html_render\b/.test(`${part.name} ${JSON.stringify(part.arguments)}`)
+      });
+  }
+}
 var registerSessionClock = (pi, options) => {
   const started = new Map;
   const quiet = (effect) => options.off() ? undefined : runSync2(effect.pipe(catchCause2(() => succeed6(undefined))));
   pi.on("before_agent_start", (_event, ctx) => quiet(gen2(function* () {
     const repliedAt = yield* try_2(() => lastReply(ctx));
-    const line = pauseLine(repliedAt, yield* currentTimeMillis2);
-    return line === undefined ? undefined : { message: options.notice(line) };
+    const lines = [
+      pauseLine(repliedAt, yield* currentTimeMillis2),
+      options.draws() ? visualsLine(branchSteps(ctx)) : undefined
+    ].filter((line) => line !== undefined);
+    return lines.length === 0 ? undefined : { message: options.notice(lines.join(`
+
+`)) };
   })));
   pi.on("tool_execution_start", (event) => {
     if (event.parentToolCallId !== undefined)
@@ -44669,7 +44727,11 @@ ${note}`;
     off: () => held?.gatesOff === true,
     fill
   });
-  registerSessionClock(pi, { off: () => held?.gatesOff === true, notice });
+  registerSessionClock(pi, {
+    off: () => held?.gatesOff === true,
+    draws: () => held?.t3 === true && !isChild(),
+    notice
+  });
   registerCodex(pi, {
     settings: () => held?.codex,
     notify: (text) => {

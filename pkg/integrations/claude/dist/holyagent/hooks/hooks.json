@@ -47,6 +47,20 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(sleep *)",
+            "command": "sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/scripts/wait-lock.sh"
+            ],
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

@@ -8,7 +8,7 @@ import { Effect } from "effect"
 
 import { isolatedGitEnv } from "./git.ts"
 import { digestedTest, digestsOf, partOf } from "./test-cache.ts"
-import { buildGraph } from "./test-graph.ts"
+import { buildGraph, type Graph } from "./test-graph.ts"
 import { bunTest } from "./test-impact.ts"
 
 const repository = join(import.meta.dir, "..")
@@ -96,6 +96,28 @@ describe("a result saved by the files a test can reach", () => {
       rmSync(root, { recursive: true, force: true })
     }
   }, 60_000)
+
+  test("follows a link to a folder to the files in it", async () => {
+    const root = mkdtempSync(join(tmpdir(), "holyagent-test-digest-"))
+    try {
+      mkdirSync(join(root, "real"))
+      writeFileSync(join(root, "real/a.txt"), "1")
+      symlinkSync("real", join(root, "link"), "dir")
+      const graph = {
+        files: new Set(["link", "one.test.ts", "real/a.txt"]),
+        edges: new Map([["one.test.ts", new Set(["link"])]]),
+        scanning: new Set<string>(),
+      } as never as Graph
+      writeFileSync(join(root, "one.test.ts"), "")
+      const digest = async () => (await digestsOf(["one.test.ts"], root, graph)).get("one.test.ts")
+      const before = await digest()
+      expect(await digest()).toBe(before)
+      writeFileSync(join(root, "real/a.txt"), "2")
+      expect(await digest()).not.toBe(before)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
 
   test("is never known for a test that has no digest", async () => {
     const root = mkdtempSync(join(tmpdir(), "holyagent-test-digest-"))
