@@ -965,7 +965,7 @@ export interface Steps {
     root: string,
   ) => Effect.Effect<void, CommandError | FileError | SourceError>
   /** Copies the Blood skill of the version the lock now names into the repository. */
-  readonly copySkill: (root: string) => Effect.Effect<void, CommandError>
+  readonly copySkill: (root: string) => Effect.Effect<void, CommandError | SourceError>
 }
 
 /**
