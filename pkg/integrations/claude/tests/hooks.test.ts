@@ -650,7 +650,7 @@ describe("the hooks as the host runs them", () => {
     return Promise.all(payloads.map((payload) => spawnLikeHost(entry, plugin, payload)))
   }
 
-  test("each hook is bun with arguments and runs from a plugin root with spaces, without a shell", async () => {
+  test("each hook starts with bun or its start script and runs from a plugin root with spaces", async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent plugin root "))
     try {
       for (const name of [
@@ -662,6 +662,7 @@ describe("the hooks as the host runs them", () => {
         "workflow-hook.js",
         "workflow-hook.bundle.js",
         "empty-bunfig.toml",
+        "start-hook.sh",
       ])
         await Bun.write(
           join(root, "scripts", name),
@@ -669,7 +670,7 @@ describe("the hooks as the host runs them", () => {
         )
       const listed = await entries()
       expect(listed.length).toBeGreaterThan(0)
-      expect(new Set(listed.map((entry) => entry.command))).toEqual(new Set(["bun"]))
+      expect(new Set(listed.map((entry) => entry.command))).toEqual(new Set(["bun", "sh"]))
       const results = await Promise.all(
         listed.map((entry) => spawnLikeHost(entry, root, { tool_name: "Bash", tool_input: {} })),
       )

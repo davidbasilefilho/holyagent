@@ -2,7 +2,7 @@ name: Ahead-of-time build
 
 # Builds the scripts of the Claude Code plugin ahead of time, once for each system. The tag
 # `holyagent-aot-<id>` records their checksums and its release holds them, where the id names the
-# JavaScript, the Bun and the options they come from. A plugin that carries the same id downloads them by itself.
+# sources, the tools and the options they come from. A plugin that carries the same id downloads them by itself.
 # docs/maintain/aot-builds.md has the design.
 #
 # It runs on the two branches the plugin is installed from. They are also the only ones that get the

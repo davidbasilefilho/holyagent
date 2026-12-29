@@ -24,12 +24,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "sh",
             "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/root-rules.js",
-              "hook",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
+              "root-rules.js",
               "root-rules"
             ],
             "timeout": 10
@@ -78,12 +76,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "sh",
             "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
+              "hook.js",
               "push-check"
             ],
             "timeout": 10,
@@ -96,12 +92,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "sh",
             "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
+              "hook.js",
               "push-check"
             ],
             "timeout": 10,
@@ -151,12 +145,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "sh",
             "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
+              "hook.js",
               "stop-reminder"
             ],
             "timeout": 10

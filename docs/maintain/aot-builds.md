@@ -2,13 +2,17 @@
 
 Claude Code hooks and CLI calls start a new Bun process each time. Ahead-of-time (AOT) builds compile those bundles to native machine code via [Bun AOT](https://bun.com/docs/compiler/aot), cutting startup time roughly 2–4× on Linux (median of 30 runs on Bun 1.5.0: `holyagent-cli help` 144 → 33 ms, `hook stop-reminder` 168 → 43 ms, `hook root-rules` 54 → 28 ms, `holyagent state mode` 447 → 99 ms; macOS not yet measured).
 
+A build also holds the program written in Blood (`apps/holyagent`), which needs no Bun and answers the hooks `root-rules`, `push-check` and `stop-reminder` in about a millisecond.
+
 When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Pi, Codex, and the npm CLI always run JavaScript.
 
 ## Startup and fallback
 
 `pkg/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
 
-JavaScript runs instead whenever:
+The hooks that the program in Blood answers start with `scripts/start-hook.sh`, which looks at local files only and forks nothing. When the program for this system has its `.ok` file, it runs and is given the command of the JavaScript for what it cannot answer; otherwise that command runs. It does not depend on the version of Bun, on `BUN_OPTIONS` or on the size and time of its file: a damaged program is found, and taken back, at the next session start.
+
+The scripts run as JavaScript whenever:
 
 - your Bun version differs from the exact version that compiled the build;
 - no build exists for your OS/arch or current script hash, or download/verification failed;
@@ -18,9 +22,9 @@ JavaScript runs instead whenever:
 
 ## Build lifecycle and verification
 
-`mise run build` computes a deterministic build id from the Bun version, script bundle contents, and compiler options.
+`mise run build` computes a deterministic build id from the Bun version, script bundle contents, compiler options, and what the program in Blood is made from (its sources, the version of Blood, and the `build:blood` task).
 
-1. **Build & publish (`.github/workflows/aot.yml`):** on pushes to protected `dev` or `main` that change scripts, compiles on `linux-x64` and `macos-arm64`, commits checksums in `builds.json` on an immutable `holyagent-aot-<id>` tag (created only by the reconcile App), and uploads `<system>.aot.gz` (~10 MB) to that tag's GitHub release.
+1. **Build & publish (`.github/workflows/aot.yml`):** on pushes to protected `dev` or `main` that change scripts, compiles on `linux-x64` and `macos-arm64`, commits checksums in `builds.json` on an immutable `holyagent-aot-<id>` tag (created only by the reconcile App), and uploads `<system>.aot.gz` (~10 MB) and `<system>-native.aot.gz` (the program in Blood, under 1 MB) to that tag's GitHub release.
 2. **Download (`scripts/aot-fetch.js`):** spawned in the background by `session-start` (never blocks hooks). Enforces TLS verification even if `NODE_TLS_REJECT_UNAUTHORIZED=0`, validates `builds.json` schema/id/URLs, verifies unpacked size and SHA-256, runs a smoke check, and writes the `.ok` stamp into `${CLAUDE_PLUGIN_DATA}/aot/` (refusing symlinks). Stale builds are pruned after 7 days; background checksum re-verification removes `.ok` and re-downloads if a file is corrupted.
 
 Debug downloads manually with `bun "<plugin>/scripts/aot-fetch.js" "<data folder>/aot"`.
