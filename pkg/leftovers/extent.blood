@@ -4,15 +4,15 @@ namespace leftovers
 /// How long nothing may have changed in what is removed: three days, which a weekend does not reach by much.
 priv const QUIET_NS: i64 = 259_200_000_000_000
 
-/// Two of the same thing are equal as long as nobody touched it. The place and the times of the thing itself are not in
-/// it, since moving it aside changes them.
-@derive(Copy, Eq, Show)
+/// Two of the same folder are equal as long as nobody touched it. The place and the times of the folder itself are not
+/// in it, since moving it aside changes them.
+@derive(Copy, Eq, std.Json)
 priv struct Extent {
     entries: u64
     bytes: u64
     /// When the last of the entries changed, in nanoseconds since 1970.
     newest: i64
-    /// Entries named `.git`, but for the one of the folder itself.
+    /// Entries named `.git`.
     repositories: u64
 }
 
@@ -29,25 +29,22 @@ priv fn kind_at(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } {
 
 priv fn is_folder(path: str) -> bool needs { std.sys.Fs } { kind_at(path) is .Some(.Dir) }
 
-/// Looks at everything in `path`, which may be a file. An unpacked file keeps the time it had in its archive, and
-/// packages are often links to one file, whose own change time moves with every new link. So a file counts by its
-/// contents, and a folder also by its last change of any kind.
+/// Looks at everything in a folder, and fails when some of it is on another file system. An unpacked file keeps the time
+/// it had in its archive, and packages are often links to one file, whose own change time moves with every new link. So
+/// a file counts by its contents, and a folder also by its last change of any kind.
 priv fn extent_of(path: str) -> Extent needs { std.sys.Fs } fails { std.sys.IoError } {
     let top = std.sys.Fs.lstat(path)?
-    if top.kind != .Dir { return Extent { entries: 1, bytes: top.len, newest: top.modified.ns, repositories: 0 } }
     let seen = Extent { entries: 0, bytes: 0, newest: 0, repositories: 0 }
     let folders: Vec<str> = [path.clone()]
     while !folders.is_empty() {
         let folder = folders.pop() ?? break
         for entry in entries_of(folder)? {
-            let is_own = entry.name == ".git" && folder == path
-            // Git writes the link of a work tree again when it moves one.
-            if is_own && entry.kind == .File { continue }
             let at = std.path.join(folder, entry.name)
             let found = std.sys.Fs.lstat(at)?
+            if found.dev != top.dev { fail std.sys.io(.Invalid, at) }
             seen.entries += 1
             seen.newest = std.num.max(seen.newest, found.modified.ns)
-            if entry.name == ".git" && !is_own { seen.repositories += 1 }
+            if entry.name == ".git" { seen.repositories += 1 }
             if found.kind == .Dir {
                 seen.newest = std.num.max(seen.newest, found.changed.ns)
                 folders.push(at)

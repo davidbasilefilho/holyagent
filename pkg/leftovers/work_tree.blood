@@ -2,12 +2,33 @@
 namespace leftovers
 
 /// A work tree and when its `.git` was written, which tells it from another one that later has the same path.
-@derive(Eq, Show, std.Json)
+@derive(std.Json)
 priv struct Made { path: str, at: i64 }
 
-priv fn records(folder: str) -> str { std.path.join(folder, "work-trees") }
+/// What git keeps for a work tree that is locked, has submodules, or has something under way.
+priv const HELD: [str; 9] = [
+    "locked", "modules", "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-merge", "rebase-apply", "index.lock",
+]
 
-priv fn record_path(folder: str, path: str) -> str { std.path.join(records(folder), "${std.enc.hex_str(std.crypto.sha1(path))[..16]}.json") }
+priv fn made_folder(place: str) -> str { std.path.join(place, "work-trees") }
+
+/// A short name for `text`.
+priv fn key(text: str) -> str {
+    let hash = std.enc.hex_str(std.crypto.sha1(text))
+    hash[..16].clone()
+}
+
+/// The file in `folder` that speaks of `path`.
+priv fn record_path(folder: str, path: str) -> str { std.path.join(folder, "${key(path)}.json") }
+
+/// The texts of the records in `folder`.
+priv fn texts_in(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let texts: Vec<str> = []
+    for entry in (try entries_of(folder)).ok() ?? [] {
+        if entry.name.ends_with(".json") { texts.push(std.sys.Fs.read_text(std.path.join(folder, entry.name)) ?? continue) }
+    }
+    texts
+}
 
 /// When the link of the work tree at `path` was written, or none when no work tree is there.
 priv fn made_at(path: str) -> Option<i64> needs { std.sys.Fs } {
@@ -16,73 +37,132 @@ priv fn made_at(path: str) -> Option<i64> needs { std.sys.Fs } {
     if link.kind == .File { .Some(link.modified.ns) } else { .None }
 }
 
-priv fn write_record(folder: str, made: Made) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.make_dir_all(records(folder))?
-    std.sys.Fs.write_atomic(record_path(folder, made.path), std.json.encode(made))?
+/// The folder git keeps for the work tree at `path`: `<repository>/worktrees/<name>`.
+priv fn own_folder(path: str) -> Option<str> needs { std.sys.Fs } {
+    let link = std.sys.Fs.read_text(std.path.join(path, ".git")) ?? return .None
+    if !link.starts_with("gitdir: ") { return .None }
+    let own = std.sys.Fs.resolve(std.path.join(path, link[8..].trim())) catch { std.sys.IoError { .. } => return .None }
+    // The one of a submodule is in `modules`.
+    if (std.path.parent(own) ?? "").ends_with("/worktrees") { .Some(own) } else { .None }
 }
 
 /// Writes down that an agent made the work tree at `path`, if one is there that is not older than `since`. A command
-/// that names the person's own work tree and fails leaves an older one.
-pub fn note_work_tree(folder: str, path: str, since: std.time.Timestamp) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+/// that names the person's own work tree and fails leaves an older one. One in a scratch folder, or of a repository in
+/// one, is left out: git never runs there, since anything can have been unpacked in it.
+pub fn note_work_tree(folder: str, path: str, since: std.time.Timestamp) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let real = std.sys.Fs.resolve(path)?
-    if made_at(real) is .Some(at) && at >= since.ns { write_record(folder, Made { path: real, at })? }
+    let at = made_at(real) ?? return
+    let own = own_folder(real) ?? return
+    if at < since.ns || real.contains("/scratchpad/") || own.contains("/scratchpad/") { return }
+    let made = made_folder(place_of(folder) catch { Unknown {} => return })
+    std.sys.Fs.make_dir_all(made)?
+    std.sys.Fs.write_atomic(record_path(made, real), std.json.encode(Made { path: real, at }))?
 }
 
-/// Moves a work tree with git, which keeps its own note of the place.
-priv fn move_tree(common: str, from: str, to: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env } {
-    // Into a folder that is there, git would move it.
-    kind_at(to).is_none() && git(common, ["worktree", "move", from.clone(), to.clone()]).is_some()
+/// Whether a filter of the person or the repository can hide a change from git, as one that strips results from notebooks
+/// does. The one of Git LFS hides nothing.
+priv fn can_hide(path: str) -> bool needs { std.sys.Process, std.sys.Env } {
+    let names = git(path, ["config", "--name-only", "--list"]) ?? return true
+    names.lines().any { name => name.starts_with("filter.") && !name.starts_with("filter.lfs.") }
 }
 
-/// Puts a work tree back and writes down the new time of its link. Git may have been stopped between the move and its
-/// own note of it, and then would not move it again, but it repairs the note either way.
-priv fn return_tree(folder: str, common: str, path: str) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
-    if put_back(path) && git(common, ["worktree", "repair", path.clone()]).is_some() && made_at(path) is .Some(at) { write_record(folder, Made { path: path.clone(), at })? }
+/// The commits that `name` led to, as far as its log goes. Git starts it with the work tree.
+priv fn logged(path: str, name: str) -> Option<Vec<str>> needs { std.sys.Process, std.sys.Env } {
+    // Git would answer with the log of the branch instead.
+    if git(path, ["reflog", "exists", name.clone()]).is_none() { return .None }
+    let said = git(path, ["rev-list", "-g", name.clone(), "--"]) ?? return .None
+    .Some([line.clone() for line in said.lines()])
 }
 
-priv fn common_folder(path: str) -> Option<str> needs { std.sys.Process, std.sys.Env } {
-    git_line(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"])
+/// Whether the branch, which stays, or its log has every commit that was checked out in the work tree.
+priv fn has_commits(path: str, branch: str) -> bool needs { std.sys.Process, std.sys.Env } {
+    let args: Vec<str> = ["rev-list", "--ignore-missing", "--max-count=1"]
+    args.append_move(move logged(path, "HEAD") ?? return false)
+    args.push("--not")
+    args.append_move(move logged(path, branch) ?? return false)
+    args.push(branch.clone())
+    has_none(path, args)
 }
 
-/// Removes the work tree `made` when nothing of it is only there, and answers with it.
-priv fn clean_tree(
-    folder: str, made: Made, scratch: str,
-) -> Option<Item> needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Unknown } {
-    let path = made.path
-    let aside = "$path$ASIDE"
-    if kind_at(path).is_none() && made_at(aside).is_some() {
-        if common_folder(aside) is .Some(common) { return_tree(folder, common, path)? }
-        return .None
+/// Whether an ignored path is a folder that a tool makes again, or in one.
+priv fn is_in_rebuilt(path: str, ignored: str) -> bool needs { std.sys.Fs } {
+    let from: u64 = 0
+    loop {
+        let end = ignored.find_from("/", from) ?? return false
+        if is_rebuilt(std.path.join(path, ignored[..end].clone())) { return true }
+        from = end + 1
     }
+}
+
+/// Whether nothing is only in the work tree. `rows` is what git says of the files that are not as in the commit.
+priv fn is_spare(path: str, branch: str, rows: Vec<str>) -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    if !rows.all({ row => row.starts_with("!! ") && is_in_rebuilt(path, row[3..]) }) { return false }
+    // A lower case letter or an S: git was told not to look at the file.
+    let files = git(path, ["ls-files", "-v"]) ?? return false
+    if (files.lines().any { line => !line.starts_with("H ") }) { return false }
+    // A stash says `WIP on main: …` or `On main: …`; one with a name of its own can be from anywhere.
+    let stashes = git(path, ["stash", "list", "--format=%gs"]) ?? return false
+    let own = "n ${std.path.relative("refs/heads", branch)}: "
+    if (stashes.lines().any { line => line.contains(own) || !(line.starts_with("WIP on ") || line.starts_with("On ")) }) { return false }
+    // Names that only this work tree has.
+    has_none(path, ["for-each-ref", "refs/worktree", "refs/bisect", "refs/rewritten"]) && has_commits(path, branch)
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Pull { head_ref_oid: str }
+
+/// Whether GitHub merged a pull request of `branch` that ended at `head`.
+priv fn is_merged(path: str, branch: str, head: str) -> bool needs { std.sys.Process, std.sys.Env } {
+    let said = answer("gh", path, ["pr", "list", "--state", "merged", "--head", branch.clone(), "--limit", "20", "--json", "headRefOid"]) ?? return false
+    let pulls = std.json.decode<Vec<Pull>>(said) catch { std.json.Bad { .. } => return false }
+    pulls.any { pull => pull.head_ref_oid == head }
+}
+
+/// The commit of a work tree, asked of git's folder for it, so that git notes no new place of the work tree.
+priv fn head_of(own: str) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let said = git("/", ["--git-dir=$own", "rev-parse", "--verify", "HEAD"]) ?? return .None
+    .Some(said.trim().clone())
+}
+
+/// Whether no process works in the work tree, under its name or the other one. Not knowing is the same as one that does.
+priv fn is_unused(path: str) -> bool needs { std.sys.Fs, std.sys.Process } {
+    let users = read_users() catch { Unknown {} => return false }
+    !is_in_use(users, path, path) && !is_in_use(users, "$path$ASIDE", path)
+}
+
+/// Removes a work tree whose pull request is merged, or only what a tool makes again when more than that is in it. Its
+/// branch stays.
+priv fn clean_tree(place: str, made: Made) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let path = made.path
     if made_at(path) != .Some(made.at) {
         // Gone, or another one by now.
-        std.sys.Fs.remove(record_path(folder, path))?
-        return .None
+        std.sys.Fs.remove(record_path(made_folder(place), path))?
+        return
     }
+    let own = own_folder(path) ?? return
+    if (HELD.any { name => kind_at(std.path.join(own, name)).is_some() }) { return }
     let extent = extent_of(path)?
-    if extent.repositories > 0 || !is_quiet(std.num.max(extent.newest, made.at)) || is_in_use(read_users()?, path, path) { return .None }
-    let common = common_folder(path) ?? return .None
-    let head = git_line(path, ["rev-parse", "HEAD"])
-    if !is_spare_tree(path, scratch) || !move_tree(common, path, aside) { return .None }
-    let users = (try read_users()).ok()
-    let is_free = users is .Some(now) && !is_in_use(now, aside, path)
-    let is_same = is_free && (try extent_of(aside)).ok() == .Some(extent) && git_line(aside, ["rev-parse", "HEAD"]) == head
-    // Without force, so git looks for changes once more.
-    if !is_same || git(common, ["worktree", "remove", aside]).is_none() {
-        return_tree(folder, common, path)?
-        return .None
+    if extent.repositories != 1 || !is_quiet(std.num.max(extent.newest, made.at)) || !is_unused(path) || can_hide(path) { return }
+    let head = head_of(own) ?? return
+    let branch = (git(path, ["symbolic-ref", "-q", "HEAD"]) ?? return).trim().clone()
+    let status = git(path, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]) ?? return
+    let rows = [row.clone() for row in status.split("\0") if !row.is_empty()]
+    let items: Vec<Item> = []
+    if is_spare(path, branch, rows) { items.push(Item { path: path.clone(), own: own.clone(), extent }) } else {
+        for row in rows {
+            if !row.starts_with("!! ") || !row.ends_with("/") { continue }
+            let folder = std.path.join(path, row[3..row.len() - 1].clone())
+            if is_rebuilt(folder) { items.push(rebuilt_item(folder) ?? continue) }
+        }
     }
-    std.sys.Fs.remove(record_path(folder, path))?
-    .Some(Item { path: path.clone(), what: "work tree", extent })
+    if items.is_empty() || !branch.starts_with("refs/heads/") || !is_merged(path, branch[11..].clone(), head) { return }
+    remove(place, move items, { => is_unused(path) && head_of(own) == .Some(head.clone()) })?
 }
 
-priv fn clean_trees(folder: str, scratch: str, log: str) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } {
-    let written = (try entries_of(records(folder))).ok() ?? return
-    for entry in written {
-        if !entry.name.ends_with(".json") { continue }
-        let text = std.sys.Fs.read_text(std.path.join(records(folder), entry.name)) ?? continue
+priv fn clean_trees(place: str) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } {
+    for text in texts_in(made_folder(place)) {
         let made = std.json.decode<Made>(text) catch { std.json.Bad { .. } => continue }
-        let gone = (try clean_tree(folder, made, scratch)).ok() ?? continue
-        if gone is .Some(item) { write_down(log, item) }
+        let _ = (try clean_tree(place, made)).ok()
     }
 }

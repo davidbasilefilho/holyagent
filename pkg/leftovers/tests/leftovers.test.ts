@@ -25,7 +25,11 @@ const root = join(import.meta.dir, "..")
 const DAY = 86_400_000
 const SESSION = "0190a0b0-1111-4222-8333-444455556666"
 const TREE = "tree"
-const CLONE = "clone"
+const ASIDE = ".holyagent-removing"
+const TAG = "Signature: 8a477f597d28d172789f06886806bc55\n"
+const works = async (command: string) =>
+  (await $`sh -c ${command}`.quiet().nothrow()).exitCode === 0
+const canUnshare = process.platform === "linux" && (await works("unshare -rm true"))
 
 let built: string
 let trial: string
@@ -61,17 +65,22 @@ beforeEach(async () => {
   await mkdir(pad, { recursive: true })
   await mkdir(join(base, "home"))
   await Bun.write(transcript, "{}\n")
+  await mkdir(at("claude/sessions"))
+  await Bun.write(join(records(), "last-run"), "")
   // GitHub knows the merged pull requests in `merged.json`, and is out of reach without it.
   await script("gh", `exec cat "${base}/merged.json"`)
   await $`git init -q --bare ${at("remote.git")}`.env(env()).quiet()
   await $`git clone -q ${at("remote.git")} ${at("project")}`.env(env()).quiet()
-  await Bun.write(at("project/.gitignore"), "node_modules/\ndist/\nout/\n.env\n")
+  await Bun.write(
+    at("project/.gitignore"),
+    "node_modules/\ndist/\nbuild/\ntarget/\ncoverage/\nout/\n.venv/\n*.pyc\n.env\n",
+  )
   await Bun.write(at("project/code.ts"), "1\n")
   await commit("project", "first")
   await git("project", "push", "-q", "origin", "main")
 })
 afterEach(async () => {
-  // The program of `enter` says who it is.
+  // A program that a test started says who it is.
   const other = Number(
     await Bun.file(at("worker"))
       .text()
@@ -110,19 +119,14 @@ const commit = async (folder: string, message: string) => {
   return git(folder, "rev-parse", "HEAD")
 }
 const GIT = Bun.which("git") ?? "git"
-/** Has the shell run `then` right before or after the run calls git with `words`. */
-const whenGit = (words: string, when: "before" | "after", then: string) =>
-  script(
-    "git",
-    `case " $* " in *" ${words} "*)
-${when === "before" ? `${then}\nexec ${GIT} "$@"` : `${GIT} "$@"; code=$?\n${then}\nexit $code`};;
-esac
-exec ${GIT} "$@"`,
-  )
+/** The shell runs `then` whenever the run calls git. */
+const onGit = (then: string) => script("git", `${then}\nexec ${GIT} "$@"`)
+/** The shell runs `then` as the run asks GitHub, which is after its checks and before the removal. */
+const beforeRemoval = (then: string) => script("gh", `${then}\nexec cat "${base}/merged.json"`)
 
 const records = () => at("home/.holyagent/leftovers")
-const clean = (days = 4) =>
-  $`${trial} clean ${days} ${records()} ${at("scratch")} ${at("claude/projects")}`
+const clean = (days = 4, through: ReadonlyArray<string> = []) =>
+  $`${through} ${trial} clean ${days} ${records()} ${at("scratch")} ${at("claude/projects")}`
     .env(env())
     .cwd("/")
     .quiet()
@@ -136,20 +140,24 @@ const removed = async () => {
     .map((line) => JSON.parse(line) as { what: string; path: string; bytes: number; at: string })
 }
 
-/** Makes a work tree as an agent does, which the hook writes down. */
-const tree = async (...args: ReadonlyArray<string>) => {
-  await git(
-    "project",
-    "worktree",
-    "add",
-    "-q",
-    ...(args.length > 0 ? args : ["-b", "work"]),
-    at(TREE),
+const note = (since: number) =>
+  $`${trial} note ${records()} ${at(TREE)} ${since}`.env(env()).quiet()
+const merge = async () =>
+  Bun.write(
+    at("merged.json"),
+    JSON.stringify([{ headRefOid: await git(TREE, "rev-parse", "HEAD") }]),
   )
-  await $`${trial} note ${records()} ${at(TREE)} ${Date.now() - 60_000}`.env(env()).quiet()
+/** Makes a work tree as an agent does, which the hook writes down, with a commit that GitHub merged. */
+const tree = async () => {
+  await git("project", "worktree", "add", "-q", "-b", "work", at(TREE))
+  await note(Date.now() - 60_000)
+  await commit(TREE, "mine")
+  await merge()
 }
-const clone = async () => {
-  await $`git clone -q ${at("remote.git")} ${join(pad, CLONE)}`.env(env()).quiet()
+/** The folder with the records of this machine. */
+const place = async () => {
+  const names = await readdir(records(), { withFileTypes: true })
+  return join(records(), names.find((it) => it.isDirectory())?.name ?? "none")
 }
 /** What is below a folder: files with their text, links with where they lead. */
 const contents = async (folder: string) => {
@@ -182,102 +190,88 @@ const worker = (folder: string, name?: string) => $`sh -c ${enter(folder, name)}
 const later = (path: string, days: number) =>
   utimes(path, new Date(Date.now() + days * DAY), new Date(Date.now() + days * DAY))
 
-type Change = (repository: string) => Promise<unknown>
+type Change = () => Promise<unknown>
+const write = (name: string, text: string) => Bun.write(at(TREE, name), text)
 
-/** What a clone and a work tree have in common: each is changed in one way, and stays. */
-const OWN: Record<string, Change> = {
-  "a changed file": (it) => Bun.write(join(base, it, "code.ts"), "2\n"),
-  "a staged file": async (it) => {
-    await Bun.write(join(base, it, "code.ts"), "2\n")
-    await git(it, "add", "-A")
+/** Each changes a work tree that would go in one way, and it stays. */
+const STAYS: Record<string, Change> = {
+  "a changed file": () => write("code.ts", "2\n"),
+  "a staged file": async () => {
+    await write("code.ts", "2\n")
+    await git(TREE, "add", "-A")
   },
-  "an untracked file": (it) => Bun.write(join(base, it, "notes.md"), "mine\n"),
-  "an ignored file written by hand": (it) => Bun.write(join(base, it, ".env"), "KEY=1\n"),
-  "an ignored folder that can hold results": (it) =>
-    Bun.write(join(base, it, "out/run.csv"), "1\n"),
-  "a change git was told not to look at": async (it) => {
-    await git(it, "update-index", "--assume-unchanged", "code.ts")
-    await Bun.write(join(base, it, "code.ts"), "2\n")
+  "an untracked file": () => write("notes.md", "mine\n"),
+  "an ignored file written by hand": () => write(".env", "KEY=1\n"),
+  "a change git was told not to look at": async () => {
+    await git(TREE, "update-index", "--assume-unchanged", "code.ts")
+    await write("code.ts", "2\n")
   },
-  "a repository inside a folder of a build": async (it) => {
-    await $`git init -q ${join(base, it, "node_modules/mine")}`.env(env()).quiet()
+  "a change that a filter hides": async () => {
+    await git(TREE, "config", "filter.strip.clean", "echo 1")
+    await Bun.write(at("project/.git/info/attributes"), "*.ts filter=strip\n")
+    await write("code.ts", "results of hours\n")
+    await write("node_modules/a.js", "1")
   },
-  "a stash": async (it) => {
-    await Bun.write(join(base, it, "code.ts"), "2\n")
-    await git(it, "stash")
+  "a repository inside a folder a tool makes again": () =>
+    $`git init -q ${at(TREE, "node_modules/mine")}`.env(env()).quiet(),
+  "a stash": async () => {
+    await write("code.ts", "2\n")
+    await git(TREE, "stash")
   },
-  "a stash with a name": async (it) => {
-    await Bun.write(join(base, it, "code.ts"), "2\n")
-    await git(it, "stash", "store", "-m", "mine", await git(it, "stash", "create"))
-    await git(it, "checkout", "-q", "code.ts")
+  "a stash with a name": async () => {
+    await write("code.ts", "2\n")
+    await git(TREE, "stash", "store", "-m", "mine", await git(TREE, "stash", "create"))
+    await git(TREE, "checkout", "-q", "code.ts")
   },
-  "a merge under way": async (it) =>
-    Bun.write(join(await git(it, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), "x"),
-  "a commit on no remote": (it) => commit(it, "mine"),
-  "a detached commit on no remote": async (it) => {
-    await git(it, "checkout", "-q", "--detach")
-    await commit(it, "mine")
+  "a merge under way": async () =>
+    Bun.write(join(await git(TREE, "rev-parse", "--absolute-git-dir"), "MERGE_HEAD"), "x"),
+  "a commit after the merged one": () => commit(TREE, "more"),
+  "a detached commit": async () => {
+    await git(TREE, "checkout", "-q", "--detach")
+    await commit(TREE, "aside")
   },
-  "a commit left behind detached": async (it) => {
-    const branch = await git(it, "symbolic-ref", "--short", "HEAD")
-    await git(it, "checkout", "-q", "--detach")
-    await commit(it, "mine")
-    await git(it, "checkout", "-q", branch)
+  "a commit left behind detached": async () => {
+    await git(TREE, "checkout", "-q", "--detach")
+    await commit(TREE, "aside")
+    await git(TREE, "checkout", "-q", "work")
   },
-  "a commit that a reset took off its branch": async (it) => {
-    await commit(it, "mine")
-    await git(it, "reset", "-q", "--hard", "HEAD~1")
+  "a commit under a name that only it has": async () => {
+    const own = await git(TREE, "commit-tree", "HEAD^{tree}", "-m", "aside")
+    await git(TREE, "update-ref", "refs/worktree/mine", own)
   },
-  "a commit that a rebase replaced": async (it) => {
-    await Bun.write(join(base, it, "own.ts"), "1\n")
-    await commit(it, "mine")
-    await Bun.write(at("project/other.ts"), "1\n")
-    if (it !== TREE) await commit("project", "other")
-    else {
-      await git("project", "add", "-A")
-      await git("project", "commit", "-q", "-m", "other")
-    }
-    await git("project", "push", "-q", "origin", "main")
-    await git(it, "fetch", "-q")
-    await git(it, "rebase", "-q", "origin/main")
-    // What the branch is now, the remote has.
-    await git(it, "push", "-q", "origin", "HEAD:refs/heads/work")
+  "no log of what it had": async () =>
+    rm(join(await git(TREE, "rev-parse", "--absolute-git-dir"), "logs/HEAD")),
+  "a pushed branch that nobody merged": async () => {
+    await git(TREE, "push", "-q", "origin", "work")
+    await Bun.write(at("merged.json"), "[]")
   },
-  "a commit that the remote had once": async (it) => {
-    await commit(it, "mine")
-    await git(it, "push", "-q", "origin", "HEAD:refs/heads/work")
-    await git("project", "push", "-q", "--force", "origin", "main:refs/heads/work")
+  "no answer from GitHub": () => rm(at("merged.json")),
+  "a lock": () => git("project", "worktree", "lock", at(TREE)),
+  "a build of the last days": async () => {
+    await write("node_modules/a.js", "1")
+    await later(at(TREE, "node_modules/a.js"), 2)
   },
-  "a commit whose branch the remote deleted": async (it) => {
-    await commit(it, "mine")
-    await git(it, "push", "-q", "origin", "HEAD:refs/heads/work")
-    await git("project", "push", "-q", "origin", ":refs/heads/work")
-  },
-  "a remote that does not answer": () => rename(at("remote.git"), at("away.git")),
-  "a remote that can go like it": async (it) => {
-    await rename(at("remote.git"), join(pad, "remote.git"))
-    await git(it, "remote", "set-url", "origin", join(pad, "remote.git"))
-  },
-  "no log of what it had": async (it) =>
-    rm(join(await git(it, "rev-parse", "--absolute-git-dir"), "logs/HEAD")),
+  "a program that works in it": () => worker(at(TREE)),
+  "a program that names it": () => worker("/", at(TREE, "code.ts")),
+  "a program that enters between the check and the removal": () => beforeRemoval(enter(at(TREE))),
+  // Its processes are in no list here.
+  "a note that another machine or container made": async () =>
+    rename(await place(), join(records(), "0123456789abcdef")),
 }
 
 describe("a work tree stays with", () => {
-  for (const [name, change] of Object.entries(OWN))
+  for (const [name, change] of Object.entries(STAYS))
     test(name, async () => {
       await tree()
-      await change(TREE)
+      await change()
       await staysAfter(at(TREE))
     })
 
-  test("no agent that made it", async () => {
+  test("no agent that made it, or an age above that of the command that names it", async () => {
     await git("project", "worktree", "add", "-q", "-b", "work", at(TREE))
+    await merge()
     await staysAfter(at(TREE))
-  })
-
-  test("an age above that of the command that names it", async () => {
-    await git("project", "worktree", "add", "-q", "-b", "work", at(TREE))
-    await $`${trial} note ${records()} ${at(TREE)} ${Date.now() + 60_000}`.env(env()).quiet()
+    await note(Date.now() + 60_000)
     await staysAfter(at(TREE))
   })
 
@@ -290,136 +284,96 @@ describe("a work tree stays with", () => {
     await staysAfter(at(TREE))
   })
 
-  test("a lock", async () => {
-    await tree()
-    await git("project", "worktree", "lock", at(TREE))
-    await staysAfter(at(TREE))
-  })
-
   test("a change of the last days", async () => {
     await tree()
     await staysAfter(at(TREE), 2.9)
   })
 
-  test("a build of the last days", async () => {
-    await tree()
-    await Bun.write(at(TREE, "node_modules/a/index.js"), "1")
-    await later(at(TREE, "node_modules/a/index.js"), 2)
-    await staysAfter(at(TREE))
-  })
-
-  test("a pull request merged at another commit", async () => {
-    await tree()
-    await Bun.write(at("merged.json"), JSON.stringify([{ headRefOid: await commit(TREE, "mine") }]))
-    await commit(TREE, "more")
-    await staysAfter(at(TREE))
-  })
-
-  test("a detached commit beside a merged pull request", async () => {
-    await tree()
-    const head = await commit(TREE, "mine")
-    await git(TREE, "checkout", "-q", "--detach")
-    await commit(TREE, "aside")
-    await git(TREE, "checkout", "-q", "work")
-    await Bun.write(at("merged.json"), JSON.stringify([{ headRefOid: head }]))
-    await staysAfter(at(TREE))
-  })
-
-  test("a program that works in it", async () => {
-    await tree()
-    await worker(at(TREE))
-    await staysAfter(at(TREE))
-  })
-
-  test("a program that names it", async () => {
-    await tree()
-    await worker("/", at(TREE, "code.ts"))
-    await staysAfter(at(TREE))
-  })
-
-  test("a program that enters between the check and the removal", async () => {
-    await tree()
-    await whenGit("worktree move", "before", enter(at(TREE)))
-    await staysAfter(at(TREE))
-    expect(await git(TREE, "status", "--porcelain")).toBe("")
-  })
-
   test("a file that comes between the check and the removal", async () => {
     await tree()
-    await whenGit("worktree move", "before", `echo mine > "${at(TREE)}/.env"`)
+    await beforeRemoval(`echo mine > "${at(TREE)}/.env"`)
     await clean()
     expect(await Bun.file(at(TREE, ".env")).text()).toBe("mine\n")
-    expect(await removed()).toEqual([])
-  })
-
-  test("a file that comes last of all", async () => {
-    await tree()
-    await whenGit(
-      "worktree remove",
-      "before",
-      `echo mine > "${at(TREE)}.holyagent-leaving/notes.md"`,
-    )
-    await clean()
-    expect(await Bun.file(at(TREE, "notes.md")).text()).toBe("mine\n")
+    expect(await git(TREE, "status", "--porcelain")).toBe("")
     expect(await removed()).toEqual([])
   })
 
   test("a commit between the check and the removal", async () => {
     await tree()
-    await whenGit(
-      "worktree move",
-      "before",
-      `${GIT} -C "${at(TREE)}" commit -q --allow-empty -m mine`,
-    )
+    await beforeRemoval(`${GIT} -C "${at(TREE)}" commit -q --allow-empty -m more`)
     await clean()
-    expect(await git(TREE, "log", "-1", "--format=%s")).toBe("mine")
+    expect(await git(TREE, "log", "-1", "--format=%s")).toBe("more")
     expect(await removed()).toEqual([])
   })
-})
 
-describe("a clone stays with", () => {
-  const inPad = () => pad.slice(base.length + 1)
-  for (const [name, change] of Object.entries(OWN))
-    test(name, async () => {
-      await clone()
-      await change(join(inPad(), CLONE))
-      await staysAfter(join(pad, CLONE))
+  test.if(canUnshare)("a program that this list of processes does not have", async () => {
+    await tree()
+    await worker(at(TREE))
+    await clean(4, ["unshare", "-rpf", "--mount-proc"])
+    expect(await removed()).toEqual([])
+    expect(await exists(at(TREE, "code.ts"))).toBe(true)
+  })
+
+  test.if(canUnshare)("a folder that is mounted in it", async () => {
+    await tree()
+    await mkdir(at(TREE, "node_modules/data"), { recursive: true })
+    await Bun.write(at("outside/a.md"), "mine")
+    // In a script, as its words would count as a program that names the work tree.
+    const to = at(TREE, "node_modules/data")
+    await script("mounted", `mount --bind "${at("outside")}" "${to}" && exec "$@"`)
+    await clean(4, ["unshare", "-rm", at("bin/mounted")])
+    expect(await removed()).toEqual([])
+    expect(await Bun.file(at("outside/a.md")).text()).toBe("mine")
+    expect(await exists(at(TREE, "code.ts"))).toBe(true)
+  })
+
+  test("another file system in it", async () => {
+    await tree()
+    await mkdir(at(TREE, "node_modules"))
+    // Only Btrfs lets everybody make one.
+    if (!(await works(`btrfs subvolume create "${at(TREE)}/node_modules/data"`))) return
+    await write("node_modules/data/a.md", "mine")
+    await staysAfter(at(TREE))
+  })
+
+  for (const folder of ["dist", "build", "target", "coverage", "out"])
+    test(`an ignored ${folder}, but not the node_modules beside it`, async () => {
+      await tree()
+      await write(`${folder}/notes.md`, "mine")
+      await write("node_modules/a.js", "1")
+      await clean()
+      expect(await contents(at(TREE))).toEqual({
+        ".gitignore": expect.any(String),
+        "code.ts": "1\n",
+        [`${folder}/notes.md`]: "mine",
+      })
+      expect(await removed()).toMatchObject([
+        { what: "dependencies", path: at(TREE, "node_modules") },
+      ])
     })
 
-  test("a commit on another branch", async () => {
-    await clone()
-    const it = join(inPad(), CLONE)
-    await git(it, "branch", "mine", await git(it, "commit-tree", "HEAD^{tree}", "-m", "mine"))
-    await staysAfter(join(pad, CLONE))
-  })
-
-  test("a tag that has a message", async () => {
-    await clone()
-    await git(join(inPad(), CLONE), "tag", "-a", "v1", "-m", "mine")
-    await staysAfter(join(pad, CLONE))
-  })
-
-  test("another work tree", async () => {
-    await clone()
-    await git(join(inPad(), CLONE), "worktree", "add", "-q", "-b", "work", at("other"))
-    await staysAfter(join(pad, CLONE))
-    expect(await git("other", "status", "--porcelain")).toBe("")
-  })
-
-  test("a file that comes between the check and the removal", async () => {
-    await clone()
-    await whenGit("rev-list", "after", `echo mine > "${join(pad, CLONE)}/notes.md"`)
-    await clean()
-    expect(await Bun.file(join(pad, CLONE, "notes.md")).text()).toBe("mine\n")
-    expect(await removed()).toEqual([])
+  test("a node_modules that is in a commit", async () => {
+    await tree()
+    await write("node_modules/a.js", "1")
+    await git(TREE, "add", "-f", "node_modules")
+    await commit(TREE, "vendored")
+    await merge()
+    await write("notes.md", "mine")
+    await staysAfter(at(TREE))
   })
 })
 
 describe("a scratch folder keeps", () => {
   const dependency = () => join(pad, "app/node_modules/a/index.js")
-  beforeEach(async () => {
-    await Bun.write(dependency(), "1")
-  })
+  beforeEach(() => Bun.write(dependency(), "1"))
+  /** What is there besides stays, and the dependencies go. */
+  const keeps = async () => {
+    const before = await contents(pad)
+    delete before["app/node_modules/a/index.js"]
+    await clean()
+    expect(await contents(pad)).toEqual(before)
+    expect((await removed()).map(({ path }) => path)).toEqual([join(pad, "app/node_modules")])
+  }
 
   test("everything without a transcript", async () => {
     await rm(transcript)
@@ -452,51 +406,78 @@ describe("a scratch folder keeps", () => {
     await staysAfter(pad)
   })
 
-  test("everything a program enters between the check and the removal", async () => {
-    await clone()
-    await whenGit("rev-list", "after", enter(join(pad, "app")))
+  test("everything when nothing says which sessions are open", async () => {
+    await rm(at("claude/sessions"), { recursive: true })
     await staysAfter(pad)
   })
 
   test("everything of a session that goes on between the check and the removal", async () => {
-    await clone()
-    await whenGit(
-      "rev-list",
-      "after",
-      `mkdir -p "${at("claude/sessions")}"; echo '{"sessionId":"${SESSION}"}' > "${at("claude/sessions/1.json")}"`,
+    // Who reads this file waits for what is written next. The words of a program would count as
+    // somebody in the session, so they are in a script.
+    const file = at("claude/sessions/1.json")
+    await $`mkfifo ${file}`.quiet()
+    await script(
+      "goes-on",
+      `echo $$ > "${at("worker")}"
+echo none > "${file}"
+while [ ! -e "${join(pad, `app/node_modules${ASIDE}`)}" ]; do sleep 0.01; done
+echo ${SESSION} > "${file}"
+rm "${at("worker")}"`,
     )
+    const goesOn = $`${at("bin/goes-on")}`.quiet().then((done) => done.exitCode)
     await staysAfter(pad)
+    expect(await goesOn).toBe(0)
   })
 
   test("a large file, which can be a result", async () => {
-    await Bun.write(join(pad, "result.bin"), new Uint8Array(3_000_000))
-    await clean()
-    expect(Bun.file(join(pad, "result.bin")).size).toBe(3_000_000)
-    expect(await exists(dependency())).toBe(false)
+    await Bun.write(join(pad, "result.bin"), "1".repeat(3_000_000))
+    await keeps()
   })
 
-  test("scripts beside the environment made in their folder", async () => {
-    for (const name of ["pyvenv.cfg", "CACHEDIR.TAG", "lib/a.py", "try.py"])
+  test("scripts in whose folder an environment was made", async () => {
+    for (const name of ["pyvenv.cfg", "lib/analysis.py", "bin/run.sh"])
       await Bun.write(join(pad, "trial", name), "1")
-    await clean()
-    expect(await contents(join(pad, "trial"))).toEqual({
-      "pyvenv.cfg": "1",
-      "CACHEDIR.TAG": "1",
-      "lib/a.py": "1",
-      "try.py": "1",
-    })
+    await keeps()
   })
 
-  test("what a repository that is no clone to remove has", async () => {
-    await clone()
-    await Bun.write(join(pad, CLONE, "notes.md"), "mine")
-    await Bun.write(join(pad, CLONE, "node_modules/a.js"), "1")
+  test("a folder whose CACHEDIR.TAG is not one", async () => {
+    await Bun.write(join(pad, "trial/CACHEDIR.TAG"), "mine")
+    await keeps()
+  })
+
+  test("a folder that has a repository, or is a work tree", async () => {
+    await Bun.write(join(pad, "trial/CACHEDIR.TAG"), TAG)
+    await Bun.write(join(pad, "trial/.git"), "gitdir: /elsewhere")
+    await Bun.write(join(pad, "cache/CACHEDIR.TAG"), TAG)
+    await Bun.write(join(pad, "cache/clone/.git/HEAD"), "x")
+    await keeps()
+  })
+
+  test("a folder that somebody named as if it was being removed", async () => {
+    await Bun.write(join(pad, `trial${ASIDE}/notes.md`), "mine")
+    await Bun.write(join(pad, `trial${ASIDE}/CACHEDIR.TAG`), TAG)
+    await keeps()
+  })
+
+  test("repositories, in which git never runs", async () => {
+    await $`git clone -q ${at("remote.git")} ${join(pad, "clone")}`.env(env()).quiet()
+    await Bun.write(join(pad, "clone/node_modules/a.js"), "1")
     await $`git init -q --bare ${join(pad, "bare.git")}`.env(env()).quiet()
     await Bun.write(join(pad, "bare.git/node_modules/a.js"), "1")
-    await clean()
-    expect(await exists(join(pad, CLONE, "node_modules/a.js"))).toBe(true)
-    expect(await exists(join(pad, "bare.git/node_modules/a.js"))).toBe(true)
-    expect((await removed()).map(({ path }) => path)).toEqual([join(pad, "app/node_modules")])
+    await onGit(`echo ran >> "${at("git-ran")}"`)
+    await keeps()
+    expect(await exists(at("git-ran"))).toBe(false)
+  })
+
+  test("a work tree, which is not even written down", async () => {
+    const path = join(pad, "tree")
+    await git("project", "worktree", "add", "-q", "-b", "work", path)
+    await $`${trial} note ${records()} ${path} 0`.env(env()).quiet()
+    // The same for one elsewhere, of a repository that is in a scratch folder.
+    await $`git clone -q ${at("remote.git")} ${join(pad, "clone")}`.env(env()).quiet()
+    await $`git worktree add -q -b work ${at(TREE)}`.cwd(join(pad, "clone")).env(env()).quiet()
+    await note(0)
+    expect(await readdir(records())).toEqual(["last-run"])
   })
 
   test("what links lead to", async () => {
@@ -529,36 +510,35 @@ describe("what goes", () => {
     ])
   }
 
-  test("a work tree that a remote has, and not its branch", async () => {
+  test("a merged work tree with what tools make again, and not its branch", async () => {
     await tree()
-    await commit(TREE, "mine")
-    await git(TREE, "push", "-q", "origin", "work")
     const head = await git(TREE, "rev-parse", "HEAD")
-    await Bun.write(at(TREE, "node_modules/a/index.js"), "1")
-    await Bun.write(at(TREE, "dist/a.js"), "1")
+    await write("node_modules/a/index.js", "1")
+    await write(".venv/pyvenv.cfg", "1")
+    await write("lib/__pycache__/a.pyc", "1")
+    await write("target/CACHEDIR.TAG", TAG)
     await goes(at(TREE), "work tree")
     expect(await git("project", "rev-parse", "work")).toBe(head)
     expect(await git("project", "worktree", "list")).not.toContain(TREE)
-    expect(await readdir(join(records(), "work-trees"))).toEqual([])
+    expect(await readdir(at("project/.git/worktrees"))).toEqual([])
   })
 
-  test("a work tree whose pull request GitHub merged", async () => {
+  test("one with the filter of Git LFS", async () => {
     await tree()
-    await Bun.write(at("merged.json"), JSON.stringify([{ headRefOid: await commit(TREE, "mine") }]))
+    await git(TREE, "config", "filter.lfs.clean", "git-lfs clean -- %f")
     await goes(at(TREE), "work tree")
   })
 
-  test("a merged work tree whose branch still knows an amended commit", async () => {
+  test("one whose branch still knows an amended commit", async () => {
     await tree()
-    const first = await commit(TREE, "mine")
+    const first = await git(TREE, "rev-parse", "HEAD")
     await git(TREE, "commit", "-q", "--amend", "--allow-empty", "-m", "better")
-    const head = await git(TREE, "rev-parse", "HEAD")
-    await Bun.write(at("merged.json"), JSON.stringify([{ headRefOid: head }]))
+    await merge()
     await goes(at(TREE), "work tree")
     expect(await git("project", "log", "-g", "--format=%H", "work")).toContain(first)
   })
 
-  test("a work tree beside a stash of another branch", async () => {
+  test("one beside a stash of another branch", async () => {
     await tree()
     await Bun.write(at("project/code.ts"), "2\n")
     await git("project", "stash")
@@ -566,39 +546,16 @@ describe("what goes", () => {
     expect(await git("project", "stash", "list")).toContain("main")
   })
 
-  test("a detached work tree at a commit that a remote has", async () => {
-    await tree("--detach")
-    await goes(at(TREE), "work tree")
-  })
-
-  test("a work tree of a merged branch that the remote deleted", async () => {
-    await tree()
-    await commit(TREE, "mine")
-    // Somebody merges it elsewhere, and this repository hears nothing of it.
-    await git(TREE, "push", "-q", "origin", "work")
-    await $`git clone -q ${at("remote.git")} ${at("elsewhere")}`.env(env()).quiet()
-    await git("elsewhere", "merge", "-q", "--no-ff", "-m", "merge", "origin/work")
-    await git("elsewhere", "push", "-q", "origin", "main", ":work")
-    await goes(at(TREE), "work tree")
-  })
-
-  test("a clone with nothing of its own", async () => {
-    await clone()
-    // The remote has more by now than the clone knows.
-    await commit("project", "more")
-    await git("project", "push", "-q", "origin", "main")
-    await goes(join(pad, CLONE), "clone")
-  })
-
-  const REBUILT: Record<string, string> = {
-    node_modules: "a/index.js",
-    __pycache__: "a.pyc",
-    ".venv": "pyvenv.cfg",
-    target: "CACHEDIR.TAG",
+  const REBUILT: Record<string, [file: string, text: string]> = {
+    node_modules: ["a/index.js", "1"],
+    __pycache__: ["a.pyc", "1"],
+    ".venv": ["pyvenv.cfg", "1"],
+    venv: ["pyvenv.cfg", "1"],
+    target: ["CACHEDIR.TAG", TAG],
   }
-  for (const [folder, file] of Object.entries(REBUILT))
-    test(`${folder}, and not what is beside it`, async () => {
-      await Bun.write(join(pad, "app", folder, file), "1")
+  for (const [folder, [file, text]] of Object.entries(REBUILT))
+    test(`${folder} in a scratch folder, and not what is beside it`, async () => {
+      await Bun.write(join(pad, "app", folder, file), text)
       await Bun.write(join(pad, "app/try.py"), "mine")
       await goes(join(pad, "app", folder), "dependencies")
       expect(await contents(pad)).toEqual({ "app/try.py": "mine" })
@@ -606,64 +563,55 @@ describe("what goes", () => {
 })
 
 describe("a run that was stopped", () => {
-  const LEAVING = ".holyagent-leaving"
-
-  test("after it moved a work tree leaves it to the next, which gives it its name again", async () => {
+  test("before the last check leaves a work tree to the next, which gives it its name", async () => {
     await tree()
-    await whenGit("worktree move", "after", "kill -9 $PPID")
+    await onGit(`if [ -e "${at(TREE + ASIDE)}" ]; then kill -9 $PPID; fi`)
     expect((await clean().nothrow()).exitCode).not.toBe(0)
     expect(await exists(at(TREE))).toBe(false)
-    expect(await exists(at(TREE + LEAVING))).toBe(true)
     await rm(at("bin/git"))
+    await Bun.write(at(TREE + ASIDE, "notes.md"), "mine")
     await clean()
-    expect(await git(TREE, "status", "--porcelain")).toBe("")
+    expect(await git(TREE, "status", "--porcelain")).toBe("?? notes.md")
     expect(await git("project", "worktree", "list")).toContain(`${at(TREE)} `)
     expect(await removed()).toEqual([])
-    // The one after that removes it.
-    await clean()
-    expect((await removed()).map(({ path }) => path)).toEqual([at(TREE)])
   })
 
-  test("while git moved a work tree leaves it to the next too", async () => {
+  test("never puts something back over what is new, and does not forget it", async () => {
     await tree()
-    await rename(at(TREE), at(TREE + LEAVING))
+    await onGit(`if [ -e "${at(TREE + ASIDE)}" ]; then kill -9 $PPID; fi`)
+    await clean().nothrow()
+    await rm(at("bin/git"))
+    await write("new.md", "new")
+    await clean()
+    expect(await contents(at(TREE))).toEqual({ "new.md": "new" })
+    await rm(at(TREE), { recursive: true })
+    await rm(at("merged.json"))
     await clean()
     expect(await git(TREE, "status", "--porcelain")).toBe("")
-    expect(await git("project", "worktree", "list")).toContain(`${at(TREE)} `)
   })
 
-  test("leaves what it moved in a scratch folder to the next, which looks at it again", async () => {
-    await clone()
-    await Bun.write(join(pad, CLONE, "notes.md"), "mine")
-    await rename(join(pad, CLONE), join(pad, CLONE + LEAVING))
+  test("half way of a removal leaves the rest to the next, and nothing under the old name", async () => {
+    await tree()
+    await write("node_modules/fixed/a.js", "1")
+    await chmod(at(TREE, "node_modules/fixed"), 0o555)
     await clean()
-    expect(await Bun.file(join(pad, CLONE, "notes.md")).text()).toBe("mine")
-  })
-
-  test("never puts something back over what is new", async () => {
-    await Bun.write(join(pad, `app${LEAVING}/a.md`), "old")
-    await Bun.write(join(pad, "app/a.md"), "new")
+    expect(await exists(at(TREE))).toBe(false)
+    expect(await exists(at(TREE + ASIDE, "node_modules/fixed/a.js"))).toBe(true)
+    expect(await removed()).toEqual([])
     await clean()
-    expect(await contents(pad)).toEqual({ [`app${LEAVING}/a.md`]: "old", "app/a.md": "new" })
-  })
-
-  test("while it removed something leaves the rest for the next to remove", async () => {
-    await clone()
-    await rm(join(pad, CLONE, "code.ts"))
-    await rename(join(pad, CLONE), join(pad, `${CLONE}.holyagent-removing`))
-    await Bun.write(join(pad, "notes.md"), "mine")
+    expect(await exists(at(TREE))).toBe(false)
+    await chmod(at(TREE + ASIDE, "node_modules/fixed"), 0o755)
     await clean()
-    expect(await contents(pad)).toEqual({ "notes.md": "mine" })
+    expect(await exists(at(TREE + ASIDE))).toBe(false)
+    expect(await git("project", "worktree", "list")).not.toContain(TREE)
+    expect((await removed()).map(({ path }) => path)).toEqual([at(TREE)])
+    expect(await readdir(join(await place(), "removing"))).toEqual([])
   })
 })
 
 test("two runs at once are one", async () => {
   await tree()
-  await whenGit(
-    "worktree move",
-    "before",
-    `: > "${at("inside")}"; while [ ! -e "${at("go")}" ]; do sleep 0.05; done`,
-  )
+  await beforeRemoval(`: > "${at("inside")}"; while [ ! -e "${at("go")}" ]; do sleep 0.05; done`)
   const first = clean().then((done) => done.exitCode)
   while (!(await exists(at("inside")))) await Bun.sleep(20)
   // It ends while the first one still waits, and touched nothing.
@@ -676,7 +624,6 @@ test("two runs at once are one", async () => {
 })
 
 test("a run comes once a day", async () => {
-  await clean()
   await tree()
   await later(join(records(), "last-run"), 3.1)
   await clean()
@@ -685,3 +632,18 @@ test("a run comes once a day", async () => {
   await clean()
   expect(await exists(at(TREE))).toBe(false)
 })
+
+const JUMPS: Record<string, () => Promise<unknown>> = {
+  "went back": () => later(join(records(), "last-run"), 10),
+  "went far ahead": () => later(join(records(), "last-run"), -30),
+  "was never seen": () => rm(join(records(), "last-run")),
+}
+for (const [name, jump] of Object.entries(JUMPS))
+  test(`with a clock that ${name} a run removes nothing, and the next one does`, async () => {
+    await tree()
+    await jump()
+    await clean()
+    expect(await exists(at(TREE))).toBe(true)
+    await clean()
+    expect(await exists(at(TREE))).toBe(false)
+  })

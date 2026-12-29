@@ -70,7 +70,7 @@ priv fn added_work_trees(command: str, cwd: str) -> Vec<str> {
 }
 
 /// Writes down the work trees that the command an agent just ran has made.
-priv fn note_work_trees(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+priv fn note_work_trees(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
     let folder = leftovers_folder() ?? return
     let tool = payload.tool_input.clone() ?? return
     let command = tool.command ?? return

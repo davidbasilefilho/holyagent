@@ -1,4 +1,4 @@
-/// Which programs work in a folder.
+/// Which programs work in a folder, as far as this machine says.
 namespace leftovers
 
 /// What the processes of this machine that can be looked at have open, and the words they were started with.
@@ -28,6 +28,11 @@ priv fn read_linux() -> Users needs { std.sys.Fs } fails { Unknown } {
     let listed = std.sys.Fs.list("/proc") catch { std.sys.IoError { .. } => fail Unknown {} }
     for entry in listed {
         if entry.name.skip_bytes(0, std.text.is_ascii_digit) == entry.name.len() { add_process(mut users, "/proc/${entry.name}") }
+    }
+    // What is mounted in a folder is somewhere else, and can be on the same file system.
+    for line in (std.sys.Fs.read_text("/proc/self/mountinfo") ?? fail Unknown {}).lines() {
+        let point = line.split(" ").get_cloned(4) ?? fail Unknown {}
+        users.paths.push(point.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\"))
     }
     users
 }
@@ -61,4 +66,14 @@ priv fn read_users() -> Users needs { std.sys.Fs, std.sys.Process } fails { Unkn
 /// Whether a process works in `folder`, has a file of it open, or was started with its name or with `name`.
 priv fn is_in_use(users: Users, folder: str, name: str) -> bool {
     users.paths.any { path => path == folder || path.starts_with("$folder/") } || users.words.any { word => word.contains(folder) || word.contains(name) }
+}
+
+/// Where the records of this machine are, and of this list of processes: a container has its own, and nobody in it sees
+/// who works outside, so each only removes what was written down there.
+priv fn place_of(folder: str) -> str needs { std.sys.Fs, std.sys.Process } fails { Unknown } {
+    let name = if std.os.target() is .MacOs { printed("/usr/sbin/sysctl", ["-n", "kern.uuid"])? } else {
+        let processes = std.sys.Fs.read_link("/proc/self/ns/pid") catch { std.sys.IoError { .. } => fail Unknown {} }
+        "$processes ${std.sys.Fs.read_text("/proc/sys/kernel/hostname") ?? fail Unknown {}} ${std.sys.Fs.read_text("/etc/machine-id") ?? ""}"
+    }
+    std.path.join(folder, key(name))
 }

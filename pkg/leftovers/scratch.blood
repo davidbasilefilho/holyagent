@@ -1,56 +1,17 @@
 /// The scratch folders Claude Code gives its sessions: `<root>/<project>/<session>/scratchpad`. It removes one together
-/// with the transcript of the session, a month later unless told otherwise; this takes the large part of it earlier.
+/// with the transcript of the session, a month later unless told otherwise; this takes what tools make again earlier.
+/// Git never runs here, since a repository that was unpacked in one could make it start any program.
 namespace leftovers
 
-/// What Python and `uv` put in the folder of an environment.
-priv const ENVIRONMENT: [str; 13] = [
-    "pyvenv.cfg", "bin", "include", "lib", "lib64", "share", "etc", "man", "Scripts", ".gitignore", ".lock", "CACHEDIR.TAG", "__pycache__",
-]
-
-/// Whether a tool makes a folder again: by its name, or by the file the tool put in it (`CACHEDIR.TAG` is a standard).
-priv fn is_rebuilt(path: str, name: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
-    if name == "node_modules" || name == "__pycache__" { return true }
-    if kind_at(std.path.join(path, "pyvenv.cfg")) is .Some(.File) {
-        // An environment can be made right in a folder of scripts.
-        return entries_of(path)?.all { entry => (ENVIRONMENT.any { own => own == entry.name }) }
-    }
-    kind_at(std.path.join(path, "CACHEDIR.TAG")) is .Some(.File)
-}
-
-priv fn is_bare_repository(path: str) -> bool needs { std.sys.Fs } {
-    is_folder(std.path.join(path, "objects")) && is_folder(std.path.join(path, "refs")) && kind_at(std.path.join(path, "HEAD")).is_some()
-}
-
-/// Adds what can go in `folder` to `found`. Nothing in a repository is touched unless all of it can go.
-priv fn collect(folder: str, scratch: str, mut found: Vec<Item>) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
-    if kind_at(std.path.join(folder, ".git")).is_some() || is_bare_repository(folder) { return }
+/// Adds what can go in `folder` to `found`. Nothing in a repository is touched, as it can have such a folder in a commit.
+priv fn collect(folder: str, mut found: Vec<Item>) -> () needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let is_bare = is_folder(std.path.join(folder, "objects")) && is_folder(std.path.join(folder, "refs"))
+    if is_bare || kind_at(std.path.join(folder, ".git")).is_some() { return }
     for entry in entries_of(folder)? {
         let path = std.path.join(folder, entry.name)
-        let name = entry.name.clone()
-        if name.ends_with(DOOMED) {
-            std.sys.Fs.remove_tree(path)?
-            continue
-        }
-        if name.ends_with(ASIDE) {
-            path = path[..path.len() - ASIDE.len()].clone()
-            name = name[..name.len() - ASIDE.len()].clone()
-            if !put_back(path) { continue }
-        }
         // A file stays whatever its size: nothing tells a result from what a build left.
-        if entry.kind != .Dir { continue }
-        let is_clone = is_folder(std.path.join(path, ".git"))
-        if !is_clone && !is_rebuilt(path, name)? {
-            collect(path, scratch, mut found)?
-            continue
-        }
-        if is_clone {
-            if !is_clean(path) { continue }
-            // Before the look at the clone, which has to find it unchanged later.
-            learn_newest(path, scratch)
-        }
-        let extent = extent_of(path)?
-        if extent.repositories > 0 || (is_clone && !is_spare_clone(path, scratch)) { continue }
-        found.push(Item { path, what: if is_clone { "clone" } else { "dependencies" }, extent })
+        if entry.kind != .Dir || path.ends_with(ASIDE) { continue }
+        if !is_rebuilt(path) { collect(path, mut found)? } else { found.push(rebuilt_item(path) ?? continue) }
     }
 }
 
@@ -58,50 +19,40 @@ priv fn collect(folder: str, scratch: str, mut found: Vec<Item>) -> () needs { s
 priv struct Session { id: str, folder: str, transcript: str, open: str }
 
 /// Whether nobody is in the session and nobody was for days. One left open for a weekend changes nothing meanwhile, and
-/// its process says nothing of it, but its file does. Without a transcript nobody knows.
-priv fn is_over(session: Session) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError, Unknown } {
+/// its process says nothing of it, but its file does. What cannot be read counts as somebody.
+priv fn is_over(session: Session) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } {
     let said = (try std.sys.Fs.lstat(session.transcript)).ok() ?? return false
     if !is_quiet(said.modified.ns) { return false }
-    if is_folder(session.open) {
-        for entry in entries_of(session.open)? {
-            // One can end while this reads.
-            let text = std.sys.Fs.read_text(std.path.join(session.open, entry.name)) ?? continue
-            if text.contains(session.id) { return false }
-        }
+    for entry in (try entries_of(session.open)).ok() ?? return false {
+        // One can end while this reads.
+        let text = std.sys.Fs.read_text(std.path.join(session.open, entry.name)) ?? continue
+        if text.contains(session.id) { return false }
     }
-    !is_in_use(read_users()?, session.folder, session.id)
+    let users = read_users() catch { Unknown {} => return false }
+    !is_in_use(users, session.folder, session.id)
 }
 
-/// Removes what can go of a session, and answers with it.
-priv fn clean_session(
-    session: Session, scratch: str,
-) -> Vec<Item> needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Unknown } {
+priv fn clean_session(place: str, session: Session) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
     let pad = std.path.join(session.folder, "scratchpad")
-    if !is_folder(pad) || !is_quiet(extent_of(session.folder)?.newest) || !is_over(session)? { return [] }
+    if !is_folder(pad) || !is_quiet(extent_of(session.folder)?.newest) || !is_over(session) { return }
     let found: Vec<Item> = []
-    collect(pad, scratch, mut found)?
-    if found.is_empty() { return [] }
-    let aside = set_aside(move found)
-    // Not knowing who is there is the same as somebody being there.
-    let is_free = is_over(session) catch { std.sys.IoError { .. } | Unknown {} => false }
-    settle(aside, !is_free)
+    collect(pad, mut found)?
+    remove(place, move found, { => is_over(session) })?
 }
 
 /// Cleans every session of `scratch`, whose transcripts are at `<transcripts>/<project>/<session>.jsonl`.
 priv fn clean_scratch(
-    scratch: str, transcripts: str, log: str,
-) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    place: str, scratch: str, transcripts: str,
+) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
     let open = std.path.join(std.path.parent(transcripts) ?? "", "sessions")
     for project in entries_of(scratch)? {
         if project.kind != .Dir { continue }
         let sessions = std.path.join(scratch, project.name)
-        let listed = (try entries_of(sessions)).ok() ?? continue
-        for session in listed {
+        for session in (try entries_of(sessions)).ok() ?? continue {
             // A short name could be a part of any command.
             if session.kind != .Dir || session.name.len() < 16 { continue }
             let transcript = std.path.join(transcripts, "${project.name}/${session.name}.jsonl")
-            let gone = (try clean_session(Session { id: session.name.clone(), folder: std.path.join(sessions, session.name), transcript, open: open.clone() }, scratch)).ok() ?? continue
-            for item in gone { write_down(log, item) }
+            let _ = (try clean_session(place, Session { id: session.name.clone(), folder: std.path.join(sessions, session.name), transcript, open: open.clone() })).ok()
         }
     }
 }

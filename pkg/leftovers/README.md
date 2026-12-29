@@ -1,7 +1,7 @@
 # leftovers
 
-What agent sessions leave on the disk, and the daily run that removes the part nobody needs. When anything is in doubt,
-it stays.
+What agent sessions leave on the disk, and the daily run that removes the part that is finished or that a tool makes
+again. When anything is in doubt, it stays.
 
 ```blood
 leftovers.note_work_tree(folder, path, since)?            // after an agent's `git worktree add`
@@ -10,45 +10,46 @@ leftovers.clean_daily(folder, scratch, transcripts)?      // the run
 ```
 
 The start of a Claude Code session starts the run in the background, at the lowest priority, when the last one began a
-day ago or more. A lock that the system frees with its process keeps two runs apart. `holyagent settings set
-leftovers.enable false` turns all of it off.
+day ago or more. The first run ever, and one after more than 30 days or a clock that went back, only starts the count.
+`holyagent settings set leftovers.enable false` turns all of it off.
 
 ## What is removed
 
-| What                                                | When                                                                                                                                                                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A work tree that an agent's command made            | It is clean, its branch has no stash, a remote has every commit that was ever checked out in it or GitHub merged its pull request at the same commit, no process works in it, and nothing in it changed for 3 days |
-| In the scratch folder of an old Claude Code session | The transcript and the folder did not change for 3 days, Claude Code does not list the session as open, and no process has its id or works in the folder                                                           |
+1. **A work tree that an agent's command made**, once GitHub merged a pull request of its branch at exactly its commit.
+   It has to be clean, with no stash of its branch and no commit that the branch or its log lacks. Its branch stays.
+2. **Folders that a tool makes again:** `node_modules`, `__pycache__`, an environment named `.venv` or `venv` with its
+   `pyvenv.cfg`, and a folder with a valid [`CACHEDIR.TAG`](https://bford.info/cachedir). They go from the scratch folder
+   of an ended Claude Code session, and from a merged work tree that has more than that in it, where git has to ignore
+   them.
 
-Of a scratch folder only these go: a clone with nothing of its own, `node_modules`, `__pycache__`, a Python environment
-(`pyvenv.cfg`, with nothing beside what Python puts there) and a folder with a `CACHEDIR.TAG`. A session can go on after
-days, so everything else stays for as long as the host keeps it, large files too: nothing tells a result from what a
-build left.
+Both only when nothing in the work tree or the session's folder changed for 3 days and no process works there. A session
+has ended when its transcript is as old and Claude Code does not list it as open.
 
-## What always stays
+## What stays
 
-- A work tree that was not written down as an agent command made it, and every branch.
-- A repository with a change, an untracked file, an ignored file that no build makes (such as `.env`, or anything in
-  `out/`), a stash, a tag with a message, another work tree, or a commit that no remote has now, one that was amended or
-  rebased away included. Once the pull request is merged, the log of the branch is enough for those. The remotes are asked each time, so one that does not answer keeps it. When a remote is ahead,
-  the new commits of its main branch are fetched to compare, and no branch or remote branch moves.
-- Whatever a symbolic link leads to.
-- Everything, when the system does not say what its processes do.
+- A work tree whose branch is only pushed, or that has any other file git ignores: `.env`, or an ignored `dist`,
+  `build`, `target`, `coverage` or `out`, where people keep results too.
+- A work tree that is locked, has submodules, or whose repository or person uses a content filter other than Git LFS,
+  since a filter can hide a change from git.
+- Everything else in a scratch folder: files of any size, clones and all that is in them, and work trees. Git never runs
+  there, as an unpacked repository could make it start any program.
+- A folder with a repository, a mounted folder or another file system in it, and whatever a symbolic link leads to.
+- What was written down on another machine or in another container.
+- Everything, when the system does not say what its processes do or which sessions are open.
 
 ## How something is removed
 
-It first gets the name `<name>.holyagent-leaving`, so nobody can reach it by its own. Then its contents and the
-processes are looked at again: when anything changed, it gets its name back. Git moves and removes the work trees,
-without force. A run that was stopped leaves that name, and the next run gives the thing its own again. In a scratch
-folder, what passed that second look is named `<name>.holyagent-removing`, and the next run removes the rest of it.
+It first gets the name `<name>.holyagent-removing`, so nobody can reach it by its own. Then its contents and the
+processes are looked at again: when anything changed, it gets its name back. After that its removal is certain. A run
+that is stopped, or that cannot remove a file, leaves the rest under that name, and the next run goes on with it.
 
-`<folder>` is `~/.holyagent/leftovers`: `log.jsonl` lists what was removed, `work-trees/` the work trees agents made, and
-`last-run` has the time of the last run. Linux tells about processes in `/proc`, macOS through `lsof` and `ps`.
+`<folder>` is `~/.holyagent/leftovers`: `log.jsonl` lists what was removed, `last-run` has the time of the last run, and
+a folder for each machine or container has `work-trees/` and `removing/`.
 
-## What the hosts do themselves
+## Limits
 
-- **Claude Code** removes a session's scratch folder with its transcript, after `cleanupPeriodDays`, and the work trees
-  it made for subagents. This package takes what can be made again out of the scratch folder earlier.
-- **Codex** gives a session no scratch folder, and its app keeps its latest 15 work trees.
-- **Antigravity** keeps one for each conversation, which stays small, so it is left alone.
-- **Pi** has none.
+- Programs of another account, and those in a container that the machine does not show, are not seen.
+- A clock that jumps ahead by 3 to 30 days makes something new look old. The other checks still hold.
+- What somebody changed by hand inside a folder of the second kind goes with it.
+- A work tree that a background command made, or at a path with a shell variable, is not written down.
+- GitHub is asked through `gh`. Where it is missing or not signed in, no work tree is touched.

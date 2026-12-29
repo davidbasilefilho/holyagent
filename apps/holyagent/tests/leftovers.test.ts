@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
-import { copyFile, exists, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises"
+import { chmod, copyFile, exists, mkdir, mkdtemp, readdir, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -61,6 +61,7 @@ beforeEach(async () => {
   await $`git init -q --bare ${at("remote.git")} && git -C ${at("project")} remote add origin ${at("remote.git")} && git -C ${at("project")} push -q origin HEAD:refs/heads/main`.quiet()
   await Bun.write(transcript(OLD), "{}\n")
   await Bun.write(transcript(NEW), "{}\n")
+  await mkdir(at("claude/sessions"))
   await Bun.write(join(scratch(OLD), "app/node_modules/a.js"), "1")
   await Bun.write(join(scratch(OLD), "notes.md"), "mine")
 })
@@ -99,6 +100,10 @@ const startSession = () =>
 const addTree = async () => {
   const command = `cd ${at("project")} && git worktree add -q -b work ${tree()}`
   await $`sh -c ${command}`.quiet()
+  // GitHub merged what it has.
+  const head = (await $`git -C ${tree()} rev-parse HEAD`.text()).trim()
+  await Bun.write(at("bin/gh"), `#!/bin/sh\necho '[{"headRefOid":"${head}"}]'\n`)
+  await chmod(at("bin/gh"), 0o755)
   await hook("work-tree", {
     hook_event_name: "PostToolUse",
     tool_name: "Bash",
@@ -131,7 +136,8 @@ test.if(canShiftClock)(
   "what an agent left goes after the start of later sessions, once",
   async () => {
     await addTree()
-    expect(await readdir(join(records(), "work-trees"))).toHaveLength(1)
+    // The last run was four days ago for the program.
+    await Bun.write(join(records(), "last-run"), "")
     await Promise.all([startSession(), startSession()])
     await until(async () => (await removed()).length === 2)
     expect(await removed()).toEqual([tree(), join(scratch(OLD), "app/node_modules")])
@@ -147,17 +153,18 @@ test("nothing is written down or removed once it is turned off", async () => {
     at("home/.holyagent/config.json"),
     '{"telemetry":{"enable":true},"leftovers":{"enable":false}}',
   )
+  await Bun.write(join(records(), "last-run"), "")
   await addTree()
   await startSession()
   // What the hook would have started, called so that it has ended here.
   await $`${program} leftovers ${at("scratch")} ${at("claude/projects")}`
     .env({
-      PATH: process.env["PATH"] ?? "",
+      PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
       HOME: at("home"),
       ...(canShiftClock && { LD_PRELOAD: clock }),
     })
     .quiet()
-  expect(await exists(records())).toBe(false)
+  expect(await readdir(records())).toEqual(["last-run"])
   expect(await exists(tree())).toBe(true)
   expect(await exists(join(scratch(OLD), "app/node_modules"))).toBe(true)
 })
