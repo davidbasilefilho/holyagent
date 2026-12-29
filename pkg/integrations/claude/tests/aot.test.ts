@@ -23,6 +23,7 @@ import { Effect } from "effect"
 import { compile, published, writeSource } from "../../../../scripts/aot.ts"
 import { makeReady } from "../src/aot-fetch.ts"
 import { type Build, programUrl, recordUrl, type Site } from "../src/aot-record.ts"
+import { nativePaths } from "../src/aot-source.ts"
 import {
   approval,
   LAUNCHED,
@@ -538,4 +539,14 @@ describe("the download", () => {
     expect(await failure(link, site)).toMatchObject({ reason: expect.stringContaining("link") })
     expect(await readdir(elsewhere)).toEqual(before)
   })
+})
+
+test("the name of a build covers the program in Blood", () => {
+  expect(nativePaths()).toEqual(
+    expect.arrayContaining([
+      "apps/holyagent/main.blood",
+      "pkg/state/place.blood",
+      "workspace.blood",
+    ]),
+  )
 })

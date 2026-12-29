@@ -53,6 +53,9 @@ priv fn read_record<T: std.Json + Record>(path: str) -> Option<T> needs { std.sy
     .Some(record)
 }
 
+/// The word a value without fields is in a record.
+priv fn word_of<T: std.Json>(value: T) -> str { std.json.encode(value).replace("\"", "") }
+
 /// Writes a value as every version of HolyAgent does, so equal records are equal files.
 priv fn write_json<T: std.Json>(path: str, value: T) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?

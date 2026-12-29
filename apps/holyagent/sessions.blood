@@ -45,11 +45,24 @@ priv fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } 
     }
 }
 
+/// Writes down the version or the folder a session started with, for `started_with`.
+priv fn mark_started(session: str, copy: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
+    let file = std.path.join(markers()?, "$session.started")
+    if std.sys.Fs.exists(file)? { std.sys.Fs.remove(file)? }
+    let fd = std.sys.Fs.open(file, std.sys.OpenHow.CreateNew)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, copy)?
+}
+
 /// The version or the folder a session started with, as its start wrote it down.
 priv fn started_with(session: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    marker_text("$session.started", 80)
+}
+
+/// What the marker `name` says in its first `longest` bytes, or nothing when it is missing or empty.
+priv fn marker_text(name: str, longest: u64) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let folder = markers() catch { NoMarkers {} => return .None }
-    let longest: u64 = 80
-    let file = std.path.join(folder, "$session.started")
+    let file = std.path.join(folder, name)
     let fd = std.sys.Fs.open(file, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return .None }
     defer std.sys.Fs.close_quiet(move fd)
     let bytes = std.bytes.Bytes.new()

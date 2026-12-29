@@ -1,0 +1,59 @@
+namespace holyagent
+
+/// An install in Claude Code's own record of its plugins.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Install { scope: str, install_path: str, project_path: Option<str>, git_commit_sha: Option<str> }
+
+@derive(std.Json)
+priv struct Installs { plugins: Map<str, std.json.Value> }
+
+@derive(std.Json)
+priv struct Origin { repo: Option<str>, url: Option<str> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Marketplace { install_location: str, source: Origin }
+
+priv fn entry_of<T: std.Json>(entries: Map<str, std.json.Value>, key: str) -> Option<T> {
+    let .Some(value) = entries.get_view(key) else { return .None }
+    (try std.json.decode<T>(std.json.encode(value))).ok()
+}
+
+/// The install that runs from `root`, else the person's own, else one of the project `here` is in.
+priv fn install_of(installs: Vec<Install>, root: str, here: str) -> Option<Install> {
+    if installs.find({ it => it.install_path == root }) is .Some(running) { return .Some(running) }
+    if installs.find({ it => it.scope == "user" }) is .Some(own) { return .Some(own) }
+    installs.find { it => it.project_path is .Some(project) && (here == project || here.starts_with("$project/")) }
+}
+
+/// The commit checked out in `folder`.
+priv fn head_of(folder: str) -> Option<str> needs { std.sys.Process } {
+    let git = std.sys.command("git")
+    git.args = ["-C", folder.clone(), "rev-parse", "HEAD"]
+    git.stderr = .Null
+    let ran = (try std.sys.Process.run(git)).ok() ?? return .None
+    if ran.stdout.trim().is_empty() { .None } else { .Some(ran.stdout.trim().clone()) }
+}
+
+/// The line of a session whose plugin is behind the marketplace that Claude Code fetched last. Nothing asks the
+/// network, and a plugin outside the cache of Claude Code has no marketplace.
+priv fn channel_line(root: str, here: str) -> Option<str> needs { std.sys.Fs, std.sys.Process } {
+    let .Some(place) = cache_place(root) else { return .None }
+    let name = "${place.plugin}@${place.marketplace}"
+    let .Some(record) = json_of<Installs>(std.path.join(place.plugins, "installed_plugins.json")) else { return .None }
+    let installs = entry_of<Vec<Install>>(record.plugins, name) ?? []
+    let .Some(install) = install_of(installs, root, here) else { return .None }
+    let .Some(installed) = install.git_commit_sha else { return .None }
+    let known = json_of<Map<str, std.json.Value>>(std.path.join(place.plugins, "known_marketplaces.json")) ?? Map.new()
+    let .Some(market) = entry_of<Marketplace>(known, place.marketplace) else { return .None }
+    // Without a .git of its own the folder may be in a repository of the person's, which git would then use.
+    let is_clone = is_there(std.path.join(market.install_location, ".git"))
+    if (market.source.repo.is_none() && market.source.url.is_none()) || !is_clone { return .None }
+    let .Some(offered) = head_of(market.install_location) else { return .None }
+    if offered == installed { return .None }
+    .Some("Plugin update available (${clip_start(installed, 9)} -> ${clip_start(offered, 9)}). Run `claude plugin update $name --scope ${install.scope}` when the person asks for the update; until then, tell them it exists.")
+}
+
+/// The first `most` bytes of a commit's name.
+priv fn clip_start(text: str, most: u64) -> str { if text.len() > most { text[..most].clone() } else { text.clone() } }

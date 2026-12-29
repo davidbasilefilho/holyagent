@@ -3,6 +3,15 @@ namespace state
 
 priv fn is_blank(text: str) -> bool { text.skip_bytes(0, std.text.is_ascii_space) == text.len() }
 
+/// `text` in one line, with a single space for each run of what JavaScript takes for space.
+priv fn one_line(text: str) -> str {
+    let spaced = ""
+    for c in text.chars() {
+        if (std.text.is_whitespace(c) && c != 0x85) || c == 0xFEFF { spaced.push(" ") } else { spaced.push_scalar(c) }
+    }
+    std.text.join([word.clone() for word in spaced.split(" ") if !word.is_empty()], " ")
+}
+
 priv fn is_any_blank(texts: [str]) -> bool {
     for text in texts {
         if is_blank(text) { return true }

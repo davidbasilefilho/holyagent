@@ -5,6 +5,7 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
+import { start, STARTS, treeName } from "./starts.ts"
 import { SNOOZE, withState } from "./state.ts"
 
 // Each hook in Blood against the one in JavaScript: the same input in two equal places has to give
@@ -18,12 +19,14 @@ type Env = Record<string, string>
 /** What a case changes in its place before the hook runs. */
 interface Case {
   /** `root-rules` when absent. */
-  readonly hook?: "root-rules" | "push-check" | "stop-reminder"
+  readonly hook?: "root-rules" | "push-check" | "stop-reminder" | "session-start"
   readonly payload: unknown
   readonly env?: (root: string) => Env
   readonly prepare?: (root: string) => Promise<unknown>
   /** Runs the same input this many times, in turn; 1 when absent. */
   readonly times?: number
+  /** Whether the hook in JavaScript answers for the program in Blood; not looked at when absent. */
+  readonly handsOver?: boolean
 }
 
 let places: string
@@ -62,7 +65,9 @@ const run = async (root: string, native: boolean, { hook = "root-rules", payload
     "hook",
     hook,
   ]
-  const command = native ? [program, "hook", hook, "--", ...script] : script
+  // Leaves a file where the program lets the script answer.
+  const noted = ["sh", "-c", 'touch "$0"; exec "$@"', join(root, "handed-over"), ...script]
+  const command = native ? [program, "hook", hook, "--", ...noted] : script
   const input = new Response(
     typeof payload === "string" ? payload : JSON.stringify(payload).replaceAll("$ROOT", root),
   )
@@ -75,6 +80,8 @@ const run = async (root: string, native: boolean, { hook = "root-rules", payload
       TZ: "America/Sao_Paulo",
       CLAUDE_PLUGIN_ROOT: copyOf(root),
       CLAUDE_PLUGIN_DATA: join(root, "data"),
+      // The start of a session would download builds.
+      HOLYAGENT_AOT: "off",
       ...env?.(root),
     })
     .quiet()
@@ -606,7 +613,11 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
   const stops = Object.entries(STOPS).map(
     ([name, item]) => [name, { ...item, hook: "stop-reminder" as const }] as const,
   )
-  for (const [name, item] of [...Object.entries(CASES), ...pushes, ...stops])
+  const starts = Object.entries(STARTS).map(
+    ([name, item]) =>
+      [name, { handsOver: false, ...item, hook: "session-start" as const }] as const,
+  )
+  for (const [name, item] of [...Object.entries(CASES), ...pushes, ...stops, ...starts])
     test(name, async () => {
       const [ours, theirs] = await Promise.all(
         [true, false].map(async (native) => {
@@ -615,10 +626,13 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
           const answers = []
           for (let time = 0; time < (item.times ?? 1); time++)
             answers.push(await run(root, native, item))
+          if (native && "handsOver" in item)
+            expect(await Bun.file(join(root, "handed-over")).exists()).toBe(item.handsOver)
           const text = JSON.stringify({ answers, files: await left(root) })
           return JSON.parse(
             text
               .replaceAll(root, "$ROOT")
+              .replaceAll(await treeName(root), "TREE")
               .replaceAll(root.replace(homedir(), "~"), "$ROOT")
               .replaceAll(/\d{4}-\d\d-\d\d \d\d:\d\d \(/g, "TIME ("),
           ) as { files: Record<string, string> }
@@ -631,4 +645,25 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
             side.files[file] = text.replaceAll(/[0-9a-f]{12}/g, "KEY")
       expect(ours).toEqual(theirs!)
     })
+})
+
+test("the start of a session has the ahead-of-time builds checked", async () => {
+  const root = await place("fetch")
+  await start()(root)
+  const scripts = join(copyOf(root), "scripts")
+  await Bun.write(
+    join(scripts, "aot-fetch.js"),
+    "await Bun.write(process.argv[2], JSON.stringify(process.execArgv))",
+  )
+  await Bun.write(join(scripts, "hook.js"), "process.exit(9)")
+  const payload = { hook_event_name: "SessionStart", session_id: "s1", source: "startup" }
+  const env = () => ({ HOLYAGENT_AOT: "" })
+  const { code } = await run(root, true, { hook: "session-start", payload, env })
+  expect(code).toBe(0)
+  const asked = Bun.file(join(root, "data/aot"))
+  while (!(await asked.exists())) await Bun.sleep(5)
+  expect(await asked.json()).toEqual([
+    "--no-env-file",
+    `--config=${join(scripts, "empty-bunfig.toml")}`,
+  ])
 })
