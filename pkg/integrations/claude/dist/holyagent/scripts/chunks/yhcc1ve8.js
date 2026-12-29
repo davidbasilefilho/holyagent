@@ -4,6 +4,8 @@ import {
   fileSystem,
   firstNonEmpty2,
   homeDirectory,
+  nativeUserHome,
+  findCommand,
   Shell
 } from "./18a52qdx.js";
 import {
@@ -24,8 +26,9 @@ import {
 } from "./2qdamksf.js";
 import {
   PROVIDERS2,
-  providerProfile
-} from "./nc489tez.js";
+  providerProfile,
+  hasDisplay
+} from "./vn7b48kc.js";
 import {
   decodeUnknownEffect,
   decodeUnknownOption,
@@ -45,6 +48,7 @@ import {
   isNone,
   isSome,
   getOrElse,
+  getOrUndefined,
   forEach,
   tryPromise,
   gen,
@@ -168,7 +172,136 @@ var integrationEnabled = (env, integration, options = {}) => gen(function* () {
 var integrationOffText = (integration) => `${INTEGRATION_LABELS[integration]} integration is off (${integrationSwitch(integration)}): its checks are skipped; \`holyagent settings set ${integrationSwitch(integration)} true\` turns it back on`;
 var integrationOffLine = (integration) => hint(integrationOffText(integration));
 
+import { accessSync, constants, readdirSync, readFileSync, statSync } from "fs";
 import { posix as posix2 } from "path";
+var SYSTEM_SCREEN_SERVER = "desktop";
+var KNOWN = [
+  ["t1omarchy", "t1omarchy screen"],
+  ["omarchy-agent-computer", "omarchy agent computer"]
+];
+var Server = Struct({
+  command: String2,
+  args: optionalKey(ArraySchema(String2))
+});
+var claudeServerIn = decodeUnknownOption(fromJsonString(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
+var textIn = decodeUnknownOption(fromJsonString(String2));
+var wordsIn = decodeUnknownOption(fromJsonString(ArraySchema(String2)));
+var textOf = (path, most) => {
+  try {
+    const found = statSync(path);
+    return found.isFile() && found.size <= most ? readFileSync(path, "utf8") : undefined;
+  } catch {
+    return;
+  }
+};
+var namesIn = (folder) => {
+  try {
+    return readdirSync(folder).toSorted();
+  } catch {
+    return [];
+  }
+};
+var claudeServer = (env) => {
+  const folder = firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? nativeUserHome(env);
+  const text = textOf(posix2.join(folder, ".claude.json"), 64 * 1024 * 1024);
+  return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
+};
+var codexServer = (env) => {
+  const folder = firstNonEmpty2(env["CODEX_HOME"]) ?? posix2.join(nativeUserHome(env), ".codex");
+  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
+  let inside = false;
+  let command;
+  let args = [];
+  for (const line of (textOf(posix2.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
+`)) {
+    const start = line.trim();
+    if (start.startsWith("[")) {
+      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
+      continue;
+    }
+    const end = start.indexOf("=");
+    if (!inside || end < 0)
+      continue;
+    const key = start.slice(0, end).trim();
+    const value = start.slice(end + 1).trim();
+    if (key === "enabled" && value.startsWith("false"))
+      return;
+    if (key === "command")
+      command = getOrUndefined(textIn(value));
+    if (key === "args")
+      args = getOrElse(wordsIn(value), () => []);
+  }
+  return command === undefined ? undefined : { command, args };
+};
+var isProgram = (path) => {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+};
+var has = (env, cwd, program) => {
+  if (posix2.isAbsolute(program))
+    return isProgram(program);
+  if (program === "" || program.includes("/"))
+    return false;
+  const strict = cwd !== "/" && cwd !== nativeUserHome(env);
+  const found = findCommand(env, program, strict ? { strict: { cwd, excludeCheckout: true } } : undefined);
+  return isSome(found) && posix2.isAbsolute(found.value);
+};
+var serverScreen = (env, cwd) => {
+  const found = [
+    { agent: "codex", server: codexServer(env) },
+    { agent: "claude", server: claudeServer(env) }
+  ].flatMap(({ agent, server }) => server !== undefined && has(env, cwd, server.command) ? [{ agent, server }] : []);
+  const last = found.at(-1);
+  return last === undefined ? undefined : {
+    kind: "server",
+    name: SYSTEM_SCREEN_SERVER,
+    command: last.server.command,
+    args: last.server.args ?? [],
+    agents: found.map(({ agent }) => agent)
+  };
+};
+var commandIn = (skill) => {
+  const [first, ...lines] = skill.split(`
+`).map((line) => line.trim());
+  const end = lines.indexOf("---");
+  if (first !== "---")
+    return;
+  const named = lines.slice(0, end < 0 ? undefined : end).find((line) => line.startsWith("agent-screen:"));
+  const command = named?.slice("agent-screen:".length).trim().replace(/^["']+|["']+$/g, "");
+  return command === "" ? undefined : command;
+};
+var commandScreen = (env, cwd) => {
+  for (const agent of [".agents", ".claude"]) {
+    const folder = posix2.join(nativeUserHome(env), agent, "skills");
+    for (const name of namesIn(folder)) {
+      const command = commandIn(textOf(posix2.join(folder, name, "SKILL.md"), 1024 * 1024) ?? "");
+      if (command !== undefined && has(env, cwd, command.split(/\s+/)[0] ?? ""))
+        return { kind: "command", command };
+    }
+  }
+  const known = KNOWN.find(([program]) => has(env, cwd, program));
+  return known === undefined ? undefined : { kind: "command", command: known[1] };
+};
+var systemScreen = (env, cwd = process.cwd()) => serverScreen(env, cwd) ?? commandScreen(env, cwd);
+var agentScreen = (env, cwd = process.cwd()) => systemScreen(env, cwd) ?? { kind: hasDisplay(env) ? "desktop" : "none" };
+var describeScreen = (screen) => {
+  switch (screen.kind) {
+    case "server":
+      return `the MCP server ${screen.name} of this system (${screen.agents.join(", ")})`;
+    case "command":
+      return `the commands of \`${screen.command}\``;
+    case "desktop":
+      return "the desktop of the person";
+    case "none":
+      return "none";
+  }
+};
+
+import { posix as posix3 } from "path";
 var writesFiles = (role) => role === "delegate";
 var CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.";
 var CLAUDE_READ_TOOLS = "Read,Grep,Glob";
@@ -301,10 +434,10 @@ var CLAUDE_CLOUD_ENVIRONMENT = {
 };
 var trustedPath = (path, excluded) => {
   const inside = (root, entry) => {
-    const relative = posix2.relative(posix2.resolve(root), posix2.resolve(entry));
-    return relative === "" || relative !== ".." && !relative.startsWith(`..${posix2.sep}`) && !posix2.isAbsolute(relative);
+    const relative = posix3.relative(posix3.resolve(root), posix3.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${posix3.sep}`) && !posix3.isAbsolute(relative);
   };
-  return path.split(posix2.delimiter).filter((entry) => posix2.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(posix2.delimiter);
+  return path.split(posix3.delimiter).filter((entry) => posix3.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(posix3.delimiter);
 };
 var memberEnvironment = (host, env, excluded = []) => {
   const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
@@ -411,4 +544,4 @@ var councilConfig = (env, cwd) => gen(function* () {
   return;
 }));
 
-export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, defaultRoles, launchProblem, memberCommand, memberEnvironment, DETAIL_CHARS, outputDetail, eligibility, memberStatuses, candidates, sessionRoot, councilConfig };
+export { managedCtx7Prefix, managedCtx7Bin, findManagedCtx7, lookupCtx7, CTX7_MISE_UNVERIFIED, INTEGRATION_LABELS, integrationSwitch, switchOf, integrationEnabled, integrationOffLine, agentScreen, describeScreen, defaultRoles, launchProblem, memberCommand, memberEnvironment, DETAIL_CHARS, outputDetail, eligibility, memberStatuses, candidates, sessionRoot, councilConfig };

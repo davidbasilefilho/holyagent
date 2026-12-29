@@ -1,0 +1,42 @@
+/// The Chromium that the machine has for a browser without a window.
+namespace machine
+
+/// The first name counts, and the second is from an older version.
+priv const NAMED_BY: [str; 2] = ["HOLYAGENT_CHROMIUM_PATH", "PLAYWRIGHT_MCP_EXECUTABLE_PATH"]
+
+/// Where the images of cloud sessions have the browsers of Playwright.
+priv const PREINSTALLED: str = "/opt/pw-browsers"
+
+priv fn is_there(path: str) -> bool needs { std.sys.Fs } { followed(path).is_some() }
+
+/// The newest build of Playwright in `folder`, unless one is there under the plain name.
+priv fn chromium_in(folder: str) -> Option<str> needs { std.sys.Fs } {
+    let plain = std.path.join(folder, "chromium")
+    if is_there(plain) { return .Some(plain) }
+    let builds: Vec<u64> = []
+    for name in names_in(folder) {
+        if !name.starts_with("chromium-") { continue }
+        if (try std.num.parse_u64(name["chromium-".len()..])).ok() is .Some(revision) { builds.push(revision) }
+    }
+    builds.sort_by { a, b => b.cmp(a) }
+    let programs: Vec<str> = if std.os.target() is .MacOs { ["chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium"] } else { ["chrome-linux64/chrome", "chrome-linux/chrome"] }
+    for revision in builds {
+        for program in programs {
+            let path = std.path.join(folder, "chromium-$revision/$program")
+            if is_there(path) { return .Some(path) }
+        }
+    }
+    .None
+}
+
+/// The Chromium that the person named, which has to be there, or else one of Playwright.
+priv fn found_chromium(project: Project) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    for name in NAMED_BY {
+        if variable(name) is .Some(given) {
+            if !given.contains("/") { return project.program(given) }
+            return if is_there(given) { .Some(given) } else { .None }
+        }
+    }
+    let folder = variable("PLAYWRIGHT_BROWSERS_PATH") ?? "0"
+    chromium_in(if folder == "0" { PREINSTALLED } else { folder })
+}

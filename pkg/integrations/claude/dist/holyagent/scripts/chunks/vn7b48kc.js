@@ -5,6 +5,7 @@ import {
   MINIMAX_PROVIDER_ID,
   ZAI_PROVIDER_ID,
   OPENCODE_GO_PROVIDER_ID,
+  CAPABILITY_FORMS,
   defaultRootRoute,
   profileRoute
 } from "./12k03f46.js";
@@ -12,6 +13,12 @@ import {
   CODEX_PROVIDER_ID,
   screenRoute
 } from "./128agq0v.js";
+import {
+  inCloudSession
+} from "./9hmxey9x.js";
+import {
+  firstNonEmpty2
+} from "./18a52qdx.js";
 
 var APPLY_PATCH_TOOL = "apply_patch";
 
@@ -127,4 +134,43 @@ var webChoice = (_profile, mode) => mode === false ? { source: "off", tools: [] 
   tools: [...PROVIDERS2["kimi-coding-global"].webTools, ...WEB_KIT_TOOLS]
 };
 
-export { PROVIDERS2, providerProfile, routeModel, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, profiledRoute, enabledPiProviders, webChoice };
+import { release } from "os";
+var FORM_CHOICES = CAPABILITY_FORMS;
+var DEFAULT_FORM_CHOICE = {
+  form: "normal",
+  source: "default",
+  reason: "no form was asked for"
+};
+var hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
+var inCi = (env) => {
+  const value = env["CI"]?.trim().toLowerCase();
+  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
+};
+var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release()) => {
+  const remote = [
+    "SSH_CLIENT",
+    "SSH_CONNECTION",
+    "SSH_TTY",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
+    "CODEX_CAAS_SESSION_ID"
+  ];
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+    return "remote";
+  if (!["darwin", "linux"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? ""))
+    return "no-display";
+  return;
+};
+var detectForm = (env, platform = process.platform) => {
+  if (inCloudSession(env))
+    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
+  if (inCi(env))
+    return { form: "headless", source: "detected", reason: "CI is set" };
+  if (!hasDisplay(env, platform))
+    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
+  return { form: "normal", source: "detected", reason: "a graphical session is available" };
+};
+var chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` };
+var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
+
+export { PROVIDERS2, providerProfile, routeModel, ROOT_MODEL_PAIR, rootModelSettings, ROOT_MODEL_KEYS, subagentModel, profiledRoute, enabledPiProviders, webChoice, FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay, inCi, localGraphicalHostUnavailable, detectForm, chooseForm, describeForm };

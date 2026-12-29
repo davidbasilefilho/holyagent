@@ -196,12 +196,12 @@ import {
   ROOT_MODEL_KEYS,
   subagentModel,
   profiledRoute,
-  enabledPiProviders
-} from "./nc489tez.js";
-import {
+  enabledPiProviders,
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
-  describeForm,
+  describeForm
+} from "./vn7b48kc.js";
+import {
   withSetupPhase,
   reportSetupActivity,
   deviceToolchains,
@@ -238,7 +238,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./vggrykej.js";
+} from "./hq8mv745.js";
 import {
   SetupFailure,
   errorMessage
@@ -262,8 +262,10 @@ import {
   integrationSwitch,
   switchOf,
   integrationEnabled,
-  integrationOffLine
-} from "./0mvc4291.js";
+  integrationOffLine,
+  agentScreen,
+  describeScreen
+} from "./yhcc1ve8.js";
 import {
   SCOPES,
   refuseLinks,
@@ -9260,6 +9262,10 @@ var checkBun = gen(function* () {
   const found = yield* shell.which("bun");
   return isSome(found) ? pass("bun", found.value) : fail("bun", "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface");
 });
+var checkScreen = (env) => sync3(() => {
+  const screen = agentScreen(env);
+  return screen.kind === "none" ? hint("screen: none for agents (no display, and the system gives none)") : pass("screen", describeScreen(screen));
+});
 var checkCtx7 = (env, fix = FIX) => gen(function* () {
   const found = yield* lookupCtx7(env);
   switch (found.kind) {
@@ -9285,7 +9291,8 @@ var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, 
 var checks = (env, target, channel) => all([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
-  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
+  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)],
+  checkScreen(env)
 ]).pipe(flatMap((lines) => target === undefined ? succeed3(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map3((outdated) => [...lines, ...outdated]))));
 var doctor2 = fn("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
@@ -9326,6 +9333,7 @@ var doctor2 = fn("doctor")(function* (env, options) {
       yield* checkBun,
       ...fixes,
       ...fixes.length > 0 ? [yield* ctx7Check] : [ctx7],
+      yield* checkScreen(env),
       ...pi,
       ...piOn ? [] : [integrationOffLine("pi")]
     ];
@@ -9337,7 +9345,8 @@ var doctor2 = fn("doctor")(function* (env, options) {
     const lines = yield* all([
       checkBun,
       checkCtx7(env),
-      succeed3(fail("settings", located.message))
+      succeed3(fail("settings", located.message)),
+      checkScreen(env)
     ]);
     return {
       lines: [...lines, ...pi, ...t3Choice, ...offLines],
@@ -10928,7 +10937,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./96y3qfr0.js"));
+var setupCommands = () => promise(() => import("./h3hy03yb.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

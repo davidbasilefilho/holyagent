@@ -74,7 +74,7 @@ priv fn become_script(script: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, s
 }
 
 /// Whether the command `name` is one word long.
-priv fn is_alone(name: str) -> bool { name is "status" | "reconcile" | "plan" }
+priv fn is_alone(name: str) -> bool { name is "status" | "reconcile" | "plan" | "machine" }
 
 /// The folder of the plugin that `script` is in, where it is one.
 priv fn plugin_folder(script: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
@@ -88,6 +88,7 @@ priv fn answer_to(arguments: Vec<str>, script: str) -> Answer needs { CommandHos
     if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
     let group = arguments[0]
     if group == "lease" { return lease_answer(arguments)? }
+    if group == "machine" { return machine_answer(arguments)? }
     if group == "telemetry" { return telemetry_answer(arguments)? }
     let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }

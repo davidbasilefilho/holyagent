@@ -5,6 +5,7 @@ import { HILLCLIMB_COMMANDS } from "./hillclimb.ts"
 import { HOOK_COMMANDS } from "./hook.ts"
 import { ASSIGNMENT_SNOOZE_COMMANDS, INTENT_COMMANDS } from "./intent.ts"
 import { LEASE_COMMANDS } from "./lease.ts"
+import { MACHINE_COMMANDS } from "./machine.ts"
 import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { NOTE_COMMANDS } from "./note.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
@@ -26,6 +27,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...NOTE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
+  ...MACHINE_COMMANDS,
   ...RENDER_COMMANDS,
   ...MIGRATE_COMMANDS,
   // Before the bare `setup`, whose path is a prefix of it: the first match runs.

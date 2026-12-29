@@ -6,7 +6,6 @@ import {
   PI_PACKAGE_VERSIONS,
   piPackageSpecifier,
   piPackageSource,
-  CAPABILITY_FORMS,
   BROWSE_PACKAGE,
   CAPABILITIES,
   formContent,
@@ -45,8 +44,12 @@ import {
   providerProfile,
   rootModelSettings,
   enabledPiProviders,
-  webChoice
-} from "./nc489tez.js";
+  webChoice,
+  DEFAULT_FORM_CHOICE,
+  hasDisplay,
+  localGraphicalHostUnavailable,
+  describeForm
+} from "./vn7b48kc.js";
 import {
   fileSystem,
   spawn,
@@ -69,9 +72,6 @@ import {
 import {
   package_default
 } from "./yj4j2j7z.js";
-import {
-  inCloudSession
-} from "./9hmxey9x.js";
 import {
   is,
   decodeUnknownEffect,
@@ -219,45 +219,6 @@ ${stderr}`))
     ]
   };
 });
-
-import { release } from "os";
-var FORM_CHOICES = CAPABILITY_FORMS;
-var DEFAULT_FORM_CHOICE = {
-  form: "normal",
-  source: "default",
-  reason: "no form was asked for"
-};
-var hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
-var inCi = (env) => {
-  const value = env["CI"]?.trim().toLowerCase();
-  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
-};
-var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release()) => {
-  const remote = [
-    "SSH_CLIENT",
-    "SSH_CONNECTION",
-    "SSH_TTY",
-    "WSL_DISTRO_NAME",
-    "WSL_INTEROP",
-    "CODEX_CAAS_SESSION_ID"
-  ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
-    return "remote";
-  if (!["darwin", "linux"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? ""))
-    return "no-display";
-  return;
-};
-var detectForm = (env, platform = process.platform) => {
-  if (inCloudSession(env))
-    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
-  if (inCi(env))
-    return { form: "headless", source: "detected", reason: "CI is set" };
-  if (!hasDisplay(env, platform))
-    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
-  return { form: "normal", source: "detected", reason: "a graphical session is available" };
-};
-var chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` };
-var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
 
 var SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
   return;
@@ -2063,4 +2024,4 @@ var checkT3Settings = (env, cwd, options = {}) => gen(function* () {
   ])));
 });
 
-export { FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay, inCi, localGraphicalHostUnavailable, detectForm, chooseForm, describeForm, SetupProgress, withSetupPhase, reportSetupActivity, deviceToolchainSupported, deviceToolchains, WEB_KIT_PACKAGE, piPackages, BROWSE_SPECIFIER, browseVersionAccepted, browseRunnerCommand, BROWSE_EXTENSION_STORE, readBrowsePairing, BROWSE_EXTENSION_IDS, browserDirectories, findBrowseProfiles, readBrowseState, describeBrowseState, findChromiumWith, runVerifiedPi, T3_PI_SETTINGS_UNREADABLE, resolveT3PiProfile, withT3PiProfile, probePiHost, PI_HOST_GUIDANCE, isHolyagentSource, piAgentDirectory, verifyPiAgentDirectory, piSettingsSources, piSettingsFiles, piPresenceFiles, parseNpmSource, listsAtPin, piInUse, piExecutionSurface, headlessBrowserRoute, loadPiConfigSource, loadPiConfig, unmetNeed, piChecks, T3_SETTING_GROUPS, checkT3Prerequisites, t3Home, t3SettingsFile, devicePreparationRefusal, installT3Settings, installChosenT3Settings, describeT3Settings, offerT3Settings, checkChosenT3Settings, previewT3Settings, undoT3Settings, undoChosenT3Settings, checkT3Settings };
+export { SetupProgress, withSetupPhase, reportSetupActivity, deviceToolchainSupported, deviceToolchains, WEB_KIT_PACKAGE, piPackages, BROWSE_SPECIFIER, browseVersionAccepted, browseRunnerCommand, BROWSE_EXTENSION_STORE, readBrowsePairing, BROWSE_EXTENSION_IDS, browserDirectories, findBrowseProfiles, readBrowseState, describeBrowseState, findChromiumWith, runVerifiedPi, T3_PI_SETTINGS_UNREADABLE, resolveT3PiProfile, withT3PiProfile, probePiHost, PI_HOST_GUIDANCE, isHolyagentSource, piAgentDirectory, verifyPiAgentDirectory, piSettingsSources, piSettingsFiles, piPresenceFiles, parseNpmSource, listsAtPin, piInUse, piExecutionSurface, headlessBrowserRoute, loadPiConfigSource, loadPiConfig, unmetNeed, piChecks, T3_SETTING_GROUPS, checkT3Prerequisites, t3Home, t3SettingsFile, devicePreparationRefusal, installT3Settings, installChosenT3Settings, describeT3Settings, offerT3Settings, checkChosenT3Settings, previewT3Settings, undoT3Settings, undoChosenT3Settings, checkT3Settings };

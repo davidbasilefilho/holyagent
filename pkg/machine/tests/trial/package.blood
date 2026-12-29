@@ -1,0 +1,7 @@
+/// A program that lets a test ask this package for the same answers as the JavaScript version.
+Package {
+    name: "machine_trial"
+    entry: "machine_trial.main"
+    caps: [.Fs, .Env, .Process, .Stdio]
+    deps: [Dep { name: "machine" }]
+}

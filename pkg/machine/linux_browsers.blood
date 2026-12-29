@@ -1,0 +1,127 @@
+/// The browsers that desktop entries name on Linux.
+namespace machine
+
+priv const ENTRY_END: str = ".desktop"
+
+/// Programs that start another one, which an entry then does not name.
+priv const STARTERS: [str; 6] = ["env", "flatpak", "snap", "sh", "bash", "zsh"]
+
+/// The folders with desktop entries, the first of which counts for an entry in several.
+priv fn entry_folders() -> Vec<str> needs { std.sys.Env } {
+    let own = local_path(variable("XDG_DATA_HOME") ?? "") ?? std.path.join(home(), ".local/share")
+    let roots: Vec<str> = [own]
+    for root in (variable("XDG_DATA_DIRS") ?? "/usr/local/share:/usr/share").split(":") {
+        if local_path(root) is .Some(folder) && !roots.contains(folder) { roots.push(folder) }
+    }
+    [std.path.join(root, "applications") for root in roots]
+}
+
+priv fn is_name_part(c: u8) -> bool {
+    std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '.' || c == '-'
+}
+
+priv fn is_plain_name(name: str) -> bool { !name.is_empty() && name.skip_bytes(0, is_name_part) == name.len() }
+
+priv fn is_entry(name: str) -> bool {
+    is_plain_name(name) && name.ends_with(ENTRY_END) && name.len() > ENTRY_END.len() && name.len() <= 120 + ENTRY_END.len()
+}
+
+/// The lines of a desktop entry that are about the app itself.
+priv fn app_lines(text: str) -> Vec<str> {
+    let lines: Vec<str> = []
+    let is_inside = false
+    for line in text.split("\n") {
+        if line.starts_with("[") {
+            if is_inside { break }
+            is_inside = line.trim_end() == "[Desktop Entry]"
+        } else if is_inside { lines.push(line.clone()) }
+    }
+    lines
+}
+
+/// What the first line for `key` lists.
+priv fn listed(lines: Vec<str>, key: str) -> Vec<str> {
+    for line in lines { if line.starts_with("$key=") { return line[key.len() + 1..].trim_end().split(";") } }
+    []
+}
+
+priv fn is_for_web(lines: Vec<str>) -> bool {
+    listed(lines, "Categories").contains("WebBrowser") || listed(lines, "MimeType").any { kind => kind == "x-scheme-handler/http" || kind == "x-scheme-handler/https" }
+}
+
+/// The name of the app, when it is one of at most 100 characters without one that steers a terminal.
+priv fn name_in(lines: Vec<str>) -> Option<str> {
+    for line in lines {
+        if !line.starts_with("Name=") { continue }
+        let name = line["Name=".len()..].clone()
+        let count: u64 = 0
+        let is_plain = true
+        for c in name.chars() {
+            count += 1
+            is_plain = is_plain && c >= 32 && !(c >= 127 && c < 160)
+        }
+        if is_plain && count > 0 && count <= 100 { return if name.trim().is_empty() { .None } else { .Some(name.trim().clone()) } }
+    }
+    .None
+}
+
+/// The program that the entry starts, as it is written there.
+priv fn started_by(lines: Vec<str>) -> Option<str> {
+    for line in lines {
+        if !line.starts_with("Exec=") { continue }
+        let command = line["Exec=".len()..].clone()
+        if command.starts_with("\"") {
+            let end = command.find_from("\"", 1) ?? continue
+            if end > 1 { return .Some(command[1..end].clone()) }
+        } else {
+            let end = command.skip_bytes(0, { c => !(c is ' ' | '\t' | '\r' | '"' | '=') })
+            if end > 0 { return .Some(command[..end].clone()) }
+        }
+    }
+    .None
+}
+
+/// The name and the program of the browser that an entry is about.
+priv fn browser_in(entry: str) -> Option<(str, str)> needs { std.sys.Fs, std.sys.Env } {
+    let .Some(text) = text_of(entry, 64 * 1024) else { return .None }
+    let lines = app_lines(text)
+    let is_app = lines.any { line => line.trim_end() == "Type=Application" }
+    let is_hidden = lines.any { line => std.text.eq_ignore_ascii_case(line.trim_end(), "Hidden=true") }
+    if !is_app || is_hidden || !is_for_web(lines) { return .None }
+    let .Some(name) = name_in(lines) else { return .None }
+    let .Some(started) = started_by(lines) else { return .None }
+    // A program of the person's own folders counts only by its whole path.
+    let apart = Project { folders: [home()] }
+    let .Some(program) = (if is_absolute(started) { local_path(started) } else { apart.program(started) }) else { return .None }
+    let base = program[(program.rfind("/") ?? 0) + 1..].clone()
+    if STARTERS.any({ starter => starter == base }) || !is_program(program) { .None } else { .Some((name, program)) }
+}
+
+/// The family that the files beside a program tell.
+priv fn family_of(program: str) -> Family needs { std.sys.Fs } {
+    let folder = std.path.parent(program) ?? "/"
+    if is_file(std.path.join(folder, "libxul.so")) { return .Gecko }
+    let has_marks = is_file(std.path.join(folder, "chrome_100_percent.pak")) || is_file(std.path.join(folder, "chrome-sandbox"))
+    if has_marks && is_file(std.path.join(folder, "resources.pak")) { .Chromium } else { .Unknown }
+}
+
+priv fn linux_browsers() -> Vec<Browser> needs { std.sys.Fs, std.sys.Env } {
+    let seen: Set<str> = Set.new()
+    let browsers: Vec<Browser> = []
+    for folder in entry_folders() {
+        let entries = [name.clone() for name in names_in(folder) if is_entry(name)]
+        for i in 0..std.num.min(entries.len(), 500) {
+            let entry = entries[i].clone()
+            // An entry that cannot be used still hides one of the same name in a later folder.
+            if !seen.insert(entry.clone()) { continue }
+            let .Some((name, program)) = browser_in(std.path.join(folder, entry)) else { continue }
+            let family = family_of(program)
+            browsers.push(Browser {
+                id: "desktop-${id_of(entry[..entry.len() - ENTRY_END.len()])}", name, family, source: .DesktopEntry,
+                browse_compatibility: if family == .Gecko { .Unsupported } else { .Unverified },
+                desktop_entry: .Some(entry), executable: .Some(program), profile_directory: .None,
+            })
+        }
+    }
+    browsers
+}

@@ -1,0 +1,61 @@
+/// Xcode and what its simulator still needs.
+namespace machine
+
+/// How far the simulator is ready, each step after the one before it.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum IosState {
+    /// No full Xcode is selected.
+    NoXcode,
+    /// The person has not accepted the license or finished the first start.
+    NotStarted,
+    NoRuntime,
+    NoDevice,
+    Ready,
+}
+
+@derive(std.Json)
+pub struct Ios { pub xcode: Option<str>, pub state: IosState }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Runtime { identifier: str = "", is_available: bool = false }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Device { udid: str = "", is_available: bool = false }
+
+@derive(std.Json)
+priv struct Simulators { runtimes: Vec<Runtime>, devices: Map<str, Vec<Device>> }
+
+priv fn answer(command: std.sys.Command) -> Option<str> needs { std.sys.Process } { answers([command.clone()])[0].clone() }
+
+/// Each program is asked only when the one before it answered, as the others could start the setup of Xcode.
+priv fn ios_here(project: Project) -> Ios needs { Looks } {
+    let none = Ios { xcode: .None, state: .NoXcode }
+    let selected = variable("DEVELOPER_DIR") ?? (answer(question("/usr/bin/xcode-select", ["-p"])) ?? "").trim().clone()
+    let folder = if selected.ends_with(".app") { std.path.join(selected, "Contents/Developer") } else { selected }
+    let build = std.path.join(folder, "usr/bin/xcodebuild")
+    if !project.is_apart(folder) || !is_program(build) || !is_folder(std.path.join(folder, "Platforms/iPhoneSimulator.platform")) { return none }
+    let own: Vec<str> = ["DEVELOPER_DIR=$folder"]
+    let version = answer(question(build, ["-version"], own)) ?? ""
+    let is_started = version.contains("Xcode ") && answer(question(build, ["-checkFirstLaunchStatus"], own)).is_some()
+    if !is_started { return Ios { xcode: .Some(folder), state: .NotStarted } }
+    let listed = answer(question("/usr/bin/xcrun", ["simctl", "list", "--json"], own)) ?? ""
+    // What it says on the side comes after the JSON.
+    let end = (listed.rfind("}") ?? 0) + 1
+    let .Some(all) = (try std.json.decode<Simulators>(listed[..std.num.min(end, listed.len())])).ok() else { return Ios { xcode: .Some(folder), state: .NoRuntime } }
+    let runtimes = [each.identifier.clone() for each in all.runtimes if each.is_available && each.identifier.starts_with("com.apple.CoreSimulator.SimRuntime.iOS-")]
+    let has_device = runtimes.any { id => (all.devices.get_cloned(id) ?? []).any { device => device.is_available && !device.udid.is_empty() } }
+    Ios { xcode: .Some(folder), state: if runtimes.is_empty() { .NoRuntime } else if has_device { .Ready } else { .NoDevice } }
+}
+
+fn IosState.text(it: IosState) -> str {
+    match it {
+        .NoXcode => "no full Xcode is selected",
+        .NotStarted => "Xcode was not started yet",
+        .NoRuntime => "no iOS runtime",
+        .NoDevice => "no simulated device",
+        .Ready => "ready",
+    }
+}

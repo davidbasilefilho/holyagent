@@ -1,5 +1,6 @@
 import { councilDecided } from "@holyagent/core/setup/council.ts"
 import { INTEGRATION_LABELS, type Integration } from "@holyagent/core/setup/integration.ts"
+import { agentScreen, describeScreen } from "@holyagent/core/setup/screen.ts"
 import { cloudSetupLine, HISTORY_DAYS, HISTORY_KEY } from "@holyagent/core/setup/settings.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { Effect } from "effect"
@@ -287,6 +288,7 @@ export const setupStatus = (env: Env, cwd: string) =>
         : []),
     ]
     return {
+      screen: describeScreen(agentScreen(env, cwd)),
       open: [...lacks, ...asked, ...(effort === undefined ? [] : ["effort override"])],
       ...(effort === undefined ? {} : { effort }),
       ...(repair === undefined ? {} : { repair }),

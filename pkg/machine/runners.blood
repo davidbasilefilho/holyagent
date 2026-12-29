@@ -1,0 +1,15 @@
+/// The programs that fetch and run packages.
+namespace machine
+
+priv const RUNNERS: [str; 4] = ["bunx", "npx", "uvx", "mise"]
+
+@derive(std.Json)
+pub struct Runner { pub name: str, pub path: str }
+
+priv fn found_runners(project: Project) -> Vec<Runner> needs { std.sys.Fs, std.sys.Env } {
+    let runners: Vec<Runner> = []
+    for name in RUNNERS {
+        if project.program(name) is .Some(path) { runners.push(Runner { name: name.clone(), path }) }
+    }
+    runners
+}

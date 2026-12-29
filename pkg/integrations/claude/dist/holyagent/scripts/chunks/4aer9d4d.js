@@ -14,16 +14,18 @@ import {
 import"./2qdamksf.js";
 import {
   INTEGRATION_LABELS,
+  agentScreen,
+  describeScreen,
   memberStatuses,
   candidates,
   sessionRoot,
   councilConfig
-} from "./0mvc4291.js";
+} from "./yhcc1ve8.js";
 import"./8dyy5tz2.js";
 import"./ymkf1x2e.js";
 import"./128agq0v.js";
 import"./8w9dhenj.js";
-import"./nc489tez.js";
+import"./vn7b48kc.js";
 import"./mk8j8s3d.js";
 import"./7b3xy7tv.js";
 import"./ra8kx305.js";
@@ -37,7 +39,7 @@ import {
   effortOverride,
   REPOSITORY_NAME,
   discoverTelemetryRepository
-} from "./x6s5xs3d.js";
+} from "./nwv7gqej.js";
 import {
   shellLive
 } from "./63r6f3x2.js";
@@ -253,6 +255,7 @@ var setupStatus = (env, cwd) => gen(function* () {
     ] : []
   ];
   return {
+    screen: describeScreen(agentScreen(env, cwd)),
     open: [...lacks, ...asked, ...effort === undefined ? [] : ["effort override"]],
     ...effort === undefined ? {} : { effort },
     ...repair === undefined ? {} : { repair },

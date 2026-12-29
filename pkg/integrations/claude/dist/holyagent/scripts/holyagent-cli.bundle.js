@@ -206,12 +206,14 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/5bchxk10.js";
-import"./chunks/nc489tez.js";
+} from "./chunks/1dd07z2b.js";
 import {
   detectForm
-} from "./chunks/vggrykej.js";
-import"./chunks/thgc8btc.js";
+} from "./chunks/vn7b48kc.js";
+import"./chunks/hq8mv745.js";
+import {
+  SetupFailure
+} from "./chunks/thgc8btc.js";
 import {
   isSemver,
   readJson2,
@@ -226,6 +228,8 @@ import {
   Usage
 } from "./chunks/40cr3y0f.js";
 import {
+  agentScreen,
+  describeScreen,
   defaultRoles,
   launchProblem,
   memberCommand,
@@ -236,7 +240,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/0mvc4291.js";
+} from "./chunks/yhcc1ve8.js";
 import"./chunks/2qdamksf.js";
 import {
   oneLine,
@@ -2868,7 +2872,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/96y3qfr0.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/h3hy03yb.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4548,6 +4552,26 @@ var LEASE_COMMANDS = [
   leaseOrder
 ];
 
+var MACHINE_COMMANDS = [
+  {
+    path: ["machine"],
+    usage: "machine [--json]",
+    summary: "Show what agents find on this machine: the screen they can use, the agents and their versions, browsers, Chromium, package runners and device toolchains",
+    output: "the overview as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
+    notes: [
+      "read-only: it asks the agents and SDK tools for versions and states, at most 10 seconds for each, and changes nothing",
+      "the screen is the one the system gives agents, as an MCP server or as shell commands, else the desktop of the person, else none; a system names its commands as `agent-screen: <command>` in the header of a skill",
+      "what could not be told is null or `unknown`"
+    ],
+    flags: { json: "boolean" },
+    stateless: true,
+    positionals: 0,
+    run: ({ env, cwd }) => sync3(() => describeScreen(agentScreen(env, cwd))).pipe(flatMap((screen) => fail3(new SetupFailure({
+      message: `The look at the whole machine needs the HolyAgent program, which is not ready here. Screen for agents: ${screen}. \`holyagent doctor\` checks the rest`
+    }))))
+  }
+];
+
 var NOTES = [
   "reads .holyclaude/ and .holycodex/ at the state root, whichever exist, and writes .holyagent/ records the CLI loads. It deletes nothing: the records are written where the state mode keeps them, on the state branch in the branch mode (the legacy folders are read at the work tree root, the records written in the state worktree) and in the work tree's .holyagent/ otherwise, and removing the legacy folders is left to the root. It lists the project files that name a legacy folder (lint and format ignore lists, for example) without editing them, so the root can point them at .holyagent/",
   "--dry-run prints the counts per source (intents, assignments, notes), every record it cannot convert with the reason, and everything a real run would refuse; it writes nothing. A real run first checks the same things and writes nothing unless all are clear: every record converts, no target file or id exists in .holyagent/ (nothing is overwritten), no Assignment is Running (holyclaude) or executing (holycodex) and no holycodex transaction is pending. A Running or executing Assignment is named with how to settle it: finish or cancel it with the legacy tool, then migrate again. It then reloads .holyagent/ and fails if any record does not decode",
@@ -4731,7 +4755,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/f4xmvnxg.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/4aer9d4d.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5447,7 +5471,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/w1a8spbb.js")),
+  promise(() => import("./chunks/sx27b5yc.js")),
   promise(() => import("./chunks/f7g8drte.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/cjf6sdfr.js"));
@@ -5513,6 +5537,7 @@ var AGENT_COMMANDS = [
   ...NOTE_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
+  ...MACHINE_COMMANDS,
   ...RENDER_COMMANDS,
   ...MIGRATE_COMMANDS,
   ...SETTINGS_COMMANDS,

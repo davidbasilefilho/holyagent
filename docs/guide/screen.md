@@ -46,6 +46,19 @@ On desktop machines, OpenCode Browse connects a local CLI to a Chromium browser 
 
 `holyagent doctor` checks the detected machine form (override with `--form headless` or `--form normal`), checks `node`, `uvx`, and Chromium, and inspects Chromium profiles read-only for the OpenCode Browse extension and pairing file.
 
+## A screen the system gives
+
+Some systems give agents a screen of their own, which needs no `DISPLAY`. Such a machine counts as having a screen:
+
+| System    | How agents reach it                                |
+| --------- | -------------------------------------------------- |
+| T3 OS     | The MCP server `desktop` in Claude Code and Codex  |
+| t1omarchy | `t1omarchy screen` in a shell                      |
+| Omarchy   | `omarchy agent computer` in a shell                |
+| Others    | `agent-screen: <command>` in the header of a skill |
+
+`holyagent-cli machine` (with `--json` for programs) shows the screen agents will use, with the agents, browsers, and device toolchains it found. `holyagent doctor` and `holyagent-cli setup status` name the screen too.
+
 ## Headless `browser-use` mode
 
 On headless machines (such as servers or CI runners), screen specialists use [`browser-use`](https://github.com/browser-use/browser-use) through `holyagent browser-server`. It launches a temporary Chromium instance with telemetry turned off and deletes its temporary profile, screenshots, and logs when it exits.

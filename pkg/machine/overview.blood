@@ -1,0 +1,59 @@
+/// Everything at once.
+namespace machine
+
+/// What agents find on this machine.
+@derive(std.Json)
+pub struct Machine {
+    pub screen: Screen
+    pub agents: Vec<Agent>
+    pub browsers: Vec<Browser>
+    /// The Chromium for a browser without a window.
+    pub chromium: Option<str>
+    pub runners: Vec<Runner>
+    pub android: Android
+    /// None where the system has no Xcode.
+    @std.Json(omit_empty)
+    pub ios: Option<Ios>
+}
+
+/// The screen alone, which starts no program.
+pub fn screen() -> Screen needs { std.sys.Fs, std.sys.Env } { screen_here(project()) }
+
+/// Looks at the machine, with all programs that have to be asked at once.
+pub fn overview() -> Machine needs { Looks } {
+    let project = project()
+    let agents = found_agents(project)
+    let quiet = [variable.clone() for variable in QUIET]
+    let questions = [question(agent.path, ["--version"], quiet) for agent in agents]
+    let sdk = sdk_here(project)
+    if sdk is .Open(folder) { questions.append_move(sdk_questions(project, folder)) }
+    let said = answers(questions)
+    let first = agents.len()
+    for i in 0..first { agents[i].version = if said[i] is .Some(answer) { version_in(answer) } else { .None } }
+    let android = match sdk {
+        .Settled(found) => found.clone(),
+        .Open(folder) => Android { sdk: folder.clone(), state: state_of(project, folder, said.view_of()[first..]) },
+    }
+    Machine {
+        screen: screen_here(project), agents, browsers: found_browsers(), chromium: found_chromium(project), runners: found_runners(project), android
+        ios: if std.os.target() is .MacOs { .Some(ios_here(project)) } else { .None }
+    }
+}
+
+priv fn listed_or_none(lines: Vec<str>) -> str { if lines.is_empty() { "none" } else { std.text.join(lines, ", ") } }
+
+/// What a person reads.
+pub fn Machine.text(it: Machine) -> str {
+    let agents = ["${agent.name} ${agent.version ?? "(version unknown)"}" for agent in it.agents]
+    let browsers = [browser.name.clone() for browser in it.browsers if browser.executable.is_some()]
+    let lines: Vec<str> = [
+        "Screen for agents: ${it.screen.text()}"
+        "Agents: ${listed_or_none(agents)}"
+        "Browsers: ${listed_or_none(browsers)}"
+        "Chromium without a window: ${it.chromium ?? "none"}"
+        "Package runners: ${listed_or_none([runner.name.clone() for runner in it.runners])}"
+        "Android emulator: ${it.android.state.text()}"
+    ]
+    if it.ios is .Some(ios) { lines.push("iOS simulator: ${ios.state.text()}") }
+    std.text.join(lines, "\n")
+}

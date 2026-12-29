@@ -93,6 +93,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "decodes the config again with the provider selection merged into a strictly read one",
   },
   "pkg/core/src/setup/plugin-channel.ts": { count: 3, reason: HOST_FILE },
+  "pkg/core/src/setup/screen.ts": { count: 3, reason: HOST_FILE },
   "pkg/core/src/state/mode.ts": { count: 1, reason: LEAF },
   "pkg/core/src/state/settings.ts": { count: 1, reason: PARTIAL },
   "pkg/core/src/state/t3-providers.ts": { count: 3, reason: HOST_FILE },

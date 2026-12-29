@@ -88,17 +88,17 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./5bchxk10.js";
+} from "./1dd07z2b.js";
 import {
-  enabledPiProviders
-} from "./nc489tez.js";
-import {
+  enabledPiProviders,
   FORM_CHOICES,
   hasDisplay,
   inCi,
   localGraphicalHostUnavailable,
   chooseForm,
-  describeForm,
+  describeForm
+} from "./vn7b48kc.js";
+import {
   SetupProgress,
   withSetupPhase,
   reportSetupActivity,
@@ -128,7 +128,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./vggrykej.js";
+} from "./hq8mv745.js";
 import {
   SetupFailure,
   errorMessage,
@@ -158,7 +158,7 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./0mvc4291.js";
+} from "./yhcc1ve8.js";
 import {
   SCOPES,
   installedScope,
@@ -205,7 +205,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./x6s5xs3d.js";
+} from "./nwv7gqej.js";
 import {
   shellLive
 } from "./63r6f3x2.js";

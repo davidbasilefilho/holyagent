@@ -14620,7 +14620,7 @@ var init_dist2 = __esm(() => {
    */
 });
 
-import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
+import { lstatSync as lstatSync3, statSync as statSync5 } from "node:fs";
 import { dirname as dirname26, join as join52, resolve as resolve19 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
@@ -27040,6 +27040,136 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* 
 });
 
 init_dist();
+import { accessSync as accessSync2, constants as constants9, readdirSync as readdirSync3, readFileSync as readFileSync2, statSync as statSync3 } from "node:fs";
+import { posix as posix8 } from "node:path";
+var SYSTEM_SCREEN_SERVER = "desktop";
+var KNOWN2 = [
+  ["t1omarchy", "t1omarchy screen"],
+  ["omarchy-agent-computer", "omarchy agent computer"]
+];
+var Server = Struct({
+  command: String6,
+  args: optionalKey2(ArraySchema(String6))
+});
+var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
+var textIn = decodeUnknownOption2(fromJsonString2(String6));
+var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
+var textOf = (path, most) => {
+  try {
+    const found = statSync3(path);
+    return found.isFile() && found.size <= most ? readFileSync2(path, "utf8") : undefined;
+  } catch {
+    return;
+  }
+};
+var namesIn = (folder) => {
+  try {
+    return readdirSync3(folder).toSorted();
+  } catch {
+    return [];
+  }
+};
+var claudeServer = (env) => {
+  const folder = firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? nativeUserHome(env);
+  const text = textOf(posix8.join(folder, ".claude.json"), 64 * 1024 * 1024);
+  return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
+};
+var codexServer = (env) => {
+  const folder = firstNonEmpty2(env["CODEX_HOME"]) ?? posix8.join(nativeUserHome(env), ".codex");
+  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
+  let inside = false;
+  let command;
+  let args = [];
+  for (const line of (textOf(posix8.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
+`)) {
+    const start = line.trim();
+    if (start.startsWith("[")) {
+      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
+      continue;
+    }
+    const end = start.indexOf("=");
+    if (!inside || end < 0)
+      continue;
+    const key = start.slice(0, end).trim();
+    const value = start.slice(end + 1).trim();
+    if (key === "enabled" && value.startsWith("false"))
+      return;
+    if (key === "command")
+      command = getOrUndefined(textIn(value));
+    if (key === "args")
+      args = getOrElse(wordsIn(value), () => []);
+  }
+  return command === undefined ? undefined : { command, args };
+};
+var isProgram = (path) => {
+  try {
+    accessSync2(path, constants9.X_OK);
+    return statSync3(path).isFile();
+  } catch {
+    return false;
+  }
+};
+var has = (env, cwd, program) => {
+  if (posix8.isAbsolute(program))
+    return isProgram(program);
+  if (program === "" || program.includes("/"))
+    return false;
+  const strict = cwd !== "/" && cwd !== nativeUserHome(env);
+  const found = findCommand(env, program, strict ? { strict: { cwd, excludeCheckout: true } } : undefined);
+  return isSome2(found) && posix8.isAbsolute(found.value);
+};
+var serverScreen = (env, cwd) => {
+  const found = [
+    { agent: "codex", server: codexServer(env) },
+    { agent: "claude", server: claudeServer(env) }
+  ].flatMap(({ agent, server }) => server !== undefined && has(env, cwd, server.command) ? [{ agent, server }] : []);
+  const last = found.at(-1);
+  return last === undefined ? undefined : {
+    kind: "server",
+    name: SYSTEM_SCREEN_SERVER,
+    command: last.server.command,
+    args: last.server.args ?? [],
+    agents: found.map(({ agent }) => agent)
+  };
+};
+var commandIn = (skill) => {
+  const [first, ...lines] = skill.split(`
+`).map((line) => line.trim());
+  const end = lines.indexOf("---");
+  if (first !== "---")
+    return;
+  const named = lines.slice(0, end < 0 ? undefined : end).find((line) => line.startsWith("agent-screen:"));
+  const command = named?.slice("agent-screen:".length).trim().replace(/^["']+|["']+$/g, "");
+  return command === "" ? undefined : command;
+};
+var commandScreen = (env, cwd) => {
+  for (const agent of [".agents", ".claude"]) {
+    const folder = posix8.join(nativeUserHome(env), agent, "skills");
+    for (const name of namesIn(folder)) {
+      const command = commandIn(textOf(posix8.join(folder, name, "SKILL.md"), 1024 * 1024) ?? "");
+      if (command !== undefined && has(env, cwd, command.split(/\s+/)[0] ?? ""))
+        return { kind: "command", command };
+    }
+  }
+  const known = KNOWN2.find(([program]) => has(env, cwd, program));
+  return known === undefined ? undefined : { kind: "command", command: known[1] };
+};
+var systemScreen = (env, cwd = process.cwd()) => serverScreen(env, cwd) ?? commandScreen(env, cwd);
+var agentScreen = (env, cwd = process.cwd()) => systemScreen(env, cwd) ?? { kind: hasDisplay(env) ? "desktop" : "none" };
+var describeScreen = (screen) => {
+  switch (screen.kind) {
+    case "server":
+      return `the MCP server ${screen.name} of this system (${screen.agents.join(", ")})`;
+    case "command":
+      return `the commands of \`${screen.command}\``;
+    case "desktop":
+      return "the desktop of the person";
+    case "none":
+      return "none";
+  }
+};
+
+init_dist();
 
 init_dist();
 
@@ -28216,6 +28346,10 @@ var checkBun = gen2(function* () {
   const found = yield* shell.which("bun");
   return isSome2(found) ? pass("bun", found.value) : fail8("bun", "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface");
 });
+var checkScreen = (env) => sync2(() => {
+  const screen = agentScreen(env);
+  return screen.kind === "none" ? hint("screen: none for agents (no display, and the system gives none)") : pass("screen", describeScreen(screen));
+});
 var checkCtx7 = (env, fix = FIX) => gen2(function* () {
   const found = yield* lookupCtx7(env);
   switch (found.kind) {
@@ -28241,7 +28375,8 @@ var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, 
 var checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
-  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
+  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)],
+  checkScreen(env)
 ]).pipe(flatMap2((lines) => target === undefined ? succeed6(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map5((outdated) => [...lines, ...outdated]))));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
@@ -28282,6 +28417,7 @@ var doctor = fn2("doctor")(function* (env, options) {
       yield* checkBun,
       ...fixes,
       ...fixes.length > 0 ? [yield* ctx7Check] : [ctx7],
+      yield* checkScreen(env),
       ...pi,
       ...piOn ? [] : [integrationOffLine("pi")]
     ];
@@ -28293,7 +28429,8 @@ var doctor = fn2("doctor")(function* (env, options) {
     const lines = yield* all2([
       checkBun,
       checkCtx7(env),
-      succeed6(fail8("settings", located.message))
+      succeed6(fail8("settings", located.message)),
+      checkScreen(env)
     ]);
     return {
       lines: [...lines, ...pi, ...t3Choice, ...offLines],
@@ -39771,7 +39908,7 @@ var isToolCall = is2(ToolCallBlock);
 var isUser = is2(UserMessage);
 var isAssistant = is2(AssistantMessage);
 var isToolResult = is2(ToolResultMessage);
-var textOf = (content) => typeof content === "string" ? content : content.filter(isText).map((block) => block.text).join(`
+var textOf2 = (content) => typeof content === "string" ? content : content.filter(isText).map((block) => block.text).join(`
 `);
 var INVISIBLE2 = "[\\p{Cf}\\u034F\\uFE00-\\uFE0F]";
 var APPROVAL_MARKER = new RegExp(MANUAL_APPROVAL_PREFIX.split(/\s+/).map((word) => Array.from(word, (char) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(`${INVISIBLE2}*`)).join(`(?:\\s|${INVISIBLE2})+`), "giu");
@@ -39786,12 +39923,12 @@ var entriesFromMessages = (messages) => {
   const names = new Map;
   return messages.flatMap((message) => {
     if (isUser(message))
-      return nonEmpty2({ role: "user", kind: "user", text: textOf(message.content) });
+      return nonEmpty2({ role: "user", kind: "user", text: textOf2(message.content) });
     if (isAssistant(message)) {
       const text = nonEmpty2({
         role: "assistant",
         kind: "assistant",
-        text: textOf(message.content)
+        text: textOf2(message.content)
       });
       const calls = message.content.filter(isToolCall).flatMap((call) => {
         names.set(call.id, call.name);
@@ -39808,7 +39945,7 @@ var entriesFromMessages = (messages) => {
       return nonEmpty2({
         role: name === undefined ? "tool result" : `tool ${name} result`,
         kind: "tool",
-        text: textOf(message.content)
+        text: textOf2(message.content)
       });
     }
     return [];
@@ -40656,10 +40793,10 @@ var BASH_GUIDELINES = [
 ];
 
 init_dist();
-import { statSync as statSync3 } from "node:fs";
+import { statSync as statSync4 } from "node:fs";
 var NO_STATE = { cwd: undefined, from: undefined, delta: {} };
 var startFolder = (state, passed, isFolder = isDirectory3) => state.cwd !== undefined && state.from === passed && isFolder(state.cwd) ? state.cwd : passed;
-var isDirectory3 = (path) => runSync2(try_2(() => statSync3(path).isDirectory()).pipe(orElseSucceed2(() => false)));
+var isDirectory3 = (path) => runSync2(try_2(() => statSync4(path).isDirectory()).pipe(orElseSucceed2(() => false)));
 var startEnvironment = (passed, state) => {
   const env = {};
   for (const [name, value] of Object.entries(passed))
@@ -40814,7 +40951,7 @@ init_dist();
 import { Type } from "typebox";
 
 init_dist();
-import { readFileSync as readFileSync2 } from "node:fs";
+import { readFileSync as readFileSync3 } from "node:fs";
 import nodePath from "node:path";
 
 var PI_SKILLS_FOLDER = "skills";
@@ -40827,7 +40964,7 @@ var FAMILIES_FOLDER = "families";
 var familyAgents = (family) => `${FAMILIES_FOLDER}/${family}/agents`;
 var familySkills = (family) => `${PI_SKILLS_FOLDER}/${family}`;
 var promptBody = (file) => file.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-var readBody = (packageRoot, folder, agent) => promptBody(readFileSync2(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
+var readBody = (packageRoot, folder, agent) => promptBody(readFileSync3(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
 var familyAgentPrompt = (prompt, agent, family, packageRoot) => family === DEFAULT_PI_FAMILY ? prompt : runSync2(try_2(() => {
   const own = readBody(packageRoot, "agents", agent);
   return own !== "" && prompt.includes(own) ? prompt.replace(own, () => readBody(packageRoot, familyAgents(family), agent)) : prompt;
@@ -40967,7 +41104,7 @@ var RELOAD_SKILLS_COMMAND = "holyagent-reload-skills";
 var SHELL_WRITE = /\bholyagent-cli\s+hillclimb\s+(?:save|approve|remove|start)\b/;
 var NATIVE_WRITE = /^holyagent_hillclimb_(?:save|approve|remove|start)$/;
 var SKILL_CHANGED = /^skillChanged: true$/m;
-var textOf2 = (content) => (Array.isArray(content) ? content : []).flatMap((part) => typeof part === "object" && part !== null && "text" in part && typeof part.text === "string" ? [part.text] : []).join(`
+var textOf3 = (content) => (Array.isArray(content) ? content : []).flatMap((part) => typeof part === "object" && part !== null && "text" in part && typeof part.text === "string" ? [part.text] : []).join(`
 `);
 var skillsChanged = (event) => {
   if (event.isError)
@@ -40977,7 +41114,7 @@ var skillsChanged = (event) => {
     return typeof details === "object" && details !== null && "data" in details && typeof details.data === "object" && details.data !== null && "skillChanged" in details.data && details.data.skillChanged === true;
   }
   const command = event.input?.["command"];
-  return typeof command === "string" && SHELL_WRITE.test(command) && SKILL_CHANGED.test(textOf2(event.content));
+  return typeof command === "string" && SHELL_WRITE.test(command) && SKILL_CHANGED.test(textOf3(event.content));
 };
 var registerSkillReload = (pi, options) => {
   let requested = false;
@@ -42212,6 +42349,10 @@ var CAPABILITIES2 = {
     kind: "unsupported",
     reason: "Doctor --fix changes installation settings without an equivalent native approval contract."
   },
+  machine: {
+    kind: "unsupported",
+    reason: "The look at the machine starts the agents and SDK tools the environment names, which a native call has no approval contract for; run `holyagent-cli machine`."
+  },
   "render detect": {
     kind: "unsupported",
     reason: "Probing for a browser starts the programs the environment names, which a native call has no approval contract for; run `holyagent-cli render detect`."
@@ -42691,7 +42832,7 @@ var readyProgram = (env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
   const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
-  const program = programFile(data, "1.5.0-b24ebbb199ed", NATIVE);
+  const program = programFile(data, "1.5.0-e60de87129f1", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
@@ -43364,8 +43505,8 @@ var refuseUnassignedWebTool = (event, agent) => {
 };
 var requirementsOf = (snapshot) => resolveIntent(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
 var nodeExecutable = (versions = process.versions, execPath = process.execPath) => versions["bun"] === undefined ? execPath : undefined;
-var isFile2 = (path) => runSync2(try_2(() => statSync4(path, { throwIfNoEntry: false })?.isFile() === true).pipe(orElseSucceed2(() => false)));
-var hasExecutableBit = (path) => runSync2(try_2(() => ((statSync4(path, { throwIfNoEntry: false })?.mode ?? 0) & 73) !== 0).pipe(orElseSucceed2(() => false)));
+var isFile2 = (path) => runSync2(try_2(() => statSync5(path, { throwIfNoEntry: false })?.isFile() === true).pipe(orElseSucceed2(() => false)));
+var hasExecutableBit = (path) => runSync2(try_2(() => ((statSync5(path, { throwIfNoEntry: false })?.mode ?? 0) & 73) !== 0).pipe(orElseSucceed2(() => false)));
 var ABSOLUTE_FOLDER = /^\//;
 var findBun = ({ env = process.env, exists = isFile2, executable = hasExecutableBit } = {}, refusal = () => {
   return;
@@ -43418,7 +43559,7 @@ var joinNotices = (first, second) => {
 var joinOptional = (first, second) => second === undefined ? first : joinNotices(first, second);
 var NOT_A_REPOSITORY2 = /not a git repository/i;
 var outsideRepositories = (project) => runSync2(try_2(() => {
-  if (!statSync4(project).isDirectory())
+  if (!statSync5(project).isDirectory())
     return false;
   for (let folder = resolve19(project);; folder = dirname26(folder)) {
     for (const name of [".git", "HEAD"])

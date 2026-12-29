@@ -1,0 +1,36 @@
+/// The coding agents on a machine and their versions.
+namespace machine
+
+/// An agent whose program is on the search path. No version means that it did not tell one.
+@derive(std.Json)
+pub struct Agent { pub name: str, pub path: str, pub version: Option<str> }
+
+/// The agents by the names of their programs.
+priv const AGENTS: [(str, str); 5] = [("Claude Code", "claude"), ("Codex", "codex"), ("Antigravity CLI", "agy"), ("Pi", "pi"), ("T3 Code", "t3")]
+
+/// Keeps a program that is only asked for its version from updating itself and from sending anything.
+priv const QUIET: [str; 4] = ["DISABLE_AUTOUPDATER=1", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "PI_OFFLINE=1", "NO_COLOR=1"]
+
+priv fn found_agents(project: Project) -> Vec<Agent> needs { std.sys.Fs, std.sys.Env } {
+    let agents: Vec<Agent> = []
+    for (name, program) in AGENTS {
+        if project.program(program) is .Some(path) { agents.push(Agent { name: name.clone(), path, version: .None }) }
+    }
+    agents
+}
+
+priv fn is_version_part(c: u8) -> bool {
+    std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-' || c == '+'
+}
+
+/// The first word of `said` that is numbers with a dot between them, with what a prerelease adds.
+priv fn version_in(said: str) -> Option<str> {
+    for word in said.split_whitespace() {
+        let number = if word.starts_with("v") { word[1..].clone() } else { word.clone() }
+        let whole = number.skip_bytes(0, std.text.is_ascii_digit)
+        let next = whole + 1
+        if whole == 0 || next >= number.len() || number.byte(whole) != '.' || !std.text.is_ascii_digit(number.byte(next)) { continue }
+        return .Some(number[..number.skip_bytes(0, is_version_part)].clone())
+    }
+    .None
+}

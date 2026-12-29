@@ -1,0 +1,123 @@
+/// Files and programs, looked at without a trace.
+namespace machine
+
+/// What looking at a machine uses of the system.
+pub bundle Looks = { std.sys.Fs, std.sys.Env, std.sys.Process }
+
+/// No program may hold a look for longer.
+priv const LIMIT: u64 = 10_000_000_000
+
+/// The variable `name`, or nothing when it is absent or empty.
+priv fn variable(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
+
+priv fn home() -> str needs { std.sys.Env } { variable("HOME") ?? "/" }
+
+priv fn is_absolute(path: str) -> bool { path.starts_with("/") }
+
+/// The normal form of an absolute path without control characters, and nothing for any other.
+priv fn local_path(path: str) -> Option<str> {
+    if is_absolute(path) && !std.bytes.of_str(path).any({ c => c < 32 }) { .Some(std.path.normalize(path)) } else { .None }
+}
+
+/// What `path` leads to, links followed.
+priv fn followed(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+    let .Some(real) = (try std.sys.Fs.resolve(path)).ok() else { return .None }
+    (try std.sys.Fs.stat(real)).ok()
+}
+
+priv fn is_file(path: str) -> bool needs { std.sys.Fs } { followed(path) is .Some(found) && found.kind == .File }
+
+priv fn is_folder(path: str) -> bool needs { std.sys.Fs } { followed(path) is .Some(found) && found.kind == .Dir }
+
+/// Whether `path` leads to something that can be started.
+priv fn is_program(path: str) -> bool needs { std.sys.Fs } {
+    followed(path) is .Some(found) && found.kind == .File && found.len > 0 && found.mode & 0o111 != 0
+}
+
+/// The names in a folder, none when it cannot be read.
+priv fn names_in(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    let entries = std.sys.Fs.list(folder) catch { std.sys.IoError { .. } => return [] }
+    [entry.name.clone() for entry in entries]
+}
+
+/// The text of a file of at most `most` bytes, or nothing.
+priv fn text_of(path: str, most: u64) -> Option<str> needs { std.sys.Fs } {
+    let .Some(found) = followed(path) else { return .None }
+    if found.kind != .File || found.len > most { return .None }
+    (try std.sys.Fs.read_text(path)).ok()
+}
+
+/// What `line` has after `key` and an equals sign, both with or without space around them.
+priv fn value_of(line: str, key: str) -> Option<str> {
+    let end = line.find("=") ?? return .None
+    if line[..end].trim() == key { .Some(line[end + 1..].trim().clone()) } else { .None }
+}
+
+/// The folders whose programs are not started, because anyone may have written them: the project that this program
+/// was started in.
+struct Project { folders: Vec<str> }
+
+priv fn is_checkout(folder: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(std.path.join(folder, ".git")) ?? true }
+
+/// The project around the working directory. The home folder alone is none, and neither is the root.
+priv fn project() -> Project needs { std.sys.Fs, std.sys.Env } {
+    // A place that cannot be told makes every program one of the project.
+    let start = std.sys.Fs.resolve(".") ?? return Project { folders: ["/"] }
+    let own = home()
+    let folders: Vec<str> = if start == "/" || start == own || start == (std.sys.Fs.resolve(own) ?? own) { [] } else { [start.clone()] }
+    let folder = start
+    while folder != "/" {
+        if is_checkout(folder) { folders.push(folder.clone()) }
+        folder = std.path.parent(folder) ?? "/"
+    }
+    Project { folders }
+}
+
+priv fn is_in(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
+
+/// Whether `path` and what it leads to are outside the project.
+fn Project.is_apart(it: Project, path: str) -> bool needs { std.sys.Fs } {
+    let .Some(clean) = local_path(path) else { return false }
+    let real = std.sys.Fs.resolve(clean) ?? return false
+    !it.folders.any({ folder => is_in(clean, folder) || is_in(real, folder) })
+}
+
+/// The program that `name` stands for in the folders of `PATH`, none of the project's.
+fn Project.program(it: Project, name: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if name.is_empty() || name.contains("/") { return .None }
+    for folder in std.path.split_paths(variable("PATH") ?? "") {
+        let path = std.path.join(folder, name)
+        if is_absolute(folder) && is_program(path) && it.is_apart(path) { return .Some(path) }
+    }
+    .None
+}
+
+/// The program that is meant by a path or by a name.
+fn Project.found(it: Project, program: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if !is_absolute(program) { return it.program(program) }
+    if is_program(program) && it.is_apart(program) { .Some(program.clone()) } else { .None }
+}
+
+/// A question to a program of the machine, with variables that count before its own.
+priv fn question(program: str, args: Vec<str>, more: Vec<str> = []) -> std.sys.Command needs { std.sys.Env } {
+    let command = std.sys.command(program)
+    command.args = args.clone()
+    std.sys.in_dir(mut command, "/")
+    std.sys.timeout(mut command, LIMIT)
+    let variables = ["$key=$value" for (key, value) in std.sys.Env.vars()]
+    // Of two with the same name the last one counts.
+    variables.append_cloned(more)
+    command.env = .Some(variables)
+    command
+}
+
+/// What each of `questions`, all asked at once, answered: nothing where the program failed or took too long, which ends
+/// it with everything that it started.
+priv fn answers(questions: Vec<std.sys.Command>) -> Vec<Option<str>> needs { std.sys.Process } {
+    let outputs: Vec<std.sys.Output> = []
+    let progress = std.sys.BatchProgress { total: questions.len(), completed: 0, failed: 0, last_index: 0, stopped_early: false, order: [] }
+    // One that could not start is `Unknown` among the others.
+    let _ = std.sys.run_batch_each(questions, 8, mut outputs, mut progress) { _, _ => true }
+    if outputs.len() != questions.len() { return [Option<str>.None for _ in questions] }
+    [if output.status is .Code(0) && !output.timed_out { Option.Some("${output.stdout}\n${output.stderr}") } else { .None } for output in outputs]
+}
