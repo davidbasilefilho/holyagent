@@ -1,0 +1,246 @@
+/// Where a project keeps its records. Nothing here changes anything.
+namespace state
+
+/// What keeps the records.
+@derive(Eq, Show)
+pub enum Home {
+    /// A folder outside any repository.
+    Folder
+    /// The work tree, committed with the work.
+    Work
+    /// The work tree, kept out of version control.
+    Local
+    /// A branch of their own in a work tree of its own, which is not there before the first record.
+    Branch { work_tree: Option<str> }
+}
+
+pub struct Place {
+    /// The top folder of the work tree, else the folder the search started in.
+    pub root: str
+    /// The state folder, which may not exist.
+    pub directory: str
+    /// The git directory that the work trees of the repository share.
+    pub git: Option<str>
+    pub home: Home
+}
+
+/// Why the records cannot be read where they are now.
+@derive(Eq, Show)
+pub struct NoPlace { pub reason: str }
+
+priv const DEFAULT_BRANCH: str = "holyagent/state"
+
+/// Variables that would make git work on another repository. They are set while git runs a hook.
+priv const REPOSITORY_VARIABLES: [str; 9] = [
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_QUARANTINE_PATH",
+]
+
+/// How long git may take, in nanoseconds. Everything it is asked is on this machine, so it takes milliseconds.
+priv const GIT_NS: u64 = 5_000_000_000
+
+/// Runs git in `folder`, in English, whatever its status.
+priv fn git(folder: str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let command = std.sys.command("git")
+    command.args = args.clone()
+    std.sys.in_dir(mut command, folder)
+    std.sys.timeout(mut command, GIT_NS)
+    let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if !REPOSITORY_VARIABLES.any { name => name == key } && key != "LC_ALL" && key != "LANGUAGE"]
+    variables.push("LC_ALL=C")
+    variables.push("LANGUAGE=C")
+    command.env = .Some(variables)
+    std.sys.Process.run_status(command)?
+}
+
+/// What git printed, or none when it failed.
+priv fn answer(folder: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let ran = git(folder, args)?
+    if ran.status is .Code(0) { .Some(ran.stdout) } else { .None }
+}
+
+/// The names of the mode and the branch, where somebody chose them.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Choice { state_mode: Option<str>, state_branch: Option<str> }
+
+@derive(std.Json)
+priv struct ProjectFile { vcs: Option<Choice> }
+
+priv fn chosen_text(text: Option<str>) -> Option<str> {
+    if text is .Some(said) && !is_blank(said) { .Some(said.trim().clone()) } else { .None }
+}
+
+/// What `prefix` chooses in one scope of the output of `git config --show-scope -z`. The last value of a key counts.
+priv fn choice_in(config: str, scope: str, prefix: str) -> Choice {
+    let choice = Choice { state_mode: .None, state_branch: .None }
+    let fields = config.split("\0")
+    let i: u64 = 0
+    while i + 1 < fields.len() {
+        let end = fields[i + 1].find("\n") ?? fields[i + 1].len()
+        let key = std.text.lower(fields[i + 1][..end])
+        let value = chosen_text(if end < fields[i + 1].len() { .Some(fields[i + 1][end + 1..].clone()) } else { .None })
+        if fields[i] == scope && key == "$prefix.statemode" { choice.state_mode = value }
+        else if fields[i] == scope && key == "$prefix.statebranch" { choice.state_branch = value }
+        i += 2
+    }
+    choice
+}
+
+priv fn squeezed(path: str) -> str {
+    std.text.join([part.clone() for part in path.split("/") if !part.is_empty()], "/")
+}
+
+/// The address of a remote as the settings of a person name the project: host and path in lower case, so the forms of
+/// SSH and HTTPS are one.
+priv fn project_name(address: str) -> str {
+    let text = address.trim().replace("\\", "/")
+    let path = text.clone()
+    let scheme = text.find("://") ?? 0
+    let colon = text.find(":") ?? 0
+    if scheme > 0 && scheme == colon {
+        let rest = text[scheme + 3..]
+        let slash = rest.find("/") ?? rest.len()
+        let user = rest[..slash].find("@") ?? slash
+        let from = if user < slash { user + 1 } else { 0 }
+        let host = rest[from..slash]
+        path = "${host[..host.find(":") ?? host.len()]}/${rest[slash..]}"
+    } else if colon > 1 && (text.find("/") ?? text.len()) > colon {
+        let user = text[..colon].find("@") ?? colon
+        let from = if user > 0 && user + 1 < colon { user + 1 } else { 0 }
+        path = "${text[from..colon]}/${text[colon + 1..]}"
+    }
+    let name = std.text.lower(squeezed(path))
+    if name.ends_with(".git") { name[..name.len() - 4].clone() } else { name }
+}
+
+/// The mode and the branch the project uses: what the clone says, else the person for this project, else the project's
+/// file on the default branch. The checkout's own copy of the file never counts, as any branch could change it.
+priv fn choice_of(root: str) -> Choice needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    let pattern = "^holyagent\\.(.+\\.)?state(mode|branch)$$"
+    let config = answer(root, ["config", "--show-scope", "--no-includes", "-z", "--get-regexp", pattern])? ?? ""
+    let choice = choice_in(config, "local", "holyagent")
+    let is_settled = choice.state_mode is .Some(mode) && (mode != "branch" || choice.state_branch.is_some())
+    if is_settled { return choice }
+    if answer(root, ["remote", "get-url", "origin"])? is .Some(address) && !project_name(address).is_empty() {
+        let own = choice_in(config, "global", "holyagent.${project_name(address)}")
+        if choice.state_mode.is_none() { choice.state_mode = own.state_mode }
+        if choice.state_branch.is_none() { choice.state_branch = own.state_branch }
+    }
+    if choice.state_mode.is_some() && choice.state_branch.is_some() { return choice }
+    if answer(root, ["show", "refs/remotes/origin/HEAD:.holyagent/config.json"])? is .Some(text) {
+        let file = std.json.decode<ProjectFile>(text) catch { std.json.Bad { .. } => fail NoPlace { reason: "the project's config.json cannot be read" } }
+        if file.vcs is .Some(shared) {
+            if choice.state_mode.is_none() { choice.state_mode = chosen_text(shared.state_mode) }
+            if choice.state_branch.is_none() { choice.state_branch = chosen_text(shared.state_branch) }
+        }
+    }
+    choice
+}
+
+/// Fails for a name that is no branch's, and for a branch that exists without records: that is somebody's work.
+priv fn check_branch(root: str, branch: str) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    if branch == DEFAULT_BRANCH { return }
+    if branch.starts_with("-") || answer(root, ["check-ref-format", "refs/heads/$branch"])?.is_none() { fail NoPlace { reason: "$branch is no name of a branch" } }
+    for at in ["refs/heads/$branch", "refs/remotes/origin/$branch"] {
+        let .Some(names) = answer(root, ["ls-tree", "-z", "--name-only", at.clone(), "--", ".holyagent/"])? else { continue }
+        for name in names.split("\0") {
+            if !name.is_empty() && name != ".holyagent/config.json" { return }
+        }
+        fail NoPlace { reason: "$branch holds work and no records" }
+    }
+}
+
+/// A work tree of the repository whose folder is there.
+priv struct WorkTree { path: str, branch: str }
+
+priv fn work_trees(root: str) -> Vec<WorkTree> needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, NoPlace } {
+    let .Some(list) = answer(root, ["worktree", "list", "--porcelain", "-z"])? else { fail NoPlace { reason: "git lists no work trees" } }
+    let found: Vec<WorkTree> = []
+    for block in list.split("\0\0") {
+        let tree = WorkTree { path: "", branch: "" }
+        let is_gone = false
+        for line in block.split("\0") {
+            if line.starts_with("worktree ") { tree.path = line[9..].clone() }
+            else if line.starts_with("branch ") { tree.branch = line[7..].clone() }
+            else if line == "prunable" || line.starts_with("prunable ") { is_gone = true }
+        }
+        if !tree.path.is_empty() && !is_gone && is_folder(tree.path) { found.push(tree) }
+    }
+    found
+}
+
+priv fn is_folder(path: str) -> bool needs { std.sys.Fs } {
+    let real = std.sys.Fs.resolve(path) catch { std.sys.IoError { .. } => return false }
+    (try std.sys.Fs.stat(real)).ok() is .Some(found) && found.kind == .Dir
+}
+
+priv fn is_same(a: str, b: str) -> bool needs { std.sys.Fs } { (std.sys.Fs.resolve(a) ?? a.clone()) == (std.sys.Fs.resolve(b) ?? b.clone()) }
+
+/// The folder in the git directory that a branch's own work tree has.
+priv fn branch_folder(branch: str) -> str {
+    let readable = ""
+    let is_gap = false
+    for c in branch.chars() {
+        let is_kept = c == '-' || c == '.' || c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+        if is_kept { readable.push_scalar(c) } else if !is_gap { readable.push("-") }
+        is_gap = !is_kept
+    }
+    "${readable[..std.num.min(readable.len(), 40)]}-${sha1_start(branch, 10)}"
+}
+
+/// Finds the records of the project that `folder` is in.
+pub fn find_place(folder: str) -> Place needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, NoPlace } {
+    let located = git(folder, ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"])?
+    if !(located.status is .Code(0)) {
+        let said = std.text.lower(located.stderr)
+        if !said.contains("not a git repository") && !said.contains("command not found") { fail NoPlace { reason: located.stderr } }
+        return Place { root: folder.clone(), directory: std.path.join(folder, ".holyagent"), git: .None, home: .Folder }
+    }
+    let paths = located.stdout.lines()
+    if paths.len() != 2 { fail NoPlace { reason: "git gave no two paths" } }
+    let root = paths[0].clone()
+    let common = paths[1].clone()
+    let choice = choice_of(root)?
+    let in_tree = std.path.join(root, ".holyagent")
+    match choice.state_mode.clone() ?? "local" {
+        "local" => return Place { root, directory: in_tree, git: .Some(common), home: .Local }
+        "work" => return Place { root, directory: in_tree, git: .Some(common), home: .Work }
+        "branch" => {}
+        other => fail NoPlace { reason: "$other is no state mode" }
+    }
+    let branch = choice.state_branch.clone() ?? DEFAULT_BRANCH.clone()
+    check_branch(root, branch)?
+    let own = std.path.join(common, "holyagent/${branch_folder(branch)}")
+    if std.sys.Fs.exists(std.path.join(common, "holyagent/migration/journal.json"))? || std.sys.Fs.exists("$own.migration-sweep")? {
+        fail NoPlace { reason: "a move of the records into the branch was not finished" }
+    }
+    let trees = work_trees(root)?
+    for tree in trees {
+        if tree.branch != "refs/heads/$branch" { continue }
+        if is_same(tree.path, own) && !std.sys.Fs.exists("$own.ready")? { fail NoPlace { reason: "the work tree of the records is being made" } }
+        return Place { root, directory: std.path.join(tree.path, ".holyagent"), git: .Some(common), home: .Branch(.Some(tree.path.clone())) }
+    }
+    for tree in trees {
+        if is_same(tree.path, own) { fail NoPlace { reason: "the work tree of the records is on ${tree.branch}" } }
+    }
+    Place { root, directory: std.path.join(own, ".holyagent"), git: .Some(common), home: .Branch(.None) }
+}
+
+/// Whether the clone has records in commits that no branch of `origin` has, as far as it knows. False where there is
+/// nothing to send them to.
+pub fn Place.has_unsent(place: Place) -> bool needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    let .Branch(.Some(tree)) = place.home else { return false }
+    if answer(tree, ["config", "--get", "remote.origin.url"])?.is_none() { return false }
+    let .Some(unsent) = answer(tree, ["log", "--format=%h", "-1", "HEAD", "--not", "--remotes=origin", "--", ".holyagent"])? else {
+        fail NoPlace { reason: "git cannot compare the records with origin" }
+    }
+    !unsent.trim().is_empty()
+}
+
+/// The file where the report of an Assignment is kept for whoever closes it.
+pub fn Place.report_path(place: Place, assignment: str) -> str {
+    match place.git {
+        .Some(common) => std.path.join(common, "holyagent/reports/$assignment.md")
+        .None => local_path(place.directory, "reports/$assignment.md")
+    }
+}

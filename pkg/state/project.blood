@@ -1,0 +1,124 @@
+/// The Intents of a project with all that belongs to them.
+namespace state
+
+/// Which Intents to read. The files of a closed Intent grow with the project's history.
+@derive(Copy, Eq, Show)
+pub enum Scope { Open, All }
+
+pub struct Project {
+    pub intents: Vec<Intent>
+    pub assignments: Vec<Assignment>
+    pub branches: Vec<Branch>
+    pub pulls: Vec<Pull>
+    /// Whether a record has the name it had while names repeated the record's kind, for a writer to rename.
+    pub has_old_names: bool
+}
+
+pub fn Project.new() -> Project {
+    Project { intents: [], assignments: [], branches: [], pulls: [], has_old_names: false }
+}
+
+/// What a record's folder or file is called, and what it was called before.
+priv struct Names { now: str, before: str }
+
+priv fn names_of(kind: str, slug: str, id: str) -> Names {
+    let short = short_id(kind, id)
+    if slug.is_empty() { Names { now: short, before: id.clone() } } else { Names { now: "$slug-$short", before: "$slug-$id" } }
+}
+
+/// The names of an Intent's folder in `intents/`.
+priv fn folder_names(intent: Intent) -> Names { names_of("intent", intent.slug, intent.id) }
+
+/// Fails unless a record is where its own fields say, as a write would go there.
+priv fn check_place(mut project: Project, path: str, name: str, names: Names) -> () fails { Damaged } {
+    if name == names.now { return }
+    if name != names.before { fail Damaged { path: path.clone(), reason: "it belongs in ${names.now}" } }
+    project.has_old_names = true
+}
+
+/// A record in one of the folders of an Intent.
+priv trait Part {
+    fn intent_id(it: Self) -> view str
+    /// The names of its file, without the extension.
+    fn names(it: Self) -> Names
+}
+
+impl Part for Assignment {
+    fn intent_id(it: Assignment) -> view str { it.intent_id }
+    fn names(it: Assignment) -> Names {
+        let role = file_word(it.role_task)
+        let names = names_of("assignment", it.slug, it.id)
+        Names { now: "$role-${names.now}", before: "$role-${names.before}" }
+    }
+}
+
+impl Part for Branch {
+    fn intent_id(it: Branch) -> view str { it.intent_id }
+    fn names(it: Branch) -> Names { names_of("branch", "", it.id) }
+}
+
+impl Part for Pull {
+    fn intent_id(it: Pull) -> view str { it.intent_id }
+    fn names(it: Pull) -> Names { names_of("pull", "", it.id) }
+}
+
+/// The records in the folder `part` of the Intent's folder `folder`.
+priv fn read_parts<T: std.Json + Record + Part>(
+    mut project: Project, directory: str, folder: str, part: str,
+) -> Vec<T> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let within = std.path.join(directory, "intents/$folder/$part")
+    let found: Vec<T> = []
+    for file in json_files(within)? {
+        let path = std.path.join(within, file)
+        let .Some(record) = read_record<T>(path)? else { continue }
+        let owner: Option<Names> = .None
+        for intent in project.intents {
+            if intent.id == Part.intent_id<T>(record) { owner = .Some(folder_names(intent)) }
+        }
+        let .Some(names) = owner else { fail Damaged { path, reason: "its Intent ${Part.intent_id<T>(record)} does not exist" } }
+        check_place(mut project, path, folder, names)?
+        check_place(mut project, path, file[..file.len() - 5], Part.names<T>(record))?
+        found.push(record)
+    }
+    found
+}
+
+priv fn read_once(directory: str, scope: Scope) -> Project needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let project = Project.new()
+    let all = folders(std.path.join(directory, "intents"))?
+    for folder in all {
+        let path = std.path.join(directory, "intents/$folder/intent.json")
+        let .Some(intent) = read_record<Intent>(path)? else { continue }
+        check_place(mut project, path, folder, folder_names(intent))?
+        if scope == .All || intent.state == .Open { project.intents.push(intent) }
+    }
+    let within: Vec<str> = []
+    match scope {
+        .All => within = all
+        .Open => for intent in project.intents {
+            let names = folder_names(intent)
+            within.push(names.now)
+            within.push(names.before)
+        }
+    }
+    for folder in within {
+        project.assignments.append_move(move read_parts<Assignment>(mut project, directory, folder, "assignments")?)
+        project.branches.append_move(move read_parts<Branch>(mut project, directory, folder, "branches")?)
+        project.pulls.append_move(move read_parts<Pull>(mut project, directory, folder, "pulls")?)
+    }
+    project
+}
+
+/// The project in the state folder `directory`. A writer takes no notice of readers, so what is damaged is read again
+/// a few times before it counts as that.
+pub fn read_project(
+    directory: str, scope: Scope = .All,
+) -> Project needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged } {
+    for _ in 0..3 {
+        try { return read_once(directory, scope)? } catch {
+            Damaged { .. } => std.sys.Clock.sleep(std.time.millis(25))
+            _ => ?
+        }
+    }
+    read_once(directory, scope)?
+}

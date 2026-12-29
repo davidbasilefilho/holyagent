@@ -1,0 +1,59 @@
+/// Which work waits on nobody.
+namespace state
+
+/// The Intents and Assignments a session made or used.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Touched { pub intents: Vec<str>, pub assignments: Vec<str> }
+
+impl Record for Touched {
+    fn fault(it: Touched) -> Option<str> {
+        if are_ids("intent", it.intents) && are_ids("assignment", it.assignments) { .None } else { .Some("an id is not valid") }
+    }
+}
+
+/// The Assignments to speak of, and the keys of the snoozes that left others out.
+pub struct Due { pub assignments: Vec<Assignment>, pub snoozed: Vec<str> }
+
+/// What counts the stops of a snooze. A new snooze of the same record starts from zero.
+priv fn snooze_key(id: str, snooze: Snooze) -> str { "$id@${snooze.at}" }
+
+/// `counts` has how many idle stops each snooze left out, by `snooze_key`.
+///
+/// The Running Assignments that a session touched, in the order of their ids. The ones of an Intent that is closed or
+/// parked stay out, and so do those with a snooze that has stops left.
+pub fn Project.due(project: Project, touched: Touched, counts: Map<str, i64>) -> Due {
+    let due = Due { assignments: [], snoozed: [] }
+    for row in project.assignments {
+        let is_live = project.intents.any { intent => intent.id == row.intent_id && intent.state == .Open && intent.parked.is_none() }
+        if row.state != .Running || !is_live || !touched.assignments.contains(row.id) { continue }
+        if row.snooze is .Some(snooze) {
+            let key = snooze_key(row.id, snooze)
+            if (counts.get_cloned(key) ?? 0) < snooze.stops.to_i64() {
+                due.snoozed.push(key)
+                continue
+            }
+        }
+        due.assignments.push(row.clone())
+    }
+    due.assignments.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    due
+}
+
+/// The counts after one more idle stop, which `snoozed` were left out of. A snooze the project no longer has is
+/// forgotten.
+pub fn Project.count_stop(project: Project, counts: Map<str, i64>, snoozed: Vec<str>) -> Map<str, i64> {
+    let keys: Vec<str> = []
+    for row in project.intents {
+        if row.snooze is .Some(snooze) { keys.push(snooze_key(row.id, snooze)) }
+    }
+    for row in project.assignments {
+        if row.snooze is .Some(snooze) { keys.push(snooze_key(row.id, snooze)) }
+    }
+    let next: Map<str, i64> = Map.new()
+    for key in keys {
+        let more: i64 = if snoozed.contains(key) { 1 } else { 0 }
+        next.insert(key.clone(), (counts.get_cloned(key) ?? 0) + more)
+    }
+    next
+}

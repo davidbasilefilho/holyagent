@@ -102,3 +102,24 @@ test "a long comment is one line of 200 characters" {
     let long = one_line("é".repeat(300))
     assert long.char_count() == 200 && long.ends_with("é…")
 }
+
+test "a new message is one a person sent to the session itself" {
+    let at = "\"timestamp\":\"2026-01-01T00:00:01Z\""
+    for line in [
+        "{\"type\":\"user\",\"promptSource\":\"typed\",$at}",
+        "{\"type\":\"attachment\",\"attachment\":{\"type\":\"queued_command\",\"commandMode\":\"prompt\"},$at}",
+    ] { assert message_time(line) is .Some(sent) && sent.ns == 1_767_225_601 * SECOND }
+    for line in [
+        "{\"type\":\"user\",$at}",
+        "{\"type\":\"user\",\"promptSource\":\"system\",$at}",
+        "{\"type\":\"user\",\"promptSource\":\"typed\",\"isSidechain\":true,$at}",
+        "{\"type\":\"attachment\",\"attachment\":{\"type\":\"queued_command\",\"commandMode\":\"task-notification\"},$at}",
+        "{\"type\":\"assistant\",\"promptSource\":\"typed\",$at}",
+    ] { assert message_time(line).is_none() }
+}
+
+test "a line shown to a model hides nothing and has a length" {
+    assert short_line(" a\tb\u{200b}\u{202e}\n\u{a0}c\u{e0041} ", 200) == "a b c"
+    assert short_line("abcd", 4) == "abcd"
+    assert short_line("abcde", 4) == "abc…"
+}
