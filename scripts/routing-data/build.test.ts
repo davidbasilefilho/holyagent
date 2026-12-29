@@ -5,10 +5,15 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { AA_BENCHMARKS, parseCsv } from "../../pkg/core/src/routing/primary-data.ts"
+import {
+  AA_BENCHMARKS,
+  type ArenaDatasetBoard,
+  parseCsv,
+} from "../../pkg/core/src/routing/primary-data.ts"
+import { ARENA_BOARDS, arenaRows } from "./arena.ts"
 import type { Dump } from "./browser.ts"
 import { buildCsv, type BuildInputs } from "./build.ts"
-import { cognitionPayload, flightText, scaleAtlas, SOURCE_NAMES } from "./extract.ts"
+import { aaVariants, cognitionPayload, flightText, scaleAtlas, SOURCE_NAMES } from "./extract.ts"
 import { execute, refreshFrom, SOURCES, type Pages } from "./refresh.ts"
 
 const flightPage = (...payloads: ReadonlyArray<string>): string =>
@@ -54,6 +59,39 @@ describe("a record that does not fit its schema fails the extraction and names t
     expect(error._tag).toBe("SourceDecodeError")
     expect(error.message).toContain(SOURCE_NAMES.cognition)
     expect(error.message).toContain("new_score")
+  })
+
+  test("AA: a variant's short repeat adds nothing, and one of a variant the page lacks fails", async () => {
+    const summary = (id: string) =>
+      JSON.stringify({
+        id,
+        effortLabel: "Max",
+        indexScore: 0.5633,
+        costUsd: 0.4,
+        hasTieredPricing: false,
+      })
+    const pageOf = (id: string) =>
+      flightOf(`{"best":${summary(id)},"agents":[${JSON.stringify(aaVariant)}]}`)
+    const read = await run(aaVariants(await pageOf(aaVariant.id)))
+    expect(read.map(({ id }) => id)).toEqual([aaVariant.id])
+    const error = await fails(aaVariants(await pageOf("v9")))
+    expect(error.message).toContain("v9")
+  })
+
+  test("arena.ai: only the target models are read, and an answer cut short fails", async () => {
+    expect(await run(arenaRows("E7", arenaAnswer("E7")))).toEqual([
+      {
+        board: "E7",
+        model: "Claude Sonnet 5.5",
+        effort: "high",
+        score: 1710,
+        lower: 1703,
+        upper: 1717,
+        published: "2026-12-28",
+      },
+    ])
+    expect((await fails(arenaRows("E7", arenaAnswer("E7", 140)))).message).toContain("arena.ai")
+    expect((await fails(arenaRows("E5", arenaAnswer("E7"))))._tag).toBe("SourceDecodeError")
   })
 
   test("Scale: a QnA entry without a score, and a page without a QnA tab", async () => {
@@ -250,6 +288,26 @@ const page = (html: string, status: number | null = 200): Dump => ({
   jsonUrls: [],
 })
 
+/** Arena.ai's answer for one board: Sonnet 5.5 at high, and a longer name `LIKE` finds too. */
+const arenaAnswer = (board: ArenaDatasetBoard, total = 2): string => {
+  const values = [1710.4, 1703.2, 1717.1]
+  const columns =
+    board === "E7"
+      ? ["index_score", "index_score_ci_lower", "index_score_ci_upper"]
+      : ["rating", "rating_lower", "rating_upper"]
+  const row = (model_name: string) => ({
+    row: {
+      model_name,
+      leaderboard_publish_date: "2026-12-28",
+      ...Object.fromEntries(columns.map((column, at) => [column, values[at]])),
+    },
+  })
+  return JSON.stringify({
+    num_rows_total: total,
+    rows: [row("Claude Sonnet 5.5 (High)"), row("Claude Sonnet 5.5 Preview")],
+  })
+}
+
 const goodPages = (): Pages => ({
   method: page(""),
   aa: page(flightPage(`{"agents":[${JSON.stringify(aaVariant)}]}`)),
@@ -275,13 +333,25 @@ const goodPages = (): Pages => ({
       ),
     },
   ],
+  arena: ARENA_BOARDS.map((board) => ({
+    board,
+    url: "https://datasets-server.huggingface.co/filter",
+    page: { ...page(""), text: arenaAnswer(board) },
+  })),
 })
 
 describe("a refresh that cannot trust a source stops and writes no CSV", () => {
   let work: string
   let out: string
   const written = () => readdirSync(out).toSorted()
-  const files = ["aa-components.csv", "components.csv", "cost.csv", "index.csv", "joined.csv"]
+  const files = [
+    "aa-components.csv",
+    "arena.csv",
+    "components.csv",
+    "cost.csv",
+    "index.csv",
+    "joined.csv",
+  ]
 
   beforeEach(() => {
     const root = mkdtempSync(join(tmpdir(), "holyagent-routing-refresh-"))
@@ -294,7 +364,7 @@ describe("a refresh that cannot trust a source stops and writes no CSV", () => {
 
   const refresh = (pages: Pages) => refreshFrom(pages, { work, out }, "2026-12-10")
 
-  test("good pages write the five CSVs", async () => {
+  test("good pages write the six CSVs", async () => {
     const summary = await run(refresh(goodPages()))
     expect(written()).toEqual(files)
     expect(summary).toMatchObject({ terminalBenchEntries: 1, aaVariants: 1, unmatched: [] })
@@ -345,6 +415,17 @@ describe("a refresh that cannot trust a source stops and writes no CSV", () => {
           cognition: page(flightPage(`{"payload":{"models":[],"harness":{},"data":{}}}`)),
         },
         SOURCE_NAMES.cognition,
+      ],
+      [
+        "arena.ai",
+        {
+          ...goodPages(),
+          arena: goodPages().arena.map((entry) => ({
+            ...entry,
+            page: { ...entry.page, text: `{"num_rows_total":0,"rows":[]}` },
+          })),
+        },
+        SOURCE_NAMES.arena,
       ],
       ["AA", { ...goodPages(), aa: page(flightPage(`{"agents":[]}`)) }, SOURCE_NAMES.aa],
       [

@@ -187,7 +187,7 @@ export const AssignmentDraft = Schema.Struct({
   serves: Schema.optionalKey(Schema.Array(CriterionId)),
   /**
    * Whether the Assignment carries the screen capability: its specialist gets the computer-use,
-   * browser-use and T3 preview tools, and under Codex runs on GPT-6.1 Terra at medium or above.
+   * browser-use and T3 preview tools, and under Codex runs on GPT-6.3 Astra at medium or above.
    * Absent for an Assignment that does not.
    */
   screen: Schema.optionalKey(Schema.Boolean),

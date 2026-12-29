@@ -280,7 +280,6 @@ test("real Pi codemode nested calls cannot use wrong-provider fallback", async (
                   refuseProfileLaunch(event, true, {
                     getAvailable: () => [
                       { provider: "openai-codex", id: "gpt-6.1-sol" },
-                      { provider: "openai-codex", id: "gpt-6.2-sol" },
                       { provider: "openai-codex", id: "gpt-6.3-astra" },
                       { provider: "openai-codex", id: "gpt-6.1-terra" },
                     ],

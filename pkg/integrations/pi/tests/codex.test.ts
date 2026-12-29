@@ -45,7 +45,7 @@ const settings = (config: Config): CodexSettings => {
 describe("codexSettings", () => {
   test("names the default root model’s family, the kinds that write, and each switch from the config", () => {
     expect(settings(WITH_BILLION)).toEqual({
-      rootFamily: "gpt-6.2",
+      rootFamily: "gpt-6.3",
       contextManagement: false,
       lunaReserve: true,
       applyPatchKinds: ["writer", "visual"],
@@ -444,7 +444,7 @@ describe("context_management in the provider request", () => {
   test("is not sent for a request of another provider in a Codex session", async () => {
     const results = await start({ current: settings(WITHOUT_BILLION) }).emit(
       "before_provider_request",
-      { payload: request("kimi-for-coding", []) },
+      { payload: request("k3.2-flash", []) },
       { provider: "kimi-coding", contextWindow: 256_000 },
     )
     expect(results).toEqual([undefined])

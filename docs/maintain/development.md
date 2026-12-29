@@ -111,7 +111,7 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+1. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
 2. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
 3. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 

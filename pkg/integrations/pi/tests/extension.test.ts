@@ -2070,7 +2070,7 @@ describe("under the Codex provider", () => {
 
   test("the root gets the prompt of its active model's family", async () => {
     for (const [id, family] of [
-      [undefined, "gpt-6.2"],
+      [undefined, "gpt-6.3"],
       ["gpt-6.1-sol", "gpt-6"],
     ] as const) {
       const { delivered } = await run(codexConfig(), {
@@ -2747,7 +2747,6 @@ describe("profile routing host gate", () => {
           modelRegistry: {
             getAvailable: () => [
               { provider: "openai-codex", id: "gpt-6.1-terra" },
-              { provider: "openai-codex", id: "gpt-6.2-sol" },
               { provider: "openai-codex", id: "gpt-6.3-astra" },
               { provider: "openai-codex", id: "gpt-6.1-sol" },
             ],

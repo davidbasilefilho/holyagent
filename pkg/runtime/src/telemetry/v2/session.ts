@@ -307,14 +307,14 @@ export const OTHER_MODEL = "other"
 
 /**
  * The model ids that keep their name: a family of a known provider (`claude-`, `gpt-`, `gemini-`,
- * `kimi-`, `glm-`, `minimax-` or an `o` series such as `o3-mini`), then short lower-case parts with
- * at least one digit, and an optional Vertex version. Every id of the price table
- * (`pkg/core/src/pricing/data/api-prices.csv`) fits, and a test keeps it so. A fine-tune
- * (`ft:gpt-4o-mini:acme:support:AbCd12`), a namespaced path (`users/alice/x`) and a custom name do
- * not fit.
+ * `kimi-`, `glm-`, `minimax-`, an `o` series such as `o3-mini`, or Kimi Code's `k` series such as
+ * `k3.2-flash`), then short lower-case parts with at least one digit, and an optional Vertex
+ * version. Every id of the price table (`pkg/core/src/pricing/data/api-prices.csv`) fits, and a
+ * test keeps it so. A fine-tune (`ft:gpt-4o-mini:acme:support:AbCd12`), a namespaced path
+ * (`users/alice/x`) and a custom name do not fit.
  */
 const KNOWN_MODEL =
-  /^(?=[^\d]*\d)(?:(?:claude|gpt|gemini|kimi|glm|minimax)-|o(?=\d))[a-z0-9]{1,12}(?:[.-][a-z0-9]{1,12}){0,5}(?:@(?:\d{3,8}|latest|default))?$/
+  /^(?=[^\d]*\d)(?:(?:claude|gpt|gemini|kimi|glm|minimax)-|[ok](?=\d))[a-z0-9]{1,12}(?:[.-][a-z0-9]{1,12}){0,5}(?:@(?:\d{3,8}|latest|default))?$/
 
 /**
  * The model a record shows for a host's model id: the id when it is a known model, `unknown` when
