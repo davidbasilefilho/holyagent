@@ -86,7 +86,9 @@ const inspect = (phone) => {
   const seen = (element) =>
     element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
     element.closest("[inert], [aria-hidden=true]") === null
-  const side = (style, name) => parseFloat(style[`border${name}Width`]) > 0
+  const side = (style, name) =>
+    parseFloat(style[`border${name}Width`]) > 0 &&
+    style[`border${name}Color`] !== "rgba(0, 0, 0, 0)"
   // With less motion asked for, a control that changes at once is right.
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches
   /** The space between a button's side and the words nearest to it, or Infinity where they pass it. */
@@ -203,13 +205,14 @@ const inspect = (phone) => {
     const share = (band[1] - band[0]) / innerHeight
     if (share > 0.4) lines.push(`${Math.round(share * 10) * 10}% of the view's height is bare`)
   }
-  if (boxes.length >= 4) {
+  if (boxes.length > 0) {
     const inside = boxes.filter((box) =>
       boxes.some((other) => other !== box && other.contains(box)),
     )
     const nested = inside.length === 0 ? "" : `, ${inside.length} of them inside another`
     const names = [...new Set(boxes.map(kindOf))].slice(0, 4).join(", ")
-    lines.push(`${boxes.length} boxes hold the content${nested}: ${names}`)
+    const noun = boxes.length === 1 ? "box holds" : "boxes hold"
+    lines.push(`${boxes.length} ${noun} the content${nested}: ${names}`)
   }
   // An overflow or a cover shows on every box around the one that has it, so only that one counts.
   const innermost = (found) =>
