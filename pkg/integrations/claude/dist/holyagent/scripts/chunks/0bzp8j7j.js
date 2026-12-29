@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./rzks1d2a.js";
+} from "./05d6apav.js";
 import {
   enabledPiProviders
 } from "./vfyccvnn.js";
@@ -181,7 +181,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./6wvwaz13.js";
+} from "./p7jm2vc2.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
