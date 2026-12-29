@@ -136,6 +136,11 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "pkg/runtime/src/cli/version.ts": { count: 1, reason: PACKAGE_JSON },
   "pkg/runtime/src/hooks/pi-context.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/hooks/version-notice.ts": { count: 1, reason: PACKAGE_JSON },
+  "pkg/runtime/src/native/program.ts": {
+    count: 1,
+    reason:
+      "reads the answer of the Blood program and names only the fields it uses; refusing one after a write would call finished work unknown",
+  },
   "pkg/runtime/src/pi/codex/auto-review/client.ts": { count: 1, reason: TOOL_OUTPUT },
   "pkg/runtime/src/pi/codex/luna-reserve.ts": { count: 2, reason: TOOL_OUTPUT },
   "pkg/runtime/src/setup/browse-local-relay.ts": { count: 1, reason: TOOL_OUTPUT },
