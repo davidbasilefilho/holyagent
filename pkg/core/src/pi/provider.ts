@@ -52,7 +52,7 @@ export interface ProviderProfile {
   readonly toolsFile?: string
   /**
    * How an Assignment that carries the screen capability is routed, from the route-table row of its
-   * role (Codex: Terra at medium or above). Absent when the row stands, as under Kimi.
+   * role (Codex: GPT-6.3 Astra at medium or above). Absent when the row stands, as under Kimi.
    */
   readonly screenRoute?: (row: RouteChoice) => RouteChoice
 }
@@ -151,7 +151,7 @@ export const providerProfile = (config: Config): ProviderProfile =>
  * Turns a route-table row into the Pi model and thinking level to launch, with the provider the
  * config selects. The provider takes the route table's reasoning levels as they are. With `screen`
  * (an Assignment that carries the screen capability) the provider's `screenRoute` decides: Codex
- * moves it to Terra at medium or above, and a provider without one keeps the row.
+ * moves it to GPT-6.3 Astra at medium or above, and a provider without one keeps the row.
  */
 export const routeModel = (
   config: Config,

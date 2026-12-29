@@ -1,8 +1,9 @@
 /**
  * Refreshes the routing dataset (docs/maintain/routing-data-refresh.md): reads each component
  * benchmark from its own publisher and the cost from MyPriors in headless Chromium, computes the
- * index by AA's method and writes the five CSVs. Never run by `verify`: it needs the network and
- * Playwright, which is resolved from the environment and is not a dependency.
+ * index by AA's method, and writes them with the arena.ai boards as six CSVs. Never run by
+ * `verify`: it needs the network and Playwright, which is resolved from the environment and is not
+ * a dependency.
  *
  * The refresh stops without writing a CSV when a page does not answer 200, a source yields no
  * entries, a record does not decode, or a model that has values in the current CSVs has none in the
@@ -18,8 +19,10 @@ import { fileURLToPath } from "node:url"
 
 import { Console, Data, Effect } from "effect"
 
+import type { ArenaDatasetBoard } from "../../pkg/core/src/routing/primary-data.ts"
+import { ARENA_BOARDS, type ArenaRow, arenaRows, arenaUrl } from "./arena.ts"
 import { cognitionAllLevels, dump, launchBrowser, type Dump } from "./browser.ts"
-import { buildCsv, MYPRIORS_SLUGS, type BuildInputs } from "./build.ts"
+import { arenaCsv, buildCsv, MYPRIORS_SLUGS, type BuildInputs } from "./build.ts"
 import {
   aaVariants,
   cognitionPayload,
@@ -92,6 +95,12 @@ export interface Pages {
     readonly url: string
     readonly page: Dump
   }>
+  /** The dataset's answer per arena.ai board, as text. */
+  readonly arena: ReadonlyArray<{
+    readonly board: ArenaDatasetBoard
+    readonly url: string
+    readonly page: Dump
+  }>
 }
 
 const mypriorsUrl = (slug: string): string =>
@@ -132,6 +141,36 @@ export const paced = <E>(visit: Effect.Effect<Dump, E>): Effect.Effect<Dump, E> 
       page.status === 200 ? Effect.succeed(page) : visit.pipe(Effect.delay(MYPRIORS_RETRY)),
     ),
   )
+
+/** The wait before the dataset is asked again for a board it did not answer. */
+const ARENA_RETRY = "30 seconds"
+
+/**
+ * Asks the dataset for one arena.ai board. It is a JSON address, so it needs no browser. The server
+ * may answer 500 or 429 for a board it has not served for a while, so it is asked up to four
+ * times.
+ */
+const fetchBoard = (board: ArenaDatasetBoard) => {
+  const url = arenaUrl(board)
+  const ask = Effect.tryPromise({
+    try: async (): Promise<Dump> => {
+      const reply = await fetch(url)
+      return { status: reply.status, error: null, text: await reply.text(), html: "", jsonUrls: [] }
+    },
+    catch: (cause) => new FetchError({ source: url, cause }),
+  })
+  const again = (page: Dump, left: number): typeof ask =>
+    page.status === 200 || left === 0
+      ? Effect.succeed(page)
+      : ask.pipe(
+          Effect.delay(ARENA_RETRY),
+          Effect.flatMap((next) => again(next, left - 1)),
+        )
+  return ask.pipe(
+    Effect.flatMap((page) => again(page, 3)),
+    Effect.map((page) => ({ board, url, page })),
+  )
+}
 
 /** Loads every page in headless Chromium and saves each page's text, and the JSON URLs, to `work`. */
 export const fetchPages = (work: string) =>
@@ -177,8 +216,9 @@ export const fetchPages = (work: string) =>
           Effect.map((page) => ({ slug, url, page })),
         )
       })
+      const arena = yield* Effect.forEach(ARENA_BOARDS, fetchBoard)
       yield* saveJson(work, "json-urls.json", jsonUrls)
-      return { method, aa, cognition, terminalBench, scale, costs } satisfies Pages
+      return { method, aa, cognition, terminalBench, scale, costs, arena } satisfies Pages
     }),
   )
 
@@ -192,7 +232,7 @@ export interface Summary {
 }
 
 /**
- * Extracts, checks and joins the loaded pages and writes the five CSVs into `dirs.out`. Nothing is
+ * Extracts, checks and joins the loaded pages and writes the six CSVs into `dirs.out`. Nothing is
  * written to `dirs.out` unless every check passes: each page answered 200, each source yielded
  * entries, every record decoded, the join accepted the inputs, and every model that has a value in
  * the CSVs already in `dirs.out` still has one. The extracted records go to `dirs.work`.
@@ -217,6 +257,9 @@ export const refreshFrom = (
       page(SOURCE_NAMES.scale, SOURCES.scale, pages.scale),
       ...pages.costs.map(({ slug, url, page: loaded }) =>
         page(`${SOURCE_NAMES.myPriors} ${slug}`, url, loaded),
+      ),
+      ...pages.arena.map(({ board, url, page: loaded }) =>
+        page(`${SOURCE_NAMES.arena} ${board}`, url, loaded),
       ),
     ])
 
@@ -249,6 +292,14 @@ export const refreshFrom = (
       costs.reduce((sum, { rows }) => sum + rows.length, 0),
     )
 
+    const arena: Array<ArenaRow> = []
+    for (const { board, page: loaded } of pages.arena) {
+      const rows = yield* arenaRows(board, loaded.text)
+      yield* checkEntries(`${SOURCE_NAMES.arena} ${board}`, rows.length)
+      arena.push(...rows)
+    }
+    yield* saveJson(dirs.work, "arena.rows.json", arena)
+
     const inputs: BuildInputs = { aa, cognition, terminalBench, scale: scale.qna, costs, retrieved }
     const built = yield* Effect.try({
       try: () => buildCsv(inputs),
@@ -256,14 +307,16 @@ export const refreshFrom = (
         new BuildError({ detail: cause instanceof Error ? cause.message : String(cause) }),
     })
     yield* saveJson(dirs.work, "aa-target-rows.json", built.aaTargetRows)
+    const boards = arenaCsv(arena, retrieved)
 
     yield* checkModelsKept(
       {
         components: yield* readIfPresent(join(dirs.out, "components.csv")),
         aaComponents: yield* readIfPresent(join(dirs.out, "aa-components.csv")),
         cost: yield* readIfPresent(join(dirs.out, "cost.csv")),
+        arena: yield* readIfPresent(join(dirs.out, "arena.csv")),
       },
-      built,
+      { ...built, arena: boards },
     )
 
     yield* writeFile(join(dirs.out, "components.csv"), built.components)
@@ -271,6 +324,7 @@ export const refreshFrom = (
     yield* writeFile(join(dirs.out, "index.csv"), built.index)
     yield* writeFile(join(dirs.out, "cost.csv"), built.cost)
     yield* writeFile(join(dirs.out, "joined.csv"), built.joined)
+    yield* writeFile(join(dirs.out, "arena.csv"), boards)
     return {
       out: dirs.out,
       terminalBenchEntries: terminalBench.length,
@@ -320,7 +374,7 @@ export const execute = (args: ReadonlyArray<string>, steps: Steps = { fetch: fet
         `unmatched, not written (add its spelling to MODELS if it is a target): ${row}`,
       )
     yield* Console.log(
-      "Next: check the CSVs by hand and update docs/reference/routing-evidence.md (docs/maintain/routing-data-refresh.md, step 8).",
+      "Next: check the CSVs by hand and update docs/reference/routing-evidence.md (docs/maintain/routing-data-refresh.md, step 9).",
     )
   })
 

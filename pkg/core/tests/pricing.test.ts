@@ -8,6 +8,7 @@ import { Effect } from "effect"
 import {
   anthropicRows,
   minimaxRows,
+  moonshotRows,
   openaiRows,
   zaiRows,
 } from "../../../scripts/pricing/extract.ts"
@@ -87,6 +88,7 @@ describe("an unknown model is unpriced, never 0", () => {
       expect("usd" in cost).toBe(false)
     }
     expect(requestCost("kimi-k3.1-pro", { ...none, output: 5 }).status).toBe("unpriced")
+    expect(requestCost("kimi-for-coding", { ...none, output: 5 }).status).toBe("unpriced")
   })
 
   test("the harness's spellings of a priced model find its row", () => {
@@ -96,6 +98,8 @@ describe("an unknown model is unpriced, never 0", () => {
     for (const spelling of ["claude-opus-5-5", "claude-opus-5-5[1m]", "Claude-Opus-5-5"])
       expect(usdOf(requestCost(spelling, usage))).toBe(4)
     expect(usdOf(requestCost("claude-haiku-4-5-20251001", usage))).toBe(1)
+    for (const spelling of ["k3.2-flash", "kimi-coding/k3.2-flash", "kimi-k3.2-flash"])
+      expect(usdOf(requestCost(spelling, usage))).toBe(0.3)
   })
 })
 
@@ -340,12 +344,18 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
 | **DeepSeek-Flash** (Peak) | \\$0.30 | \\$1.20 | \\$0.006 |
 `
 
+  const MOONSHOT_PAGE = `# Kimi K3.2 Flash
+
+\`kimi-k3.2-flash\` uses flat pay-as-you-go pricing across the full 1M context window: \\$0.30 / MTok for input, \\$1.20 / MTok for output, and \\$0.006 / MTok for cached input (98% less than uncached input).
+`
+
   const pages = (overrides: Partial<Record<string, Partial<LoadedPage>>> = {}) =>
     [
       { provider: "anthropic", url: PRICE_PAGES.anthropic, status: 200, text: ANTHROPIC_PAGE },
       { provider: "openai", url: PRICE_PAGES.openai, status: 200, text: OPENAI_PAGE },
       { provider: "zai", url: PRICE_PAGES.zai, status: 200, text: ZAI_PAGE },
       { provider: "minimax", url: PRICE_PAGES.minimax, status: 200, text: MINIMAX_PAGE },
+      { provider: "moonshot", url: PRICE_PAGES.moonshot, status: 200, text: MOONSHOT_PAGE },
     ].map((page) => ({ ...page, ...overrides[page.provider] })) as ReadonlyArray<LoadedPage>
 
   test("each page reads into the rows its tables say", async () => {
@@ -406,6 +416,15 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
     })
   })
 
+  test("the Kimi K3.2 Flash price reads from its sentence, under the id Kimi Code gives the model", async () => {
+    const [row, ...others] = await run(moonshotRows(MOONSHOT_PAGE, "2026-12-29"))
+    expect(others).toEqual([])
+    expect(row).toMatchObject({ model: "k3.2-flash", input: 0.3, cacheRead: 0.006, output: 1.2 })
+    expect(row?.cacheWrite5m).toBe("missing")
+    const reworded = MOONSHOT_PAGE.replace("for output", "of output")
+    expect((await fails(moonshotRows(reworded, "x")))._tag).toBe("SourceChanged")
+  })
+
   test("a page whose table header changed stops the read instead of shifting a column", async () => {
     const changed = ANTHROPIC_PAGE.replace("5m cache writes", "5 minute cache writes")
     expect((await fails(anthropicRows(changed, "2026-12-15")))._tag).toBe("SourceChanged")
@@ -427,10 +446,10 @@ For \`gpt-4o-mini\` and \`gpt-4.1-mini\` with the non-preview web search tool, s
 
   test("a refresh writes a table that decodes and prices the page's models", async () => {
     const summary = await run(refreshFrom(pages(), scratch, "2026-12-15"))
-    expect(summary.byProvider).toEqual({ anthropic: 5, openai: 5, zai: 2, minimax: 1 })
+    expect(summary.byProvider).toEqual({ anthropic: 5, openai: 5, zai: 2, minimax: 1, moonshot: 1 })
     const written = readFileSync(join(scratch, "api-prices.csv"), "utf8")
     const rows = await run(decodePriceRows(written))
-    expect(rows).toHaveLength(13)
+    expect(rows).toHaveLength(14)
     expect(usdOf(requestCost("claude-opus-5-5", { ...none, input: MTOK }, {}, rows))).toBe(4)
   })
 

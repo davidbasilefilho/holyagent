@@ -8,7 +8,7 @@ import { familyText } from "../instructions/text.ts" with { type: "macro" }
 export const PI_ROOT_PROMPTS: Readonly<Record<PiFamily, string>> = {
   "kimi-k3.1": familyText("kimi-k3.1", "root.md"),
   "gpt-6": familyText("gpt-6", "root.md"),
-  "gpt-6.2": familyText("gpt-6.2", "root.md"),
+  "gpt-6.3": familyText("gpt-6.3", "root.md"),
   "minimax-m4": familyText("minimax-m4", "root.md"),
   "glm-5.4": familyText("glm-5.4", "root.md"),
 }

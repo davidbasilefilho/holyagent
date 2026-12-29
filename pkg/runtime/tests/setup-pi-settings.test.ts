@@ -276,7 +276,7 @@ describe("holyagent setup, Pi tool settings", () => {
     }
     await write(globalSettings(), { ...FULL(), theme: "dark" })
     const preview = await runSetup(withPi(), { dryRun: true })
-    expect(toolLines(preview).join("\n")).toContain('defaultModel "kimi-for-coding"')
+    expect(toolLines(preview).join("\n")).toContain('defaultModel "k3.2-flash"')
     expect(await read(globalSettings())).toEqual({ ...FULL(), theme: "dark" })
     await runSetup(withPi())
     expect(await read(globalSettings())).toEqual({
@@ -284,7 +284,7 @@ describe("holyagent setup, Pi tool settings", () => {
       ...CODEMODE,
       theme: "dark",
       defaultProvider: "kimi-coding",
-      defaultModel: "kimi-for-coding",
+      defaultModel: "k3.2-flash",
       defaultThinkingLevel: "max",
     })
   })

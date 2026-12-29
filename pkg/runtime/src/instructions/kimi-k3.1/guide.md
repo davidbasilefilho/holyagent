@@ -1,17 +1,19 @@
 # Prompting guide: Kimi K3.1
 
-Every point of Moonshot's guides for Kimi K3.1 that bears on instruction text, with the page and section it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless the file has to name them.
+Every point of Moonshot's guides for Kimi K3.1 Pro and Kimi K3.2 Flash that bears on instruction text, with the page and section it comes from. A file this family holds in place of the shared text follows this guide: apply each point that fits the file, and treat the points tagged PARAM or LOOP as the integration's concern unless the file has to name them.
 
 Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writing guidance, LOOP is agent-loop or tool-design guidance. The pages give no anchors, so a source is a page and a section heading.
 
 ## Pages
 
-| Label | Page                                                                                                      |
-| ----- | --------------------------------------------------------------------------------------------------------- |
-| P1    | Best Practices for Prompts: `platform.kimi.ai/docs/guide/prompt-best-practice`                            |
-| P2    | Kimi K3.1 Pro quickstart: `platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart`                          |
-| P3    | Build an Agent with Kimi K3: `platform.kimi.ai/docs/guide/use-kimi-k3-to-setup-agent`                     |
-| P4    | Kimi K3 API Tool Calling Best Practices: `platform.kimi.ai/docs/guide/kimi-k3-tool-calling-best-practice` |
+| Label | Page                                                                                            |
+| ----- | ----------------------------------------------------------------------------------------------- |
+| P1    | Best Practices for Prompts: `platform.kimi.ai/docs/guide/prompt-best-practice`                  |
+| P2    | Kimi K3.1 Pro quickstart: `platform.kimi.ai/docs/guide/kimi-k3-1-pro-quickstart`                |
+| P3    | Build an Agent with Kimi K3: `platform.kimi.ai/docs/guide/use-kimi-k3-to-setup-agent`           |
+| P4    | Kimi API Tool Calling Best Practices: `platform.kimi.ai/docs/guide/tool-calling-best-practices` |
+| P5    | Kimi K3.2 Flash quickstart: `platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart`            |
+| P6    | Kimi Code Model Configuration: `kimi.com/code/docs/en/kimi-code/models.html`                    |
 
 ## Points
 
@@ -75,7 +77,15 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 - K42 (P4, PARAM): Set `tool_choice: "required"` on the first turn so the model does not answer from memory. Switch back to `"auto"` afterward. Changing `tool_choice` does not invalidate the prefix cache. Section "Use tool_choice to force first-turn retrieval".
 - K43 (P4, PARAM): Insert the matched tools' full declarations through a `system` message with a `tools` field. They are visible from that position, use the same format as top-level `tools`, and coexist with them. Section "Inject tool definitions on demand".
 - K44 (P4, PARAM): Declarations are per request and not retained by the server. Keep the original declaration in later requests to keep the tool callable and the prefix cache reusable. If it is dropped, the model cannot call the tool and the cache may miss. Section "Inject tool definitions on demand".
-- K45 (P4, PARAM): `reasoning_effort` is `low`, `high` or `max` (default `max`). Decide it before the conversation starts. Appending a tool declaration at the end of `messages` does not affect the cached prefix. Removing or changing an earlier declaration may break cache hits after that point. Section "Pick the reasoning effort for the task".
+- K45 (P4, PARAM): `reasoning_effort` defaults to `max` with model-specific levels (K13, K47). Decide it before the conversation starts. Section "Pick the reasoning effort for the task".
+
+### P5 and P6 (Kimi K3.2 Flash)
+
+- K46 (P5, P6, PARAM): Model IDs are `kimi-k3.2-flash` on the Kimi API Platform (P5, "Basic call") and `k3.2-flash` on Kimi Code (P6, "Model Overview"; K3.1 Pro is `k3.1-pro` there). K3.2 Flash has a 1M-token context window and native image and video input, and shares K3.1 Pro's fixed sampling parameters, `max_completion_tokens` range, vision formatting rules (base64 or `ms://<file-id>`, no public image URLs), complete-assistant-message rule, automatic TTL caching (`5m`/`1h`), and dynamic tool loading (K14 to K23) (P5, "Overview", "Vision input", "Important limits"; P6, "Model Overview").
+- K47 (P5, P6, PARAM): Thinking is always on; disabling thinking returns HTTP 400 on Kimi Code. On the API, `reasoning_effort` supports five levels (`low`, `medium`, `high`, `xhigh`, `max`, default `max`); on Kimi Code it supports `low`, `high`, and `max` (default `high`, mapping `medium` to `high` and `xhigh` to `max`). K3.2 Flash tends to overthink at `max`: Moonshot recommends `high` (or `low`/`medium`/`high` on the API) for everyday work and reserving `xhigh` or `max` for the hardest tasks. Switching model or effort invalidates the context cache (P5, "Usage recommendations and known limitations", "Reasoning effort", "Important limits", "FAQ"; P6, "Model Overview", "How to Switch Models", "Effort mapping and routing rules").
+- K48 (P5, PROMPT): K3.2 Flash tends to over-explain and may return lengthy responses to brief questions. Specify the desired length or format explicitly (or reader and shape per K7), or use Structured Output when concise results are needed. Section "Usage recommendations and known limitations".
+- K49 (P5, PROMPT): In agentic or coding environments, K3.2 Flash may occasionally inspect files or directories outside the assigned scope. Set explicit workspace boundaries in the prompt or `AGENTS.md`, and pair the model with sandboxing, directory permissions, or approval controls. Section "Usage recommendations and known limitations".
+- K50 (P5, PROMPT): K3.2 Flash complements rather than replaces K3.1 Pro: K3.1 Pro stays stronger for complex planning, deep code review, and demanding tasks, while K3.2 Flash is built for high-volume, latency-sensitive execution and pairs well with K3.1 Pro as parallel subagents for codebase exploration, implementation, and verification. Sections "Overview", "Everyday use cases", "FAQ".
 
 ## HolyAgent's own choices
 
@@ -83,17 +93,15 @@ Tags: PARAM is a request parameter or API-contract rule, PROMPT is prompt-writin
 
 ## Related pages
 
-Cited by the four pages and read for their facts; the facts are not numbered points.
+Cited by the pages above and read for their facts; the facts are not numbered points.
 
-- `platform.kimi.ai/docs/guide/use-tool-choice`: `"required"` forces at least one call, `"none"` gives text only and saves latency and tokens, `"auto"` is the default. A function object forces a specific tool but returns 400 with thinking enabled, so it is unusable on K3.1 Pro, which always thinks.
-- `platform.kimi.ai/docs/guide/use-dynamic-tool-loading`: append a tool declaration, never insert one, to keep the cache; pin core tools at the top level. It works only on `kimi-k3.1-pro` and `kimi-k3`, and on `kimi-k2.6` it fails with a tokenization error. A `system` message with `tools` plus `content` returns 400.
+- `platform.kimi.ai/docs/guide/use-tool-choice`: `"required"` forces at least one call, `"none"` gives text only and saves latency and tokens, `"auto"` is the default. A function object forces a specific tool but returns 400 with thinking enabled, so it is unusable on K3.1 Pro and K3.2 Flash, which always think.
+- `platform.kimi.ai/docs/guide/use-dynamic-tool-loading`: append a tool declaration, never insert one, to keep the cache; pin core tools at the top level. It works on K3 and later models (including `kimi-k3.1-pro` and `kimi-k3.2-flash`), and on K2-series models such as `kimi-k2.6` it fails with a tokenization error. A `system` message with `tools` plus `content` returns 400.
 - `platform.kimi.ai/docs/guide/use-kimi-api-to-complete-tool-calls`: every `tool_call` needs a `role=tool` message with the correct `tool_call_id`, or the request errors. Independent calls tend to be returned in parallel.
 
 ## Gaps
 
-- No fetched page mentions Kimi K2.8 Preview or `kimi-for-coding`; any claim about them would be inference.
-- No fetched page covers skills, `AGENTS.md` or other instruction files. Skill structure for this family rests on the Agent Skills standard, and the prompt points K1 to K9, K25, K28 and K29 apply to skill text by inference.
+- No fetched page covers skill structure or general `AGENTS.md` authoring (P5 mentions `AGENTS.md` only as a place to set workspace boundaries for K3.2 Flash). Skill structure for this family rests on the Agent Skills standard, and the prompt points K1 to K9, K25, K28, K29, and K48 to K50 apply to instruction and skill text by inference.
 - P1 is generic prompt advice, not specific to K3.
-- P3 uses `kimi-k3`, not K3.1 Pro; its guidance is assumed to apply to K3.1, which the pages do not say.
-- P4 was read from search highlights, not a full fetch, and appeared complete to its closing list of the complete flow, which recaps K40 and K42 to K45.
-- The pages carry no dates, so none is recorded.
+- P3 uses `kimi-k3`, not K3.1 Pro or K3.2 Flash; its guidance is assumed to apply to both, which the pages do not say.
+- Any dates on the source pages are omitted so instruction sources stay free of time-varying text.
