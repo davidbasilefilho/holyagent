@@ -502,10 +502,16 @@ const records = async (mode: Mode, kind: "intent" | "assignment") => {
   return found
 }
 
-/** Whether everything written is in a commit. */
-const isCommitted = async (mode: Mode) =>
-  mode === "local" ||
-  (await git("-C", join(stateOf(mode), ".."), "status", "--porcelain")).text() === ""
+/** What git shows as written and not in a commit. */
+const uncommitted = async (mode: Mode) => {
+  if (mode === "local") return []
+  const said = await git("-C", join(stateOf(mode), ".."), "status", "--porcelain", "-uall")
+  // A writer killed within a write leaves its temporary file, which no reader takes for a record.
+  return said
+    .text()
+    .split("\n")
+    .filter((line) => line !== "" && !/^\?\? .*(?:\.tmp|\.blood-tmp-\d+-\d+)$/.test(line))
+}
 
 describe.each(MODES)("in the mode %s", (mode) => {
   test.each([
@@ -545,7 +551,7 @@ describe.each(MODES)("in the mode %s", (mode) => {
     expect([...made.values()].map((row) => String(row.objective)).toSorted()).toEqual(all)
     const intent = (await records(mode, "intent")).get(id)
     expect(intent.goal.assumptions.map((row: Input) => row.text ?? row).toSorted()).toEqual(all)
-    expect(await isCommitted(mode)).toBe(true)
+    expect(await uncommitted(mode)).toEqual([])
   }, 120_000)
 
   test.each([
@@ -578,7 +584,7 @@ describe.each(MODES)("in the mode %s", (mode) => {
         expect(answer).toBe(`done ${id}`)
         const kept = await records(mode, "assignment")
         expect([...told].filter((made) => !kept.has(made))).toEqual([])
-        expect(await isCommitted(mode)).toBe(true)
+        expect(await uncommitted(mode)).toEqual([])
       }
       const one = [...(await records(mode, "assignment")).keys()][0]
       expect(await act("JavaScript", "assignment.dispatch", { id: one })).toBe(`done ${one}`)
