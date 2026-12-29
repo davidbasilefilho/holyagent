@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { Schema } from "effect"
 
 import { EVENTS_FOLDER } from "./folder.ts"
+import { classifyPath } from "./layout.ts"
 import {
   MAX_FILE_BYTES,
   MAX_MACHINES,
@@ -14,7 +15,6 @@ import {
   withinTotal,
 } from "./limits.ts"
 import { isMachineId, LEGACY_MACHINE } from "./machine.ts"
-import { classifyPath } from "./v2/layout.ts"
 
 /**
  * The run files of one machine and day. There are two when a version that still writes below

@@ -8,10 +8,17 @@ HolyAgent adds a host plugin or package plus two command-line tools: `holyagent`
 | Claude Code, Codex, T3 Code, Pi, and `agy`      | You, from each vendor                                                         |
 | [Claude Code plugin](../install/claude-code.md) | You, via `claude plugin marketplace add` and `claude plugin install`          |
 | npm `holyagent` CLI and Pi package              | You, via `npm`, `bun`, or `mise`; `holyagent setup pi` registers it with Pi   |
+| [The native program](#the-native-program)       | The Claude Code plugin, in the background at the start of a session           |
 | `ctx7` (Context7 documentation CLI)             | `holyagent setup`, unless you already have it installed                       |
 | Pi capability packages                          | `holyagent setup pi`                                                          |
 
 Your personal defaults live in `~/.holyagent/config.json`, and individual projects can override permitted keys in `.holyagent/config.json` ([Settings](settings.md)).
+
+## The native program
+
+HolyAgent has a program of its own, written in [Blood](https://github.com/anomalyco/blood), that answers most hooks and `holyagent-cli` commands in a few milliseconds without starting Bun. The Claude Code plugin downloads it, checks its checksum, and uses it from then on; Pi uses the same copy when it belongs to the same build. It exists for Linux on `x64` and macOS on Apple silicon.
+
+Where it is missing, the same work runs in JavaScript with the same results. Only two features need it: [the daily cleanup](hooks.md#work-tree) and [reading your Claude Code sessions for telemetry](telemetry.md#your-claude-code-sessions). `HOLYAGENT_AOT=off` turns it off ([how it is built and checked](../maintain/aot-builds.md)).
 
 ## Documentation lookup (`ctx7`)
 

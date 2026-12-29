@@ -88,6 +88,12 @@ describe("public update", () => {
     expect(calls[2]?.at(-1)).toBe("holyagent@0.99.99")
   })
 
+  test("reads the list that npm 12 answers with", async () => {
+    const { result, calls } = update([ok('["0.99.99"]'), ok(), ok()])
+    expect(await result).toMatchObject({ code: 0, stderr: "" })
+    expect(calls[1]).toEqual(["pi", "install", "npm:holyagent@0.99.99"])
+  })
+
   test("dry run only resolves the requested published version", async () => {
     const { result, calls } = update([ok('"0.99.99"')], { target: "0.99.99", dry: true })
     expect((await result).stdout).toContain("Would install HolyAgent 0.99.99")

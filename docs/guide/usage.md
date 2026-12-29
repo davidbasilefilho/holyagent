@@ -163,7 +163,7 @@ Inspect or change the mode with `holyagent-cli state mode`, `state mode <branch|
 
 The active mode is chosen in this order: (1) your clone's Git config (`holyagent.stateMode` / `stateBranch`), (2) your global Git config for that remote URL, and (3) `vcs.stateMode` / `vcs.stateBranch` in `.holyagent/config.json` read strictly from `origin/HEAD` (never from an unmerged branch).
 
-HolyAgent refuses mode switches that would strand existing records (such as leaving `branch` once the branch exists, entering `branch` while `work` or `local` records exist, or switching to `local` while Git tracks `.holyagent/`). Files under `.holyagent/local/` are always kept out of Git. Because `branch` and `work` records may be shared publicly, HolyAgent stores repository paths as relative paths, home paths as `~`, and requests as structured bullet points rather than chat quotes.
+HolyAgent refuses mode switches that would strand existing records (such as leaving `branch` once the branch exists, entering `branch` while `work` or `local` records exist, or switching to `local` while Git tracks `.holyagent/`). Files under `.holyagent/local/` are always kept out of Git. Because `branch` and `work` records may be public, HolyAgent keeps [personal facts](state.md#what-stays-out-of-shared-records) out of them and stores requests as points rather than chat quotes.
 
 ## Defaults and how to override them
 
@@ -175,6 +175,7 @@ HolyAgent comes with opinionated defaults (explained in [Decisions](../reference
 - **400K compaction window:** keeps prompt-cache reread costs in check; override with `/autocompact`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, or `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`.
 - **Conventional branches, atomic commits, squash merges:** any convention written in your repository's `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING` always wins over HolyAgent's defaults.
 - **No AI attribution:** setup clears Claude Code's attribution keys, and `vcs commit` and `commit-msg` strip AI trailers ([commit authorship](commit-authorship.md)).
+- **Daily cleanup:** in Claude Code, merged work trees that agents made and folders such as `node_modules` in ended sessions' scratch folders are removed once a day; `holyagent settings set leftovers.enable false` keeps them ([rules](hooks.md#work-tree)).
 - **1-hour specialist cache:** prevents 5-minute prompt caches from expiring during long test runs; pass `--subagent-cache-ttl 5m` if your commands always finish quickly ([cache and workflows](../reference/cache-and-workflows.md)).
 
 ## Run the root on Sonnet

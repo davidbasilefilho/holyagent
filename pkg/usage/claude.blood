@@ -17,7 +17,7 @@ priv const HANDBACK: str = "SubagentHandback"
 priv fn variable(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
 
 /// The folder with a folder of transcripts for each project.
-priv fn claude_projects() -> str needs { std.sys.Env } {
+pub fn claude_projects() -> str needs { std.sys.Env } {
     std.path.join(variable("CLAUDE_CONFIG_DIR") ?? std.path.join(variable("HOME") ?? "", ".claude"), "projects")
 }
 
@@ -72,8 +72,11 @@ priv fn claude_tokens(usage: std.json.DocNode) -> Tokens fails { Odd, Unclear } 
 @derive(Copy)
 priv struct Call { tokens: Tokens, usd: Option<f64> }
 
-/// The call that a line tells of, by the id that every line of the same answer has; none for any other line.
-priv fn call_in(line: std.json.DocNode) -> Option<(str, Call)> fails { Odd, Unclear } {
+/// An answer of the model as a line of a transcript tells it. Every line of the same answer has its `id`.
+pub struct Answer { pub id: str, pub model: Option<str>, pub request: Request }
+
+/// The answer that a line tells of, none for any other line and for what Claude Code wrote itself.
+pub fn answer_in(line: std.json.DocNode) -> Option<Answer> fails { Odd, Unclear } {
     let kind = kind_of(line)?
     let uuid = text_at(line, "uuid")?
     let message = object_at(line, "message")? ?? return .None
@@ -86,9 +89,15 @@ priv fn call_in(line: std.json.DocNode) -> Option<(str, Call)> fails { Odd, Uncl
         tokens: claude_tokens(usage)?, kept_an_hour: kept, speed: text_at(usage, "speed", true)?, place: text_at(usage, "inference_geo", true)?
     }
     if kind != "assistant" || model == .Some(NO_MODEL) { return .None }
-    let usd: Option<f64> = if model is .Some(name) { cost_of(name, request) } else { .None }
     let key = if id.is_some() { id } else { uuid }
-    .Some((key?, Call { tokens: request.tokens, usd }))
+    .Some(Answer { id: key?, model, request })
+}
+
+/// The call that a line tells of, by the id of its answer.
+priv fn call_in(line: std.json.DocNode) -> Option<(str, Call)> fails { Odd, Unclear } {
+    let answer = answer_in(line)? ?? return .None
+    let usd: Option<f64> = if answer.model is .Some(name) { cost_of(name, answer.request) } else { .None }
+    .Some((answer.id.clone(), Call { tokens: answer.request.tokens, usd }))
 }
 
 /// Everything that `calls` used.

@@ -1,0 +1,43 @@
+/// The sessions of a host on this machine, each with its files.
+namespace telemetry
+
+/// A file of a session, or of a subagent of it.
+@derive(Eq, Show)
+struct Transcript { path: str, is_agent: bool }
+
+struct Found {
+    key: str
+    files: Vec<Transcript>
+    /// When one of the files was changed last.
+    changed_at: i64
+    mark: str
+}
+
+/// The sessions in `folder`, the one that was not changed for the longest time first, so that a session comes before those
+/// that were made from it.
+priv fn sessions_of(harness: Harness, folder: str) -> Vec<Found> needs { std.sys.Fs } {
+    let paths: Vec<str> = []
+    usage.find_sessions(folder, mut paths)
+    paths.sort()
+    let sessions: Map<str, Vec<Transcript>> = Map.new()
+    for path in paths {
+        // A folder above that is called `subagents` has no part in it.
+        let (id, is_agent) = session_at(harness, path[folder.len()..].clone())
+        sessions.push_entry(id, Transcript { path: path.clone(), is_agent })
+    }
+    let found: Vec<Found> = []
+    for (id, files) in sessions.entries() {
+        let changed_at: i64 = 0
+        let marks = ""
+        for file in files {
+            let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(file.path)) catch { std.sys.IoError { .. } => continue }
+            changed_at = std.num.max(changed_at, info.modified.ns)
+            marks.push("${file.path[folder.len()..]} ${info.len} ${info.modified.ns}\n")
+        }
+        let own = [file.clone() for file in files if !file.is_agent]
+        own.append_cloned([file.clone() for file in files if file.is_agent])
+        found.push(Found { key: session_key(harness, id), files: own, changed_at, mark: std.enc.hex_str(std.crypto.sha256(marks))[..16].clone() })
+    }
+    found.sort_by { a, b => if a.changed_at == b.changed_at { a.key.cmp(b.key) } else { a.changed_at.cmp(b.changed_at) } }
+    found
+}

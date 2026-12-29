@@ -150,6 +150,11 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "pkg/runtime/src/setup/codex/setup.ts": { count: 3, reason: TOOL_OUTPUT },
   "pkg/runtime/src/setup/tui/lock.ts": { count: 1, reason: LEAF },
+  "pkg/runtime/src/telemetry/copies.ts": {
+    count: 1,
+    reason:
+      "reads only what chooses between two copies of a session's record; the program in Blood, which writes the records, refuses one with another field",
+  },
   "pkg/runtime/src/telemetry/runs.ts": { count: 1, reason: NEWER_RECORD },
   "pkg/runtime/src/telemetry/record.ts": { count: 1, reason: NEWER_RECORD },
   "pkg/runtime/src/telemetry/report.ts": { count: 1, reason: NEWER_RECORD },

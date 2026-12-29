@@ -173,11 +173,18 @@ export const bundleExtension = (
     }),
   )
 
+/** The name of the build whose program in Blood this package's code runs, for the code to know it. */
+const buildName = async () => ({
+  AOT_ID: JSON.stringify(await buildId(await Effect.runPromise(programSource))),
+})
+
 const extension = async (): Promise<GeneratedFile> => ({
   path: inPackage(EXTENSION_OUTPUT),
-  content: await bundleExtension(join(REPOSITORY, EXTENSION_SOURCE), EXTENSION_SOURCE, {
-    AOT_ID: JSON.stringify(await buildId(await Effect.runPromise(programSource))),
-  }),
+  content: await bundleExtension(
+    join(REPOSITORY, EXTENSION_SOURCE),
+    EXTENSION_SOURCE,
+    await buildName(),
+  ),
 })
 
 /**
@@ -203,11 +210,12 @@ const shell = (): Promise<string> =>
  * same file on Node when no Bun is found; the code reaches Bun only through the runtime layer
  * (`pkg/core/src/platform/`), so the file loads on both.
  */
-const runtime = (source: string): Promise<string> =>
+const runtime = async (source: string): Promise<string> =>
   Effect.runPromise(
     bundleModule(join(REPOSITORY, source), {
       target: "bun",
       note: generatedNote(source),
+      define: await buildName(),
     }),
   )
 

@@ -1,0 +1,224 @@
+/// The parts that the pages of a session, a machine and all machines have in common, each made from a summary.
+namespace telemetry
+
+/// How many days a page lists.
+priv const SHOWN_DAYS: u64 = 30
+
+priv const NO_VALUE: str = "–"
+
+/// A row of a table with a name and a number.
+priv fn row(name: str, value: u64) -> Vec<str> { [name.clone(), whole(value)] }
+
+fn Summary.period_line(it: Summary) -> str {
+    let .Some(period) = it.period else { return "No session recorded yet." }
+    "From ${period.from} to ${period.to} (UTC)."
+}
+
+fn Summary.prompt_count(it: Summary) -> u64 { it.prompts.first.count + it.prompts.follow_up.count }
+
+priv fn totals_section(mut page: str, it: Summary, is_of_one: bool) {
+    let rows: Vec<Vec<str>> = if is_of_one { [] } else { [row("Sessions", it.sessions.all), row("Open sessions", it.sessions.open)] }
+    rows.append_cloned([
+        row("Prompts", it.prompt_count()), row("First prompts", it.prompts.first.count), row("Follow-up prompts", it.prompts.follow_up.count)
+        row("Steering messages (not prompts)", it.prompts.steering), row("Autonomous turns", it.prompts.autonomous_turns), row("Model requests", it.usage.calls)
+        row("Tokens", it.usage.tokens()), ["API-equivalent cost", cost(it.usage)], row("Priced requests", it.usage.priced_calls)
+        row("Partly priced requests", it.usage.partial_calls), row("Unpriced requests", it.usage.unpriced_calls),
+    ])
+    page.push("## Totals\n\n")
+    table(mut page, ["Measure", "Value"], rows)
+    page.push("\n")
+}
+
+/// The kinds of tokens as pages name them, with how many of each `spent` has.
+fn Spent.by_kind(it: Spent) -> Vec<(str, u64)> {
+    [("Uncached input", it.uncached_input), ("Cache read", it.cache_read), ("Cache write", it.cache_write), ("Output", it.output)]
+}
+
+priv fn mean(value: u64, count: u64) -> str { if count == 0 { NO_VALUE.clone() } else { whole(rounded(value, count)) } }
+
+priv fn share(value: u64, total: u64) -> str { if total == 0 { NO_VALUE.clone() } else { percent(value, total) } }
+
+/// The mean of the kind of tokens at `i` in `by_kind`, or of all kinds after the last one.
+priv fn mean_of(it: PromptTotals, i: u64) -> str {
+    let kinds = it.usage.by_kind()
+    mean(if i < kinds.len() { kinds[i].1 } else { it.usage.tokens() }, it.count)
+}
+
+priv fn tokens_section(mut page: str, it: Summary) {
+    let first = it.prompts.first
+    let later = it.prompts.follow_up
+    let all = first.plus(later)
+    let total = it.usage.tokens()
+    let rows: Vec<Vec<str>> = []
+    let mix: Vec<Bar> = []
+    let kinds = it.usage.by_kind()
+    kinds.push(("All types", total))
+    for i in 0..kinds.len() {
+        let (name, count) = kinds[i].clone()
+        let is_total = i + 1 == kinds.len()
+        rows.push([name.clone(), whole(count), share(count, total), mean_of(all, i), mean_of(first, i), mean_of(later, i)])
+        if !is_total { mix.push(Bar { label: name.clone(), value: count, shown: share(count, total) }) }
+    }
+    page.push("## Tokens by type\n\nMean per prompt divides by the number of prompts; steering messages are not prompts, so their tokens count in the prompt they steered.\n\n")
+    table(mut page, ["Type", "Tokens", "Share", "Mean per prompt", "Mean per first prompt", "Mean per follow-up"], rows)
+    page.push("\nOne-hour cache writes: ${whole(it.usage.cache_write_1h)} of the cache-write tokens.\n\nToken mix:\n\n")
+    bars(mut page, mix)
+    page.push("\n")
+}
+
+priv fn mean_row(name: str, it: PromptTotals) -> Vec<str> {
+    if it.count == 0 { return [name.clone(), "0", NO_VALUE.clone(), NO_VALUE.clone(), NO_VALUE.clone(), NO_VALUE.clone(), NO_VALUE.clone()] }
+    [
+        name.clone(), whole(it.count), whole(rounded(it.usage.tokens(), it.count)), dollars(it.usage.cost_micros, it.count), duration(it.ms, it.count)
+        decimal(it.tool_calls, it.count), decimal(it.steering, it.count),
+    ]
+}
+
+priv fn prompts_section(mut page: str, it: Summary) {
+    let rows: Vec<Vec<str>> = [mean_row("All", it.prompts.first.plus(it.prompts.follow_up)), mean_row("First", it.prompts.first), mean_row("Follow-up", it.prompts.follow_up)]
+    page.push("## Mean per prompt\n\n")
+    table(mut page, ["Prompts", "Count", "Tokens", "Cost", "Duration", "Tool calls", "Steering"], rows)
+    page.push("\n")
+}
+
+/// What `spent` used, for the end of a row.
+priv fn spent_cells(spent: Spent) -> Vec<str> {
+    let cells = [whole(spent.calls)]
+    for (_, count) in spent.by_kind() { cells.push(whole(count)) }
+    cells.push(cost(spent))
+    cells
+}
+
+priv const SPENT_HEAD: [str; 6] = ["Requests", "Uncached input", "Cache read", "Cache write", "Output", "Cost"]
+
+priv fn joined(a: Vec<str>, b: [str]) -> Vec<str> {
+    let all = a.clone()
+    for text in b { all.push(text.clone()) }
+    all
+}
+
+priv fn harness_section(mut page: str, it: Summary) {
+    if it.by_harness.is_empty() { return }
+    let rows: Vec<Vec<str>> = []
+    it.by_harness.for_each { name, totals =>
+        rows.push(joined([name.clone(), whole(totals.sessions), whole(totals.prompts), whole(totals.steering)], spent_cells(totals.usage)))
+    }
+    page.push("## By harness\n\n")
+    table(mut page, joined(["Harness", "Sessions", "Prompts", "Steering"], SPENT_HEAD), rows)
+    page.push("\n")
+}
+
+priv fn models_section(mut page: str, it: Summary) {
+    if it.by_model.is_empty() { return }
+    let rows: Vec<Vec<str>> = []
+    it.by_model.for_each { name, spent => rows.push(joined(["`$name`"], spent_cells(spent))) }
+    page.push("## By model\n\n")
+    table(mut page, joined(["Model"], SPENT_HEAD), rows)
+    page.push("\n")
+}
+
+/// Where `percent` of the times lie.
+fn Times.bound(it: Times, percent: u64) -> str {
+    match it.histogram.quantile(percent) {
+        .Nothing => NO_VALUE.clone()
+        .Within(bound) => "≤ ${duration(bound.to_u64())}"
+        .Above => "> ${duration(3_600_000)}"
+    }
+}
+
+/// A row about `times`, which has `missing` where the host does not tell them.
+priv fn times_row(name: str, times: Option<Times>, missing: str) -> Vec<str> {
+    let .Some(it) = times else { return [name.clone(), missing.clone(), "", "", "", "", ""] }
+    let origins = std.text.join([origin.name() for origin in it.sources], ", ")
+    [name.clone(), whole(it.count), duration(it.sum_ms, std.num.max(it.count, 1)), it.bound(50), it.bound(95), duration(it.max_ms), origins]
+}
+
+priv const TIMES_HEAD: [str; 6] = ["Count", "Mean", "p50", "p95", "Max", "Source"]
+
+priv fn times_by_name(mut page: str, title: str, head: str, times: Map<str, Times>) {
+    if times.is_empty() { return }
+    let rows: Vec<Vec<str>> = []
+    times.for_each { name, own => rows.push(times_row(name, .Some(own.clone()), "")) }
+    page.push("$title\n\n")
+    table(mut page, joined([head.clone()], TIMES_HEAD), rows)
+    page.push("\n")
+}
+
+priv fn latency_section(mut page: str, it: Summary, missing: str) {
+    let latency = it.latency
+    let rows: Vec<Vec<str>> = [
+        times_row("Whole prompt", latency.prompt, missing), times_row("Tool call", latency.tool, missing), times_row("Hook run", latency.hook, missing)
+        times_row("Subagent", latency.agent, missing), times_row("First token", latency.first_token, missing),
+    ]
+    page.push("## Latency\n\nPercentiles are the upper bound of the histogram bucket they fall in.\n\n")
+    table(mut page, joined(["Step"], TIMES_HEAD), rows)
+    page.push("\n")
+    times_by_name(mut page, "Tool calls by kind:", "Tool kind", latency.tool_by_kind)
+    times_by_name(mut page, "Hook runs by event:", "Hook event", latency.hook_by_event)
+}
+
+priv fn counts_section(mut page: str, it: Summary) {
+    let agents = it.agents
+    let rows: Vec<Vec<str>> = [
+        row("Subagents launched", agents.spawned), row("Completed", agents.completed), row("Failed", agents.failed), row("Stopped", agents.stopped)
+        row("Unfinished", agents.unfinished), row("Compactions", it.counts.compactions), row("Interrupts", it.counts.interrupts),
+    ]
+    page.push("## Subagents and other counts\n\n")
+    table(mut page, ["Measure", "Value"], rows)
+    page.push("\n")
+    if !agents.by_type.is_empty() {
+        let types: Vec<Vec<str>> = []
+        agents.by_type.for_each { name, count => types.push(row(name, count)) }
+        table(mut page, ["Agent type", "Launches"], types)
+        page.push("\n")
+    }
+    if !it.counts.tool_calls.is_empty() {
+        let kinds: Vec<Vec<str>> = []
+        it.counts.tool_calls.for_each { name, count => kinds.push([name.clone(), whole(count), whole(it.counts.tool_errors.get_cloned(name) ?? 0)]) }
+        table(mut page, ["Tool kind", "Calls", "Errors"], kinds)
+        page.push("\n")
+    }
+}
+
+priv fn spreads_section(mut page: str, it: Summary) {
+    page.push("## Distributions per prompt\n\n")
+    for (title, histogram) in [
+        ("Tokens per prompt (the four types together):", it.histograms.prompt_tokens.clone())
+        ("API-equivalent cost per prompt (fully priced prompts only):", it.histograms.prompt_cost_micros.clone())
+        ("Duration per prompt:", it.histograms.prompt_ms.clone())
+        ("Cache hit per prompt (cache reads over all input):", it.histograms.prompt_cache_hit.clone())
+        ("Tool calls per prompt:", it.histograms.prompt_tool_calls.clone()),
+    ] {
+        page.push("$title\n\n")
+        spread(mut page, histogram)
+        page.push("\n")
+    }
+}
+
+priv fn days_section(mut page: str, it: Summary) {
+    let days = it.by_day.entries()
+    if days.is_empty() { return }
+    days.reverse()
+    let rows: Vec<Vec<str>> = []
+    for (day, totals) in days.slice(0, std.num.min(days.len(), SHOWN_DAYS)) {
+        rows.push([day.clone(), whole(totals.prompts), whole(totals.usage.calls), whole(totals.usage.tokens()), cost(totals.usage)])
+    }
+    page.push("## Last $SHOWN_DAYS days\n\n")
+    table(mut page, ["Day (UTC)", "Prompts", "Requests", "Tokens", "Cost"], rows)
+    page.push("\n")
+}
+
+/// Everything that the pages of a machine and of all machines tell about its use after the tables of their own.
+priv fn use_sections(mut page: str, it: Summary) {
+    tokens_section(mut page, it)
+    prompts_section(mut page, it)
+    harness_section(mut page, it)
+    models_section(mut page, it)
+    latency_section(mut page, it, "not measured")
+    counts_section(mut page, it)
+    spreads_section(mut page, it)
+    days_section(mut page, it)
+}
+
+/// The end of a page.
+priv const FOOTER: str = "---\n\nGenerated by HolyAgent telemetry from the session files. Do not edit: the next sync regenerates it.\n"
