@@ -45,7 +45,7 @@ const listed = [...standard.values()].map((row) => {
     long === undefined
       ? ""
       : `, long: .Some(LongPrices { above: ${long.abovePromptTokens}, prices: ${prices(long)} })`
-  return `        ${JSON.stringify(row.model)} => .Some(Listed { usual: ${prices(row)}${more} })`
+  return `        ${JSON.stringify(row.model)} => .Some(Listed { retrieved: ${JSON.stringify(row.retrieved)}, usual: ${prices(row)}${more} })`
 })
 
 await Bun.write(

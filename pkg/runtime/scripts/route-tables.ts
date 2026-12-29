@@ -2,7 +2,7 @@ import { join } from "node:path"
 
 import { PROVIDER_ROUTES, profileRoute, type PiProvider } from "@holyagent/core/config/schema.ts"
 import { ROLE_METHODS } from "@holyagent/core/domain/methods.ts"
-import { RoleTask, Tier } from "@holyagent/core/domain/route.ts"
+import { BASE_AGENTS, RoleTask, ROUTES, Tier } from "@holyagent/core/domain/route.ts"
 import { T3_DRIVERS, T3_MODELS, T3_OTHER_MODELS } from "@holyagent/core/domain/t3.ts"
 import { DOMAIN_ORDER, ROLE_DOMAIN } from "@holyagent/core/pi/domains.ts"
 import { PROVIDERS } from "@holyagent/core/pi/provider.ts"
@@ -69,6 +69,10 @@ const others = Object.entries(T3_OTHER_MODELS).map(
       )}\n        }`,
     ] as const,
 )
+
+const ownAgents = [
+  ...new Set([...BASE_AGENTS.map(({ name }) => name), ...ROUTES.map(({ agent }) => agent)]),
+].toSorted()
 
 const firstPass = byRole((role) => {
   const prompt = firstPassPrompt(role)
@@ -145,6 +149,11 @@ priv fn fast_choice(provider: PiProvider, role: state.RoleTask) -> PiChoice {
     match provider {
 ${choices("fast")}
     }
+}
+
+/// Whether \`name\` is an agent of HolyAgent, or was one in an earlier version.
+pub fn is_own_agent(name: str) -> bool {
+    name is ${ownAgents.map(text).join(" | ")}
 }
 
 /// The files of the skill \`methods\` that a role works by, without their extension.

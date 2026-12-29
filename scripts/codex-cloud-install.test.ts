@@ -508,11 +508,21 @@ installTest("dev uses only the dev prerelease, without requiring an exporter", a
   }
 })
 
+installTest("reads the list of one version that npm 12 answers with", async () => {
+  const f = await fixture({ reply: ["1.2.3"] })
+  try {
+    const result = await f.run("latest")
+    expect(result.code, result.stderr).toBe(0)
+  } finally {
+    await f.cleanup()
+  }
+})
+
 installTest(
   "refuses nonexact, ambiguous, wrong-channel and missing-prerequisite requests",
   async () => {
     const bad = [
-      { selection: "latest", reply: ["1.2.3"] },
+      { selection: "latest", reply: ["1.2.3", "1.2.4"] },
       { selection: "latest", reply: "1.2.3-dev.1" },
       { selection: "dev", reply: "1.2.3" },
       { selection: "dev", reply: "1.2.3-pr.12" },

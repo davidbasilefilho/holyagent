@@ -58,4 +58,6 @@ try {
 } catch {
   // Whatever stops the build from starting, the JavaScript answers.
 }
+// For `readyProgram` in the bundle, which cannot hold a name that is made from its own text.
+Object.assign(globalThis, { AOT_ID })
 await import(new URL(`./${name}.bundle.js`, import.meta.url).href)

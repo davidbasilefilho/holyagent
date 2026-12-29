@@ -41,4 +41,4 @@ Running `holyagent settings set <integration>.enable false` turns that integrati
 Interactive setup shows replaceable conflicts before writing anything, letting you choose between **Apply and replace conflicts** and **Keep current files**:
 
 - **Pi packages:** backs up replaced package entries to `.holyagent-package.*.bak` next to `settings.json`, preserves package filters, and rolls back cleanly if an install fails. Channel installs (such as `npm:holyagent@dev`) stay on their channel tag.
-- **Codex files:** backs up conflicting HolyAgent root and agent files under `CODEX_HOME/holyagent/setup-backups` and cleans up unchanged pre-0.5.2 per-role agent profiles while keeping any file you edited.
+- **Codex files:** backs up conflicting HolyAgent root and agent files under `CODEX_HOME/holyagent/setup-backups`.

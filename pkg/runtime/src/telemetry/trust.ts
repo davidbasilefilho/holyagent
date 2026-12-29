@@ -104,6 +104,29 @@ const ownerFlaw = (path: string, privateGid: number | undefined): string | undef
 const found = (where: string, why: string | undefined) =>
   why === undefined || why === MISSING ? why : `${where} is ${why}`
 
+/** Like {@link ownerFlaw} for a file and every folder above it up to `root`, which it is below. */
+const pathFlaw = (real: string, root: string, privateGid: number | undefined) => {
+  if (!below(dirname(real), root)) return "outside your home"
+  const own = ownerFlaw(real, privateGid)
+  if (own !== undefined) return own
+  for (let up = dirname(real); up !== root && up !== dirname(up); up = dirname(up)) {
+    const above = found("a folder above it", ownerFlaw(up, privateGid))
+    if (above !== undefined) return above
+  }
+  return undefined
+}
+
+/**
+ * Why the account cannot rely on the program at `path`, one file that loads no other of ours, or
+ * undefined when it can: the rule of {@link cliFlaw} for the file and the folders above it.
+ */
+export const programFlaw = (path: string, home: string, privateGid?: number): string | undefined =>
+  Effect.runSync(
+    Effect.try(() => pathFlaw(realpathSync(path), realpathSync(home), privateGid)).pipe(
+      Effect.orElseSucceed((): string | undefined => MISSING),
+    ),
+  )
+
 /**
  * Why the account cannot rely on the CLI at `script` (a path that is absolute), or undefined when
  * it can. Everything the CLI is made of must be the account's alone, as {@link ownerFlaw} judges,
@@ -122,13 +145,8 @@ export const cliFlaw = (script: string, home: string, privateGid?: number): stri
       const real = realpathSync(script)
       const root = realpathSync(home)
       const folder = dirname(real)
-      if (!below(folder, root)) return "outside your home"
-      const own = ownerFlaw(real, privateGid)
-      if (own !== undefined) return own
-      for (let up = folder; up !== root && up !== dirname(up); up = dirname(up)) {
-        const above = found("a folder above it", ownerFlaw(up, privateGid))
-        if (above !== undefined) return above
-      }
+      const placed = pathFlaw(real, root, privateGid)
+      if (placed !== undefined) return placed
       let seen = 0
       const look = (dir: string): string | undefined => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {

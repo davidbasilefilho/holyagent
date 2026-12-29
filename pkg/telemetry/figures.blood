@@ -1,0 +1,130 @@
+/// Numbers as a page shows them. Each one is a fraction of whole numbers and is rounded once, so that a page is the same on
+/// every machine.
+namespace telemetry
+
+/// `value / parts` to the nearest whole number.
+priv fn rounded(value: u64, parts: u64) -> u64 { (value * 2 + parts) / (parts * 2) }
+
+/// A whole number with a comma after each thousand.
+priv fn whole(value: u64) -> str {
+    let digits = "$value"
+    let text = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { text.push(",") }
+        text.push(digits[i..i + 1])
+    }
+    text
+}
+
+/// A number that was counted in tenths.
+priv fn from_tenths(tenths: u64) -> str { "${whole(tenths / 10)}.${tenths % 10}" }
+
+/// `value / parts` with one decimal.
+priv fn decimal(value: u64, parts: u64) -> str { from_tenths(rounded(value * 10, parts)) }
+
+priv fn percent(value: u64, parts: u64) -> str { "${from_tenths(rounded(value * 1000, parts))}%" }
+
+/// Millionths of a dollar as dollars: with cents from a dollar on, else with four decimals.
+priv fn dollars(micros: u64, parts: u64 = 1) -> str {
+    if micros == 0 { return "$$0.00" }
+    if micros >= parts * 1_000_000 {
+        let cents = rounded(micros, parts * 10_000)
+        let part = "${100 + cents % 100}"
+        return "$$${whole(cents / 100)}.${part[1..]}"
+    }
+    let small = rounded(micros, parts * 100)
+    let part = "${10_000 + small % 10_000}"
+    "$$${small / 10_000}.${part[1..]}"
+}
+
+/// Milliseconds in the largest unit that they fill.
+priv fn duration(ms: u64, parts: u64 = 1) -> str {
+    if ms < parts * 1000 { return "${whole(rounded(ms, parts))} ms" }
+    if ms < parts * 60_000 { return "${decimal(ms, parts * 1000)} s" }
+    if ms < parts * 3_600_000 { return "${decimal(ms, parts * 60_000)} min" }
+    "${decimal(ms, parts * 3_600_000)} h"
+}
+
+/// What `spent` costs, and how much of it has no price.
+priv fn cost(spent: Spent) -> str {
+    if spent.calls == 0 { return dollars(0) }
+    if spent.priced_calls + spent.partial_calls == 0 { return "unpriced" }
+    let amount = dollars(spent.cost_micros)
+    if spent.partial_calls + spent.unpriced_calls == 0 { return amount }
+    "$amount (${whole(spent.partial_calls)} partial, ${whole(spent.unpriced_calls)} unpriced)"
+}
+
+/// An upper bound of a bucket.
+fn Scale.label(it: Scale, bound: f64) -> str {
+    match it {
+        .Ms => duration(bound.to_u64())
+        .Tokens => {
+            let count = bound.to_u64()
+            if count >= 1_000_000 { "${count / 1_000_000}M" } else { "${count / 1000}k" }
+        }
+        .Usd => dollars(bound.to_u64())
+        .Count => whole(bound.to_u64())
+        .Ratio => percent(std.f64.round(bound * 10.0).to_u64(), 10)
+    }
+}
+
+/// `text` as it can stand in a table of Markdown.
+priv fn plain(text: str) -> str {
+    let safe = ""
+    for c in text.chars() {
+        if c is '\\' | '`' | '*' | '_' | '|' | '<' | '>' | '[' | ']' { safe.push("\\") }
+        safe.push_scalar(c)
+    }
+    safe
+}
+
+/// A table of Markdown, whose first column has words and the others numbers.
+priv fn table(mut page: str, head: Vec<str>, rows: Vec<Vec<str>>) {
+    page.push("| ${std.text.join(head, " | ")} |\n| ---")
+    for _ in 1..head.len() { page.push(" | ---:") }
+    page.push(" |\n")
+    for row in rows { page.push("| ${std.text.join(row, " | ")} |\n") }
+}
+
+/// How long the longest bar is.
+priv const BAR: u64 = 30
+
+priv struct Bar { label: str, value: u64, shown: str }
+
+priv fn bars(mut page: str, bars: Vec<Bar>) {
+    let most: u64 = 0
+    let width: u64 = 0
+    for bar in bars {
+        most = std.num.max(most, bar.value)
+        width = std.num.max(width, state.length_of(bar.label))
+    }
+    page.push("```text\n")
+    for bar in bars {
+        let length = if bar.value == 0 { 0 } else { std.num.max(rounded(bar.value * BAR, most), 1) }
+        page.push(bar.label)
+        for _ in state.length_of(bar.label)..width + 2 { page.push(" ") }
+        for i in 0..BAR { page.push(if i < length { "█" } else { " " }) }
+        page.push("  ${bar.shown}\n")
+    }
+    page.push("```\n")
+}
+
+/// How the values of a histogram spread. The empty buckets at its ends are left out.
+priv fn spread(mut page: str, it: Histogram) {
+    let total = it.total()
+    if total == 0 {
+        page.push("Nothing counted yet.\n")
+        return
+    }
+    let bounds = it.scale.bounds()
+    let from: u64 = 0
+    while it.counts[from] == 0 { from += 1 }
+    let to = bounds.len()
+    while it.counts[to] == 0 { to -= 1 }
+    let shown: Vec<Bar> = []
+    for i in from..to + 1 {
+        let label = if i < bounds.len() { "≤ ${it.scale.label(bounds[i])}" } else { "> ${it.scale.label(bounds[i - 1])}" }
+        shown.push(Bar { label, value: it.counts[i], shown: "${whole(it.counts[i])} (${percent(it.counts[i], total)})" })
+    }
+    bars(mut page, shown)
+}

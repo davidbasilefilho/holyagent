@@ -21657,7 +21657,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join19, resolve as resolve8 } from "node:path";
-var version = "0.5.3";
+var version = "0.6.0";
 var package_default = {
   name: "holyagent",
   version,
@@ -42389,6 +42389,10 @@ var CAPABILITIES2 = {
     kind: "unsupported",
     reason: "The scheduled sync is the operating system's job pushing telemetry, a remote publication without a native approval contract."
   },
+  "telemetry collect": {
+    kind: "unsupported",
+    reason: "Reading the sessions of this machine writes to the owner's telemetry repository, which the background job does and the owner can start through the CLI."
+  },
   "telemetry report": {
     kind: "unsupported",
     reason: "The telemetry report is the owner's diagnostic of local run records, printed as text or JSON by the CLI; a native call has no schema for it."
@@ -42818,23 +42822,23 @@ var checkProfileLaunch = (input, cwd, env) => gen2(function* () {
   return;
 }).pipe(catch_2(() => succeed6("Trusted Assignment routing state is unavailable. Redispatch the Assignment and retry.")));
 
-import { existsSync as existsSync4 } from "node:fs";
 import { join as join51 } from "node:path";
 
+import { existsSync as existsSync4 } from "node:fs";
 import { join as join50 } from "node:path";
 var SYSTEM = `${process.platform}-${process.arch}`;
 var NATIVE = `${SYSTEM}-native`;
 var AOT_VARIABLE = "HOLYAGENT_AOT";
 var programFile = (folder, id, program = SYSTEM) => join50(folder, `${id}.${program}.aot`);
 var nativeApproval = (program) => `${program}.any.ok`;
-
-var readyProgram = (env) => {
+var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
-  const program = programFile(data, "1.5.0-e60de87129f1", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-f28965386a4a", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
+
+var readyProgram2 = (env) => readyProgram(join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent"), env);
 
 init_dist();
 var providerServers = (config, form) => config.pi.features.mcp ? enabledCapabilities(config.pi.features, {
@@ -43794,7 +43798,7 @@ var createExtension = ({
     env,
     isRoot,
     isPersonDriven,
-    program: () => readyProgram(env)
+    program: () => readyProgram2(env)
   });
   const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven);
   let aliasesAllowed = false;

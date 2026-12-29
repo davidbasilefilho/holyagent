@@ -1,0 +1,185 @@
+/// The closed lists that every name in a record is of, so that nothing a person or a project chose gets into one.
+namespace telemetry
+
+/// A host whose sessions are recorded. `Agy` is Antigravity.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Harness { Claude, Pi, Codex, Agy }
+
+/// Where a session ran: on a person's machine, in a container of the cloud, or apart from both as a measurement.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Environment { Local, Cloud, Benchmark }
+
+/// The system a session ran on, as `process.platform` names it.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Os { Linux, Darwin, Win32 }
+
+/// What stands for a name that is in no list.
+priv const OTHER: str = "other"
+
+fn Harness.name(it: Harness) -> str {
+    match it {
+        .Claude => "claude"
+        .Pi => "pi"
+        .Codex => "codex"
+        .Agy => "agy"
+    }
+}
+
+priv fn is_harness(name: str) -> bool { name is "claude" | "pi" | "codex" | "agy" }
+
+fn Environment.name(it: Environment) -> str {
+    match it {
+        .Local => "local"
+        .Cloud => "cloud"
+        .Benchmark => "benchmark"
+    }
+}
+
+priv fn is_environment(name: str) -> bool { name is "local" | "cloud" | "benchmark" }
+
+fn Os.name(it: Os) -> str {
+    match it {
+        .Linux => "linux"
+        .Darwin => "darwin"
+        .Win32 => "win32"
+    }
+}
+
+/// The kind that a call of the tool `name` counts as, the same for every host. The name of a server of MCP is dropped.
+priv fn tool_kind(name: str) -> str {
+    let low = std.text.lower(state.stripped(name))
+    if low.starts_with("mcp__") { return "mcp" }
+    match low {
+        "bash" | "shell" | "exec_command" | "local_shell" | "write_stdin" | "bashoutput" | "killshell" | "killbash" => "shell"
+        "read" | "view_image" | "notebookread" => "read"
+        "write" => "write"
+        "edit" | "multiedit" | "notebookedit" | "apply_patch" => "edit"
+        "grep" | "glob" | "find" | "ls" => "search"
+        "webfetch" | "websearch" | "web_fetch" | "web_search" => "web"
+        "agent" | "task" | "subagent" | "spawn_agent" | "send_input" | "wait" | "close_agent" => "agent"
+        "todowrite" | "todoread" | "update_plan" | "taskcreate" | "taskupdate" | "tasklist" | "taskget" => "todo"
+        "skill" => "skill"
+        "toolsearch" => "toolSearch"
+        "exitplanmode" | "enterplanmode" => "plan"
+        "askuserquestion" | "request_user_input" => "ask"
+        "sendmessage" => "message"
+        "monitor" | "taskoutput" | "taskstop" => "monitor"
+        _ => OTHER
+    }
+}
+
+priv fn is_tool_kind(name: str) -> bool {
+    name is "shell" | "read" | "write" | "edit" | "search" | "web" | "agent" | "todo" | "skill" | "toolSearch" | "plan" | "ask" | "message" | "monitor" | "mcp" | "other"
+}
+
+/// The event that a run of the hook `name` counts under: Claude Code says `UserPromptSubmit`, the extension of Pi
+/// `session_start` or `input`.
+priv fn hook_event(name: str) -> str {
+    match std.text.lower(state.stripped(name)).replace("_", "") {
+        "sessionstart" => "sessionStart"
+        "sessionend" | "sessionshutdown" => "sessionEnd"
+        "userpromptsubmit" | "input" => "userPromptSubmit"
+        "pretooluse" | "toolcall" => "preToolUse"
+        "posttooluse" | "toolresult" => "postToolUse"
+        "posttoolusefailure" => "postToolUseFailure"
+        "stop" => "stop"
+        "subagentstart" => "subagentStart"
+        "subagentstop" => "subagentStop"
+        "precompact" => "preCompact"
+        "postcompact" => "postCompact"
+        "notification" => "notification"
+        "permissionrequest" => "permissionRequest"
+        "agentstart" => "agentStart"
+        "agentend" => "agentEnd"
+        _ => OTHER
+    }
+}
+
+/// Every event is what its own name counts under.
+priv fn is_hook_event(name: str) -> bool { hook_event(name) == name }
+
+/// Whether `name` is an agent that a host ships, in lower case.
+priv fn is_host_agent(name: str) -> bool {
+    name is "general-purpose" | "explore" | "plan" | "statusline-setup" | "claude-code-guide" | "output-style-setup" | "default" | "worker" | "explorer"
+}
+
+priv fn is_agent_type(name: str) -> bool { name == OTHER || is_host_agent(name) || route.is_own_agent(name) }
+
+/// The type that a start of the agent `name` counts under: one that HolyAgent or a host ships. An agent of the person's own
+/// is `other`.
+priv fn agent_type(name: str) -> str {
+    let low = std.text.lower(state.stripped(name))
+    let bare = if low.starts_with("holyagent:") { low["holyagent:".len()..].clone() } else { low }
+    if bare.ends_with("-screen") { bare = bare[..bare.len() - "-screen".len()].clone() }
+    if is_agent_type(bare) { bare } else { OTHER.clone() }
+}
+
+priv fn is_word_char(c: u8) -> bool { std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'z') }
+
+/// Whether `text` is of one to six short words with a dot or a dash between them.
+priv fn is_series(text: str) -> bool {
+    let words = text.replace("-", ".").split(".")
+    words.len() <= 6 && !words.any { word => word.is_empty() || word.len() > 12 || word.skip_bytes(0, is_word_char) < word.len() }
+}
+
+/// Whether a name that is fit to print is that of a model of a known vendor. A model that a person tuned or named has
+/// another form.
+priv fn is_known_model(name: str) -> bool {
+    let bare = name[..name.find("@") ?? name.len()]
+    if !std.bytes.of_str(name).any(std.text.is_ascii_digit) { return false }
+    for start in ["claude-", "gpt-", "gemini-", "kimi-", "glm-", "minimax-"] { if bare.starts_with(start) { return is_series(bare[start.len()..]) } }
+    bare.len() > 1 && (bare.starts_with("o") || bare.starts_with("k")) && std.text.is_ascii_digit(bare.byte(1)) && is_series(bare[1..])
+}
+
+/// The name that a record has for the model `said`: its own when it is known, `unknown` when there is none that is fit to
+/// print, else `other`.
+priv fn model_id(said: Option<str>) -> str {
+    let name = usage.fit_name(said)
+    if name == usage.UNKNOWN || is_known_model(name) { name } else { OTHER.clone() }
+}
+
+priv fn is_number(text: str, least: u64, most: u64) -> bool {
+    text.len() >= least && text.len() <= most && text.skip_bytes(0, std.text.is_ascii_digit) == text.len()
+}
+
+/// Whether `text` has the digits and signs of `form`, in which a `0` stands for any digit.
+priv fn has_form(text: str, form: str) -> bool {
+    if text.len() != form.len() { return false }
+    for i in 0..form.len() {
+        if form.byte(i) == '0' { if !std.text.is_ascii_digit(text.byte(i)) { return false } } else if text.byte(i) != form.byte(i) { return false }
+    }
+    true
+}
+
+priv fn is_hex(text: str, least: u64, most: u64) -> bool {
+    text.len() >= least && text.len() <= most && text.skip_bytes(0, { c => std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'f') }) == text.len()
+}
+
+/// Whether `text` is what follows the dash of a version: `beta.2`, or `dev.2026-12-16.20-54-33.gabc1234` of HolyAgent.
+priv fn is_prerelease(text: str) -> bool {
+    let words = text.split(".")
+    if !(words[0] is "alpha" | "beta" | "rc" | "dev" | "next" | "canary" | "nightly" | "preview") { return false }
+    if words.len() == 1 { return true }
+    if words.len() == 2 { return is_number(words[1], 1, 9) }
+    words.len() == 4 && words[0] == "dev" && has_form(words[1], "0000-00-00") && has_form(words[2], "00-00-00")
+        && words[3].starts_with("g") && is_hex(words[3][1..], 7, 12)
+}
+
+/// Whether `text` is a version as HolyAgent and the hosts write one. Any other word after its numbers makes it none.
+priv fn is_version(text: str) -> bool {
+    let end = text.find("-") ?? text.len()
+    let numbers = text[..end].clone().split(".")
+    numbers.len() == 3 && is_number(numbers[0], 1, 6) && is_number(numbers[1], 1, 6) && is_number(numbers[2], 1, 9)
+        && (end == text.len() || is_prerelease(text[end + 1..]))
+}
+
+/// Whether `id` can be the id of a machine.
+pub fn is_machine(id: str) -> bool { is_hex(id, 12, 12) }
+
+/// The key of a session, which tells neither its id nor the machine: the same session resumed on another one keeps it.
+priv fn session_key(harness: Harness, id: str) -> str {
+    std.enc.hex_str(std.crypto.sha256("holyagent-session-v2\0${harness.name()}\0$id"))[..16].clone()
+}

@@ -1,0 +1,24 @@
+/// Where the files of a telemetry repository are. The sync takes a file only where it knows its name, by `classifyPath` in
+/// pkg/runtime/src/telemetry/layout.ts, and a test holds every file that is written here against it.
+namespace telemetry
+
+priv const PAGE: str = "README.md"
+
+priv const SUMMARY: str = "summary.json"
+
+priv const SESSIONS: str = "sessions"
+
+/// The month of a time or a day.
+priv fn month_of(time: str) -> str { time[..7].clone() }
+
+priv fn is_month(text: str) -> bool { is_day("$text-01") }
+
+/// The name of the files of a session, without what says of which kind they are.
+fn Session.file_name(it: Session) -> str { "${it.harness.name()}-${it.key}" }
+
+/// The folder of a session, which is of the month it started in and so never another one.
+fn Session.folder(it: Session) -> str { "${it.machine}/$SESSIONS/${month_of(it.started_at)}" }
+
+fn Session.record_path(it: Session) -> str { "${it.folder()}/${it.file_name()}.json" }
+
+fn Session.page_path(it: Session) -> str { "${it.folder()}/${it.file_name()}.md" }

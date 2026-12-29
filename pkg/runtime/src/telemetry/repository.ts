@@ -19,8 +19,10 @@ import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Option, Schema } from "effect"
 
 import { authorSettings, CommitAuthor, commitAuthor } from "./author.ts"
-import { deriveFiles, sessionAt } from "./derive.ts"
+import { writePages } from "./collect.ts"
+import { laterCopy } from "./copies.ts"
 import { EVENTS_FOLDER, type Harness, harnessOf } from "./folder.ts"
+import { classifyPath, machineMetaPath, SPARSE_PATTERNS } from "./layout.ts"
 import { MAX_FILE_BYTES, MAX_LINE_CHARS, sizeOf, tooLarge } from "./limits.ts"
 import {
   claudeMachineId,
@@ -46,9 +48,6 @@ import {
 } from "./setting.ts"
 import { adoptableRemote } from "./shared-remote.ts"
 import { misplacedPaths, treeProblem } from "./tree.ts"
-import { compareCopies } from "./v2/aggregate.ts"
-import { classifyPath, machineMetaPath, SPARSE_PATTERNS } from "./v2/layout.ts"
-import type { Session } from "./v2/session.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -959,29 +958,10 @@ const blobAt = (folder: string, env: Env, path: string, ref: string) =>
   )
 
 /**
- * The later of two copies of the session file at `path` (see `compareCopies`). One that is no
- * session, or not the session of that path (see `sessionAt`), loses.
- */
-const laterSession = (path: string, ours: string, theirs: string): Effect.Effect<string> => {
-  const copy = ({ lastAt, usage, state, machine }: Session) => ({
-    lastAt,
-    calls: usage.calls,
-    state,
-    machine,
-  })
-  return Effect.all([sessionAt(path, ours), sessionAt(path, theirs)]).pipe(
-    Effect.map(([a, b]) => {
-      if (b === undefined) return a === undefined && ours === "" ? theirs : ours
-      return a !== undefined && compareCopies(copy(a), copy(b)) >= 0 ? ours : theirs
-    }),
-  )
-}
-
-/**
  * Settles what a merge left conflicted, when every conflicted path is one the sync can settle
  * without losing a record: a run file takes the union of both sides' lines and of the lines
  * appended to the working file meanwhile ({@link unionOfLines}); a session file takes the later
- * copy ({@link laterSession}); a machine's `meta.json`, README or summary takes this machine's own
+ * copy ({@link laterCopy}); a machine's `meta.json`, README or summary takes this machine's own
  * file for itself and the root, and the remote's for another machine (`machine` is undefined when
  * this machine has no id yet, so every one is another machine's), and is gone when that side has
  * none. The READMEs and summaries are then made again from the merged data ({@link arrange}). Says
@@ -1015,7 +995,7 @@ const settleConflicts = (folder: string, env: Env, machine: string | undefined) 
       }
       const ours = yield* blobAt(folder, env, path, `:2:${path}`)
       const theirs = yield* blobAt(folder, env, path, `:3:${path}`)
-      const later = kind?.kind === "session" ? yield* laterSession(path, ours, theirs) : undefined
+      const later = kind?.kind === "session" ? yield* laterCopy(path, ours, theirs) : undefined
       yield* Effect.try({
         // A command that records a run appends to the working file at any time, with no lock, so
         // the file is read again right before it is replaced and its lines (the two sides git put
@@ -1266,7 +1246,7 @@ const holdsTheirRuns = (folder: string, env: Env) =>
       if (classifyPath(path)?.kind !== "session") continue
       const staged = yield* blobAt(folder, env, path, `:0:${path}`)
       const theirs = yield* blobAt(folder, env, path, `MERGE_HEAD:${path}`)
-      if ((yield* laterSession(path, staged, theirs)) !== staged) return false
+      if ((yield* laterCopy(path, staged, theirs)) !== staged) return false
     }
     for (const path of runPathsIn(differing)) {
       const theirs = yield* blobAt(folder, env, path, `MERGE_HEAD:${path}`)
@@ -1357,8 +1337,7 @@ const repairSides = (folder: string, env: Env, path: string) =>
     if (classifyPath(path)?.kind !== "session")
       return yield* git(folder, env, ["checkout", "HEAD", "--", path]).pipe(Effect.asVoid)
     let later = ""
-    for (const side of withoutMarkers(text).split("\n"))
-      later = yield* laterSession(path, later, side)
+    for (const side of withoutMarkers(text).split("\n")) later = yield* laterCopy(path, later, side)
     return yield* Effect.try({
       try: () => writeFileSync(file, `${later}\n`),
       catch: (cause) => new TelemetryFailed({ step: "add", detail: String(cause) }),
@@ -1412,7 +1391,7 @@ const keepHeld = (
           try: () => (existsSync(file) ? readFileSync(file, "utf8") : ""),
           catch: (cause) => new TelemetryFailed({ step: "keep", detail: String(cause) }),
         })
-        const later = session ? yield* laterSession(path, text, held) : ""
+        const later = session ? yield* laterCopy(path, text, held) : ""
         yield* Effect.try({
           try: () => {
             mkdirSync(dirname(file), { recursive: true })
@@ -1782,14 +1761,14 @@ const integrate = (folder: string, env: Env, machine: string, branch: string = B
 
 /**
  * Puts a merged folder in order before it is pushed: this machine's run files that came back in
- * `events` move ({@link moveEvents}), the READMEs and summaries are made again from the merged data
- * (see `deriveFiles`), and what that changed is committed. Pages that cannot be made keep no record
+ * `events` move ({@link moveEvents}), the pages and summaries are made again from the merged data
+ * (see `writePages`), and what that changed is committed. Pages that cannot be made keep no record
  * back: the sync goes on and the reason is given.
  */
 const arrange = (folder: string, env: Env, machine: string) =>
   Effect.gen(function* () {
     yield* moveEvents(folder, machine)
-    const problem = yield* deriveFiles(folder, machine).pipe(
+    const problem = yield* writePages(folder, env, machine).pipe(
       Effect.as(undefined),
       Effect.catchDefect((defect) => Effect.fail(new Error(String(defect)))),
       Effect.catch((error) => Effect.succeed(clean(error.message))),

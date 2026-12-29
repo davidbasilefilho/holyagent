@@ -1,0 +1,168 @@
+# Session claude-17c049a0d09235d1
+
+[Machine](../../README.md)
+
+| Fact | Value |
+| --- | ---: |
+| Harness | claude |
+| Environment | local |
+| OS | darwin |
+| HolyAgent version | 0.5.3 |
+| Harness version | not recorded |
+| State | open |
+| Started (UTC) | 2026-12-08T08:00:00.780Z |
+| Last entry (UTC) | 2026-12-08T08:18:02.494Z |
+| Collected (UTC) | 2026-12-08T22:24:00.000Z |
+| Price table | 2026-12-29 |
+
+## Totals
+
+| Measure | Value |
+| --- | ---: |
+| Prompts | 2 |
+| First prompts | 1 |
+| Follow-up prompts | 1 |
+| Steering messages (not prompts) | 0 |
+| Autonomous turns | 1 |
+| Model requests | 9 |
+| Tokens | 484,293 |
+| API-equivalent cost | $4.56 (2 partial, 0 unpriced) |
+| Priced requests | 7 |
+| Partly priced requests | 2 |
+| Unpriced requests | 0 |
+
+## Tokens by type
+
+Mean per prompt divides by the number of prompts; steering messages are not prompts, so their tokens count in the prompt they steered.
+
+| Type | Tokens | Share | Mean per prompt | Mean per first prompt | Mean per follow-up |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Uncached input | 12,435 | 2.6% | 5,961 | 6,158 | 5,763 |
+| Cache read | 447,097 | 92.3% | 209,415 | 180,735 | 238,094 |
+| Cache write | 13,283 | 2.7% | 5,686 | 4,785 | 6,587 |
+| Output | 11,478 | 2.4% | 5,584 | 4,755 | 6,413 |
+| All types | 484,293 | 100.0% | 226,645 | 196,433 | 256,857 |
+
+One-hour cache writes: 8,430 of the cache-write tokens.
+
+Token mix:
+
+```text
+Uncached input  █                               2.6%
+Cache read      ██████████████████████████████  92.3%
+Cache write     █                               2.7%
+Output          █                               2.4%
+```
+
+## Mean per prompt
+
+| Prompts | Count | Tokens | Cost | Duration | Tool calls | Steering |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | 2 | 226,645 | $1.83 | 3.4 min | 2.5 | 0.0 |
+| First | 1 | 196,433 | $1.58 | 2.4 min | 3.0 | 0.0 |
+| Follow-up | 1 | 256,857 | $2.09 | 4.3 min | 2.0 | 0.0 |
+
+## Prompts
+
+| # | Started (UTC) | Kind | Duration | Steering | Autonomous | Requests | Tool calls | Uncached input | Cache read | Cache write | Output | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2026-12-08T08:07:16.155Z | first | 2.4 min | 0 | 0 | 3 | 3 | 6,158 | 180,735 | 4,785 | 4,755 | $1.58 |
+| 2 | 2026-12-08T08:13:24.535Z | follow-up | 4.3 min | 0 | 1 | 5 | 2 | 5,763 | 238,094 | 6,587 | 6,413 | $2.09 |
+
+## By model
+
+| Model | Requests | Uncached input | Cache read | Cache write | Output | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gemini-25` | 1 | 591 | 21,695 | 421 | 139 | $0.4707 |
+| `gpt-6-sol` | 4 | 4,528 | 198,126 | 6,761 | 5,206 | $2.48 (1 partial, 0 unpriced) |
+| `k3.2-flash` | 1 | 2,608 | 87,073 | 73 | 1,490 | $0.7203 |
+| `o3-mini` | 1 | 79 | 48,001 | 3,816 | 1,910 | $0.4793 |
+| `other` | 1 | 2,196 | 34,829 | 2,080 | 1,512 | $0.3403 |
+| `unknown` | 1 | 2,433 | 57,373 | 132 | 1,221 | $0.0668 (1 partial, 0 unpriced) |
+
+## Latency
+
+Percentiles are the upper bound of the histogram bucket they fall in.
+
+| Step | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole prompt | 2 | 3.4 min | ≤ 5.0 min | ≤ 5.0 min | 4.3 min | transcript |
+| Tool call | 3 | 17.0 s | ≤ 30.0 s | ≤ 30.0 s | 29.4 s | hook, transcript |
+| Hook run | 2 | 862 ms | ≤ 250 ms | ≤ 2.0 s | 1.6 s | transcript |
+| Subagent | 3 | 1.6 min | ≤ 2.0 min | ≤ 2.0 min | 1.8 min | transcript |
+| First token | not measured by this harness |  |  |  |  |  |
+
+Tool calls by kind:
+
+| Tool kind | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| agent | 2 | 15.2 s | ≤ 2.0 s | ≤ 30.0 s | 29.4 s | hook, transcript |
+| other | 1 | 20.7 s | ≤ 30.0 s | ≤ 30.0 s | 20.7 s | transcript |
+
+Hook runs by event:
+
+| Hook event | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| sessionStart | 1 | 129 ms | ≤ 250 ms | ≤ 250 ms | 129 ms | transcript |
+| userPromptSubmit | 1 | 1.6 s | ≤ 2.0 s | ≤ 2.0 s | 1.6 s | transcript |
+
+## Subagents and other counts
+
+| Measure | Value |
+| --- | ---: |
+| Subagents launched | 3 |
+| Completed | 0 |
+| Failed | 1 |
+| Stopped | 2 |
+| Unfinished | 0 |
+| Compactions | 0 |
+| Interrupts | 0 |
+
+| Agent type | Launches |
+| --- | ---: |
+| general-purpose | 2 |
+| heavy-reader | 1 |
+
+| Tool kind | Calls | Errors |
+| --- | ---: | ---: |
+| agent | 2 | 0 |
+| other | 2 | 0 |
+| toolSearch | 1 | 0 |
+
+## Distributions per prompt
+
+Tokens per prompt (the four types together):
+
+```text
+≤ 250k  ██████████████████████████████  1 (50.0%)
+≤ 500k  ██████████████████████████████  1 (50.0%)
+```
+
+API-equivalent cost per prompt (fully priced prompts only):
+
+```text
+≤ $2.50  ██████████████████████████████  1 (100.0%)
+```
+
+Duration per prompt:
+
+```text
+≤ 5.0 min  ██████████████████████████████  2 (100.0%)
+```
+
+Cache hit per prompt (cache reads over all input):
+
+```text
+≤ 100.0%  ██████████████████████████████  2 (100.0%)
+```
+
+Tool calls per prompt:
+
+```text
+≤ 2  ██████████████████████████████  1 (50.0%)
+≤ 4  ██████████████████████████████  1 (50.0%)
+```
+
+---
+
+Generated by HolyAgent telemetry from the session files. Do not edit: the next sync regenerates it.

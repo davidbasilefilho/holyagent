@@ -5,7 +5,7 @@ namespace usage
 
 /// The line is not what its host writes.
 @derive(Copy, Eq, Show)
-priv struct Odd {}
+pub struct Odd {}
 
 /// The files say something whose meaning only the TypeScript version tells.
 @derive(Copy, Eq, Show)
@@ -18,7 +18,7 @@ priv const MAX_DEPTH: u64 = 100_000
 priv const MAX_COUNT: f64 = 1_000_000_000_000.0
 
 /// Reads `line` into `doc`, whose memory every line of a file shares.
-priv fn read_line(mut doc: std.json.Doc, line: [u8]) -> () fails { Odd } {
+pub fn read_line(mut doc: std.json.Doc, line: [u8]) -> () fails { Odd } {
     let options = std.json.ParseOptions { max_depth: MAX_DEPTH }
     if (try doc.parse_bytes_into_with(line, options)).is_ok() { return }
     // A character that was cut is replaced, and the rest of the line holds.
@@ -32,36 +32,36 @@ priv fn field(object: std.json.DocNode, key: str, takes_null: bool) -> Option<st
     if takes_null && node.is_null() { .None } else { .Some(node) }
 }
 
-priv fn text_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<str> fails { Odd } {
+pub fn text_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<str> fails { Odd } {
     let .Some(node) = field(object, key, takes_null) else { return .None }
     .Some(node.as_str() ?? fail Odd {})
 }
 
 /// The field `type`, which every line has.
-priv fn kind_of(object: std.json.DocNode) -> str fails { Odd } {
+pub fn kind_of(object: std.json.DocNode) -> str fails { Odd } {
     if !object.is_object() { fail Odd {} }
     text_at(object, "type")? ?? fail Odd {}
 }
 
-priv fn object_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<std.json.DocNode> from { object } fails { Odd } {
+pub fn object_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<std.json.DocNode> from { object } fails { Odd } {
     let .Some(node) = field(object, key, takes_null) else { return .None }
     if !node.is_object() { fail Odd {} }
     .Some(node)
 }
 
-priv fn list_at(object: std.json.DocNode, key: str) -> Option<std.json.DocNode> from { object } fails { Odd } {
+pub fn list_at(object: std.json.DocNode, key: str) -> Option<std.json.DocNode> from { object } fails { Odd } {
     let .Some(node) = object.get(key) else { return .None }
     if !node.is_array() { fail Odd {} }
     .Some(node)
 }
 
-priv fn is_set(object: std.json.DocNode, key: str) -> bool fails { Odd } {
+pub fn is_set(object: std.json.DocNode, key: str) -> bool fails { Odd } {
     let .Some(node) = object.get(key) else { return false }
     node.as_bool() ?? fail Odd {}
 }
 
 /// A number of tokens. One that is missing, below zero or no finite number counts as none.
-priv fn count_at(object: std.json.DocNode, key: str) -> u64 fails { Odd, Unclear } {
+pub fn count_at(object: std.json.DocNode, key: str) -> u64 fails { Odd, Unclear } {
     let .Some(node) = field(object, key, true) else { return 0 }
     if !node.is_number() { fail Odd {} }
     let count = node.as_f64() ?? 0.0

@@ -38,7 +38,7 @@ holyagent update --dry-run   # preview what will update
 holyagent update             # update the CLI and Pi package together
 ```
 
-To install a specific stable release instead of the latest one, pass `--version <0.x.y>`.
+To install a specific stable release that is newer than yours, pass `--version <0.x.y>`.
 
 ## What setup configures
 

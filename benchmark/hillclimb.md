@@ -72,7 +72,7 @@ Raise the quality of the front ends a HolyAgent-loaded session designs, as the f
 
 ## Levers
 
-- The instructions the HolyAgent condition loads: `common-design` and `gui-design` of the Claude families in packages/runtime/src/instructions/claude-5.5/ and claude-5.6/, which lies over it, changed through their requirements in packages/runtime/src/instructions/requirements/ and regenerated with `mise run build`.
+- The instructions the HolyAgent condition loads: `common-design` and `gui-design` of the Claude families in pkg/runtime/src/instructions/claude-5.5/ and claude-5.6/, which lies over it, changed through their requirements in pkg/runtime/src/instructions/requirements/ and regenerated with `mise run build`.
 - The commit that the next round names with --holyagent: a change counts only once its built plugin is committed, because the round extracts the plugin from that commit.
 
 ## Frozen

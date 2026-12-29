@@ -1,0 +1,271 @@
+/// Reads the story of a session of Claude Code from its transcript and those of its subagents.
+///
+/// A line has the type of who wrote it. A person's message, the results of tools and what Claude Code tells the agent by
+/// itself are all of the type `user`, and what tells them apart was added over time, so the older signs are read as well.
+namespace telemetry
+
+/// The id of the session that a file is of, and whether it is of a subagent: `<id>.jsonl`, or
+/// `<id>/subagents/agent-<agent>.jsonl` with a folder more in a workflow.
+priv fn claude_session_at(path: str) -> (str, bool) {
+    let parts = path.split("/")
+    for i in 1..parts.len() { if parts[i] == "subagents" { return (parts[i - 1].clone(), true) } }
+    let name = parts[parts.len() - 1]
+    (name[..name.len() - ".jsonl".len()].clone(), false)
+}
+
+/// What is known at a line of a transcript.
+struct ClaudeReader {
+    /// The time of the last line that has one.
+    now: u64 = 0
+    /// Whether the agent is at work.
+    is_running: bool = false
+    /// When the agent gave an answer after which it stops, unless a hook sends it on.
+    done_at: Option<u64> = .None
+    /// When the agent did something last.
+    last_work: u64 = 0
+    /// When something other than a person woke the agent, until it answers.
+    woken_at: Option<u64> = .None
+    /// A command with a slash, which is a prompt only when the agent answers it.
+    command: Option<(u64, u64)> = .None
+    /// The starts of subagents.
+    agents: Set<u64> = Set.new()
+}
+
+/// Whether a line of the transcript of a session can matter.
+priv fn matters_to_claude(line: [u8]) -> bool {
+    usage.has(line, b"\"assistant\"") || usage.has(line, b"\"user\"") || usage.has(line, b"\"system\"") || usage.has(line, b"\"attachment\"")
+}
+
+/// Reads what `line` says of a request, and gives its id.
+priv fn read_answer(mut story: Story, at: u64, line: std.json.DocNode, is_agent: bool) -> Option<u64> fails { usage.Odd, usage.Unclear } {
+    let answer = usage.answer_in(line)? ?? return .None
+    let id = id_of(answer.id)
+    let charge = if answer.model is .Some(name) { usage.charge_of(name, answer.request) } else { usage.Charge.Unpriced }
+    story.ask(at, id, Asked { model: model_id(answer.model), tokens: answer.request.tokens, kept_an_hour: answer.request.kept_an_hour, is_agent, charge })
+    .Some(id)
+}
+
+/// Gives `take` each block of a message. One that is a text has none.
+priv fn each_block(message: std.json.DocNode, take: std.json.DocNode -> ()) {
+    let .Some(content) = message.get("content") else { return }
+    if !content.is_array() { return }
+    let items = content.elems()
+    while items.next(content) is .Some(item) { if item.is_object() { take(item) } }
+}
+
+priv fn word_at(object: std.json.DocNode, key: str) -> str { if object.get(key) is .Some(node) { node.as_str() ?? "" } else { "" } }
+
+priv fn is_true(object: std.json.DocNode, key: str) -> bool { if object.get(key) is .Some(node) { node.as_bool() ?? false } else { false } }
+
+/// The first text of a message.
+priv fn text_of(message: std.json.DocNode) -> Option<str> {
+    if message.get("content")?.as_str() is .Some(text) { return .Some(text) }
+    let first: Option<str> = .None
+    each_block(message) { block => if first.is_none() && word_at(block, "type") == "text" { first = .Some(word_at(block, "text")) } }
+    first
+}
+
+/// What stands between `<name>` and `</name>`.
+priv fn tagged(text: str, name: str) -> str {
+    let start = (text.find("<$name>") ?? return "") + name.len() + 2
+    text[start..text.find_from("</$name>", start) ?? return ""].clone()
+}
+
+/// Reads the news of a subagent in the background, whose end no result of a tool tells.
+fn ClaudeReader.read_news(mut it: ClaudeReader, mut story: Story, text: str) {
+    let id = id_of(tagged(text, "tool-use-id"))
+    if !it.agents.contains(id) { return }
+    match tagged(text, "status") {
+        "completed" => story.tell(it.now, .AgentEnd { id, outcome: .Completed })
+        "failed" => story.tell(it.now, .AgentEnd { id, outcome: .Failed })
+        "killed" | "stopped" => story.tell(it.now, .AgentEnd { id, outcome: .Stopped })
+        _ => {}
+    }
+}
+
+/// Ends the work of the agent at the last thing it did, unless its end was told.
+fn ClaudeReader.settle(mut it: ClaudeReader, mut story: Story) {
+    if it.is_running { story.tell(it.done_at ?? it.last_work, .Stop { ms: .None, first_token_ms: .None }) }
+    it.is_running = false
+    it.done_at = .None
+}
+
+fn ClaudeReader.start(mut it: ClaudeReader) {
+    it.is_running = true
+    it.done_at = .None
+    it.woken_at = .None
+    it.command = .None
+}
+
+/// Notes that the agent works on an answer, which tells what set it to work where that was no plain message.
+fn ClaudeReader.work(mut it: ClaudeReader, mut story: Story) {
+    if it.command is .Some(command) {
+        it.settle(mut story)
+        story.hear(command.0, command.1, .Idle)
+        it.start()
+    } else if it.woken_at.is_some() || !it.is_running {
+        // An agent that was woken while it still worked goes on with the same work.
+        if !it.is_running || it.done_at.is_some() {
+            it.settle(mut story)
+            story.hear(it.woken_at ?? it.now, 0, .Autonomous)
+        }
+        it.start()
+    }
+    it.last_work = it.now
+}
+
+fn ClaudeReader.read_assistant(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) -> () fails { usage.Odd, usage.Unclear } {
+    if is_true(line, "isApiErrorMessage") {
+        it.settle(mut story)
+        return
+    }
+    let is_known = story.requests.len()
+    if read_answer(mut story, it.now, line, false)?.is_none() { return }
+    let is_new = story.requests.len() > is_known
+    if is_new || it.is_running { it.work(mut story) }
+    let message = line.get("message") ?? return
+    each_block(message) { block =>
+        if word_at(block, "type") != "tool_use" { return }
+        let id = id_of(word_at(block, "id"))
+        let name = word_at(block, "name")
+        story.tell(it.now, .ToolStart { id, kind: tool_kind(name) })
+        if name is "Agent" | "Task" {
+            let kind = if block.get("input") is .Some(input) { word_at(input, "subagent_type") } else { "" }
+            story.tell(it.now, .AgentStart { id, kind: agent_type(if kind == "" { "general-purpose" } else { kind }) })
+            let _ = it.agents.insert(id)
+        }
+    }
+    it.done_at = if word_at(message, "stop_reason") is "end_turn" | "stop_sequence" | "max_tokens" | "refusal" { .Some(it.now) } else { .None }
+}
+
+/// Reads the results of tools in `message`, and says whether it has one.
+fn ClaudeReader.read_results(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode, message: std.json.DocNode) -> bool {
+    let has_one = false
+    each_block(message) { block =>
+        if word_at(block, "type") != "tool_result" { return }
+        has_one = true
+        let id = id_of(word_at(block, "tool_use_id"))
+        let is_error = is_true(block, "is_error")
+        story.tell(it.now, .ToolEnd { id, is_error, ms: .None, origin: .None })
+        if !it.agents.contains(id) { return }
+        let status = if line.get("toolUseResult") is .Some(result) && result.is_object() { word_at(result, "status") } else { "" }
+        // One in the background has only started.
+        if status is "async_launched" | "remote_launched" | "teammate_spawned" { return }
+        story.tell(it.now, .AgentEnd { id, outcome: if is_error { .Failed } else { .Completed } })
+    }
+    if has_one { it.last_work = it.now }
+    has_one
+}
+
+/// Whether a message is from a person, by what newer versions say of it. None where the line does not say.
+priv fn is_from_person(line: std.json.DocNode) -> Option<bool> {
+    if line.get("origin") is .Some(origin) && origin.is_object() { return .Some(word_at(origin, "kind") == "human") }
+    let source = word_at(line, "promptSource")
+    if source == "" { .None } else { .Some(source != "system") }
+}
+
+fn ClaudeReader.read_user(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) {
+    let .Some(message) = line.get("message") else { return }
+    if it.read_results(mut story, line, message) || is_true(line, "isMeta") || is_true(line, "isCompactSummary") { return }
+    let text = state.stripped(text_of(message) ?? "")
+    if text.starts_with("[Request interrupted by user") {
+        story.tell(it.now, .Interrupt)
+        it.last_work = it.now
+        it.done_at = .None
+        it.settle(mut story)
+        return
+    }
+    let is_news = text.starts_with("<task-notification>")
+    if is_news { it.read_news(mut story, text) }
+    let from_person = is_from_person(line)
+    if is_news || from_person == .Some(false) || text.starts_with("<teammate-message") {
+        it.woken_at = .Some(it.now)
+        return
+    }
+    // What a person did in the terminal is no message to the agent.
+    for tag in ["<local-command-", "<bash-input>", "<bash-stdout>", "<bash-stderr>"] { if text.starts_with(tag) { return } }
+    let id = id_of(word_at(line, "uuid"))
+    if text.starts_with("<command-name>") || text.starts_with("<command-message>") {
+        it.command = .Some((it.now, id))
+        return
+    }
+    // Newer versions, which name the source of a prompt, write a message to an agent at work as an attachment.
+    if it.is_running && it.done_at.is_none() && from_person.is_none() {
+        story.hear(it.now, id, .Running)
+        return
+    }
+    it.settle(mut story)
+    story.hear(it.now, id, .Idle)
+    it.start()
+    it.last_work = it.now
+}
+
+fn ClaudeReader.read_attachment(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) {
+    let .Some(attachment) = line.get("attachment") else { return }
+    if word_at(attachment, "type") != "queued_command" { return }
+    let text = word_at(attachment, "prompt")
+    if text.starts_with("<task-notification>") || word_at(attachment, "commandMode") == "task-notification" {
+        it.read_news(mut story, text)
+    } else if word_at(attachment, "commandMode") == "prompt" && (is_from_person(attachment) ?? true) { story.hear(it.now, id_of(word_at(line, "uuid")), .Running) }
+}
+
+/// A time in milliseconds, rounded. A host may write a fraction.
+priv fn ms_at(object: std.json.DocNode, key: str) -> Option<u64> {
+    let ms = object.get(key)?.as_f64()?
+    if ms >= 0.0 && ms < 1_000_000_000_000.0 { .Some(std.f64.round(ms).to_u64()) } else { .None }
+}
+
+fn ClaudeReader.read_system(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) {
+    match word_at(line, "subtype") {
+        "compact_boundary" => story.tell(it.now, .Compaction)
+        "stop_hook_summary" => {
+            let .Some(hooks) = line.get("hookInfos") else { return }
+            if !hooks.is_array() { return }
+            let items = hooks.elems()
+            while items.next(hooks) is .Some(hook) {
+                if hook.is_object() && ms_at(hook, "durationMs") is .Some(ms) { story.tell(it.now, .Hook { event: hook_event("Stop"), ms, origin: .None }) }
+            }
+        }
+        "turn_duration" => {
+            if !it.is_running { return }
+            story.tell(it.now, .Stop { ms: ms_at(line, "durationMs"), first_token_ms: .None })
+            it.is_running = false
+            it.done_at = .None
+        }
+        _ => {}
+    }
+}
+
+fn ClaudeReader.read(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) -> () fails { usage.Odd, usage.Unclear } {
+    let kind = usage.kind_of(line)?
+    if ms_of(word_at(line, "timestamp")) is .Some(at) { it.now = at }
+    story.name_version(word_at(line, "version"))
+    // Older versions wrote what a subagent did in the transcript of its session.
+    if is_true(line, "isSidechain") {
+        let _ = read_answer(mut story, it.now, line, true)?
+        return
+    }
+    match kind {
+        "assistant" => it.read_assistant(mut story, line)?
+        "user" => it.read_user(mut story, line)
+        "attachment" => it.read_attachment(mut story, line)
+        "system" => it.read_system(mut story, line)
+        _ => {}
+    }
+}
+
+/// Adds what the transcript `file` tells to the story of its session. Of a subagent only its requests are read, as what it
+/// did is in the times that the session waited for it.
+priv fn read_claude(mut story: Story, file: str, is_agent: bool) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    let reader = ClaudeReader {}
+    let _ = usage.each_entry(file, { line => if is_agent { usage.has(line, b"\"usage\"") } else { matters_to_claude(line) } }) { line =>
+        try {
+            if is_agent {
+                if ms_of(word_at(line, "timestamp")) is .Some(at) { reader.now = at }
+                let _ = read_answer(mut story, reader.now, line, true)?
+            } else { reader.read(mut story, line)? }
+            true
+        } catch { usage.Odd {} | usage.Unclear {} => false }
+    }?
+    if !is_agent { reader.settle(mut story) }
+}
