@@ -30,7 +30,7 @@ import"./8w9dhenj.js";
 import"./cf7whss7.js";
 import"./zgf5gqcc.js";
 import"./0vmwh0k5.js";
-import"./kr54n5b9.js";
+import"./hxr94g2n.js";
 import {
   TELEMETRY_QUESTION,
   CHANNEL_QUESTION,
@@ -40,7 +40,7 @@ import {
   effortOverride,
   REPOSITORY_NAME,
   discoverTelemetryRepository
-} from "./cejztstn.js";
+} from "./jjzh1t6x.js";
 import {
   shellLive
 } from "./b6kgavgf.js";

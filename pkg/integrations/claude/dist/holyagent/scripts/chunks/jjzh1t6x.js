@@ -38,7 +38,7 @@ import {
   readSharedRemote,
   hasOrigin,
   optedOut
-} from "./kr54n5b9.js";
+} from "./hxr94g2n.js";
 import {
   HARNESSES,
   telemetryFolder,
