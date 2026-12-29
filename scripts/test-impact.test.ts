@@ -217,7 +217,11 @@ describe("a change in Blood", () => {
     "native/lib/package.blood": blood("lib", 'src: "src"'),
     "native/lib/src/lib.blood": "package lib\n",
     "native/lib/src/lib_tests.blood": "package lib\n",
-    "native/app/package.blood": blood("app", 'entry: "app.main"', 'deps: [Dep { name: "lib" }]'),
+    "native/app/package.blood": blood(
+      "app",
+      'entry: "app.main"',
+      'deps: [Dep { name: "lib" }, Dep { name: "far", source: .Git { url: "x", tag: "v1" } }]',
+    ),
     "native/app/main.blood": "package app\n",
     "native/tool/package.blood": blood("tool", 'entry: "tool.main"'),
     "native/tool/main.blood": "package tool\n",

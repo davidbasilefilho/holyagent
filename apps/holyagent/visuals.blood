@@ -1,0 +1,72 @@
+namespace holyagent
+
+/// The shortest answer, in characters, that counts as a longer one.
+priv const LONG_ANSWER: u64 = 400
+
+/// How many longer answers in a row without a visual are worth a line.
+priv const UNSEEN_ANSWERS: i64 = 2
+
+/// How much of the end of a transcript is read for the last answers. Pictures a tool gave back are
+/// in it, so it is larger than the text alone would need.
+priv const ANSWERS_TAIL: u64 = 8_388_608
+
+@derive(std.Json)
+priv struct SentText { message: Option<str> }
+
+/// A part of a reply: text, or a call of a tool.
+@derive(std.Json)
+priv struct Part { text: Option<str>, name: Option<str>, input: Option<SentText> }
+
+@derive(std.Json)
+priv struct ReplyParts { content: Vec<Part> }
+
+/// A line of a transcript in which the agent says or does something.
+@derive(std.Json)
+priv struct ReplyLine { message: ReplyParts }
+
+priv fn is_long(text: Option<str>) -> bool {
+    let .Some(said) = text else { return false }
+    let length: u64 = 0
+    for _ in said.chars() { length += 1 }
+    length >= LONG_ANSWER
+}
+
+/// How many of the last longer answers in the end of a transcript came without a visual, counted
+/// back from the last one to the first that had one.
+priv fn answers_unseen(tail: str) -> i64 {
+    let lines = tail.lines()
+    let unseen: i64 = 0
+    let long = false
+    let drawn = false
+    let i = lines.len()
+    while i > 0 {
+        i -= 1
+        let line = lines[i]
+        if line.contains("\"type\":\"user\"") && !line.contains("\"tool_result\"") && !line.contains("\"isMeta\":true") {
+            if long && drawn { return unseen }
+            if long { unseen += 1 }
+            long = false
+            drawn = false
+            continue
+        }
+        if !line.contains("\"type\":\"assistant\"") { continue }
+        let entry = std.json.decode<ReplyLine>(line) catch { std.json.Bad { .. } => continue }
+        for part in entry.message.content {
+            let tool = part.name.clone() ?? ""
+            if tool.ends_with("__html_render") { drawn = true }
+            if is_long(part.text) { long = true }
+            if tool.ends_with("__send_to_user") && part.input is .Some(input) && is_long(input.message) { long = true }
+        }
+    }
+    unseen
+}
+
+/// The line that tells the root in T3 Code how many longer answers in a row had no visual, since in
+/// a long thread it stops drawing without noticing.
+priv fn visuals_line(transcript: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if env_text("T3CODE_THREAD_ID").is_none() || env_text("CLAUDE_CODE_ENTRYPOINT") != .Some("t3-code") { return .None }
+    let tail = tail_of(transcript, ANSWERS_TAIL) catch { std.sys.IoError { .. } => return .None }
+    let unseen = answers_unseen(tail)
+    if unseen < UNSEEN_ANSWERS { return .None }
+    .Some("The last $unseen longer answers in this thread had no visual.")
+}

@@ -52,6 +52,8 @@ Nothing goes that changed in the last 3 days, and work trees in T3 Code's own fo
 
 When five minutes or more have passed since the last reply in your conversation, `root-rules` adds a single timestamp line showing the local time and how long you were away—for example: `Now 2026-12-27 14:33 (UTC-03:00) (3 hours 5 minutes since last reply).`
 
+Inside T3 Code, `root-rules` also counts the answers of 400 characters or more that came without a visual since the last one that had it, and says so from the second on: `The last 3 longer answers in this thread had no visual.`
+
 ## `commit-msg`
 
 A Git hook (`scripts/holyagent.js hook commit-msg <message-file>`) that strips AI attribution trailers and rejects agent or user phrasing on every plain `git commit` ([Commit authorship](commit-authorship.md#the-commit-msg-hook)).
