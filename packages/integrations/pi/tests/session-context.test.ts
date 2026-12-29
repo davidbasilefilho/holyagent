@@ -15,10 +15,14 @@ describe("a plain session of every Pi family, whose context holds the core and t
     objective: "Ship the parser and keep the printer stable",
   })
 
+  /** What the budget is for: the context without the root text that leads it. */
+  const stateOf = (text: string, family: (typeof families)[number]) =>
+    text.slice(piRootText(root, family, undefined, runtime.bun).length + 2)
+
   test.each(families)("%s shows the status row in full within the budget", (family) => {
     const state = { status: { intents: [intent(0)], inUse: intent(0).id } }
     const text = piContext("session", root, state, family, [], runtime) ?? ""
-    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    expect(stateOf(text, family).length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(text).toStartWith(piRootText(root, family, undefined, runtime.bun))
     expect(text).toContain(intent(0).objective)
   })
@@ -26,7 +30,7 @@ describe("a plain session of every Pi family, whose context holds the core and t
   test.each(families)("%s keeps a status row however many Intents are open", (family) => {
     const state = { status: { intents: Array.from({ length: 300 }, (_, at) => intent(at)) } }
     const text = piContext("session", root, state, family, [], runtime) ?? ""
-    expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
+    expect(stateOf(text, family).length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(text).toContain(intent(0).id)
     expect(text).toContain("more intents")
   })

@@ -8,7 +8,7 @@ const PI_PARTS = [
   "# T3 Code",
   "You are working inside",
   "## Visuals",
-  "An answer normally",
+  "Show a drawn or interactive",
   "- **Browser and devices**",
 ]
 

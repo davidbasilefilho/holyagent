@@ -802,7 +802,7 @@ describe("the hooks as the host runs them", () => {
       })
       expect({ code: cloud.code, stderr: cloud.stderr }).toEqual({ code: 0, stderr: "" })
       expect(addedContext(cloud.stdout)?.hookEventName).toBe("PreToolUse")
-      expect(additionalOf(cloud.stdout)).toContain("# Root agent")
+      expect(additionalOf(cloud.stdout)).toContain("agents/holyagent.md` in full before acting")
     } finally {
       await rm(root, { recursive: true, force: true })
       await rm(markers, { recursive: true, force: true })

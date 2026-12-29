@@ -23,7 +23,7 @@ export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "state-mode":
     "Choose, switch, read, and sync where HolyAgent stores persistent Intent, Assignment, and hillclimb records (branch, work, or local). Open before creating the first Intent in an unset repository, when switching storage modes, or when syncing state with a remote.",
   "t3code-design":
-    "Craft standards, layout geometry, theme contrast, and preview checks for inline HTML and SVG visuals rendered inside a T3 Code thread. Open whenever drawing a still or interactive visual for a T3 Code reply (pair with common-design when it has controls or multiple states).",
+    "Craft standards, layout geometry, theme contrast, and preview checks for inline HTML and SVG visuals rendered inside a T3 Code thread. Open alongside common-design whenever drawing a still or interactive visual for a T3 Code reply.",
   "tui-design":
     "Terminal craft standards, width and locale rules, color precedence, terminal hygiene, and capture checks for TUIs and CLIs. Open alongside common-design whenever building, changing, or reviewing terminal output or interactive terminal interfaces.",
   update:
