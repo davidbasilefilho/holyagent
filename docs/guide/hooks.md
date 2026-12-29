@@ -85,13 +85,13 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ### How the hooks start
 
-Claude Code invokes `bun` directly without a shell:
+`root-rules`, `push-check` and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the program in Blood when it is ready and the JavaScript otherwise. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. For the others, Claude Code invokes `bun` directly without a shell:
 
 ```text
 bun --no-env-file --config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml ${CLAUDE_PLUGIN_ROOT}/scripts/<script>.js hook <name>
 ```
 
-`--no-env-file` and `empty-bunfig.toml` keep a repository's `.env` or `bunfig.toml` from altering hook behavior. High-frequency hooks use small dedicated entry bundles (`root-rules.js`, `cloud-gate.js`, `workflow-hook.js`), and downloaded ahead-of-time builds speed up startup when available (`HOLYAGENT_AOT=off` disables them; see [AOT builds](../maintain/aot-builds.md)).
+`--no-env-file` and `empty-bunfig.toml` keep a repository's `.env` or `bunfig.toml` from altering hook behavior. High-frequency hooks use small dedicated entry bundles (`root-rules.js`, `workflow-hook.js`), and downloaded ahead-of-time builds speed up startup when available (`HOLYAGENT_AOT=off` disables them; see [AOT builds](../maintain/aot-builds.md)).
 
 To invoke the plugin's bundled agent CLI manually:
 

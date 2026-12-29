@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
+import { CHILD_THREAD } from "@holyagent/core/domain/t3.ts"
 import { $ } from "bun"
 
 import { toPosix } from "../../../core/src/domain/paths.ts"
@@ -656,7 +657,7 @@ describe("the hooks as the host runs them", () => {
       for (const name of [
         "hook.js",
         "hook.bundle.js",
-        "cloud-gate.js",
+        "rules-gate.sh",
         "root-rules.js",
         "root-rules.bundle.js",
         "workflow-hook.js",
@@ -742,7 +743,7 @@ describe("the hooks as the host runs them", () => {
         const entry = listed.find(
           (candidate) =>
             candidate.name === name &&
-            !candidate.args.some((arg) => arg.endsWith("/cloud-gate.js")),
+            !candidate.args.some((arg) => arg.endsWith("/rules-gate.sh")),
         )
         if (entry === undefined) throw new Error(`no ${name} entry of its own`)
         const own = await spawnLikeHost(entry, plugin, payload, await envIn(`own-${name}`))
@@ -754,9 +755,9 @@ describe("the hooks as the host runs them", () => {
     }
   })
 
-  test("the PreToolUse rules hook exits before loading anything outside a cloud session, and answers from its own small entry in one", async () => {
+  test("the PreToolUse rules hook starts nothing but in a cloud session or a thread another one opened, and answers from its own small entry in one", async () => {
     const entry = (await entries()).find((candidate) =>
-      candidate.args.some((arg) => arg.endsWith("cloud-gate.js")),
+      candidate.args.some((arg) => arg.endsWith("rules-gate.sh")),
     )
     if (entry === undefined) throw new Error("no gated rules hook")
     expect(entry.name).toBe("root-rules")
@@ -772,25 +773,27 @@ describe("the hooks as the host runs them", () => {
     try {
       const scripts = join(await freshPlugin(), "scripts")
       await Bun.write(
-        join(root, "scripts", "cloud-gate.js"),
-        Bun.file(join(scripts, "cloud-gate.js")),
+        join(root, "scripts", "rules-gate.sh"),
+        Bun.file(join(scripts, "rules-gate.sh")),
       )
       await Bun.write(
         join(root, "scripts", "empty-bunfig.toml"),
         Bun.file(join(scripts, "empty-bunfig.toml")),
       )
       // Nothing beside the gate: whatever answers here did not load anything else.
-      for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }])
+      for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }, { T3CODE_THREAD_ID: "a-thread" }])
         expect(await spawnLikeHost(entry, root, payload, outside)).toEqual({
           stdout: "",
           stderr: "",
           code: 0,
         })
-      const lost = await spawnLikeHost(entry, root, payload, {
-        CLAUDE_CODE_REMOTE: "true",
-        ...temporary,
-      })
-      expect(lost.code).not.toBe(0)
+      for (const inside of [
+        { CLAUDE_CODE_REMOTE: "true" },
+        { T3CODE_THREAD_ID: `${CHILD_THREAD}one` },
+      ]) {
+        const lost = await spawnLikeHost(entry, root, payload, { ...inside, ...temporary })
+        expect(lost.code).not.toBe(0)
+      }
 
       // The rules entry alone, no CLI bundle: the cloud answer does not need one.
       for (const name of ["root-rules.js", "root-rules.bundle.js"])

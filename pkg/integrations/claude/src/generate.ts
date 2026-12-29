@@ -1,6 +1,7 @@
 import { join } from "node:path"
 
 import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
+import { CHILD_THREAD } from "@holyagent/core/domain/t3.ts"
 import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import { CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
@@ -52,8 +53,6 @@ const SOURCES = `${PLUGIN_DIRECTORY}/src`
 // Private host entry for hooks and the retained plugin setup command.
 const CLI_SOURCE = "pkg/runtime/src/cli/main.ts"
 const AGENT_CLI_SOURCE = "pkg/runtime/src/cli/agent-main.ts"
-// The entry of the PreToolUse rules hook: it exits outside a cloud session before loading anything.
-const CLOUD_GATE_SOURCE = "pkg/runtime/src/cli/cloud-gate.ts"
 // What the gate starts in a cloud session: the rules hook alone, not the CLI. The prompt hook of the
 // rules runs it directly.
 const ROOT_RULES_SOURCE = "pkg/runtime/src/cli/root-rules-main.ts"
@@ -190,8 +189,8 @@ const nativeHookCommand = (
 /**
  * The tools the `PreToolUse` rules hook skips. They observe, look up or keep a task list and change
  * nothing, so a main thread can take its late rules at the next tool that acts, and each call to
- * one saves a Bun start (a bare start locally; in a cloud session the CLI bundle load as well). A
- * tool not named here, MCP tools and tools added later included, still gets the hook.
+ * one saves a process, and in a cloud session a Bun start. A tool not named here, MCP tools and
+ * tools added later included, still gets the hook.
  */
 export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
   "Read",
@@ -253,7 +252,14 @@ const hooks = (): GeneratedFile => ({
         },
         {
           matcher: RULES_GATE_MATCHER,
-          hooks: [hookCommand("root-rules", {}, "cloud-gate.js")],
+          hooks: [
+            {
+              type: "command",
+              command: "sh",
+              args: [`${SCRIPTS}/rules-gate.sh`, "root-rules"],
+              timeout: 10,
+            },
+          ],
         },
         ...["Bash", "PowerShell"].map((tool) => ({
           matcher: tool,
@@ -342,6 +348,12 @@ const bundle = (source: string, define: Readonly<Record<string, string>> = {}): 
     }),
   )
 
+/** A shell script of the sources, with the note that it is generated below its first line. */
+const shellScript = async (name: string): Promise<string> => {
+  const [shebang = "", ...rest] = (await readSource(`${SOURCES}/${name}`)).split("\n")
+  return [shebang, `# ${generatedNote(`${SOURCES}/${name}`)}`, ...rest].join("\n")
+}
+
 /**
  * The scripts that start and fetch the ahead-of-time build named `id`: one launcher under the name
  * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, the start of the
@@ -354,14 +366,11 @@ export const aotScripts = async (
 ): Promise<ReadonlyArray<GeneratedFile>> => {
   const define = { AOT_ID: JSON.stringify(id) }
   const launcher = await bundle(`${SOURCES}/launch.ts`, define)
-  const [shebang = "", ...start] = (await readSource(`${SOURCES}/start-hook.sh`)).split("\n")
   return [
     ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
     {
       path: inPlugin("scripts/start-hook.sh"),
-      content: [shebang, `# ${generatedNote(`${SOURCES}/start-hook.sh`)}`, ...start]
-        .join("\n")
-        .replace("{{AOT_ID}}", id),
+      content: (await shellScript("start-hook.sh")).replace("{{AOT_ID}}", id),
     },
     {
       path: inPlugin("scripts/aot-fetch.js"),
@@ -388,12 +397,12 @@ const agentCli = async (): Promise<ReadonlyArray<GeneratedFile>> => {
 }
 
 const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
-  const [shebang = "", ...wrapper] = (await readSource(`${SOURCES}/wrapper.sh`)).split("\n")
+  const wrapper = await shellScript("wrapper.sh")
   const toml = await readSource(`${SOURCES}/empty-bunfig.toml`)
   return [
     ...["scripts/holyagent", "scripts/holyagent-cli"].map((path) => ({
       path: inPlugin(path),
-      content: [shebang, `# ${generatedNote(`${SOURCES}/wrapper.sh`)}`, ...wrapper].join("\n"),
+      content: wrapper,
       executable: true,
     })),
     // A chunk finds the empty config in its own folder, as the entries do in theirs.
@@ -405,7 +414,10 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
-    { path: inPlugin("scripts/cloud-gate.js"), content: await bundle(CLOUD_GATE_SOURCE) },
+    {
+      path: inPlugin("scripts/rules-gate.sh"),
+      content: (await shellScript("rules-gate.sh")).replace("{{CHILD_THREAD}}", CHILD_THREAD),
+    },
     { path: inPlugin("scripts/root-rules.bundle.js"), content: await bundle(ROOT_RULES_SOURCE) },
     {
       path: inPlugin("scripts/workflow-hook.bundle.js"),
