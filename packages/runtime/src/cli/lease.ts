@@ -2,7 +2,7 @@ import { tmpdir } from "node:os"
 import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
-import { withCeiling } from "@holyagent/core/lease/ceiling.ts"
+import { watchMemory, withCeiling } from "@holyagent/core/lease/ceiling.ts"
 import { conversationOf } from "@holyagent/core/lease/conversation.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
@@ -12,13 +12,13 @@ import {
   type HeavyJob,
   heavyWork,
   isLiveLease,
-  lastDuration,
+  lastTook,
   type Lease,
   leaseDirectory,
   minutesSince,
   orderLine,
   readMachine,
-  recordDuration,
+  recordTook,
   releaseOwnLeasesSync,
   reserveTurn,
   signalGroup,
@@ -145,6 +145,8 @@ const shortened = (command: string) => {
   return line.length > 120 ? `${line.slice(0, 119)}…` : line
 }
 
+const gib = (mebibytes: number) => Number((mebibytes / 1024).toFixed(1))
+
 /** What the job says of itself beyond its command: a measurement, the card, the disk, its length. */
 const traits = (job: HeavyJob) => ({
   ...(job.first ? { first: true } : {}),
@@ -156,6 +158,7 @@ const traits = (job: HeavyJob) => ({
     : {
         expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`,
       }),
+  ...(job.memory === undefined ? {} : { memoryLastTimeGiB: gib(job.memory / 1024 ** 2) }),
 })
 
 const runningRow = (job: HeavyJob | undefined) =>
@@ -178,8 +181,6 @@ const waitingRow = (job: WaitingJob) => ({
     ? {}
     : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60_000) }),
 })
-
-const gib = (mebibytes: number) => Number((mebibytes / 1024).toFixed(1))
 
 const leaseStatus: Command = {
   path: ["lease", "status"],
@@ -304,7 +305,8 @@ const leaseRun: Command = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB and at most 75% of the machine's. Past it the command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it is 75% and no swap, whatever is free",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB. All heavy commands together get half of the machine's memory (all but 8 GiB from 16 GiB on), the files they read included, so the user's programs keep the rest. Past it a command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it has that whole half and no swap, whatever is free",
+    "the memory a command used here the last time is kept, and it starts beside others only when what they need fits together; a command not seen before counts as 2 GiB",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it",
   ],
@@ -326,7 +328,7 @@ const leaseRun: Command = {
       // Said at once, so a caller watching a long wait sees why it waits.
       const onWait = (text: string) =>
         Effect.sync(() => void process.stderr.write(`holyagent: ${text}\n`))
-      const run = (lease: Lease | undefined, group: Group) => {
+      const run = (lease: Lease | undefined, group: Group, onStart?: (pid: number) => void) => {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
@@ -335,9 +337,12 @@ const leaseRun: Command = {
           lease === undefined
             ? argv
             : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") })
-        const onStart = first || switches.has("measure") ? undefined : giveWay
         const stdin = call.surface === "agent" ? "ignore" : "inherit"
-        return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(
+        const started = (pid: number) => {
+          if (!first && !switches.has("measure")) giveWay(pid)
+          onStart?.(pid)
+        }
+        return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(
           Effect.map((code) => new Passed(code)),
         )
       }
@@ -351,14 +356,24 @@ const leaseRun: Command = {
         held !== "" && dirname(resolve(held)) === resolve(directory) && (yield* isLiveLease(held))
       const named = { command: shortened(argv.join(" ")), folder: call.cwd }
       const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID)
-      const last = said ?? (inside ? undefined : yield* lastDuration(directory, named))
+      const took = inside ? {} : yield* lastTook(directory, named)
+      const last = said ?? took.minutes
       const timed = (lease: Lease, group: Group) =>
         Effect.gen(function* () {
           const started = Date.now()
-          const result = yield* run(lease, group)
+          let mostMemory = (): number | undefined => undefined
+          const result = yield* run(lease, group, (pid) => {
+            mostMemory = watchMemory(pid)
+          }).pipe(Effect.ensuring(Effect.sync(() => void mostMemory())))
           const minutes = (Date.now() - started) / 60_000
-          if (result.code === 0 && minutes >= RECORDED_FROM_MINUTES)
-            yield* recordDuration(directory, named, Number(minutes.toFixed(1)))
+          const memory = mostMemory() ?? took.memory
+          // One that failed says nothing of its length, but the memory it reached was needed.
+          const spent = result.code === 0 ? Number(minutes.toFixed(1)) : took.minutes
+          if (minutes >= RECORDED_FROM_MINUTES)
+            yield* recordTook(directory, named, {
+              ...(spent === undefined ? {} : { minutes: spent }),
+              ...(memory === undefined ? {} : { memory }),
+            })
           return result
         })
       const starting = (group: Group) =>
@@ -375,6 +390,7 @@ const leaseRun: Command = {
                 ...(switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {}),
                 ...(last === undefined ? {} : { minutes: last }),
                 ...(last === undefined || said !== undefined ? {} : { asLastTime: true }),
+                ...(took.memory === undefined ? {} : { memory: took.memory }),
               },
             })
       return yield* endingOnSignals(directory, starting)

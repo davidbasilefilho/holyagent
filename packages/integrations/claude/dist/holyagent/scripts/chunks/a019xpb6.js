@@ -359,6 +359,7 @@ import {
   none,
   isNone,
   isSome,
+  getOrElse,
   getOrUndefined,
   toArray,
   Service,
@@ -1359,6 +1360,8 @@ var settle = (assignment, outcome, result, now, usage) => ({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var KEPT_FROM_HEAVY_BYTES = 8 * GIB;
+var heavyMemory = (total) => Math.floor(total - Math.min(total / 2, KEPT_FROM_HEAVY_BYTES));
 var WRITERS_PER_CORE = 2;
 var WRITER_CORES = 1;
 var RAMP_MS = 60000;
@@ -1378,7 +1381,6 @@ var writerBudget = (reading) => {
   return { writers: Math.max(1, writers), limit, reading };
 };
 var heavySlots = (reading) => Math.max(1, Math.min(Math.floor(reading.cores / 4), Math.floor(reading.freeMemoryBytes / HEAVY_MEMORY_BYTES)));
-var roomForHeavy = (reading) => reading.freeMemoryBytes >= HEAVY_MEMORY_BYTES;
 var BUDGET_VARIABLE = "HOLYAGENT_WRITER_BUDGET";
 var pinnedBudget = (value) => {
   const writers = value === undefined || !/^\d+$/.test(value.trim()) ? 0 : Number(value);
@@ -1937,7 +1939,15 @@ import {
   utimes,
   writeFile
 } from "fs/promises";
-import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "os";
+import {
+  availableParallelism,
+  cpus,
+  freemem,
+  getPriority,
+  loadavg,
+  setPriority,
+  totalmem
+} from "os";
 import { basename, dirname as dirname2, join as join2 } from "path";
 
 import { createHash } from "crypto";
@@ -2021,6 +2031,7 @@ var HeavyJob = Struct({
   disk: optionalKey(Boolean2),
   minutes: optionalKey(Finite),
   asLastTime: optionalKey(Boolean2),
+  memory: optionalKey(Finite),
   turn: optionalKey(String2),
   until: optionalKey(Finite),
   from: optionalKey(Conversation)
@@ -2105,12 +2116,15 @@ var cancelTurn = (directory, folder) => gen(function* () {
   yield* unlinked(join2(directory, reservedFile(folder)));
   return held;
 });
-var Took = Struct({ minutes: Finite });
+var Took = Struct({
+  minutes: optionalKey(Finite),
+  memory: optionalKey(Finite)
+});
 var decodeTook = decodeUnknownOption(fromJsonString(Took));
 var tookFile = (job) => `took-${keyOf2(`${job.folder}
 ${job.command}`)}.json`;
-var lastDuration = (directory, job) => textOf(join2(directory, tookFile(job))).pipe(map3((text) => getOrUndefined(decodeTook(text))?.minutes));
-var recordDuration = (directory, job, minutes) => written(directory, tookFile(job), { minutes }).pipe(ignore);
+var lastTook = (directory, job) => textOf(join2(directory, tookFile(job))).pipe(map3((text) => getOrElse(decodeTook(text), () => ({}))));
+var recordTook = (directory, job, took) => written(directory, tookFile(job), took).pipe(ignore);
 var systemCpuTimes = () => {
   try {
     let idle = 0;
@@ -2257,6 +2271,11 @@ var describedHolder = (job) => {
     ...left === undefined ? [] : [left > 0 ? `about ${left} left` : "longer than expected"]
   ].join(", ")})`;
 };
+var memoryOf = (job) => job?.memory ?? HEAVY_MEMORY_BYTES;
+var fitsMemory = (mine, others, { total, free }) => {
+  const taken = others.reduce((sum, job) => sum + memoryOf(job), 0);
+  return memoryOf(mine) <= Math.min(free, heavyMemory(total) - taken);
+};
 var DISK_BUSY_PERCENT = 50;
 var waits = 0;
 var acquireLease = (directory, options = {}) => gen(function* () {
@@ -2284,9 +2303,11 @@ var acquireLease = (directory, options = {}) => gen(function* () {
       const line = yield* queue(directory, place);
       const ahead = line.slice(0, line.indexOf(place)).map(({ job }) => job);
       const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job);
-      const room = place.job.card === true ? running.length === 0 || roomForHeavy(reading) : onProcessor([...running, ...ahead]) < slots;
+      const memory = options.memory ?? { total: totalmem(), free: reading.freeMemoryBytes };
+      const fits = running.length === 0 || fitsMemory(place.job, [...running, ...ahead], memory);
+      const free = place.job.card === true || onProcessor([...running, ...ahead]) < slots;
       const diskBusy = running.length > 0 && ((options.diskWait ?? diskWaitPercent)() ?? 0) >= DISK_BUSY_PERCENT;
-      const lease = room && !diskBusy && !clashes(place.job, [...running, ...ahead]) ? yield* tryAcquire(directory, place.job.card === true ? Math.max(slots, running.length) + 1 : slots + running.length - onProcessor(running), options.job === undefined ? undefined : described(Date.now())) : undefined;
+      const lease = free && fits && !diskBusy && !clashes(place.job, [...running, ...ahead]) ? yield* tryAcquire(directory, place.job.card === true ? Math.max(slots, running.length) + 1 : slots + running.length - onProcessor(running), options.job === undefined ? undefined : described(Date.now())) : undefined;
       if (lease !== undefined) {
         const beside = (yield* liveJobs(directory, FILE)).filter(({ name }) => name !== basename(lease.path));
         if (!clashes(place.job, beside.map(({ job }) => job)))
@@ -2299,7 +2320,7 @@ var acquireLease = (directory, options = {}) => gen(function* () {
         const now = yield* heavyWork(directory).pipe(map3((work) => work.running), orElseSucceed(() => []));
         const holders = now.flatMap((job) => job === undefined ? [] : [describedHolder(job)]);
         yield* (options.onWait ?? (() => void_))([
-          diskBusy ? "waiting for the disk, which what runs keeps busy" : place.job.card === true ? "waiting for the graphics card, or for the memory or the measurement that keeps it" : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
+          diskBusy ? "waiting for the disk, which what runs keeps busy" : free && !fits ? "waiting for memory: what this command needs does not fit beside what runs" : place.job.card === true ? "waiting for the graphics card, or for the measurement that keeps it" : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
           ...holders.length === 0 ? [] : [`running: ${holders.join(", ")}`],
           ...ahead.length === 0 ? [] : [`${ahead.length} ahead in line`],
           "light work needs no slot and can go on meanwhile"
@@ -11413,7 +11434,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./ra2gj6rc.js"));
+var setupCommands = () => promise(() => import("./rnxdn3j5.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11682,4 +11703,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN2, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavySlots, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastDuration, recordDuration, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, AGY_PLUGIN, agyUserTarget, agyT3Targets, lastAgyAnswer, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN2, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, AGY_PLUGIN, agyUserTarget, agyT3Targets, lastAgyAnswer, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

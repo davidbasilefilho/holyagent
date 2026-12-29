@@ -78,6 +78,7 @@ import {
   launchOfAssignment,
   runnerOf,
   IMMUTABLE_ASSIGNMENT_FIELDS,
+  heavyMemory,
   heavySlots,
   raiseTier,
   conversationOf,
@@ -87,8 +88,8 @@ import {
   orderLine,
   reserveTurn,
   cancelTurn,
-  lastDuration,
-  recordDuration,
+  lastTook,
+  recordTook,
   diskWaitPercent,
   temporaryFilesInMemory,
   readMachine,
@@ -202,7 +203,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/22bvkaac.js";
+} from "./chunks/a019xpb6.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -224,6 +225,7 @@ import {
   fileExists2,
   readStdin,
   spawnProcess,
+  spawnProcessSync,
   which,
   mainScript
 } from "./chunks/5zrpadf7.js";
@@ -345,6 +347,7 @@ import {
   provide,
   provideService,
   acquireUseRelease,
+  ensuring,
   uninterruptible,
   runPromise
 } from "./chunks/7dbqpggx.js";
@@ -2840,7 +2843,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/ra2gj6rc.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/rnxdn3j5.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4059,23 +4062,41 @@ import { existsSync, readFileSync } from "fs";
 import { freemem, totalmem } from "os";
 import { join as join9 } from "path";
 var GIB = 1024 ** 3;
-var MOST = 0.75;
 var KEPT_BYTES = 2 * GIB;
+var swapOf = (total) => Math.floor(total / 4);
 var limitsOf = ({ total, free }, measure) => {
-  const most = Math.floor(total * MOST);
-  const [memory, swap] = measure ? [most, 0] : [Math.min(most, Math.max(KEPT_BYTES, free - KEPT_BYTES)), Math.floor(total / 4)];
+  const most = heavyMemory(total);
+  const [memory, swap] = measure ? [most, 0] : [Math.min(most, Math.max(KEPT_BYTES, free - KEPT_BYTES)), swapOf(total)];
   return ["TasksMax=4096", `MemoryMax=${memory}`, `MemorySwapMax=${swap}`];
 };
-var underUserSystemd = () => existsSync("/proc/self/cgroup") && /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"));
+var groupOf = (pid) => {
+  try {
+    return /^0::(.*)$/m.exec(readFileSync(`/proc/${pid}/cgroup`, "utf8"))?.[1];
+  } catch {
+    return;
+  }
+};
+var ownUnit = () => /\/user@\d+\.service\/(?:.*\/)?([^/]+\.(?:scope|service))(?:\/|$)/.exec(groupOf("self") ?? "")?.[1];
+var SLICE = "app-holyagent.slice";
+var setSliceCeiling = (systemctl, env) => {
+  const total = totalmem();
+  const limits = [`MemoryMax=${heavyMemory(total)}`, `MemorySwapMax=${swapOf(total)}`];
+  const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
+  return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
+};
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
-  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || !underUserSystemd())
+  const caller = ownUnit();
+  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
     return argv;
   const systemd = which("systemd-run", { PATH });
-  if (systemd === null || which(program, { PATH, cwd: call.cwd }) === null)
+  const systemctl = which("systemctl", { PATH });
+  if (systemd === null || systemctl === null || which(program, { PATH, cwd: call.cwd }) === null)
+    return argv;
+  if (!setSliceCeiling(systemctl, call.env))
     return argv;
   return [
     systemd,
@@ -4083,7 +4104,9 @@ var withCeiling = (argv, call) => {
     "--scope",
     "--quiet",
     "--collect",
-    "--slice-inherit",
+    `--slice=${SLICE}`,
+    "-p",
+    `BindsTo=${caller}`,
     ...limitsOf({ total: totalmem(), free: freemem() }, call.measure).flatMap((limit) => [
       "-p",
       limit
@@ -4091,6 +4114,29 @@ var withCeiling = (argv, call) => {
     "--",
     ...argv
   ];
+};
+var heldBy = (group) => {
+  const folder = join9("/sys/fs/cgroup", group);
+  const stat = readFileSync(join9(folder, "memory.stat"), "utf8");
+  const held = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].map(([, bytes]) => Number(bytes));
+  const swapped = Number(readFileSync(join9(folder, "memory.swap.current"), "utf8"));
+  return held.reduce((sum, bytes) => sum + bytes, swapped);
+};
+var SAMPLE_MS = 1000;
+var watchMemory = (pid) => {
+  let most;
+  const timer = setInterval(() => {
+    const group = groupOf(pid);
+    if (group?.includes(`/${SLICE}/`) !== true)
+      return;
+    try {
+      most = Math.max(most ?? 0, heldBy(group));
+    } catch {}
+  }, SAMPLE_MS);
+  return () => {
+    clearInterval(timer);
+    return most;
+  };
 };
 
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
@@ -4268,6 +4314,7 @@ var shortened = (command) => {
   const line = command.replace(/\s+/g, " ");
   return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
 };
+var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
 var traits = (job) => ({
   ...job.first ? { first: true } : {},
   ...job.measure === true ? { measuring: true } : {},
@@ -4275,7 +4322,8 @@ var traits = (job) => ({
   ...job.disk === true ? { disk: true } : {},
   ...job.minutes === undefined ? {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
-  }
+  },
+  ...job.memory === undefined ? {} : { memoryLastTimeGiB: gib(job.memory / 1024 ** 2) }
 });
 var runningRow = (job) => job === undefined ? { command: "(not described)" } : {
   command: job.command,
@@ -4291,7 +4339,6 @@ var waitingRow = (job) => ({
   ...traits(job),
   ...job.until === undefined ? {} : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60000) }
 });
-var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
 var leaseStatus = {
   path: ["lease", "status"],
   usage: "lease status",
@@ -4373,7 +4420,8 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB and at most 75% of the machine's. Past it the command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it is 75% and no swap, whatever is free",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB. All heavy commands together get half of the machine's memory (all but 8 GiB from 16 GiB on), the files they read included, so the user's programs keep the rest. Past it a command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it has that whole half and no swap, whatever is free",
+    "the memory a command used here the last time is kept, and it starts beside others only when what they need fits together; a command not seen before counts as 2 GiB",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
@@ -4393,25 +4441,40 @@ var leaseRun = {
       });
     const onWait = (text) => sync3(() => void process.stderr.write(`holyagent: ${text}
 `));
-    const run = (lease, group) => {
+    const run = (lease, group, onStart) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") });
-      const onStart = first || switches.has("measure") ? undefined : giveWay;
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
-      return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(map3((code) => new Passed(code)));
+      const started = (pid) => {
+        if (!first && !switches.has("measure"))
+          giveWay(pid);
+        onStart?.(pid);
+      };
+      return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map3((code) => new Passed(code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname4(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
     const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
-    const last = said ?? (inside ? undefined : yield* lastDuration(directory, named));
+    const took = inside ? {} : yield* lastTook(directory, named);
+    const last = said ?? took.minutes;
     const timed = (lease, group) => gen(function* () {
       const started = Date.now();
-      const result = yield* run(lease, group);
+      let mostMemory = () => {
+        return;
+      };
+      const result = yield* run(lease, group, (pid) => {
+        mostMemory = watchMemory(pid);
+      }).pipe(ensuring(sync3(() => void mostMemory())));
       const minutes = (Date.now() - started) / 60000;
-      if (result.code === 0 && minutes >= RECORDED_FROM_MINUTES)
-        yield* recordDuration(directory, named, Number(minutes.toFixed(1)));
+      const memory = mostMemory() ?? took.memory;
+      const spent = result.code === 0 ? Number(minutes.toFixed(1)) : took.minutes;
+      if (minutes >= RECORDED_FROM_MINUTES)
+        yield* recordTook(directory, named, {
+          ...spent === undefined ? {} : { minutes: spent },
+          ...memory === undefined ? {} : { memory }
+        });
       return result;
     });
     const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => timed(lease, group), {
@@ -4424,7 +4487,8 @@ var leaseRun = {
         ...switches.has("card") ? { card: true } : {},
         ...switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {},
         ...last === undefined ? {} : { minutes: last },
-        ...last === undefined || said !== undefined ? {} : { asLastTime: true }
+        ...last === undefined || said !== undefined ? {} : { asLastTime: true },
+        ...took.memory === undefined ? {} : { memory: took.memory }
       }
     });
     return yield* endingOnSignals2(directory, starting);

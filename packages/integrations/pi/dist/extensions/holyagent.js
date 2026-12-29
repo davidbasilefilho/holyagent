@@ -17445,6 +17445,7 @@ var settle = (assignment, outcome, result, now, usage) => ({
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var KEPT_FROM_HEAVY_BYTES = 8 * GIB;
 var WRITERS_PER_CORE = 2;
 var WRITER_CORES = 1;
 var RAMP_MS = 60000;
@@ -18119,7 +18120,15 @@ import {
   utimes,
   writeFile as writeFile2
 } from "node:fs/promises";
-import { availableParallelism, cpus, freemem, getPriority, loadavg, setPriority } from "node:os";
+import {
+  availableParallelism,
+  cpus,
+  freemem,
+  getPriority,
+  loadavg,
+  setPriority,
+  totalmem
+} from "node:os";
 import { basename, dirname as dirname2, join as join5 } from "node:path";
 
 init_dist();
@@ -18167,6 +18176,7 @@ var HeavyJob = Struct({
   disk: optionalKey2(Boolean3),
   minutes: optionalKey2(Finite),
   asLastTime: optionalKey2(Boolean3),
+  memory: optionalKey2(Finite),
   turn: optionalKey2(String6),
   until: optionalKey2(Finite),
   from: optionalKey2(Conversation)
@@ -18178,7 +18188,10 @@ var Order = Struct({
   at: Finite
 });
 var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
-var Took = Struct({ minutes: Finite });
+var Took = Struct({
+  minutes: optionalKey2(Finite),
+  memory: optionalKey2(Finite)
+});
 var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 var systemCpuTimes = () => {
   try {
