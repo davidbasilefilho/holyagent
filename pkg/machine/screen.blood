@@ -1,0 +1,131 @@
+/// The screen that agents can use on a machine.
+namespace machine
+
+/// Where a system gives agents a screen, that one comes before the desktop of the person.
+@derive(std.Json, Eq, Show)
+@std.Json(rename_all: "lowercase", tag: "kind")
+pub enum Screen {
+    /// The tools of an MCP server in the settings of these agents.
+    Server { name: str, command: str, args: Vec<str>, agents: Vec<str> },
+    /// Commands in a shell.
+    Command { command: str },
+    /// The desktop that the person sees.
+    Desktop,
+    None,
+}
+
+/// The name of the MCP server by which a system, such as T3 OS, gives agents a screen.
+priv const SERVER: str = "desktop"
+
+/// What a skill has in its header when the commands it is about are a screen for agents, as in
+/// `agent-screen: name screen`.
+priv const SKILL_KEY: str = "agent-screen"
+
+/// Systems with a screen for agents whose skills do not say so yet, with the program that has it.
+priv const KNOWN: [(str, str); 2] = [("t1omarchy", "t1omarchy screen"), ("omarchy-agent-computer", "omarchy agent computer")]
+
+@derive(std.Json)
+priv struct Server { command: str, args: Vec<str> = [] }
+
+@derive(std.Json)
+priv struct Servers { desktop: Option<std.json.Value> }
+
+@derive(std.Json)
+priv struct ClaudeSettings {
+    @std.Json(rename: "mcpServers")
+    servers: Option<Servers>
+}
+
+/// The server in the settings of Claude Code for all projects of the user.
+priv fn claude_server() -> Option<Server> needs { std.sys.Fs, std.sys.Env } {
+    let folder = variable("CLAUDE_CONFIG_DIR") ?? home()
+    let .Some(text) = text_of(std.path.join(folder, ".claude.json"), 64 * 1024 * 1024) else { return .None }
+    let .Some(settings) = (try std.json.decode<ClaudeSettings>(text)).ok() else { return .None }
+    let .Some(servers) = settings.servers else { return .None }
+    let .Some(server) = servers.desktop else { return .None }
+    (try std.json.decode<Server>(std.json.encode(server))).ok()
+}
+
+/// The server in the settings of Codex, whose table is read line by line, as its own keys are plain.
+priv fn codex_server() -> Option<Server> needs { std.sys.Fs, std.sys.Env } {
+    let folder = variable("CODEX_HOME") ?? std.path.join(home(), ".codex")
+    let .Some(text) = text_of(std.path.join(folder, "config.toml"), 4 * 1024 * 1024) else { return .None }
+    let is_inside = false
+    let command = Option<str>.None
+    let args: Vec<str> = []
+    for line in text.lines() {
+        let start = line.trim()
+        if start.starts_with("[") {
+            is_inside = start == "[mcp_servers.$SERVER]" || start.starts_with("[mcp_servers.$SERVER] ") || start.starts_with("[mcp_servers.$SERVER]#")
+            continue
+        }
+        if !is_inside { continue }
+        if value_of(start, "enabled") is .Some(on) && on.starts_with("false") { return .None }
+        if value_of(start, "command") is .Some(value) { command = (try std.json.decode<str>(value)).ok() }
+        if value_of(start, "args") is .Some(value) { args = std.json.decode<Vec<str>>(value) ?? [] }
+    }
+    let .Some(program) = command else { return .None }
+    .Some(Server { command: program, args })
+}
+
+priv fn server_screen(project: Project) -> Option<Screen> needs { std.sys.Fs, std.sys.Env } {
+    let agents: Vec<str> = []
+    let found = Option<Server>.None
+    if codex_server() is .Some(server) && project.found(server.command).is_some() {
+        agents.push("codex")
+        found = .Some(server)
+    }
+    if claude_server() is .Some(server) && project.found(server.command).is_some() {
+        agents.push("claude")
+        found = .Some(server)
+    }
+    let .Some(server) = found else { return .None }
+    .Some(.Server { name: SERVER.clone(), command: server.command.clone(), args: server.args.clone(), agents })
+}
+
+/// The command that the header of a skill names as a screen.
+priv fn command_in(skill: str) -> Option<str> {
+    let lines = skill.lines()
+    if lines.is_empty() || lines[0].trim() != "---" { return .None }
+    for line in lines.slice(1, lines.len()) {
+        if line.trim() == "---" { return .None }
+        let named = line.trim()
+        if !named.starts_with("$SKILL_KEY:") { continue }
+        let command = named[SKILL_KEY.len() + 1..].trim().trim_bytes { c => c == '"' || c == '\'' }
+        return if command.is_empty() { .None } else { .Some(command) }
+    }
+    .None
+}
+
+priv fn command_screen(project: Project) -> Option<Screen> needs { std.sys.Fs, std.sys.Env } {
+    for agent in [".agents", ".claude"] {
+        let folder = std.path.join(home(), "$agent/skills")
+        for name in names_in(folder) {
+            let .Some(skill) = text_of(std.path.join(folder, "$name/SKILL.md"), 1024 * 1024) else { continue }
+            let .Some(command) = command_in(skill) else { continue }
+            if project.program(command.split_whitespace()[0]).is_some() { return .Some(.Command { command }) }
+        }
+    }
+    for (program, command) in KNOWN {
+        if project.program(program).is_some() { return .Some(.Command { command: command.clone() }) }
+    }
+    .None
+}
+
+priv fn has_desktop() -> bool needs { std.sys.Env } {
+    std.os.target() is .MacOs || variable("DISPLAY").is_some() || variable("WAYLAND_DISPLAY").is_some()
+}
+
+priv fn screen_here(project: Project) -> Screen needs { std.sys.Fs, std.sys.Env } {
+    server_screen(project) ?? command_screen(project) ?? (if has_desktop() { Screen.Desktop } else { .None })
+}
+
+/// Which screen agents use, for a person or an agent to read.
+pub fn Screen.text(it: Screen) -> str {
+    match it {
+        .Server { name, agents, .. } => "the MCP server $name of this system (${std.text.join(agents, ", ")})",
+        .Command { command } => "the commands of `$command`",
+        .Desktop => "the desktop of the person",
+        .None => "none",
+    }
+}

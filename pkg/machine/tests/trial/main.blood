@@ -1,0 +1,9 @@
+/// Looks at the machine that the variables describe.
+namespace machine_trial
+
+/// `json`, or `text` for the plain view.
+pub fn main() -> u8 needs { machine.Looks, std.sys.Stdio } fails { std.sys.IoError } {
+    let found = machine.overview()
+    std.sys.Stdio.write_out(if std.os.args() == ["text"] { found.text() } else { std.json.encode(found) })?
+    0
+}

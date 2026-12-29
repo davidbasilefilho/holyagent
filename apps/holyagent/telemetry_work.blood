@@ -16,7 +16,7 @@ priv fn run_collect(words: Vec<str>) -> u8 needs { CommandHost } fails { std.sys
     let harness = std.json.decode<telemetry.Harness>("\"${words[1]}\"") catch { std.json.Bad { .. } => return 2 }
     let environment = std.json.decode<telemetry.Environment>("\"${words[6]}\"") catch { std.json.Bad { .. } => return 2 }
     let seconds = std.num.parse_u64(words[8]) catch { std.Malformed { .. } | std.Overflow { .. } => return 2 }
-    if !harness.is_read() || !telemetry.is_machine(words[5]) { return 2 }
+    if !telemetry.is_machine(words[5]) { return 2 }
     give_way()
     let job = telemetry.Job {
         harness, from: words[2].clone(), folder: words[3].clone(), memory: words[4].clone(), machine: words[5].clone(), environment

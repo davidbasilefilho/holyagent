@@ -14620,7 +14620,7 @@ var init_dist2 = __esm(() => {
    */
 });
 
-import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
+import { lstatSync as lstatSync3, statSync as statSync5 } from "node:fs";
 import { dirname as dirname26, join as join52, resolve as resolve19 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
@@ -15303,6 +15303,7 @@ var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
 var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var isRelease = (value) => RELEASE.test(value);
 var Ship = String6.check(makeFilter2((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
 var parts2 = (release) => release.split(".").map(Number);
 var compareShip = (a, b) => {
@@ -15453,6 +15454,20 @@ class NoGoalCriteria extends TaggedError2("NoGoalCriteria") {
 class ShipRequired extends TaggedError2("ShipRequired") {
   get message() {
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+var VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.";
+
+class VersionRefused extends TaggedError2("VersionRefused") {
+  get message() {
+    return VERSION_REFUSED;
+  }
+}
+var FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.";
+
+class FinishedPartWaits extends TaggedError2("FinishedPartWaits") {
+  get message() {
+    return FINISHED_PART;
   }
 }
 
@@ -16342,7 +16357,8 @@ var VcsSettings = Struct({
   stateBranch: optionalKey2(String6)
 });
 var IntentSettings = Struct({
-  requireShip: defaulted(Boolean3, false)
+  requireShip: defaulted(Boolean3, false),
+  smallVersions: defaulted(Boolean3, false)
 });
 var LeftoversSettings = Struct({
   enable: defaulted(Boolean3, true)
@@ -16463,7 +16479,10 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
 })), {});
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
-var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
+var AgySection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  telemetry: optionalKey2(Struct({ enable: optionalKey2(Enabled) }))
+}), {});
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
@@ -16519,12 +16538,14 @@ var USER_ONLY = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
+  ["agy", "telemetry"],
   ["claude", "enable"],
   ["codex", "enable"],
   ["agy", "enable"],
   ["council"],
   ["t3"],
-  ["leftovers"]
+  ["leftovers"],
+  ["intents", "smallVersions"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var withoutAt = (value, path) => {
@@ -20919,6 +20940,7 @@ var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join14(nativeUserHome(env, home), ".claude");
+var codexHome = (env) => firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join14(nativeUserHome(env), ".codex");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
@@ -21657,7 +21679,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join19, resolve as resolve8 } from "node:path";
-var version = "0.6.0";
+var version = "0.6.2";
 var package_default = {
   name: "holyagent",
   version,
@@ -24930,7 +24952,7 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexProfileFile = (launched, env) => join29(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join29(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`);
+var codexProfileFile = (launched, env) => join29(codexHome(env), "agents", `${launched}.toml`);
 var codexProfile = (launched, env) => readText(codexProfileFile(launched, env));
 var codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
@@ -26067,7 +26089,8 @@ var schemas2 = {
   update: Struct({
     ...IntentUpdate.fields,
     id: optionalKey2(IntentId),
-    material: optionalKey2(Boolean3)
+    material: optionalKey2(Boolean3),
+    personInsists: optionalKey2(Boolean3)
   }),
   baseline: Struct({ ...BaselineInput.fields, id: optionalKey2(IntentId) }),
   close: IntentClosing,
@@ -26076,6 +26099,11 @@ var schemas2 = {
 };
 var now2 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
 var requiresShip = (env, root) => loadConfig({ projectDirectories: [stateDirectory(root)], env }).pipe(map5((config) => config.intents.requireShip), orElseSucceed2(() => false));
+var keepsVersionsSmall = (env) => readConfigFile(userConfigFile(env)).pipe(map5((config) => config?.intents?.smallVersions === true), orElseSucceed2(() => false));
+var refuseRelease = (env, ship) => gen2(function* () {
+  if (typeof ship === "string" && isRelease(ship) && (yield* keepsVersionsSmall(env)))
+    return yield* new VersionRefused;
+});
 var create3 = (context, input) => gen2(function* () {
   const draft = yield* decode4(schemas2.create, input);
   const id = yield* newId("intent");
@@ -26083,6 +26111,7 @@ var create3 = (context, input) => gen2(function* () {
   return yield* withState(context, "intent.create", "create", ({ root, update }) => gen2(function* () {
     if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "create" });
+    yield* refuseRelease(context.env, draft.ship);
     return yield* update(({ project }) => createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(map5((change) => ({ ...change, activeIntent: id })))).pipe(map5(({ intent }) => intent));
   }));
 });
@@ -26124,20 +26153,27 @@ var editsAsRecordText = ({
   };
 };
 var update3 = (context, input) => gen2(function* () {
-  const { id, ...request } = yield* decode4(schemas2.update, input);
+  const { id, personInsists, ...request } = yield* decode4(schemas2.update, input);
   return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) => gen2(function* () {
     if (request.ship === null && (yield* requiresShip(context.env, root)))
       return yield* new ShipRequired({ action: "clear" });
+    yield* refuseRelease(context.env, request.ship);
+    const guarded = (request.requirements ?? request.editRequirements?.add ?? []).length > 0 && personInsists !== true && (yield* keepsVersionsSmall(context.env));
     const written = {
       ...asRecordText(request, context.env, root),
       ...editsAsRecordText(request, context.env, root)
     };
     return yield* apply((snapshot) => gen2(function* () {
       const current = yield* named(snapshot, id);
-      return yield* updateIntent(snapshot.project, current.id, {
+      const change = yield* updateIntent(snapshot.project, current.id, {
         ...written,
         material: request.material ?? false
       });
+      const adds = request.requirements === undefined || request.requirements.length > current.requirements.length;
+      const hasFinishedPart = snapshot.project.assignments.some((row) => row.intentId === current.id && row.state === "Succeeded");
+      if (guarded && adds && hasFinishedPart)
+        return yield* new FinishedPartWaits;
+      return change;
     })).pipe(map5(({ intent }) => intent));
   }));
 });
@@ -27038,6 +27074,136 @@ var checkPiToolSettings = (env, cwd, scope, form, t3Settings) => gen2(function* 
   }
   return lines;
 });
+
+init_dist();
+import { accessSync as accessSync2, constants as constants9, readdirSync as readdirSync3, readFileSync as readFileSync2, statSync as statSync3 } from "node:fs";
+import { posix as posix8 } from "node:path";
+var SYSTEM_SCREEN_SERVER = "desktop";
+var KNOWN2 = [
+  ["t1omarchy", "t1omarchy screen"],
+  ["omarchy-agent-computer", "omarchy agent computer"]
+];
+var Server = Struct({
+  command: String6,
+  args: optionalKey2(ArraySchema(String6))
+});
+var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
+var textIn = decodeUnknownOption2(fromJsonString2(String6));
+var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
+var textOf = (path, most) => {
+  try {
+    const found = statSync3(path);
+    return found.isFile() && found.size <= most ? readFileSync2(path, "utf8") : undefined;
+  } catch {
+    return;
+  }
+};
+var namesIn = (folder) => {
+  try {
+    return readdirSync3(folder).toSorted();
+  } catch {
+    return [];
+  }
+};
+var claudeServer = (env) => {
+  const folder = firstNonEmpty2(env["CLAUDE_CONFIG_DIR"]) ?? nativeUserHome(env);
+  const text = textOf(posix8.join(folder, ".claude.json"), 64 * 1024 * 1024);
+  return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
+};
+var codexServer = (env) => {
+  const folder = firstNonEmpty2(env["CODEX_HOME"]) ?? posix8.join(nativeUserHome(env), ".codex");
+  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
+  let inside = false;
+  let command;
+  let args = [];
+  for (const line of (textOf(posix8.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
+`)) {
+    const start = line.trim();
+    if (start.startsWith("[")) {
+      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
+      continue;
+    }
+    const end = start.indexOf("=");
+    if (!inside || end < 0)
+      continue;
+    const key = start.slice(0, end).trim();
+    const value = start.slice(end + 1).trim();
+    if (key === "enabled" && value.startsWith("false"))
+      return;
+    if (key === "command")
+      command = getOrUndefined(textIn(value));
+    if (key === "args")
+      args = getOrElse(wordsIn(value), () => []);
+  }
+  return command === undefined ? undefined : { command, args };
+};
+var isProgram = (path) => {
+  try {
+    accessSync2(path, constants9.X_OK);
+    return statSync3(path).isFile();
+  } catch {
+    return false;
+  }
+};
+var has = (env, cwd, program) => {
+  if (posix8.isAbsolute(program))
+    return isProgram(program);
+  if (program === "" || program.includes("/"))
+    return false;
+  const strict = cwd !== "/" && cwd !== nativeUserHome(env);
+  const found = findCommand(env, program, strict ? { strict: { cwd, excludeCheckout: true } } : undefined);
+  return isSome2(found) && posix8.isAbsolute(found.value);
+};
+var serverScreen = (env, cwd) => {
+  const found = [
+    { agent: "codex", server: codexServer(env) },
+    { agent: "claude", server: claudeServer(env) }
+  ].flatMap(({ agent, server }) => server !== undefined && has(env, cwd, server.command) ? [{ agent, server }] : []);
+  const last = found.at(-1);
+  return last === undefined ? undefined : {
+    kind: "server",
+    name: SYSTEM_SCREEN_SERVER,
+    command: last.server.command,
+    args: last.server.args ?? [],
+    agents: found.map(({ agent }) => agent)
+  };
+};
+var commandIn = (skill) => {
+  const [first, ...lines] = skill.split(`
+`).map((line) => line.trim());
+  const end = lines.indexOf("---");
+  if (first !== "---")
+    return;
+  const named = lines.slice(0, end < 0 ? undefined : end).find((line) => line.startsWith("agent-screen:"));
+  const command = named?.slice("agent-screen:".length).trim().replace(/^["']+|["']+$/g, "");
+  return command === "" ? undefined : command;
+};
+var commandScreen = (env, cwd) => {
+  for (const agent of [".agents", ".claude"]) {
+    const folder = posix8.join(nativeUserHome(env), agent, "skills");
+    for (const name of namesIn(folder)) {
+      const command = commandIn(textOf(posix8.join(folder, name, "SKILL.md"), 1024 * 1024) ?? "");
+      if (command !== undefined && has(env, cwd, command.split(/\s+/)[0] ?? ""))
+        return { kind: "command", command };
+    }
+  }
+  const known = KNOWN2.find(([program]) => has(env, cwd, program));
+  return known === undefined ? undefined : { kind: "command", command: known[1] };
+};
+var systemScreen = (env, cwd = process.cwd()) => serverScreen(env, cwd) ?? commandScreen(env, cwd);
+var agentScreen = (env, cwd = process.cwd()) => systemScreen(env, cwd) ?? { kind: hasDisplay(env) ? "desktop" : "none" };
+var describeScreen = (screen) => {
+  switch (screen.kind) {
+    case "server":
+      return `the MCP server ${screen.name} of this system (${screen.agents.join(", ")})`;
+    case "command":
+      return `the commands of \`${screen.command}\``;
+    case "desktop":
+      return "the desktop of the person";
+    case "none":
+      return "none";
+  }
+};
 
 init_dist();
 
@@ -28216,6 +28382,10 @@ var checkBun = gen2(function* () {
   const found = yield* shell.which("bun");
   return isSome2(found) ? pass("bun", found.value) : fail8("bun", "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface");
 });
+var checkScreen = (env) => sync2(() => {
+  const screen = agentScreen(env);
+  return screen.kind === "none" ? hint("screen: none for agents (no display, and the system gives none)") : pass("screen", describeScreen(screen));
+});
 var checkCtx7 = (env, fix = FIX) => gen2(function* () {
   const found = yield* lookupCtx7(env);
   switch (found.kind) {
@@ -28241,7 +28411,8 @@ var checkOutdated = (env, file, scope, cloud, channel) => outdatedSettings(env, 
 var checks = (env, target, channel) => all2([
   checkBun,
   checkCtx7(env, inCloudSession(env) ? `run holyagent doctor --fix here, and ${cloudFix(channel)}` : FIX),
-  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]
+  ...target === undefined ? [] : [checkSettings(target.file, target.scope, inCloudSession(env), channel)],
+  checkScreen(env)
 ]).pipe(flatMap2((lines) => target === undefined ? succeed6(lines) : checkOutdated(env, target.file, target.scope, inCloudSession(env), channel).pipe(map5((outdated) => [...lines, ...outdated]))));
 var doctor = fn2("doctor")(function* (env, options) {
   const scope = options.scope ?? "user";
@@ -28282,6 +28453,7 @@ var doctor = fn2("doctor")(function* (env, options) {
       yield* checkBun,
       ...fixes,
       ...fixes.length > 0 ? [yield* ctx7Check] : [ctx7],
+      yield* checkScreen(env),
       ...pi,
       ...piOn ? [] : [integrationOffLine("pi")]
     ];
@@ -28293,7 +28465,8 @@ var doctor = fn2("doctor")(function* (env, options) {
     const lines = yield* all2([
       checkBun,
       checkCtx7(env),
-      succeed6(fail8("settings", located.message))
+      succeed6(fail8("settings", located.message)),
+      checkScreen(env)
     ]);
     return {
       lines: [...lines, ...pi, ...t3Choice, ...offLines],
@@ -39119,7 +39292,7 @@ var installedPackageVersion = (folder) => tryPromise2(() => readFile11(join43(fo
 }));
 var versionChangeNotice = (running, installed) => `Installed HolyAgent changed (${running} -> ${installed}). Tell the person in one sentence; this session keeps the previous version until restarted.`;
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`—most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit—too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged—the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root—along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome—above all in another repository—where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable—it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`—never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`—most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit—too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged—the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root—along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome—above all in another repository—where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable—it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Once everything asked for is done and reported, call `t3_thread_organize` last to settle your thread and clear it from the sidebar. Settling takes effect when the turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while anything remains or it waits on the person or something that will wake it. The same tool also snoozes or releases threads; never delete one.\n- **Browser and devices**: `preview_*` operates the person's shared browser—use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
@@ -39771,7 +39944,7 @@ var isToolCall = is2(ToolCallBlock);
 var isUser = is2(UserMessage);
 var isAssistant = is2(AssistantMessage);
 var isToolResult = is2(ToolResultMessage);
-var textOf = (content) => typeof content === "string" ? content : content.filter(isText).map((block) => block.text).join(`
+var textOf2 = (content) => typeof content === "string" ? content : content.filter(isText).map((block) => block.text).join(`
 `);
 var INVISIBLE2 = "[\\p{Cf}\\u034F\\uFE00-\\uFE0F]";
 var APPROVAL_MARKER = new RegExp(MANUAL_APPROVAL_PREFIX.split(/\s+/).map((word) => Array.from(word, (char) => char.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(`${INVISIBLE2}*`)).join(`(?:\\s|${INVISIBLE2})+`), "giu");
@@ -39786,12 +39959,12 @@ var entriesFromMessages = (messages) => {
   const names = new Map;
   return messages.flatMap((message) => {
     if (isUser(message))
-      return nonEmpty2({ role: "user", kind: "user", text: textOf(message.content) });
+      return nonEmpty2({ role: "user", kind: "user", text: textOf2(message.content) });
     if (isAssistant(message)) {
       const text = nonEmpty2({
         role: "assistant",
         kind: "assistant",
-        text: textOf(message.content)
+        text: textOf2(message.content)
       });
       const calls = message.content.filter(isToolCall).flatMap((call) => {
         names.set(call.id, call.name);
@@ -39808,7 +39981,7 @@ var entriesFromMessages = (messages) => {
       return nonEmpty2({
         role: name === undefined ? "tool result" : `tool ${name} result`,
         kind: "tool",
-        text: textOf(message.content)
+        text: textOf2(message.content)
       });
     }
     return [];
@@ -40656,10 +40829,10 @@ var BASH_GUIDELINES = [
 ];
 
 init_dist();
-import { statSync as statSync3 } from "node:fs";
+import { statSync as statSync4 } from "node:fs";
 var NO_STATE = { cwd: undefined, from: undefined, delta: {} };
 var startFolder = (state, passed, isFolder = isDirectory3) => state.cwd !== undefined && state.from === passed && isFolder(state.cwd) ? state.cwd : passed;
-var isDirectory3 = (path) => runSync2(try_2(() => statSync3(path).isDirectory()).pipe(orElseSucceed2(() => false)));
+var isDirectory3 = (path) => runSync2(try_2(() => statSync4(path).isDirectory()).pipe(orElseSucceed2(() => false)));
 var startEnvironment = (passed, state) => {
   const env = {};
   for (const [name, value] of Object.entries(passed))
@@ -40814,7 +40987,7 @@ init_dist();
 import { Type } from "typebox";
 
 init_dist();
-import { readFileSync as readFileSync2 } from "node:fs";
+import { readFileSync as readFileSync3 } from "node:fs";
 import nodePath from "node:path";
 
 var PI_SKILLS_FOLDER = "skills";
@@ -40827,7 +41000,7 @@ var FAMILIES_FOLDER = "families";
 var familyAgents = (family) => `${FAMILIES_FOLDER}/${family}/agents`;
 var familySkills = (family) => `${PI_SKILLS_FOLDER}/${family}`;
 var promptBody = (file) => file.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
-var readBody = (packageRoot, folder, agent) => promptBody(readFileSync2(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
+var readBody = (packageRoot, folder, agent) => promptBody(readFileSync3(nodePath.join(packageRoot, folder, `${agent}.md`), "utf8"));
 var familyAgentPrompt = (prompt, agent, family, packageRoot) => family === DEFAULT_PI_FAMILY ? prompt : runSync2(try_2(() => {
   const own = readBody(packageRoot, "agents", agent);
   return own !== "" && prompt.includes(own) ? prompt.replace(own, () => readBody(packageRoot, familyAgents(family), agent)) : prompt;
@@ -40967,7 +41140,7 @@ var RELOAD_SKILLS_COMMAND = "holyagent-reload-skills";
 var SHELL_WRITE = /\bholyagent-cli\s+hillclimb\s+(?:save|approve|remove|start)\b/;
 var NATIVE_WRITE = /^holyagent_hillclimb_(?:save|approve|remove|start)$/;
 var SKILL_CHANGED = /^skillChanged: true$/m;
-var textOf2 = (content) => (Array.isArray(content) ? content : []).flatMap((part) => typeof part === "object" && part !== null && "text" in part && typeof part.text === "string" ? [part.text] : []).join(`
+var textOf3 = (content) => (Array.isArray(content) ? content : []).flatMap((part) => typeof part === "object" && part !== null && "text" in part && typeof part.text === "string" ? [part.text] : []).join(`
 `);
 var skillsChanged = (event) => {
   if (event.isError)
@@ -40977,7 +41150,7 @@ var skillsChanged = (event) => {
     return typeof details === "object" && details !== null && "data" in details && typeof details.data === "object" && details.data !== null && "skillChanged" in details.data && details.data.skillChanged === true;
   }
   const command = event.input?.["command"];
-  return typeof command === "string" && SHELL_WRITE.test(command) && SKILL_CHANGED.test(textOf2(event.content));
+  return typeof command === "string" && SHELL_WRITE.test(command) && SKILL_CHANGED.test(textOf3(event.content));
 };
 var registerSkillReload = (pi, options) => {
   let requested = false;
@@ -41063,6 +41236,7 @@ var USAGE_ERRORS = new Set([
   "UnknownCriterion",
   "AdditionWithoutWhy",
   "ShipRequired",
+  "VersionRefused",
   "UnknownHillclimb"
 ]);
 var REFUSED_ERRORS = new Set([
@@ -41080,6 +41254,7 @@ var REFUSED_ERRORS = new Set([
   "CriteriaChangeNotMaterial",
   "BaselineAlreadyRecorded",
   "NoGoalCriteria",
+  "FinishedPartWaits",
   "SpecialistMismatch",
   "SpecialistNotRecorded",
   "MigrationRefused",
@@ -41116,6 +41291,8 @@ var HINTS = {
   UnknownCriterion: "List the goal criterion ids with `holyagent-cli intent show`; an Intent without a goal holds none.",
   AdditionWithoutWhy: "Say why the addition is there: checkable (the user's words imply a check) or guardrail (it guards against harm).",
   ShipRequired: "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json.",
+  VersionRefused: "Nothing was written. In JSON input the field is ship.",
+  FinishedPartWaits: "Nothing was written. In JSON input the flag is personInsists: true.",
   CriterionLocked: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   CriteriaChangeNotMaterial: "Run the same `holyagent-cli intent update` again with --material; it moves the revision, and clears the baseline when the text or kind of a criterion changes.",
   BaselineAlreadyRecorded: "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one.",
@@ -42212,6 +42389,10 @@ var CAPABILITIES2 = {
     kind: "unsupported",
     reason: "Doctor --fix changes installation settings without an equivalent native approval contract."
   },
+  machine: {
+    kind: "unsupported",
+    reason: "The look at the machine starts the agents and SDK tools the environment names, which a native call has no approval contract for; run `holyagent-cli machine`."
+  },
   "render detect": {
     kind: "unsupported",
     reason: "Probing for a browser starts the programs the environment names, which a native call has no approval contract for; run `holyagent-cli render detect`."
@@ -42693,7 +42874,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-e87681f2bc81", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-dc9bc65ad3f0", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
@@ -43368,8 +43549,8 @@ var refuseUnassignedWebTool = (event, agent) => {
 };
 var requirementsOf = (snapshot) => resolveIntent(snapshot).pipe(map5(({ id, revision, requirements }) => ({ id, revision, requirements })), catchTag2("NoActiveIntent", () => succeed6(undefined)));
 var nodeExecutable = (versions = process.versions, execPath = process.execPath) => versions["bun"] === undefined ? execPath : undefined;
-var isFile2 = (path) => runSync2(try_2(() => statSync4(path, { throwIfNoEntry: false })?.isFile() === true).pipe(orElseSucceed2(() => false)));
-var hasExecutableBit = (path) => runSync2(try_2(() => ((statSync4(path, { throwIfNoEntry: false })?.mode ?? 0) & 73) !== 0).pipe(orElseSucceed2(() => false)));
+var isFile2 = (path) => runSync2(try_2(() => statSync5(path, { throwIfNoEntry: false })?.isFile() === true).pipe(orElseSucceed2(() => false)));
+var hasExecutableBit = (path) => runSync2(try_2(() => ((statSync5(path, { throwIfNoEntry: false })?.mode ?? 0) & 73) !== 0).pipe(orElseSucceed2(() => false)));
 var ABSOLUTE_FOLDER = /^\//;
 var findBun = ({ env = process.env, exists = isFile2, executable = hasExecutableBit } = {}, refusal = () => {
   return;
@@ -43422,7 +43603,7 @@ var joinNotices = (first, second) => {
 var joinOptional = (first, second) => second === undefined ? first : joinNotices(first, second);
 var NOT_A_REPOSITORY2 = /not a git repository/i;
 var outsideRepositories = (project) => runSync2(try_2(() => {
-  if (!statSync4(project).isDirectory())
+  if (!statSync5(project).isDirectory())
     return false;
   for (let folder = resolve19(project);; folder = dirname26(folder)) {
     for (const name of [".git", "HEAD"])

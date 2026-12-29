@@ -1,0 +1,119 @@
+/// The rollout that Codex keeps of a thread: a line of JSON for each item of it, with what it says in `payload`.
+///
+/// A request has a line of its own since Codex names its responses, with the tokens and the model. Older versions only tell
+/// the tokens of the thread so far, more than once for the same request. A thread that was made from another one starts
+/// with a copy of its lines, which keep the ids of the responses and turns but not their times.
+namespace usage
+
+/// The thread that a rollout is of. A subagent has a thread of its own, and `root` is the one that a person talks with.
+/// `role` is what kind of subagent it is, empty where Codex does not say.
+pub struct Thread { pub id: str, pub root: str, pub role: str }
+
+/// The thread that the first line of a rollout tells of, none for any other line.
+pub fn thread_in(line: std.json.DocNode) -> Option<Thread> fails { Odd } {
+    if kind_of(line)? != "session_meta" { return .None }
+    let meta = object_at(line, "payload")? ?? return .None
+    let id = text_at(meta, "id", true)? ?? return .None
+    // An older version names the parent in `source`, and as the session of a subagent the subagent itself.
+    let parent = text_at(meta, "parent_thread_id", true)?
+    let role = text_at(meta, "agent_role", true)?
+    if meta.get("source") is .Some(source) && source.get("subagent") is .Some(agent) && agent.get("thread_spawn") is .Some(spawn) {
+        if parent.is_none() { parent = text_at(spawn, "parent_thread_id", true)? }
+        if role.is_none() { role = .Some(text_at(spawn, "agent_role", true)? ?? "default") }
+    }
+    let root = text_at(meta, "session_id", true)? ?? id
+    .Some(Thread { root: if root == id { parent ?? id.clone() } else { root }, id, role: role ?? "" })
+}
+
+/// The thread that the rollout `path` is of, or none where it does not say.
+pub fn thread_at(path: str) -> Option<Thread> needs { std.sys.Fs } {
+    let line = first_line(path) catch { Unreadable {} => return .None }
+    let doc = std.json.Doc.new()
+    try {
+        read_line(mut doc, line.view_of())?
+        thread_in(doc.root())?
+    } catch { Odd {} => .None }
+}
+
+/// A request that a line tells of. `is_agent` is whether Codex made it to review what the agent does.
+pub struct CodexRequest { pub id: str, pub model: Option<str>, pub tokens: Tokens, pub is_agent: bool }
+
+/// What is known at a line of a rollout.
+pub struct Rollout {
+    /// Whether the first line, which says whose thread it is, was read. Others like it are of the threads it was made from.
+    has_begun: bool = false
+    /// The turn that the thread is in.
+    pub turn: str = ""
+    pub provider: Option<str> = .None
+    model: Option<str> = .None
+    /// The tokens of the thread so far, and whether its requests have lines of their own.
+    total: Tokens = Tokens {}
+    names_requests: bool = false
+}
+
+/// The folder with the rollouts, in a folder for each day.
+priv fn codex_sessions() -> str needs { std.sys.Env } {
+    std.path.join(variable("CODEX_HOME") ?? std.path.join(variable("HOME") ?? "", ".codex"), "sessions")
+}
+
+/// The parts of the tokens that Codex tells. Its input has those of the cache in it.
+priv fn codex_tokens(usage: std.json.DocNode) -> Tokens fails { Odd, Unclear } {
+    let input = count_at(usage, "input_tokens")?
+    let read = std.num.min(count_at(usage, "cached_input_tokens")?, input)
+    let written = std.num.min(count_at(usage, "cache_write_input_tokens")?, input - read)
+    Tokens { input: input - read - written, cache_read: read, cache_write: written, output: count_at(usage, "output_tokens")? }
+}
+
+/// Notes the turn and the model where `payload` says them.
+priv fn Rollout.enter(mut it: Rollout, payload: std.json.DocNode) -> () fails { Odd } {
+    let model = text_at(payload, "model", true)?
+    if text_at(payload, "turn_id", true)? is .Some(turn) { it.turn = turn }
+    if model.is_some() { it.model = model }
+}
+
+/// The request that raised the tokens of the thread to those of `payload`, where no other line tells of it.
+priv fn Rollout.raise(mut it: Rollout, payload: std.json.DocNode) -> Option<CodexRequest> fails { Odd, Unclear } {
+    let info = object_at(payload, "info", true)? ?? return .None
+    let total = codex_tokens(object_at(info, "total_token_usage", true)? ?? return .None)?
+    let tokens = codex_tokens(object_at(info, "last_token_usage", true)? ?? return .None)?
+    if it.names_requests || total == it.total { return .None }
+    it.total = total
+    .Some(CodexRequest { id: "${it.turn}:${total.total()}:${total.output}", model: it.model.clone(), tokens, is_agent: false })
+}
+
+/// Reads a line, and gives the request that it tells of.
+pub fn Rollout.read(mut it: Rollout, line: std.json.DocNode) -> Option<CodexRequest> fails { Odd, Unclear } {
+    let kind = kind_of(line)?
+    let payload = object_at(line, "payload")? ?? return .None
+    match kind {
+        "session_meta" => {
+            let id = text_at(payload, "id", true)?
+            let provider = text_at(payload, "model_provider", true)?
+            if it.has_begun { return .None }
+            it.has_begun = true
+            it.turn = id ?? ""
+            it.provider = provider
+        }
+        "turn_context" => it.enter(payload)?
+        "token_usage_record" => {
+            let id = text_at(payload, "response_id")? ?? fail Odd {}
+            let model = text_at(payload, "model", true)?
+            let tokens = codex_tokens(object_at(payload, "usage")? ?? fail Odd {})?
+            it.names_requests = true
+            return .Some(CodexRequest { id, model: if model.is_some() { model } else { it.model.clone() }, tokens, is_agent: false })
+        }
+        "event_msg" => match kind_of(payload)? {
+            "task_started" | "turn_started" => it.enter(payload)?
+            "token_count" => return it.raise(payload)?
+            "raw_response_completed" => {
+                let id = text_at(payload, "response_id")? ?? fail Odd {}
+                let review = object_at(payload, "guardian", true)? ?? return .None
+                let usage = object_at(payload, "token_usage", true)? ?? return .None
+                return .Some(CodexRequest { id, model: text_at(review, "model", true)?, tokens: codex_tokens(usage)?, is_agent: true })
+            }
+            _ => {}
+        }
+        _ => {}
+    }
+    .None
+}

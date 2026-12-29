@@ -1,9 +1,10 @@
 /// The sessions of a host on this machine, each with its files.
 namespace telemetry
 
-/// A file of a session, or of a subagent of it.
+/// A file of a session, or of a subagent of it. `descriptor` is a file with what the session says of the subagent, for a host
+/// that has one.
 @derive(Eq, Show)
-struct Transcript { path: str, is_agent: bool }
+struct Transcript { path: str, is_agent: bool, descriptor: Option<str> }
 
 struct Found {
     key: str
@@ -16,23 +17,20 @@ struct Found {
 /// The sessions in `folder`, the one that was not changed for the longest time first, so that a session comes before those
 /// that were made from it.
 priv fn sessions_of(harness: Harness, folder: str) -> Vec<Found> needs { std.sys.Fs } {
-    let paths: Vec<str> = []
-    usage.find_sessions(folder, mut paths)
-    paths.sort()
+    let files = transcripts_in(harness, folder)
+    files.sort_by { a, b => a.1.path.cmp(b.1.path) }
     let sessions: Map<str, Vec<Transcript>> = Map.new()
-    for path in paths {
-        // A folder above that is called `subagents` has no part in it.
-        let (id, is_agent) = session_at(harness, path[folder.len()..].clone())
-        sessions.push_entry(id, Transcript { path: path.clone(), is_agent })
-    }
+    for (id, file) in files { sessions.push_entry(id.clone(), file.clone()) }
     let found: Vec<Found> = []
     for (id, files) in sessions.entries() {
         let changed_at: i64 = 0
         let marks = ""
-        for file in files {
-            let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(file.path)) catch { std.sys.IoError { .. } => continue }
+        let paths = [file.path.clone() for file in files]
+        for file in files { if file.descriptor is .Some(path) { paths.push(path.clone()) } }
+        for path in paths {
+            let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => continue }
             changed_at = std.num.max(changed_at, info.modified.ns)
-            marks.push("${file.path[folder.len()..]} ${info.len} ${info.modified.ns}\n")
+            marks.push("${path[folder.len()..]} ${info.len} ${info.modified.ns}\n")
         }
         let own = [file.clone() for file in files if !file.is_agent]
         own.append_cloned([file.clone() for file in files if file.is_agent])

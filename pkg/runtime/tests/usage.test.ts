@@ -372,10 +372,14 @@ describe("loading the session files of this machine", () => {
     expect(sessionFolders({ HOME: "/home/a" })).toEqual({
       claude: "/home/a/.claude/projects",
       pi: "/home/a/.pi/agent/sessions",
+      codex: "/home/a/.codex/sessions",
     })
-    expect(
-      sessionFolders({ HOME: "/home/a", CLAUDE_CONFIG_DIR: "/c", PI_CODING_AGENT_DIR: "/p" }),
-    ).toEqual({ claude: "/c/projects", pi: "/p/sessions" })
+    const given = { CLAUDE_CONFIG_DIR: "/c", PI_CODING_AGENT_DIR: "/p", CODEX_HOME: "/x" }
+    expect(sessionFolders({ HOME: "/home/a", ...given })).toEqual({
+      claude: "/c/projects",
+      pi: "/p/sessions",
+      codex: "/x/sessions",
+    })
   })
 
   // A FIFO has no end until a writer closes it, so reading one blocks: the test times out if the

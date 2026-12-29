@@ -1,0 +1,76 @@
+/// What a value has to be past its type. A rule may refuse what the TypeScript, which is asked then, allows, but it may
+/// not allow what that refuses.
+namespace setup
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Member { integration: Integration, roles: Option<Vec<CouncilRole>> }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum Integration { Claude, Pi, Codex }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum CouncilRole { Delegate, Review, Opine }
+
+priv fn is_letter_or_digit(c: u8) -> bool { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') }
+
+/// Whether `text` is a whole number without zeros before it.
+priv fn is_count(text: str) -> bool {
+    std.bytes.of_str(text).all({ c => c >= '0' && c <= '9' }) && !text.is_empty() && (text == "0" || !text.starts_with("0"))
+}
+
+/// Whether `text` is a release: `latest`, `next`, `dev` or a version, which goes into a command that runs as root.
+priv fn is_channel(text: str) -> bool {
+    if text is "latest" | "next" | "dev" { return true }
+    let dash = text.find("-") ?? text.len()
+    let numbers = text[..dash].clone().split(".")
+    if numbers.len() != 3 || !numbers.all({ it => is_count(it) }) { return false }
+    if dash == text.len() { return true }
+    text[dash + 1..].clone().split(".").all { part => !part.is_empty() && std.bytes.of_str(part).all({ c => is_letter_or_digit(c) || c == '-' }) }
+}
+
+/// How keys of common services start, in small letters.
+priv const KEYS: [str; 14] = ["sk-", "pk-", "rk-", "gho_", "ghp_", "ghu_", "ghs_", "ghr_", "github_pat_", "xox", "akia", "asia", "aiza", "eyj"]
+
+/// Whether `text` is a short plain name that does not look like a key: it is printed and shared.
+priv fn is_machine_name(text: str) -> bool {
+    let bytes = std.bytes.of_str(text)
+    if bytes.is_empty() || bytes.len() > 40 || !is_letter_or_digit(bytes[0]) { return false }
+    let run: u64 = 0
+    for c in bytes {
+        run = if is_letter_or_digit(c) { run + 1 } else { 0 }
+        if run >= 24 || (run == 0 && c != ' ' && c != '.' && c != '_' && c != '-') { return false }
+    }
+    let small = std.text.lower(text)
+    !KEYS.any { it => small.starts_with(it) }
+}
+
+/// Whether the members are known integrations, each once, with roles that are named once.
+priv fn are_members(value: toon.Value) -> bool {
+    let text = value.to_json()
+    // An `Option` takes a null for a missing field.
+    if text.contains("null") { return false }
+    let members = std.json.decode<Vec<Member>>(text) catch { std.json.Bad { .. } => return false }
+    for i in 0..members.len() {
+        for j in 0..i { if members[i].integration == members[j].integration { return false } }
+        let .Some(roles) = members[i].roles else { continue }
+        if roles.is_empty() { return false }
+        for k in 0..roles.len() { for j in 0..k { if roles[k] == roles[j] { return false } } }
+    }
+    true
+}
+
+fn Rule.allows(rule: Rule, value: toon.Value) -> bool {
+    match rule {
+        .Channel => value is .Text(text) && is_channel(text)
+        .MachineName => value is .Text(text) && is_machine_name(text)
+        .Interval => value is .Number(minutes) && INTERVALS.any({ it => it.to_f64() == minutes })
+        .Prices => value is .Object(prices) && prices.values_view().all({ it => it is .Number(price) && price > 0.0 && std.f64.is_finite(price) })
+        .Members => are_members(value)
+        .Filled => value is .Array(items) && !items.is_empty()
+        // Old names of models are read as new ones there.
+        .Model => false
+    }
+}

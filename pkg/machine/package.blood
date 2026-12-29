@@ -1,0 +1,6 @@
+/// What agents find on a machine, looked up without changing anything on it.
+Package {
+    name: "machine"
+    caps: []
+    test_caps: [.Fs, .Env, .Process]
+}

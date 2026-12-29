@@ -7,7 +7,7 @@ let spent = usage.spent_by(agent)?                    // tokens, calls and dolla
 let report = usage.report_by(agent)?                  // the report it ended with, none while it works
 let saved = usage.thread_report(assignment, start)?   // the report of a thread of `agy` in T3 Code
 let results = usage.results_in(journal)?              // what the agents of a workflow of Claude Code gave back
-let all = usage.overview()?                           // the tokens of all sessions of Claude Code and Pi here
+let all = usage.overview()?                           // the tokens of all sessions of the hosts here
 ```
 
 | File                            | Has                                                                       |
@@ -15,6 +15,8 @@ let all = usage.overview()?                           // the tokens of all sessi
 | `lines.blood`                   | The lines of a file in pieces, from its start or back from its end        |
 | `fields.blood`                  | The fields of a line, as strict as the TypeScript version                 |
 | `claude.blood`, `agy.blood`     | The transcripts of an agent                                               |
+| `codex.blood`                   | The requests in a rollout of Codex                                        |
+| `pi.blood`                      | The entries of a session of Pi, with their requests                       |
 | `journal.blood`                 | The journal of a workflow                                                 |
 | `price.blood`, `prices.blood`   | What a call costs, and the price lists as `mise run build` writes them    |
 | `sessions.blood`, `tally.blood` | The session files, and what they add up to with each call counted once    |

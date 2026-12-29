@@ -120,11 +120,11 @@ const check = (
   )
 
 /**
- * The lines the Pi checks added, which come after the three of bun, ctx7 and the settings. The tool
- * settings hints are left out here; setup-pi-settings.test.ts covers them.
+ * The lines the Pi checks added, which come after the four of bun, ctx7, the settings and the
+ * screen. The tool settings hints are left out here; setup-pi-settings.test.ts covers them.
  */
 const piLines = (report: { readonly lines: ReadonlyArray<string> }) =>
-  report.lines.slice(3).filter((line) => !line.startsWith("~ tool settings "))
+  report.lines.slice(4).filter((line) => !line.startsWith("~ tool settings "))
 
 /** The Pi lines of a project or local scope report, which a notice line may shift; found by name. */
 const lineNamed = (report: { readonly lines: ReadonlyArray<string> }, name: string) =>
@@ -430,6 +430,15 @@ describe("holyagent doctor, capabilities", () => {
             : [line.replace("normal form", "headless form")],
       ),
     ])
+  })
+
+  test("a machine without a display whose system gives a screen is said to have one", async () => {
+    await write(globalSettings(), { packages: [SOURCE, ...DEFAULT_SOURCES] })
+    const program = join(home, "bin/t1omarchy")
+    await mkdir(dirname(program), { recursive: true })
+    await writeFile(program, "#!/bin/sh\n", { mode: 0o755 })
+    const report = await doctorIn("headless", { PATH: dirname(program) })
+    expect(lineNamed(report, "screen")).toBe("ok   screen: the commands of `t1omarchy screen`")
   })
 
   describe("the health probes of one entry", () => {

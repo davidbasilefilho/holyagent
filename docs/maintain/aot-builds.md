@@ -12,7 +12,7 @@ Without a matching build, the plain JavaScript runs with the same output. Codex 
 | Caller            | Answered in Blood                                                                                                                                                                                                 |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Claude Code hooks | `session-start`, `root-rules`, `push-check`, `stop-reminder`, `work-tree`                                                                                                                                         |
-| `holyagent-cli`   | `status`, `reconcile`, `plan`, `intent`, `assignment`, `hillclimb`, `state`, `note`, `vcs`, `lease`, and `telemetry usage`                                                                                        |
+| `holyagent-cli`   | `status`, `reconcile`, `plan`, `intent`, `assignment`, `hillclimb`, `state`, `note`, `vcs`, `lease`, `machine`, `settings`, and `telemetry usage`                                                                 |
 | Pi's native tools | The same operations, through `holyagent operation pi <name>`                                                                                                                                                      |
 | The JavaScript    | `holyagent collect` reads the sessions for `telemetry collect` and the background sync, and `holyagent pages` writes the telemetry pages after a merge ([telemetry v2](telemetry-v2.md)). JavaScript has neither. |
 

@@ -2,5 +2,6 @@
 Package {
     name: "toon_bench"
     entry: "toon_bench.main"
+    deps: [Dep { name: "toon" }]
     caps: [.Env, .Fs, .Stdio]
 }

@@ -1,0 +1,124 @@
+/// The Android SDK and what its emulator still needs.
+namespace machine
+
+/// How far the emulator is ready, each step after the one before it.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum AndroidState {
+    /// No SDK where one should be.
+    NoSdk,
+    /// Without platform-tools or the emulator.
+    NoTools,
+    /// Without the current command-line tools, by which T3 Code finds the devices.
+    NoCommandLineTools,
+    /// The emulator did not say which devices there are.
+    Unknown,
+    /// No virtual device with a system image.
+    NoDevice,
+    NoAcceleration,
+    /// Without an FFmpeg that has libx264, which T3 Code needs to show the device.
+    NoVideo,
+    Ready,
+}
+
+@derive(std.Json)
+pub struct Android { pub sdk: str, pub state: AndroidState }
+
+/// What can be told of an SDK before its programs are asked.
+priv enum Sdk { Settled(Android), Open(str) }
+
+priv fn sdk_here(project: Project) -> Sdk needs { std.sys.Fs, std.sys.Env } {
+    let usual = if std.os.target() is .MacOs { "Library/Android/sdk" } else { "Android/Sdk" }
+    let named = variable("ANDROID_HOME") ?? variable("ANDROID_SDK_ROOT") ?? std.path.join(home(), usual)
+    if !project.is_apart(named) || !is_folder(named) { return .Settled(Android { sdk: named, state: .NoSdk }) }
+    let sdk = std.sys.Fs.resolve(named) ?? named
+    if !project.has_program(sdk, "platform-tools/adb") || !project.has_program(sdk, "emulator/emulator") { return .Settled(Android { sdk, state: .NoTools }) }
+    if !project.has_program(sdk, "cmdline-tools/latest/bin/avdmanager") { return .Settled(Android { sdk, state: .NoCommandLineTools }) }
+    .Open(sdk)
+}
+
+/// Whether `path` in `folder` does not lead out of it.
+fn Project.has_inside(it: Project, folder: str, path: str) -> bool needs { std.sys.Fs } {
+    let whole = std.path.join(folder, path)
+    it.is_apart(whole) && is_in(std.sys.Fs.resolve(whole) ?? "", std.sys.Fs.resolve(folder) ?? folder)
+}
+
+fn Project.has_program(it: Project, sdk: str, path: str) -> bool needs { std.sys.Fs } {
+    it.has_inside(sdk, path) && is_program(std.path.join(sdk, path))
+}
+
+/// The questions that `state_of` takes the answers of: the devices, the acceleration and the encoders of FFmpeg.
+priv fn sdk_questions(project: Project, sdk: str) -> Vec<std.sys.Command> needs { std.sys.Fs, std.sys.Env } {
+    let emulator = std.path.join(sdk, "emulator/emulator")
+    let own: Vec<str> = ["ANDROID_HOME=$sdk", "ANDROID_SDK_ROOT=$sdk"]
+    let questions: Vec<std.sys.Command> = [question(emulator, ["-list-avds"], own), question(emulator, ["-accel-check"], own)]
+    let given = (variable("SERVE_EMU_FFMPEG") ?? "").trim().clone()
+    let name = if given.is_empty() { "ffmpeg" } else { given }
+    if project.found(name) is .Some(program) {
+        let encoders = question(program, ["-hide_banner", "-encoders"])
+        // With FFREPORT it would write a file.
+        encoders.env = .Some([])
+        questions.push(encoders)
+    }
+    questions
+}
+
+/// The value of `key` in lines of `key=value`.
+priv fn setting(text: str, key: str) -> Option<str> {
+    for line in text.lines() { if value_of(line, key) is .Some(value) { return .Some(value) } }
+    .None
+}
+
+/// Whether the virtual device `name` has a system image of the SDK.
+priv fn has_image(project: Project, sdk: str, name: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    let folders: Vec<str> = []
+    if variable("ANDROID_AVD_HOME") is .Some(folder) { folders.push(folder) }
+    for key in ["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"] { if variable(key) is .Some(folder) { folders.push(std.path.join(folder, "avd")) } }
+    folders.push(std.path.join(home(), ".android/avd"))
+    for folder in folders {
+        let pointer = std.path.join(folder, "$name.ini")
+        if !(std.sys.Fs.exists(pointer) ?? true) { continue }
+        // The first folder that has the device counts, whatever it says.
+        if !project.has_inside(folder, "$name.ini") { return false }
+        let .Some(device) = setting(text_of(pointer, 65_536) ?? "", "path") else { return false }
+        if !project.is_apart(device) || !project.has_inside(device, "config.ini") { return false }
+        let .Some(image) = setting(text_of(std.path.join(device, "config.ini"), 65_536) ?? "", "image.sysdir.1") else { return false }
+        let path = std.path.join(image, "system.img")
+        return project.has_inside(sdk, path) && followed(std.path.join(sdk, path)) is .Some(found) && found.kind == .File && found.len > 0
+    }
+    false
+}
+
+priv fn has_x264(encoders: str) -> bool {
+    encoders.lines().any { line =>
+        let words = line.split_whitespace()
+        words.len() > 1 && words[0].starts_with("V") && words[1] == "libx264"
+    }
+}
+
+/// `accel:` and then a line that starts with the number 0.
+priv fn is_accelerated(said: str) -> bool {
+    let lines = said.lines()
+    let .Some(at) = lines.find_index({ line => line.trim_end() == "accel:" }) else { return false }
+    at + 1 < lines.len() && (lines[at + 1] == "0" || lines[at + 1].starts_with("0 "))
+}
+
+priv fn state_of(project: Project, sdk: str, said: [Option<str>]) -> AndroidState needs { std.sys.Fs, std.sys.Env } {
+    let .Some(devices) = said[0] else { return .Unknown }
+    if !devices.lines().any({ line => is_plain_name(line.trim()) && has_image(project, sdk, line.trim()) }) { return .NoDevice }
+    if !(said[1] is .Some(acceleration) && is_accelerated(acceleration)) { return .NoAcceleration }
+    if said.len() > 2 && said[2] is .Some(encoders) && has_x264(encoders) { .Ready } else { .NoVideo }
+}
+
+fn AndroidState.text(it: AndroidState) -> str {
+    match it {
+        .NoSdk => "no Android SDK",
+        .NoTools => "the SDK has no platform-tools or no emulator",
+        .NoCommandLineTools => "the SDK has no current command-line tools",
+        .Unknown => "unknown, as the emulator did not answer",
+        .NoDevice => "no virtual device with a system image",
+        .NoAcceleration => "no hardware acceleration",
+        .NoVideo => "no FFmpeg with libx264",
+        .Ready => "ready",
+    }
+}

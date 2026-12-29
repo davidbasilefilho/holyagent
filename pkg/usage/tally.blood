@@ -3,7 +3,7 @@ namespace usage
 
 @derive(Copy, Eq, std.Json)
 @std.Json(rename_all: "lowercase")
-priv enum Source { Claude, Pi }
+priv enum Source { Claude, Pi, Codex }
 
 /// Tokens that a session file records. What a host records beside the answers of a model, as a summary, is no turn.
 priv struct Entry { at: Option<std.time.Timestamp>, provider: str, model: str, tokens: Tokens, is_turn: bool }
@@ -42,7 +42,7 @@ priv fn media_in(content: std.json.DocNode, depth: u64 = 0) -> Media {
     while blocks.next(content) is .Some(block) {
         let .Some(node) = block.get("type") else { continue }
         match node.as_str() ?? "" {
-            "image" => found.images += 1
+            "image" | "input_image" => found.images += 1
             "video" => found.videos += 1
             "tool_result" => { if block.get("content") is .Some(inner) { found = found.plus(media_in(inner, depth + 1)) } }
             _ => {}
@@ -83,47 +83,36 @@ priv fn count_claude(mut tally: Tally, line: std.json.DocNode) -> () fails { Odd
     keep(mut tally.entries, "claude:$key", Entry { at: time_of(written)?, provider: "anthropic", model: fit_name(model), tokens: used, is_turn: true })
 }
 
-/// What Pi says of a call: beside the message of the model, or in the line where there is no message.
-priv struct PiCall { provider: Option<str> = .None, model: Option<str> = .None, tokens: Option<Tokens> = .None }
-
-priv fn pi_call(object: std.json.DocNode) -> PiCall fails { Odd, Unclear } {
-    let call = PiCall { provider: text_at(object, "provider")?, model: text_at(object, "model")? }
-    if object_at(object, "usage")? is .Some(usage) {
-        call.tokens = .Some(Tokens {
-            input: count_at(usage, "input")?, cache_read: count_at(usage, "cacheRead")?, cache_write: count_at(usage, "cacheWrite")?
-            output: count_at(usage, "output")?
-        })
-    }
-    call
+/// Counts a line of a session of Pi.
+priv fn count_pi(mut tally: Tally, line: std.json.DocNode) -> () fails { Odd, Unclear } {
+    let .Some(entry) = pi_entry(line)? else { return }
+    if entry.kind == "message" {
+        if object_at(line, "message")? is .Some(message) { count_media(mut tally, .Pi, entry.id, message.get("content")) }
+    } else if entry.kind == "custom_message" { count_media(mut tally, .Pi, entry.id, line.get("content")) }
+    let .Some(call) = entry.request else { return }
+    let (provider, model) = (fit_name(call.provider), fit_name(call.model))
+    keep(mut tally.entries, "pi:${entry.id}", Entry { at: time_of(entry.at)?, provider, model, tokens: call.tokens, is_turn: call.by == .Model })
 }
 
-/// Counts a line of a session of Pi. A fork copies the lines before it, which keep their id and time.
-priv fn count_pi(mut tally: Tally, line: std.json.DocNode) -> () fails { Odd, Unclear } {
-    let kind = kind_of(line)?
-    let id = text_at(line, "id")?
+/// Counts a line of a session of Codex. The images of a message have the turn as their key, with how many came before.
+priv fn count_codex(mut tally: Tally, mut rollout: Rollout, mut messages: Map<str, u64>, line: std.json.DocNode) -> () fails { Odd, Unclear } {
+    let request = rollout.read(line)?
     let written = text_at(line, "timestamp")?
-    let call = pi_call(line)?
-    let content = line.get("content")
-    let sent = written.clone() ?? ""
-    let is_turn = false
-    if object_at(line, "message")? is .Some(message) {
-        let role = text_at(message, "role")? ?? ""
-        let own = pi_call(message)?
-        if message.get("timestamp") is .Some(node) {
-            if !node.is_number() { fail Odd {} }
-            if written.is_none() { sent = std.text.from_utf8_lossy(node.raw_bytes()) }
+    if request is .Some(call) {
+        let provider = fit_name(rollout.provider)
+        keep(mut tally.entries, "codex:${call.id}", Entry { at: time_of(written)?, provider, model: fit_name(call.model), tokens: call.tokens, is_turn: true })
+        return
+    }
+    if kind_of(line)? != "response_item" { return }
+    let item = object_at(line, "payload")? ?? return
+    match kind_of(item)? {
+        "message" => {
+            if text_at(item, "role", true)? != .Some("user") { return }
+            let before = messages.get_cloned(rollout.turn) ?? 0
+            messages.insert(rollout.turn.clone(), before + 1)
+            count_media(mut tally, .Codex, "${rollout.turn}:$before", item.get("content"))
         }
-        if kind == "message" {
-            content = message.get("content")
-            is_turn = role == "assistant"
-            // The calls that a tool made name no model.
-            call = if is_turn { own } else { PiCall { tokens: if role == "toolResult" { own.tokens } else { .None } } }
-        }
-    } else if kind == "message" { content = .None }
-    let .Some(entry) = id else { return }
-    let key = "$entry@$sent"
-    if kind is "message" | "custom_message" { count_media(mut tally, .Pi, key, content) }
-    let .Some(used) = call.tokens else { return }
-    if kind == "custom_message" { return }
-    keep(mut tally.entries, "pi:$key", Entry { at: time_of(written)?, provider: fit_name(call.provider), model: fit_name(call.model), tokens: used, is_turn })
+        "function_call_output" | "custom_tool_call_output" => count_media(mut tally, .Codex, text_at(item, "call_id")? ?? fail Odd {}, item.get("output"))
+        _ => {}
+    }
 }

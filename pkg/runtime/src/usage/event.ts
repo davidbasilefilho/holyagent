@@ -1,10 +1,6 @@
 import { looksLikeCredential } from "../telemetry/credential.ts"
 
-/**
- * The host whose session files a usage event was read from. No reader produces `codex` events yet,
- * so a Codex session's tokens are not counted until one does; the source is named here so the
- * report and its readers carry it.
- */
+/** The host whose session files a usage event was read from. */
 export type UsageSource = "claude" | "pi" | "codex"
 
 /** Tokens split the way the hosts bill them. The four parts never overlap. */
@@ -108,7 +104,7 @@ export const safeTime = (value: string | undefined | null): string | undefined =
   return Number.isNaN(time) ? undefined : new Date(time).toISOString()
 }
 
-const MEDIA = new Set(["image", "video"])
+const MEDIA = new Set(["image", "input_image", "video"])
 
 /**
  * Counts the image and video blocks in message content: the blocks of the array, and the blocks
@@ -122,7 +118,7 @@ export const countMedia = (content: unknown): { images: number; videos: number }
       if (typeof block !== "object" || block === null) continue
       const { type, content: inner } = block as { type?: unknown; content?: unknown }
       if (typeof type === "string" && MEDIA.has(type))
-        found[type === "image" ? "images" : "videos"] += 1
+        found[type === "video" ? "videos" : "images"] += 1
       else if (type === "tool_result") walk(inner, depth + 1)
     }
   }

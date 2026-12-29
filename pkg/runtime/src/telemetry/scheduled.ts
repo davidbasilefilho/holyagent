@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 
 import { Effect } from "effect"
 
-import { collectSessions, SCHEDULED_SECONDS } from "./collect.ts"
+import { collectingHost, collectSessions, SCHEDULED_SECONDS } from "./collect.ts"
 import { HARNESSES, type Harness, telemetryFolder } from "./folder.ts"
 import { optedOut } from "./record.ts"
 import { sync, TelemetryFailed } from "./repository.ts"
@@ -38,9 +38,9 @@ export interface ScheduledRun {
  * where a person turns telemetry off for it. A repository whose sync fails does not stop the
  * others; the run fails with {@link TelemetryFailed} after the last one, naming each, and the
  * outcome of each stays in its folder for `telemetry` to show. `script` is the CLI bundle that
- * runs, which places the Claude Code folder (see `telemetryFolder`). The sessions of Claude Code
- * are read before its repository is synced (see `collectSessions`), so that they leave with it; one
- * that cannot be read holds no sync back.
+ * runs, which places the Claude Code folder (see `telemetryFolder`). The sessions of every host are
+ * read once, before the repository that they go to is synced (see `collectSessions`), so that they
+ * leave with it; one that cannot be read holds no sync back.
  */
 export const scheduledRun = (
   env: Env,
@@ -49,6 +49,7 @@ export const scheduledRun = (
   Effect.gen(function* () {
     const synced: ScheduledHarness[] = []
     let sessions: string | undefined
+    const collecting = yield* collectingHost(env, script)
     for (const harness of HARNESSES) {
       const scoped = { ...env, HOLYAGENT_HOST: harness }
       const folder = telemetryFolder(harness, scoped, script)
@@ -59,8 +60,8 @@ export const scheduledRun = (
         !(yield* telemetryAutosync(scoped, harness))
       )
         continue
-      if (harness === "claude")
-        sessions = yield* collectSessions(folder, scoped, SCHEDULED_SECONDS).pipe(
+      if (harness === collecting)
+        sessions = yield* collectSessions(env, SCHEDULED_SECONDS, script).pipe(
           Effect.catch((error) => Effect.succeed(error.message)),
         )
       const done = yield* Effect.result(sync(folder, scoped))

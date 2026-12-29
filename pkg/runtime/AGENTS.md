@@ -4,7 +4,7 @@ Open the `instruction-writing` skill before creating, editing, moving, or removi
 
 ## Authoring model and rewrites
 
-Since 2026-12-28, Gemini 4 Neon at high effort through `agy` writes the instruction text, because the maintainer found its writing the clearest. Keep this date and reason here so a later model can be compared against it. When rewriting instruction text, do it in a clean room from verified facts rather than editing the old phrasing.
+Assign every new or rewritten instruction text to a strong writer in a clean room, giving only the facts, aim, and limits, never the current text; seeing it keeps old phrasing. Check the result fact by fact without rewording it. Today use Gemini 4 Neon at high effort through `agy`, chosen by the maintainer on 2026-12-28 for the clearest writing. Keep this date and reason here so a later model can be compared against it.
 
 ## Workflow and layout
 
