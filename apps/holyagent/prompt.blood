@@ -15,6 +15,9 @@ priv struct Payload {
     transcript_path: Option<str>,
     prompt: Option<str>,
     tool_input: Option<ToolInput>,
+    stop_hook_active: Option<std.json.Value>,
+    background_tasks: Option<std.json.Value>,
+    session_crons: Option<std.json.Value>,
 }
 
 /// What is said to a main thread that is not the root, which has the root text as its prompt.

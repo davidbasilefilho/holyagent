@@ -5,6 +5,8 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
+import { SNOOZE, withState } from "./state.ts"
+
 // Each hook in Blood against the one in JavaScript: the same input in two equal places has to give
 // the same answer and leave the same files.
 const repository = join(import.meta.dir, "../../..")
@@ -16,7 +18,7 @@ type Env = Record<string, string>
 /** What a case changes in its place before the hook runs. */
 interface Case {
   /** `root-rules` when absent. */
-  readonly hook?: "root-rules" | "push-check"
+  readonly hook?: "root-rules" | "push-check" | "stop-reminder"
   readonly payload: unknown
   readonly env?: (root: string) => Env
   readonly prepare?: (root: string) => Promise<unknown>
@@ -86,12 +88,16 @@ const run = async (root: string, native: boolean, { hook = "root-rules", payload
 /** The files the hook may write, with what differs between two runs taken out. */
 const left = async (root: string) => {
   const files: Record<string, string> = {}
-  for (const folder of ["tmp", "data", "home"])
-    for (const name of await readdir(join(root, folder), { recursive: true, withFileTypes: true }))
+  for (const folder of ["tmp", "data", "home", "project/.holyagent", "project/.git/holyagent"])
+    for (const name of await readdir(join(root, folder), {
+      recursive: true,
+      withFileTypes: true,
+    }).catch(() => []))
       if (name.isFile()) {
         const path = join(name.parentPath, name.name)
         files[path.slice(root.length)] = (await Bun.file(path).text())
           .replaceAll(/"at":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"at"')
+          .replaceAll(/"at": \d{13}(?=\n)/g, '"at"')
           .replaceAll(/"ms":\d+(?:\.\d)?(?=,)/g, '"ms"')
       }
   return files
@@ -333,11 +339,273 @@ const PUSHES: Record<string, Omit<Case, "hook">> = {
   },
 }
 
+const stopping = (extra: Record<string, unknown> = {}) => ({
+  hook_event_name: "Stop",
+  session_id: "s1",
+  stop_hook_active: false,
+  background_tasks: [],
+  session_crons: [],
+  ...extra,
+})
+const inTranscript = { transcript_path: "$ROOT/log.jsonl" }
+const HOUR = 60 * MINUTE
+/** A message a person sent `ms` from now, which is after every change to the records. */
+const typed = (ms: number, extra: Record<string, unknown> = {}) => ({
+  type: "user",
+  promptSource: "typed",
+  timestamp: ago(-ms),
+  ...extra,
+})
+const andTranscript =
+  (state: Parameters<typeof withState>[0], ...lines: ReadonlyArray<unknown>) =>
+  async (root: string) => {
+    await withState(state)(root)
+    await transcript(...lines)(root)
+  }
+const told = (ms: number) => ({ at: Date.now() - ms })
+const THREAD = {
+  specialist: {
+    agentId: "thread:delegated-task:1",
+    model: "opus",
+    effort: "low",
+    startedAt: "2026-01-02T03:04:05.000Z",
+  },
+}
+
+const STOPS: Record<string, Omit<Case, "hook">> = {
+  "a stop with work left running, twice": {
+    payload: stopping(),
+    prepare: withState({
+      assignments: {
+        b2: { objective: `a\t\u202e b\u00a0 ${"é".repeat(300)}` },
+        b1: {},
+        b3: { state: "Succeeded", result: "done" },
+      },
+    }),
+    times: 2,
+  },
+  "a stop with work left running, in work mode": {
+    payload: stopping(),
+    prepare: withState({ mode: "work" }),
+  },
+  "a stop with work left running and records not sent, twice": {
+    payload: stopping(),
+    prepare: withState({ mode: "branch" }),
+    times: 2,
+  },
+  "a stop with the records sent": {
+    payload: stopping(),
+    prepare: withState({ mode: "branch", assignments: {}, sent: true }),
+  },
+  "a stop with records not sent, told an hour ago": {
+    payload: stopping(),
+    prepare: withState({
+      mode: "branch",
+      assignments: {},
+      local: { "reminders/fired/s1-unsent.json": told(HOUR) },
+    }),
+  },
+  "a stop with records not sent, told a minute ago": {
+    payload: stopping(),
+    prepare: withState({
+      mode: "branch",
+      assignments: {},
+      local: { "reminders/fired/s1-unsent.json": told(MINUTE) },
+    }),
+  },
+  "a stop with a new message, twice": {
+    payload: stopping(inTranscript),
+    prepare: andTranscript({ assignments: {} }, typed(HOUR)),
+    times: 2,
+  },
+  "a stop with everything to say in branch mode": {
+    payload: stopping(inTranscript),
+    prepare: andTranscript({ mode: "branch" }, typed(-HOUR), {
+      type: "attachment",
+      timestamp: ago(-HOUR),
+      attachment: { type: "queued_command", commandMode: "prompt", prompt: "x" },
+    }),
+  },
+  "a stop with only old messages and other lines": {
+    payload: stopping(inTranscript),
+    prepare: andTranscript(
+      { assignments: {} },
+      typed(-HOUR),
+      typed(HOUR, { isSidechain: true }),
+      typed(HOUR, { promptSource: "system" }),
+      { type: "assistant", timestamp: ago(-HOUR), text: '"promptSource"' },
+    ),
+  },
+  "a stop with a transcript that is not there": {
+    payload: stopping(inTranscript),
+    prepare: withState(),
+  },
+  "a stop with snoozed work, until the snooze is over": {
+    payload: stopping(),
+    prepare: withState({
+      assignments: { b1: { snooze: SNOOZE }, b2: { snooze: { ...SNOOZE, stops: 1 } } },
+    }),
+    times: 3,
+  },
+  "a stop with a counts file nobody can read": {
+    payload: stopping(),
+    prepare: withState({
+      assignments: { b1: { snooze: SNOOZE }, b2: {} },
+      local: { "reminders/snoozes.json": "{" },
+    }),
+  },
+  "a stop told a moment ago": {
+    payload: stopping(),
+    prepare: withState({ local: { "reminders/fired/s1.json": told(5000) } }),
+  },
+  "a stop told a while ago": {
+    payload: stopping(),
+    prepare: withState({ local: { "reminders/fired/s1.json": told(MINUTE) } }),
+  },
+  "a stop with a child session at work": {
+    payload: stopping(),
+    prepare: withState({ local: { "reminders/children/s1/c1.json": told(HOUR) } }),
+  },
+  "a stop with a child session not seen for a day": {
+    payload: stopping(),
+    prepare: withState({ local: { "reminders/children/s1/c1.json": told(24 * HOUR) } }),
+  },
+  "a stop with a thread of T3 Code at work": {
+    payload: stopping(),
+    prepare: withState({ assignments: { b1: THREAD } }),
+  },
+  "a stop with a thread of T3 Code that left its report": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState({ assignments: { b1: THREAD } })(root)
+      await Bun.write(join(root, "project/.git/holyagent/reports/assignment-b1.md"), "done")
+    },
+  },
+  "a stop with work of a parked Intent": {
+    payload: stopping(),
+    prepare: withState({
+      intent: { parked: { reason: "r", userAnswer: "yes", at: SNOOZE.at } },
+    }),
+  },
+  "a stop with work of a closed Intent": {
+    payload: stopping(),
+    prepare: withState({ intent: { state: "Closed", closeReason: "done" } }),
+  },
+  "a stop with work another session used": {
+    payload: stopping(),
+    prepare: withState({ touched: { intents: [], assignments: [] } }),
+  },
+  "a stop with a damaged Intent and a new message": {
+    payload: stopping(inTranscript),
+    prepare: andTranscript({ intent: false }, typed(HOUR)),
+  },
+  "a stop with an Assignment that has a field nobody knows": {
+    payload: stopping(),
+    prepare: withState({ assignments: { b1: { later: 1 } } }),
+  },
+  "a stop with a damaged file of the clone": {
+    payload: stopping(),
+    prepare: withState({ local: { "work-trees.json": "{" } }),
+  },
+  "a stop with records under their old names": {
+    payload: stopping(),
+    prepare: withState({ old: true }),
+  },
+  "a stop with a launch no record has yet": {
+    payload: stopping(),
+    prepare: withState({
+      local: { "launches/assignment-b1.json": { agentId: "a2", at: SNOOZE.at } },
+    }),
+  },
+  "a stop outside a repository": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState()(root)
+      await rm(join(root, "project/.git"), { recursive: true })
+    },
+  },
+  "a stop in a project without records": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState()(root)
+      await rm(join(root, "project/.holyagent"), { recursive: true })
+    },
+  },
+  "a stop with a mode nobody knows": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState()(root)
+      await $`git -C ${join(root, "project")} config holyagent.stateMode other`.quiet()
+    },
+  },
+  "a stop with the mode in the person's own settings": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState({ mode: "branch" })(root)
+      const project = join(root, "project")
+      await $`git -C ${project} config --unset holyagent.stateMode`.quiet()
+      await $`git -C ${project} remote set-url origin git@GitHub.com:Acme/App.git`.quiet()
+      await Bun.write(
+        join(root, "home/.gitconfig"),
+        '[holyagent "github.com/acme/app"]\n\tstateMode = branch\n',
+      )
+    },
+  },
+  "a stop with the mode in the project's file": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState({ mode: "branch" })(root)
+      const project = join(root, "project")
+      await Bun.write(join(project, ".holyagent/config.json"), '{"vcs":{"stateMode":"branch"}}')
+      await $`git -C ${project} add .holyagent && git -C ${project} -c user.name=x -c user.email=x@example.com -c commit.gpgsign=false commit -qm x && git -C ${project} push -q origin HEAD:main && git -C ${project} symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main && git -C ${project} config --unset holyagent.stateMode`.quiet()
+    },
+  },
+  "a stop with a state branch that holds work": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState()(root)
+      const project = join(root, "project")
+      await $`git -C ${project} branch other && git -C ${project} config holyagent.stateMode branch && git -C ${project} config holyagent.stateBranch other`.quiet()
+    },
+  },
+  "a stop with a state work tree that is being made": {
+    payload: stopping(),
+    prepare: async (root) => {
+      await withState({ mode: "branch" })(root)
+      await rm(join(root, "project/.git/holyagent/holyagent-state-c9bdc9d6fc.ready"))
+    },
+  },
+  "a stop with work in the background": {
+    payload: stopping({ background_tasks: [{ id: "x" }] }),
+    prepare: withState(),
+  },
+  "a stop a reminder caused": {
+    payload: stopping({ stop_hook_active: true }),
+    prepare: withState(),
+  },
+  "a stop of a host that does not say what runs": {
+    payload: stopping({ session_crons: undefined }),
+    prepare: withState(),
+  },
+  "a stop of a subagent": { payload: stopping({ agent_id: "a1" }), prepare: withState() },
+  "a stop in a thread of T3 Code": {
+    payload: stopping({ last_assistant_message: "report" }),
+    env: () => ({
+      T3CODE_THREAD_ID: "thread:delegated-task:1",
+      CLAUDE_CODE_ENTRYPOINT: "t3-code",
+    }),
+    prepare: withState(),
+  },
+}
+
 describe("a hook in Blood does what the one in JavaScript does", () => {
   const pushes = Object.entries(PUSHES).map(
     ([name, item]) => [name, { ...item, hook: "push-check" as const }] as const,
   )
-  for (const [name, item] of [...Object.entries(CASES), ...pushes])
+  const stops = Object.entries(STOPS).map(
+    ([name, item]) => [name, { ...item, hook: "stop-reminder" as const }] as const,
+  )
+  for (const [name, item] of [...Object.entries(CASES), ...pushes, ...stops])
     test(name, async () => {
       const [ours, theirs] = await Promise.all(
         [true, false].map(async (native) => {
