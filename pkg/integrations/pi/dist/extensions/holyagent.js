@@ -42427,7 +42427,7 @@ var readyProgram = (env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
   const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
-  const program = programFile(data, "1.5.0-d255162067b1", NATIVE);
+  const program = programFile(data, "1.5.0-31ac056c1920", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
