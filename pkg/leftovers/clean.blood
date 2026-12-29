@@ -49,7 +49,11 @@ pub fn clean_daily(
     if !is_due(folder) { return }
     std.sys.Fs.write_atomic(mark_in(folder), "")?
     // What another place began is ended here too, as a container may never come back with the same processes.
-    for entry in entries_of(folder)? { if entry.kind == .Dir { end_started(std.path.join(folder, entry.name)) } }
+    let here = (try place_of(folder)).ok() ?? ""
+    for entry in entries_of(folder)? {
+        let place = std.path.join(folder, entry.name)
+        if entry.kind == .Dir { end_started(place, here == place) }
+    }
     let since = since_last(folder)
     if since < 0 || since >= DAY_NS {
         std.sys.Fs.write_atomic(std.path.join(folder, "last-run"), "")?
@@ -63,7 +67,7 @@ priv fn clean_all(
     folder: str, scratch: str, transcripts: str,
 ) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
     let place = place_of(folder) catch { Unknown {} => return }
-    clean_trees(place, open_sessions(transcripts))
+    clean_trees(place)
     // A link in the place of the folder could lead anywhere.
     if is_folder(scratch) { clean_scratch(place, std.sys.Fs.resolve(scratch)?, transcripts)? }
 }

@@ -44,10 +44,12 @@ priv fn finish(place: str, item: Item) -> () needs { std.sys.Fs, std.sys.Clock }
     std.sys.Fs.remove(note_of(place, item))?
 }
 
-/// Ends what the runs before this one could not.
-priv fn end_started(place: str) -> () needs { std.sys.Fs, std.sys.Clock } {
+/// Ends what the runs before this one could not. Another container can have something else at the same path, so what it
+/// began is touched only where its folder with the other name is seen.
+priv fn end_started(place: str, is_here: bool) -> () needs { std.sys.Fs, std.sys.Clock } {
     for text in texts_in(std.path.join(place, "removing")) {
         let item = std.json.decode<Item>(text) catch { std.json.Bad { .. } => continue }
+        if !is_here && kind_at("${item.path}$ASIDE").is_none() { continue }
         let _ = (try { if item.is_certain { finish(place, item)? } else { put_back(place, item)? } }).ok()
     }
 }

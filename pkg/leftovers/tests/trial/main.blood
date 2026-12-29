@@ -9,12 +9,12 @@ priv layer Later(days: f64): std.sys.Clock needs { std.sys.Clock } {
     fn zone_offset(t: std.time.Timestamp) -> i64 fails { std.sys.IoError } { std.sys.Clock.zone_offset(t)? }
 }
 
-/// `clean <days> <folder> <scratch> <transcripts>` or `note <folder> <path> <session> <since in ms>`.
+/// `clean <days> <folder> <scratch> <transcripts>` or `note <folder> <path> <session> <transcripts> <since in ms>`.
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host } {
         let words = std.os.args()
         match words[0] {
-            "note" => leftovers.note_work_tree(words[1], words[2], words[3], std.time.Timestamp { ns: (std.num.parse_i64(words[4]) ?? 0) * 1_000_000 })?
+            "note" => leftovers.note_work_tree(words[1], words[2], leftovers.Maker { session: words[3].clone(), transcripts: words[4].clone() }, std.time.Timestamp { ns: (std.num.parse_i64(words[5]) ?? 0) * 1_000_000 })?
             "clean" => provide { Later(std.num.parse_f64(words[1]) ?? 0.0) } { leftovers.clean_daily(words[2], words[3], words[4])? }
             _ => return 2
         }

@@ -148,7 +148,9 @@ const removed = async () => {
 }
 
 const note = (since: number) =>
-  $`${trial} note ${records()} ${at(TREE)} ${MAKER} ${since}`.env(env()).quiet()
+  $`${trial} note ${records()} ${at(TREE)} ${MAKER} ${at("claude/projects")} ${since}`
+    .env(env())
+    .quiet()
 const merge = async () =>
   Bun.write(
     at("merged.json"),
@@ -254,6 +256,10 @@ const STAYS: Record<string, Change> = {
   },
   "no answer from GitHub": () => rm(at("merged.json")),
   "a branch that others are merged into": () => Bun.write(at("into.json"), '[{"headRefOid":"x"}]'),
+  "a branch that was merged before": async () => {
+    const merged = await Bun.file(at("merged.json")).json()
+    await Bun.write(at("merged.json"), JSON.stringify([...merged, { headRefOid: "x" }]))
+  },
   "no answer about what is merged into its branch": () => Bun.write(at("into.json"), "busy"),
   "a session that made it and is open": () => Bun.write(at("claude/sessions/1.json"), MAKER),
   "no word on which sessions are open": () => rm(at("claude/sessions"), { recursive: true }),
@@ -456,6 +462,7 @@ rm "${at("worker")}"`,
     for (const name of ["pyvenv.cfg", "lib/analysis.py", "bin/run.sh"])
       await Bun.write(join(pad, "trial", name), "1")
     await Bun.write(join(pad, "trial/CACHEDIR.TAG"), TAG)
+    await Bun.write(join(pad, "trial/lib/node_modules/a.js"), "1")
     await keeps()
   })
 
@@ -490,7 +497,9 @@ rm "${at("worker")}"`,
   test("a work tree, which is not even written down", async () => {
     const path = join(pad, "tree")
     await git("project", "worktree", "add", "-q", "-b", "work", path)
-    await $`${trial} note ${records()} ${path} ${MAKER} 0`.env(env()).quiet()
+    await $`${trial} note ${records()} ${path} ${MAKER} ${at("claude/projects")} 0`
+      .env(env())
+      .quiet()
     // The same for one elsewhere, of a repository that is in a scratch folder.
     await $`git clone -q ${at("remote.git")} ${join(pad, "clone")}`.env(env()).quiet()
     await $`git worktree add -q -b work ${at(TREE)}`.cwd(join(pad, "clone")).env(env()).quiet()
@@ -604,6 +613,27 @@ describe("a run that was stopped", () => {
     expect(await git("project", "worktree", "list")).toContain(`${at(TREE)} `)
     expect(await removed()).toEqual([])
     expect(await exists(join(records(), "started"))).toBe(false)
+  })
+
+  test("in a container that has something else at the path is left to it", async () => {
+    await tree()
+    await onGit(`if [ -e "${at(TREE + ASIDE)}" ]; then kill -9 $PPID; fi`)
+    await clean().nothrow()
+    await rm(at("bin/git"))
+    const own = await place()
+    const other = join(records(), "0123456789abcdef")
+    await rename(own, other)
+    await rename(at(TREE + ASIDE), at("unseen"))
+    await write("theirs.md", "1")
+    await clean()
+    expect(await readdir(join(other, "removing"))).toHaveLength(1)
+    await rm(at(TREE), { recursive: true })
+    await rename(at("unseen"), at(TREE + ASIDE))
+    await rm(own, { recursive: true, force: true })
+    await rename(other, own)
+    await rm(at("merged.json"))
+    await clean()
+    expect(await git(TREE, "status", "--porcelain")).toBe("")
   })
 
   test("never puts something back over what is new, and does not forget it", async () => {

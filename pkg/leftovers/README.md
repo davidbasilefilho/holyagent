@@ -4,7 +4,7 @@ What agent sessions leave on the disk, and the daily run that removes the part t
 again. When anything is in doubt, it stays.
 
 ```blood
-leftovers.note_work_tree(folder, path, session, since)?   // after an agent's `git worktree add`
+leftovers.note_work_tree(folder, path, maker, since)?     // after an agent's `git worktree add`
 if leftovers.is_due(folder) { /* start the run apart */ }
 leftovers.clean_daily(folder, scratch, transcripts)?      // the run
 ```
@@ -16,8 +16,9 @@ day ago or more, or was stopped; then it only ends what that one began. The firs
 ## What is removed
 
 1. **A work tree that an agent's command made**, once GitHub merged a pull request of its branch at exactly its commit,
-   unless pull requests were made to that branch too, as to `dev`, or the session that made it is still open. It has to
-   be clean, with no stash of its branch and no commit that the branch or its log lacks. Its branch stays.
+   unless that branch was merged before or pull requests were made to it, as to `dev`, or the session that made it is
+   still open. It has to be clean, with no stash of its branch and no commit that the branch or its log lacks. Its
+   branch stays.
 2. **Folders that a tool makes again:** `node_modules`, `__pycache__`, and an environment named `.venv` or `venv` with
    its `pyvenv.cfg`. A `CACHEDIR.TAG` makes no difference: environments of any name and the `target` of Cargo have one,
    and people keep scripts and results there. They go from the scratch folder of an ended Claude Code session, and from
@@ -54,4 +55,6 @@ a folder for each machine or container has `work-trees/` and `removing/`.
 - A clock that jumps ahead by 3 to 30 days makes something new look old. The other checks still hold.
 - What somebody changed by hand inside a folder of the second kind goes with it.
 - A work tree that a background command made, or at a path with a shell variable, is not written down.
+- Turned off right after a run was stopped, nothing gives a work tree its name back: rename it, without
+  `.holyagent-removing`.
 - GitHub is asked through `gh`. Where it is missing or not signed in, no work tree is touched.

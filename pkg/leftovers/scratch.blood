@@ -3,10 +3,11 @@
 /// Git never runs here, since a repository that was unpacked in one could make it start any program.
 namespace leftovers
 
-/// Adds what can go in `folder` to `found`. Nothing in a repository is touched, as it can have such a folder in a commit.
+/// Adds what can go in `folder` to `found`. Nothing in a repository is touched, as it can have such a folder in a commit,
+/// and nothing in an environment of another name, which would stay and be broken.
 priv fn collect(folder: str, mut found: Vec<Item>) -> () needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
     let is_bare = is_folder(std.path.join(folder, "objects")) && is_folder(std.path.join(folder, "refs"))
-    if is_bare || kind_at(std.path.join(folder, ".git")).is_some() { return }
+    if is_bare || [".git", "pyvenv.cfg"][..].any({ name => kind_at(std.path.join(folder, name)).is_some() }) { return }
     for entry in entries_of(folder)? {
         let path = std.path.join(folder, entry.name)
         // A file stays whatever its size: nothing tells a result from what a build left.

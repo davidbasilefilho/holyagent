@@ -75,9 +75,9 @@ priv fn note_work_trees(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs,
     let tool = payload.tool_input.clone() ?? return
     let command = tool.command ?? return
     let cwd = payload.cwd.clone() ?? return
-    let session = payload.session_id.clone()
+    let by = leftovers.Maker { session: payload.session_id.clone(), transcripts: above(above(payload.transcript_path.clone() ?? "")) }
     // The hook starts right after the command; two seconds are for a busy machine.
     let ran = std.num.clamp(payload.duration_ms ?? 0.0, 0.0, 86_400_000.0).to_i64()
     let since = std.time.Timestamp { ns: std.sys.Clock.wall().ns - (ran + 2000) * 1_000_000 }
-    for path in added_work_trees(command, cwd) { let _ = (try leftovers.note_work_tree(folder, path, session, since)).ok() }
+    for path in added_work_trees(command, cwd) { let _ = (try leftovers.note_work_tree(folder, path, by, since)).ok() }
 }
