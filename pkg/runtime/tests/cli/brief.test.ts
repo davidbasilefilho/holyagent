@@ -3,7 +3,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { CI_RULE_LINE, renderPrompt } from "@holyagent/core/api/report.ts"
+import { renderPrompt } from "@holyagent/core/api/report.ts"
 import { ROUTES } from "@holyagent/core/domain/route.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
@@ -60,12 +60,14 @@ describe("briefText", () => {
     expect(text).not.toContain("Constraints:")
   })
 
-  test("states the CI rule once in the brief of every role on every host, before the criteria", () => {
+  test("omits the standing checks paragraph and closing evidence paragraph, and includes Intent after the role line", () => {
     for (const route of ROUTES) {
       for (const host of ["claude", "pi"] as const) {
-        const text = briefText(assignment({ roleTask: route.roleTask }), route.agent, host)
-        expect(text.split(CI_RULE_LINE)).toHaveLength(2)
-        expect(text.indexOf(CI_RULE_LINE)).toBeLessThan(text.indexOf("Acceptance criteria:"))
+        const task = assignment({ roleTask: route.roleTask })
+        const text = briefText(task, route.agent, host)
+        expect(text).toContain(`\nIntent: ${task.intentId}\nObjective: `)
+        expect(text).not.toContain("Standing rule:")
+        expect(text).not.toContain("End your report with an `evidence:` line")
       }
     }
   })

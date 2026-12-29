@@ -57,7 +57,7 @@ import {
   sessionContext,
 } from "./sessioncontext.ts"
 import { cloudCheckoutNotice } from "./status.ts"
-import { specialistLead, threadTask } from "./t3-child.ts"
+import { specialistMessage, threadTask } from "./t3-child.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { BUNDLED_VERSION } from "./version.ts"
 import { workflowReply } from "./workflow-hook.ts"
@@ -376,7 +376,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         if (task !== undefined && folder !== undefined)
           return output({
             hookEventName: "SessionStart",
-            additionalContext: specialistLead(task, folder),
+            additionalContext: yield* specialistMessage(task, folder, payload.cwd ?? call.cwd),
           })
         return yield* start(rootLead(payload, call.env))
       })
@@ -386,7 +386,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     "root-rules",
     "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
     (payload, call) =>
-      rootRulesReply(payload, call.env).pipe(
+      rootRulesReply(payload, call.env, call.cwd).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
       ),
     true,

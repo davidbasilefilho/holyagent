@@ -29,6 +29,7 @@ import type { Reports } from "../domain/personal-fact.ts"
 import { recordSwapper } from "../domain/portable-text.ts"
 import { Revision, Text } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
+import { workTreeParts } from "../domain/readiness.ts"
 import { roleMatches } from "../domain/role.ts"
 import {
   AgentKind,
@@ -53,6 +54,7 @@ import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { profiledRoute, routeModel, subagentModel } from "../pi/provider.ts"
 import { artifactFile } from "../state/artifacts.ts"
+import { recordDispatchNote } from "../state/delivery.ts"
 import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -566,6 +568,21 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 firstPass === undefined
               )
                 return yield* new MissingAsset({ role: assignment.roleTask })
+              const sharedTree =
+                isWriter(started.assignment.roleTask) &&
+                project.assignments.some((running) => {
+                  if (
+                    running.id === started.assignment.id ||
+                    running.state !== "Running" ||
+                    !isWriter(running.roleTask)
+                  )
+                    return false
+                  const there =
+                    running.specialist?.workTree === undefined
+                      ? undefined
+                      : workTreeParts(running.specialist.workTree)
+                  return there === undefined || there.key === workTreeKey(workTree)
+                })
               const brief = briefText(
                 started.assignment,
                 agent,
@@ -577,6 +594,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
                 context.execution.systemScreen,
+                sharedTree,
               )
               const path = yield* artifactFile(context.env, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -585,11 +603,25 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               if (inThread) {
                 const saved = yield* artifactFile(context.env, root, directory, "reports", id)
                 yield* io(saved, () => rm(saved, { force: true }))
+                yield* recordDispatchNote(id, { folder: root, briefPath: path, workTree }).pipe(
+                  Effect.ignore,
+                )
               }
-              const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost))
-              const rules = inThread
-                ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent)
-                : undefined
+              const hasHook =
+                launchHost === "claude" ||
+                (launchHost === "agy" && (place !== undefined || context.host === "agy"))
+              const prompt =
+                inThread && hasHook
+                  ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.`
+                  : [
+                      dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost)),
+                      inThread ? recordsLine(root) : undefined,
+                      inThread
+                        ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent)
+                        : undefined,
+                    ]
+                      .filter((line) => line !== undefined)
+                      .join("\n")
               return {
                 ...started,
                 briefPath: path,
@@ -598,9 +630,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ...(branch === undefined ? {} : { branch }),
                   threadsOwn: known !== undefined,
                 },
-                prompt: [prompt, inThread ? recordsLine(root) : undefined, rules]
-                  .filter((line) => line !== undefined)
-                  .join("\n"),
+                prompt,
                 agent,
                 target: inThread
                   ? {

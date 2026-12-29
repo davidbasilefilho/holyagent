@@ -13,9 +13,20 @@ priv struct DispatchViews {
     failed: Vec<NotStarted>,
 }
 
+/// Notes where a T3 Code dispatch wrote the brief and records, for the thread's hooks.
+priv fn note_dispatch(context: core.Context, it: core.Dispatched) -> () needs { CommandHost } {
+    if !context.host.is_in_thread() { return }
+    let note = DispatchNote { folder: it.launch.records_root.clone(), brief_path: it.launch.brief_path.clone(), work_tree: it.launch.where.root.clone() }
+    let _ = (try record_dispatch_note(it.assignment.id, note)).ok()
+}
+
 /// Starts one of several. Those before it may be Running by now, so whatever is wrong with this one is told.
 priv fn start_next(context: core.Context, input: core.Dispatch) -> DispatchView needs { CommandHost } fails { core.Failure } {
-    try { dispatch_view(context.dispatch(input)?) } catch {
+    try {
+        let dispatched = context.dispatch(input)?
+        note_dispatch(context, dispatched)
+        dispatch_view(dispatched)
+    } catch {
         state.Locked { path } => fail core.Failure.from_lock(state.Locked { path }),
         state.NoCommit { path, reason } => fail core.Failure.from_state(path, reason),
         state.Damaged { path, reason } => fail core.Failure.from_state(path, reason),
@@ -57,10 +68,16 @@ priv fn dispatch_answer(context: core.Context, words: Vec<str>) -> Answer
     let (work_tree, provider, decides) = (it.value("work-tree"), it.value("provider"), it.value("decides"))
     for name in ["work-tree", "provider", "decides"] { if it.value(name).is_some() { let _ = it.said(name)? } }
     let ids = it.all("id")
-    if ids.is_empty() { return .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .New(draft_in(it)?), work_tree, provider, decides })?))) }
+    if ids.is_empty() {
+        let dispatched = context.dispatch(core.Dispatch { work: .New(draft_in(it)?), work_tree, provider, decides })?
+        note_dispatch(context, dispatched)
+        return .Printed(toon_of(dispatch_view(dispatched)))
+    }
     // Nothing of a draft goes beside an id.
     let others = it.values.keys_view().any { name => name != "id" && name != "work-tree" && name != "provider" }
     if others || !it.switches.is_empty() { fail core.NotHere {} }
     if ids.len() > 1 { return dispatch_each(context, ids, work_tree, provider)? }
-    .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .Planned(ids[0].clone()), work_tree, provider, decides: .None })?)))
+    let dispatched = context.dispatch(core.Dispatch { work: .Planned(ids[0].clone()), work_tree, provider, decides: .None })?
+    note_dispatch(context, dispatched)
+    .Printed(toon_of(dispatch_view(dispatched)))
 }

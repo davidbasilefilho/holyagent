@@ -43,6 +43,37 @@ export interface DispatchedTask {
   readonly agent: string
   /** The project that holds the Assignment, when the prompt names it ({@link recordsLine}). */
   readonly folder?: string
+  /** The brief file path, when the dispatch note named it. */
+  readonly briefPath?: string
+  /** The Assignment's work tree root, when the dispatch note named it. */
+  readonly workTree?: string
+}
+
+/** The opening line of the T3 Code worktree exception in a brief. */
+const WORKTREE_EXCEPTION_PREFIX = "If `git rev-parse --show-toplevel` "
+
+/**
+ * Drops the `Work tree:` line for `workTree` (and any T3 Code worktree exception line directly
+ * below it) when a thread already started in that folder.
+ */
+export const stripWorkTreeLine = (brief: string, workTree: string): string => {
+  const prefix = `Work tree: ${workTree}`
+  const lines = brief.split("\n")
+  const at = lines.findIndex((line) => {
+    if (!line.startsWith(prefix)) return false
+    const next = line[prefix.length]
+    return (
+      next === undefined ||
+      next === " " ||
+      next === "(" ||
+      next === "," ||
+      next === "." ||
+      next === "—"
+    )
+  })
+  if (at === -1) return brief
+  const drop = lines[at + 1]?.startsWith(WORKTREE_EXCEPTION_PREFIX) === true ? 2 : 1
+  return [...lines.slice(0, at), ...lines.slice(at + drop)].join("\n")
 }
 
 const DISPATCH_LINE = /^Role: \S+ \((\S+)\)\. Assignment: (assignment-[a-z0-9]+(?:-[a-z0-9]+)*)\.$/

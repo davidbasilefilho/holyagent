@@ -136,7 +136,7 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
   const env = { ...plugin(), ...AMPLE, ...THREAD }
   const dispatch = (role: string, more = "") =>
     call(`assignment dispatch ${draft(role, more)}`, { env })
-  await both(
+  const { told } = await both(
     [
       {
         ...FIRST,
@@ -177,6 +177,31 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
     ],
     "local",
   )
+  const promptOf = (index: number) => {
+    const out = told[index]?.stdout ?? ""
+    const line = /^prompt: (.+)$/m.exec(out)?.[1] ?? ""
+    return line.startsWith('"') ? (JSON.parse(line) as string) : line
+  }
+  // agy (with plugin) and claude get the one-line prompt; codex and unknown providers keep the longer one.
+  expect(promptOf(1)).toMatch(
+    /^Role: Worker\.mechanical \(holyagent-light-writer\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(1).split("\n")).toHaveLength(1)
+  expect(promptOf(4)).toMatch(
+    /^Role: Reviewer\.security \(holyagent-heavy-reader\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(4).split("\n")).toHaveLength(1)
+  expect(promptOf(5)).toMatch(
+    /^Role: Worker\.visual \(holyagent:default-visual\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(5).split("\n")).toHaveLength(1)
+  expect(promptOf(3).split("\n").length).toBeGreaterThan(1)
+  expect(promptOf(3)).toContain("developer_instructions")
+  // Index 11 has stale readings so Claude wins (one line); index 12 picks grok (no HolyAgent hook).
+  expect(promptOf(11).split("\n")).toHaveLength(1)
+  expect(promptOf(12).split("\n").length).toBeGreaterThan(1)
+  expect(promptOf(12)).toContain("The records of this Assignment are in")
+  expect(promptOf(12)).toContain("Unless a hook already gave you")
 })
 
 test("the brief has all that the Assignment and its Intent say", async () => {

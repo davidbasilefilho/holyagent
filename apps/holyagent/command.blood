@@ -3,7 +3,7 @@ namespace holyagent
 /// What a command uses of the system.
 priv bundle CommandHost = {
     std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Stdio, std.sys.Poll, std.sys.Signals,
-    lease.System, lease.Machine,
+    std.os.Libc, lease.System, lease.Machine,
 }
 
 /// What a command about the records or version control uses of the system.

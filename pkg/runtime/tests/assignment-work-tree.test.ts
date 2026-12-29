@@ -77,8 +77,11 @@ const data = (result: Result): Record<string, unknown> => {
   >
 }
 const promptOf = (result: Result) => result.stdout.slice(result.stdout.indexOf("\nprompt:\n") + 9)
-const briefOf = (result: Result) =>
-  Bun.file(/at (\S+\.md) with/.exec(promptOf(result))?.[1] ?? "").text()
+const briefOf = (result: Result) => {
+  const fromPrompt = /at (\S+\.md) with/.exec(promptOf(result))?.[1]
+  const id = String(data(result).id)
+  return Bun.file(fromPrompt ?? join(main, ".git", "holyagent", "briefs", `${id}.md`)).text()
+}
 
 const writer = (over: Record<string, unknown> = {}) => ({
   roleTask: "Worker.implementation",
@@ -93,18 +96,26 @@ const createIntent = async () => {
 }
 
 describe("the work tree of a dispatch", () => {
-  test("a dispatch names the work tree it was given, in its output, brief and ownership paths", async () => {
+  test("a dispatch names the work tree it was given, in its output and brief, and shows ownership paths only when another writer shares it", async () => {
     await createIntent()
     const result = await cli(["assignment", "dispatch"], writer({ workTree: linked }))
     expect(data(result)).toMatchObject({ workTree: `${linked} (branch feature)` })
     const brief = await briefOf(result)
-    expect(brief).toContain(`Work tree: ${linked} (branch feature).`)
     expect(brief).toContain(
-      `Ownership paths (write only here):\n- ${join(linked, "src/parser.ts")}`,
+      `Work tree: ${linked} (branch feature) — stay in it and use absolute paths.`,
     )
+    expect(brief).not.toContain("Ownership paths (write only here):")
     expect(brief).not.toContain(main)
     // The brief file and the state stay with the checkout the command ran in.
     expect(/at (\S+\.md) with/.exec(promptOf(result))?.[1]).toContain(join(main, ".git"))
+    // A second writer in the same work tree gets its ownership paths listed.
+    const second = await cli(
+      ["assignment", "dispatch"],
+      writer({ workTree: linked, ownershipPaths: ["src/lexer.ts"] }),
+    )
+    expect(await briefOf(second)).toContain(
+      `Ownership paths (write only here):\n- ${join(linked, "src/lexer.ts")}`,
+    )
   })
 
   test("in a T3 Code thread a brief leaves room for the work tree T3 Code makes, unless one was asked for", async () => {

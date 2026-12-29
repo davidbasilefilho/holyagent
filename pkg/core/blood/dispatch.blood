@@ -45,6 +45,7 @@ pub struct Launch {
     pub why: Option<str>
     pub model: Option<ModelChoice>
     pub where: WorkPlace
+    pub records_root: str
     pub brief_path: str
     pub prompt: str
 }
@@ -107,16 +108,25 @@ priv fn Context.prepare(
     let it = route.installed_agent(chosen.host, role)
     let where = WorkPlace { root: site.root.clone(), branch: state.branch_in(site.root), known: if is_in_thread && !site.is_named { place.work_folders() } else { .None } }
     let intent = project.intents.find({ intent => intent.id == row.intent_id }) ?? fail NotHere {}
-    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None })
+    let shared_tree = row.role_task.is_writer() && project.assignments.any { running =>
+        running.id != row.id && running.state == .Running && running.role_task.is_writer() && state.is_same_tree(running, site.root)
+    }
+    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None }, shared_tree)
     if chosen.host == .Pi && route.first_pass(role) is .Some(first) { brief = "$first\n\n## Assignment\n\n$brief" }
     let brief_path = place.brief_path(row.id)
     save_text(brief_path, brief)?
-    let prompt: Vec<str> = [role_line(row, it.name), chosen.host.brief_step(row.id, brief_path)]
     if is_in_thread {
         // A report that an earlier thread of the Assignment left is not this one's.
         let _ = (try std.sys.Fs.remove(place.report_path(row.id))).ok()
-        prompt.push("The records of this Assignment are in ${place.root}: run `holyagent-cli` there.")
-        if context.rules_line(chosen.host, it.name, role) is .Some(line) { prompt.push(line) }
+    }
+    let has_hook = chosen.host == .Claude || (chosen.host == .Agy && (chosen.place.is_some() || context.host == .Agy))
+    let prompt: Vec<str> = [role_line(row, it.name)]
+    if !(is_in_thread && has_hook) {
+        prompt.push(chosen.host.brief_step(row.id, brief_path))
+        if is_in_thread {
+            prompt.push("The records of this Assignment are in ${place.root}: run `holyagent-cli` there.")
+            if context.rules_line(chosen.host, it.name, role) is .Some(line) { prompt.push(line) }
+        }
     }
     let model: Option<ModelChoice> = .None
     if !is_in_thread && context.host == .Claude { model = .Some(ModelChoice { model: role.tier().model(), effort: role.tier().effort() }) }
@@ -127,7 +137,7 @@ priv fn Context.prepare(
         target: if is_in_thread { .Some(chosen.target(context.host, role, it.name)) } else { .None }
         offered: if places.is_empty() { .None } else { .Some(Offered { places, taken, reason: chosen.reason.clone() }) }
         why: .None
-        agent: it.name.clone(), note: it.note.clone(), model, where, brief_path, prompt: std.text.join(prompt, "\n")
+        agent: it.name.clone(), note: it.note.clone(), model, where, records_root: place.root.clone(), brief_path, prompt: std.text.join(prompt, "\n")
     }))
 }
 

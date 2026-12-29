@@ -455,18 +455,19 @@ describe("report and prompt", () => {
     const brief = await Bun.file(path).text()
     const order = [
       "Role: Worker.implementation",
+      "Intent: intent-",
       "Objective: Build the parser\n\nLeft to you to decide: how to structure the parser",
       `Work tree: ${project}`,
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
-      `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
-      "Standing rule: ",
       "Acceptance criteria:\n1. [blocking] parses (behavior)",
       "Required evidence:\n- tests",
-      "End your report with an `evidence:` line",
     ].map((part) => brief.indexOf(part))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual(order.toSorted((a, b) => a - b))
+    expect(brief).not.toContain("Ownership paths (write only here):")
+    expect(brief).not.toContain("Standing rule:")
+    expect(brief).not.toContain("End your report with an `evidence:` line")
 
     const first = String(spawn.id)
     await closeWith(first, FULL_REPORT, "--accept", "ok")
@@ -484,7 +485,7 @@ describe("report and prompt", () => {
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()
     expect(nextBrief).toContain("Objective: Fix the parser")
-    expect(nextBrief).toContain("End your report with an `evidence:` line")
+    expect(nextBrief).not.toContain("End your report with an `evidence:` line")
   })
 
   test("a brief that cannot be written leaves the Assignment Ready, and a later dispatch works", async () => {
