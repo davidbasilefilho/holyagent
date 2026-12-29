@@ -157,4 +157,38 @@ describe.skipIf(!browserAvailable)("the capture script of the gui design skill",
     ])
     expect(await Bun.file(join(folder, "png/covered-more.png")).exists()).toBe(true)
   }, 60_000)
+
+  test("counts filled, bordered and nested boxes even on a small page, ignoring transparent borders", async () => {
+    await Bun.write(
+      join(folder, "site/boxes/index.html"),
+      `<!doctype html><html lang="en"><title>Boxes</title><style>
+        body { margin: 0; background: #fff; font: 16px sans-serif }
+        .filled { width: 320px; height: 140px; padding: 12px; background: #f3f4f6 }
+        .framed { width: 220px; height: 60px; border: 1px solid #cbd5e1 }
+        .ghost { width: 220px; height: 60px; border: 1px solid transparent }
+      </style><main>
+        <section class="filled"><div class="framed">Nested</div></section>
+        <div class="ghost">Not visibly bordered</div>
+        <input style="width: 220px; height: 48px" aria-label="Amount">
+      </main>`,
+    )
+    const { capture } = await import(SCRIPT)
+    const look = await capture({
+      browser: await launch(),
+      site: join(folder, "site"),
+      folder: join(folder, "png"),
+    })
+    const page = await look.open("/boxes/", 1280, 800)
+    await look.measure(page, "boxes 1280")
+    await page.context().close()
+
+    const log = spyOn(console, "log").mockImplementation(() => {})
+    await look.done()
+    const lines = String(log.mock.calls[0]?.[0]).split("\n")
+    log.mockRestore()
+
+    expect(lines.filter((line) => line.includes("boxes hold"))).toEqual([
+      "boxes 1280: 2 boxes hold the content, 1 of them inside another: section.filled, div.framed",
+    ])
+  }, 30_000)
 })
