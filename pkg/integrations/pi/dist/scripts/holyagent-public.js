@@ -18200,7 +18200,7 @@ var init_json_file = __esm(() => {
   empty4 = {};
 });
 
-var version = "0.6.0", package_default;
+var version = "0.6.1", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -40618,7 +40618,7 @@ import { join as join79 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join79(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join79(data, "aot"), "1.5.0-ebf1455b54d1", NATIVE);
+  const program = programFile(join79(data, "aot"), "1.5.0-81a5cc257fe2", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
