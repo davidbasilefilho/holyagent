@@ -6,7 +6,8 @@ import { join } from "node:path"
 
 import { heavyMemory } from "@holyagent/core/domain/budget.ts"
 
-import { bloodProgram, cliBundle } from "./run-cli.ts"
+import { bloodProgram } from "../../../scripts/blood-program.ts"
+import { cliBundle } from "./run-cli.ts"
 
 const BUNDLE = await cliBundle("agent")
 let program: string

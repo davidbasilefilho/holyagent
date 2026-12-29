@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm } from "node:fs/promises"
-import { homedir, tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { $ } from "bun"
 
@@ -9,6 +9,7 @@ import { withState } from "../../../apps/holyagent/tests/state.ts"
 import { RoleTask, routeFor, TIER_EFFORTS, TIER_MODELS } from "../../core/src/domain/route.ts"
 import { slugOf } from "../../core/src/domain/slug.ts"
 import { spawnProcess } from "../../core/src/platform/process.ts"
+import { buildTrial } from "./build.ts"
 import { change } from "./change.ts"
 
 // The same changes by the package and by the JavaScript version, on equal projects and on one.
@@ -23,31 +24,13 @@ type Input = any
 /** A change, with `$x` for the id of the record that an earlier one called `x` made. */
 type Step = readonly [name: string, input: Input, label?: string]
 
-let built: string
 let trial: string
+let remove: () => Promise<void>
 beforeAll(async () => {
-  // What the compiler keeps is large, so every run uses the same folder for it.
-  const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache")
-  const store = join(cache, "holyagent-blood", `${basename(join(root, "../.."))}-state-trial`)
-  built = await realpath(await mkdtemp(join(tmpdir(), "holyagent-state-trial-")))
-  // A workspace of its own, as a library with a program would need the rights of the program.
-  const sources = [...new Bun.Glob("*.blood").scanSync(root)]
-  for (const name of sources.filter((name) => !name.endsWith("_tests.blood")))
-    await cp(join(root, name), join(built, "work/state", name))
-  await cp(join(root, "tests/trial"), join(built, "work/trial"), { recursive: true })
-  await Bun.write(
-    join(built, "work/workspace.blood"),
-    'Workspace { members: ["state", "trial"] }\n',
-  )
-  const blood = (await $`bunx --no-install mise which blood`.cwd(root).text()).trim()
-  trial = join(built, "trial")
-  await $`${blood} build state_trial.main -o ${trial}`
-    .cwd(join(built, "work"))
-    .env({ ...process.env, BLOOD_CPU: "generic", BLOOD_DB: store })
-    .quiet()
+  ;({ trial, remove } = await buildTrial())
 }, 300_000)
 
-afterAll(() => rm(built, { recursive: true, force: true }))
+afterAll(() => remove())
 
 let base: string
 let project: string

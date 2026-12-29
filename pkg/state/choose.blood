@@ -1,0 +1,246 @@
+/// Which mode a project should have, from what its repository shows. Nothing here changes anything.
+namespace state
+
+/// What GitHub says of the repository that `origin` is, asked by the caller: `GET repos/<owner>/<name>`.
+@derive(Eq, Show)
+pub enum GitHubSays {
+    Repository { is_fork: bool, is_admin: Option<bool> }
+    /// The request failed, and why.
+    Nothing(str)
+}
+
+/// One answer to the question which only the person can give.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ModeOption {
+    pub option: str
+    pub leads_to: str
+    @std.Json(omit_empty)
+    pub command: Option<str>
+}
+
+/// What to ask the person, and what to look at before.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ModeQuestion {
+    pub view: ModeView
+    pub signal: str
+    /// Files of the project that may say how it wants its pull requests.
+    pub guidance_files: Vec<str>
+    @std.Json(omit_empty)
+    pub check_before_asking: Option<str>
+    pub ask: str
+    pub recommends_first: bool
+    pub options: Vec<ModeOption>
+    /// What to say of the project's own file with the choice.
+    @std.Json(omit_empty)
+    pub project_file: Option<str>
+    pub next: str
+}
+
+/// `signal` says what decided it and `next` what to do after.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum ModeDecision {
+    Configured { view: ModeView, signal: str, next: Option<str> }
+    /// The mode to write with `set_mode`.
+    Record { mode: Mode, scope: Whose, signal: str, next: Option<str> }
+    Ask(ModeQuestion)
+}
+
+@derive(Eq)
+priv enum Origin { Missing, Folder, GitHub { slug: str }, Other { host: str } }
+
+/// The host in the address of a remote, or none for a folder.
+priv fn host_in(address: str) -> Option<str> {
+    let is_folder = address.is_empty() || address.starts_with(".") || address.starts_with("/") || address.starts_with("\\") || std.text.lower(address).starts_with("file://")
+    let colon = address.find(":") ?? address.len()
+    let is_drive = colon == 1 && address.len() > 2 && (address.byte(2) == '/' || address.byte(2) == '\\')
+    if is_folder || is_drive || colon == address.len() { return .None }
+    let is_url = address[colon..].starts_with("://")
+    let rest = if is_url { address[colon + 3..] } else { address[..colon] }
+    let end = rest.find("/") ?? rest.len()
+    if !is_url && end < rest.len() { return .None }
+    let from = (try rest[..end].find("@")).ok().map({ move at => at + 1 }) ?? 0
+    let host = rest[from..end]
+    .Some(std.text.lower(host[..host.find(":") ?? host.len()]))
+}
+
+/// The owner and the name of a repository in an address of it.
+priv fn slug_in(address: str) -> Option<str> {
+    let end = address.len()
+    while end > 0 && address.byte(end - 1) == '/' { end -= 1 }
+    let path = if address[..end].ends_with(".git") && !address[..end].ends_with("/.git") { address[..end - 4] } else { address[..end] }
+    let slash = path.rfind("/") ?? return .None
+    let start = slash
+    while start > 0 && path.byte(start - 1) != '/' && path.byte(start - 1) != ':' { start -= 1 }
+    for part in [path[start..slash].clone(), path[slash + 1..].clone()] {
+        let is_plain = part.skip_bytes(0, { c => is_word(c) || c == '.' || c == '-' }) == part.len()
+        if part.is_empty() || part == "." || part == ".." || !is_plain { return .None }
+    }
+    .Some(path[start..].clone())
+}
+
+priv fn origin_of(root: str) -> Origin needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    let address = (answer(root, ["remote", "get-url", "origin"])? ?? "").trim().clone()
+    if address.is_empty() { return .Missing }
+    let .Some(host) = host_in(address) else { return .Folder }
+    // A session in the cloud reaches GitHub through a server on its own machine.
+    let is_github = host == "github.com" || host == "127.0.0.1" || host == "localhost"
+    if is_github && slug_in(address) is .Some(slug) { .GitHub { slug } } else { .Other { host } }
+}
+
+/// The repository on GitHub, as `<owner>/<name>`, that `choose_mode` needs an answer about. None where nothing is to
+/// be asked.
+pub fn repository_to_ask(folder: str) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace, Obstacle } {
+    let root = repository(folder)?.0.clone()
+    if settings_of(root)?.mode.is_some() { return .None }
+    if origin_of(root)? is .GitHub { slug } { .Some(slug) } else { .None }
+}
+
+/// Whether the person controls the project: none when nobody can tell.
+priv fn ownership(origin: Origin, said: Option<GitHubSays>) -> (Option<bool>, str) {
+    match origin {
+        .Missing => (.Some(true), "no origin remote")
+        .Folder => (.Some(true), "origin is a local path")
+        .Other { host } => (.None, "origin is on $host; ownership cannot be verified automatically")
+        .GitHub { slug } => match said {
+            .Some(.Repository { is_fork, is_admin }) => {
+                if is_fork { return (.Some(false), "$slug is a fork") }
+                match is_admin {
+                    .Some(true) => (.Some(true), "you administer $slug")
+                    .Some(false) => (.Some(false), "you do not own $slug")
+                    .None => (.None, "could not verify ownership of $slug (no permissions in answer)")
+                }
+            }
+            .Some(.Nothing(why)) => (.None, "could not verify ownership of $slug ($why)")
+            .None => (.None, "could not verify ownership of $slug (GitHub was not asked)")
+        }
+    }
+}
+
+/// Whether `origin` has the branch, asked where the clone does not know it.
+priv fn is_on_origin(root: str, branch: str) -> bool needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    if has_ref(root, "refs/remotes/origin/$branch")? { return true }
+    let ran = try { over_network(root, ["ls-remote", "--exit-code", "origin", "refs/heads/$branch"], PULL_NS)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.TimedOut, .. } => return false
+        _ => ?
+    }
+    ran.status is .Code(0)
+}
+
+/// The files that tell people and agents how to work on the project.
+priv fn guidance(root: str) -> Vec<str> needs { std.sys.Fs } {
+    let found: Vec<str> = []
+    for within in ["", ".github/"] {
+        for entry in entries(std.path.join(root, within)) ?? [] {
+            let name = std.text.lower(entry.name)
+            let is_guide = name == "contributing" || name.starts_with("contributing.") || (within.is_empty() && (name == "agents.md" || name == "claude.md"))
+            if is_guide && (entry.kind == .File || entry.kind == .Symlink) { found.push("$within${entry.name}") }
+        }
+    }
+    found.sort_by { a, b => std.Ord.cmp(std.text.lower(a), std.text.lower(b)) }
+    found
+}
+
+priv fn mode_options(branch: str, is_cloud: bool, flag: str) -> Vec<ModeOption> {
+    let options: Vec<ModeOption> = [
+        ModeOption {
+            option: "Separate branch ($branch)"
+            leads_to: "Shared state worktree on $branch, synced with `state sync` from every session (cloud included); never on work branches."
+            command: .Some("holyagent-cli state mode branch$flag")
+        },
+        ModeOption {
+            option: "Separate branch (other name)"
+            leads_to: "Same as above on a branch name the user chooses."
+            command: .Some("holyagent-cli state branch <name>$flag && holyagent-cli state mode branch$flag")
+        },
+        ModeOption {
+            option: "Committed with the work (work)"
+            leads_to: "Lives in .holyagent/ and `vcs commit` stages changes with work commits."
+            command: .Some("holyagent-cli state mode work$flag")
+        },
+    ]
+    if !is_cloud {
+        options.push(ModeOption {
+            option: "Local only (local)"
+            leads_to: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed."
+            command: .Some("holyagent-cli state mode local$flag")
+        })
+    }
+    options
+}
+
+/// The question for a project of somebody else that has records in version control already.
+priv fn foreign_question(view: ModeView, why: str) -> ModeQuestion {
+    ModeQuestion {
+        view: view.clone(), signal: "$why and git already tracks .holyagent/ state, so local mode is refused", guidance_files: [], check_before_asking: .None,
+        ask: "This repository is not yours and git already tracks .holyagent/ state, so local mode cannot hide it. How should we proceed?",
+        recommends_first: true, project_file: .None, next: "The user's words come first; otherwise ask once recommending a fork.",
+        options: [
+            ModeOption {
+                option: "Work in a fork (recommended)", command: .None
+                leads_to: "Work in your own fork where local mode applies once tracked .holyagent/ files are removed."
+            },
+            ModeOption {
+                option: "Ask the repository owner", command: .None
+                leads_to: "Wait for the owner to untrack .holyagent/ or confirm they want records committed (`holyagent-cli state mode work`)."
+            },
+        ],
+    }
+}
+
+/// Decides the mode for the project that `folder` is in, or says what to ask. `github` is what GitHub says of
+/// `repository_to_ask`, and `scope` whom the choice is for when somebody said so.
+pub fn choose_mode(
+    folder: str, scope: Option<Whose>, github: Option<GitHubSays>,
+) -> ModeDecision needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { std.sys.IoError, NoPlace, Obstacle } {
+    let root = repository(folder)?.0.clone()
+    let view = read_mode(root)?
+    let branch = read_branch(root)?.branch
+    if view.configured {
+        let next = if view.mode == .Branch { Option<str>.Some("Run `holyagent-cli state sync` to bring in any remote records.") } else { Option<str>.None }
+        return .Configured { signal: "already configured in ${word_of(view.source)}", view, next }
+    }
+    let origin = origin_of(root)?
+    let has_origin = origin != .Missing
+    let whose = scope ?? (if has_origin { Whose.User } else { Whose.Clone })
+    let flag = if whose == .Clone { " --scope clone" } else { "" }
+    let (is_own, why) = ownership(origin, github)
+    let tracked = answer(root, ["ls-files", "-z", "--", ".holyagent", ":(exclude).holyagent/config.json"])? ?? ""
+    let is_tracked = !tracked.is_empty()
+    if is_own is .Some(false) {
+        if !is_tracked { return .Record { mode: .Local, scope: whose, signal: why, next: .None } }
+        return .Ask(foreign_question(view, why))
+    }
+    let is_remote = has_origin && is_on_origin(root, branch)?
+    if is_own is .Some(true) && is_remote {
+        let next = "Run `holyagent-cli state sync` to bring in its records and take up a matching open Intent."
+        return .Record { mode: .Branch, scope: whose, signal: "origin already holds refs/heads/$branch", next: .Some(next) }
+    }
+    if is_own is .Some(true) && is_tracked {
+        return .Record { mode: .Work, scope: whose, signal: "git already tracks state under .holyagent/", next: .None }
+    }
+    let is_cloud = std.sys.Env.var("CLAUDE_CODE_REMOTE") is .Some(value) && value == "true"
+    let guides = if is_remote || is_tracked { [] } else { guidance(root) }
+    let signal = if guides.is_empty() { "no signal settled the mode" } else { "no automatic signal settled the mode; check guidance files for an independent-PR rule" }
+    let next = "The user's words come first; otherwise ask once with no recommendation and run the command for their choice."
+    let is_unknown = is_own.is_none()
+    if is_unknown {
+        let more = if is_remote { "; origin holds refs/heads/$branch" } else if is_tracked { "; git tracks .holyagent/ state" } else { "" }
+        signal = "$why$more"
+        let if_own = if is_remote { ", and if they do, run `holyagent-cli state mode branch$flag` then `state sync`" }
+            else if is_tracked { ", and if they do, run `holyagent-cli state mode work$flag`" } else { "" }
+        next = "Confirm whether the user controls this repository; if not, run `holyagent-cli state mode local$flag` (unless .holyagent/ is tracked)$if_own. $next"
+    }
+    if is_cloud { next.push(" In a claude.ai cloud session local records vanish with the container, so local is omitted.") }
+    let check = if is_cloud { "Read these if not already read; in a cloud session local records vanish, so still ask below." }
+        else { "Read these if not already read; if the project asks for independent PRs from the base, run `holyagent-cli state mode local$flag` with no question." }
+    let file = if is_unknown { "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." }
+        else { "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere." }
+    .Ask(ModeQuestion {
+        view, signal, check_before_asking: if guides.is_empty() { .None } else { .Some(check) }, guidance_files: guides, recommends_first: false
+        ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)"
+        options: mode_options(branch, is_cloud, flag), project_file: if has_origin { .Some(file) } else { .None }, next
+    })
+}

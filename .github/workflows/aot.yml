@@ -16,6 +16,7 @@ on:
       - pkg/integrations/claude/src/program.ts
       - pkg/integrations/claude/src/aot-source.ts
       - scripts/aot.ts
+      - scripts/blood-program.ts
       - mise.lock
       - .github/workflows/aot.yml
   workflow_dispatch:

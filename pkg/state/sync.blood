@@ -1,0 +1,189 @@
+/// The branch of the records on its way to and from `origin`.
+namespace state
+
+/// The branch cannot be carried as it is. Nothing was forced or lost.
+@derive(Eq, Show)
+pub struct NotSynced { pub reason: str }
+
+pub fn NotSynced.message(it: NotSynced) -> str { "The state branch was not synced: ${it.reason}" }
+
+/// How commits of the remote came in.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Taken { FastForward, Merge, Checkout }
+
+/// What a sync moved. Only the mode `branch` has a branch to carry.
+@derive(Eq, Show, std.Json)
+pub struct Synced {
+    pub mode: Mode
+    @std.Json(omit_empty)
+    pub branch: Option<str>
+    @std.Json(omit_empty)
+    pub remote: Option<str>
+    /// The commits taken from the remote and sent to it.
+    pub pulled: u64 = 0
+    pub pushed: u64 = 0
+    @std.Json(omit_empty)
+    pub how: Option<Taken>
+    /// The short id of the commit the branch is at now.
+    @std.Json(omit_empty)
+    pub head: Option<str>
+    /// What moved, or why nothing did, in one line.
+    pub note: str
+}
+
+priv const PULL_NS: u64 = 30_000_000_000
+priv const PUSH_NS: u64 = 60_000_000_000
+
+/// The last lines git wrote, without the name and the password in the address of a remote.
+priv fn said(ran: std.sys.Output) -> str {
+    let text = "${ran.stderr}\n${ran.stdout}"
+    let plain = ""
+    let from: u64 = 0
+    while (try text.find_from("//", from)) is .Ok(start) {
+        let at = start + 2
+        plain.push(text[from..at])
+        let end = at
+        while end < text.len() && text.byte(end) > ' ' && text.byte(end) != '/' && text.byte(end) != '@' { end += 1 }
+        from = if end > at && end < text.len() && text.byte(end) == '@' { end + 1 } else { at }
+    }
+    plain.push(text[from..])
+    last_lines(plain, 6)
+}
+
+/// Runs git on `origin`, without the hooks of the project, and fails when it does not end in time.
+priv fn carry(
+    tree: str, args: Vec<str>, limit_ns: u64,
+) -> std.sys.Output needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle } {
+    try { over_network(tree, bookkeeping(args), limit_ns)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.TimedOut, .. } =>
+            fail Obstacle { path: tree.clone(), reason: "git ${args[0]} did not finish within ${limit_ns / 1_000_000_000} seconds" }
+        _ => ?
+    }
+}
+
+priv fn count_of(text: str) -> u64 { std.num.parse_u64(text.trim()) ?? 0 }
+
+priv fn commits(count: u64) -> str { "$count commit${if count == 1 { "" } else { "s" }}" }
+
+priv fn note_of(pulled: u64, pushed: u64, how: Option<Taken>) -> str {
+    let parts: Vec<str> = []
+    if pulled > 0 && how is .Some(taken) { parts.push("pulled ${commits(pulled)} (${word_of(taken)})") }
+    if pushed > 0 { parts.push("pushed ${commits(pushed)}") }
+    if parts.is_empty() { "already in sync with the remote" } else { std.text.join(parts, ", ") }
+}
+
+/// Joins the commits of the remote with those here. The merge is made as a commit first and the branch only moves to
+/// it, so whoever ends this on the way leaves the branch before the merge or after it, and never in one.
+priv fn merge(
+    tree: str, branch: str, tracking: str,
+) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle, HandOver, NotSynced } {
+    let args: Vec<str> = ["merge-tree", "--write-tree", "--name-only", "--no-messages", "HEAD", tracking.clone()]
+    let merged = std.sys.Process.run_status(git_command(tree, args, COMMIT_NS, []))?
+    let lines = merged.stdout.trim().split("\n")
+    match merged.status {
+        .Code(0) => {}
+        .Code(1) => {
+            let files = std.text.join(lines.slice(1, lines.len()), ", ")
+            fail NotSynced { reason: "$branch here and on origin diverged and the merge conflicts in $files. The merge was aborted and nothing was pushed or forced; merge origin/$branch by hand in $tree, then run state sync again" }
+        }
+        .Code(129) => fail HandOver { path: tree.clone(), reason: "this git is from before 2.38 and merges only in the work tree" }
+        _ => {
+            if merged.stderr.contains("unrelated histories") {
+                fail NotSynced { reason: "$branch here and on origin share no history, so they are not merged. Nothing was changed; compare them by hand in $tree" }
+            }
+            fail Obstacle { path: tree.clone(), reason: why_failed(args, merged) }
+        }
+    }
+    let commit = asked(tree, ["commit-tree", lines[0].clone(), "-p", "HEAD", "-p", tracking.clone(), "-m", "chore(state): merge origin/$branch"], COMMIT_NS, identity(tree)?)?
+    let _ = asked(tree, bookkeeping(["merge", "--ff-only", "-q", commit]))?
+}
+
+/// Takes what the remote has and sends what it lacks. The lock of the records is held.
+priv fn exchange(
+    place: Place, tree: str, is_new: bool,
+) -> Synced needs { Disk } fails { std.sys.IoError, NoCommit, Obstacle, HandOver, NotSynced } {
+    let branch = place.branch.clone()
+    let tracking = "refs/remotes/origin/$branch"
+    if (answer(tree, ["config", "--get", "remote.origin.url"])? ?? "").trim().is_empty() {
+        fail NotSynced { reason: "this clone has no remote named origin, so there is nowhere to carry $branch" }
+    }
+    place.commit("chore(state): record pending changes before sync")?
+    let dirty = asked(tree, ["status", "--porcelain", "--untracked-files=no"])?
+    if !dirty.is_empty() {
+        fail NotSynced { reason: "$tree has uncommitted changes outside the state records:\n$dirty\nCommit or discard them there, then run state sync again" }
+    }
+    let fetched = carry(tree, ["fetch", "-q", "--no-tags", "origin", "+refs/heads/$branch:$tracking"], PULL_NS)?
+    let is_there = fetched.status is .Code(0)
+    if !is_there {
+        if !std.text.lower(fetched.stderr).contains("couldn't find remote ref") {
+            fail Obstacle { path: tree.clone(), reason: why_not("git fetch origin", fetched) }
+        }
+        // What the clone still has of it would hide that the remote lacks these commits.
+        let _ = git(tree, ["update-ref", "-d", tracking.clone()])?
+    }
+    let pulled: u64 = 0
+    let how: Option<Taken> = .None
+    if is_new {
+        pulled = count_of(asked(tree, ["rev-list", "--count", "HEAD"])?)
+        how = .Some(.Checkout)
+    } else if is_there {
+        let ahead = count_of(asked(tree, ["rev-list", "--count", "$tracking..HEAD"])?)
+        let behind = count_of(asked(tree, ["rev-list", "--count", "HEAD..$tracking"])?)
+        if behind > 0 {
+            if ahead == 0 { let _ = asked(tree, bookkeeping(["merge", "--ff-only", "-q", tracking.clone()]))? } else { merge(tree, branch, tracking)? }
+            pulled = behind
+            how = .Some(if ahead == 0 { .FastForward } else { .Merge })
+        }
+    }
+    let missing: Vec<str> = if is_there { ["rev-list", "--count", "$tracking..HEAD"] } else { ["rev-list", "--count", "HEAD", "--not", "--remotes=origin"] }
+    let pushed = count_of(asked(tree, missing)?)
+    if pushed > 0 {
+        let sent = carry(tree, ["push", "-q", "origin", "refs/heads/$branch:refs/heads/$branch"], PUSH_NS)?
+        if !(sent.status is .Code(0)) {
+            let why = std.text.lower(sent.stderr)
+            let words: Vec<str> = ["rejected", "failed to push some refs", "protected branch", "denied", "declined"]
+            if words.any({ word => why.contains(word) }) {
+                fail NotSynced { reason: "origin rejected the push of $branch: ${said(sent)}\nNothing was forced and the remote is unchanged; fix what it names or run state sync again if it moved" }
+            }
+            fail Obstacle { path: tree.clone(), reason: why_not("git push origin", sent) }
+        }
+    }
+    let head = asked(tree, ["rev-parse", "--short", "HEAD"])?
+    Synced { mode: .Branch, branch: .Some(branch), remote: .Some("origin"), pulled, pushed, how, head: .Some(head), note: note_of(pulled, pushed, how) }
+}
+
+priv fn why_not(command: str, ran: std.sys.Output) -> str {
+    let code = match ran.status { .Code(code) => "$code", _ => "by a signal" }
+    "$command exited $code: ${said(ran)}"
+}
+
+priv fn nothing(mode: Mode, note: str) -> Synced {
+    Synced { mode, branch: .None, remote: .None, how: .None, head: .None, note: "nothing to carry: $note" }
+}
+
+/// Carries the branch of the records of the project that `folder` is in to and from `origin`: takes the commits the
+/// remote has, by a merge where both have some, and sends those it lacks. A clone without the branch gets it from the
+/// remote. Nothing is ever forced.
+pub fn sync(
+    folder: str,
+) -> Synced needs { Disk } fails { std.sys.IoError, NoPlace, Locked, HandOver, NoCommit, Obstacle, NotSynced } {
+    let place = make_place(folder, .IfKept)?
+    match place.home {
+        .Folder => return nothing(.Local, "outside a git repository the state stays in its folder")
+        .Work => return nothing(.Work, "in work mode the state is committed with the work, so push the work branch")
+        .Local => return nothing(.Local, "in local mode the state is kept out of git and stays on this machine")
+        .Branch(_) => {}
+    }
+    let is_new = place.home is .Branch(.None) && is_fetched(place.root, place.branch, PULL_NS)?
+    if is_new { place = make_place(folder, .Always)? }
+    let .Branch(.Some(tree)) = place.home else {
+        let note = "nothing to carry: the state branch ${place.branch} does not exist here or on origin yet; the first Intent creates it"
+        return Synced { mode: .Branch, branch: .Some(place.branch.clone()), remote: .Some("origin"), how: .None, head: .None, note }
+    }
+    ensure_local(place.directory)?
+    let lock = local_path(place.directory, "lock")
+    let token = take_lock(lock)?
+    defer give_lock(lock, token)
+    exchange(place, tree, is_new)?
+}

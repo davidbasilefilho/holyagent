@@ -5,7 +5,8 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { bloodProgram, cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
+import { cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
+import { bloodProgram } from "../../../scripts/blood-program.ts"
 
 // `holyagent-cli lease` in Blood against the one in JavaScript: the same call on the same folder has
 // to print the same, end the same and leave the same files. pkg/lease/tests/both.test.ts has the

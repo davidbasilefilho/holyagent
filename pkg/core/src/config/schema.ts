@@ -59,7 +59,8 @@ export const T3Settings = Schema.Struct({
   /**
    * What each plan costs a month, in one currency, by the name a dispatch gives its provider
    * (`claude`, `agy`). T3 Code reports a limit as a percentage, which says nothing of the plan's
-   * size. Empty by default: every plan then counts as the same size.
+   * size. Empty by default: every plan then counts as the same size. Once another plan has a price,
+   * Claude Code is asked for its own when it has none here.
    */
   plans: defaulted(Schema.Record(Schema.String, Schema.Finite.check(Schema.isGreaterThan(0))), {}),
 })
