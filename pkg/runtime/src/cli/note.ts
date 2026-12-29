@@ -9,6 +9,10 @@ import { stringFlag } from "./args.ts"
 import { Usage } from "./errors.ts"
 import type { Command } from "./types.ts"
 
+/** A time as the clock of this machine shows it. */
+const localTime = (at: string) =>
+  new Date(at).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" })
+
 /** A note as the CLI prints it. */
 const row = ({ id, text, path, project, intent, at }: Note) => ({
   id,
@@ -16,7 +20,7 @@ const row = ({ id, text, path, project, intent, at }: Note) => ({
   path: path ?? "",
   project,
   intent: intent ?? "",
-  at,
+  written: localTime(at),
 })
 
 /** The `note` commands: what only this machine needs to know. */
@@ -27,6 +31,7 @@ export const NOTE_COMMANDS: ReadonlyArray<Command> = [
     summary: "Keep a note on this machine for every session that runs here",
     notes: [
       "for what the records must not hold because it means something here only: a folder outside the project the work keeps files in, a program that has to stay open. It is written in the user's own .holyagent folder and never leaves it. The Intent in use is kept with it, and `intent show` prints it",
+      "the time it is written is kept and shown with it, so the text needs none",
       "with --path, name the folder or file and say in the text what needs it and until when, because another session reads the note to decide whether it may be removed",
     ],
     flags: { path: "string" },

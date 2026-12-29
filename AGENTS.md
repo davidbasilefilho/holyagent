@@ -2,44 +2,48 @@
 
 Mergeability is king, ergonomics is queen, efficiency is princess, and quality is the heir; naturalness is how they all rule.
 
-Full setup, commands, hooks, and CI details live in [docs/maintain/development.md](docs/maintain/development.md).
+Setup, commands, hooks, and CI are documented in [`docs/maintain/development.md`](docs/maintain/development.md). Run every task as `bunx --no-install mise run <task>`. Work is done when `mise run verify` passes.
 
-## Session setup, state, and worktrees
+## Branches and state
 
-- Use the installed HolyAgent integration for your host rather than treating `.claude/skills/` as a substitute.
-- Keep the primary checkout on `main` (or the platform-assigned branch in a cloud session) and develop other branches in git worktrees, running `bun install --frozen-lockfile` in each worktree.
-- State lives on `holyagent/state` (`branch` mode); sync with `holyagent-cli state sync` and never run plain Git on that branch. Every session—including cloud sessions limited to one work branch—has maintainer permission to record work there and push `holyagent/state`, and to create and push work branches (`release/<version>/<type>/<change>` for a targeted release, or `<type>/<change>` otherwise; never commit work on the cloud platform's assigned branch). Cloud session titles follow `HolyAgent <version, experiment or feature> (<target branch>)`.
-- Every Intent requires `--ship` (a release version, `future`, or `whenever`).
+Keep the primary checkout on `main`, or in a cloud session on the branch the platform gave. Create other branches in Git worktrees, each with its own `bun install --frozen-lockfile`. Name release branches `release/<version>/<type>/<change>` and other branches `<type>/<change>`. Never commit work on the branch a cloud platform assigned.
 
-## Code and verification
+Project records live on the `holyagent/state` branch and are reached only with `holyagent-cli state sync`, never with plain Git. Every session, including cloud sessions, may record work there and push work branches. Every Intent requires `--ship` set to a version, `future`, or `whenever`. Title cloud sessions `HolyAgent <version, experiment or feature> (<target branch>)`.
 
-- Follow Elysia/Eden habits on code you touch (no sweeping rewrites): define validation once as Effect `Schema` and export `export type X = typeof X.Type`; keep tagged errors small with only fields callers branch on; keep one concern per module with short noun names (no `Manager`, `Helper`, or `Util` suffixes); use early returns with brief reason comments when non-obvious; name tests with short behavior phrases and call public entries with real objects in-process (spawn a new process only when testing process behavior—`pkg/runtime/tests/run-cli.ts` supports both).
-- Prefer web-standard APIs and Bun APIs over `node:`; isolate Node-fallback code in `pkg/core/src/platform/`. Bun built-ins (`bun check`, `bun lint`, `bun fmt`) cover type checking, linting, and formatting—add another tool only for a gap they do not cover.
-- Target the original T3 Code (`pingdotgg/t3code`); the maintainer also uses a fork, and nothing that exists only in the fork may be relied on.
-- Any value duplicated across two places needs one source and a drift test.
-- Run all tasks through `bunx --no-install mise run <task>`, and never hand-edit generated files, lockfiles, versions, routing CSVs, or API price CSVs. Done means `mise run verify` passes; before pushing, run type-check, lint, and tests for changed code without overloading the machine.
-- Before editing model-facing instruction text, open `instruction-writing` and read [pkg/runtime/AGENTS.md](pkg/runtime/AGENTS.md). Published skill descriptions live in `pkg/runtime/src/instructions/skill-catalog.ts`; compare generated host packages after editing.
+## Code
+
+Follow the habits of Elysia and Eden in code you touch, without sweeping rewrites. Define validation once as an Effect `Schema` with `export type X = typeof X.Type`. Give tagged errors only the fields callers branch on. Keep one concern per module, named by a short noun without `Manager`, `Helper`, or `Util`. Name tests by behavior and call public entries in the same process; use a new process only to test process behavior, and `pkg/runtime/tests/run-cli.ts` supports both.
+
+Prefer web standards and Bun's APIs over `node:`, and place Node-specific code in `pkg/core/src/platform/`. Use `bun check`, `bun lint`, and `bun fmt` for types, lint, and formatting; use another tool only for a gap they leave. HolyAgent works with the original T3 Code (`pingdotgg/t3code`); the maintainer also uses a fork, and nothing that exists only there may be relied on.
+
+When a value stands in two places, keep one source and add a test that fails when they drift apart. Change generated files, lockfiles, versions, routing CSVs, and the API price table only through their tasks, never by hand. Any text that agents read, including this file, is written whole by the clean-room writer and never patched; [`pkg/runtime/AGENTS.md`](pkg/runtime/AGENTS.md) explains how, and a test refuses hand edits.
 
 ## Blood
 
-- HolyAgent is being rewritten in Blood (`github.com/anomalyco/blood`). Before writing Blood code, open the `blood` skill ([.claude/skills/blood/SKILL.md](.claude/skills/blood/SKILL.md)) and follow the guides that ship with the compiler (`blood guide style`, `blood guide naming`, `blood guide traps`).
-- Design each piece from what the existing code does for people and agents, not from its shape, so it reads as Blood rather than a translation of TypeScript.
-- Leave JavaScript data and error habits behind: put `@derive(std.Json)` on a struct instead of building or reading JSON by hand; use `Option` instead of empty text or a flag for a missing value; declare named failures in `fails` instead of swallowing a failure or turning it into a default; and use an `enum` instead of a struct whose fields can contradict each other.
-- Mark items explicitly (`priv` for internal, `pub` for exported) instead of leaving them unmarked, and check `std` and Blood packages instead of writing a helper by hand when one already exists.
-- Both languages share the repository—programs in `apps/` and parts in `pkg/`—and `mise run check` and `mise run lint` cover both. Prove each rewritten part with a test that gives the Blood and JavaScript versions the same input and compares what they do, as [apps/holyagent/tests/hooks.test.ts](apps/holyagent/tests/hooks.test.ts) does.
+HolyAgent is being rewritten in Blood (`github.com/anomalyco/blood`). Before writing Blood code, read the `blood` skill in [`.claude/skills/blood/SKILL.md`](.claude/skills/blood/SKILL.md) and the compiler guides (`blood guide style`, `blood guide naming`, `blood guide traps`).
 
-## Commits, pull requests, and releases
+Design each rewritten piece from what the current code does for people and agents rather than from its shape. Leave JavaScript habits behind: use `@derive(std.Json)` instead of writing JSON by hand, `Option` instead of empty text for a missing value, named failures in `fails` without swallowing them, and an `enum` where fields could contradict each other. Mark items `priv` or `pub`, and search `std` and Blood packages before writing a helper. Prove each rewritten part with a test that gives both versions the same input and compares what they do, as [`apps/holyagent/tests/hooks.test.ts`](apps/holyagent/tests/hooks.test.ts) does.
 
-- Follow this repository's ASCII-shortcode commit and pull request titles (`<emoji> <type>(<scope>): <summary>`, scopes in `scripts/commit-title.ts`, first-person or neutral voice with no agent, session, or user references). Distributed instructions and commits in other repositories follow each target repository's own convention.
-- Commit with `holyagent-cli vcs commit` in Claude Code and plain Git under the configured author elsewhere. Specialists make no VCS writes and no edits under `.git/` or `.holyagent/`.
-- Never open draft pull requests; open ready for review and keep the report (what changed and why, how checked, what remains) updated in the pull request description, since squash merges carry it.
-- Group related gains serving one goal into one pull request as separate commits, carrying mechanical changes in the pull request that needs them. Stack pull requests (`gh stack`) only when the upper depends on the lower unmerged; keep independent changes as sibling pull requests.
-- Branches `dev` (newest), `next` (one version behind), and `main` (stable, two behind) are release channels; each release moves all three. Work on a `dev` release branch; open a `next` PR only for fixes blocking its release. Once `next` has been in use and passed checks, merge its release PR to `main`; merge the new version into `dev` only after the automatic reconcile job (syncing the branches) moves `next` to `dev`, or `next` skips a version. After merging to `next` or `main`, check that job: read conflict comments, bring unmerged fixes to `dev` by PR, and fix failed runs before the next release PR. Never bypass branch protection manually. Whoever can merge controls code using that job's GitHub App key; giving merge access is trusting them with that key.
-- A published version is never overwritten or lowered: a publication failure alone recovers that exact artifact without changing the version, while any source or artifact change after publication gets a new version through `dev` (`mise run bump:patch` or `bump:minor`).
+## Commits and pull requests
 
-## Dependencies, data tables, and README
+Format commit and pull request titles as `<emoji> <type>(<scope>): <summary>` using ASCII shortcodes and the scopes in `scripts/commit-title.ts`, written in the first person or neutral voice without mentioning agents, sessions, or users. Other repositories keep their own convention. Claude Code commits with `holyagent-cli vcs commit`, and other hosts commit with plain Git under the configured author. Specialists write nothing to version control and nothing under `.git/` or `.holyagent/`.
 
-- Change dependencies only via `mise run deps:update` (overrides `.claude/skills/upgrade-deps` and `bun-prefs`).
-- Refresh routing evidence only via `mise run routing:refresh <new-empty-scratch-dir>` ([docs/maintain/routing-data-refresh.md](docs/maintain/routing-data-refresh.md)): publisher scores first, cost from MyPriors, index method from AA, and unpublished values stay `missing`. Only `pkg/core/src/routing/coding-index.ts` estimates missing gaps—always marked, never replacing measured values, never hand-written. Routed model follows the full index at `max`; effort follows FrontierCode 2.0 labelled `"1 of 3 components"` wherever shown.
-- Refresh API prices only via `mise run pricing:refresh <new-empty-scratch-dir>` ([docs/maintain/pricing-refresh.md](docs/maintain/pricing-refresh.md)) from each vendor's own pricing page, never by hand or from an aggregator; unpublished prices stay `missing`, and routing data never holds API prices.
-- Keep `README.md` concise, put detail in `docs/` with links, and use emoji on section headings only (never items).
+Open pull requests ready for review, never as drafts. Keep the description current as the report of what changed and why, how it was checked, and what remains, because the squash merge carries it. Group gains that serve one goal as separate commits in one pull request, and use a stack (`gh stack`) only when a change needs one that has not merged yet.
+
+## Releases
+
+The `dev` branch holds the newest version, `next` is one version behind, and `main` is stable, two behind; each release moves all three. Send normal work to `dev`, and open a pull request to `next` only for a fix that blocks its release.
+
+Once `next` has been in use and passed its checks, open its release pull request to `main`. Put the new version into `dev` only after the automatic Reconcile job has moved `next` to `dev`, or `next` would skip a version. After a merge into `next` or `main`, inspect that job: read its conflict comments, send fixes that did not merge to `dev` by pull request, and mend a failed run before the next release.
+
+Never bypass branch protection. Whoever can merge controls code that uses the Reconcile job's GitHub App key, so granting merge access means trusting them with that key. Never overwrite or lower a published version. When only publication failed, publish that same artifact again; any change after publication gets a new version through `dev` with `mise run bump:patch` or `bump:minor`.
+
+## Data and docs
+
+Change dependencies only with `mise run deps:update`, which wins over the `upgrade-deps` and `bun-prefs` skills.
+
+Change routing evidence only with `mise run routing:refresh <new-empty-scratch-dir>`, following [`docs/maintain/routing-data-refresh.md`](docs/maintain/routing-data-refresh.md). Take the publisher's own scores first, cost from MyPriors, and the index method from AA, and leave unpublished values as `missing`. Only `pkg/core/src/routing/coding-index.ts` estimates a gap, always marked. The routed model follows the full index at `max`, and the effort follows FrontierCode 2.0, shown with the label `"1 of 3 components"`.
+
+Change API prices only with `mise run pricing:refresh <new-empty-scratch-dir>`, following [`docs/maintain/pricing-refresh.md`](docs/maintain/pricing-refresh.md), from each vendor's own page. Leave unpublished prices as `missing`, and keep API prices out of routing data.
+
+Keep `README.md` short and linked to `docs/`, with emoji only on section headings.

@@ -27,6 +27,7 @@ export const steady = (value: unknown, ids: ReadonlyArray<string>) => {
       .replaceAll(/[0-9a-z]{9}-[0-9a-z]{4}\b/g, "<id>")
       .replaceAll(/\d{4}-\d\d-\d\dT[\d:]+\.\d{3}Z/g, "<time>")
       .replaceAll(/\d{4}-\d\d-\d\d \d\d:\d\d UTC/g, "<now>")
+      .replaceAll(/\d{4}-\d\d-\d\d \d\d:\d\d\b/g, "<time>")
       .replaceAll(/\b[0-9a-f]{40}\b/g, "<hash>")
       // The approval of a hillclimb, whose record has its times.
       .replaceAll(/(\\"hash\\": \\")[0-9a-f]{64}/g, "$1<hash>")

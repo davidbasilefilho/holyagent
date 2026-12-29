@@ -62,4 +62,9 @@ Resolve relative paths against the skill's directory (parent of SKILL.md). Use a
     <description>Design and verification standards for terminal interfaces and command-line programs. Open alongside `common-design` when building or modifying a terminal interface or command-line tool.</description>
     <location>${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/tui-design/SKILL.md</location>
   </skill>
+  <skill>
+    <name>3d-design</name>
+    <description>Build and refine 3D models, characters, scenes, and animation in Blender, Three.js, or a game engine. Open when creating, editing, or reviewing 3D assets or spatial scenes, alongside `common-design` for general visual review.</description>
+    <location>${HOLYAGENT_PI_ROOT}/skills/kimi-k3.1/3d-design/SKILL.md</location>
+  </skill>
 </available_skills>
