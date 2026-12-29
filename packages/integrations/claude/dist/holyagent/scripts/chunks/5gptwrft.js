@@ -21,7 +21,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./670z0je0.js";
+} from "./mmak7r9j.js";
 import {
   INTEGRATIONS2
 } from "./8vzbwtvw.js";
@@ -31,7 +31,7 @@ import {
 } from "./4rt7b1pt.js";
 import {
   refuseLinks
-} from "./8fcw7scf.js";
+} from "./9m9428fg.js";
 import {
   booleanFromText
 } from "./5vwrnpyk.js";
@@ -67,11 +67,9 @@ var SETTING_GROUPS = [
   { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
-  { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
-  { name: "routing", title: "Routing evidence and the declared model candidates" }
+  { name: "council", title: "Council: other integrations' models, used only when you turn it on" }
 ];
 var HIDDEN = new Set(["vcs.api"]);
-var OPAQUE = new Set(["routing.evidence"]);
 var typeOf = (ast) => {
   switch (ast._tag) {
     case "Boolean":
@@ -117,7 +115,7 @@ var walk = (ast, prefix) => {
   const path = prefix.join(".");
   if (HIDDEN.has(path))
     return [];
-  if (ast._tag === "Objects" && ast.indexSignatures.length === 0 && !OPAQUE.has(path))
+  if (ast._tag === "Objects" && ast.indexSignatures.length === 0)
     return ast.propertySignatures.flatMap((signature) => typeof signature.name === "string" ? walk(signature.type, [...prefix, signature.name]) : []);
   return [
     {
@@ -198,7 +196,10 @@ var DESCRIPTIONS = [
     "Whether the Antigravity CLI integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it"
   ],
   ["pi.provider", "The default Pi model provider"],
-  ["pi.providers", "The Pi model providers that are enabled, in order of preference"],
+  [
+    "pi.providers",
+    "The Pi model providers enabled for setup, packages, MCP servers and the root's default provider"
+  ],
   ["pi.profile", "The routing cost profile: fast moves specialists to cheaper models"],
   ["pi.routes.*.provider", "The model provider of this route; unset follows the selected provider"],
   ["pi.routes.*.model", "The model of this route; unset uses the provider's table"],
@@ -213,15 +214,7 @@ var DESCRIPTIONS = [
   ["pi.t3.worktrees", "Whether T3 Code starts new threads in worktrees"],
   ["pi.t3.deviceAccess", "Whether setup prepares devices for T3 Code threads"],
   ["pi.autoReview.policy", "Policy text that replaces the Codex auto-review's default policy"],
-  ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"],
-  ["routing.version", "The version of the routing settings format"],
-  ["routing.evidence", "The routing evidence dataset: benchmark and price observations (JSON)"],
-  ["routing.candidates", "The declared model candidates for routing (JSON list)"],
-  [
-    "routing.benchmarks",
-    "The benchmark and capabilities each role and harness is judged by (JSON list)"
-  ],
-  ["routing.maxAgeDays", "The days after which routing evidence counts as stale"]
+  ["pi.autoReview.extraPolicy", "Policy text added after the Codex auto-review's policy"]
 ];
 var matches = (pattern, segments) => {
   const words = pattern.split(".");

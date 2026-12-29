@@ -45,25 +45,9 @@ Older versions of HolyAgent shipped a separate agent file for every role (such a
 
 When the [council](council.md) is enabled, each member runs its own integration's configured model for the matching role (`delegate` uses the Assignment's role, `review` uses the matching reviewer role, and `opine` uses the root—with Claude root at Opus `medium` and Codex using its `normal` profile routes). `plan` and `assignment dispatch` list active members under `council` and unavailable ones under `councilSkipped`.
 
-## Mixed Pi routing
-
-When you list two or more providers in `pi.providers`, HolyAgent routes each role using its domain preference order (root, visual, light, writing, and engineering; see [Mixed providers](pi-providers.md#mixed-providers)):
-
-- **Independent reviews:** non-light reviewers choose a different provider from the writer they judge whenever another is available.
-- **Cooldowns:** HTTP 401 rests for 1 hour, 402 for 30 minutes, and 429 for 15 minutes (`Retry-After` up to 6 hours), and launching on a cooling provider is refused.
-- **Cache affinity and quota resets:** re-dispatched Assignments keep their original provider to preserve warm caches; when two providers offer the same model and effort, the one whose quota resets sooner wins.
-
-## Rank models with your own evidence
-
-If you want HolyAgent to rank allowed models using your own benchmark and subscription-cost table, add a `routing` object (`version: 1`, `maxAgeDays` from 1 to 365, `candidates`, `benchmarks`, and `evidence`) to your config. HolyAgent ranks models by quality divided by subscription task cost, skipping missing, stale, or raw API-priced rows and falling back to standard routing when nothing can be compared.
-
-- On Pi, your candidate list narrows your enabled providers rather than adding new ones, and workflows are refused while a routing profile is active so fuzzy model matching cannot silently switch providers.
-- Mixed Pi configs also accept `costKind: "quality-only"` rows from Artificial Analysis Coding Agent Index v2.1 (`benchmarkHarness: "Pi"`, `qualityUnit: "index"`).
-
 ## For maintainers: evidence standards
 
 When updating HolyAgent's built-in routing tables, keep quality and subscription cost separate:
 
 - **Quality:** follow the [Artificial Analysis Coding Agent Index v2.1](https://artificialanalysis.ai/methodology/coding-agents-benchmarking) formula on primary publisher sources (the plain mean of FrontierCode 2.0, Terminal-Bench 4.1, and SWE-Atlas-QnA at `max` effort). Below `max`, only FrontierCode 2.0 is published—always label it `"1 of 3 components"`, and always mark estimated indices as estimates ([Routing evidence](../reference/routing-evidence.md), [Refreshing the routing data](../maintain/routing-data-refresh.md)).
 - **Subscription cost:** use [MyPriors cost per task](https://www.mypriors.com/benchmarks/methodology#cost-per-task) for the matching plan tier, never raw API prices or runtime. Never invent scores for unmeasured models or efforts.
-- **Exact custom-routing schema:** unknown fields are refused; see `packages/runtime/tests/routing-dispatch.test.ts` for the exact structure.

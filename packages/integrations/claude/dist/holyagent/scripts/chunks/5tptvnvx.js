@@ -8,7 +8,7 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./670z0je0.js";
+} from "./mmak7r9j.js";
 import {
   homeDirectory,
   userFiles,
@@ -18,10 +18,10 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./035753hh.js";
+} from "./zptae62q.js";
 import {
   projectSettingsFiles
-} from "./8fcw7scf.js";
+} from "./9m9428fg.js";
 import {
   mainScript
 } from "./5zrpadf7.js";

@@ -8,7 +8,6 @@ import { CAPABILITIES, executeNative, inventory } from "../../../runtime/src/nat
 import { firstPassPrompt } from "../../../runtime/src/prompts/index.ts"
 import { encodeRecord } from "../../../runtime/src/toon.ts"
 import { reportsToolExposure } from "./host-features.ts"
-import { authenticatedPiModels } from "./profile-gate.ts"
 import { isT3Session } from "./t3.ts"
 
 /**
@@ -125,10 +124,7 @@ export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeT
                 host: "pi",
                 authorize: () => allowed(),
                 ...(["assignment dispatch", "plan"].includes(command)
-                  ? {
-                      piModels: () =>
-                        Effect.sync(() => authenticatedPiModels(() => ctx.modelRegistry)),
-                    }
+                  ? {}
                   : { deferRouting: true as const }),
                 workflowsAvailable:
                   pi

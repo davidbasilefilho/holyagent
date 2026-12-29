@@ -33,9 +33,9 @@ Here is the default model and thinking level for each role and provider. You can
 - Screen Assignments under Codex run on `gpt-6.1-terra` at `medium` or higher ([Asking for a screen](screen.md#asking-for-a-screen-screen-true)).
 - Full benchmark data and reasoning live in [Routing evidence](../reference/routing-evidence.md#per-role-records).
 
-## Mixed providers
+## Multiple providers
 
-When `pi.providers` lists more than one provider, HolyAgent picks the first enabled, signed-in, available provider in each domain's priority order (regardless of the order you listed in `pi.providers`):
+`pi.providers` records the providers you want enabled for setup, packages, MCP servers, and T3 Code. Inside a single Pi session, HolyAgent runs every default role on one provider—the first enabled provider in orchestration order (Codex, MiniMax, Z.ai, Kimi, OpenCode Go), regardless of the order listed in `pi.providers`—unless a row sets `pi.routes.<row>.provider`. In T3 Code, HolyAgent chooses the provider of each specialist using the domain preference orders:
 
 | Work domain                                              | Provider preference order               |
 | -------------------------------------------------------- | --------------------------------------- |
@@ -45,10 +45,6 @@ When `pi.providers` lists more than one provider, HolyAgent picks the first enab
 | Writing (`Librarian.research`, `Reviewer.artifact`)      | Kimi, Codex, MiniMax, Z.ai, OpenCode Go |
 | Engineering (all other roles)                            | Codex, Z.ai, MiniMax, Kimi, OpenCode Go |
 
-- **Independent reviewers:** non-light reviewers automatically pick a different provider from the writer whose work they are reviewing whenever another provider is available.
-- **Cache affinity:** if an Assignment is re-dispatched, it stays on its original provider to keep prompt caches warm, switching only if that provider is unavailable, cooling down, or would match the writer's provider.
-- **Soonest quota reset:** when two providers offer the exact same model and thinking level, HolyAgent prefers the one whose quota resets sooner (ignoring resets less than 5 minutes away).
-- **Rate-limit cooldowns:** if a provider responds with HTTP 401 it rests for 1 hour, 402 rests for 30 minutes, and 429 rests for 15 minutes (or `Retry-After` up to 6 hours). Launching on a cooling provider is refused until the cooldown ends.
 - **`fast` profile:** keeps the root, light, and visual roles as they are, steps heavy reviewers down one thinking level, and moves other heavy roles to each provider's faster flash model (`gpt-6-luna` on Codex; Kimi steps down a level).
 
 ## Kimi for Coding (global)
@@ -108,5 +104,4 @@ Built into Pi (`opencode-go`, using `OPENCODE_API_KEY`). HolyAgent routes writer
 
 ## Under the hood
 
-- Cooldown timers, provider affinity, and parsed quota reset times are stored clone-locally under `.holyagent/local/{cooldowns,affinity,quota}/`.
 - Luna Reserve checks `https://chatgpt.com/backend-api/wham/usage` (refusing redirects), and auto-review calls `chatgpt.com/backend-api/codex/responses`.

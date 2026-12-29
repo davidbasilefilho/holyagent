@@ -210,36 +210,17 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
 }
 
 /**
- * The providers of a domain in order, limited to the enabled ones; an enabled provider the order
- * does not name follows in the written order.
+ * The providers in the root's order (the orchestration order), limited to the enabled ones; an
+ * enabled provider the order does not name follows in the written order. The first is the root's
+ * default provider when `pi.providers` is set.
  */
-export const providersFor = (
-  domain: Domain,
-  enabled: ReadonlyArray<PiProvider>,
+export const orchestrationOrder = (
+  written: ReadonlyArray<PiProvider>,
 ): ReadonlyArray<PiProvider> => {
-  const named = DOMAIN_ORDER[domain].map((entry) => entry.provider)
-  const present = new Set(enabled)
+  const named = DOMAIN_ORDER.orchestration.map((entry) => entry.provider)
+  const present = new Set(written)
   return [
     ...named.filter((provider) => present.has(provider)),
     ...[...present].filter((provider) => !named.includes(provider)),
   ]
-}
-
-/** The providers in the root's order (the orchestration order): the first is the root's provider. */
-export const orchestrationOrder = (written: ReadonlyArray<PiProvider>): ReadonlyArray<PiProvider> =>
-  providersFor("orchestration", written)
-
-/**
- * The writers whose work each reviewer judges: the reviewer takes the next provider of its order
- * when the first is the provider of one of them, so no writer shares a provider with its reviewer
- * while another provider is eligible. The light writers (Worker.mechanical, Worker.operations) are
- * chosen for cost and make bounded edits the root verifies, so they are not part of the relation.
- */
-export const REVIEWS: Readonly<Partial<Record<RoleTask, ReadonlyArray<RoleTask>>>> = {
-  "Reviewer.code": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.testing": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.audit": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.security": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.artifact": ["Worker.implementation", "Worker.integration", "Worker.debugging"],
-  "Reviewer.visual": ["Worker.visual"],
 }

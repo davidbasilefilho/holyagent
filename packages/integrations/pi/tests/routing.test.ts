@@ -21,6 +21,7 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent"
 import { assignment, intent, makeContext } from "@holyagent/core"
+import { MINIMAX_MCP_SERVER, ZAI_MCP_SERVERS } from "@holyagent/core/config/capabilities.ts"
 import { Effect } from "effect"
 import { Type } from "typebox"
 
@@ -29,7 +30,8 @@ import {
   refuseProfileLaunch,
   refuseUnassignedWebTool,
 } from "../src/extension.ts"
-import { checkProfileLaunch } from "../src/profile-gate.ts"
+import { authenticatedPiModels, checkProfileLaunch } from "../src/profile-gate.ts"
+import { registerProviderServers } from "../src/provider-mcp.ts"
 
 test("explicit fallback remains available when native exposure is unknown or disabled", () => {
   expect(
@@ -174,103 +176,61 @@ test("Core-backed profile selection checks role, screen, state, model, effort, o
   }
 })
 
-test("mixed Pi launch verifies an unscored selection against the current authenticated catalog", async () => {
-  const f = await launchFixture()
-  try {
-    await writeFile(
-      join(f.cwd, ".holyagent", "config.json"),
-      JSON.stringify({ pi: { providers: ["kimi-coding-global", "openai-codex"] } }),
-    )
-    const available = [
-      { provider: "kimi-coding", id: "kimi-for-coding" },
-      { provider: "openai-codex", id: "gpt-6-luna" },
-    ]
-    const started = await Effect.runPromise(
-      assignment.dispatch(
-        { ...f.context, piModels: () => Effect.succeed(available) },
-        {
-          roleTask: "Explorer.trace",
-          objective: "mixed catalog fixture",
-          criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
-        },
-      ),
-    )
-    expect(started.launch).toMatchObject({
-      kind: "unscored-policy",
-      model: "openai-codex/gpt-6-luna",
-      effort: "high",
-      coverage: "pending",
-    })
-    expect(started.launch).not.toHaveProperty("score")
-    const input = {
-      prompt: started.prompt,
-      subagent_type: started.agent,
-      model: "openai-codex/gpt-6-luna",
-      thinking: "high",
-    }
-    expect(
-      await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, available)),
-    ).toBeUndefined()
-    // The first route left the catalog: its call is refused with the route to launch instead, and
-    // that fallback route (the dispatch's next one) is accepted.
-    const reduced = available.slice(0, 1)
-    expect(await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, reduced))).toContain(
-      "first eligible route kimi-coding/kimi-for-coding",
-    )
-    expect(
-      await Effect.runPromise(
-        checkProfileLaunch(
-          { ...input, model: "kimi-coding/kimi-for-coding", thinking: "high" },
-          f.cwd,
-          f.env,
-          reduced,
-        ),
-      ),
-    ).toBeUndefined()
-  } finally {
-    await f.close()
-  }
+test("an unreadable registry is undefined, not an empty catalog", () => {
+  expect(authenticatedPiModels(() => undefined)).toBeUndefined()
+  expect(
+    authenticatedPiModels(() => ({
+      getAvailable: () => {
+        throw new Error("registry failed")
+      },
+    })),
+  ).toBeUndefined()
+  expect(authenticatedPiModels(() => ({ getAvailable: () => [] }))).toEqual([])
 })
 
-test("a known Pi catalog still constrains an explicit mixed role override", async () => {
-  const f = await launchFixture()
-  try {
-    await writeFile(
-      join(f.cwd, ".holyagent", "config.json"),
-      JSON.stringify({
-        pi: {
-          providers: ["kimi-coding-global", "openai-codex"],
-          routes: { "Reviewer.testing": { provider: "openai-codex", model: "gpt-6.2-sol" } },
-        },
-      }),
-    )
-    const offline = await f.dispatch("explicit override chosen without catalog")
-    expect(offline.launch.model).toBe("openai-codex/gpt-6.2-sol")
-    const present = [{ provider: "openai-codex", id: "gpt-6.1-terra" }]
-    const input = {
-      prompt: offline.prompt,
-      subagent_type: offline.agent,
-      model: offline.launch.model,
-      thinking: offline.launch.effort,
-    }
-    expect(await Effect.runPromise(checkProfileLaunch(input, f.cwd, f.env, present))).toContain(
-      "stale",
-    )
-    await expect(
-      Effect.runPromise(
-        assignment.dispatch(
-          { ...f.context, piModels: () => Effect.succeed(present) },
-          {
-            roleTask: "Reviewer.testing",
-            objective: "known catalog lacks override",
-            criteria: [{ text: "checked", blocking: true, dimension: "behavior" }],
-          },
-        ),
-      ),
-    ).rejects.toThrow("exact role model available")
-  } finally {
-    await f.close()
+test("provider MCP servers register for the roles granted them, with the key variable named, and skip a missing key", () => {
+  const registered: Array<{ name: string; config: Record<string, unknown> }> = []
+  const register = (name: string, config: Record<string, unknown>) => {
+    registered.push({ name, config })
   }
+  const all = [MINIMAX_MCP_SERVER, ...ZAI_MCP_SERVERS]
+  const env = { MINIMAX_API_KEY: "sk-cp-test", ZAI_API_KEY: "zai-test" }
+
+  const librarian = registerProviderServers(register as never, "default-reader", all, env)
+  expect(librarian.failures).toEqual([])
+  expect(librarian.registered).toEqual([
+    "holyagent_minimax",
+    "holyagent_zai_search",
+    "holyagent_zai_reader",
+    "holyagent_zai_zread",
+  ])
+  expect(registered.find((entry) => entry.name === "holyagent_zai_search")?.config).toMatchObject({
+    type: "http",
+    url: "https://api.z.ai/api/mcp/web_search_prime/mcp",
+    headers: { Authorization: "Bearer ${ZAI_API_KEY}" },
+    exposure: "deferred",
+  })
+  // The key's value never appears in a registration: Pi reads the variable itself.
+  expect(JSON.stringify(registered)).not.toContain("sk-cp-test")
+  expect(JSON.stringify(registered)).not.toContain("zai-test")
+
+  registered.length = 0
+  const visual = registerProviderServers(register as never, "default-inspector-screen", all, env)
+  expect(visual.registered).toEqual(["holyagent_minimax", "holyagent_zai_vision"])
+
+  expect(registerProviderServers(register as never, undefined, all, env).registered).toEqual([])
+  expect(registerProviderServers(register as never, "default-writer", all, env).registered).toEqual(
+    [],
+  )
+
+  const missing = registerProviderServers(
+    register as never,
+    "light-reader",
+    [MINIMAX_MCP_SERVER],
+    {},
+  )
+  expect(missing.registered).toEqual([])
+  expect(missing.failures).toEqual(["holyagent_minimax: MINIMAX_API_KEY is not set"])
 })
 
 test("real Pi codemode nested calls cannot use wrong-provider fallback", async () => {
