@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { bloodProgram } from "../../../pkg/runtime/tests/run-cli.ts"
+import { bloodProgram } from "../../../scripts/blood-program.ts"
 import { start, STARTS, treeName } from "./starts.ts"
 import { SNOOZE, withState } from "./state.ts"
 
