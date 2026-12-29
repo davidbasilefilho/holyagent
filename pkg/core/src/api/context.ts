@@ -11,7 +11,13 @@ import type { RoleTask } from "../domain/route.ts"
 import { StateIo } from "../state/errors.ts"
 import { keepSessionIntent, Session, WorkTree } from "../state/local.ts"
 import { sessionOf } from "../state/reminders.ts"
-import { readState, type Snapshot, type StateChange, updateState } from "../state/store.ts"
+import {
+  readState,
+  type Snapshot,
+  type StateChange,
+  type Transition,
+  updateState,
+} from "../state/store.ts"
 import { type Ensure, migrationReadCheckpoint, type Resolved, resolveState } from "../state/tree.ts"
 
 /** The named action a trusted host must explicitly authorize. */
@@ -139,7 +145,7 @@ export const withState = <A, E, R>(
     readonly authorize: Effect.Effect<void, Unauthorized>
     readonly read: typeof readState
     readonly update: <B extends StateChange, F>(
-      transition: (snapshot: Snapshot) => Effect.Effect<B, F>,
+      transition: Transition<B, F>,
       after?: (result: B) => Effect.Effect<void>,
     ) => ReturnType<typeof updateState<B, F | Unauthorized>>
   }) => Effect.Effect<A, E, R>,
@@ -190,12 +196,12 @@ export const withState = <A, E, R>(
       update: (transition, after) =>
         updateState(
           state.directory,
-          (snapshot) =>
+          (snapshot, reports) =>
             Effect.gen(function* () {
               if (context.authorize(capability) !== true)
                 return yield* new Unauthorized({ capability })
               yield* followIntent(state.directory, snapshot)
-              const result = yield* transition(snapshot)
+              const result = yield* transition(snapshot, reports)
               yield* requireCapability(context, capability)
               return result
             }),

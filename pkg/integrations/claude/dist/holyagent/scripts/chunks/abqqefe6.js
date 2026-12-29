@@ -52,7 +52,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./1brb6s32.js";
+} from "./7tkdjsnx.js";
 import {
   isMachineName
 } from "./8w9dhenj.js";
@@ -63,12 +63,12 @@ import {
   telemetryConfigProblem2
 } from "./ra8kx305.js";
 import {
-  looksLikeAgent
-} from "./9hmxey9x.js";
-import {
   EVENTS_FOLDER,
   harnessOf
 } from "./90y6h5dt.js";
+import {
+  looksLikeAgent
+} from "./9hmxey9x.js";
 import {
   looksLikeCredential
 } from "./21jgawbg.js";

@@ -10,6 +10,8 @@ pub enum Refused {
     InvalidDraft(str)
     InvalidPath { path: str, reason: str }
     MissingOwnership { role_task: str }
+    /// A text of a record that is published with the project says who or where a person is.
+    PersonalFact { field: str, fact: Fact }
     StaleRevision { given: u64, live: u64 }
     IntentClosed { id: str }
     IntentHasOpenWork { id: str, running: Vec<str>, unaccepted: Vec<str> }
@@ -58,6 +60,7 @@ pub fn Refused.message(it: Refused) -> str {
         .InvalidDraft(message) => message.clone()
         .InvalidPath { path, reason } => "Invalid path \"$path\": $reason"
         .MissingOwnership { role_task } => "$role_task writes, so it needs an ownership path or operational resource"
+        .PersonalFact { field, fact } => "$field names ${fact.words()}, and the record is published with the project: ${fact.advice()}"
         .StaleRevision { given, live } => "Stale intent revision $given; the live revision is $live"
         .IntentClosed { id } => "Intent $id is closed; reopen it first"
         .IntentHasOpenWork { id, running, unaccepted } =>

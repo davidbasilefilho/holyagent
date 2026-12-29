@@ -48,10 +48,11 @@ import {
   findAssignment,
   requireOpen,
   CouncilStep,
+  withNeutralResult,
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/nyxtawag.js";
+} from "./chunks/ar7w5xe1.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -127,6 +128,8 @@ import {
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
   pullsOf,
+  personHere,
+  requireImpersonal,
   readState,
   readOpenState,
   updateState,
@@ -203,11 +206,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/xs29pn7a.js";
-import"./chunks/h656jdt6.js";
+} from "./chunks/xc9ea6ew.js";
+import"./chunks/tzrd9f9w.js";
 import {
   detectForm
-} from "./chunks/4vysy1bg.js";
+} from "./chunks/j1ybzq3c.js";
 import"./chunks/thgc8btc.js";
 import {
   isSemver,
@@ -233,8 +236,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/gm0f67qb.js";
-import"./chunks/beskvyjc.js";
+} from "./chunks/rxdxd5fk.js";
+import"./chunks/d5cp5y9a.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
@@ -245,7 +248,7 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/1brb6s32.js";
+} from "./chunks/7tkdjsnx.js";
 import"./chunks/7b3xy7tv.js";
 import"./chunks/ra8kx305.js";
 import {
@@ -266,15 +269,15 @@ import {
   wordsFor
 } from "./chunks/n5080mvy.js";
 import {
-  inCloudSession
-} from "./chunks/9hmxey9x.js";
-import {
   harnessOf,
   telemetryFolder
 } from "./chunks/90y6h5dt.js";
 import {
   version
 } from "./chunks/yj4j2j7z.js";
+import {
+  inCloudSession
+} from "./chunks/9hmxey9x.js";
 import {
   is,
   decodeUnknownEffect,
@@ -1991,7 +1994,12 @@ var coreCommand = (name) => (call) => gen(function* () {
         ...json === undefined ? {} : { reportJson: json },
         ...fromAgent ? { fromAgent } : {}
       });
-      return { id, state: found.state, accepted: found.acceptance !== undefined };
+      return present({
+        id,
+        state: found.state,
+        accepted: found.acceptance !== undefined,
+        notice: found.notice
+      });
     }
     case "assignment accept": {
       const rationale = yield* requiredFlag(call.args, "rationale", USAGES.accept);
@@ -2007,7 +2015,8 @@ var coreCommand = (name) => (call) => gen(function* () {
         state: found.state,
         accepted: true,
         revision: found.acceptance?.revision,
-        carriedFrom: found.acceptance?.carriedFrom
+        carriedFrom: found.acceptance?.carriedFrom,
+        notice: found.notice
       });
     }
     case "assignment reports":
@@ -2487,7 +2496,7 @@ var runAssignmentMember = (call) => gen(function* () {
         root: call.root,
         seconds
       }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
-      yield* uninterruptible(call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, assignment.id, stepOf(launch, role, run))));
+      yield* uninterruptible(call.update((snapshot, reports) => addAssignmentCouncilStep(snapshot.project, assignment.id, withNeutralResult(stepOf(launch, role, run), reports))));
       return printed(assignment.id, launch, role, run, delegates ? {
         workTree: workTree.path,
         base: workTree.base,
@@ -2521,7 +2530,7 @@ var runIntentMember = (call, pick) => gen(function* () {
         root: call.root,
         seconds
       }).pipe(provide(shellLive(memberEnvironment(launch.host, call.env, [call.root, workTree.path]))));
-      yield* uninterruptible(call.update((current) => addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run))));
+      yield* uninterruptible(call.update((current, reports) => addIntentCouncilStep(current.project, intent.id, withNeutralResult(stepOf(launch, "opine", run), reports))));
       return printed(intent.id, launch, "opine", run);
     }));
   })).pipe(provide(shellLive(call.env)));
@@ -2705,7 +2714,7 @@ var ASSIGNMENT_COMMANDS = [
     run: (call) => gen(function* () {
       const step = yield* call.input(CouncilStep);
       const id = call.args.positionals[0] ?? "";
-      const { assignment } = yield* call.update((snapshot) => addAssignmentCouncilStep(snapshot.project, id, step));
+      const { assignment } = yield* call.update((snapshot, reports) => addAssignmentCouncilStep(snapshot.project, id, withNeutralResult(step, reports)));
       return present({
         id: assignment.id,
         state: assignment.state,
@@ -2859,7 +2868,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/wffbw4hm.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/67y96fs9.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3466,7 +3475,10 @@ var updateHillclimbs = (place, transition, options = {}) => {
     const change = yield* transition({ hillclimbs, approvals });
     const files = [];
     const approved = { ...approvals };
+    const person = yield* personHere(directory, env, options.resolved);
     for (const { record, approval } of change.write ?? []) {
+      const earlier = hillclimbs.find((item) => item.record.name === record.name);
+      yield* requireImpersonal(person, earlier?.record, record);
       const content = yield* encodeJson(Hillclimb, record);
       files.push({ path: hillclimbFile(directory, record.name), content });
       approved[record.name] = { hash: sha256(content), at: record.updatedAt, ...approval };
@@ -4037,9 +4049,9 @@ var INTENT_COMMANDS = [
     run: (call) => gen(function* () {
       const step = yield* call.input(CouncilStep);
       const id = call.args.positionals[0];
-      const { intent } = yield* call.update((snapshot) => gen(function* () {
+      const { intent } = yield* call.update((snapshot, reports) => gen(function* () {
         const target = id === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, id);
-        return yield* addIntentCouncilStep(snapshot.project, target.id, step);
+        return yield* addIntentCouncilStep(snapshot.project, target.id, withNeutralResult(step, reports));
       }));
       return present({
         id: intent.id,
@@ -4719,7 +4731,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/bzgx6e7v.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/rp67jkfh.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5193,11 +5205,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/t668s065.js"));
-var scheduler = () => promise(() => import("./chunks/xe7np9k1.js"));
+var repository = () => promise(() => import("./chunks/bmh2mw6v.js"));
+var scheduler = () => promise(() => import("./chunks/ryvp0bs5.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/1jshyb0z.js")),
+  promise(() => import("./chunks/e32xhmb9.js")),
   promise(() => import("./chunks/r0qg24nx.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5404,7 +5416,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/swvttkhp.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/vkqzz2zy.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5435,7 +5447,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/ttzvk2kc.js")),
+  promise(() => import("./chunks/7qb2ae14.js")),
   promise(() => import("./chunks/f7g8drte.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/cjf6sdfr.js"));

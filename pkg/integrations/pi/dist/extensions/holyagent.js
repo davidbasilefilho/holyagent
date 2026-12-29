@@ -14621,14 +14621,14 @@ var init_dist2 = __esm(() => {
 });
 
 import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
-import { dirname as dirname25, join as join52, resolve as resolve19 } from "node:path";
+import { dirname as dirname26, join as join52, resolve as resolve19 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
 init_dist();
 import { readFile as readFile10, realpath as realpath6, rm as rm11, stat as stat9 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { basename as basename9, dirname as dirname15, join as join32, resolve as resolve11 } from "node:path";
+import { basename as basename9, dirname as dirname16, join as join32, resolve as resolve11 } from "node:path";
 
 init_dist();
 import { join as join4 } from "node:path";
@@ -15074,6 +15074,230 @@ init_dist();
 
 init_dist();
 
+var AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
+var AGENT_NAMES = ["claude", "claude code", "codex"];
+var looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase());
+var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
+var parseIdent = (line) => {
+  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
+  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
+};
+
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+var usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/\/+$/, "");
+  return trimmed.startsWith("/") ? trimmed : undefined;
+};
+var homeSwapper = (env) => {
+  const home = usableHome(env["HOME"]);
+  if (home === undefined)
+    return (text) => text;
+  const pattern = new RegExp(`${BEFORE}${escapeRegExp(home)}${AFTER}`, "g");
+  return (text) => text.replace(pattern, "~");
+};
+var recordSwapper = (env, root) => {
+  const home = homeSwapper(env);
+  const found = usableHome(root);
+  if (found === undefined || home(found) === "~")
+    return home;
+  const roots = [...new Set([found, home(found)])].map(escapeRegExp);
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})/+(?=[\w.@-])`, "g");
+  return (text) => home(text.replace(inside, ""));
+};
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
+
+var FACT_WORDS = {
+  home: "a home folder of a person",
+  email: "an email address",
+  name: "the name git has for the person here"
+};
+var FACT_ADVICE = {
+  home: "write the path from the root of the project, or with ~ for the home folder",
+  email: "leave it out, or say what the person does in the project",
+  name: 'leave it out, or write "the maintainer"'
+};
+var NEUTRAL = { home: "~", email: "[email]", name: "[name]" };
+var LISTS = {
+  accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),
+  examples: "agent alice bob claude codex dev name you".split(" "),
+  locals: "claude do-not-reply donotreply git me name no-reply noreply someone user username you".split(" "),
+  domains: "company domain example noreply".split(" "),
+  files: "conf css diff gif html jpeg jpg js json jsx lock md mjs mount patch png py rs service sh slice socket svg target timer toml ts tsx txt webp yaml yml".split(" "),
+  hosts: "example internal invalid lan local localhost test".split(" "),
+  names: "admin agent developer holyagent root runner test tester ubuntu user username".split(" ")
+};
+var lower = (text) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+var at = (text, index) => text[index] ?? " ";
+var isLetter = (c) => /[\w\u0080-\uffff]/.test(c);
+var hasAt = (text, index, word, exact) => exact ? text.startsWith(word, index) : lower(text.slice(index, index + word.length)) === lower(word);
+var startsPath = (text, index) => {
+  const before = at(text, index - 1);
+  if (before === "/")
+    return text.slice(0, index).endsWith("file://");
+  return !isLetter(before) && !".~-})>".includes(before);
+};
+var goesOn = (text, index) => {
+  const next = at(text, index);
+  const after = at(text, index + 1);
+  return isLetter(next) || next === "-" || next === "." && (isLetter(after) || after === "-");
+};
+var homeEnd = (text, index) => {
+  const pattern = /\/(?:home|Users)\/(\w[\w.-]*)/y;
+  pattern.lastIndex = index;
+  const name = pattern.exec(text)?.[1];
+  return name === undefined || name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name)) ? undefined : pattern.lastIndex;
+};
+var isMailDomain = (domain) => {
+  const labels = domain.split(".");
+  const last = labels.at(-1) ?? "";
+  return labels.length > 1 && /^[a-z]{2,}$/.test(last) && !LISTS.hosts.includes(last) && labels.every((label) => label !== "" && !LISTS.domains.includes(label));
+};
+var addressAt = (text, index) => {
+  let from = index;
+  while (from > 0 && /[\w.%+-]/.test(at(text, from - 1)))
+    from -= 1;
+  while (from < index && ".%+-".includes(at(text, from)))
+    from += 1;
+  let to = index + 1;
+  while (/[A-Za-z\d.-]/.test(at(text, to)))
+    to += 1;
+  while (to > index + 1 && ".-".includes(at(text, to - 1)))
+    to -= 1;
+  if (from === index || isLetter(at(text, to)) || at(text, to) === "@")
+    return;
+  if (at(text, to) === ":" && !`	 \r
+`.includes(at(text, to + 1)))
+    return;
+  for (let start = from - 1;start >= 0 && !`	 \r
+"'\`(<[,`.includes(at(text, start)); start -= 1)
+    if ("/@".includes(at(text, start)))
+      return;
+  const domain = lower(text.slice(index + 1, to));
+  return LISTS.locals.includes(lower(text.slice(from, index))) || LISTS.files.includes(domain.split(".").at(-1) ?? "") || !isMailDomain(domain) ? undefined : { fact: "email", from, to };
+};
+var knownAddressAt = (text, index, email) => {
+  const from = index - email.indexOf("@");
+  const to = from + email.length;
+  if (from < 0 || !hasAt(text, from, email, false))
+    return;
+  const before = at(text, from - 1);
+  return isLetter(before) || ".%+-@".includes(before) || goesOn(text, to) ? undefined : { fact: "email", from, to };
+};
+var hasNameAt = (text, index, name) => {
+  const single = !name.includes(" ");
+  if (!hasAt(text, index, name, single))
+    return false;
+  const before = at(text, index - 1);
+  const end = index + name.length;
+  if (isLetter(before) || "/.@~-".includes(before) || goesOn(text, end))
+    return false;
+  if ("/@".includes(at(text, end)))
+    return false;
+  return !single || !/^[A-Z]/.test(name) || /[A-Za-z,] $/.test(text.slice(0, index));
+};
+var personalHome = (path) => {
+  const home = usableHome(path);
+  const nobody = LISTS.accounts.some((each) => home === `/home/${each}` || home === `/Users/${each}`);
+  return nobody || !home?.slice(1).includes("/") ? undefined : home;
+};
+var personalName = ({ name: said, email, address }) => {
+  const name = said.replace(/\s+/g, " ").trim();
+  if (looksLikeAgent({ name, email }))
+    return;
+  if (name.includes(" "))
+    return name;
+  const word = name.toLowerCase();
+  const parts = address.toLowerCase().split(/[/:@]/);
+  return name.length < 4 || LISTS.names.includes(word) || parts.includes(word) || parts.includes(`${word}.git`) ? undefined : name;
+};
+var personalEmail = ({ name, email: said }) => {
+  const email = said.trim();
+  const index = email.indexOf("@");
+  return index < 1 || looksLikeAgent({ name, email }) || email.slice(0, index).toLowerCase().includes("reply") || !isMailDomain(email.slice(index + 1).toLowerCase()) ? undefined : email;
+};
+var personOf = (known) => ({
+  home: personalHome(known.home),
+  name: personalName(known),
+  email: personalEmail(known)
+});
+var find = (person, text) => {
+  const { home, name, email } = person;
+  const found = [];
+  const next = (index) => {
+    const c = text[index];
+    if (c === "/") {
+      if (!startsPath(text, index))
+        return;
+      if (home !== undefined && text.startsWith(home, index) && !goesOn(text, index + home.length))
+        return { fact: "home", from: index, to: index + home.length };
+      const to = homeEnd(text, index);
+      return to !== undefined && text[to] === "/" ? { fact: "home", from: index, to } : undefined;
+    }
+    if (c === "@")
+      return (email === undefined ? undefined : knownAddressAt(text, index, email)) ?? addressAt(text, index);
+    return name !== undefined && hasNameAt(text, index, name) ? { fact: "name", from: index, to: index + name.length } : undefined;
+  };
+  for (let index = 0;index < text.length; ) {
+    const one = next(index);
+    if (one !== undefined)
+      found.push(one);
+    index = one?.to ?? index + 1;
+  }
+  return found;
+};
+var neutral = (person, text) => {
+  const found = find(person, text);
+  let written = "";
+  let from = 0;
+  for (const one of found) {
+    written += text.slice(from, one.from) + NEUTRAL[one.fact];
+    from = one.to;
+  }
+  return { text: written + text.slice(from), facts: found.map(({ fact }) => fact) };
+};
+var UNJUDGED = new Set(["operationalResources", "ownershipPaths", "slug"]);
+var textsOf = (value, field = "") => {
+  if (typeof value === "string")
+    return [{ field, text: value }];
+  if (Array.isArray(value))
+    return value.flatMap((item) => textsOf(item, field));
+  if (typeof value !== "object" || value === null)
+    return [];
+  return Object.entries(value).flatMap(([key, item]) => UNJUDGED.has(key) ? [] : textsOf(item, field === "" ? key : `${field}.${key}`));
+};
+var addedFact = (person, before, now) => {
+  const suspects = textsOf(now).filter(({ text }) => find(person, text).length > 0);
+  if (suspects.length === 0)
+    return;
+  const earlier = textsOf(before);
+  for (const { field, text } of suspects) {
+    if (earlier.some((old) => old.text === text))
+      continue;
+    for (const { fact, from, to } of find(person, text))
+      if (!earlier.some((old) => old.field === field && old.text.includes(text.slice(from, to))))
+        return { field, fact };
+  }
+  return;
+};
+var reportsFor = (person) => {
+  const seen = new Set;
+  return {
+    form: (text) => person === undefined ? text : neutral(person, text).text,
+    neutral: (text) => {
+      if (person === undefined)
+        return text;
+      const said = neutral(person, text);
+      for (const fact of said.facts)
+        seen.add(fact);
+      return said.text;
+    },
+    notice: () => seen.size === 0 ? undefined : `The report named ${[...seen].map((fact) => FACT_WORDS[fact]).join(" and ")}; the record is published with the project, so it has a neutral word there`
+  };
+};
+
 init_dist();
 var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -15115,6 +15339,12 @@ class InvalidDraft extends TaggedError2("InvalidDraft") {
 class MissingOwnership extends TaggedError2("MissingOwnership") {
   get message() {
     return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class PersonalFact extends TaggedError2("PersonalFact") {
+  get message() {
+    return `${this.field} names ${FACT_WORDS[this.fact]}, and the record is published with the project: ${FACT_ADVICE[this.fact]}`;
   }
 }
 
@@ -17784,32 +18014,6 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen2(func
   };
 });
 
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/\/+$/, "");
-  return trimmed.startsWith("/") ? trimmed : undefined;
-};
-var homeSwapper = (env) => {
-  const home = usableHome(env["HOME"]);
-  if (home === undefined)
-    return (text) => text;
-  const pattern = new RegExp(`${BEFORE}${escapeRegExp(home)}${AFTER}`, "g");
-  return (text) => text.replace(pattern, "~");
-};
-var recordSwapper = (env, root) => {
-  const home = homeSwapper(env);
-  const found = usableHome(root);
-  if (found === undefined || home(found) === "~")
-    return home;
-  const roots = [...new Set([found, home(found)])].map(escapeRegExp);
-  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})/+(?=[\w.@-])`, "g");
-  return (text) => home(text.replace(inside, ""));
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
-
 var APPLY_PATCH_TOOL = "apply_patch";
 
 var PROVIDERS = {
@@ -19383,15 +19587,6 @@ var runMigrationTransaction = (options) => gen2(function* () {
     yield* finishMigrationJournal(location, journal.transaction, authorize);
   }
 });
-
-var AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
-var AGENT_NAMES = ["claude", "claude code", "codex"];
-var looksLikeAgent = (identity) => AGENT_EMAILS.includes(identity.email.trim().toLowerCase()) || AGENT_NAMES.includes(identity.name.replace(/\s+/g, " ").trim().toLowerCase());
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
-var parseIdent = (line) => {
-  const match = /^(.*) <([^<>]*)> \d+ [+-]\d{4}$/.exec(line.trim());
-  return match === null ? undefined : { name: match[1] ?? "", email: match[2] ?? "" };
-};
 
 var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 
@@ -24273,6 +24468,34 @@ var renameLegacyNames = (directory) => gen2(function* () {
   return renamed;
 });
 
+init_dist();
+import { dirname as dirname15 } from "node:path";
+var personHere = (directory, env, resolved) => gen2(function* () {
+  if (resolved === undefined || resolved.mode === "local")
+    return;
+  const config = yield* git2(dirname15(directory), env, [
+    "config",
+    "-z",
+    "--get-regexp",
+    String.raw`^(user\.(name|email)|remote\.origin\.url)$`
+  ]);
+  const settings = new Map(config.stdout.split("\x00").map((entry) => {
+    const end = entry.indexOf(`
+`);
+    return [entry.slice(0, Math.max(end, 0)), entry.slice(end + 1)];
+  }));
+  return personOf({
+    home: env["HOME"] ?? "",
+    name: env["GIT_AUTHOR_NAME"] || (settings.get("user.name") ?? ""),
+    email: env["GIT_AUTHOR_EMAIL"] || (settings.get("user.email") ?? ""),
+    address: settings.get("remote.origin.url") ?? ""
+  });
+});
+var requireImpersonal = (person, before, now) => {
+  const added = person === undefined ? undefined : addedFact(person, before, now);
+  return added === undefined ? void_3 : fail5(new PersonalFact(added));
+};
+
 var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map5((paths) => paths.toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
 var requireLocation = (path, expected, legacy, old) => {
   if (path === expected)
@@ -24436,8 +24659,16 @@ var retryCorrupt = {
 };
 var readState = (directory) => readSnapshot(directory).pipe(retry2(retryCorrupt));
 var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt));
-var persist = (directory, snapshot, change) => gen2(function* () {
-  const { project } = snapshot;
+var persist = (directory, snapshot, change, person) => gen2(function* () {
+  const { project, links } = snapshot;
+  for (const [now, before] of [
+    [change.intents, project.intents],
+    [change.assignments?.map(withoutWorkTree), project.assignments],
+    [change.branches, links.branches],
+    [change.pulls, links.pulls]
+  ])
+    for (const record of now ?? [])
+      yield* requireImpersonal(person, before.find(({ id }) => id === record.id), record);
   const intents = [...change.intents ?? [], ...project.intents];
   const files = [];
   for (const intent of change.intents ?? [])
@@ -24521,10 +24752,11 @@ var updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, r
   if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
     read = yield* readOverlaid(directory);
   const { snapshot, overlaid } = read;
-  const result = yield* transition(snapshot);
+  const person = yield* personHere(directory, env, resolved);
+  const result = yield* transition(snapshot, reportsFor(person));
   const written = withLaunches(result, snapshot, overlaid);
   yield* uninterruptible2(gen2(function* () {
-    yield* persist(directory, snapshot, written);
+    yield* persist(directory, snapshot, written, person);
     if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
       yield* commitState(directory, env, describe3(written), [], resolved);
     yield* discardLaunchNotes(directory, overlaid.seen);
@@ -24577,11 +24809,11 @@ var withState = (context, capability, ensure, use) => gen2(function* () {
     resolved: state.resolved,
     authorize: authorizeInitialization,
     read: (...input) => readState(...input).pipe(tap2((snapshot) => followIntent(state.directory, snapshot))),
-    update: (transition, after) => updateState(state.directory, (snapshot) => gen2(function* () {
+    update: (transition, after) => updateState(state.directory, (snapshot, reports) => gen2(function* () {
       if (context.authorize(capability) !== true)
         return yield* new Unauthorized({ capability });
       yield* followIntent(state.directory, snapshot);
-      const result = yield* transition(snapshot);
+      const result = yield* transition(snapshot, reports);
       yield* requireCapability(context, capability);
       return result;
     }), context.env, undefined, state.resolved, after, authorizeInitialization)
@@ -25514,7 +25746,7 @@ var dispatch2 = (context, input) => gen2(function* () {
     const asked = "workTree" in request ? request.workTree : undefined;
     const given = asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined);
     const workTree = yield* requestedWorkTree(context, root, given);
-    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map5((paths) => paths.filter((path) => path === root || path !== dirname15(directory))), orElseSucceed2(() => {
+    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map5((paths) => paths.filter((path) => path === root || path !== dirname16(directory))), orElseSucceed2(() => {
       return;
     })) : undefined;
     const branch = yield* workTreeBranch(workTree, context.env);
@@ -25670,6 +25902,19 @@ var agentsReport = (context, id, required) => withState(context, "assignment.sho
     return returned.report;
   return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
 }));
+var withNeutralSupport = (draft, reports) => {
+  const said = (rows) => rows.map((row) => ({ ...row, support: reports.neutral(row.support) }));
+  return {
+    ...draft,
+    criteria: said(draft.criteria),
+    evidence: said(draft.evidence),
+    ...draft.goal === undefined ? {} : { goal: said(draft.goal) }
+  };
+};
+var withNotice = ({
+  assignment,
+  notice
+}) => notice === undefined ? assignment : { ...assignment, notice };
 var close2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.close, input);
   if (request.report !== undefined && request.reportJson !== undefined)
@@ -25691,17 +25936,18 @@ var close2 = (context, input) => gen2(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
     const portable = recordSwapper(context.env, root);
-    return update((snapshot) => gen2(function* () {
+    return update((snapshot, reports) => gen2(function* () {
       const found = yield* findAssignment(snapshot.project, request.id);
-      const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable);
+      const acceptance = request.accept === undefined ? undefined : withNeutralSupport(yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable), reports);
       const usage = yield* spentBy(context, found);
-      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+      const closed = yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
         outcome,
-        result: portable(result),
+        result: reports.neutral(portable(result)),
         ...acceptance === undefined ? {} : { accept: acceptance },
         ...usage === undefined ? {} : { usage }
       }, at);
-    })).pipe(map5(({ assignment }) => assignment));
+      return { ...closed, notice: reports.notice() };
+    })).pipe(map5(withNotice));
   });
 });
 var accept2 = (context, input) => gen2(function* () {
@@ -25710,19 +25956,23 @@ var accept2 = (context, input) => gen2(function* () {
   return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
     const portable = recordSwapper(context.env, root);
     const report = request.report === undefined ? undefined : portable(request.report);
-    return update((snapshot) => gen2(function* () {
+    return update((snapshot, reports) => gen2(function* () {
       const found = yield* findAssignment(snapshot.project, request.id);
-      const acceptance = yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), portable);
+      const acceptance = withNeutralSupport(yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), (text) => reports.form(portable(text))), reports);
       if (report === undefined)
-        return yield* accept(snapshot.project, request.id, acceptance);
+        return {
+          ...yield* accept(snapshot.project, request.id, acceptance),
+          notice: reports.notice()
+        };
       const usage = yield* spentBy(context, found);
-      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+      const closed = yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
         outcome: "Succeeded",
-        result: report,
+        result: reports.neutral(report),
         accept: acceptance,
         ...usage === undefined ? {} : { usage }
       }, at);
-    })).pipe(map5(({ assignment }) => assignment));
+      return { ...closed, notice: reports.notice() };
+    })).pipe(map5(withNotice));
   });
 });
 var show2 = (context, input) => gen2(function* () {
@@ -26219,7 +26469,7 @@ init_dist();
 import { join as join34 } from "node:path";
 
 init_dist();
-import { dirname as dirname16, isAbsolute as isAbsolute10, join as join33, relative as relative3, resolve as resolve12, sep as sep2 } from "node:path";
+import { dirname as dirname17, isAbsolute as isAbsolute10, join as join33, relative as relative3, resolve as resolve12, sep as sep2 } from "node:path";
 var SCOPES = ["user", "project", "local"];
 var within = (parent, child) => {
   const path = relative3(parent, child);
@@ -26278,13 +26528,13 @@ var settingsFile = fn2("settingsFile")(function* (env, scope, cwd) {
 });
 var projectRoots = fn2("projectRoots")(function* (cwd) {
   const roots = [resolve12(cwd)];
-  for (let folder = resolve12(cwd);; folder = dirname16(folder)) {
+  for (let folder = resolve12(cwd);; folder = dirname17(folder)) {
     if (yield* present2(join33(folder, ".git"))) {
       if (folder !== roots[0])
         roots.push(folder);
       break;
     }
-    if (dirname16(folder) === folder)
+    if (dirname17(folder) === folder)
       break;
   }
   return roots;
@@ -26989,7 +27239,7 @@ var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryR
 init_dist();
 import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm13 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname17, isAbsolute as isAbsolute11, join as join38, relative as relative4 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname18, isAbsolute as isAbsolute11, join as join38, relative as relative4 } from "node:path";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
 var docsQuestion = "React useState initial state";
@@ -27081,9 +27331,9 @@ var smokeEnvironment = (env, directory, search) => ({
 });
 var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm13(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
-  const tools = dirname17(prefix);
-  const state = dirname17(tools);
-  const root = dirname17(state);
+  const tools = dirname18(prefix);
+  const state = dirname18(tools);
+  const root = dirname18(state);
   const physical = await realpath7(root);
   if (!isOutsideToolCheckouts([prefix, join38(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
@@ -27121,7 +27371,7 @@ var installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunCo
     ],
     cwd: directory,
     env: {
-      ...smokeEnvironment(env, directory, [dirname17(process.execPath), ...systemExecutables].join(delimiter2)),
+      ...smokeEnvironment(env, directory, [dirname18(process.execPath), ...systemExecutables].join(delimiter2)),
       BUN_INSTALL: prefix
     },
     timeoutMs: 45000
@@ -27168,7 +27418,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
     const realNode = yield* tryPromise2(() => realpath7(node.value)).pipe(mapError2(() => fail10("could not verify the Node.js launcher path for ctx7")));
     if (!isOutsideToolCheckouts([node.value, realNode]))
       return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
-    search = [dirname17(node.value), ...systemExecutables].join(delimiter2);
+    search = [dirname18(node.value), ...systemExecutables].join(delimiter2);
     command = paths[0];
   }
   return yield* inScratch((directory) => gen2(function* () {
@@ -27197,7 +27447,7 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
 
 init_dist();
 import { createHash as createHash7, randomUUID as randomUUID4 } from "node:crypto";
-import { basename as basename10, dirname as dirname18, isAbsolute as isAbsolute12, join as join39, relative as relative5, resolve as resolve14 } from "node:path";
+import { basename as basename10, dirname as dirname19, isAbsolute as isAbsolute12, join as join39, relative as relative5, resolve as resolve14 } from "node:path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -27215,7 +27465,7 @@ var staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
 var realPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
 }));
-var installedLayout = (path) => basename10(path) === "holyagent" && basename10(dirname18(path)) === "node_modules";
+var installedLayout = (path) => basename10(path) === "holyagent" && basename10(dirname19(path)) === "node_modules";
 var installedPackage = fn2("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
@@ -27238,9 +27488,9 @@ var piLocalSourcePath = (env, file, source) => {
     return;
   if (source === "~" || source.startsWith("~/"))
     return resolve14(homeDirectory2(env), source.slice(2));
-  return resolve14(dirname18(file), source);
+  return resolve14(dirname19(file), source);
 };
-var sourcePackageRoot = (path) => basename10(path) === "holyagent.js" && basename10(dirname18(path)) === "extensions" ? dirname18(dirname18(path)) : path;
+var sourcePackageRoot = (path) => basename10(path) === "holyagent.js" && basename10(dirname19(path)) === "extensions" ? dirname19(dirname19(path)) : path;
 var localHolyagentPackageAt = (path) => readJsonObject(join39(sourcePackageRoot(path), "package.json")).pipe(map5((manifest) => manifest.name === "holyagent"), orElseSucceed2(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
@@ -27278,7 +27528,7 @@ var registration = fn2("planPiPackageRegistration")(function* (env, path, settin
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn2("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join39(dirname18(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
+  const installed = yield* readJsonObject(join39(dirname19(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option2);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -27609,9 +27859,9 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
     return launcher;
   });
   const removeFrom = (file, packages) => gen2(function* () {
-    const projectLevel = basename10(dirname18(file)) === ".pi" && file !== resolve14(globalFile);
+    const projectLevel = basename10(dirname19(file)) === ".pi" && file !== resolve14(globalFile);
     if (projectLevel) {
-      const refused = yield* refuseLinks(dirname18(dirname18(file)), "project", file, "remove a package").pipe(result2);
+      const refused = yield* refuseLinks(dirname19(dirname19(file)), "project", file, "remove a package").pipe(result2);
       if (refused._tag === "Failure") {
         lines.push(`! pi packages: ${refused.failure.message}; its packages stay`);
         return;
@@ -27664,9 +27914,9 @@ var removePiPackages = fn2("removePiPackages")(function* (env, options) {
         continue;
       yield* reportSetupActivity(`Removing ${argument}`);
       const result = yield* runVerifiedPi(shell, env, pi.success, args, {
-        cwd: projectLevel ? dirname18(dirname18(file)) : homeDirectory2(env),
+        cwd: projectLevel ? dirname19(dirname19(file)) : homeDirectory2(env),
         env: {
-          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname18(file)
+          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname19(file)
         }
       });
       if (result.exitCode === 0) {
@@ -28352,7 +28602,7 @@ var stateBranch2 = (context, input) => gen2(function* () {
 });
 init_dist();
 import { copyFile as copyFile2, mkdir as mkdir10, readdir as readdir11 } from "node:fs/promises";
-import { dirname as dirname19, join as join41, relative as relative6 } from "node:path";
+import { dirname as dirname20, join as join41, relative as relative6 } from "node:path";
 
 import { join as join40 } from "node:path";
 
@@ -30623,7 +30873,7 @@ var writeAll = (found) => gen2(function* () {
       yield* commitFile(record.file.path, record.file.content);
   const notes = found.flatMap((gathered) => gathered.notes);
   for (const note of notes) {
-    yield* io(note.to, () => mkdir10(dirname19(note.to), { recursive: true }));
+    yield* io(note.to, () => mkdir10(dirname20(note.to), { recursive: true }));
     yield* io(note.to, () => copyFile2(note.from, note.to));
   }
   return { records, copied: notes.map((note) => note.to) };
@@ -30895,7 +31145,7 @@ var reconcileRows = (rows, words, intents = []) => {
 
 init_dist();
 import { stat as stat11 } from "node:fs/promises";
-import { dirname as dirname20 } from "node:path";
+import { dirname as dirname21 } from "node:path";
 
 init_dist();
 var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false);
@@ -30986,7 +31236,7 @@ var gitOut = (worktree, env, args) => git2(worktree, env, args).pipe(flatMap2((r
   cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
 }))));
 var stateWorktree = (tree, env, branch) => gen2(function* () {
-  const worktree = dirname20(tree.directory);
+  const worktree = dirname21(tree.directory);
   const present = yield* io(worktree, () => stat11(worktree)).pipe(map5((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
   if (!present)
     return;
@@ -39038,7 +39288,7 @@ var checkModelCatalog = (config, catalog) => {
 var validateModelCatalog = (run, config) => listModelCatalog(run).pipe(flatMap2((catalog) => checkModelCatalog(config, catalog)));
 
 init_dist();
-import { basename as basename11, dirname as dirname21, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep3 } from "node:path";
+import { basename as basename11, dirname as dirname22, isAbsolute as isAbsolute13, join as join44, relative as relative7, resolve as resolve15, sep as sep3 } from "node:path";
 var APPLY_PATCH_DESCRIPTION = `Edit files with a patch. Put the whole patch in \`input\`:
 
 *** Begin Patch
@@ -39271,7 +39521,7 @@ var applyPatch = (text, cwd, fs) => gen2(function* () {
   const locate = (path) => lexical(path).pipe(flatMap2(fs.real), flatMap2((real) => inside(path, real)));
   const locateEntry = (path) => gen2(function* () {
     const file = yield* lexical(path);
-    const entry = yield* fs.real(dirname21(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename11(file)))));
+    const entry = yield* fs.real(dirname22(file)).pipe(flatMap2((folder) => inside(path, join44(folder, basename11(file)))));
     return (yield* fs.kind(entry)) === "link" ? entry : yield* locate(path);
   });
   const planned = new Map;
@@ -39331,7 +39581,7 @@ init_dist();
 
 import { lstatSync as lstatSync2, realpathSync as realpathSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { basename as basename12, dirname as dirname22, isAbsolute as isAbsolute14, join as join45, relative as relative8, resolve as resolve16, sep as sep4 } from "node:path";
+import { basename as basename12, dirname as dirname23, isAbsolute as isAbsolute14, join as join45, relative as relative8, resolve as resolve16, sep as sep4 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 init_dist();
 
@@ -39757,7 +40007,7 @@ var throughLinks = (path) => {
       return;
     if (probe(() => lstatSync2(current)).found)
       return;
-    const parent = dirname22(current);
+    const parent = dirname23(current);
     if (parent === current)
       return path;
     tail.unshift(basename12(current));
@@ -40554,7 +40804,7 @@ var createBash = (pi, host) => {
 };
 
 import { chmod as chmod2, lstat as lstat10, readlink, realpath as realpath8, symlink } from "node:fs/promises";
-import { basename as basename13, dirname as dirname23, join as join46, resolve as resolve17 } from "node:path";
+import { basename as basename13, dirname as dirname24, join as join46, resolve as resolve17 } from "node:path";
 init_dist();
 import { Type } from "typebox";
 
@@ -40598,11 +40848,11 @@ var linkTarget = (path) => tryPromise2({ try: () => readlink(path), catch: fileF
 var realPath2 = (path) => suspend2(() => {
   let followed = 0;
   const resolveLinks = (current) => tryPromise2({ try: () => realpath8(current), catch: fileFailure(current) }).pipe(catch_2((error) => isMissing2(error) ? linkTarget(current).pipe(matchEffect3({
-    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname23(current)).pipe(map5((parent) => join46(parent, basename13(current)))) : fail5(failure),
+    onFailure: (failure) => isNoLink(failure) ? resolveLinks(dirname24(current)).pipe(map5((parent) => join46(parent, basename13(current)))) : fail5(failure),
     onSuccess: (target) => ++followed > MAX_LINKS ? fail5(new PatchFileError({
       path,
       reason: `ELOOP: too many levels of symbolic links, resolving ${path}`
-    })) : resolveLinks(dirname23(current)).pipe(flatMap2((parent) => resolveLinks(resolve17(parent, target))))
+    })) : resolveLinks(dirname24(current)).pipe(flatMap2((parent) => resolveLinks(resolve17(parent, target))))
   })) : fail5(error)));
   return resolveLinks(path);
 });
@@ -40803,6 +41053,7 @@ var USAGE_ERRORS = new Set([
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
+  "PersonalFact",
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
@@ -40845,6 +41096,7 @@ var HINTS = {
   InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as pkg/runtime/src.",
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
+  PersonalFact: "Nothing was written. Change that text and run the command again; what only this machine needs to know goes into `holyagent-cli note add`.",
   UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
@@ -41063,7 +41315,7 @@ var HillclimbDraftFields = {
   record: RecordPath
 };
 var HOME_PATH = /(?:^|[\s"'`(=])(?:\/home\/[^\s/]+|\/Users\/[^\s/]+|[A-Za-z]:[\\/]Users[\\/][^\s\\/]+)/;
-var textsOf = (fields) => [
+var textsOf2 = (fields) => [
   fields.title,
   fields.trigger,
   fields.objective,
@@ -41095,7 +41347,7 @@ var hillclimbProblem = (fields) => {
   const same = fields.criteria.find((_, index) => keys.indexOf(keys[index] ?? "") !== index);
   if (same !== undefined)
     return `criterion "${same.text}" is listed twice`;
-  const home = textsOf(fields).find((text) => HOME_PATH.test(text));
+  const home = textsOf2(fields).find((text) => HOME_PATH.test(text));
   if (home !== undefined)
     return `"${home}" names a folder in a user's home, which a saved hillclimb may not hold because it can be shared; write a path inside the repository or a command on the PATH`;
   return;
@@ -41467,7 +41719,7 @@ var skillFileState = (text, rendered) => {
 
 init_dist();
 import { lstat as lstat11, realpath as realpath9, rm as rm14, rmdir as rmdir3 } from "node:fs/promises";
-import { basename as basename14, dirname as dirname24, isAbsolute as isAbsolute15, join as join47, relative as relative9 } from "node:path";
+import { basename as basename14, dirname as dirname25, isAbsolute as isAbsolute15, join as join47, relative as relative9 } from "node:path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -41477,7 +41729,7 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath9(path)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat11(path)).pipe(as2(undefined), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname24(path);
+  const parent = dirname25(path);
   return parent === path ? succeed6(path) : realPathOf(parent).pipe(map5((real) => real === undefined ? undefined : join47(real, basename14(path))));
 }))));
 var under = (base, real) => {
@@ -41537,7 +41789,7 @@ var removeSkills = (root, record, force) => gen2(function* () {
     }
     const path = join47(root, file.path);
     yield* io(path, () => rm14(path, { force: true }));
-    yield* io(dirname24(path), () => rmdir3(dirname24(path))).pipe(ignore2);
+    yield* io(dirname25(path), () => rmdir3(dirname25(path))).pipe(ignore2);
     removed.push(file.path);
   }
   return { removed, kept };
@@ -41607,7 +41859,10 @@ var updateHillclimbs = (place, transition, options = {}) => {
     const change = yield* transition({ hillclimbs, approvals });
     const files = [];
     const approved = { ...approvals };
+    const person = yield* personHere(directory, env, options.resolved);
     for (const { record, approval } of change.write ?? []) {
+      const earlier = hillclimbs.find((item) => item.record.name === record.name);
+      yield* requireImpersonal(person, earlier?.record, record);
       const content = yield* encodeJson(Hillclimb, record);
       files.push({ path: hillclimbFile(directory, record.name), content });
       approved[record.name] = { hash: sha256(content), at: record.updatedAt, ...approval };
@@ -41658,7 +41913,7 @@ var schemas6 = {
 };
 var now3 = currentTimeMillis2.pipe(map5((millis) => new Date(millis).toISOString()));
 var isApproved = (approvals, stored) => approvals[stored.record.name]?.hash === stored.hash;
-var find = (stored, name) => gen2(function* () {
+var find2 = (stored, name) => gen2(function* () {
   const found = stored.find((item) => item.record.name === name);
   if (found === undefined)
     return yield* new UnknownHillclimb({ name, known: stored.map((item) => item.record.name) });
@@ -41744,7 +41999,7 @@ var list5 = (context, input) => gen2(function* () {
 var show4 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas6.show, input);
   return yield* withState(context, "hillclimb.show", "ifPresent", ({ root, directory }) => gen2(function* () {
-    const found = yield* find(yield* readHillclimbs(directory), request.name);
+    const found = yield* find2(yield* readHillclimbs(directory), request.name);
     const approved = isApproved(yield* readApprovals(placeOf(context, root, directory)), found);
     const { version: _version, ...record } = found.record;
     return {
@@ -41760,7 +42015,7 @@ var show4 = (context, input) => gen2(function* () {
 var remove = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas6.remove, input);
   return yield* withState(context, "hillclimb.remove", "ifPresent", ({ root, directory, resolved, authorize }) => gen2(function* () {
-    const { record } = yield* updateHillclimbs(placeOf(context, root, directory), (state) => find(state.hillclimbs, request.name).pipe(map5((found) => ({ record: found.record, remove: [request.name] }))), { resolved, authorize });
+    const { record } = yield* updateHillclimbs(placeOf(context, root, directory), (state) => find2(state.hillclimbs, request.name).pipe(map5((found) => ({ record: found.record, remove: [request.name] }))), { resolved, authorize });
     const gone = yield* removeSkills(root, record, request.force === true);
     return {
       name: record.name,
@@ -41773,7 +42028,7 @@ var remove = (context, input) => gen2(function* () {
 var start2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas6.start, input);
   const found = yield* withState(context, "hillclimb.start", "ifPresent", ({ root, directory }) => gen2(function* () {
-    const stored = yield* find(yield* readHillclimbs(directory), request.name);
+    const stored = yield* find2(yield* readHillclimbs(directory), request.name);
     if (!isApproved(yield* readApprovals(placeOf(context, root, directory)), stored))
       return yield* new HillclimbPending({ name: request.name });
     const made = yield* materializeSkills(root, context.env, stored.record, request.force === true);
@@ -42430,7 +42685,7 @@ var readyProgram = (env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
   const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
-  const program = programFile(data, "1.5.0-b0cf52effe46", NATIVE);
+  const program = programFile(data, "1.5.0-e2155ce3fb89", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
@@ -43159,11 +43414,11 @@ var NOT_A_REPOSITORY2 = /not a git repository/i;
 var outsideRepositories = (project) => runSync2(try_2(() => {
   if (!statSync4(project).isDirectory())
     return false;
-  for (let folder = resolve19(project);; folder = dirname25(folder)) {
+  for (let folder = resolve19(project);; folder = dirname26(folder)) {
     for (const name of [".git", "HEAD"])
       if (lstatSync3(join52(folder, name), { throwIfNoEntry: false }) !== undefined)
         return false;
-    if (dirname25(folder) === folder)
+    if (dirname26(folder) === folder)
       return true;
   }
 }).pipe(orElseSucceed2(() => false)));

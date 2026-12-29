@@ -1,5 +1,6 @@
 import { Data } from "effect"
 
+import { type Fact, FACT_ADVICE, FACT_WORDS } from "./personal-fact.ts"
 import { SHIP_RULE } from "./ship.ts"
 
 /** A referenced Intent or Assignment does not exist. */
@@ -47,6 +48,17 @@ export class MissingOwnership extends Data.TaggedError("MissingOwnership")<{
   /** The description shown to the user. */
   override get message() {
     return `${this.roleTask} writes, so it needs an ownership path or operational resource`
+  }
+}
+
+/** A text of a record that is published with the project says who or where a person is. */
+export class PersonalFact extends Data.TaggedError("PersonalFact")<{
+  readonly field: string
+  readonly fact: Fact
+}> {
+  /** The description shown to the user, which never repeats the text. */
+  override get message() {
+    return `${this.field} names ${FACT_WORDS[this.fact]}, and the record is published with the project: ${FACT_ADVICE[this.fact]}`
   }
 }
 

@@ -72,3 +72,39 @@ test "a text of the wrong kind is no record" {
         assert read_json<Mark>("/b.json")?.is_none()
     }
 }
+
+/// The cases that the TypeScript version is held to as well: a text, the facts in it and the text without them.
+@derive(std.Json)
+struct FactCases { known: Known, cases: Vec<Vec<str>> }
+
+@derive(std.Json)
+struct FactLists { accounts: Vec<str>, examples: Vec<str>, locals: Vec<str>, domains: Vec<str>, files: Vec<str>, hosts: Vec<str>, names: Vec<str> }
+
+@derive(std.Json)
+struct FactTable { lists: FactLists, people: Vec<FactCases> }
+
+test "a fact about a person is told from what only looks like one" {
+    provide { std.sys.SystemFs } {
+        let table = std.json.decode<FactTable>(std.sys.Fs.read_text("pkg/state/tests/facts.json")?)?
+        let wrong = ""
+        for them in table.people {
+            let person = them.known.person()
+            for each in them.cases {
+                let (text, facts) = person.neutral(each[0])
+                let words = [match fact { .HomeFolder => "home", .Email => "email", .Name => "name" } for fact in facts]
+                let said = std.text.join(words, " ")
+                let want = if each[1].is_empty() { each[0].clone() } else { each[2].clone() }
+                if said != each[1] || text != want { wrong.push("\n${each[0]}\n  $said: $text") }
+            }
+        }
+        assert wrong == ""
+        let lists = table.lists
+        assert lists.accounts == [each.clone() for each in ACCOUNTS]
+        assert lists.examples == [each.clone() for each in EXAMPLES]
+        assert lists.locals == [each.clone() for each in LOCALS]
+        assert lists.domains == [each.clone() for each in DOMAINS]
+        assert lists.files == [each.clone() for each in FILES]
+        assert lists.hosts == [each.clone() for each in HOSTS]
+        assert lists.names == [each.clone() for each in NAMES]
+    }
+}

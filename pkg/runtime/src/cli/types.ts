@@ -2,7 +2,7 @@ import type { ExecutionConfig } from "@holyagent/core/domain/directive.ts"
 import type { InvalidDraft } from "@holyagent/core/domain/errors.ts"
 import type { AgentHost, HostWords } from "@holyagent/core/domain/host.ts"
 import type { Env } from "@holyagent/core/setup/environment.ts"
-import type { Snapshot, StateChange, updateState } from "@holyagent/core/state/store.ts"
+import type { StateChange, Transition, updateState } from "@holyagent/core/state/store.ts"
 import type { Ensure } from "@holyagent/core/state/tree.ts"
 import type { Git } from "@holyagent/core/vcs/git.ts"
 import type { GitHub } from "@holyagent/core/vcs/github.ts"
@@ -142,7 +142,7 @@ export interface Call {
    * `updateState`), with the environment of the process.
    */
   readonly update: <A extends StateChange, E>(
-    transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
+    transition: Transition<A, E>,
   ) => ReturnType<typeof updateState<A, E>>
   /** The execution settings from the environment and the settings files. */
   readonly config: Effect.Effect<ExecutionConfig, Usage>
