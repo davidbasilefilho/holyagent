@@ -139,7 +139,10 @@ run = [
 
 [tasks."build:blood"]
 description = "Build the program written in Blood into dist/holyagent (needs Clang 16 or newer)"
-run = "mkdir -p dist && blood build holyagent.main -o dist/holyagent"
+run = [
+  "mkdir -p dist && blood build holyagent.main -o dist/holyagent",
+  "bun scripts/blood-stores.ts",
+]
 # Blood builds for processors of 2013 and newer unless told otherwise.
 env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
 

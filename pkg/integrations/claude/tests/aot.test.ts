@@ -36,8 +36,8 @@ import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { aotScripts } from "../src/generate.ts"
 import { freshPlugin } from "./built.ts"
 
-// Compiles the whole program once, which takes seconds on a fast machine.
-setDefaultTimeout(120_000)
+// Compiles both programs once: seconds on a fast machine, over two minutes on a busy macOS runner.
+setDefaultTimeout(300_000)
 
 const JAVASCRIPT = "javascript\n"
 // Port 1 refuses, as a machine with no network does.
