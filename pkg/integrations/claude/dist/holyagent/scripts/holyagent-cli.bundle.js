@@ -205,7 +205,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/w7mwp9mn.js";
+} from "./chunks/0etn5pp4.js";
 import"./chunks/pjgg6mf8.js";
 import {
   detectForm
@@ -2866,7 +2866,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/nspbqzat.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/3857n3td.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({

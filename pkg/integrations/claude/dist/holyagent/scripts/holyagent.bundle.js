@@ -42330,6 +42330,7 @@ var init_setup_council = __esm(() => {
 
 var exports_setup2 = {};
 __export(exports_setup2, {
+  HARNESS_SETUP_COMMANDS: () => HARNESS_SETUP_COMMANDS,
   PUBLIC_SETUP_COMMANDS: () => PUBLIC_SETUP_COMMANDS,
   SETUP_COMMANDS: () => SETUP_COMMANDS,
   codexPlan: () => codexPlan,
@@ -42859,7 +42860,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
     }
     return yield* command.run(call);
   })
-}), AGY_USAGE = "setup agy [--t3-code true|false] [--undo] [--dry-run]", agyCommand, PUBLIC_SETUP_COMMANDS;
+}), AGY_USAGE = "setup agy [--t3-code true|false] [--undo] [--dry-run]", agyCommand, HARNESS_SETUP_COMMANDS, PUBLIC_SETUP_COMMANDS;
 var init_setup4 = __esm(() => {
   init_src();
   init_boolean();
@@ -43267,8 +43268,7 @@ var init_setup4 = __esm(() => {
       return printed3(report);
     })
   };
-  PUBLIC_SETUP_COMMANDS = [
-    t3CodeCommand,
+  HARNESS_SETUP_COMMANDS = [
     turningOn(offeringT3Settings(codexCommand), "codex"),
     turningOn(offeringT3Settings(agyCommand), "agy"),
     turningOn(publicPiSetup("pi"), "pi"),
@@ -43304,7 +43304,11 @@ var init_setup4 = __esm(() => {
         "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
         'An integration can be switched off with `holyagent settings set claude.enable false --user-answer "<their words>"` (also pi.enable, codex.enable and agy.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.'
       ]
-    }), "claude"),
+    }), "claude")
+  ];
+  PUBLIC_SETUP_COMMANDS = [
+    t3CodeCommand,
+    ...HARNESS_SETUP_COMMANDS,
     publicPiSetup()
   ];
 });
@@ -58115,6 +58119,7 @@ var COMMANDS = [
   ...RENDER_COMMANDS,
   ...MIGRATE_COMMANDS,
   SETUP_STATUS,
+  ...HARNESS_SETUP_COMMANDS,
   ...SETUP_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS2,

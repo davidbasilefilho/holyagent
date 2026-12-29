@@ -1721,9 +1721,11 @@ const agyCommand: Command = {
     }),
 }
 
-/** Explicit harness selectors share the public setup handler and precede the bare command. */
-export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
-  t3CodeCommand,
+/**
+ * The setup of each harness by its name. The host's own entry has them too: doctor and the skills
+ * name them, and inside a harness its copy of `holyagent` comes first on PATH.
+ */
+export const HARNESS_SETUP_COMMANDS: ReadonlyArray<Command> = [
   turningOn(offeringT3Settings(codexCommand), "codex"),
   turningOn(offeringT3Settings(agyCommand), "agy"),
   turningOn(publicPiSetup("pi"), "pi"),
@@ -1763,5 +1765,11 @@ export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
     }),
     "claude",
   ),
+]
+
+/** Explicit harness selectors share the public setup handler and precede the bare command. */
+export const PUBLIC_SETUP_COMMANDS: ReadonlyArray<Command> = [
+  t3CodeCommand,
+  ...HARNESS_SETUP_COMMANDS,
   publicPiSetup(),
 ]

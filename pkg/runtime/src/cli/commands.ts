@@ -11,7 +11,7 @@ import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { RENDER_COMMANDS } from "./render.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
 import { SETUP_STATUS } from "./setup-status.ts"
-import { SETUP_COMMANDS } from "./setup.ts"
+import { HARNESS_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
 import { STATE_COMMANDS } from "./state.ts"
 import { TELEMETRY_STATUS, TELEMETRY_SUBCOMMANDS } from "./telemetry.ts"
 import type { Command } from "./types.ts"
@@ -30,6 +30,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...MIGRATE_COMMANDS,
   // Before the bare `setup`, whose path is a prefix of it: the first match runs.
   SETUP_STATUS,
+  ...HARNESS_SETUP_COMMANDS,
   ...SETUP_COMMANDS,
   ...SETTINGS_COMMANDS,
   ...STATE_COMMANDS,

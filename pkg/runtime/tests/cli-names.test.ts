@@ -134,6 +134,16 @@ describe("a command that does not exist", () => {
   })
 })
 
+describe("the setup of another harness", () => {
+  test.each(["agy", "codex", "pi", "claude"])(
+    "%p is known to the host's own entry",
+    async (name) => {
+      const result = await Effect.runPromise(run(["setup", name, "--help"], host(), "host"))
+      expect(result.stdout).toStartWith(`setup ${name} `)
+    },
+  )
+})
+
 describe("a name that changed", () => {
   // Each old command line, and the name its error gives.
   const CHANGED: ReadonlyArray<readonly [ReadonlyArray<string>, string]> = [
