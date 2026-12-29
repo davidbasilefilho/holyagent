@@ -87,7 +87,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./ycpdxgpb.js";
+} from "./beqdskav.js";
 import {
   enabledPiProviders,
   FORM_CHOICES,
@@ -5214,7 +5214,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./36c7db54.js"));
+var repository = () => promise(() => import("./g4v8k960.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

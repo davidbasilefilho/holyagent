@@ -16,7 +16,7 @@ import {
   sessionFolders2,
   MAX_SESSION_BYTES2,
   loadSessions2
-} from "./tch8c38q.js";
+} from "./70tw48b7.js";
 export {
   MAX_SESSION_BYTES2 as MAX_SESSION_BYTES,
   loadSessions2 as loadSessions,

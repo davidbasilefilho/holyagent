@@ -39,10 +39,11 @@ export interface LoadedSessions {
 
 // `onlyFiles: false` lists a symlink with a session file's name too, so one that points at a FIFO or
 // a device reaches the reader, which counts it as unreadable instead of the scan dropping it. A
-// directory with that name is no session file, so it is left out rather than counted unreadable.
+// directory with that name is no session file, so it is left out rather than counted unreadable. The
+// last file that tells of a request counts, so the order must not be the one the disk happens to give.
 const files = (folder: string): Effect.Effect<ReadonlyArray<string>> =>
   existsSync(folder)
-    ? Effect.try(() => globPaths("**/*.jsonl", folder)).pipe(
+    ? Effect.try(() => [...globPaths("**/*.jsonl", folder)].sort()).pipe(
         Effect.orElseSucceed((): ReadonlyArray<string> => []),
         // Each path is checked on its own: one that cannot be measured (a symlink loop, a denied
         // path) stays in the list for the reader to count unreadable, and leaves the rest intact.

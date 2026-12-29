@@ -40754,7 +40754,7 @@ import { join as join79 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join79(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join79(data, "aot"), "1.5.0-54c7d66a3f78", NATIVE);
+  const program = programFile(join79(data, "aot"), "1.5.0-dc9bc65ad3f0", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -41112,7 +41112,7 @@ var sessionFolders = (env) => ({
   claude: join80(claudeConfigDirectory(env), "projects"),
   pi: join80(piAgentDirectory(env), "sessions"),
   codex: join80(codexHome(env), "sessions")
-}), MAX_SESSION_BYTES, files = (folder) => existsSync16(folder) ? try_2(() => globPaths("**/*.jsonl", folder)).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync9(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
+}), MAX_SESSION_BYTES, files = (folder) => existsSync16(folder) ? try_2(() => [...globPaths("**/*.jsonl", folder)].sort()).pipe(orElseSucceed2(() => []), flatMap2((found) => filter2(found, (file) => try_2(() => statSync9(file, { throwIfNoEntry: false })?.isDirectory() !== true).pipe(orElseSucceed2(() => true))))) : succeed6([]), readText4 = (file, maxBytes) => gen2(function* () {
   const stat = yield* tryPromise2(() => fileStat(file));
   if (!stat.isFile() || stat.size > maxBytes)
     return;
