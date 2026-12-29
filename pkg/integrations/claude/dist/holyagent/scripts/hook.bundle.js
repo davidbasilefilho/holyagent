@@ -17147,7 +17147,7 @@ var init_settings3 = __esm(() => {
     ],
     [
       "t3.plans",
-      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; with fewer than two prices every plan counts as the same size'
+      'What each of your plans costs a month, as JSON by provider ({"claude": 100, "agy": 20}), so that a dispatch in T3 Code knows that 50% of a small plan is less than 50% of a large one; the price of a Claude plan is looked up when it is not here, and with fewer than two prices every plan counts as the same size'
     ],
     [
       "claude.enable",

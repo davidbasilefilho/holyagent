@@ -396,7 +396,20 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                         projectDirectories: [stateDirectory(root)],
                         env: context.env,
                       }).pipe(
-                        Effect.map(({ t3 }) => t3.plans),
+                        Effect.flatMap(({ t3: { plans } }) => {
+                          // One price says nothing alone, so the lookup waits for another plan's.
+                          const lookup =
+                            Object.keys(plans).length > 0 &&
+                            plans["claude"] === undefined &&
+                            providers.some(({ driver }) => driver === T3_DRIVERS.claude)
+                              ? context.claudePlanPrice
+                              : undefined
+                          return (lookup ?? Effect.succeed(undefined)).pipe(
+                            Effect.map((claude) =>
+                              claude === undefined ? plans : { ...plans, claude },
+                            ),
+                          )
+                        }),
                         Effect.orElseSucceed(() => ({})),
                       ),
                 )

@@ -24,6 +24,7 @@ export interface ContextOptions {
   readonly methods?: Context["methods"]
   readonly agents?: Context["agents"]
   readonly signedInPiModels?: Context["signedInPiModels"]
+  readonly claudePlanPrice?: Context["claudePlanPrice"]
   /** Current workflow-tool exposure when the host can establish it. */
   readonly workflowsAvailable?: boolean
   readonly council?: Context["council"]
@@ -140,5 +141,8 @@ export const makeContext = (options: ContextOptions) =>
       ...(options.signedInPiModels === undefined
         ? {}
         : { signedInPiModels: options.signedInPiModels }),
+      ...(options.claudePlanPrice === undefined
+        ? {}
+        : { claudePlanPrice: options.claudePlanPrice }),
     } satisfies Context
   })
