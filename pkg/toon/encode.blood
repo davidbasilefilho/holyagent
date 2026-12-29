@@ -1,209 +1,347 @@
-/// Writes values as TOON: two spaces a level, commas between cells.
+/// Writes values as TOON.
 namespace toon
 
-/// Encodes `value`, byte for byte as `@toon-format/toon` does with its default options.
-pub fn encode(value: Value) -> str { write(value, false) }
+/// How the encoder writes. `printable` also quotes and escapes DEL and the C1 controls.
+@derive(Copy)
+pub struct EncodeOptions {
+    /// Spaces a level.
+    pub indent_size: u64 = 2
+    pub delimiter: Delimiter = .Comma
+    pub printable: bool = false
+}
+
+/// Encodes `value`, byte for byte as `@toon-format/toon` does with the same options.
+pub fn encode(value: Value, options: EncodeOptions = EncodeOptions {}) -> str {
+    let out = std.bytes.Bytes.new()
+    let cursor = Cursor { levels: [], is_started: false }
+    while cursor.write_line(value, options, mut out) {}
+    out.to_str() ?? ""
+}
 
 /// Encodes like `encode`, but quotes and escapes DEL and the C1 controls, so a terminal never receives one.
-pub fn encode_printable(value: Value) -> str { write(value, true) }
+pub fn encode_printable(value: Value) -> str { encode(value, EncodeOptions { printable: true }) }
 
-priv struct Writer { out: std.bytes.Bytes, printable: bool }
+/// The lines of `encode`, without their line breaks, each written only when it is asked for.
+pub fn encode_lines(value: Value, options: EncodeOptions = EncodeOptions {}) -> Lines from { value } {
+    Lines { value, options, cursor: Cursor { levels: [], is_started: false }, out: std.bytes.Bytes.new() }
+}
 
-priv fn write(value: Value, printable: bool) -> str {
-    let w = Writer { out: std.bytes.Bytes.new(), printable }
-    match value {
-        .Array(items) => if items.is_empty() { w.out.push_str("[]") } else { w.array(items, 1, true) }
-        .Object(entries) => {
-            if keyed_columns(entries) is .Some(columns) {
-                w.keyed(entries, columns, 1)
-            } else {
-                w.fields(entries, 0, 0)
+/// What `encode_lines` gives: an iterator, for a `for` loop or for `next`.
+pub struct Lines {
+    priv value: view Value
+    priv options: EncodeOptions
+    priv cursor: Cursor
+    priv out: std.bytes.Bytes
+}
+
+impl std.Iter<str> for Lines {
+    fn next(mut lines: Self) -> Option<str> {
+        lines.out.clear()
+        if !lines.cursor.write_line(lines.value, lines.options, mut lines.out) { return .None }
+        .Some(lines.out.to_str() ?? "")
+    }
+}
+
+/// Escapes `text` as inside the quotes of a TOON string.
+pub fn escape_string(text: str) -> str {
+    let out = std.bytes.Bytes.new()
+    push_escaped(mut out, text, false)
+    out.to_str() ?? ""
+}
+
+/// Text that the encoder writes as it is; `raw_string` makes one.
+@derive(Eq)
+pub struct RawString { priv text: str }
+
+/// Refuses a raw string that would start a line with `#`, which a decoder drops as a comment.
+@derive(Eq, Show)
+pub struct CommentLine { pub text: str }
+
+/// A value written as `text`, without quotes or escapes added.
+pub fn raw_string(text: str) -> Value fails { CommentLine } {
+    let from: u64 = if text.starts_with("\u{feff}") { 3 } else { 0 }
+    loop {
+        let start = text.skip_bytes(from, { b => b == ' ' })
+        if start < text.len() && text.byte(start) == '#' { fail CommentLine { text: text.clone() } }
+        from = (text.find_from("\n", from) ?? text.len()) + 1
+        if from > text.len() { return .Raw(RawString { text: text.clone() }) }
+    }
+}
+
+/// Where the next line comes from: the containers being written, from the outermost in. Each is found again from the
+/// root through the entries before it, since a view into the value cannot be kept beside others.
+priv struct Cursor { levels: Vec<Level>, is_started: bool }
+
+/// A container with a line for each entry; `next` is the first entry still to write.
+priv struct Level { form: Form, next: u64, depth: u64, columns: Vec<Column> }
+
+/// Appends the next line of `value` to `out`, after a line break unless `out` is empty. False when none is left.
+priv fn Cursor.write_line(mut c: Cursor, value: Value, options: EncodeOptions, mut out: std.bytes.Bytes) -> bool {
+    if !c.is_started {
+        c.is_started = true
+        match value {
+            .Array(items) => {
+                if items.is_empty() { out.push_str("[]") } else { c.push_array(items, 1, true, options, mut out) }
+                return true
+            }
+            .Object(entries) => {
+                if keyed_columns(entries) is .Some(columns) {
+                    c.push_keyed(entries.len(), move columns, 1, options, mut out)
+                    return true
+                }
+                c.levels.push(Level { form: .Fields, next: 0, depth: 0, columns: [] })
+            }
+            // A decoder drops a byte-order mark that starts the document.
+            .Text(text) => {
+                if text.starts_with("\u{feff}") { push_quoted(mut out, text, options) }
+                else { push_scalar(mut out, value, options) }
+                return true
+            }
+            _ => {
+                push_scalar(mut out, value, options)
+                return !out.is_empty()
             }
         }
-        // A decoder drops a byte-order mark that starts the document.
-        .Text(text) => if text.starts_with("\u{feff}") { w.quoted(text) } else { w.scalar(value) }
-        _ => w.scalar(value)
     }
-    w.out.to_str() ?? ""
+    while !c.levels.is_empty() {
+        let top = c.levels.len() - 1
+        let node: view Value = value
+        for i in 0..top { node = child(node, c.levels[i].next - 1) }
+        let i = c.levels[top].next
+        if i < count_children(node) {
+            c.levels[top].next = i + 1
+            c.write_entry(node, i, top, options, mut out)
+            return true
+        }
+        c.levels.truncate(top)
+    }
+    false
 }
 
-priv fn Writer.line(mut w: Writer, depth: u64) {
-    if !w.out.is_empty() { w.out.push_byte('\n') }
-    for _ in 0..depth { w.out.push_str("  ") }
-}
-
-priv fn Writer.fields(mut w: Writer, entries: Map<str, Value>, from: u64, depth: u64) {
-    for i in from..entries.len() {
-        w.line(depth)
-        w.field(entries, i, depth)
+/// Writes the line of entry `i` of `node`, the container at `top`.
+priv fn Cursor.write_entry(
+    mut c: Cursor, node: Value, i: u64, top: u64, options: EncodeOptions, mut out: std.bytes.Bytes,
+) {
+    let depth = c.levels[top].depth
+    let entry: view Value = child(node, i)
+    if !out.is_empty() { out.push_byte('\n') }
+    for _ in 0..(depth * options.indent_size) { out.push_byte(' ') }
+    match c.levels[top].form {
+        .Fields => c.write_field(node, i, depth, options, mut out)
+        .Items => c.write_item(entry, depth, options, mut out)
+        .Rows => push_row(mut out, entry, c.levels[top].columns, options)
+        .KeyedRows => {
+            if node is .Object(entries) {
+                let keys: [str] = entries.keys_view()
+                push_key(mut out, keys[i], options)
+            }
+            out.push_str(": ")
+            push_row(mut out, entry, c.levels[top].columns, options)
+        }
     }
 }
 
-/// Writes entry `i` where the line stands; `depth` is the level its key counts as.
-priv fn Writer.field(mut w: Writer, entries: Map<str, Value>, i: u64, depth: u64) {
-    w.key(entries.keys_view()[i])
-    let value: view Value = entries.values_view()[i]
+/// Writes field `i` of an object where the line stands; `depth` is the level its key counts as.
+priv fn Cursor.write_field(
+    mut c: Cursor, node: Value, i: u64, depth: u64, options: EncodeOptions, mut out: std.bytes.Bytes,
+) {
+    let .Object(entries) = node else { return }
+    let keys: [str] = entries.keys_view()
+    push_key(mut out, keys[i], options)
+    let value: view Value = child(node, i)
     match value {
-        .Array(items) => if items.is_empty() { w.out.push_str(": []") } else { w.array(items, depth + 1, true) }
+        .Array(items) => {
+            if items.is_empty() { out.push_str(": []") } else { c.push_array(items, depth + 1, true, options, mut out) }
+        }
         .Object(inner) => {
             if keyed_columns(inner) is .Some(columns) {
-                w.keyed(inner, columns, depth + 1)
+                c.push_keyed(inner.len(), move columns, depth + 1, options, mut out)
             } else {
-                w.out.push_byte(':')
-                w.fields(inner, 0, depth + 1)
+                out.push_byte(':')
+                c.levels.push(Level { form: .Fields, next: 0, depth: depth + 1, columns: [] })
             }
         }
         _ => {
-            w.out.push_str(": ")
-            w.scalar(value)
+            out.push_str(": ")
+            push_scalar(mut out, value, options)
         }
     }
 }
 
-/// Writes an array from its bracket on, its rows or items at `depth`.
-priv fn Writer.array(mut w: Writer, items: Vec<Value>, depth: u64, may_be_table: bool) {
-    w.out.push_byte('[')
-    w.out.push_u64(items.len())
-    w.out.push_byte(']')
+priv fn Cursor.write_item(
+    mut c: Cursor, value: Value, depth: u64, options: EncodeOptions, mut out: std.bytes.Bytes,
+) {
+    out.push_byte('-')
+    match value {
+        .Object(entries) => {
+            if entries.is_empty() { return }
+            out.push_byte(' ')
+            // The first field stands on the hyphen's line, one level deeper than it.
+            c.levels.push(Level { form: .Fields, next: 1, depth: depth + 1, columns: [] })
+            c.write_field(value, 0, depth + 1, options, mut out)
+        }
+        .Array(items) => {
+            out.push_byte(' ')
+            // A header with columns needs a key here.
+            c.push_array(items, depth + 1, false, options, mut out)
+        }
+        _ => {
+            out.push_byte(' ')
+            push_scalar(mut out, value, options)
+        }
+    }
+}
+
+/// Writes an array's header, and its values when they fit on that line; the others follow at `depth`.
+priv fn Cursor.push_array(
+    mut c: Cursor, items: Vec<Value>, depth: u64, may_be_table: bool, options: EncodeOptions, mut out: std.bytes.Bytes,
+) {
+    push_count(mut out, items.len(), false, options)
     if all_scalar(items) {
-        w.out.push_byte(':')
+        out.push_byte(':')
         for i in 0..items.len() {
-            w.out.push_byte(if i == 0 { ' ' } else { ',' })
-            w.scalar(items[i])
+            out.push_byte(if i == 0 { ' ' } else { options.delimiter.byte() })
+            push_scalar(mut out, items[i], options)
         }
         return
     }
     if may_be_table && shared_columns(items) is .Some(columns) {
-        w.columns(columns)
-        w.out.push_byte(':')
-        for row in items {
-            w.line(depth)
-            w.cells(row, columns)
-        }
+        push_columns(mut out, columns, options)
+        out.push_byte(':')
+        c.levels.push(Level { form: .Rows, next: 0, depth, columns })
         return
     }
-    w.out.push_byte(':')
-    for item in items {
-        w.line(depth)
-        w.item(item, depth)
-    }
+    out.push_byte(':')
+    c.levels.push(Level { form: .Items, next: 0, depth, columns: [] })
 }
 
-/// Writes an object of uniform objects from its bracket on, one entry a row.
-priv fn Writer.keyed(mut w: Writer, entries: Map<str, Value>, columns: Vec<Column>, depth: u64) {
-    w.out.push_byte('[')
-    w.out.push_u64(entries.len())
-    w.out.push_str(":]")
-    w.columns(columns)
-    w.out.push_byte(':')
-    for i in 0..entries.len() {
-        w.line(depth)
-        w.key(entries.keys_view()[i])
-        w.out.push_str(": ")
-        w.cells(entries.values_view()[i], columns)
-    }
+/// Writes the header of an object of uniform objects, which follows one entry a row.
+priv fn Cursor.push_keyed(
+    mut c: Cursor, count: u64, move columns: Vec<Column>, depth: u64, options: EncodeOptions, mut out: std.bytes.Bytes,
+) {
+    push_count(mut out, count, true, options)
+    push_columns(mut out, columns, options)
+    out.push_byte(':')
+    c.levels.push(Level { form: .KeyedRows, next: 0, depth, columns })
 }
 
-priv fn Writer.item(mut w: Writer, value: Value, depth: u64) {
-    w.out.push_byte('-')
-    match value {
+priv fn child(node: Value, i: u64) -> view Value {
+    match node {
+        .Array(items) => items[i]
         .Object(entries) => {
-            if entries.is_empty() { return }
-            w.out.push_byte(' ')
-            w.field(entries, 0, depth + 1)
-            w.fields(entries, 1, depth + 1)
+            // Without a name for the slice, taking its item would copy it.
+            let values: [Value] = entries.values_view()
+            values[i]
         }
-        .Array(items) => {
-            w.out.push_byte(' ')
-            // A header with columns needs a key here.
-            w.array(items, depth + 1, false)
-        }
-        _ => {
-            w.out.push_byte(' ')
-            w.scalar(value)
-        }
+        _ => node
     }
 }
 
-priv fn Writer.columns(mut w: Writer, columns: Vec<Column>) {
-    w.out.push_byte('{')
+priv fn count_children(node: Value) -> u64 {
+    match node {
+        .Array(items) => items.len()
+        .Object(entries) => entries.len()
+        _ => 0
+    }
+}
+
+priv fn push_count(mut out: std.bytes.Bytes, count: u64, is_keyed: bool, options: EncodeOptions) {
+    out.push_byte('[')
+    out.push_u64(count)
+    if is_keyed { out.push_byte(':') }
+    if options.delimiter != .Comma { out.push_byte(options.delimiter.byte()) }
+    out.push_byte(']')
+}
+
+priv fn push_columns(mut out: std.bytes.Bytes, columns: Vec<Column>, options: EncodeOptions) {
+    out.push_byte('{')
     for i in 0..columns.len() {
-        if i > 0 { w.out.push_byte(',') }
-        w.key(columns[i].name)
-        if !columns[i].parts.is_empty() { w.columns(columns[i].parts) }
+        if i > 0 { out.push_byte(options.delimiter.byte()) }
+        push_key(mut out, columns[i].name, options)
+        if !columns[i].parts.is_empty() { push_columns(mut out, columns[i].parts, options) }
     }
-    w.out.push_byte('}')
+    out.push_byte('}')
 }
 
-priv fn Writer.cells(mut w: Writer, row: Value, columns: Vec<Column>) {
+priv fn push_row(mut out: std.bytes.Bytes, row: Value, columns: Vec<Column>, options: EncodeOptions) {
     let .Object(entries) = row else { return }
     for i in 0..columns.len() {
-        if i > 0 { w.out.push_byte(',') }
+        if i > 0 { out.push_byte(options.delimiter.byte()) }
         if entries.get_view(columns[i].name) is .Some(value) {
-            if columns[i].parts.is_empty() { w.scalar(value) } else { w.cells(value, columns[i].parts) }
+            if columns[i].parts.is_empty() { push_scalar(mut out, value, options) }
+            else { push_row(mut out, value, columns[i].parts, options) }
         }
     }
 }
 
-priv fn Writer.scalar(mut w: Writer, value: Value) {
+priv fn push_scalar(mut out: std.bytes.Bytes, value: Value, options: EncodeOptions) {
     match value {
-        .Text(text) => if w.needs_quotes(text) { w.quoted(text) } else { w.out.push_str(text) }
-        .Number(x) => push_number(mut w.out, x)
-        .Bool(on) => w.out.push_str(if on { "true" } else { "false" })
-        .Null => w.out.push_str("null")
+        .Text(text) => {
+            if needs_quotes(text, options) { push_quoted(mut out, text, options) } else { out.push_str(text) }
+        }
+        .Number(x) => push_number(mut out, x)
+        .Bool(on) => out.push_str(if on { "true" } else { "false" })
+        .Null => out.push_str("null")
+        .Raw(raw) => out.push_str(raw.text)
         .Array(_) | .Object(_) => {}
     }
 }
 
-priv fn Writer.key(mut w: Writer, key: str) {
+priv fn push_key(mut out: std.bytes.Bytes, key: str, options: EncodeOptions) {
     let t: [u8] = key
     let is_bare = t.len() > 0 && (std.text.is_ascii_alpha(t[0]) || t[0] == '_')
         && key.skip_bytes(1, { b => std.text.is_ascii_alnum(b) || b == '_' || b == '.' }) == t.len()
-    if is_bare { w.out.push_str(key) } else { w.quoted(key) }
+    if is_bare { out.push_str(key) } else { push_quoted(mut out, key, options) }
 }
 
-priv fn Writer.needs_quotes(w: Writer, text: str) -> bool {
+priv fn needs_quotes(text: str, options: EncodeOptions) -> bool {
     let t: [u8] = text
     if t.len() == 0 || t[0] == '-' || t[0] == '#' || t[0] == ' ' || t[t.len() - 1] == ' ' { return true }
+    let delimiter = options.delimiter.byte()
     for i in 0..t.len() {
-        if t[i] < ' ' || is_syntax(t[i]) || (w.printable && is_late_control(t, i)) { return true }
+        let b = t[i]
+        if b < ' ' || b == delimiter || is_syntax(b) || (options.printable && is_late_control(t, i)) { return true }
     }
     is_literal(text) || is_numeric_like(text)
 }
 
 priv fn is_syntax(b: u8) -> bool {
-    b == ',' || b == ':' || b == '"' || b == '\\' || b == '[' || b == ']' || b == '{' || b == '}'
+    b == ':' || b == '"' || b == '\\' || b == '[' || b == ']' || b == '{' || b == '}'
 }
 
 /// Whether DEL or a C1 control (U+0080 to U+009F, two bytes) starts at `t[i]`.
 priv fn is_late_control(t: [u8], i: u64) -> bool { t[i] == 0x7f || (t[i] == 0xc2 && t[i + 1] < 0xa0) }
 
-priv fn Writer.quoted(mut w: Writer, text: str) {
+priv fn push_quoted(mut out: std.bytes.Bytes, text: str, options: EncodeOptions) {
+    out.push_byte('"')
+    push_escaped(mut out, text, options.printable)
+    out.push_byte('"')
+}
+
+priv fn push_escaped(mut out: std.bytes.Bytes, text: str, printable: bool) {
     let t: [u8] = text
-    w.out.push_byte('"')
     let i: u64 = 0
     while i < t.len() {
         let b = t[i]
         if b == '"' || b == '\\' {
-            w.out.push_byte('\\')
-            w.out.push_byte(b)
+            out.push_byte('\\')
+            out.push_byte(b)
         } else if b == '\n' {
-            w.out.push_str("\\n")
+            out.push_str("\\n")
         } else if b == '\r' {
-            w.out.push_str("\\r")
+            out.push_str("\\r")
         } else if b == '\t' {
-            w.out.push_str("\\t")
-        } else if b < ' ' || (w.printable && is_late_control(t, i)) {
+            out.push_str("\\t")
+        } else if b < ' ' || (printable && is_late_control(t, i)) {
             // The second byte of a C1 control is its code point.
             if b == 0xc2 { i += 1 }
-            w.out.push_str("\\u")
-            w.out.push_hex(t[i].to_u64(), 4, .Lower)
+            out.push_str("\\u")
+            out.push_hex(t[i].to_u64(), 4, .Lower)
         } else {
-            w.out.push_byte(b)
+            out.push_byte(b)
         }
         i += 1
     }
-    w.out.push_byte('"')
 }
 
 priv fn is_scalar(value: Value) -> bool { !(value is .Array(_) | .Object(_)) }
@@ -233,10 +371,12 @@ priv fn columns_of(row: Value) -> Option<Vec<Column>> {
     let .Object(entries) = row else { return .None }
     if entries.is_empty() { return .None }
     let columns: Vec<Column> = []
+    let keys: [str] = entries.keys_view()
+    let values: [Value] = entries.values_view()
     for i in 0..entries.len() {
-        let value: view Value = entries.values_view()[i]
+        let value: view Value = values[i]
         let parts: Vec<Column> = if is_scalar(value) { [] } else { columns_of(value)? }
-        columns.push(Column { name: entries.keys_view()[i].clone(), parts })
+        columns.push(Column { name: keys[i].clone(), parts })
     }
     .Some(columns)
 }

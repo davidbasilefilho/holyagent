@@ -3,6 +3,8 @@ namespace toon
 
 /// A JSON value. Numbers are `f64`, as in JavaScript, and the encoder and `to_json` write one that is not finite as
 /// `null`. An object keeps the order its keys were inserted in; remove one with `shift_remove`, as `remove` reorders.
+/// `Raw` is only for the encoder: `raw_string` makes it, the decoder never does, and `to_json` writes its text as a
+/// string.
 pub enum Value {
     Null
     Bool(bool)
@@ -10,6 +12,7 @@ pub enum Value {
     Text(str)
     Array(Vec<Value>)
     Object(Map<str, Value>)
+    Raw(RawString)
 }
 
 /// Parses JSON text. A repeated key keeps its first place and its last value; an unpaired surrogate is refused.
@@ -59,17 +62,20 @@ priv fn push_json(mut out: std.bytes.Bytes, value: Value) {
         }
         .Object(entries) => {
             out.push_byte('{')
+            let keys: [str] = entries.keys_view()
+            let values: [Value] = entries.values_view()
             for i in 0..entries.len() {
                 if i > 0 { out.push_byte(',') }
-                std.json.push_str(mut out, entries.keys_view()[i])
+                std.json.push_str(mut out, keys[i])
                 out.push_byte(':')
-                push_json(mut out, entries.values_view()[i])
+                push_json(mut out, values[i])
             }
             out.push_byte('}')
         }
         .Null => out.push_str("null")
         .Bool(on) => out.push_str(if on { "true" } else { "false" })
         .Number(x) => push_number(mut out, x)
+        .Raw(raw) => std.json.push_str(mut out, raw.text)
     }
 }
 

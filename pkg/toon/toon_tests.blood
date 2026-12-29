@@ -23,10 +23,12 @@ test "encode_printable escapes DEL and C1 controls, and nothing past them" {
 
 test "a fault names its line" {
     assert error_line("a: 1\n\n# note\na: 2") == 4
+    assert error_line("a: 1\na:\n  b: 2") == 2
     assert error_line("a: 1\n b: 2") == 2
     assert error_line("a[2]: 1,2\nb[2]:\n  - 1\n") == 3
     assert error_line("a[2]{x}:\n  1\n\n  2") == 3
-    assert error_line("a: \"\\q\"\n b: 2") == 1
+    // The first line waits for the second, which can show that it is not the document's only value.
+    assert error_line("a: \"\\q\"\n b: 2") == 2
 }
 
 test "a document nested too deep is refused" {
@@ -35,4 +37,69 @@ test "a document nested too deep is refused" {
     let lines = ""
     for i in 0..200 { lines.push("${std.text.repeat("  ", i)}a:\n") }
     assert error_line(lines) == 130
+}
+
+priv fn error_source(text: str) -> Option<str> {
+    try {
+        decode(text)?
+        .Some("none failed")
+    } catch { Error { source, .. } => source }
+}
+
+test "a fault carries the line it names, unless that is blank" {
+    assert error_source("a: 1\r\n   b: 2") == .Some("   b: 2")
+    assert error_source("a[2]:\n  - 1\n\n  - 2") == .None
+}
+
+test "encode_lines gives the lines of encode" {
+    let value = Value.from_json(r#"{"a":[{"x":[1,{"y":{}}]},[]],"b":{"p":{"q":1},"r":{"q":2}},"c":[]}"#)?
+    let options = EncodeOptions { indent_size: 3, delimiter: .Pipe }
+    let lines: Vec<str> = []
+    for line in encode_lines(value, options) { lines.push(line.clone()) }
+    assert lines.len() == 9
+    assert std.text.join(lines, "\n") == encode(value, options)
+    assert decode_lines(lines, DecodeOptions { indent_size: 3 })?.to_json() == value.to_json()
+}
+
+test "replace changes, omits and keeps values, and knows their path" {
+    let value = Value.from_json(r#"{"user":{"name":"Ada","password":"x","age":30},"tags":["a","b"]}"#)?
+    let paths = ""
+    let changed = value.replace { key, _, path =>
+        paths.push("${path.len()}$key ")
+        if key == "password" || path == [Step.Key("tags"), Step.Index(0)] { .Omit }
+        else if key == "age" { .With(raw_string("\"30\"") ?? .Null) }
+        // Raw text cannot stand for an object, so the object stays.
+        else if key == "user" { .With(raw_string("gone") ?? .Null) }
+        else { .Keep }
+    }
+    assert encode(changed) == "user:\n  name: Ada\n  age: \"30\"\ntags[1]: b"
+    assert paths == "0 1user 2name 2password 2age 1tags 20 21 "
+}
+
+test "a raw string cannot start a line with a comment" {
+    assert (try raw_string("a # b\n b")).is_ok()
+    assert (try raw_string("\u{feff} # b")).is_err()
+    assert (try raw_string("a\n  # b")).is_err()
+    assert escape_string("a\"\\\n\u{1}") == "a\\\"\\\\\\n\\u0001"
+}
+
+test "a decoder gives events as its text arrives, and its fault after them" {
+    let d = Decoder.new()
+    let text = "é: 1\nb[2]: x,\"é\"\nc:\n d: 1"
+    let seen: Vec<Event> = []
+    let bytes: [u8] = text
+    let failed_at = try {
+        for i in 0..bytes.len() {
+            d.push(bytes[i..(i + 1)])
+            while d.next()? is .Some(event) { seen.push(event) }
+        }
+        d.finish()
+        while d.next()? is .Some(event) { seen.push(event) }
+        0
+    } catch { Error { line, .. } => line }
+    assert seen == [
+        .StartObject, .Key("é"), .Number(1.0), .Key("b"), .StartArray(2), .Text("x"), .Text("é"), .EndArray, .Key("c"),
+    ]
+    assert failed_at == 4
+    assert d.next()? == .None
 }
