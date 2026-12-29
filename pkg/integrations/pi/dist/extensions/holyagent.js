@@ -43184,7 +43184,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-aa0b464fb8b0", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-5500faab8eaa", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

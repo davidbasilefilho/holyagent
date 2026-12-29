@@ -15102,11 +15102,16 @@ ${job === undefined ? "" : JSON.stringify(job)}`).then(() => link2(draft, path).
       process.kill(pid, signal);
     } catch {}
   }
-}, giveWay = (pid) => {
+}, giveWay = (child, tries = 20) => {
+  if (child.exitCode !== null || child.signalCode !== null)
+    return;
   try {
-    if (getPriority(pid) < 10)
-      setPriority(pid, 10);
+    if (getPriority(child.pid) >= 10)
+      return;
+    setPriority(child.pid, 10);
   } catch {}
+  if (tries > 1)
+    setTimeout(() => giveWay(child, tries - 1), 50).unref();
 }, heartbeat = (path) => forever3(sleep2(HEARTBEAT_MS).pipe(andThen2(io2(path, () => utimes(path, new Date, new Date))), ignore2)), withLease = (directory, use, options) => acquireUseRelease2(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst2(heartbeat(lease.path))), releaseLease);
 var init_lease = __esm(() => {
   init_dist();
@@ -57954,7 +57959,7 @@ var leaseRun = {
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
       const started = (child) => {
         if (!first && !switches.has("measure"))
-          giveWay(child.pid);
+          giveWay(child);
         onStart?.(child);
       };
       return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map5((code) => new Passed(code)));

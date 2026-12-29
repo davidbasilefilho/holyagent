@@ -2390,11 +2390,16 @@ var signalGroup = (pid, signal) => {
     } catch {}
   }
 };
-var giveWay = (pid) => {
+var giveWay = (child, tries = 20) => {
+  if (child.exitCode !== null || child.signalCode !== null)
+    return;
   try {
-    if (getPriority(pid) < 10)
-      setPriority(pid, 10);
+    if (getPriority(child.pid) >= 10)
+      return;
+    setPriority(child.pid, 10);
   } catch {}
+  if (tries > 1)
+    setTimeout(() => giveWay(child, tries - 1), 50).unref();
 };
 var heartbeat = (path) => forever(sleep(HEARTBEAT_MS).pipe(andThen(io2(path, () => utimes(path, new Date, new Date))), ignore));
 var withLease = (directory, use, options) => acquireUseRelease(acquireLease(directory, options), (lease) => use(lease).pipe(raceFirst(heartbeat(lease.path))), releaseLease);
@@ -11119,7 +11124,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./224prmfv.js"));
+var setupCommands = () => promise(() => import("./jcfgavax.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

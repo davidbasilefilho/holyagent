@@ -352,7 +352,7 @@ const leaseRun: Command = {
             : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") })
         const stdin = call.surface === "agent" ? "ignore" : "inherit"
         const started = (child: Subprocess) => {
-          if (!first && !switches.has("measure")) giveWay(child.pid)
+          if (!first && !switches.has("measure")) giveWay(child)
           onStart?.(child)
         }
         return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(

@@ -227,7 +227,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/whwv596t.js";
+} from "./chunks/gf7mtead.js";
 import {
   agentScreen,
   describeScreen
@@ -3036,7 +3036,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/224prmfv.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/jcfgavax.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4668,7 +4668,7 @@ var leaseRun = {
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
       const started = (child) => {
         if (!first && !switches.has("measure"))
-          giveWay(child.pid);
+          giveWay(child);
         onStart?.(child);
       };
       return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map3((code) => new Passed(code)));
