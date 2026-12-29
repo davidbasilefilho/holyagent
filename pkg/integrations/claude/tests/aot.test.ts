@@ -23,7 +23,15 @@ import { Effect } from "effect"
 import { compile, published, writeSource } from "../../../../scripts/aot.ts"
 import { makeReady } from "../src/aot-fetch.ts"
 import { type Build, programUrl, recordUrl, type Site } from "../src/aot-record.ts"
-import { approval, LAUNCHED, programFile, recordFile, SYSTEM } from "../src/aot.ts"
+import {
+  approval,
+  LAUNCHED,
+  NATIVE,
+  nativeApproval,
+  programFile,
+  recordFile,
+  SYSTEM,
+} from "../src/aot.ts"
 import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { aotScripts } from "../src/generate.ts"
 import { freshPlugin } from "./built.ts"
@@ -40,6 +48,9 @@ let project = ""
 let id = ""
 let build: Build = { url: "", sha256: "", size: 0 }
 let packed = new Uint8Array()
+/** The program in Blood, as `build` and `packed` have the one in JavaScript. */
+let native: Build = { url: "", sha256: "", size: 0 }
+let nativePacked = new Uint8Array()
 let server: Bun.Server<undefined> | undefined
 /** What the server has, by address. */
 const served = new Map<string, string | Uint8Array<ArrayBuffer>>()
@@ -51,9 +62,12 @@ let gate: Promise<unknown> = Promise.resolve()
 /** Puts the record and the program of this build on the site, `change` made to the record. */
 const connect = (to: Site, program = packed, change: object = {}) => {
   const url = programUrl(to, id, SYSTEM)
-  const record = { id, bun: Bun.revision, systems: { [SYSTEM]: { ...build, url } }, ...change }
+  const nativeUrl = programUrl(to, id, NATIVE)
+  const systems = { [SYSTEM]: { ...build, url }, [NATIVE]: { ...native, url: nativeUrl } }
+  const record = { id, bun: Bun.revision, systems, ...change }
   served.set(recordUrl(to, id), JSON.stringify(record))
   served.set(url, program)
+  served.set(nativeUrl, nativePacked)
 }
 
 /** A site of its own with this build, or with `program` and `change` in its place. */
@@ -68,6 +82,7 @@ const newSite = (program = packed, change: (own: Site) => object = () => ({})): 
 const disconnect = (from: Site) => {
   served.delete(recordUrl(from, id))
   served.delete(programUrl(from, id, SYSTEM))
+  served.delete(programUrl(from, id, NATIVE))
 }
 
 /**
@@ -146,10 +161,12 @@ beforeAll(async () => {
       return new Response(content, { status: content === undefined ? 404 : 200 })
     },
   })
-  const own = made.systems[SYSTEM]
-  if (own === undefined) throw new Error("no build for this system")
+  nativePacked = await Bun.file(join(folder, `${NATIVE}.aot.gz`)).bytes()
+  const [own, blood] = [made.systems[SYSTEM], made.systems[NATIVE]]
+  if (own === undefined || blood === undefined) throw new Error("no build for this system")
   id = made.id
   build = own
+  native = blood
   site = newSite()
 })
 
@@ -282,6 +299,59 @@ describe("the ahead-of-time build", () => {
   })
 })
 
+describe("the program in Blood", () => {
+  /** Runs a hook as the host does for those of `start-hook.sh`, with a script that names itself. */
+  const answers = async (data: string, env: Readonly<Record<string, string>> = {}) => {
+    const folder = join(root, "native")
+    if (!(await Bun.file(join(folder, "scripts/start-hook.sh")).exists()))
+      await plugin("native", site)
+    const input = JSON.stringify({
+      hook_event_name: "PreToolUse",
+      session_id: "native",
+      tool_name: "Bash",
+      tool_input: { command: "git push" },
+    })
+    const done =
+      await $`sh ${join(folder, "scripts/start-hook.sh")} hook.js push-check < ${Buffer.from(input)}`
+        .cwd(project)
+        .env({
+          PATH: process.env["PATH"] ?? "",
+          HOME: project,
+          CLAUDE_PLUGIN_DATA: data,
+          CLAUDE_PLUGIN_ROOT: folder,
+          HOLYAGENT_TELEMETRY: "off",
+          ...env,
+        })
+        .quiet()
+        .nothrow()
+    expect(done.stderr.toString()).toBe("")
+    expect(done.exitCode).toBe(0)
+    return done.stdout.toString() === JAVASCRIPT ? "JavaScript" : "Blood"
+  }
+
+  test("answers a hook once it is ready, and the JavaScript does until then or when it is turned off", async () => {
+    const data = await readyData()
+    expect(await answers(data)).toBe("Blood")
+    expect(await answers(await newData())).toBe("JavaScript")
+    expect(await answers("")).toBe("JavaScript")
+    expect(await answers(data, { HOLYAGENT_AOT: "Off" })).toBe("JavaScript")
+  })
+
+  test("is ready also when no program in JavaScript is, and taken back when it is damaged", async () => {
+    const from = newSite(packed, () => ({ bun: "0".repeat(40) }))
+    const data = await newData()
+    const aot = join(data, "aot")
+    expect(await failure(aot, from)).toMatchObject({ reason: expect.stringContaining("no build") })
+    expect(await answers(data)).toBe("Blood")
+    const program = programFile(aot, id, NATIVE)
+    await truncate(program, native.size - 1)
+    disconnect(from)
+    await failure(aot, from)
+    expect(await Bun.file(nativeApproval(program)).exists()).toBe(false)
+    expect(await answers(data)).toBe("JavaScript")
+  })
+})
+
 describe("the download", () => {
   test("starts with a session, which does not wait for it", async () => {
     const folder = await plugin("session", site)
@@ -335,7 +405,8 @@ describe("the download", () => {
       const folder = join(await newData(), "aot")
       expect(await failure(folder, from)).toMatchObject({ reason: expect.stringContaining(reason) })
       const kept = await readdir(folder).catch(() => [])
-      expect(kept.filter((name) => !name.endsWith(".json"))).toEqual([])
+      const javascript = kept.filter((name) => !name.endsWith(".json") && !name.includes(NATIVE))
+      expect(javascript).toEqual([])
     }
   })
 
@@ -378,7 +449,7 @@ describe("the download", () => {
     await Promise.allSettled([1, 2].map(() => Effect.runPromise(makeReady(aot, id, site))))
     const program = programFile(aot, id)
     expect(Bun.CryptoHasher.hash("sha256", await readFile(program), "hex")).toBe(build.sha256)
-    expect((await readdir(aot)).filter((name) => name.endsWith(".aot"))).toHaveLength(1)
+    expect((await readdir(aot)).filter((name) => name.endsWith(".aot"))).toHaveLength(2)
     expect(await Bun.file(approval(program) ?? "").exists()).toBe(true)
     expect((await run(folder, data, ["holyagent", "--version"])).stdout).not.toBe(JAVASCRIPT)
   })
@@ -435,12 +506,20 @@ describe("the download", () => {
     const age = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000)
     const recent = "1.4.0-aaaaaaaaaaaa.linux-x64.aot"
     const old = "1.4.0-bbbbbbbbbbbb.linux-x64.aot"
+    const oldNative = "1.4.0-bbbbbbbbbbbb.linux-x64-native.aot"
     const oldRecord = "1.4.0-bbbbbbbbbbbb.json"
     const foreign = ["settings.json", "notes.txt", "photos.aot", `${old}.txt`]
     const fill = async (folder: string) => {
       await mkdir(folder)
       await writeFile(join(folder, recent), "")
-      for (const name of [old, `${old}.1x2y3z.ok`, `${old}.42.0a1b2c3d`, oldRecord, ...foreign]) {
+      for (const name of [
+        old,
+        `${old}.1x2y3z.ok`,
+        `${old}.42.0a1b2c3d`,
+        oldNative,
+        oldRecord,
+        ...foreign,
+      ]) {
         await writeFile(join(folder, name), "")
         await utimes(join(folder, name), age, age)
       }

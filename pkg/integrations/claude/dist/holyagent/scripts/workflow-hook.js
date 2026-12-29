@@ -15,9 +15,10 @@ var pluginData = (env, script) => {
 
 import { join as join2 } from "path";
 var SYSTEM = `${process.platform}-${process.arch}`;
+var NATIVE = `${SYSTEM}-native`;
 var AOT_VARIABLE = "HOLYAGENT_AOT";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id) => join2(folder, `${id}.${SYSTEM}.aot`);
+var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)
@@ -39,16 +40,18 @@ var start = () => {
   if (!["", "--smol"].includes(process.env["BUN_OPTIONS"] ?? ""))
     return;
   const data = pluginData(process.env, Bun.main);
-  if (!fitsBun("1.5.0-0aa3785dd1ad") || data === undefined)
+  if (data === undefined)
     return;
   const folder = join3(data, "aot");
-  const program = programFile(folder, "1.5.0-0aa3785dd1ad");
   if (args[0] === "hook" && args[1] === "session-start")
     Bun.spawn({
       cmd: [process.execPath, ...process.execArgv, join3(dirname(here), "aot-fetch.js"), folder],
       stdio: ["ignore", "ignore", "ignore"],
       detached: true
     }).unref();
+  if (!fitsBun("1.5.0-94a65c87e3e8"))
+    return;
+  const program = programFile(folder, "1.5.0-94a65c87e3e8");
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
     return;

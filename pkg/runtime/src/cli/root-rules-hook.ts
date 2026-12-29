@@ -216,7 +216,7 @@ const threadReply = (
  * a root with neither line to add. A thread `delegate_task` opened in T3 Code is answered by
  * {@link threadReply} instead. A prompt the person wrote is noted for the line of the heavy work
  * (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's small entry
- * (`cloud-gate.ts`) answer through here, so they cannot differ.
+ * (`rules-gate.sh`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,

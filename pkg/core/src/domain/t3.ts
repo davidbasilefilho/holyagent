@@ -18,7 +18,7 @@ export const inT3Thread = (host: AgentHost, env: Env): boolean =>
       : host === "codex")
 
 /** How the id of a thread starts that `delegate_task` opened for another thread. */
-const CHILD_THREAD = "thread:delegated-task:"
+export const CHILD_THREAD = "thread:delegated-task:"
 type ChildThread = `${typeof CHILD_THREAD}${string}`
 
 /** Whether an agent id is the thread of a T3 Code child, which a recorded launch keeps. */

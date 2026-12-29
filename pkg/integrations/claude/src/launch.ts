@@ -25,9 +25,8 @@ const start = () => {
   // `--smol` alone works, and some shells of agents export it.
   if (!["", "--smol"].includes(process.env["BUN_OPTIONS"] ?? "")) return
   const data = pluginData(process.env, Bun.main)
-  if (!fitsBun(AOT_ID) || data === undefined) return
+  if (data === undefined) return
   const folder = join(data, "aot")
-  const program = programFile(folder, AOT_ID)
   // Once per session, in a process of its own that nothing waits for. With a build that is ready it
   // checks the content, which costs too much to do at a start.
   if (args[0] === "hook" && args[1] === "session-start")
@@ -36,6 +35,8 @@ const start = () => {
       stdio: ["ignore", "ignore", "ignore"],
       detached: true,
     }).unref()
+  if (!fitsBun(AOT_ID)) return
+  const program = programFile(folder, AOT_ID)
   const approved = approval(program)
   if (approved === undefined || !existsSync(approved)) return
   const flags = process.execArgv
