@@ -224,6 +224,15 @@ export const MODELS: ReadonlyArray<Target> = [
     mp: "kimi-k3.1",
   },
   {
+    model: "Kimi K3.2 Flash",
+    grid: null,
+    fc: "Kimi K3.2 Flash",
+    tb: "Kimi K3.2 Flash",
+    qna: "Kimi K3.2 Flash",
+    aa: "Kimi K3.2 Flash",
+    mp: "kimi-k3.2-flash",
+  },
+  {
     model: "MiniMax M4",
     grid: null,
     fc: "MiniMax M4",
