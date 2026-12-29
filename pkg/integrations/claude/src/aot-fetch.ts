@@ -16,6 +16,7 @@ import { spawnProcess } from "@holyagent/core/platform/process.ts"
 import { writeFileAtomic } from "@holyagent/core/setup/atomic-file.ts"
 import { Effect } from "effect"
 
+import { approval, fitsBun } from "./aot-bun.ts"
 import {
   AotUnavailable,
   type Build,
@@ -25,17 +26,7 @@ import {
   recordUrl,
   type Site,
 } from "./aot-record.ts"
-import {
-  approval,
-  fitsBun,
-  isStored,
-  NATIVE,
-  nativeApproval,
-  PROBE,
-  programFile,
-  recordFile,
-  SYSTEM,
-} from "./aot.ts"
+import { isStored, NATIVE, nativeApproval, PROBE, programFile, recordFile, SYSTEM } from "./aot.ts"
 
 const DOWNLOAD_MS = 5 * 60 * 1000
 /** How long the trial run of a program may take, which answers in milliseconds. */

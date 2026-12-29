@@ -2,9 +2,11 @@
 
 Claude Code hooks and CLI calls start a new Bun process each time. Ahead-of-time (AOT) builds compile those bundles to native machine code via [Bun AOT](https://bun.com/docs/compiler/aot), cutting startup time roughly 2–4× on Linux (median of 30 runs on Bun 1.5.0: `holyagent-cli help` 144 → 33 ms, `hook stop-reminder` 168 → 43 ms, `hook root-rules` 54 → 28 ms, `holyagent state mode` 447 → 99 ms; macOS not yet measured).
 
-A build also holds the program written in Blood (`apps/holyagent`), which needs no Bun. It answers the hooks `root-rules`, `push-check`, `stop-reminder` and `session-start` in a few milliseconds, the commands of `holyagent-cli` on records and version control (`status`, `reconcile`, `intent`, `assignment`, `state`, `note`, `vcs`), and `lease`, where a command that waits its turn holds about 4 MB of memory in place of 40. What it does not know, such as `plan`, `assignment dispatch` and rare options, it hands to the JavaScript before it reads or changes anything.
+A build also holds the program written in Blood (`apps/holyagent`), which needs no Bun. It answers the hooks `root-rules`, `push-check`, `stop-reminder` and `session-start` in a few milliseconds, the commands of `holyagent-cli` on records and version control (`status`, `reconcile`, `intent`, `assignment`, `hillclimb`, `state`, `note`, `vcs`), and `lease`, where a command that waits its turn holds about 4 MB of memory in place of 40. What it does not know, such as `plan`, `assignment dispatch` and rare options, it hands to the JavaScript before it reads or changes anything.
 
-When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Pi, Codex, and the npm CLI always run JavaScript.
+When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Codex and the npm CLI always run JavaScript.
+
+Pi's native tools use the program in Blood too. Pi's package names the build it belongs to, and its tools use that build's program when the Claude Code plugin has downloaded and checked it on this machine; Pi downloads nothing itself. They run `holyagent operation pi <name>`, with the input of the tool as JSON on stdin and one answer as JSON on stdout: `done` with the result, `failed` for a failure after a step that may have written, or `unknown` when nothing was changed, and then the tool does the work in JavaScript. Every refusal is `unknown`, so its words come from one place. Without the program, and with `HOLYAGENT_AOT=off`, the tools do all of it in JavaScript.
 
 ## Startup and fallback
 

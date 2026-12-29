@@ -27,6 +27,10 @@ pub struct Pull {
     pub recorded_at: str
 }
 
+/// What all Intents left in version control.
+@derive(Eq, Show, std.Json)
+pub struct Links { pub branches: Vec<Branch>, pub pulls: Vec<Pull> }
+
 impl Record for Branch {
     fn fault(it: Branch) -> Option<str> {
         if !is_id("branch", it.id) || !is_id("intent", it.intent_id) { return .Some("an id is not valid") }

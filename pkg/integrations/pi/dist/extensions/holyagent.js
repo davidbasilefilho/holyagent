@@ -2587,7 +2587,19 @@ var Interrupt, causeInterrupt = (fiberId) => new CauseImpl([new Interrupt(fiberI
 }, hasDies = (self) => self.reasons.some(isDieReason), causeElectDefects = (self) => hasDies(self) && hasFails(self) ? causeFromReasons(self.reasons.map((reason) => reason._tag === "Fail" && !isDone(reason.error) ? new Die(reason.error, reason.annotations) : reason)) : self, findRecoverableError = (self) => hasDies(self) ? fail2(causeElectDefects(self)) : findError(self), findDefect = (self) => {
   const reason = self.reasons.find(isDieReason);
   return reason ? succeed2(reason.defect) : fail2(self);
-}, hasInterrupts = (self) => self.reasons.some(isInterruptReason), causeMap, causeSquash = (self) => {
+}, hasInterrupts = (self) => self.reasons.some(isInterruptReason), causeFilterInterruptors = (self) => {
+  let interruptors;
+  for (let i = 0;i < self.reasons.length; i++) {
+    const f = self.reasons[i];
+    if (f._tag !== "Interrupt")
+      continue;
+    interruptors ??= new Set;
+    if (f.fiberId !== undefined) {
+      interruptors.add(f.fiberId);
+    }
+  }
+  return interruptors ? succeed2(interruptors) : fail2(self);
+}, causeMap, causeSquash = (self) => {
   let die;
   for (const reason of self.reasons) {
     if (reason._tag === "Fail")
@@ -3171,7 +3183,7 @@ ${prefix}}`;
   state: constScopeEmpty
 }), constScopeEmpty, OnExitImpl, onExitPrimitive = (effect, onExit, interruptible) => new OnExitImpl(effect, onExit, interruptible), onExitUnsafe = (fiber, f) => {
   fiber._stack.push(new OnExitImpl(undefined, f, undefined));
-}, onExit, ensuring, onExitFilter, onError, acquireUseRelease = (acquire, use, release) => uninterruptibleMask((restore) => flatMap(acquire, (a) => onExitPrimitive(suspend(() => restore(use(a))), (exit) => release(a, exit), true))), uninterruptible = (self) => withFiber((fiber) => {
+}, onExit, ensuring, onExitFilter, onError, onErrorFilter, onInterrupt, acquireUseRelease = (acquire, use, release) => uninterruptibleMask((restore) => flatMap(acquire, (a) => onExitPrimitive(suspend(() => restore(use(a))), (exit) => release(a, exit), true))), uninterruptible = (self) => withFiber((fiber) => {
   if (!fiber.interruptible)
     return self;
   fiber.interruptible = false;
@@ -4296,6 +4308,14 @@ var init_effect = __esm(() => {
     return isFailure2(b) ? void_ : f(b.success, exit);
   }));
   onError = /* @__PURE__ */ dual(2, (self, f) => onExitFilter(self, exitFilterCause, f));
+  onErrorFilter = /* @__PURE__ */ dual(3, (self, filter, f) => onExit(self, (exit) => {
+    if (exit._tag !== "Failure") {
+      return void_;
+    }
+    const result = filter(exit.cause);
+    return isFailure2(result) ? void_ : f(result.success, exit.cause);
+  }));
+  onInterrupt = /* @__PURE__ */ dual(2, (self, finalizer) => onErrorFilter(causeFilterInterruptors, finalizer)(self));
   setInterruptible = /* @__PURE__ */ makePrimitive({
     op: "SetInterruptible",
     [contAll](fiber) {
@@ -4990,7 +5010,7 @@ var init_Metric = () => {};
 
 var init_Supervisor = () => {};
 
-var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeout2, timeoutOption2, timeoutOrElse2, sleep2, filter2, filterOrFail2, match4, matchCause2, matchEffect3, serviceOption2, provideService2, acquireUseRelease2, ensuring2, onError2, uninterruptible2, forkChild2, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
+var all2, findFirst2, forEach2, promise2, tryPromise2, succeed6, suspend2, sync2, void_3, callback2, gen2, fail5, failCauseSync2, die3, try_2, withFiber2, fromResult2, flatMap2, andThen2, tap2, result2, option2, exit2, map5, as2, asVoid2, zip2, catch_2, catchTag2, catchCause2, catchDefect2, catchIf2, mapError2, orDie2, tapError2, retry2, ignore2, orElseSucceed2, timeout2, timeoutOption2, timeoutOrElse2, sleep2, filter2, filterOrFail2, match4, matchCause2, matchEffect3, serviceOption2, provideService2, acquireUseRelease2, ensuring2, onError2, onInterrupt2, uninterruptible2, forkChild2, runPromise2, runSync2, runSyncExit2, fnUntraced2, fn2, mapEager2, mapErrorEager2, flatMapEager2, fnUntracedEager2;
 var init_Effect = __esm(() => {
   init_core();
   init_effect();
@@ -5047,6 +5067,7 @@ var init_Effect = __esm(() => {
   acquireUseRelease2 = acquireUseRelease;
   ensuring2 = ensuring;
   onError2 = onError;
+  onInterrupt2 = onInterrupt;
   uninterruptible2 = uninterruptible;
   forkChild2 = forkChild;
   runPromise2 = runPromise;
@@ -14600,7 +14621,7 @@ var init_dist2 = __esm(() => {
 });
 
 import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
-import { dirname as dirname25, join as join50, resolve as resolve19 } from "node:path";
+import { dirname as dirname25, join as join52, resolve as resolve19 } from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { Text as Text2 } from "@earendil-works/pi-tui";
 
@@ -41793,6 +41814,48 @@ var saveWithNotice = (context, input) => gen2(function* () {
   return (yield* stateModeUnset(context.cwd, context.env)) ? { ...saved, notice: HILLCLIMB_STATE_MODE_NOTICE } : saved;
 });
 
+init_dist();
+var Answer = fromJsonString2(Union2([
+  Struct({ done: Unknown2 }),
+  Struct({
+    failed: Struct({ tag: String6, message: String6 })
+  }),
+  Struct({ unknown: Literal2(true) })
+]));
+
+class OperationFailed extends Error {
+  constructor(tag, message) {
+    super(message);
+    this.name = tag;
+  }
+}
+
+class NoAnswer extends TaggedError2("NoAnswer") {
+  get message() {
+    return `The HolyAgent program ended with ${this.code} and no answer; a state update may have completed. Reconcile state before retrying.`;
+  }
+}
+var askProgram = ({ program, host, cwd, env, command, input }) => gen2(function* () {
+  const started = yield* option2(try_2(() => spawnProcess({
+    cmd: [program, "operation", host, command],
+    cwd,
+    env,
+    stdin: new TextEncoder().encode(JSON.stringify(input)),
+    stderr: "ignore"
+  })));
+  if (isNone2(started))
+    return;
+  const child = started.value;
+  const [text, code] = yield* all2([promise2(() => new Response(child.stdout).text()), promise2(() => child.exited)], { concurrency: 2 }).pipe(onInterrupt2(() => promise2(() => {
+    child.kill();
+    return child.exited;
+  })));
+  const answer = yield* decodeUnknownEffect2(Answer)(text).pipe(mapError2(() => new NoAnswer({ code })));
+  if ("failed" in answer)
+    return yield* fail5(new OperationFailed(answer.failed.tag, answer.failed.message));
+  return "done" in answer ? { done: answer.done } : undefined;
+});
+
 var supported = (schema, run) => ({ kind: "supported", schema, run: (context, input) => run(context, input) });
 var hook = {
   kind: "unsupported",
@@ -42021,7 +42084,21 @@ class NativeDenied extends TaggedError2("NativeDenied") {
   }
 }
 var inventory = (root) => root ? Object.entries(CAPABILITIES2).flatMap(([name, capability]) => capability.kind === "supported" ? [name] : []) : [];
-var executeNative = (context, command, input) => {
+var isAuthorized = (context, command) => {
+  const name = command === "state mode" ? "stateMode.read" : command === "state branch" ? "stateBranch.read" : command.replace(" ", ".");
+  return context.authorize(name) === true && context.authorize("state.initialize") === true;
+};
+var askedOf = (program, context, command, schema, input) => decodeInput(schema, input).pipe(orElseSucceed2(() => {
+  return;
+}), flatMap2((request) => request === undefined || !isAuthorized(context, command) ? succeed6(undefined) : askProgram({
+  program,
+  host: context.host,
+  cwd: context.cwd,
+  env: context.env,
+  command,
+  input: request
+})));
+var executeNative = (context, command, input, program) => {
   const capability = CAPABILITIES2[command];
   if (capability?.kind !== "supported")
     return new NativeDenied({ command, reason: capability?.reason ?? "Unknown operation" });
@@ -42031,7 +42108,9 @@ var executeNative = (context, command, input) => {
       command,
       reason: `Changing the Git state ${changes} requires an approval contract unavailable to this native host; use the CLI.`
     });
-  return capability.run(context, input);
+  if (program === undefined)
+    return capability.run(context, input);
+  return askedOf(program, context, command, capability.schema, input).pipe(flatMap2((answer) => answer === undefined ? capability.run(context, input) : succeed6(answer.done)));
 };
 
 var code_review_default = `---
@@ -42207,7 +42286,7 @@ var registerNativeTools = (pi, host) => {
               });
               if (!allowed())
                 throw new Error("HolyAgent native root capability is unavailable");
-              return yield* executeNative(context, command, input);
+              return yield* executeNative(context, command, input, host.program?.());
             }).pipe(matchCause2({
               onFailure: (cause) => ({ ok: false, message: pretty(cause) }),
               onSuccess: (data) => ({ ok: true, data })
@@ -42333,6 +42412,24 @@ var checkProfileLaunch = (input, cwd, env) => gen2(function* () {
     return `The Agent model or thinking does not match the first eligible route ${expectedModel} at ${selected.route.thinking}. Launch that route, or redispatch the Assignment.`;
   return;
 }).pipe(catch_2(() => succeed6("Trusted Assignment routing state is unavailable. Redispatch the Assignment and retry.")));
+
+import { existsSync as existsSync4 } from "node:fs";
+import { join as join51 } from "node:path";
+
+import { join as join50 } from "node:path";
+var SYSTEM = `${process.platform}-${process.arch}`;
+var NATIVE = `${SYSTEM}-native`;
+var AOT_VARIABLE = "HOLYAGENT_AOT";
+var programFile = (folder, id, program = SYSTEM) => join50(folder, `${id}.${program}.aot`);
+var nativeApproval = (program) => `${program}.any.ok`;
+
+var readyProgram = (env) => {
+  if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
+    return;
+  const data = join51(claudeConfigDirectory(env), "plugins/data/holyagent-holyagent/aot");
+  const program = programFile(data, "1.5.0-31ac056c1920", NATIVE);
+  return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
+};
 
 init_dist();
 var providerServers = (config, form) => config.pi.features.mcp ? enabledCapabilities(config.pi.features, {
@@ -43015,11 +43112,11 @@ var findBun = ({ env = process.env, exists = isFile2, executable = hasExecutable
   };
   const home = value("HOME");
   const installs = [
-    ...new Set([value("BUN_INSTALL"), ...home === undefined ? [] : [join50(home, ".bun")]].flatMap((install) => install === undefined ? [] : [join50(install, "bin")]))
+    ...new Set([value("BUN_INSTALL"), ...home === undefined ? [] : [join52(home, ".bun")]].flatMap((install) => install === undefined ? [] : [join52(install, "bin")]))
   ];
   const onPath = (value("PATH") ?? "").split(":").filter((folder) => ABSOLUTE_FOLDER.test(folder));
-  const searched = onPath.map((folder) => join50(folder, "bun"));
-  const candidates = [...searched, ...installs.map((folder) => join50(folder, "bun"))];
+  const searched = onPath.map((folder) => join52(folder, "bun"));
+  const candidates = [...searched, ...installs.map((folder) => join52(folder, "bun"))];
   const refused = [];
   const program = candidates.find((candidate) => {
     if (!exists(candidate) || !executable(candidate))
@@ -43037,12 +43134,12 @@ var findBun = ({ env = process.env, exists = isFile2, executable = hasExecutable
 };
 var runtimeArgs = (packageRoot) => scriptArgs(packageRoot, "holyagent.js");
 var scriptArgs = (packageRoot, script) => [
-  ...bunFlags(join50(packageRoot, "scripts", "empty-bunfig.toml")),
-  join50(packageRoot, "scripts", script)
+  ...bunFlags(join52(packageRoot, "scripts", "empty-bunfig.toml")),
+  join52(packageRoot, "scripts", script)
 ];
 var nodeScriptArgs = (packageRoot, script) => [
   ...NODE_FLAGS,
-  join50(packageRoot, "scripts", script)
+  join52(packageRoot, "scripts", script)
 ];
 var oneLine4 = (text) => printable(text).replace(/\s+/g, " ").trim();
 var notice = (text) => ({
@@ -43061,7 +43158,7 @@ var outsideRepositories = (project) => runSync2(try_2(() => {
     return false;
   for (let folder = resolve19(project);; folder = dirname25(folder)) {
     for (const name of [".git", "HEAD"])
-      if (lstatSync3(join50(folder, name), { throwIfNoEntry: false }) !== undefined)
+      if (lstatSync3(join52(folder, name), { throwIfNoEntry: false }) !== undefined)
         return false;
     if (dirname25(folder) === folder)
       return true;
@@ -43288,7 +43385,12 @@ var createExtension = ({
   let personDriven = false;
   const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName());
   const isPersonDriven = () => personDriven;
-  const native = registerNativeTools(pi, { env, isRoot, isPersonDriven });
+  const native = registerNativeTools(pi, {
+    env,
+    isRoot,
+    isPersonDriven,
+    program: () => readyProgram(env)
+  });
   const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven);
   let aliasesAllowed = false;
   let ownedAliases = [];
@@ -43333,9 +43435,9 @@ var createExtension = ({
         const located = yield* topOf(signal, project);
         const attempt = yield* result2(all2([
           coreServices === undefined ? loadConfig({
-            projectDirectories: [join50(located.top, STATE_DIRECTORY)],
+            projectDirectories: [join52(located.top, STATE_DIRECTORY)],
             env
-          }) : coreServices.config(project, [join50(located.top, STATE_DIRECTORY)], signal),
+          }) : coreServices.config(project, [join52(located.top, STATE_DIRECTORY)], signal),
           result2(coreServices === undefined ? resolveState(project, env, "peek", false).pipe(map5(({ directory }) => directory)) : coreServices.directory(project, located.top, located.git, signal))
         ], { concurrency: "unbounded" }));
         yield* join(userRead);
@@ -43642,7 +43744,7 @@ var createExtension = ({
   pi.on("session_compact", (_event, ctx) => held === undefined ? undefined : gather(held, ctx, "compact"));
   pi.on("resources_discover", (_event, ctx) => ({
     skillPaths: [
-      join50(packageRoot, ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"))
+      join52(packageRoot, ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"))
     ]
   }));
   pi.on("before_agent_start", (event, ctx) => {

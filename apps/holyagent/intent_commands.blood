@@ -203,11 +203,9 @@ priv fn list_intents(context: core.Context, words: Vec<str>) -> Answer
 priv fn close_intent(context: core.Context, words: Vec<str>) -> Answer
     needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let it = read_arguments(words, Takes { one: ["reason", "cancel"] })?
-    let cancel = it.value("cancel")
-    if cancel.is_some() { let _ = it.said("cancel")? }
-    let closed = context.close_intent(core.IntentClosing { reason: it.said("reason")?, cancel })?
+    let closed = context.close_intent(core.IntentClosing { reason: it.said("reason")?, cancel: it.value("cancel") })?
     let view = intent_view(closed.intent)
-    view.dropped = closed.dropped
+    view.dropped = [row.id.clone() for row in closed.dropped]
     view.unremoved = closed.unremoved
     .Printed(toon_of(view))
 }

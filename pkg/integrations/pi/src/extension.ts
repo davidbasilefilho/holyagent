@@ -100,6 +100,7 @@ import {
   isManagedProfileAgent,
   refuseProfileLaunch,
 } from "./profile-gate.ts"
+import { readyProgram } from "./program.ts"
 import { providerServers, registerProviderServers } from "./provider-mcp.ts"
 export { refuseProfileLaunch } from "./profile-gate.ts"
 import {
@@ -1407,7 +1408,12 @@ export const createExtension =
     let personDriven = false
     const isRoot = () => sessionRole() === "root" && !packageChildName(pi.getSessionName())
     const isPersonDriven = () => personDriven
-    const native = registerNativeTools(pi, { env, isRoot, isPersonDriven })
+    const native = registerNativeTools(pi, {
+      env,
+      isRoot,
+      isPersonDriven,
+      program: () => readyProgram(env),
+    })
     const agentWait = registerAgentWait(pi, isRoot, false, isPersonDriven)
     let aliasesAllowed = false
     let ownedAliases: ReadonlyArray<string> = []

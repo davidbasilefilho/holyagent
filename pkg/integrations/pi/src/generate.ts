@@ -19,6 +19,7 @@ import { PROMPT_TEMPLATES } from "../../../runtime/src/prompts/index.ts"
 import { bundleSetupTui } from "../../../runtime/src/setup/tui/build.ts"
 import { TUI_BUNDLE, TUI_SOURCE } from "../../../runtime/src/setup/tui/files.ts"
 import { frontmatter } from "../../claude/src/agents.ts"
+import { buildId, programSource } from "../../claude/src/aot-source.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { agentFiles } from "./agents.ts"
 import { bunFlags } from "./bun-flags.ts"
@@ -158,18 +159,25 @@ export const manifest = (): GeneratedFile => ({
  * registries. Bun's module comments go, so the text is the same from every working directory.
  * Returns the module text, led by the note that names its source.
  */
-export const bundleExtension = (entrypoint: string, source: string): Promise<string> =>
+export const bundleExtension = (
+  entrypoint: string,
+  source: string,
+  define: Readonly<Record<string, string>> = {},
+): Promise<string> =>
   Effect.runPromise(
     bundleModule(entrypoint, {
       target: "node",
       note: generatedNote(source),
       external: HOST_MODULES.flatMap((name) => [name, `${name}/*`]),
+      define,
     }),
   )
 
 const extension = async (): Promise<GeneratedFile> => ({
   path: inPackage(EXTENSION_OUTPUT),
-  content: await bundleExtension(join(REPOSITORY, EXTENSION_SOURCE), EXTENSION_SOURCE),
+  content: await bundleExtension(join(REPOSITORY, EXTENSION_SOURCE), EXTENSION_SOURCE, {
+    AOT_ID: JSON.stringify(await buildId(await Effect.runPromise(programSource))),
+  }),
 })
 
 /**

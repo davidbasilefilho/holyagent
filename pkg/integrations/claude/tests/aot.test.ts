@@ -20,18 +20,11 @@ import { $ } from "bun"
 import { Effect } from "effect"
 
 import { compile, published, writeSource } from "../../../../scripts/aot.ts"
+import { approval } from "../src/aot-bun.ts"
 import { makeReady } from "../src/aot-fetch.ts"
 import { type Build, programUrl, recordUrl, type Site } from "../src/aot-record.ts"
 import { nativePaths } from "../src/aot-source.ts"
-import {
-  approval,
-  LAUNCHED,
-  NATIVE,
-  nativeApproval,
-  programFile,
-  recordFile,
-  SYSTEM,
-} from "../src/aot.ts"
+import { LAUNCHED, NATIVE, nativeApproval, programFile, recordFile, SYSTEM } from "../src/aot.ts"
 import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { aotScripts } from "../src/generate.ts"
 import { freshPlugin } from "./built.ts"

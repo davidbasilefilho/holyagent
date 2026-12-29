@@ -46,6 +46,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             return 0
         }
         if !words.is_empty() && words[0] == "cli" { return run_cli(words, start)? }
+        if words.len() == 3 && words[0] == "operation" { return run_operation(words[1], words[2])? }
         let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
         let name = if is_hook { words[1].clone() } else { "" }
         let .Some(hook) = hook_named(name) else {

@@ -27,6 +27,11 @@ export interface NativeHost {
    * default. Absent or false, only the explicit flag grants it.
    */
   readonly isPersonDriven?: () => boolean
+  /**
+   * The program written in Blood that does the operations, when one is ready. Absent or undefined,
+   * the TypeScript operations run in this process.
+   */
+  readonly program?: () => string | undefined
 }
 
 /**
@@ -71,7 +76,7 @@ const safeText = (value: string): string =>
       : character
   }).join("")
 
-/** Registers typed direct-core tools behind a fail-closed root capability and its explicit flag. */
+/** Registers typed core tools behind a fail-closed root capability and its explicit flag. */
 export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeTools => {
   let enabled = false
   let registered = false
@@ -137,7 +142,7 @@ export const registerNativeTools = (pi: ExtensionAPI, host: NativeHost): NativeT
                 },
               })
               if (!allowed()) throw new Error("HolyAgent native root capability is unavailable")
-              return yield* executeNative(context, command, input)
+              return yield* executeNative(context, command, input, host.program?.())
             }).pipe(
               Effect.matchCause({
                 onFailure: (cause) => ({ ok: false as const, message: Cause.pretty(cause) }),

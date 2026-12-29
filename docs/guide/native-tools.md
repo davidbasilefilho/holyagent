@@ -31,6 +31,6 @@ Only the root agent receives native tools; specialists never have them registere
 3. Both user and merged project configs load cleanly with `pi.enable: true`.
 4. The Pi host supports tool exposure (`reportsToolExposure`).
 
-This is a role boundary, not an OS sandbox—a specialist that has a shell can still run `holyagent-cli`. Cancelling an in-flight native tool finishes any atomic state write before returning; check `status` before retrying.
+This is a role boundary, not an OS sandbox—a specialist that has a shell can still run `holyagent-cli`. Cancelling an in-flight native tool ends its work, but a state write may have completed by then; check `status` before retrying.
 
-For maintainers: native tools call `@holyagent/core` Effect APIs directly in-process without spawning a subprocess ([core API](../maintain/core-api.md), [Pi integration](../maintain/pi-integration.md)).
+For maintainers: native tools first ask the program written in Blood, when this build's program is on the machine ([ahead-of-time builds](../maintain/aot-builds.md)), and otherwise call the `@holyagent/core` Effect APIs in-process ([core API](../maintain/core-api.md), [Pi integration](../maintain/pi-integration.md)).
