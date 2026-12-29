@@ -9,9 +9,8 @@ describe("form detection", () => {
     ["linux", { DISPLAY: ":0" }, "normal"],
     ["linux", { WAYLAND_DISPLAY: "wayland-0" }, "normal"],
     ["freebsd", {}, "headless"],
-    // macOS and Windows have a graphical session without these variables.
+    // macOS has a graphical session without these variables.
     ["darwin", {}, "normal"],
-    ["win32", {}, "normal"],
     // A cloud session and CI are headless whatever the display says.
     ["linux", { CLAUDE_CODE_REMOTE: "true", DISPLAY: ":0" }, "headless"],
     ["darwin", { CI: "true" }, "headless"],

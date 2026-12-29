@@ -1,12 +1,12 @@
 # Ahead-of-time builds
 
-Claude Code hooks and CLI calls start a new Bun process each time. Ahead-of-time (AOT) builds compile those bundles to native machine code via [Bun AOT](https://bun.com/docs/compiler/aot), cutting startup time roughly 2–4× on Linux (median of 30 runs on Bun 1.5.0: `holyagent-cli help` 144 → 33 ms, `hook stop-reminder` 168 → 43 ms, `hook root-rules` 54 → 28 ms, `holyagent state mode` 447 → 99 ms; macOS and Windows not yet measured).
+Claude Code hooks and CLI calls start a new Bun process each time. Ahead-of-time (AOT) builds compile those bundles to native machine code via [Bun AOT](https://bun.com/docs/compiler/aot), cutting startup time roughly 2–4× on Linux (median of 30 runs on Bun 1.5.0: `holyagent-cli help` 144 → 33 ms, `hook stop-reminder` 168 → 43 ms, `hook root-rules` 54 → 28 ms, `holyagent state mode` 447 → 99 ms; macOS not yet measured).
 
 When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Pi, Codex, and the npm CLI always run JavaScript.
 
 ## Startup and fallback
 
-`packages/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` (or spawning a child on Windows) when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
+`packages/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
 
 JavaScript runs instead whenever:
 
@@ -20,7 +20,7 @@ JavaScript runs instead whenever:
 
 `mise run build` computes a deterministic build id from the Bun version, script bundle contents, and compiler options.
 
-1. **Build & publish (`.github/workflows/aot.yml`):** on pushes to protected `dev` or `main` that change scripts, compiles on `linux-x64`, `macos-arm64`, and `windows-x64`, commits checksums in `builds.json` on an immutable `holyagent-aot-<id>` tag (created only by the reconcile App), and uploads `<system>.aot.gz` (~10 MB) to that tag's GitHub release.
+1. **Build & publish (`.github/workflows/aot.yml`):** on pushes to protected `dev` or `main` that change scripts, compiles on `linux-x64` and `macos-arm64`, commits checksums in `builds.json` on an immutable `holyagent-aot-<id>` tag (created only by the reconcile App), and uploads `<system>.aot.gz` (~10 MB) to that tag's GitHub release.
 2. **Download (`scripts/aot-fetch.js`):** spawned in the background by `session-start` (never blocks hooks). Enforces TLS verification even if `NODE_TLS_REJECT_UNAUTHORIZED=0`, validates `builds.json` schema/id/URLs, verifies unpacked size and SHA-256, runs a smoke check, and writes the `.ok` stamp into `${CLAUDE_PLUGIN_DATA}/aot/` (refusing symlinks). Stale builds are pruned after 7 days; background checksum re-verification removes `.ok` and re-downloads if a file is corrupted.
 
 Debug downloads manually with `bun "<plugin>/scripts/aot-fetch.js" "<data folder>/aot"`.

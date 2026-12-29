@@ -1,5 +1,5 @@
 import { constants } from "node:fs"
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { fileSystem } from "@holyagent/core/ports/filesystem.ts"
 import { type DetectedBrowser, isChromiumBrowser } from "@holyagent/core/setup/browser-discovery.ts"
@@ -24,7 +24,7 @@ export const CODEX_CHROME_STORE =
 export const CODEX_EDGE_STORE =
   `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}` as const
 
-const desktopPlatforms = ["darwin", "win32", "linux"] as const
+const desktopPlatforms = ["darwin", "linux"] as const
 const decodePlatform = Schema.decodeUnknownOption(Schema.Literals(desktopPlatforms))
 
 type Platform = (typeof desktopPlatforms)[number]
@@ -77,23 +77,6 @@ type Discovered = Pick<
   "id" | "name" | "family" | "executable" | "profileDirectory"
 >
 
-const windowsDesktop =
-  "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " +
-  "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " +
-  "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }"
-
-const windowsDrivePath = /^[a-z]:[\\/]/i
-
-const powershell = (env: Env) => {
-  const root = firstNonEmpty(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"])
-  return root !== undefined && windowsDrivePath.test(root)
-    ? win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    : undefined
-}
-
-const powershellArgs = (command: string) =>
-  ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command] as const
-
 const versionText = Schema.decodeUnknownOption(
   Schema.String.check(Schema.isPattern(/^\d[\w.+:~-]{0,63}$/)),
 )
@@ -120,15 +103,6 @@ const detectDesktop = Effect.fn("detectCodexDesktop")(function* (
   const shell = yield* Shell
   const home = homeDirectory(env)
   const input = { cwd: home }
-  if (platform === "win32") {
-    const command = powershell(env)
-    if (command === undefined) return
-    const result = yield* shell.run(command, powershellArgs(windowsDesktop), input)
-    const version = versionOf(result.stdout)
-    return result.exitCode === 0 && version !== undefined
-      ? desktopEvidence(platform, version)
-      : undefined
-  }
   if (platform === "darwin") {
     for (const directory of ["/Applications", posix.join(home, "Applications")]) {
       for (const app of ["ChatGPT.app", "Codex.app"]) {
@@ -176,12 +150,8 @@ const nonlocal = (env: Env, platform: Platform): string | undefined => {
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected."
 }
 
-const browserPath = (executable: string | undefined, platform: Platform): executable is string =>
-  executable !== undefined &&
-  !/[\p{Cc}"]/u.test(executable) &&
-  (platform === "win32"
-    ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe")
-    : posix.isAbsolute(executable))
+const browserPath = (executable: string | undefined): executable is string =>
+  executable !== undefined && !/[\p{Cc}"]/u.test(executable) && posix.isAbsolute(executable)
 
 const profileName = Schema.String.check(Schema.isPattern(/^(Default|Profile [0-9]{1,6})$/))
 const decodeProfileName = Schema.decodeUnknownOption(profileName)
@@ -200,20 +170,15 @@ const ProfileIndex = Schema.fromJsonString(
   ),
 )
 
-const absoluteProfileRoot = (root: string, platform: Platform) =>
-  !/[\p{Cc}"]/u.test(root) &&
-  (platform === "win32" ? windowsDrivePath.test(root) : posix.isAbsolute(root))
+const absoluteProfileRoot = (root: string) => !/[\p{Cc}"]/u.test(root) && posix.isAbsolute(root)
 
 const existingProfile = Effect.fn("existingCodexBrowserProfile")(function* (
   root: string,
   directory: string,
-  platform: Platform,
 ) {
-  if (!absoluteProfileRoot(root, platform) || Option.isNone(decodeProfileName(directory)))
-    return false
-  const path = platform === "win32" ? win32 : posix
+  if (!absoluteProfileRoot(root) || Option.isNone(decodeProfileName(directory))) return false
   const fs = yield* fileSystem
-  const folder = path.join(root, directory)
+  const folder = posix.join(root, directory)
   const rootStats = yield* Effect.tryPromise(() => fs.lstat(root)).pipe(Effect.option)
   const profileStats = yield* Effect.tryPromise(() => fs.lstat(folder)).pipe(Effect.option)
   return (
@@ -224,16 +189,12 @@ const existingProfile = Effect.fn("existingCodexBrowserProfile")(function* (
   )
 })
 
-const readProfiles = Effect.fn("readCodexBrowserProfiles")(function* (
-  root: string | undefined,
-  platform: Platform,
-) {
-  if (root === undefined || !absoluteProfileRoot(root, platform)) return []
-  const path = platform === "win32" ? win32 : posix
+const readProfiles = Effect.fn("readCodexBrowserProfiles")(function* (root: string | undefined) {
+  if (root === undefined || !absoluteProfileRoot(root)) return []
   const fs = yield* fileSystem
   const rootStats = yield* Effect.tryPromise(() => fs.lstat(root)).pipe(Effect.option)
   if (Option.isNone(rootStats) || !rootStats.value.isDirectory()) return []
-  const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024)
+  const text = yield* readMetadata(posix.join(root, "Local State"), 2 * 1024 * 1024)
   const decoded = Schema.decodeUnknownOption(ProfileIndex)(text, { onExcessProperty: "error" })
   const paths = Option.isSome(decoded) ? Object.keys(decoded.value.profile.info_cache) : []
   return yield* Effect.filter(
@@ -241,7 +202,7 @@ const readProfiles = Effect.fn("readCodexBrowserProfiles")(function* (
       .filter((name) => Option.isSome(decodeProfileName(name)))
       .toSorted((left, right) => left.localeCompare(right, "en", { numeric: true }))
       .slice(0, 32),
-    (name) => existingProfile(root, name, platform),
+    (name) => existingProfile(root, name),
   )
 })
 
@@ -316,14 +277,13 @@ const readMetadata = Effect.fn("readCodexBrowserMetadata")(
 const detectLocalExtension = Effect.fn("detectLocalCodexBrowserExtension")(function* (
   profile: NonNullable<CodexBrowserChoice["profile"]>,
   store: CodexBrowserChoice["store"],
-  platform: Platform,
+  _platform: Platform,
 ) {
-  const path = platform === "win32" ? win32 : posix
-  const profileFolder = path.join(profile.root, profile.directory)
+  const profileFolder = posix.join(profile.root, profile.directory)
   const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId
   let registration: unknown
   for (const filename of ["Secure Preferences", "Preferences"]) {
-    const text = yield* readMetadata(path.join(profileFolder, filename), 8 * 1024 * 1024)
+    const text = yield* readMetadata(posix.join(profileFolder, filename), 8 * 1024 * 1024)
     const settings = Option.getOrUndefined(decodeExtensionSettings(text))?.extensions.settings
     if (settings !== undefined && Object.hasOwn(settings, id)) {
       registration = settings[id]
@@ -332,7 +292,7 @@ const detectLocalExtension = Effect.fn("detectLocalCodexBrowserExtension")(funct
   }
   const entry = Option.getOrUndefined(decodeExtensionRegistration(registration))
   if (entry === undefined) return
-  const segments = (platform === "win32" ? entry.path.replaceAll("\\", "/") : entry.path).split("/")
+  const segments = entry.path.split("/")
   const versionFolder = segments[1]
   const version =
     versionFolder === undefined ? undefined : versionDirectory.exec(versionFolder)?.[1]
@@ -348,11 +308,11 @@ const detectLocalExtension = Effect.fn("detectLocalCodexBrowserExtension")(funct
   const fs = yield* fileSystem
   let folder = profileFolder
   for (const directory of ["Extensions", id, versionFolder]) {
-    folder = path.join(folder, directory)
+    folder = posix.join(folder, directory)
     const stats = yield* Effect.tryPromise(() => fs.lstat(folder)).pipe(Effect.option)
     if (Option.isNone(stats) || !stats.value.isDirectory()) return
   }
-  const manifestText = yield* readMetadata(path.join(folder, "manifest.json"), 1024 * 1024)
+  const manifestText = yield* readMetadata(posix.join(folder, "manifest.json"), 1024 * 1024)
   const manifest = Option.getOrUndefined(decodeExtensionManifest(manifestText))
   if (manifest?.version !== version) return
   const reasons = entry.disable_reasons
@@ -388,11 +348,7 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
   const choices: Array<CodexBrowserChoice> = []
   const seen = new Set<string>()
   for (const browser of browsers) {
-    if (
-      !isChromiumBrowser(browser) ||
-      !browserPath(browser.executable, platform) ||
-      seen.has(browser.id)
-    )
+    if (!isChromiumBrowser(browser) || !browserPath(browser.executable) || seen.has(browser.id))
       continue
     seen.add(browser.id)
     const target = {
@@ -406,7 +362,7 @@ export const detectCodexBrowserHandoff = Effect.fn("detectCodexBrowserHandoff")(
       firstNonEmpty(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined
         ? undefined
         : browser.profileDirectory
-    const profiles = yield* readProfiles(root, platform)
+    const profiles = yield* readProfiles(root)
     if (root === undefined || profiles.length === 0) {
       choices.push({ ...target, id: browser.id, name: browser.name })
       continue
@@ -465,12 +421,12 @@ export const openCodexBrowserHandoff = Effect.fn("openCodexBrowserHandoff")(func
       lines: ["! ChatGPT browser extension: the local desktop handoff is unavailable"],
     }
   const target = offer.browsers.find((browser) => browser.id === selected)
-  if (target === undefined || !browserPath(target.executable, platform))
+  if (target === undefined || !browserPath(target.executable))
     return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] }
   const { profile } = target
   const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE
   const manual = `Open the official store in ${target.name} manually: ${store}`
-  if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
+  if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory)))
     return {
       ok: false,
       lines: [

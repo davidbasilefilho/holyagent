@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from "node:fs"
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { Effect, Option } from "effect"
 
@@ -26,16 +26,8 @@ export const PREINSTALLED_BROWSERS = "/opt/pw-browsers"
 // Where Playwright puts the executable inside a `chromium-<revision>` folder, by platform.
 const BUILD_EXECUTABLES: Readonly<Record<string, ReadonlyArray<string>>> = {
   linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
-  darwin: [
-    "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
-    "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
-  ],
-  win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"],
+  darwin: ["chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium"],
 }
-
-// The path functions of the platform the executable is looked up for, not the host's, so a path is
-// joined with the separator that platform uses wherever HolyAgent runs.
-const pathsOf = (platform: string) => (platform === "win32" ? win32 : posix)
 
 const revisionOf = (name: string): number =>
   Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN)
@@ -46,15 +38,14 @@ const inFolder = (
   exists: (path: string) => boolean,
   list: (folder: string) => ReadonlyArray<string>,
 ): string | undefined => {
-  const { join } = pathsOf(platform)
-  const entry = join(folder, "chromium")
+  const entry = posix.join(folder, "chromium")
   if (exists(entry)) return entry
   const builds = list(folder)
     .filter((name) => Number.isFinite(revisionOf(name)))
     .toSorted((a, b) => revisionOf(b) - revisionOf(a))
   for (const build of builds)
     for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
-      const path = join(folder, build, ...executable.split("/"))
+      const path = posix.join(folder, build, ...executable.split("/"))
       if (exists(path)) return path
     }
   return undefined
@@ -96,7 +87,7 @@ const resolveConfigured = (
   exists: (path: string) => boolean,
   which: (command: string, env: Env) => string | undefined,
 ): string | undefined =>
-  /[\\/]/.test(given) ? (exists(given) ? given : undefined) : which(given, env)
+  given.includes("/") ? (exists(given) ? given : undefined) : which(given, env)
 
 /**
  * The Chromium executable the machine already provides, which `holyagent browser-server` starts

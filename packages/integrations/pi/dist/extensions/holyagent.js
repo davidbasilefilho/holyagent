@@ -12144,1004 +12144,6 @@ var init_dist = __esm(() => {
   init_Version();
 });
 
-function getLineColFromPtr(string, ptr) {
-  let lines = string.slice(0, ptr).split(/\r?\n/);
-  return [lines.length, lines.pop().length + 1];
-}
-function makeCodeBlock(string, line, column) {
-  let lines = string.split(/\r?\n/);
-  let codeblock = "";
-  let numberLen = (Math.log10(line + 1) | 0) + 1;
-  for (let i = line - 1;i <= line + 1; i++) {
-    let l = lines[i - 1];
-    if (!l)
-      continue;
-    codeblock += i.toString().padEnd(numberLen, " ");
-    codeblock += ":  ";
-    codeblock += l;
-    codeblock += `
-`;
-    if (i === line) {
-      codeblock += " ".repeat(numberLen + column + 2);
-      codeblock += `^
-`;
-    }
-  }
-  return codeblock;
-}
-var TomlError;
-var init_error = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  TomlError = class TomlError extends Error {
-    line;
-    column;
-    codeblock;
-    constructor(message, options) {
-      const [line, column] = getLineColFromPtr(options.toml, options.ptr);
-      const codeblock = makeCodeBlock(options.toml, line, column);
-      super(`Invalid TOML document: ${message}
-
-${codeblock}`, options);
-      this.line = line;
-      this.column = column;
-      this.codeblock = codeblock;
-    }
-    static x(message, ctx, ptr) {
-      throw new TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
-    }
-  };
-});
-
-function parseString(ctx) {
-  let startPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p++);
-  let first = c;
-  let isLiteral = c === 39;
-  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
-  if (isMultiline) {
-    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
-      ctx.p++;
-    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
-      ctx.p += 2;
-  }
-  let parsed = "";
-  let sliceStart = ctx.p;
-  let state = 0;
-  for (;ctx.p < ctx.s.length; ctx.p++) {
-    c = ctx.s.charCodeAt(ctx.p);
-    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
-      state = state && 3;
-    } else if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in strings", ctx);
-    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
-      if (isMultiline) {
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-        if (ctx.s.charCodeAt(ctx.p + 3) === first)
-          ctx.p++;
-      }
-      if (!state) {
-        let s = ctx.s.slice(sliceStart, ctx.p);
-        parsed = parsed ? parsed + s : s;
-      }
-      ctx.p += isMultiline ? 3 : 1;
-      return parsed;
-    } else if (!state) {
-      if (!isLiteral && c === 92) {
-        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
-        state = 1;
-      }
-    } else if (state === 1) {
-      if (c === 120 || c === 117 || c === 85) {
-        let errPtr = ctx.p++ - 1;
-        let value = 0;
-        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
-        for (let j = 0;j < len; j++, ctx.p++) {
-          let hex = ctx.s.charCodeAt(ctx.p);
-          let digit = hex >= 48 && hex <= 57 ? hex - 48 : hex >= 65 && hex <= 70 ? hex - 65 + 10 : hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1;
-          if (digit < 0)
-            TomlError.x("invalid non-hex character in unicode escape", ctx);
-          value = value << 4 | digit;
-        }
-        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
-          TomlError.x("invalid unicode escape", ctx, errPtr);
-        }
-        parsed += String.fromCodePoint(value);
-        sliceStart = ctx.p--;
-        state = 0;
-      } else if (isMultiline && (c === 32 || c === 9)) {
-        state = 2;
-      } else {
-        if (c === 98)
-          parsed += "\b";
-        else if (c === 116)
-          parsed += "\t";
-        else if (c === 110)
-          parsed += `
-`;
-        else if (c === 102)
-          parsed += "\f";
-        else if (c === 114)
-          parsed += "\r";
-        else if (c === 101)
-          parsed += "\x1B";
-        else if (c === 34)
-          parsed += '"';
-        else if (c === 92)
-          parsed += "\\";
-        else
-          TomlError.x("unrecognised escape sequence", ctx);
-        sliceStart = ctx.p + 1;
-        state = 0;
-      }
-    } else if (c !== 32 && c !== 9) {
-      if (state === 2)
-        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
-      state = !isLiteral && c === 92 ? 1 : 0;
-      sliceStart = ctx.p;
-    }
-  }
-  TomlError.x("unfinished string", ctx, startPtr);
-}
-var init_primitive = __esm(() => {
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-var DATE_TIME_RE, TomlDate;
-var init_date = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
-  TomlDate = class TomlDate extends Date {
-    #hasDate = false;
-    #hasTime = false;
-    #offset = null;
-    constructor(date, fasttype, unsafeDelim) {
-      let hasDate = true;
-      let hasTime = true;
-      let offset = "Z";
-      let c;
-      if (typeof date === "string") {
-        if (fasttype)
-          prep: {
-            if (fasttype < 3) {
-              if (+date.slice(11, 13) > 23) {
-                date = "";
-                break prep;
-              }
-              if (fasttype === 2) {
-                offset = null;
-                date += "Z";
-              } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
-                offset = date.slice(date.length - 6);
-              }
-              if (unsafeDelim)
-                date = date.slice(0, 10) + "T" + date.slice(11);
-            } else if (fasttype === 4) {
-              date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
-            }
-            hasDate = fasttype !== 4;
-            hasTime = fasttype !== 3;
-          }
-        else {
-          let match = date.match(DATE_TIME_RE);
-          if (match) {
-            if (!match[1]) {
-              hasDate = false;
-              date = `0000-01-01T${date}`;
-            }
-            hasTime = !!match[2];
-            hasTime && date[10] === " " && (date = date.replace(" ", "T"));
-            if (match[2] && +match[2] > 23) {
-              date = "";
-            } else {
-              offset = match[3] || null;
-              if (!offset && hasTime)
-                date += "Z";
-            }
-          } else {
-            date = "";
-          }
-        }
-      }
-      super(date);
-      if (!isNaN(this.getTime())) {
-        this.#hasDate = hasDate;
-        this.#hasTime = hasTime;
-        this.#offset = offset;
-      }
-    }
-    isDateTime() {
-      return this.#hasDate && this.#hasTime;
-    }
-    isLocal() {
-      return !this.#hasDate || !this.#hasTime || !this.#offset;
-    }
-    isDate() {
-      return this.#hasDate && !this.#hasTime;
-    }
-    isTime() {
-      return this.#hasTime && !this.#hasDate;
-    }
-    isValid() {
-      return this.#hasDate || this.#hasTime;
-    }
-    toISOString() {
-      let iso = super.toISOString();
-      if (this.isDate())
-        return iso.slice(0, 10);
-      if (this.isTime())
-        return iso.slice(11, 23);
-      if (this.#offset === null)
-        return iso.slice(0, -1);
-      if (this.#offset === "Z" || this.#offset === "z")
-        return iso;
-      let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
-      offset = this.#offset[0] === "-" ? offset : -offset;
-      let offsetDate = new Date(this.getTime() - offset * 60000);
-      return offsetDate.toISOString().slice(0, -1) + this.#offset;
-    }
-    static wrapAsOffsetDateTime(jsDate, offset = "Z") {
-      let date = new TomlDate(jsDate);
-      date.#offset = offset;
-      return date;
-    }
-    static wrapAsLocalDateTime(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#offset = null;
-      return date;
-    }
-    static wrapAsLocalDate(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#hasTime = false;
-      date.#offset = null;
-      return date;
-    }
-    static wrapAsLocalTime(jsDate) {
-      let date = new TomlDate(jsDate);
-      date.#hasDate = false;
-      date.#offset = null;
-      return date;
-    }
-  };
-});
-
-function isDigit(char, base = 10) {
-  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
-}
-function isEndOfValue(char, delim) {
-  return char === 32 || char === 9 || char === 10 || char === 13 || delim && (char === delim || char === 44) || char === 35;
-}
-function extractValue(ctx, end) {
-  let errPtr = ctx.p;
-  let c = ctx.s.charCodeAt(ctx.p);
-  if (c === 91 || c === 123) {
-    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
-    let value = c === 91 ? parseArray2(ctx) : parseInlineTable(ctx);
-    ctx.d++;
-    return value;
-  }
-  if (c === 34 || c === 39) {
-    return parseString(ctx);
-  }
-  if (c === 116) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, true;
-  }
-  if (c === 102) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
-      TomlError.x("invalid value", ctx, errPtr);
-    return ctx.p++, false;
-  }
-  if (c === 43 || c === 45) {
-    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
-    return parseDate(ctx, c, end);
-  }
-  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
-    return parseTime(ctx, c, end);
-  }
-  return parseNumber(ctx, ctx.p, c, 0, end);
-}
-function parseNumber(ctx, startPtr, startChr, sign, endChr) {
-  let c = startChr;
-  let state = 0;
-  let hasUnderscores = false;
-  if (c === 105) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, (sign || 1) / 0;
-  }
-  if (c === 110) {
-    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
-      TomlError.x("invalid value", ctx, startPtr);
-    return ctx.p++, NaN;
-  }
-  if (c === 48) {
-    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
-      return ctx.bi === true ? 0n : 0;
-    if (!sign) {
-      if (c === 120)
-        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
-      else if (c === 98)
-        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
-      else if (c === 111)
-        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
-    }
-    if (c === 46)
-      state = 2;
-    else if (c === 101 || c === 69)
-      state = 4;
-    else
-      TomlError.x("illegal leading zero", ctx, startPtr);
-  } else if (!isDigit(c))
-    TomlError.x("invalid value", ctx, startPtr);
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (!state)
-      state = 1;
-    if (c === 95) {
-      if (!(state & 1))
-        TomlError.x("illegal underscore", ctx);
-      state += 11;
-      hasUnderscores = true;
-    } else if (state === 1 && c === 46)
-      state = 2;
-    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
-      state = 4;
-    else if (state === 4 && (c === 43 || c === 45)) {
-      state = 6;
-    } else if (!isDigit(c))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (state > 9)
-      state -= 11;
-    else if (!(state & 1))
-      state++;
-  }
-  if (!state) {
-    let val = (startChr - 48) * (sign || 1);
-    return ctx.bi === true ? BigInt(val) : val;
-  }
-  if (!(state & 1))
-    TomlError.x("unfinished numeric value", ctx, startPtr);
-  let str = ctx.s.slice(startPtr, ctx.p);
-  if (hasUnderscores)
-    str = str.replaceAll("_", "");
-  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
-}
-function parseIntegerBaseN(ctx, startPtr, base, endChr) {
-  let c, underscore = 1;
-  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
-    if (c === 95) {
-      if (underscore & 1)
-        TomlError.x("illegal underscore", ctx);
-      underscore = 3;
-    } else if (!isDigit(c, base))
-      TomlError.x(`illegal character in numeric literal`, ctx);
-    else if (underscore & 1)
-      underscore--;
-  }
-  if (underscore & 1)
-    TomlError.x("unfinished numeric value", ctx);
-  let str = ctx.s.slice(startPtr + 2, ctx.p);
-  if (underscore)
-    str = str.replaceAll("_", "");
-  return parseInteger(ctx, str, base, startPtr);
-}
-function parseInteger(ctx, str, base, startPtr) {
-  if (ctx.bi !== true)
-    int: {
-      let val = parseInt(str, base);
-      if (!Number.isSafeInteger(val)) {
-        if (ctx.bi)
-          break int;
-        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
-      }
-      return val;
-    }
-  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
-}
-function parseDate(ctx, c, endChr) {
-  let startPtr = ctx.p++, unsafeSeparator;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
-    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
-  }
-  ctx.p += 5;
-  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
-    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
-  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
-    let t = ctx.s.slice(startPtr, ctx.p);
-    return readDate(ctx, t, 3, false, startPtr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
-    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
-  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  if (c = ctx.s.charCodeAt(ctx.p)) {
-    if (c === 90 || c === 122) {
-      let t = ctx.s.slice(startPtr, ++ctx.p);
-      return readDate(ctx, t, 1, unsafeSeparator, startPtr, "[+00:00]");
-    }
-    if (c === 43 || c === 45) {
-      let t = ctx.s.slice(startPtr, ctx.p += 6);
-      return readDate(ctx, t, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
-    }
-  }
-  let t = ctx.s.slice(startPtr, ctx.p);
-  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
-}
-function parseTime(ctx, c, endChr) {
-  let start = ctx.p;
-  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
-    return parseNumber(ctx, --ctx.p, c, 0, endChr);
-  }
-  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
-    ctx.p += 3;
-  if (ctx.s.charCodeAt(ctx.p) === 46)
-    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
-      ;
-  let t = ctx.s.slice(start, ctx.p);
-  return readDate(ctx, t, 4, false, start);
-}
-function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
-  if (ctx.ld) {
-    let date = new TomlDate(str, type, unsafeDelim);
-    if (!date.isValid())
-      TomlError.x("invalid date", ctx, errPtr);
-    return date;
-  }
-  try {
-    if (temporalSuffix)
-      str += temporalSuffix;
-    switch (type) {
-      case 1:
-        return Temporal.ZonedDateTime.from(str);
-      case 2:
-        return Temporal.PlainDateTime.from(str);
-      case 3:
-        return Temporal.PlainDate.from(str);
-      case 4:
-        return Temporal.PlainTime.from(str);
-    }
-  } catch (e) {
-    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
-  }
-}
-var init_extract = __esm(() => {
-  init_primitive();
-  init_struct();
-  init_error();
-  init_date();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function skipComment(ctx) {
-  for (;ctx.p < ctx.s.length; ctx.p++) {
-    let c = ctx.s.charCodeAt(ctx.p);
-    if (c === 10)
-      break;
-    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
-      ctx.p++;
-      break;
-    }
-    if (c < 32 && c !== 9 || c === 127) {
-      TomlError.x("control characters are not allowed in comments", ctx);
-    }
-  }
-}
-function skipVoid(ctx, banNewLines, banComments) {
-  let c;
-  while (ctx.p < ctx.s.length) {
-    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
-      ctx.p++;
-    if (banComments || c !== 35)
-      break;
-    skipComment(ctx);
-  }
-}
-var init_util = __esm(() => {
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function parseKey(ctx, end = 61) {
-  let startPtr;
-  let state = 0;
-  let parsed = [];
-  let sliceStart;
-  let c = ctx.s.charCodeAt(startPtr = ctx.p);
-  do {
-    if (c === end) {
-      if (!state)
-        TomlError.x("unexpected end of key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      return ctx.p++, parsed;
-    } else if (c === 46) {
-      if (!state)
-        TomlError.x("illegal empty bare key", ctx);
-      if (state === 1)
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-      state = 0;
-    } else if (!state && (c === 34 || c === 39)) {
-      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
-        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
-      parsed.push(parseString(ctx));
-      state = 2;
-      ctx.p--;
-    } else if (c === 32 || c === 9) {
-      if (state === 1) {
-        parsed.push(ctx.s.slice(sliceStart, ctx.p));
-        state = 2;
-      }
-    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
-      TomlError.x("illegal character in key", ctx);
-    } else if (!state) {
-      state = 1;
-      sliceStart = ctx.p;
-    }
-  } while (c = ctx.s.charCodeAt(++ctx.p));
-  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
-}
-function parseInlineTable(ctx) {
-  let startPtr = ctx.p++;
-  let res = Object.create(null);
-  let seen = new Set;
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
-      ctx.p++;
-      return res;
-    }
-    let k;
-    let t = res;
-    let hasOwn = false;
-    let errPtr = ctx.p;
-    let key = parseKey(ctx);
-    for (let i = 0;i < key.length; i++) {
-      if (i)
-        t = hasOwn ? t[k] : t[k] = Object.create(null);
-      k = key[i];
-      if ((hasOwn = Object.hasOwn(t, k)) && (typeof t[k] !== "object" || seen.has(t[k]))) {
-        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-      }
-      let unsafe = k === "__proto__";
-      if (ctx.uk && (unsafe || k === "constructor")) {
-        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
-        break;
-      }
-      if (!hasOwn && unsafe) {
-        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
-      }
-    }
-    if (hasOwn) {
-      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
-    }
-    skipVoid(ctx, true, true);
-    let value = extractValue(ctx, 125);
-    if (t && typeof (t[k] = value) === "object")
-      seen.add(value);
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished table", ctx, startPtr);
-}
-function parseArray2(ctx) {
-  let startPtr = ctx.p++;
-  let res = [];
-  let c;
-  while (ctx.p < ctx.s.length) {
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
-      ctx.p++;
-      return res;
-    }
-    res.push(extractValue(ctx, 93));
-    skipVoid(ctx);
-    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
-      return res;
-    }
-    if (c !== 44)
-      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
-  }
-  TomlError.x("unfinished array", ctx, startPtr);
-}
-var init_struct = __esm(() => {
-  init_primitive();
-  init_extract();
-  init_util();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-function peekTable(ctx, key, table, meta, type) {
-  let t = table;
-  let m = meta;
-  let k;
-  let hasOwn = false;
-  let state;
-  for (let i = 0;i < key.length; i++) {
-    if (i) {
-      t = hasOwn ? t[k] : t[k] = Object.create(null);
-      m = (state = m[k]).c;
-      if (type === 0 && (state.t === 1 || state.t === 2)) {
-        return null;
-      }
-      if (state.t === 2) {
-        let l = t.length - 1;
-        t = t[l];
-        m = m[l].c;
-      }
-    }
-    k = key[i];
-    if ((hasOwn = Object.hasOwn(t, k)) && m[k]?.t === 0 && m[k]?.d) {
-      return null;
-    }
-    if (!hasOwn) {
-      let unsafe = k === "__proto__";
-      if (ctx.uk && (unsafe || k === "constructor"))
-        return false;
-      if (unsafe) {
-        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
-        Object.defineProperty(m, k, { enumerable: true, configurable: true, writable: true });
-      }
-      m[k] = {
-        t: i < key.length - 1 && type === 2 ? 3 : type,
-        d: false,
-        i: 0,
-        c: Object.create(null)
-      };
-    }
-  }
-  state = m[k];
-  if (state.t !== type && !(type === 1 && state.t === 3)) {
-    return null;
-  }
-  if (type === 2) {
-    if (!state.d) {
-      state.d = true;
-      t[k] = [];
-    }
-    t[k].push(t = Object.create(null));
-    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: Object.create(null) };
-  }
-  if (state.d) {
-    return null;
-  }
-  state.d = true;
-  if (type === 1) {
-    t = hasOwn ? t[k] : t[k] = Object.create(null);
-  } else if (type === 0 && hasOwn) {
-    return null;
-  }
-  return [k, t, state.c];
-}
-function validateTablePeek(ctx, peek, ptr) {
-  if (peek === null || ctx.uk === 2)
-    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
-}
-function parse(toml, options = {}) {
-  let ctx = {
-    s: toml,
-    p: 0,
-    d: options.maxDepth ?? 1000,
-    bi: options.integersAsBigInt ?? false,
-    ld: options.useLegacyDate ?? true,
-    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
-  };
-  let res = Object.create(null);
-  let meta = Object.create(null);
-  let tmp;
-  let skipping = false;
-  let tbl = res;
-  let m = meta;
-  if (toml.charCodeAt(0) === 65279)
-    ctx.p++;
-  skipVoid(ctx);
-  while (ctx.p < toml.length) {
-    if (toml.charCodeAt(ctx.p) === 91) {
-      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
-      tmp = ctx.p += +isTableArray;
-      skipping = false;
-      let k = parseKey(ctx, 93);
-      if (isTableArray) {
-        if (toml.charCodeAt(ctx.p) !== 93) {
-          TomlError.x("expected end of table array declaration", ctx);
-        }
-        ctx.p++;
-      }
-      let p = peekTable(ctx, k, res, meta, isTableArray ? 2 : 1);
-      if (!p) {
-        validateTablePeek(ctx, p, tmp);
-        skipping = true;
-      } else {
-        m = p[2];
-        tbl = p[1];
-      }
-    } else {
-      tmp = ctx.p;
-      let k = parseKey(ctx);
-      let p = peekTable(ctx, k, tbl, m, 0);
-      if (!p && !skipping)
-        validateTablePeek(ctx, p, tmp);
-      skipVoid(ctx, true, true);
-      let v = extractValue(ctx, undefined);
-      if (p && !skipping)
-        p[1][p[0]] = v;
-    }
-    skipVoid(ctx, true);
-    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
-      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
-    }
-    skipVoid(ctx);
-  }
-  return res;
-}
-var init_parse = __esm(() => {
-  init_struct();
-  init_extract();
-  init_util();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
-var HAS_WELLFORMED;
-var init_stringify = __esm(() => {
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-  HAS_WELLFORMED = !!"".isWellFormed;
-});
-
-var init_dist2 = __esm(() => {
-  init_parse();
-  init_stringify();
-  init_date();
-  init_error();
-  /*!
-   * Copyright (c) Squirrel Chat et al., All rights reserved.
-   * SPDX-License-Identifier: BSD-3-Clause
-   *
-   * Redistribution and use in source and binary forms, with or without
-   * modification, are permitted provided that the following conditions are met:
-   *
-   * 1. Redistributions of source code must retain the above copyright notice, this
-   *    list of conditions and the following disclaimer.
-   * 2. Redistributions in binary form must reproduce the above copyright notice,
-   *    this list of conditions and the following disclaimer in the
-   *    documentation and/or other materials provided with the distribution.
-   * 3. Neither the name of the copyright holder nor the names of its contributors
-   *    may be used to endorse or promote products derived from this software without
-   *    specific prior written permission.
-   *
-   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
-   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
-   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-   */
-});
-
 // packages/core/src/routing/data/aa-components.csv
 var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
 Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
@@ -14479,6 +13481,1004 @@ var init_prices = __esm(() => {
     "note"
   ];
   PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
+});
+
+function getLineColFromPtr(string, ptr) {
+  let lines = string.slice(0, ptr).split(/\r?\n/);
+  return [lines.length, lines.pop().length + 1];
+}
+function makeCodeBlock(string, line, column) {
+  let lines = string.split(/\r?\n/);
+  let codeblock = "";
+  let numberLen = (Math.log10(line + 1) | 0) + 1;
+  for (let i = line - 1;i <= line + 1; i++) {
+    let l = lines[i - 1];
+    if (!l)
+      continue;
+    codeblock += i.toString().padEnd(numberLen, " ");
+    codeblock += ":  ";
+    codeblock += l;
+    codeblock += `
+`;
+    if (i === line) {
+      codeblock += " ".repeat(numberLen + column + 2);
+      codeblock += `^
+`;
+    }
+  }
+  return codeblock;
+}
+var TomlError;
+var init_error = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  TomlError = class TomlError extends Error {
+    line;
+    column;
+    codeblock;
+    constructor(message, options) {
+      const [line, column] = getLineColFromPtr(options.toml, options.ptr);
+      const codeblock = makeCodeBlock(options.toml, line, column);
+      super(`Invalid TOML document: ${message}
+
+${codeblock}`, options);
+      this.line = line;
+      this.column = column;
+      this.codeblock = codeblock;
+    }
+    static x(message, ctx, ptr) {
+      throw new TomlError(message, { toml: ctx.s, ptr: ptr ?? ctx.p });
+    }
+  };
+});
+
+function parseString(ctx) {
+  let startPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p++);
+  let first = c;
+  let isLiteral = c === 39;
+  let isMultiline = c === ctx.s.charCodeAt(ctx.p) && c === ctx.s.charCodeAt(ctx.p + 1);
+  if (isMultiline) {
+    if ((c = ctx.s.charCodeAt(ctx.p += 2)) === 10)
+      ctx.p++;
+    else if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)
+      ctx.p += 2;
+  }
+  let parsed = "";
+  let sliceStart = ctx.p;
+  let state = 0;
+  for (;ctx.p < ctx.s.length; ctx.p++) {
+    c = ctx.s.charCodeAt(ctx.p);
+    if (isMultiline && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)) {
+      state = state && 3;
+    } else if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in strings", ctx);
+    } else if ((!state || state === 3) && c === first && (!isMultiline || ctx.s.charCodeAt(ctx.p + 1) === first && ctx.s.charCodeAt(ctx.p + 2) === first)) {
+      if (isMultiline) {
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+        if (ctx.s.charCodeAt(ctx.p + 3) === first)
+          ctx.p++;
+      }
+      if (!state) {
+        let s = ctx.s.slice(sliceStart, ctx.p);
+        parsed = parsed ? parsed + s : s;
+      }
+      ctx.p += isMultiline ? 3 : 1;
+      return parsed;
+    } else if (!state) {
+      if (!isLiteral && c === 92) {
+        parsed += ctx.s.slice(sliceStart, sliceStart = ctx.p);
+        state = 1;
+      }
+    } else if (state === 1) {
+      if (c === 120 || c === 117 || c === 85) {
+        let errPtr = ctx.p++ - 1;
+        let value = 0;
+        let len = c === 120 ? 2 : c === 117 ? 4 : 8;
+        for (let j = 0;j < len; j++, ctx.p++) {
+          let hex = ctx.s.charCodeAt(ctx.p);
+          let digit = hex >= 48 && hex <= 57 ? hex - 48 : hex >= 65 && hex <= 70 ? hex - 65 + 10 : hex >= 97 && hex <= 102 ? hex - 97 + 10 : -1;
+          if (digit < 0)
+            TomlError.x("invalid non-hex character in unicode escape", ctx);
+          value = value << 4 | digit;
+        }
+        if (value < 0 || value > 1114111 || value >= 55296 && value <= 57343) {
+          TomlError.x("invalid unicode escape", ctx, errPtr);
+        }
+        parsed += String.fromCodePoint(value);
+        sliceStart = ctx.p--;
+        state = 0;
+      } else if (isMultiline && (c === 32 || c === 9)) {
+        state = 2;
+      } else {
+        if (c === 98)
+          parsed += "\b";
+        else if (c === 116)
+          parsed += "\t";
+        else if (c === 110)
+          parsed += `
+`;
+        else if (c === 102)
+          parsed += "\f";
+        else if (c === 114)
+          parsed += "\r";
+        else if (c === 101)
+          parsed += "\x1B";
+        else if (c === 34)
+          parsed += '"';
+        else if (c === 92)
+          parsed += "\\";
+        else
+          TomlError.x("unrecognised escape sequence", ctx);
+        sliceStart = ctx.p + 1;
+        state = 0;
+      }
+    } else if (c !== 32 && c !== 9) {
+      if (state === 2)
+        TomlError.x("invalid escape: only line-ending whitespace may be escaped", ctx, sliceStart);
+      state = !isLiteral && c === 92 ? 1 : 0;
+      sliceStart = ctx.p;
+    }
+  }
+  TomlError.x("unfinished string", ctx, startPtr);
+}
+var init_primitive = __esm(() => {
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+var DATE_TIME_RE, TomlDate;
+var init_date = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  DATE_TIME_RE = /^(\d{4}-\d{2}-\d{2})?[Tt ]?(?:(\d{2}):\d{2}(?::\d{2}(?:\.\d+)?)?)?(Z|z|[-+]\d{2}:\d{2})?$/i;
+  TomlDate = class TomlDate extends Date {
+    #hasDate = false;
+    #hasTime = false;
+    #offset = null;
+    constructor(date, fasttype, unsafeDelim) {
+      let hasDate = true;
+      let hasTime = true;
+      let offset = "Z";
+      let c;
+      if (typeof date === "string") {
+        if (fasttype)
+          prep: {
+            if (fasttype < 3) {
+              if (+date.slice(11, 13) > 23) {
+                date = "";
+                break prep;
+              }
+              if (fasttype === 2) {
+                offset = null;
+                date += "Z";
+              } else if ((c = date.charCodeAt(date.length - 1)) !== 90 && c !== 122) {
+                offset = date.slice(date.length - 6);
+              }
+              if (unsafeDelim)
+                date = date.slice(0, 10) + "T" + date.slice(11);
+            } else if (fasttype === 4) {
+              date = +date.slice(0, 2) > 23 ? "" : `0000-01-01T${date}Z`;
+            }
+            hasDate = fasttype !== 4;
+            hasTime = fasttype !== 3;
+          }
+        else {
+          let match = date.match(DATE_TIME_RE);
+          if (match) {
+            if (!match[1]) {
+              hasDate = false;
+              date = `0000-01-01T${date}`;
+            }
+            hasTime = !!match[2];
+            hasTime && date[10] === " " && (date = date.replace(" ", "T"));
+            if (match[2] && +match[2] > 23) {
+              date = "";
+            } else {
+              offset = match[3] || null;
+              if (!offset && hasTime)
+                date += "Z";
+            }
+          } else {
+            date = "";
+          }
+        }
+      }
+      super(date);
+      if (!isNaN(this.getTime())) {
+        this.#hasDate = hasDate;
+        this.#hasTime = hasTime;
+        this.#offset = offset;
+      }
+    }
+    isDateTime() {
+      return this.#hasDate && this.#hasTime;
+    }
+    isLocal() {
+      return !this.#hasDate || !this.#hasTime || !this.#offset;
+    }
+    isDate() {
+      return this.#hasDate && !this.#hasTime;
+    }
+    isTime() {
+      return this.#hasTime && !this.#hasDate;
+    }
+    isValid() {
+      return this.#hasDate || this.#hasTime;
+    }
+    toISOString() {
+      let iso = super.toISOString();
+      if (this.isDate())
+        return iso.slice(0, 10);
+      if (this.isTime())
+        return iso.slice(11, 23);
+      if (this.#offset === null)
+        return iso.slice(0, -1);
+      if (this.#offset === "Z" || this.#offset === "z")
+        return iso;
+      let offset = +this.#offset.slice(1, 3) * 60 + +this.#offset.slice(4, 6);
+      offset = this.#offset[0] === "-" ? offset : -offset;
+      let offsetDate = new Date(this.getTime() - offset * 60000);
+      return offsetDate.toISOString().slice(0, -1) + this.#offset;
+    }
+    static wrapAsOffsetDateTime(jsDate, offset = "Z") {
+      let date = new TomlDate(jsDate);
+      date.#offset = offset;
+      return date;
+    }
+    static wrapAsLocalDateTime(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#offset = null;
+      return date;
+    }
+    static wrapAsLocalDate(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#hasTime = false;
+      date.#offset = null;
+      return date;
+    }
+    static wrapAsLocalTime(jsDate) {
+      let date = new TomlDate(jsDate);
+      date.#hasDate = false;
+      date.#offset = null;
+      return date;
+    }
+  };
+});
+
+function isDigit(char, base = 10) {
+  return base === 16 ? char > 47 && char < 58 || char > 64 && char < 71 || char > 96 && char < 103 : char > 47 && char < 48 + base;
+}
+function isEndOfValue(char, delim) {
+  return char === 32 || char === 9 || char === 10 || char === 13 || delim && (char === delim || char === 44) || char === 35;
+}
+function extractValue(ctx, end) {
+  let errPtr = ctx.p;
+  let c = ctx.s.charCodeAt(ctx.p);
+  if (c === 91 || c === 123) {
+    ctx.d-- || TomlError.x("document contains excessively nested structures. aborting.", ctx);
+    let value = c === 91 ? parseArray2(ctx) : parseInlineTable(ctx);
+    ctx.d++;
+    return value;
+  }
+  if (c === 34 || c === 39) {
+    return parseString(ctx);
+  }
+  if (c === 116) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 114 || ctx.s.charCodeAt(++ctx.p) !== 117 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, true;
+  }
+  if (c === 102) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 108 || ctx.s.charCodeAt(++ctx.p) !== 115 || ctx.s.charCodeAt(++ctx.p) !== 101)
+      TomlError.x("invalid value", ctx, errPtr);
+    return ctx.p++, false;
+  }
+  if (c === 43 || c === 45) {
+    return parseNumber(ctx, ctx.p, ctx.s.charCodeAt(++ctx.p), 44 - c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 4) === 45 && ctx.s.charCodeAt(ctx.p + 7) === 45) {
+    return parseDate(ctx, c, end);
+  }
+  if (ctx.s.charCodeAt(ctx.p + 2) === 58) {
+    return parseTime(ctx, c, end);
+  }
+  return parseNumber(ctx, ctx.p, c, 0, end);
+}
+function parseNumber(ctx, startPtr, startChr, sign, endChr) {
+  let c = startChr;
+  let state = 0;
+  let hasUnderscores = false;
+  if (c === 105) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 110 || ctx.s.charCodeAt(++ctx.p) !== 102)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, (sign || 1) / 0;
+  }
+  if (c === 110) {
+    if (ctx.s.charCodeAt(++ctx.p) !== 97 || ctx.s.charCodeAt(++ctx.p) !== 110)
+      TomlError.x("invalid value", ctx, startPtr);
+    return ctx.p++, NaN;
+  }
+  if (c === 48) {
+    if (++ctx.p >= ctx.s.length || isEndOfValue(c = ctx.s.charCodeAt(ctx.p), endChr))
+      return ctx.bi === true ? 0n : 0;
+    if (!sign) {
+      if (c === 120)
+        return parseIntegerBaseN(ctx, startPtr, 16, endChr);
+      else if (c === 98)
+        return parseIntegerBaseN(ctx, startPtr, 2, endChr);
+      else if (c === 111)
+        return parseIntegerBaseN(ctx, startPtr, 8, endChr);
+    }
+    if (c === 46)
+      state = 2;
+    else if (c === 101 || c === 69)
+      state = 4;
+    else
+      TomlError.x("illegal leading zero", ctx, startPtr);
+  } else if (!isDigit(c))
+    TomlError.x("invalid value", ctx, startPtr);
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (!state)
+      state = 1;
+    if (c === 95) {
+      if (!(state & 1))
+        TomlError.x("illegal underscore", ctx);
+      state += 11;
+      hasUnderscores = true;
+    } else if (state === 1 && c === 46)
+      state = 2;
+    else if ((state === 1 || state === 3) && (c === 101 || c === 69))
+      state = 4;
+    else if (state === 4 && (c === 43 || c === 45)) {
+      state = 6;
+    } else if (!isDigit(c))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (state > 9)
+      state -= 11;
+    else if (!(state & 1))
+      state++;
+  }
+  if (!state) {
+    let val = (startChr - 48) * (sign || 1);
+    return ctx.bi === true ? BigInt(val) : val;
+  }
+  if (!(state & 1))
+    TomlError.x("unfinished numeric value", ctx, startPtr);
+  let str = ctx.s.slice(startPtr, ctx.p);
+  if (hasUnderscores)
+    str = str.replaceAll("_", "");
+  return state > 1 ? parseFloat(str) : parseInteger(ctx, str, 10, startPtr);
+}
+function parseIntegerBaseN(ctx, startPtr, base, endChr) {
+  let c, underscore = 1;
+  while (++ctx.p < ctx.s.length && (c = ctx.s.charCodeAt(ctx.p), !isEndOfValue(c, endChr))) {
+    if (c === 95) {
+      if (underscore & 1)
+        TomlError.x("illegal underscore", ctx);
+      underscore = 3;
+    } else if (!isDigit(c, base))
+      TomlError.x(`illegal character in numeric literal`, ctx);
+    else if (underscore & 1)
+      underscore--;
+  }
+  if (underscore & 1)
+    TomlError.x("unfinished numeric value", ctx);
+  let str = ctx.s.slice(startPtr + 2, ctx.p);
+  if (underscore)
+    str = str.replaceAll("_", "");
+  return parseInteger(ctx, str, base, startPtr);
+}
+function parseInteger(ctx, str, base, startPtr) {
+  if (ctx.bi !== true)
+    int: {
+      let val = parseInt(str, base);
+      if (!Number.isSafeInteger(val)) {
+        if (ctx.bi)
+          break int;
+        TomlError.x("integer value cannot be represented losslessly", ctx, startPtr);
+      }
+      return val;
+    }
+  return base === 10 ? BigInt(str) : BigInt((base === 2 ? "0b" : base === 8 ? "0o" : "0x") + str);
+}
+function parseDate(ctx, c, endChr) {
+  let startPtr = ctx.p++, unsafeSeparator;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++)) || !isDigit(ctx.s.charCodeAt(ctx.p++))) {
+    return parseNumber(ctx, ctx.p = startPtr, c, 0, endChr);
+  }
+  ctx.p += 5;
+  if (!isDigit(ctx.s.charCodeAt(ctx.p++)))
+    TomlError.x("invalid date-time: date part is malformed", ctx, startPtr);
+  if (ctx.p >= ctx.s.length || ((c = ctx.s.charCodeAt(ctx.p)) !== 32 || (unsafeSeparator = true, !isDigit(ctx.s.charCodeAt(ctx.p + 1)))) && c !== 84 && c !== 116) {
+    let t = ctx.s.slice(startPtr, ctx.p);
+    return readDate(ctx, t, 3, false, startPtr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 3) !== 58)
+    TomlError.x("invalid date-time: time part is malformed", ctx, startPtr);
+  if (ctx.s.charCodeAt(ctx.p += 3) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  if (c = ctx.s.charCodeAt(ctx.p)) {
+    if (c === 90 || c === 122) {
+      let t = ctx.s.slice(startPtr, ++ctx.p);
+      return readDate(ctx, t, 1, unsafeSeparator, startPtr, "[+00:00]");
+    }
+    if (c === 43 || c === 45) {
+      let t = ctx.s.slice(startPtr, ctx.p += 6);
+      return readDate(ctx, t, 1, unsafeSeparator, startPtr, !ctx.ld && "[" + ctx.s.slice(ctx.p - 6, ctx.p) + "]");
+    }
+  }
+  let t = ctx.s.slice(startPtr, ctx.p);
+  return readDate(ctx, t, 2, unsafeSeparator, startPtr);
+}
+function parseTime(ctx, c, endChr) {
+  let start = ctx.p;
+  if (!isDigit(c) || !isDigit(ctx.s.charCodeAt(++ctx.p))) {
+    return parseNumber(ctx, --ctx.p, c, 0, endChr);
+  }
+  if (ctx.s.charCodeAt(ctx.p += 4) === 58)
+    ctx.p += 3;
+  if (ctx.s.charCodeAt(ctx.p) === 46)
+    while (isDigit(ctx.s.charCodeAt(++ctx.p)))
+      ;
+  let t = ctx.s.slice(start, ctx.p);
+  return readDate(ctx, t, 4, false, start);
+}
+function readDate(ctx, str, type, unsafeDelim, errPtr, temporalSuffix) {
+  if (ctx.ld) {
+    let date = new TomlDate(str, type, unsafeDelim);
+    if (!date.isValid())
+      TomlError.x("invalid date", ctx, errPtr);
+    return date;
+  }
+  try {
+    if (temporalSuffix)
+      str += temporalSuffix;
+    switch (type) {
+      case 1:
+        return Temporal.ZonedDateTime.from(str);
+      case 2:
+        return Temporal.PlainDateTime.from(str);
+      case 3:
+        return Temporal.PlainDate.from(str);
+      case 4:
+        return Temporal.PlainTime.from(str);
+    }
+  } catch (e) {
+    TomlError.x(e instanceof Error ? e.message : "" + e, ctx, errPtr);
+  }
+}
+var init_extract = __esm(() => {
+  init_primitive();
+  init_struct();
+  init_error();
+  init_date();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function skipComment(ctx) {
+  for (;ctx.p < ctx.s.length; ctx.p++) {
+    let c = ctx.s.charCodeAt(ctx.p);
+    if (c === 10)
+      break;
+    if (c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10) {
+      ctx.p++;
+      break;
+    }
+    if (c < 32 && c !== 9 || c === 127) {
+      TomlError.x("control characters are not allowed in comments", ctx);
+    }
+  }
+}
+function skipVoid(ctx, banNewLines, banComments) {
+  let c;
+  while (ctx.p < ctx.s.length) {
+    while (ctx.p < ctx.s.length && ((c = ctx.s.charCodeAt(ctx.p)) === 32 || c === 9 || !banNewLines && (c === 10 || c === 13 && ctx.s.charCodeAt(ctx.p + 1) === 10)))
+      ctx.p++;
+    if (banComments || c !== 35)
+      break;
+    skipComment(ctx);
+  }
+}
+var init_util = __esm(() => {
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function parseKey(ctx, end = 61) {
+  let startPtr;
+  let state = 0;
+  let parsed = [];
+  let sliceStart;
+  let c = ctx.s.charCodeAt(startPtr = ctx.p);
+  do {
+    if (c === end) {
+      if (!state)
+        TomlError.x("unexpected end of key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      return ctx.p++, parsed;
+    } else if (c === 46) {
+      if (!state)
+        TomlError.x("illegal empty bare key", ctx);
+      if (state === 1)
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+      state = 0;
+    } else if (!state && (c === 34 || c === 39)) {
+      if (c === ctx.s.charCodeAt(ctx.p + 1) && c === ctx.s.charCodeAt(ctx.p + 2))
+        TomlError.x("illegal quoted key: multiline strings are not allowed", ctx);
+      parsed.push(parseString(ctx));
+      state = 2;
+      ctx.p--;
+    } else if (c === 32 || c === 9) {
+      if (state === 1) {
+        parsed.push(ctx.s.slice(sliceStart, ctx.p));
+        state = 2;
+      }
+    } else if (state === 2 || c < 48 && c !== 45 || c > 57 && c < 65 || c > 90 && c < 97 && c !== 95 || c > 122) {
+      TomlError.x("illegal character in key", ctx);
+    } else if (!state) {
+      state = 1;
+      sliceStart = ctx.p;
+    }
+  } while (c = ctx.s.charCodeAt(++ctx.p));
+  TomlError.x("incomplete key-value: cannot find end of key", ctx, startPtr);
+}
+function parseInlineTable(ctx) {
+  let startPtr = ctx.p++;
+  let res = Object.create(null);
+  let seen = new Set;
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 125) {
+      ctx.p++;
+      return res;
+    }
+    let k;
+    let t = res;
+    let hasOwn = false;
+    let errPtr = ctx.p;
+    let key = parseKey(ctx);
+    for (let i = 0;i < key.length; i++) {
+      if (i)
+        t = hasOwn ? t[k] : t[k] = Object.create(null);
+      k = key[i];
+      if ((hasOwn = Object.hasOwn(t, k)) && (typeof t[k] !== "object" || seen.has(t[k]))) {
+        TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+      }
+      let unsafe = k === "__proto__";
+      if (ctx.uk && (unsafe || k === "constructor")) {
+        t = ctx.uk !== 1 && TomlError.x("document contains an unsafe property", ctx, errPtr);
+        break;
+      }
+      if (!hasOwn && unsafe) {
+        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
+      }
+    }
+    if (hasOwn) {
+      TomlError.x("trying to redefine an already defined value", ctx, errPtr);
+    }
+    skipVoid(ctx, true, true);
+    let value = extractValue(ctx, 125);
+    if (t && typeof (t[k] = value) === "object")
+      seen.add(value);
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 125) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished table", ctx, startPtr);
+}
+function parseArray2(ctx) {
+  let startPtr = ctx.p++;
+  let res = [];
+  let c;
+  while (ctx.p < ctx.s.length) {
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p)) === 93) {
+      ctx.p++;
+      return res;
+    }
+    res.push(extractValue(ctx, 93));
+    skipVoid(ctx);
+    if ((c = ctx.s.charCodeAt(ctx.p++)) === 93) {
+      return res;
+    }
+    if (c !== 44)
+      TomlError.x("expected comma or end of structure", ctx, ctx.p - 1);
+  }
+  TomlError.x("unfinished array", ctx, startPtr);
+}
+var init_struct = __esm(() => {
+  init_primitive();
+  init_extract();
+  init_util();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+function peekTable(ctx, key, table, meta, type) {
+  let t = table;
+  let m = meta;
+  let k;
+  let hasOwn = false;
+  let state;
+  for (let i = 0;i < key.length; i++) {
+    if (i) {
+      t = hasOwn ? t[k] : t[k] = Object.create(null);
+      m = (state = m[k]).c;
+      if (type === 0 && (state.t === 1 || state.t === 2)) {
+        return null;
+      }
+      if (state.t === 2) {
+        let l = t.length - 1;
+        t = t[l];
+        m = m[l].c;
+      }
+    }
+    k = key[i];
+    if ((hasOwn = Object.hasOwn(t, k)) && m[k]?.t === 0 && m[k]?.d) {
+      return null;
+    }
+    if (!hasOwn) {
+      let unsafe = k === "__proto__";
+      if (ctx.uk && (unsafe || k === "constructor"))
+        return false;
+      if (unsafe) {
+        Object.defineProperty(t, k, { enumerable: true, configurable: true, writable: true });
+        Object.defineProperty(m, k, { enumerable: true, configurable: true, writable: true });
+      }
+      m[k] = {
+        t: i < key.length - 1 && type === 2 ? 3 : type,
+        d: false,
+        i: 0,
+        c: Object.create(null)
+      };
+    }
+  }
+  state = m[k];
+  if (state.t !== type && !(type === 1 && state.t === 3)) {
+    return null;
+  }
+  if (type === 2) {
+    if (!state.d) {
+      state.d = true;
+      t[k] = [];
+    }
+    t[k].push(t = Object.create(null));
+    state.c[state.i++] = state = { t: 1, d: false, i: 0, c: Object.create(null) };
+  }
+  if (state.d) {
+    return null;
+  }
+  state.d = true;
+  if (type === 1) {
+    t = hasOwn ? t[k] : t[k] = Object.create(null);
+  } else if (type === 0 && hasOwn) {
+    return null;
+  }
+  return [k, t, state.c];
+}
+function validateTablePeek(ctx, peek, ptr) {
+  if (peek === null || ctx.uk === 2)
+    TomlError.x(peek === null ? "trying to redefine an already defined table or value" : "document contains an unsafe property", ctx, ptr);
+}
+function parse(toml, options = {}) {
+  let ctx = {
+    s: toml,
+    p: 0,
+    d: options.maxDepth ?? 1000,
+    bi: options.integersAsBigInt ?? false,
+    ld: options.useLegacyDate ?? true,
+    uk: options.unsafeKeyBehaviour === "throw" ? 2 : options.unsafeKeyBehaviour === "drop" ? 1 : 0
+  };
+  let res = Object.create(null);
+  let meta = Object.create(null);
+  let tmp;
+  let skipping = false;
+  let tbl = res;
+  let m = meta;
+  if (toml.charCodeAt(0) === 65279)
+    ctx.p++;
+  skipVoid(ctx);
+  while (ctx.p < toml.length) {
+    if (toml.charCodeAt(ctx.p) === 91) {
+      let isTableArray = toml.charCodeAt(++ctx.p) === 91;
+      tmp = ctx.p += +isTableArray;
+      skipping = false;
+      let k = parseKey(ctx, 93);
+      if (isTableArray) {
+        if (toml.charCodeAt(ctx.p) !== 93) {
+          TomlError.x("expected end of table array declaration", ctx);
+        }
+        ctx.p++;
+      }
+      let p = peekTable(ctx, k, res, meta, isTableArray ? 2 : 1);
+      if (!p) {
+        validateTablePeek(ctx, p, tmp);
+        skipping = true;
+      } else {
+        m = p[2];
+        tbl = p[1];
+      }
+    } else {
+      tmp = ctx.p;
+      let k = parseKey(ctx);
+      let p = peekTable(ctx, k, tbl, m, 0);
+      if (!p && !skipping)
+        validateTablePeek(ctx, p, tmp);
+      skipVoid(ctx, true, true);
+      let v = extractValue(ctx, undefined);
+      if (p && !skipping)
+        p[1][p[0]] = v;
+    }
+    skipVoid(ctx, true);
+    if (ctx.p < toml.length && (tmp = toml.charCodeAt(ctx.p)) !== 10 && (tmp !== 13 || toml.charCodeAt(ctx.p + 1) !== 10)) {
+      TomlError.x("each key-value declaration must be followed by an end-of-line", ctx);
+    }
+    skipVoid(ctx);
+  }
+  return res;
+}
+var init_parse = __esm(() => {
+  init_struct();
+  init_extract();
+  init_util();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+});
+
+var HAS_WELLFORMED;
+var init_stringify = __esm(() => {
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
+  HAS_WELLFORMED = !!"".isWellFormed;
+});
+
+var init_dist2 = __esm(() => {
+  init_parse();
+  init_stringify();
+  init_date();
+  init_error();
+  /*!
+   * Copyright (c) Squirrel Chat et al., All rights reserved.
+   * SPDX-License-Identifier: BSD-3-Clause
+   *
+   * Redistribution and use in source and binary forms, with or without
+   * modification, are permitted provided that the following conditions are met:
+   *
+   * 1. Redistributions of source code must retain the above copyright notice, this
+   *    list of conditions and the following disclaimer.
+   * 2. Redistributions in binary form must reproduce the above copyright notice,
+   *    this list of conditions and the following disclaimer in the
+   *    documentation and/or other materials provided with the distribution.
+   * 3. Neither the name of the copyright holder nor the names of its contributors
+   *    may be used to endorse or promote products derived from this software without
+   *    specific prior written permission.
+   *
+   * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+   * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+   * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+   * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+   * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+   * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+   * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+   * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+   * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+   * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+   */
 });
 
 import { lstatSync as lstatSync3, statSync as statSync4 } from "node:fs";
@@ -15934,7 +15934,7 @@ var syncCron = (minutes) => {
 };
 var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
 var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
-var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value)));
 var VcsSettings = Struct({
@@ -18066,44 +18066,18 @@ init_dist();
 
 init_dist();
 import { spawn as spawnChild } from "node:child_process";
-import { win32 } from "node:path";
-var taskkillCommand = (pid, env = process.env) => {
-  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
-  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
-  return {
-    program: win32.join(root, "System32", "taskkill.exe"),
-    args: ["/pid", String(pid), "/T", "/F"],
-    cwd: root
-  };
-};
-var killGroup = (child, platform = process.platform, timeout = 0) => {
+var killGroup = (child) => {
   const pid = child.pid ?? 0;
   const real = Number.isInteger(pid) && pid > 1;
   const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
-  if (platform !== "win32")
-    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
-  if (!real)
-    return alone;
-  const { program, args, cwd } = taskkillCommand(pid);
-  return callback2((done) => {
-    const killer = spawnChild(program, args, {
-      cwd,
-      timeout,
-      killSignal: "SIGKILL",
-      stdio: "ignore",
-      windowsHide: true
-    });
-    killer.once("error", () => done(void_3));
-    killer.once("close", () => done(void_3));
-  }).pipe(catchDefect2(() => void_3), andThen2(alone));
+  return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
 };
 var spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
     env: options.env,
-    detached: process.platform !== "win32",
-    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
-    windowsHide: true
+    detached: true,
+    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"]
   });
   if (child.pid !== undefined)
     options.onStart?.(child.pid);
@@ -18139,9 +18113,7 @@ var spawn = (program, args, options) => callback2((resume) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
-      child.kill("SIGKILL");
-    }) : killGroup(child);
+    const killed = killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);
@@ -18370,12 +18342,10 @@ import { dirname as dirname5, isAbsolute as isAbsolute3, join as join7, resolve 
 var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
 
 init_dist();
-import { execFile } from "node:child_process";
 import { createHash as createHash2 } from "node:crypto";
 import { constants } from "node:fs";
 import { link as link4, lstat as lstat5, mkdir as mkdir4, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm3 } from "node:fs/promises";
 import { basename as basename2, dirname as dirname4, isAbsolute as isAbsolute2, join as join6, resolve as resolve3 } from "node:path";
-import { promisify } from "node:util";
 var MigrationJournalFile = Struct({
   path: String6,
   before: NullOr(String6),
@@ -18449,139 +18419,13 @@ var validate2 = (location, value) => {
   return record;
 };
 var owner = (info) => (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) && (info.mode & 0o022n) === 0n;
-var runWindowsAcl = promisify(execFile);
-var windowsAclCheck = `
-$ErrorActionPreference = 'Stop'
-$step = 'identify'
-try {
-  $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  $allowed = @($identity.Value, 'S-1-5-18', 'S-1-5-32-544')
-  $parent = $env:HOLYAGENT_JOURNAL_ACL_PARENT
-  if ($env:HOLYAGENT_JOURNAL_ACL_CREATE -eq '1') {
-    # Only the final, new private directory may be created here; leave existing ACLs alone.
-    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($parent))) {
-      'missing-ancestor'; exit 0
-    }
-    $step = 'build-directory-dacl'
-    $security = [Security.AccessControl.DirectorySecurity]::new()
-    $security.SetAccessRuleProtection($true, $false)
-    $security.SetOwner($identity)
-    foreach ($sid in $allowed) {
-      $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-        [Security.Principal.SecurityIdentifier]::new($sid),
-        [Security.AccessControl.FileSystemRights]::FullControl,
-        ([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor
-         [Security.AccessControl.InheritanceFlags]::ObjectInherit),
-        [Security.AccessControl.PropagationFlags]::None,
-        [Security.AccessControl.AccessControlType]::Allow)
-      $security.AddAccessRule($rule)
-    }
-    $step = 'create-directory'
-    [void][IO.Directory]::CreateDirectory($parent, $security)
-    'ok'; exit 0
-  }
-  $sidType = [Security.Principal.SecurityIdentifier]
-  $paths = @($parent, $env:HOLYAGENT_JOURNAL_ACL_FILE)
-  foreach ($path in $paths) {
-    if ([string]::IsNullOrEmpty($path)) { continue }
-    if ([IO.Directory]::Exists($path)) {
-      $step = 'get-directory-acl'
-      $acl = [IO.Directory]::GetAccessControl($path)
-    } else {
-      $step = 'get-file-acl'
-      $acl = [IO.File]::GetAccessControl($path)
-    }
-    $step = 'get-owner'
-    $owner = $acl.GetOwner($sidType)
-    if ($null -eq $owner -or $allowed -notcontains $owner.Value) { 'untrusted-owner'; exit 0 }
-    # A NULL DACL permits everyone; only an explicit discretionary ACL qualifies.
-    $step = 'encode-descriptor'
-    $bytes = $acl.GetSecurityDescriptorBinaryForm()
-    $step = 'decode-descriptor'
-    $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
-    if ($null -eq $raw.DiscretionaryAcl) { 'missing-dacl'; exit 0 }
-    $dacl = $raw.DiscretionaryAcl
-    $step = 'count-aces'
-    $count = $dacl.Count
-    for ($index = 0; $index -lt $count; $index++) {
-      # Use the typed indexer; avoid Windows PowerShell's non-generic collection adapter.
-      $step = 'index-ace'
-      $ace = $dacl.get_Item($index)
-      if ($ace -isnot [Security.AccessControl.CommonAce]) { 'unsupported-ace'; exit 0 }
-      $step = 'inspect-ace-flags'
-      $qualifier = [int]$ace.AceQualifier
-      $flags = [int]$ace.AceFlags
-      $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
-      $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
-      if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0) {
-        $step = 'inspect-ace-sid'
-        if ($allowed -notcontains $ace.SecurityIdentifier.Value) { 'untrusted-grant'; exit 0 }
-      }
-    }
-  }
-  'ok'
-} catch {
-  $exception = $_.Exception
-  while ($null -ne $exception.InnerException) { $exception = $exception.InnerException }
-  'acl-operation-failed:{0}:{1}:{2:X8}' -f $step, $exception.GetType().Name, $exception.HResult
-}
-exit 0
-`;
-var windowsAclProblem = async (parent, options = {}) => {
-  const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"] ?? process.env["windir"];
-  if (system === undefined || !isAbsolute2(system))
-    return "missing Windows system directory";
-  try {
-    const { stdout } = await runWindowsAcl(join6(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(windowsAclCheck, "utf16le").toString("base64")
-    ], {
-      env: {
-        SystemRoot: system,
-        HOLYAGENT_JOURNAL_ACL_PARENT: parent,
-        ...options.file === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_FILE: options.file },
-        ...options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }
-      },
-      windowsHide: true,
-      timeout: 60000
-    });
-    const result = stdout.trim();
-    if (result === "ok")
-      return;
-    if (/^acl-operation-failed:[a-z-]+:[a-zA-Z]{1,60}:[0-9A-F]{8}$/.test(result))
-      return result;
-    return [
-      "untrusted-owner",
-      "missing-dacl",
-      "unsupported-ace",
-      "untrusted-grant",
-      "missing-ancestor"
-    ].includes(result) ? result : "invalid ACL check response";
-  } catch (cause) {
-    if (typeof cause === "object" && cause !== null && "killed" in cause && cause.killed === true)
-      return "Windows ACL check timed out or was terminated";
-    return "cannot run Windows ACL check";
-  }
-};
 var ensureMigrationJournalDirectory = async (directory) => {
-  if (process.platform !== "win32") {
-    try {
-      await mkdir4(directory, { mode: 448 });
-    } catch (cause) {
-      if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
-        throw cause;
-    }
-    return;
+  try {
+    await mkdir4(directory, { mode: 448 });
+  } catch (cause) {
+    if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
+      throw cause;
   }
-  const ancestor = dirname4(directory);
-  if (!canonicalAbsolute(directory) || await realpath2(ancestor) !== ancestor)
-    throw new Error("journal directory ancestor is not a canonical directory");
-  const problem = await windowsAclProblem(directory, { create: true });
-  if (problem !== undefined)
-    throw new Error(`cannot create private journal directory: ${problem}`);
 };
 var temporaryAlias = async (location, info) => {
   const prefix = `${basename2(location.path)}.`;
@@ -18623,7 +18467,7 @@ var checkLocation = async (location) => {
       lstat5(location.sourceRoot, { bigint: true }),
       lstat5(location.targetRoot, { bigint: true })
     ]);
-    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || process.platform !== "win32" && !owner(directory))
+    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || !owner(directory))
       throw invalid3(location, "journal parent or trusted roots are not private canonical directories");
   } catch (cause) {
     if (cause instanceof MigrationJournalError)
@@ -18646,18 +18490,10 @@ var read = async (location) => {
       handle.stat({ bigint: true }),
       lstat5(location.path, { bigint: true })
     ]);
-    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || process.platform !== "win32" && (!owner(info) || (info.mode & 0o077n) !== 0n) || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
+    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || !owner(info) || (info.mode & 0o077n) !== 0n || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
       throw invalid3(location, "journal is not an owned private regular file");
     if (info.nlink !== 1n && !(info.nlink === 2n && (await temporaryAlias(location, info)).length === 1))
       throw invalid3(location, "journal has an unexpected hard link");
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname4(location.path), { file: location.path });
-      if (problem !== undefined)
-        throw invalid3(location, `journal or its parent does not have a private access list: ${problem}`);
-      const checkedPath = await lstat5(location.path, { bigint: true });
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid3(location, "journal changed while verifying its access list");
-    }
     const text = await handle.readFile("utf8");
     if (Buffer.byteLength(text) > MAX_BYTES)
       throw invalid3(location, "journal exceeds size limit");
@@ -18673,8 +18509,6 @@ var read = async (location) => {
   }
 };
 var syncDirectory = async (location) => {
-  if (process.platform === "win32")
-    return;
   const directory = await open3(dirname4(location.path), "r");
   try {
     await directory.sync();
@@ -18695,20 +18529,7 @@ var write = async (location, record, create) => {
   const temporary = `${location.path}.${crypto.randomUUID()}.tmp`;
   let handle;
   try {
-    if (process.platform === "win32")
-      await checkLocation(location);
     handle = await open3(temporary, "wx", 384);
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname4(location.path), { file: temporary });
-      if (problem !== undefined)
-        throw invalid3(location, `cannot create a private journal in this directory: ${problem}`);
-      const [info, checkedPath] = await Promise.all([
-        handle.stat({ bigint: true }),
-        lstat5(temporary, { bigint: true })
-      ]);
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid3(location, "temporary journal changed while verifying its access list");
-    }
     await handle.writeFile(contents, "utf8");
     await handle.sync();
     await handle.close();
@@ -18886,7 +18707,7 @@ var initialTerminal = (path, authorize, supplied, guard) => try_2({
   },
   catch: (cause) => cause instanceof MigrationFilesError ? cause : fail6(path, "terminal migration authority is unavailable or revoked")
 });
-var matchesMode = (mode, expected) => process.platform === "win32" || (mode & 0o111n) === BigInt(expected & 73);
+var matchesMode = (mode, expected) => (mode & 0o111n) === BigInt(expected & 73);
 var publishMigrationFiles = (options) => gen2(function* () {
   yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
   const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
@@ -18931,8 +18752,7 @@ var publishMigrationFiles = (options) => gen2(function* () {
           const info = await handle.stat({ bigint: true });
           identity = { dev: info.dev, ino: info.ino };
           await handle.writeFile(Buffer.from(file.content, "base64"));
-          if (process.platform !== "win32")
-            await handle.chmod(file.mode & 511);
+          await handle.chmod(file.mode & 511);
           await handle.sync();
         } finally {
           await handle.close();
@@ -19044,7 +18864,7 @@ var readMigrationSource = (options) => operation2(options.root, async () => {
   await recheck(checked, options.path);
   return {
     bytes: value.bytes,
-    mode: process.platform !== "win32" && (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
+    mode: (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
   };
 });
 
@@ -19557,7 +19377,7 @@ var REPOSITORY_VARIABLES = new Set([
   "GIT_QUARANTINE_PATH"
 ]);
 var gitEnvironment = (env) => definedEnv({ ...process.env, ...env }, REPOSITORY_VARIABLES);
-var git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
+var git2 = (cwd, env, args, input) => spawn("git", args, {
   cwd,
   env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
   stdin: input
@@ -19779,12 +19599,10 @@ var fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize
 ], timeout)))), flatMap2((code) => code === 0 ? refExists(top, env, `refs/remotes/origin/${branch}`) : succeed6(false)));
 var migrationSweepPath = (common, branch) => join10(common, "holyagent", `${worktreeFolder(branch)}.migration-sweep`);
 var checkSweepFile = (path, info) => {
-  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || process.platform !== "win32" && ((info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid()))
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || (info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid())
     throw new Error(`unsafe migration sweep marker: ${path}`);
 };
 var syncSweepDirectory = async (path) => {
-  if (process.platform === "win32")
-    return;
   const dir = await open6(dirname6(path), "r");
   try {
     await dir.sync();
@@ -20205,7 +20023,7 @@ var locate = (cwd, env) => gen2(function* () {
   ]);
   if (both.code !== 0)
     return yield* locateByParts(cwd, env);
-  const [top = "", common = "", rest, ...more] = both.stdout.split(process.platform === "win32" ? /\r?\n/ : `
+  const [top = "", common = "", rest, ...more] = both.stdout.split(`
 `);
   if (rest !== "" || more.length > 0 || top === "" || common === "")
     return yield* locateByParts(cwd, env);
@@ -20227,8 +20045,7 @@ var locateByParts = (cwd, env) => gen2(function* () {
   if (commonResult.code !== 0)
     return yield* failed(cwd, ["rev-parse"], commonResult);
   const gitPath = (text) => {
-    const ending = process.platform === "win32" && text.endsWith(`\r
-`) ? 2 : text.endsWith(`
+    const ending = text.endsWith(`
 `) ? 1 : 0;
     return fromGitPath(ending === 0 ? text : text.slice(0, -ending));
   };
@@ -20739,40 +20556,20 @@ init_dist();
 import { join as join21 } from "node:path";
 
 init_dist();
-import { constants as constants7 } from "node:fs";
-import { posix as posix3, win32 as win327 } from "node:path";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+import { constants as constants6 } from "node:fs";
+import { posix as posix3 } from "node:path";
 
 init_dist();
-import { win32 as win325 } from "node:path";
-
-import { release as release2 } from "node:os";
+import { constants as constants5 } from "node:fs";
+import { posix as posix2 } from "node:path";
 
 import { homedir as homedir2 } from "node:os";
 import { join as join14 } from "node:path";
 var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== "");
-var nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined);
+var nativeEnvValue = (env, key) => env[key];
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
-var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback();
-var nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback();
+var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
+var nativeUserHome = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join14(nativeUserHome(env, home), ".claude");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
@@ -20784,46 +20581,22 @@ var userFiles = (env) => {
   };
 };
 
-var FORM_CHOICES = CAPABILITY_FORMS;
-var DEFAULT_FORM_CHOICE = {
-  form: "normal",
-  source: "default",
-  reason: "no form was asked for"
+var added = (text) => `+ ${text}`;
+var present = (text) => `= ${text}`;
+var skipped = (text) => `- ${text}`;
+var hint = (text) => `~ ${text}`;
+var failed2 = (what, result) => {
+  const detail = (result.stderr || result.stdout).trim().split(`
+`)[0] ?? "";
+  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
 };
-var hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
-var inCi = (env) => {
-  const value = env["CI"]?.trim().toLowerCase();
-  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
-};
-var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
-  const remote = [
-    "SSH_CLIENT",
-    "SSH_CONNECTION",
-    "SSH_TTY",
-    "WSL_DISTRO_NAME",
-    "WSL_INTEROP",
-    "CODEX_CAAS_SESSION_ID"
-  ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
-    return "remote";
-  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
-    return "no-display";
-  return;
-};
-var detectForm = (env, platform = process.platform) => {
-  if (inCloudSession(env))
-    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
-  if (inCi(env))
-    return { form: "headless", source: "detected", reason: "CI is set" };
-  if (!hasDisplay(env, platform))
-    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
-  return { form: "normal", source: "detected", reason: "a graphical session is available" };
-};
-var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
+var show = (value) => JSON.stringify(value) ?? String(value);
+var pass = (name, detail) => `ok   ${name}: ${detail}`;
+var fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 init_dist();
 import { constants as constants4, realpathSync as realpathSync2 } from "node:fs";
-import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join15, posix, win32 as win322 } from "node:path";
+import { delimiter, dirname as dirname8, isAbsolute as isAbsolute7, join as join15, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 var bunRuntime = () => globalThis.Bun;
@@ -20832,15 +20605,12 @@ var script;
 var startedScript = () => script;
 
 var whichInDirectory = (fs, command, directory) => {
-  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
-  for (const name of names) {
-    const candidate = join15(directory || ".", name);
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
-      if (fs.statSync(candidate).isFile())
-        return candidate;
-    } catch {}
-  }
+  const candidate = join15(directory || ".", command);
+  try {
+    fs.accessSync(candidate, constants4.X_OK);
+    if (fs.statSync(candidate).isFile())
+      return candidate;
+  } catch {}
   return null;
 };
 var whichWith = (fs, command, options) => {
@@ -20852,33 +20622,14 @@ var whichWith = (fs, command, options) => {
   return null;
 };
 var which = (command, options) => whichWith(nodeFileSystem, command, options);
-var pathKey = (env, insensitive = process.platform === "win32") => {
-  if (!insensitive || env.PATH !== undefined)
-    return "PATH";
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-};
 var pathWithBunBin = (env, options) => {
-  const key = pathKey(env, options.insensitive);
   const root = options.bunInstall ? options.bunInstall : join15(options.home, ".bun");
   const bunBin = join15(root, "bin");
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+  return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
 };
-var shellRunEnvironment = (env, child, path, searchPath) => {
-  const merged = { ...env, ...child };
-  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
-  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
-};
-var comparableToolPath = (api, path) => {
-  if (api !== win322)
-    return path;
-  if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win322.normalize(path.slice(4));
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win322.normalize(`\\\\${path.slice(8)}`);
-  return win322.normalize(path);
-};
+var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv2({ ...env, ...child }), [path.key]: searchPath ?? path.value });
 var isInside = (api, parent, path) => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  const relative = api.relative(parent, path);
   return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
 };
 var checkoutAncestors = (api, cwd, fs) => {
@@ -20904,7 +20655,7 @@ var checkoutAncestors = (api, cwd, fs) => {
 };
 var isOutsideToolCheckouts = (api, paths) => {
   try {
-    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+    return paths.every((path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0);
   } catch {
     return false;
   }
@@ -20913,12 +20664,12 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   if (!api.isAbsolute(cwd))
     return;
   try {
-    const lexical = comparableToolPath(api, cwd);
-    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const lexical = cwd;
+    const physical = fs.realpathSync(cwd);
     const roots = new Set([lexical, physical]);
     if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home);
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      const home = options.home;
+      const physicalHome = fs.realpathSync(options.home);
       for (const root of roots) {
         if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
           roots.delete(root);
@@ -20930,7 +20681,7 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
         ...checkoutAncestors(api, physical, fs)
       ]) {
         roots.add(root);
-        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+        roots.add(fs.realpathSync(root));
       }
     }
     return [...roots];
@@ -20939,26 +20690,22 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   }
 };
 var strictWhich = (command, path, strict, lookup = which) => {
-  const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win322 : posix;
-  if (!api.isAbsolute(strict.cwd))
+  if (!posix.isAbsolute(strict.cwd))
     return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  const excluded = strict.which === undefined ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
   if (excluded === undefined)
     return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
-  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  const excludedPath = (candidate) => excluded.some((root) => isInside(posix, root, candidate));
+  const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
   if (trusted.length === 0)
     return null;
   const acceptable = (found) => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found))
-      return false;
-    if (windows && !found.toLowerCase().endsWith(".exe"))
+    if (found === null || !posix.isAbsolute(found) || excludedPath(found))
       return false;
     if (strict.which === undefined) {
       try {
         const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
           return false;
       } catch {
         return false;
@@ -20967,7 +20714,7 @@ var strictWhich = (command, path, strict, lookup = which) => {
     return true;
   };
   if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    const found = strict.which(command, { PATH: trusted.join(":") });
     return acceptable(found) ? found : null;
   }
   for (const directory of trusted) {
@@ -20991,15 +20738,10 @@ class Shell extends Service()("holyagent/Shell") {
       which: (command, options) => sync2(() => findCommand(env, command, options)),
       run: (command, args, options) => {
         const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
-        const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
-        const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
-        if (batch !== undefined && !batch.ok)
-          return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+        return spawn(command, args, {
           cwd: options.cwd,
           env: runEnv,
           stdin: options.input,
-          ...options.replaceEnv === true ? { singleProcess: true } : {},
           ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
         }).pipe(map5((result) => ({
           exitCode: result.code,
@@ -21013,620 +20755,7 @@ class Shell extends Service()("holyagent/Shell") {
   };
 }
 
-init_dist();
-import { win32 as win324 } from "node:path";
-var STRING_END = "(?:\\u001b\\\\|\\u009c)";
-var ANSI = new RegExp([
-  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
-  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
-  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
-  "\\u001b[ -/]*[0-~]?"
-].join("|"), "g");
-var plain = (value) => {
-  if (Array.isArray(value))
-    return value.map(plain);
-  if (typeof value !== "object" || value === null)
-    return value;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
-};
-var parseToml = (text) => {
-  const bun = bunRuntime();
-  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
-};
-var NUMERIC = /^\d+$/;
-var compareIdentifiers = (left, right) => {
-  const leftNumber = NUMERIC.test(left);
-  const rightNumber = NUMERIC.test(right);
-  if (leftNumber && rightNumber)
-    return Math.sign(Number(left) - Number(right));
-  if (leftNumber)
-    return -1;
-  if (rightNumber)
-    return 1;
-  return left < right ? -1 : left > right ? 1 : 0;
-};
-var matchedVersionOrder = (a, b) => {
-  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
-  for (const at of [1, 2, 3]) {
-    const order = sign(Number(a[at]) - Number(b[at]));
-    if (order !== 0)
-      return order;
-  }
-  const first = a[4]?.split(".");
-  const second = b[4]?.split(".");
-  if (first === undefined || second === undefined)
-    return first === second ? 0 : first === undefined ? 1 : -1;
-  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
-    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
-    if (order !== 0)
-      return order;
-  }
-  return sign(first.length - second.length);
-};
-import { mkdir as mkdir7, open as open7, readFile as readFile6, stat as stat5, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
-import { dirname as dirname9 } from "node:path";
-var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
-var readText3 = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile6(path, "utf8").then(withoutBom) : bun.file(path).text();
-};
-var readBytes = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? readFile6(path) : bun.file(path).bytes();
-};
-var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
-  code: "ENOTDIR",
-  errno: -20,
-  syscall: "mkdir",
-  path: folder
-}) : error;
-var writeFileAt = (path, data) => {
-  const bun = bunRuntime();
-  if (bun !== undefined)
-    return bun.write(path, data, { createPath: true });
-  const folder = dirname9(path);
-  return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
-};
-var removeFile = (path) => {
-  const bun = bunRuntime();
-  return bun === undefined ? unlink3(path) : bun.file(path).delete();
-};
-import { spawn as spawn2, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
-import { constants as constants5 } from "node:os";
-import { basename as basename5, dirname as dirname10, resolve as resolve8, win32 as win323 } from "node:path";
-import { Readable } from "node:stream";
-var empty4 = () => new ReadableStream({ start: (controller) => controller.close() });
-var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4();
-var signalCode = (signal) => signal === null ? -1 : 128 + (constants5.signals[signal] ?? 0);
-var nodeLaunch = (platform, program, args, env) => {
-  if (platform !== "win32" || !isBatchFile(program))
-    return { program, args };
-  const launch = cmdExeArguments(program, args);
-  if (!launch.ok)
-    throw new Error(`cannot start ${program}: ${launch.reason}`);
-  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
-  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
-    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
-  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
-};
-var startFailure = (program, cwd) => {
-  const code = (() => {
-    if (cwd !== undefined && !existsSync2(cwd))
-      return "ENOENT";
-    if (!/[\\/]/.test(program))
-      return "ENOENT";
-    try {
-      statSync2(resolve8(cwd ?? ".", program));
-      return "EACCES";
-    } catch (error) {
-      return error.code ?? "ENOENT";
-    }
-  })();
-  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
-};
-var spawnProcess = (options) => {
-  const [program = "", ...args] = options.cmd;
-  const stdin = options.stdin ?? "ignore";
-  const stdout = options.stdout ?? "pipe";
-  const stderr = options.stderr ?? "inherit";
-  const env = options.env === undefined ? undefined : Object.fromEntries(Object.entries(options.env).filter((entry) => entry[1] !== undefined));
-  const bun = bunRuntime();
-  if (bun !== undefined) {
-    const child = bun.spawn({
-      cmd: [program, ...args],
-      ...options.cwd === undefined ? {} : { cwd: options.cwd },
-      ...env === undefined ? {} : { env },
-      stdin,
-      stdout,
-      stderr,
-      ...options.detached === undefined ? {} : { detached: options.detached },
-      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
-    });
-    return {
-      pid: child.pid,
-      exited: child.exited,
-      get exitCode() {
-        return child.exitCode;
-      },
-      get signalCode() {
-        return typeof child.signalCode === "string" ? child.signalCode : null;
-      },
-      stdout: streamOf(child.stdout),
-      stderr: streamOf(child.stderr),
-      kill: (signal) => child.kill(signal),
-      unref: () => child.unref()
-    };
-  }
-  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
-  const child = spawn2(launch.program, [...launch.args], {
-    ...options.cwd === undefined ? {} : { cwd: options.cwd },
-    ...env === undefined ? {} : { env },
-    stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
-    detached: options.detached === true,
-    windowsHide: options.windowsHide === true
-  });
-  child.on("error", () => {});
-  if (child.pid === undefined)
-    throw startFailure(program, options.cwd);
-  child.stdin?.on("error", () => {});
-  if (stdin instanceof Uint8Array)
-    child.stdin?.end(stdin);
-  const exited = once(child, "exit").then(([code, signal]) => typeof code === "number" ? code : signalCode(signal), () => 127);
-  return {
-    pid: child.pid,
-    exited,
-    get exitCode() {
-      return child.exitCode;
-    },
-    get signalCode() {
-      return child.signalCode;
-    },
-    stdout: child.stdout === null ? empty4() : streamOf(Readable.toWeb(child.stdout)),
-    stderr: child.stderr === null ? empty4() : streamOf(Readable.toWeb(child.stderr)),
-    kill: (signal) => {
-      child.kill(signal);
-    },
-    unref: () => child.unref()
-  };
-};
-var importBunFfi = () => bunRuntime() === undefined ? Promise.reject(new Error("bun:ffi needs Bun")) : import("bun:ffi");
-class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
-}
-var nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
-  if (process.platform !== "win32" || process.arch !== "x64")
-    return;
-  const ffi = yield* tryPromise2(() => importBunFfi()).pipe(option2);
-  if (isNone2(ffi))
-    return;
-  const { dlopen, FFIType, ptr } = ffi.value;
-  return yield* acquireUseRelease2(try_2(() => dlopen("kernel32.dll", {
-    GetSystemDirectoryW: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.u32 }
-  })), ({ symbols }) => try_2(() => {
-    const path = new Uint16Array(512);
-    const length = symbols.GetSystemDirectoryW(ptr(path), path.length);
-    return length > 0 && length < path.length ? String.fromCharCode(...path.subarray(0, length)) : undefined;
-  }), (library) => sync2(() => library.close())).pipe(orElseSucceed2(() => {
-    return;
-  }));
-});
-var windowsSystem32 = fn2("windowsSystem32")(function* () {
-  const injected = yield* serviceOption2(WindowsSystemDirectory);
-  const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
-  if (path === undefined)
-    return;
-  const root = comparableToolPath(win324, path);
-  return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
-});
-
-var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip";
-var official = {
-  bytes: 155655386,
-  sha256: "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a"
-};
-
-class AndroidSdkArchivePin extends Service()("holyagent/setup/AndroidSdkArchivePin") {
-}
-var unavailable = (reason) => ({ status: "unavailable", reason });
-var importScript = String.raw`
-$ErrorActionPreference = 'Stop'
-$code = 'archive-unverified'
-$stage = $null
-$pins = [Collections.Generic.List[IDisposable]]::new()
-$zip = $null
-$inputFile = $null
-function Attr([string] $p) {
-  try { return [IO.File]::GetAttributes($p) }
-  catch {
-    $e = $_.Exception
-    while ($null -ne $e.InnerException) { $e = $e.InnerException }
-    if ($e -is [IO.FileNotFoundException] -or $e -is [IO.DirectoryNotFoundException]) { return $null }
-    throw
-  }
-}
-function Plain([string] $p, [bool] $wantDirectory) {
-  $a = Attr $p
-  if ($null -eq $a -or ($a -band [IO.FileAttributes]::ReparsePoint) -or
-      [bool]($a -band [IO.FileAttributes]::Directory) -ne $wantDirectory) { throw 'unsafe path' }
-}
-function NativePin([string] $p, [bool] $directory) {
-  # FILE_FLAG_OPEN_REPARSE_POINT. Directories additionally need FILE_FLAG_BACKUP_SEMANTICS.
-  $access = if ($directory) { [uint32]0x81 } else { [uint32]2147483648 }
-  $flags = if ($directory) { [uint32]0x02200000 } else { [uint32]0x00200000 }
-  # Directory handles forbid rename/delete. The actual input also denies writes.
-  $share = if ($directory) { [uint32]3 } else { [uint32]1 }
-  $h = $createFile.Invoke($null, [object[]]@($p, $access, $share, [IntPtr]::Zero, [uint32]3, $flags, [IntPtr]::Zero))
-  if ($h.ToInt64() -eq -1) { throw 'could not lock path' }
-  return [Microsoft.Win32.SafeHandles.SafeFileHandle]::new($h, $true)
-}
-function PathChain([string] $path, [bool] $pin) {
-  $root = [IO.Path]::GetPathRoot($path)
-  if ([IO.DriveInfo]::new($root).DriveType -ne [IO.DriveType]::Fixed) { throw 'non-local drive' }
-  $p = $root
-  Plain $p $true
-  foreach ($part in $path.Substring($root.Length).Split('\')) {
-    if ($part.Length -eq 0) { continue }
-    $p = [IO.Path]::Combine($p, $part)
-    Plain $p $true
-    if ($pin) { $pins.Add((NativePin $p $true)); Plain $p $true }
-  }
-}
-function UserOwnedDirectory([string] $p) {
-  $previous = $script:code
-  $script:code = 'target-acl-read'
-  $acl = [IO.Directory]::GetAccessControl($p)
-  $type = [Security.Principal.SecurityIdentifier]
-  $allowed = @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')
-  $script:code = 'target-acl-owner-read'
-  $owner = $acl.GetOwner($type)
-  if ($null -eq $owner -or $allowed -notcontains $owner.Value) {
-    $script:code = 'target-acl-owner'
-    throw 'unexpected owner'
-  }
-  $script:code = 'target-acl-descriptor'
-  $bytes = $acl.GetSecurityDescriptorBinaryForm()
-  $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
-  $dacl = $raw.DiscretionaryAcl
-  if ($null -eq $dacl) { $script:code = 'target-acl-null-dacl'; throw 'missing DACL' }
-  for ($i = 0; $i -lt $dacl.Count; $i++) {
-    $script:code = 'target-acl-ace-read'
-    $ace = $dacl.get_Item($i)
-    if ($ace -isnot [Security.AccessControl.CommonAce]) {
-      $script:code = 'target-acl-unsupported-ace'
-      throw 'unexpected ACE'
-    }
-    $qualifier = [int]$ace.AceQualifier
-    $flags = [int]$ace.AceFlags
-    $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
-    $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
-    if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0 -and
-        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
-        $allowed -notcontains $ace.SecurityIdentifier.Value) {
-      $script:code = 'target-acl-untrusted-write'
-      throw 'shared writable directory'
-    }
-  }
-  $script:code = $previous
-}
-function NewUserDirectory([string] $p) {
-  $acl = [Security.AccessControl.DirectorySecurity]::new()
-  $acl.SetAccessRuleProtection($true, $false)
-  $acl.SetOwner($sid)
-  foreach ($allowedSid in @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')) {
-    $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-      [Security.Principal.SecurityIdentifier]::new($allowedSid),
-      [Security.AccessControl.FileSystemRights]::FullControl,
-      [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
-      [Security.AccessControl.PropagationFlags]::None,
-      [Security.AccessControl.AccessControlType]::Allow)
-    $acl.AddAccessRule($rule)
-  }
-  [void][IO.Directory]::CreateDirectory($p, $acl)
-  Plain $p $true
-  UserOwnedDirectory $p
-}
-function CheckTarget([bool] $create) {
-  $script:code = 'target-redirected'
-  PathChain $local $false
-  $profile = $env:HA_PROFILE
-  $script:code = 'target-containment'
-  if (!$local.StartsWith($profile + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'non-local profile' }
-  $profilePart = $local
-  while ($true) {
-    $script:code = 'target-acl'
-    UserOwnedDirectory $profilePart
-    if ($profilePart -eq $profile) { break }
-    $script:code = 'target-containment'
-    $profilePart = [IO.Path]::GetDirectoryName($profilePart)
-    if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
-  }
-  foreach ($p in @($android, $sdk, $parent)) {
-    $script:code = 'target-redirected'
-    if ($null -eq (Attr $p)) {
-      if (!$create) { return }
-      $script:code = 'target-create'
-      NewUserDirectory $p
-    }
-    Plain $p $true
-    $script:code = 'target-acl'
-    UserOwnedDirectory $p
-    if ($create) {
-      $script:code = 'target-pin'
-      $pins.Add((NativePin $p $true))
-      $script:code = 'target-redirected'
-      Plain $p $true
-      $script:code = 'target-acl'
-      UserOwnedDirectory $p
-    }
-  }
-  if ($null -ne (Attr $target)) { $script:code = 'target-exists'; throw 'target exists' }
-}
-try {
-  $code = 'native-guard-unavailable'
-  # In-memory P/Invoke instead of Add-Type compiling files in a user-controlled TEMP directory.
-  $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
-    [Reflection.AssemblyName]::new('HolyAgentAndroidArchive'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
-  $module = $assembly.DefineDynamicModule('Guard')
-  $type = $module.DefineType('HolyAgentArchiveGuard', [Reflection.TypeAttributes]'Public, Abstract, Sealed')
-  $method = $type.DefinePInvokeMethod('OpenFile', 'kernel32.dll', 'CreateFileW',
-    [Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
-    [Reflection.CallingConventions]::Standard, [IntPtr],
-    [Type[]]@([string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr]),
-    [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::Unicode)
-  $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
-  $createFile = $type.CreateType().GetMethod('OpenFile')
-  $code = 'archive-unverified'
-  $path = $env:HA_ARCHIVE
-  $local = $env:HA_LOCAL
-  $android = [IO.Path]::Combine($local, 'Android')
-  $sdk = [IO.Path]::Combine($android, 'Sdk')
-  $parent = [IO.Path]::Combine($sdk, 'cmdline-tools')
-  $target = [IO.Path]::Combine($parent, 'latest')
-  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  PathChain ([IO.Path]::GetDirectoryName($path)) $true
-  Plain $path $false
-  $inputHandle = NativePin $path $false
-  $pins.Add($inputHandle)
-  Plain $path $false
-  $inputFile = [IO.FileStream]::new($inputHandle, [IO.FileAccess]::Read)
-  if ($inputFile.Length -ne [long]$env:HA_BYTES) { throw 'size mismatch' }
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try { $hash = [BitConverter]::ToString($sha.ComputeHash($inputFile)).Replace('-', '').ToLowerInvariant() }
-  finally { $sha.Dispose() }
-  if ($hash -cne $env:HA_SHA) { throw 'checksum mismatch' }
-  $inputFile.Position = 0
-  [void][Reflection.Assembly]::Load('System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
-  $zip = [IO.Compression.ZipArchive]::new($inputFile, [IO.Compression.ZipArchiveMode]::Read, $true)
-  $entries = [Collections.Generic.Dictionary[string,IO.Compression.ZipArchiveEntry]]::new([StringComparer]::OrdinalIgnoreCase)
-  $rootEntry = $false
-  $total = [long]0
-  $code = 'archive-layout'
-  if ($zip.Entries.Count -gt 12000) { throw 'too many entries' }
-  foreach ($e in $zip.Entries) {
-    $name = $e.FullName
-    if (!$name.StartsWith('cmdline-tools/', [StringComparison]::Ordinal) -or $name.Contains('//') -or
-        ($e.ExternalAttributes -band 0x400) -or
-        (($e.ExternalAttributes -shr 16) -band 0xf000) -notin @(0, 0x4000, 0x8000)) { throw 'unsupported entry' }
-    $relative = $name.Substring(14)
-    $dir = $relative.EndsWith('/')
-    $relative = $relative.TrimEnd('/')
-    if ($relative.Length -eq 0) {
-      if ($rootEntry -or $name -cne 'cmdline-tools/') { throw 'invalid root entry' }
-      $rootEntry = $true
-      continue
-    }
-    if ($relative.Length -gt 220) { throw 'path too long' }
-    foreach ($part in $relative.Split('/')) {
-      if ($part -notmatch '^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*$' -or $part.EndsWith('.') -or
-          $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') { throw 'unsafe path entry' }
-    }
-    if ($entries.ContainsKey($relative)) { throw 'duplicate entry' }
-    if ($dir) {
-      if ($e.Length -ne 0) { throw 'bad directory size' }
-      $entries.Add($relative, $null)
-    } else {
-      $total += $e.Length
-      if ($e.Length -lt 0 -or $total -gt 400000000) { throw 'uncompressed size limit' }
-      $entries.Add($relative, $e)
-    }
-  }
-  foreach ($relative in $entries.Keys) {
-    $lastSlash = $relative.LastIndexOf('/')
-    while ($lastSlash -ge 0) {
-      $ancestor = $relative.Substring(0, $lastSlash)
-      if ($entries.ContainsKey($ancestor) -and $null -ne $entries[$ancestor]) { throw 'file ancestor' }
-      $lastSlash = $ancestor.LastIndexOf('/')
-    }
-  }
-  foreach ($expected in @('source.properties', 'bin/avdmanager.bat', 'bin/sdkmanager.bat', 'lib/sdkmanager-classpath.jar')) {
-    if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
-        $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
-  }
-  CheckTarget $false
-  if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
-  # Pin each existing destination ancestor before opening/creating the next.
-  $code = 'target-pin'
-  PathChain $local $true
-  CheckTarget $true
-  $code = 'extraction-failed'
-  $stage = [IO.Path]::Combine($parent, '.holyagent-import-' + [Guid]::NewGuid().ToString('N'))
-  NewUserDirectory $stage
-  $buffer = [byte[]]::new(65536)
-  foreach ($relative in $entries.Keys) {
-    $item = $entries[$relative]
-    if ($null -eq $item) { continue }
-    $out = [IO.Path]::Combine($stage, $relative.Replace('/', '\'))
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
-    $reader = $item.Open()
-    try {
-      $writer = [IO.FileStream]::new($out, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
-      try {
-        $written = [long]0
-        while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
-          $written += $read
-          if ($written -gt $item.Length) { throw 'entry expanded beyond its length' }
-          $writer.Write($buffer, 0, $read)
-        }
-        if ($written -ne $item.Length) { throw 'entry size mismatch' }
-      } finally { $writer.Dispose() }
-    } finally { $reader.Dispose() }
-  }
-  Plain $stage $true
-  UserOwnedDirectory $stage
-  $code = 'target-exists'
-  if ($null -ne (Attr $target)) { throw 'target exists' }
-  $code = 'publish-failed'
-  [IO.Directory]::Move($stage, $target)
-  $stage = $null
-  [Console]::WriteLine('imported')
-} catch {
-  [Console]::WriteLine($code)
-} finally {
-  if ($null -ne $stage) {
-    try { Plain $stage $true; UserOwnedDirectory $stage; [IO.Directory]::Delete($stage, $true) } catch {}
-  }
-  if ($null -ne $zip) { $zip.Dispose() }
-  if ($null -ne $inputFile) { $inputFile.Dispose() }
-  foreach ($handle in $pins) { $handle.Dispose() }
-}
-`;
-var encodedScript = () => Buffer.from(importScript.split(`
-`).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
-`), "utf16le").toString("base64");
-var normalized = (path) => {
-  const normalizedPath = comparableToolPath(win325, path);
-  return normalizedPath === win325.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
-};
-var localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment));
-var inside = (root, path) => {
-  const relative = win325.relative(normalized(root), normalized(path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win325.isAbsolute(relative);
-};
-var same2 = (left, right) => win325.relative(normalized(left), normalized(right)) === "";
-var dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
-var canonicalDirectory = (fs, input) => {
-  const path = normalized(input);
-  const root = win325.parse(path).root;
-  let lexical = root;
-  let physical = root;
-  for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
-    lexical = win325.join(lexical, part);
-    const stat = fs.lstatSync(lexical);
-    if (!stat.isDirectory() || stat.isSymbolicLink())
-      return;
-    const real = normalized(fs.realpathSync(lexical));
-    if (!localPath(real) || !same2(win325.dirname(real), physical) || !same2(real, win325.join(physical, part)) && !dosAlias.test(part))
-      return;
-    physical = real;
-  }
-  return physical;
-};
-var envValue = (env, name) => env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name];
-var failures = {
-  "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
-  "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
-  "target-redirected": "the default SDK path is redirected or not a plain local directory",
-  "target-containment": "the default SDK path is outside the verified Windows user profile",
-  "target-acl": "the default SDK directory owner or access permissions could not be verified",
-  "target-acl-read": "Windows could not read the SDK directory access permissions",
-  "target-acl-owner-read": "Windows could not read the SDK directory owner",
-  "target-acl-owner": "the SDK directory does not have a trusted owner",
-  "target-acl-descriptor": "Windows could not decode the SDK directory security descriptor",
-  "target-acl-null-dacl": "the SDK directory has no discretionary access control list",
-  "target-acl-ace-read": "Windows could not read an SDK directory access rule",
-  "target-acl-unsupported-ace": "the SDK directory has an unsupported access rule",
-  "target-acl-untrusted-write": "the SDK directory grants write access to an untrusted identity",
-  "target-pin": "the default SDK directory could not be locked against replacement",
-  "target-create": "a private directory for the default SDK could not be created",
-  "target-exists": "the existing cmdline-tools/latest was kept unchanged",
-  "native-guard-unavailable": "Windows could not establish the native import guard",
-  "extraction-failed": "the ZIP could not be safely staged",
-  "publish-failed": "the verified Command-line Tools could not be installed without replacing an existing directory"
-};
-var importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(function* (env, options) {
-  const platform = options.platform ?? process.platform;
-  if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
-    return unavailable("the Windows SDK ZIP import requires local Windows setup");
-  const profile = envValue(env, "USERPROFILE");
-  if (profile === undefined || !localPath(profile) || same2(profile, win325.parse(profile).root))
-    return unavailable("the current Windows user profile could not be verified");
-  const local = envValue(env, "LOCALAPPDATA") ?? win325.join(profile, "AppData", "Local");
-  if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win325.join(local, "Android", "Sdk")))
-    return unavailable(failures["target-containment"]);
-  if (!localPath(options.archive) || win325.extname(options.archive).toLowerCase() !== ".zip")
-    return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
-  const fs = yield* fileSystem;
-  const system32 = yield* windowsSystem32();
-  if (system32 === undefined)
-    return unavailable("the native Windows system directory could not be verified");
-  const system = win325.dirname(system32);
-  const psHome = win325.join(system32, "WindowsPowerShell", "v1.0");
-  const executable = win325.join(psHome, "powershell.exe");
-  const target = win325.join(options.sdk, "cmdline-tools", "latest");
-  const verified = yield* try_2(() => {
-    const physicalProfile = canonicalDirectory(fs, profile);
-    const physicalLocal = canonicalDirectory(fs, local);
-    if (physicalProfile === undefined || physicalLocal === undefined)
-      return { reason: failures["target-redirected"] };
-    if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
-      return { reason: failures["target-containment"] };
-    const roots = toolPathExclusions(win325, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
-    const physicalTarget = win325.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
-    if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
-      return { physicalProfile, physicalLocal };
-    return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
-  }).pipe(orElseSucceed2(() => ({
-    reason: "the local Windows SDK or native PowerShell path could not be verified"
-  })));
-  if ("reason" in verified)
-    return unavailable(verified.reason);
-  const shell = yield* Shell;
-  const pin = getOrElse(yield* serviceOption2(AndroidSdkArchivePin), () => official);
-  const result = yield* shell.run(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedScript()], {
-    cwd: system32,
-    replaceEnv: true,
-    stdin: "closed",
-    env: {
-      SystemRoot: normalized(system),
-      WINDIR: normalized(system),
-      PATH: system32,
-      PSModulePath: win325.join(psHome, "Modules"),
-      HA_PROFILE: verified.physicalProfile,
-      HA_LOCAL: verified.physicalLocal,
-      HA_ARCHIVE: normalized(options.archive),
-      HA_MODE: options.mode,
-      HA_BYTES: String(pin.bytes),
-      HA_SHA: pin.sha256
-    }
-  }).pipe(timeoutOption2("2 minutes"));
-  if (isNone2(result))
-    return unavailable("the local ZIP import timed out; rerun setup to verify the selected SDK");
-  const status = result.value.stdout.trim();
-  if (result.value.exitCode === 0 && status === (options.mode === "preview" ? "preview" : "imported"))
-    return { status, path: target };
-  return unavailable(Object.hasOwn(failures, status) ? failures[status] : "the local ZIP could not be verified or imported");
-});
-
-init_dist();
-import { constants as constants6 } from "node:fs";
-import { posix as posix2, win32 as win326 } from "node:path";
-
-var added = (text) => `+ ${text}`;
-var present = (text) => `= ${text}`;
-var skipped = (text) => `- ${text}`;
-var hint = (text) => `~ ${text}`;
-var failed2 = (what, result) => {
-  const detail = (result.stderr || result.stdout).trim().split(`
-`)[0] ?? "";
-  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
-};
-var show = (value) => JSON.stringify(value) ?? String(value);
-var pass = (name, detail) => `ok   ${name}: ${detail}`;
-var fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
-
-var unavailable2 = (reason) => ({
+var unavailable = (reason) => ({
   ready: false,
   lines: [
     hint(`Android emulator video: ${reason}. This check covers only the setup process. Use a trusted FFmpeg build with libx264 on the local T3 environment server's PATH or set SERVE_EMU_FFMPEG there. After a change, restart the T3 environment server and reopen the emulator in Device; setup did not inspect the server environment or verify streaming.`)
@@ -21638,67 +20767,64 @@ var commandName = /^[a-z\d_][a-z\d_.-]*$/i;
 var outputLimit = 128 * 1024;
 var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
   const platform = options.platform ?? process.platform;
-  if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
-    return unavailable2("FFmpeg verification is unavailable on this platform");
-  const windows = platform === "win32";
-  const api = windows ? win326 : posix2;
-  const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
+  if (platform !== "linux" && platform !== "darwin")
+    return unavailable("FFmpeg verification is unavailable on this platform");
+  const envValue = (name) => firstNonEmpty2(env[name]);
   const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
   const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
   const requested = override || "ffmpeg";
-  const home = (windows ? envValue("USERPROFILE") : undefined) ?? homeDirectory2(env);
+  const home = homeDirectory2(env);
   const fs = yield* fileSystem;
   const shell = yield* Shell;
-  const excluded = toolPathExclusions(api, options.cwd, { includeCheckout: true, home }, fs);
+  const excluded = toolPathExclusions(posix2, options.cwd, { includeCheckout: true, home }, fs);
   if (excluded === undefined)
-    return unavailable2("checkout and home paths could not be verified");
-  const normalize = (path) => comparableToolPath(api, api.normalize(path));
-  const trusted = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/][^:]*$/i.test(normalize(path)) && api.extname(path).toLowerCase() === ".exe" : api.isAbsolute(path)) && excluded.every((root) => {
-    const relative = api.relative(normalize(root), normalize(path));
-    return relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative);
+    return unavailable("checkout and home paths could not be verified");
+  const normalize = (path) => posix2.normalize(path);
+  const trusted = (path) => !/\p{Cc}/u.test(path) && posix2.isAbsolute(path) && excluded.every((root) => {
+    const relative = posix2.relative(normalize(root), normalize(path));
+    return relative === ".." || relative.startsWith("../") || posix2.isAbsolute(relative);
   });
-  const absolute = api.isAbsolute(requested);
+  const absolute = posix2.isAbsolute(requested);
   let candidate = requested;
   if (!absolute) {
     if (!commandName.test(requested))
-      return unavailable2("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
+      return unavailable("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
     const searched = yield* shell.which(requested);
     if (isNone2(searched))
-      return unavailable2(`FFmpeg was not found via ${source}`);
+      return unavailable(`FFmpeg was not found via ${source}`);
     const strict = yield* shell.which(requested, {
       strict: { cwd: options.cwd, platform, excludeCheckout: true }
     });
     if (isNone2(strict) || normalize(searched.value) !== normalize(strict.value))
-      return unavailable2(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
+      return unavailable(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
     candidate = searched.value;
   }
   if (!trusted(candidate))
-    return unavailable2(`the executable selected by ${source} is not a trusted local executable`);
+    return unavailable(`the executable selected by ${source} is not a trusted local executable`);
   const verified = yield* try_2(() => {
     const binary = fs.realpathSync(candidate);
     if (!trusted(binary) || !fs.statSync(binary).isFile())
       return;
-    fs.accessSync(binary, windows ? constants6.F_OK : constants6.X_OK);
+    fs.accessSync(binary, constants5.X_OK);
     return binary;
   }).pipe(option2);
   const binary = getOrUndefined(verified);
   if (binary === undefined)
-    return unavailable2(`the executable selected by ${source} could not be verified`);
-  const childEnv = windows ? Object.fromEntries(Object.keys(env).filter((key) => /^(?:systemroot|windir)$/i.test(key)).map((key) => [key, env[key]])) : {};
+    return unavailable(`the executable selected by ${source} could not be verified`);
   const encoders = yield* shell.run(binary, encoderArgs, {
-    cwd: api.dirname(binary),
-    env: childEnv,
+    cwd: posix2.dirname(binary),
+    env: {},
     replaceEnv: true,
     stdin: "closed"
   }).pipe(timeoutOption2("5 seconds"));
   if (isNone2(encoders))
-    return unavailable2("the FFmpeg encoder check timed out");
+    return unavailable("the FFmpeg encoder check timed out");
   const { exitCode, stdout, stderr } = encoders.value;
   if (exitCode !== 0 || stdout.length + stderr.length > outputLimit)
-    return unavailable2("FFmpeg could not report its encoders");
+    return unavailable("FFmpeg could not report its encoders");
   if (!libx264.test(`${stdout}
 ${stderr}`))
-    return unavailable2("FFmpeg did not report the libx264 video encoder");
+    return unavailable("FFmpeg did not report the libx264 video encoder");
   return {
     ready: true,
     lines: [
@@ -21707,6 +20833,44 @@ ${stderr}`))
     ]
   };
 });
+
+import { release as release2 } from "node:os";
+var FORM_CHOICES = CAPABILITY_FORMS;
+var DEFAULT_FORM_CHOICE = {
+  form: "normal",
+  source: "default",
+  reason: "no form was asked for"
+};
+var hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "");
+var inCi = (env) => {
+  const value = env["CI"]?.trim().toLowerCase();
+  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
+};
+var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
+  const remote = [
+    "SSH_CLIENT",
+    "SSH_CONNECTION",
+    "SSH_TTY",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
+    "CODEX_CAAS_SESSION_ID"
+  ];
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+    return "remote";
+  if (!["darwin", "linux"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? ""))
+    return "no-display";
+  return;
+};
+var detectForm = (env, platform = process.platform) => {
+  if (inCloudSession(env))
+    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
+  if (inCi(env))
+    return { form: "headless", source: "detected", reason: "CI is set" };
+  if (!hasDisplay(env, platform))
+    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
+  return { form: "normal", source: "detected", reason: "a graphical session is available" };
+};
+var describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
 
 init_dist();
 var SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
@@ -21721,7 +20885,6 @@ var reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync
 var STUDIO = "https://developer.android.com/studio";
 var ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download";
 var SDK_TOOLS = "https://developer.android.com/tools/sdkmanager";
-var TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools";
 var DEVICES = "https://developer.android.com/studio/run/managing-avds";
 var ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration";
 var XCODE = "https://developer.apple.com/xcode/resources/";
@@ -21734,28 +20897,21 @@ var report = (lines, ready) => ({
   ready,
   lines
 });
-var inside2 = (path, parent, full) => {
-  const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full));
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+var inside = (parent, full) => {
+  const relative = posix3.relative(parent, full);
+  return relative !== ".." && !relative.startsWith("../") && !posix3.isAbsolute(relative);
 };
 var request = ["platform-tools", "emulator"];
-var windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`);
-var psLiteral = (text) => `'${text.replaceAll("'", "''")}'`;
-var licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`;
-var licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`);
-var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64";
+var deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" : platform === "linux" && arch === "x64";
 var androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win327 : posix3;
   const home = homeDirectory2(env);
-  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
+  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? posix3.join(home, "Library", "Android", "sdk") : posix3.join(home, "Android", "Sdk"));
 };
 var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const { mode } = options;
   const platform = options.platform ?? process.platform;
   const arch = options.arch ?? process.arch;
-  const windows = platform === "win32";
   const mac = platform === "darwin";
-  const path = windows ? win327 : posix3;
   const supported = deviceToolchainSupported(platform, arch);
   const appleSupported = mac && supported;
   if (!supported)
@@ -21770,14 +20926,14 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const shell = yield* Shell;
   const cwd = options.cwd ?? process.cwd();
   const home = homeDirectory2(env);
-  const excluded = toolPathExclusions(path, cwd, { includeCheckout: true, home }, fs);
+  const excluded = toolPathExclusions(posix3, cwd, { includeCheckout: true, home }, fs);
   if (excluded === undefined)
     return report([
       hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
     ]);
-  const absolute = (candidate) => path.isAbsolute(comparableToolPath(path, candidate)) && !/\p{Cc}/u.test(candidate) && (!windows || /^[a-z]:[\\/]/i.test(comparableToolPath(path, candidate)));
-  const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside2(path, root, candidate));
-  const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside2(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
+  const absolute = (candidate) => posix3.isAbsolute(candidate) && !/\p{Cc}/u.test(candidate);
+  const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside(root, candidate));
+  const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside(root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
     return;
   })) : succeed6(undefined);
   const secure = (candidate, root) => map5(verifiedPath(candidate, root), (resolved) => resolved !== undefined);
@@ -21790,7 +20946,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const program = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
       return false;
-    return yield* try_2(() => fs.accessSync(candidate, windows ? constants7.F_OK : constants7.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    return yield* try_2(() => fs.accessSync(candidate, constants6.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
   });
   const textFile = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)))
@@ -21801,7 +20957,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const standardRepositories = (directory) => gen2(function* () {
     if (!trusted(directory))
       return false;
-    const config = path.join(directory, "repositories.cfg");
+    const config = posix3.join(directory, "repositories.cfg");
     return yield* tryPromise2(() => fs.lstat(config)).pipe(matchEffect3({
       onFailure: ({ cause }) => succeed6(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"),
       onSuccess: (entry) => !entry.isFile() || entry.size > 65536 ? succeed6(false) : gen2(function* () {
@@ -21825,11 +20981,11 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     const active = selected === undefined && mode !== "preview" ? yield* run("/usr/bin/xcode-select", ["-p"]) : none2();
     const choice = selected ?? (isSome2(active) && active.value.exitCode === 0 ? active.value.stdout.trim() : undefined);
     const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer";
-    const developer = chosen.endsWith(".app") ? path.join(chosen, "Contents", "Developer") : chosen;
-    const platformDirectory = path.join(developer, "Platforms", "iPhoneSimulator.platform");
-    const xcodebuild = path.join(developer, "usr", "bin", "xcodebuild");
+    const developer = chosen.endsWith(".app") ? posix3.join(chosen, "Contents", "Developer") : chosen;
+    const platformDirectory = posix3.join(developer, "Platforms", "iPhoneSimulator.platform");
+    const xcodebuild = posix3.join(developer, "usr", "bin", "xcodebuild");
     if (mode !== "preview" && choice === undefined || !(yield* secure(developer)) || !(yield* program(xcodebuild, developer)) || !(yield* isDirectory(platformDirectory))) {
-      const clt = path.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
+      const clt = posix3.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
       lines.push(failure(`iOS: select full Xcode${clt} in Xcode > Settings > Locations; install it from ${XCODE}`));
     } else if (mode === "preview") {
       lines.push(present(`iOS: Xcode found at ${developer}; no runtime probe or download in preview`));
@@ -21859,57 +21015,26 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   }
   const selected = androidSdkLocation(env, platform);
   const root = yield* verifiedPath(selected);
-  const oldManager = win327.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
-  if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
-    if (!trusted(selected))
-      return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
-    if (root === undefined || !(yield* program(oldManager, root))) {
-      const imported = yield* importWindowsAndroidSdkArchive(env, {
-        cwd,
-        sdk: selected,
-        archive: options.androidSdkArchive,
-        mode
-      });
-      if (imported.status === "unavailable")
-        return resultWith([
-          `! Android SDK command-line tools were not imported: ${imported.reason}`
-        ]);
-      if (imported.status === "preview")
-        return resultWith([
-          hint(`Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`)
-        ]);
-      return resultWith([
-        added(`Android SDK: verified and installed Google's command-line tools at ${imported.path}`),
-        licenseHandoff(selected, oldManager)
-      ]);
-    }
-    return resultWith([
-      present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
-      licenseHandoff(selected, oldManager)
-    ]);
-  }
   if (root === undefined || !(yield* isDirectory(root))) {
     return resultWith([
-      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`),
-      ...windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []
+      failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`)
     ]);
   }
-  const executable = (name) => windows ? `${name}.exe` : name;
-  const adb = path.join(root, "platform-tools", executable("adb"));
-  const emulator = path.join(root, "emulator", executable("emulator"));
+  const adb = posix3.join(root, "platform-tools", "adb");
+  const emulator = posix3.join(root, "emulator", "emulator");
   const installed = all2([program(adb, root), program(emulator, root)]);
   const have = yield* installed;
   const missing = [];
   const existing = [];
   for (const [index, name] of request.entries()) {
     if (!have[index])
-      ((yield* absent(path.join(root, name))) ? missing : existing).push(name);
+      ((yield* absent(posix3.join(root, name))) ? missing : existing).push(name);
   }
   if (existing.length > 0)
     lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
   const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
   if (missing.length > 0 && mode !== "inspect") {
-    const toolRoot = path.join(root, "cmdline-tools");
+    const toolRoot = posix3.join(root, "cmdline-tools");
     const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
     const candidates = [
       "latest",
@@ -21917,44 +21042,42 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     ];
     let sdkmanager;
     for (const version of candidates) {
-      const folder = path.join(toolRoot, version);
-      const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
+      const folder = posix3.join(toolRoot, version);
+      const script = posix3.join(folder, "bin", "sdkmanager");
       if (!(yield* program(script, root)))
         continue;
-      const metadata = yield* textFile(path.join(folder, "source.properties"), root);
-      const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
+      const metadata = yield* textFile(posix3.join(folder, "source.properties"), root);
+      const classpath = posix3.join(folder, "lib", "sdkmanager-classpath.jar");
       if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
         sdkmanager = script;
         break;
       }
     }
-    const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
-    const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    const licensed = yield* textFile(posix3.join(root, "licenses", "android-sdk-license"), root);
+    const writable = yield* try_2(() => fs.accessSync(root, constants6.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
     const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
     const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
-      path.join(home, ".android"),
+      posix3.join(home, ".android"),
       ...userPrefs === undefined ? [] : [userPrefs],
-      ...legacyPrefs === undefined ? [] : [path.join(legacyPrefs, ".android")]
+      ...legacyPrefs === undefined ? [] : [posix3.join(legacyPrefs, ".android")]
     ]);
     if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
-      lines.push(windows && sdkmanager !== undefined ? licenseHandoff(root, sdkmanager) : failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
-      if (windows && sdkmanager === undefined)
-        lines.push(windowsArchiveHandoff());
+      lines.push(failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
     } else if (!writable) {
       lines.push(failure("Android: this SDK is not writable; choose a user-writable SDK or ask its administrator to install the missing packages"));
     } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
       lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
     } else {
-      const localAndroid = path.join(home, ".local", "bin", "android");
-      const officialCli = !windows && (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
+      const localAndroid = posix3.join(home, ".local", "bin", "android");
+      const officialCli = (yield* absent(posix3.join(home, ".androidrc"))) && (yield* program(localAndroid, posix3.dirname(localAndroid))) ? localAndroid : undefined;
       if (mode === "preview") {
-        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+        lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
       } else {
         const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
         let installing = false;
         const install = (command, args, childEnv) => gen2(function* () {
-          if (!(yield* forEach2(missing, (name) => absent(path.join(root, name)))).every(Boolean)) {
+          if (!(yield* forEach2(missing, (name) => absent(posix3.join(root, name)))).every(Boolean)) {
             lines.push(failure("Android: SDK packages changed during setup; kept them unchanged, rerun setup to verify them"));
             return none2();
           }
@@ -21971,42 +21094,26 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
             strict: {
               cwd,
               excludeCheckout: true,
-              platform: windows ? "win32" : mac ? "darwin" : "linux"
+              platform: mac ? "darwin" : "linux"
             }
-          }) : (yield* program(path.join(javaHome, "bin", executable("java")))) ? some2(path.join(javaHome, "bin", executable("java"))) : none2();
+          }) : (yield* program(posix3.join(javaHome, "bin", "java"))) ? some2(posix3.join(javaHome, "bin", "java")) : none2();
           const resolvedJava = isSome2(java) && (yield* program(java.value)) && !(mac && java.value === "/usr/bin/java") ? yield* verifiedPath(java.value) : undefined;
-          if (resolvedJava === undefined || path.basename(path.dirname(resolvedJava)).toLowerCase() !== "bin") {
+          if (resolvedJava === undefined || posix3.basename(posix3.dirname(resolvedJava)).toLowerCase() !== "bin") {
             lines.push(failure("Android: sdkmanager needs a compatible JDK; set JAVA_HOME to your JDK or Android Studio JBR"));
           } else {
             const args = [`--sdk_root=${root}`, "--install", ...missing];
             const javaEnv = {
               ...androidEnv,
-              JAVA_HOME: path.dirname(path.dirname(resolvedJava)),
+              JAVA_HOME: posix3.dirname(posix3.dirname(resolvedJava)),
               JAVA_TOOL_OPTIONS: undefined,
               _JAVA_OPTIONS: undefined,
               JDK_JAVA_OPTIONS: undefined,
               CLASSPATH: undefined
             };
-            if (windows) {
-              const sys = yield* windowsSystem32();
-              const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe");
-              const invocation = cmdExeArguments(sdkmanager, args);
-              if (cmd !== undefined && sys !== undefined && invocation.ok && (yield* program(cmd))) {
-                const system = path.dirname(sys);
-                result = yield* install(cmd, invocation.args, {
-                  ...javaEnv,
-                  SystemRoot: system,
-                  WINDIR: system,
-                  ComSpec: cmd
-                });
-              } else
-                lines.push(failure("Android: the sdkmanager batch command could not be started safely; use Android Studio's SDK Manager"));
-            } else {
-              result = yield* install(sdkmanager, args, javaEnv);
-            }
+            result = yield* install(sdkmanager, args, javaEnv);
           }
         } else {
-          lines.push(failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+          lines.push(failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
         }
         if (installing && isNone2(result))
           lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
@@ -22030,7 +21137,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     return resultWith([
       present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
     ]);
-  const avdmanager = path.join(root, "cmdline-tools", "latest", "bin", windows ? "avdmanager.bat" : "avdmanager");
+  const avdmanager = posix3.join(root, "cmdline-tools", "latest", "bin", "avdmanager");
   if (!(yield* program(avdmanager, root)))
     return resultWith([
       present(`Android: Platform-Tools and Emulator verified at ${root}`),
@@ -22044,14 +21151,14 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
     ]);
   const avdRoots = [
     firstNonEmpty2(env["ANDROID_AVD_HOME"]),
-    ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [path.join(env[key], "avd")]),
-    path.join(home, ".android", "avd")
+    ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [posix3.join(env[key], "avd")]),
+    posix3.join(home, ".android", "avd")
   ].filter((entry) => entry !== undefined);
   let avdReady = false;
   const names = avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line));
   for (const name of names) {
     for (const directory of avdRoots) {
-      const pointerFile = path.join(directory, `${name}.ini`);
+      const pointerFile = posix3.join(directory, `${name}.ini`);
       if (yield* absent(pointerFile))
         continue;
       const pointer = yield* textFile(pointerFile, directory);
@@ -22061,11 +21168,11 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       const avdPath = yield* verifiedPath(avd);
       if (avdPath === undefined)
         break;
-      const config = yield* textFile(path.join(avdPath, "config.ini"), avdPath);
+      const config = yield* textFile(posix3.join(avdPath, "config.ini"), avdPath);
       const imagePath = /^image\.sysdir\.1\s*=\s*([^\r\n]+)$/m.exec(config)?.[1]?.trim();
       if (imagePath === undefined)
         break;
-      const image = path.resolve(root, imagePath, "system.img");
+      const image = posix3.resolve(root, imagePath, "system.img");
       if ((yield* secure(image, root)) && (yield* regular(image))) {
         avdReady = true;
       }
@@ -22082,7 +21189,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   if (isNone2(acceleration) || acceleration.value.exitCode !== 0 || !/^accel:\s*\n0(?:\s|$)/m.test(acceleration.value.stdout + `
 ` + acceleration.value.stderr))
     return resultWith([
-      failure(`Android: AVD configured, but hardware acceleration not verified; check ${windows ? "WHPX" : mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`)
+      failure(`Android: AVD configured, but hardware acceleration not verified; check ${mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`)
     ]);
   const video = yield* probeAndroidVideo(env, { cwd, platform });
   if (!video.ready)
@@ -22100,12 +21207,12 @@ class SetupFailure extends TaggedError2("SetupFailure") {
 }
 
 init_dist();
-import { basename as basename6, dirname as dirname11, join as join16 } from "node:path";
+import { basename as basename5, dirname as dirname9, join as join16 } from "node:path";
 var JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
   space: 2
 });
 var strict2 = { onExcessProperty: "error" };
-var empty5 = {};
+var empty4 = {};
 var fileOperation = (path, what, run) => tryPromise2({
   try: run,
   catch: (cause) => new SetupFailure({
@@ -22113,12 +21220,12 @@ var fileOperation = (path, what, run) => tryPromise2({
   })
 });
 var isJsonObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-var fileExists3 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))), orElseSucceed2(() => false));
+var fileExists2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))), orElseSucceed2(() => false));
 var readJsonObject = (path) => readJsonObjectSnapshot(path).pipe(map5((snapshot) => snapshot.value));
 var readJsonObjectSnapshot = (path) => gen2(function* () {
   const text = yield* readJsonText(path);
   if (text === undefined)
-    return { value: empty5, text };
+    return { value: empty4, text };
   return { value: yield* decodeJsonObject(path, text), text };
 });
 var readJsonText = (path) => gen2(function* () {
@@ -22127,7 +21234,7 @@ var readJsonText = (path) => gen2(function* () {
     return;
   return yield* fileOperation(path, "read", () => fs.readFile(path, "utf8"));
 });
-var decodeJsonObject = (path, text) => text.trim() === "" ? succeed6(empty5) : decodeUnknownEffect2(JsonObjectText)(text, strict2).pipe(mapError2((error) => new SetupFailure({ message: `${path} is not a JSON object: ${error.message}` })));
+var decodeJsonObject = (path, text) => text.trim() === "" ? succeed6(empty4) : decodeUnknownEffect2(JsonObjectText)(text, strict2).pipe(mapError2((error) => new SetupFailure({ message: `${path} is not a JSON object: ${error.message}` })));
 var removeFileIfUnchanged = (path, unchangedSince) => gen2(function* () {
   const fs = yield* fileSystem;
   const text = yield* readJsonText(path);
@@ -22147,8 +21254,8 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join16(dirname11(target), `.${basename6(target)}.${process.pid}.tmp`);
-  yield* fileOperation(dirname11(target), "write", () => fs.mkdir(dirname11(target), { recursive: true }));
+  const temporary = join16(dirname9(target), `.${basename5(target)}.${process.pid}.tmp`);
+  yield* fileOperation(dirname9(target), "write", () => fs.mkdir(dirname9(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
     catch: (cause) => cause
@@ -22205,7 +21312,7 @@ var applyDefaults = (existing, defaults) => {
 };
 
 init_dist();
-import { join as join19, resolve as resolve9 } from "node:path";
+import { join as join19, resolve as resolve8 } from "node:path";
 var version = "0.5.3";
 var package_default = {
   name: "holyagent",
@@ -22378,18 +21485,6 @@ var browserDirectories = (env, platform = process.platform) => {
       ["Arc", "Arc/User Data"]
     ].map(([name = "", folder = ""]) => ({ name, directory: join17(support, folder) }));
   }
-  if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join17(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join17(home, "AppData", "Roaming");
-    return [
-      { name: "Google Chrome", directory: join17(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join17(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join17(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join17(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join17(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join17(roaming, "Opera Software", "Opera Stable") }
-    ];
-  }
   const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
   const config = configured !== undefined && isAbsolute8(configured) ? configured : join17(home, ".config");
   return [
@@ -22473,30 +21568,24 @@ var describeBrowseState = (state, runner = "npm") => {
 };
 
 init_dist();
-import { existsSync as existsSync3, readdirSync as readdirSync2 } from "node:fs";
-import { posix as posix4, win32 as win328 } from "node:path";
+import { existsSync as existsSync2, readdirSync as readdirSync2 } from "node:fs";
+import { posix as posix4 } from "node:path";
 var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH";
 var LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH";
 var PREINSTALLED_BROWSERS = "/opt/pw-browsers";
 var BUILD_EXECUTABLES = {
   linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
-  darwin: [
-    "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
-    "chrome-mac/Chromium.app/Contents/MacOS/Chromium"
-  ],
-  win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
+  darwin: ["chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium"]
 };
-var pathsOf = (platform) => platform === "win32" ? win328 : posix4;
 var revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN);
 var inFolder = (folder, platform, exists, list) => {
-  const { join } = pathsOf(platform);
-  const entry = join(folder, "chromium");
+  const entry = posix4.join(folder, "chromium");
   if (exists(entry))
     return entry;
   const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
   for (const build of builds)
     for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
-      const path = join(folder, build, ...executable.split("/"));
+      const path = posix4.join(folder, build, ...executable.split("/"));
       if (exists(path))
         return path;
     }
@@ -22512,8 +21601,8 @@ var configuredChromium = (env) => {
   return;
 };
 var onPath = (command, env) => getOrUndefined(findCommand(env, command));
-var resolveConfigured = (given, env, exists, which) => /[\\/]/.test(given) ? exists(given) ? given : undefined : which(given, env);
-var findChromium = (env, platform = process.platform, exists = existsSync3, list = safeList, which = onPath) => {
+var resolveConfigured = (given, env, exists, which) => given.includes("/") ? exists(given) ? given : undefined : which(given, env);
+var findChromium = (env, platform = process.platform, exists = existsSync2, list = safeList, which = onPath) => {
   const given = configuredChromium(env);
   if (given !== undefined)
     return resolveConfigured(given.path, env, exists, which);
@@ -22529,33 +21618,26 @@ var chromiumFixWith = (fs, env, fix) => {
   const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
   return chromiumFixFor(env, fix, fs.existsSync, lookup);
 };
-var chromiumFixFor = (env, fix, exists = existsSync3, which = onPath) => {
+var chromiumFixFor = (env, fix, exists = existsSync2, which = onPath) => {
   const given = configuredChromium(env);
   return given === undefined || resolveConfigured(given.path, env, exists, which) !== undefined ? fix : `${given.variable} is set to ${given.path}, which does not exist; ${fix}`;
 };
 
 init_dist();
-import { constants as constants8 } from "node:fs";
+import { constants as constants7 } from "node:fs";
 import { mkdtemp as mkdtemp2, rm as rm8, writeFile as writeFile5 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join18, posix as posix6, win32 as win3210 } from "node:path";
+import { join as join18, posix as posix6 } from "node:path";
 
-import { posix as posix5, win32 as win329 } from "node:path";
+import { posix as posix5 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-var normalizePiProfilePath = (input, home, platform = process.platform) => {
-  const windows = platform === "win32";
-  const path = windows ? win329 : posix5;
+var normalizePiProfilePath = (input, home) => {
   if (input === "~")
     return home;
-  if (input.startsWith("~/") || windows && input.startsWith("~\\"))
-    return path.join(home, input.slice(2));
+  if (input.startsWith("~/"))
+    return posix5.join(home, input.slice(2));
   if (input.startsWith("file://"))
-    return fileURLToPath2(input, { windows });
-  if (windows && !input.includes("\\")) {
-    const [, drive, suffix = ""] = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(input) ?? [];
-    if (drive !== undefined)
-      return `${drive.toUpperCase()}:\\${suffix.replaceAll("/", "\\")}`;
-  }
+    return fileURLToPath2(input, { windows: false });
   return input;
 };
 
@@ -22595,40 +21677,19 @@ var fail9 = (message) => new SetupFailure({ message });
 
 class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
 }
-var commandFor = (executable, args, env) => {
-  if (process.platform !== "win32" || !isBatchFile(executable))
-    return { program: executable, args };
-  const windows = firstNonEmpty2(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
-  const wrapped = cmdExeArguments(executable, args);
-  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win3210.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
-};
-var runVerifiedPi = (shell, env, launcher, args, options) => {
-  const call = commandFor(launcher.path, args, env);
-  return call === undefined ? succeed6({
-    exitCode: 127,
-    stdout: "",
-    stderr: "The verified Pi shim cannot be started safely"
-  }) : shell.run(call.program, call.args, {
-    ...options,
-    ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath },
-    ...process.platform !== "win32" ? {} : {
-      env: { ...options.env, NoDefaultCurrentDirectoryInExePath: "1" }
-    }
-  });
-};
+var runVerifiedPi = (shell, _env, launcher, args, options) => shell.run(launcher.path, args, {
+  ...options,
+  ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath }
+});
 var liveRun = ({ executable, args, cwd, env, stdin }) => gen2(function* () {
-  const call = commandFor(executable, args, env);
-  if (call === undefined)
-    return { exitCode: 127, stdout: "", stderr: "" };
-  const result = yield* spawn(call.program, call.args, { cwd, env, stdin });
+  const result = yield* spawn(executable, args, { cwd, env, stdin });
   return {
     exitCode: result.code,
     stdout: new TextDecoder().decode(result.stdout),
     stderr: result.stderr
   };
 }).pipe(catchDefect2(() => succeed6({ exitCode: 127, stdout: "", stderr: "" })));
-var caseInsensitiveEnv = (env, name) => Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1];
-var pathEntries = (env, windows) => (env[pathKey(env, windows)] ?? "").split(windows ? ";" : ":").map((entry) => windows && entry.startsWith('"') && entry.endsWith('"') ? entry.slice(1, -1) : entry);
+var pathEntries = (env) => (env["PATH"] ?? "").split(":");
 var T3_PI_SETTINGS_UNREADABLE = "could not read T3 Code’s Pi provider settings";
 var t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJsonObjectSnapshot(file).pipe(map5(({ value }) => {
   const instances = value["providerInstances"];
@@ -22692,9 +21753,7 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     return;
   const launch = provider.config?.["launchArgs"];
   const home = nativeUserHome(env);
-  const windows = process.platform === "win32";
-  const path = windows ? win3210 : posix6;
-  const fullyQualified = (directory) => path.isAbsolute(directory) && !/\p{Cc}/u.test(directory) && (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory));
+  const fullyQualified = (directory) => posix6.isAbsolute(directory) && !/\p{Cc}/u.test(directory);
   const environment = provider.instance["environment"];
   const variable = (expected) => {
     if (!Array.isArray(environment))
@@ -22702,13 +21761,12 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     const entry = environment.findLast((item) => {
       if (!isJsonObject(item) || typeof item["name"] !== "string")
         return false;
-      const name = item["name"].trim();
-      return (windows ? name.toUpperCase() : name) === expected;
+      return item["name"].trim() === expected;
     });
     return isJsonObject(entry) ? entry : undefined;
   };
   const opaque = (entry) => entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret");
-  const homeVariable = windows ? "USERPROFILE" : "HOME";
+  const homeVariable = "HOME";
   const homeEntry = variable(homeVariable);
   const providerHome = gen2(function* () {
     if (homeEntry === undefined)
@@ -22716,18 +21774,18 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     const override = opaque(homeEntry) ? undefined : homeEntry["value"];
     if (typeof override !== "string" || !fullyQualified(override))
       return yield* fail9(`T3 Pi’s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
-    return path.normalize(override);
+    return posix6.normalize(override);
   });
-  const usesHome = (value) => value === "~" || value.startsWith("~/") || windows && value.startsWith("~\\");
+  const usesHome = (value) => value === "~" || value.startsWith("~/");
   const selected = fnUntraced2(function* (value, source) {
     const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
     const directory = yield* try_2({
-      try: () => value === "" ? path.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
+      try: () => value === "" ? posix6.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
       catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
     });
     if (!fullyQualified(directory))
       return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
-    return { directory: path.normalize(directory), source };
+    return { directory: posix6.normalize(directory), source };
   });
   if (typeof launch === "string" && launch.includes(profileFlag)) {
     const args = t3Tokens(launch);
@@ -22764,10 +21822,7 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     return yield* fail9(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
   return yield* selected(value, "T3 Pi provider environment");
 });
-var withT3PiProfile = (env, profile) => profile === undefined ? env : {
-  ...Object.fromEntries(Object.entries(env).filter(([key]) => (process.platform === "win32" ? key.toUpperCase() : key) !== profileVariable)),
-  [profileVariable]: profile.directory
-};
+var withT3PiProfile = (env, profile) => profile === undefined ? env : { ...env, [profileVariable]: profile.directory };
 var temporaryLauncher = (file) => /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(file);
 var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   const override = yield* configuredLauncher(options.t3Settings);
@@ -22781,23 +21836,19 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
       candidates: path === undefined ? [] : [{ path, source: "PATH" }],
       notes: [],
       explicit: false,
-      path: env[pathKey(env)]
+      path: env["PATH"]
     };
   }
-  const windows = (options.platform ?? process.platform) === "win32";
-  const api = windows ? win3210 : posix6;
   const f = yield* fileSystem;
-  const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
-  const home = (windows ? firstNonEmpty2(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
-  const localAbsolute = (path) => api.isAbsolute(path) && !/[\p{Cc}]/u.test(path) && (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)));
-  const scopePath = (path) => comparableToolPath(api, path);
-  const identity = (path) => windows ? scopePath(path).toLowerCase() : api.normalize(path);
+  const home = nativeUserHome(env);
+  const localAbsolute = (path) => posix6.isAbsolute(path) && !/[\p{Cc}]/u.test(path);
+  const identity = (path) => posix6.normalize(path);
   const inside = (parent, child) => {
-    const relative = api.relative(scopePath(parent), scopePath(child));
-    return relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+    const relative = posix6.relative(parent, child);
+    return relative !== ".." && !relative.startsWith("../") && !posix6.isAbsolute(relative);
   };
   const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
-  const excluded = toolPathExclusions(api, options.cwd ?? process.cwd(), {
+  const excluded = toolPathExclusions(posix6, options.cwd ?? process.cwd(), {
     includeCheckout: true,
     ...isSome2(knownHome) ? { home } : {}
   }, f);
@@ -22809,10 +21860,8 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
       notes.push(message);
   };
   const ignored = (path) => excluded.some((parent) => inside(parent, path));
-  const pathDirs = pathEntries(env, windows);
-  const localAppData = get("LOCALAPPDATA");
-  const managedNode = windows && localAppData !== undefined && localAbsolute(localAppData) ? api.join(localAppData, "pi-node", "current") : undefined;
-  const cleanPath = [...pathDirs, ...managedNode === undefined ? [] : [managedNode]].flatMap((path) => {
+  const pathDirs = pathEntries(env);
+  const cleanPath = pathDirs.flatMap((path) => {
     if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path))
       return [];
     try {
@@ -22823,12 +21872,12 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     } catch {
       return [];
     }
-  }).join(windows ? ";" : ":");
+  }).join(":");
   const verified = (candidate) => {
     if (!localAbsolute(candidate) || ignored(candidate))
       return;
     try {
-      f.accessSync(candidate, windows ? constants8.F_OK : constants8.X_OK);
+      f.accessSync(candidate, constants7.X_OK);
       if (!f.statSync(candidate).isFile())
         return;
       const path = f.realpathSync(candidate);
@@ -22836,16 +21885,11 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
         note("skipped a launcher that resolves to a temporary, project-local or unverified location");
         return;
       }
-      if (windows && !/\.(?:exe|cmd|bat)$/i.test(path))
-        return;
-      if (windows && isBatchFile(path) && !cmdExeArguments(path, ["--version"]).ok)
-        return;
       return path;
     } catch {
       return;
     }
   };
-  const names = (name) => windows && api.extname(name) === "" ? [name + ".exe", name + ".cmd", name + ".bat"] : [name];
   if (override !== undefined && localAbsolute(override)) {
     const path = temporaryLauncher(override) ? undefined : verified(override);
     if (path === undefined)
@@ -22864,7 +21908,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     if (path === undefined || !localAbsolute(path))
       return;
     if (temporaryLauncher(path)) {
-      if (names(override ?? "pi").some((name) => f.existsSync(api.join(path, name))))
+      if (f.existsSync(posix6.join(path, override ?? "pi")))
         note("skipped a temporary package-runner or project dependency entry on PATH");
     } else if (ignored(path)) {
       note("skipped a checkout-local launcher directory");
@@ -22875,34 +21919,26 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   for (const path of pathDirs)
     addDir(path, "PATH");
   if (override === undefined) {
-    addDir(get("BUN_INSTALL_BIN"), "Bun global bin");
-    const bun = get("BUN_INSTALL");
+    addDir(env["BUN_INSTALL_BIN"], "Bun global bin");
+    const bun = env["BUN_INSTALL"];
     if (bun !== undefined && localAbsolute(bun))
-      addDir(api.join(bun, "bin"), "Bun global bin");
-    addDir(api.join(home, ".bun", "bin"), "Bun global bin");
-    const profile = get("PI_CODING_AGENT_DIR");
+      addDir(posix6.join(bun, "bin"), "Bun global bin");
+    addDir(posix6.join(home, ".bun", "bin"), "Bun global bin");
+    const profile = env["PI_CODING_AGENT_DIR"];
     if (profile !== undefined && localAbsolute(profile))
-      addDir(api.join(profile, "bin"), "Pi managed install");
-    addDir(api.join(home, ".pi", "agent", "bin"), "Pi managed install");
-    if (windows) {
-      const appData = get("APPDATA");
-      if (appData !== undefined && localAbsolute(appData))
-        addDir(api.join(appData, "npm"), "npm user bin");
-      addDir(api.join(home, "AppData", "Roaming", "npm"), "npm user bin");
-    }
+      addDir(posix6.join(profile, "bin"), "Pi managed install");
+    addDir(posix6.join(home, ".pi", "agent", "bin"), "Pi managed install");
   }
   const resolved = [];
   for (const directory of directories) {
-    for (const name of names(override ?? "pi")) {
-      const path = verified(api.join(directory.path, name));
-      if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
-        resolved.push({
-          path,
-          source: override === undefined ? directory.source : "T3 Binary path"
-        });
-        if (override !== undefined)
-          return { candidates: resolved, notes, explicit: true, path: cleanPath };
-      }
+    const path = verified(posix6.join(directory.path, override ?? "pi"));
+    if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
+      resolved.push({
+        path,
+        source: override === undefined ? directory.source : "T3 Binary path"
+      });
+      if (override !== undefined)
+        return { candidates: resolved, notes, explicit: true, path: cleanPath };
     }
   }
   if (override !== undefined)
@@ -22910,16 +21946,9 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   return { candidates: resolved, notes, explicit: false, path: cleanPath };
 });
 var hasPiLauncher = (env, options = {}) => discoverLaunchers(env, options).pipe(map5(({ candidates, notes }) => candidates.length > 0 || options.t3Settings !== undefined && notes.length > 0), orElseSucceed2(() => options.t3Settings !== undefined));
-var isolatedEnv = (env, directory, path, windows) => definedEnv2({
-  [pathKey(env, windows)]: path,
-  ...windows ? { NoDefaultCurrentDirectoryInExePath: "1" } : {},
-  SystemRoot: caseInsensitiveEnv(env, "SYSTEMROOT"),
-  WINDIR: caseInsensitiveEnv(env, "WINDIR"),
-  PATHEXT: caseInsensitiveEnv(env, "PATHEXT"),
+var isolatedEnv = (env, directory, path) => definedEnv2({
+  PATH: path,
   HOME: directory,
-  USERPROFILE: directory,
-  APPDATA: directory,
-  LOCALAPPDATA: directory,
   XDG_CONFIG_HOME: directory,
   XDG_STATE_HOME: directory,
   XDG_DATA_HOME: directory,
@@ -22956,11 +21985,11 @@ var hasRpc = (text) => {
   const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 };
-var probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
+var probeLauncher = (path, env, searchPath, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
   try: () => mkdtemp2(join18(tmpdir2(), "holyagent-pi-probe-")),
   catch: () => fail9("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
-  const childEnv = isolatedEnv(env, directory, searchPath, windows);
+  const childEnv = isolatedEnv(env, directory, searchPath);
   const invoke = (args, stdin) => run({
     executable: path,
     args,
@@ -22997,7 +22026,7 @@ var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
   const transport = yield* serviceOption2(PiProbeTransport);
   const run = isSome2(transport) ? transport.value.run : liveRun;
   for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
-    const result = yield* result2(probeLauncher(candidate.path, env, searchPath, (options.platform ?? process.platform) === "win32", options.requireAgentDir === true, run));
+    const result = yield* result2(probeLauncher(candidate.path, env, searchPath, options.requireAgentDir === true, run));
     if (result._tag === "Success") {
       const fallback = rejected.length > 0 || candidate.source !== "PATH" && !explicit;
       return {
@@ -23086,7 +22115,7 @@ var piAgentDirectory = (env, cwd = process.cwd()) => {
   const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
   if (set === undefined)
     return join19(home, ".pi", "agent");
-  return resolve9(cwd, normalizePiProfilePath(set, home));
+  return resolve8(cwd, normalizePiProfilePath(set, home));
 };
 var verifyPiAgentDirectory = (env, cwd) => try_2({
   try: () => {
@@ -23309,7 +22338,7 @@ var piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecu
 });
 
 init_dist();
-import { isAbsolute as isAbsolute9, join as join20, resolve as resolve10 } from "node:path";
+import { isAbsolute as isAbsolute9, join as join20, resolve as resolve9 } from "node:path";
 var GIT_ANSWERS = ["apply", "keep"];
 var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
@@ -23328,7 +22357,7 @@ var RecordFile = Struct({
   }))
 });
 var recordPath = (env) => join20(userFiles(env).claudeDir, "holyagent", "setup-records.json");
-var keyOf = (file) => resolve10(file);
+var keyOf = (file) => resolve9(file);
 var load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
@@ -24323,28 +23352,28 @@ var turnedOn = (env) => readText(t3SettingsFile(env)).pipe(flatMap2((text) => de
 var t3Providers = (env) => turnedOn(env).pipe(flatMap2((providers) => forEach2(providers, (provider) => readText(join22(t3Home(env), "caches", `${provider.instanceId}.json`)).pipe(flatMap2(decodeUnknownEffect2(Cached)), map5(({ usageLimits }) => ({ ...provider, limits: usageLimits })), orElseSucceed2(() => provider)))));
 
 init_dist();
-import { readdir as readdir8, readFile as readFile8, stat as stat7 } from "node:fs/promises";
-import { dirname as dirname13, join as join25 } from "node:path";
+import { readdir as readdir8, readFile as readFile7, stat as stat6 } from "node:fs/promises";
+import { dirname as dirname11, join as join25 } from "node:path";
 
 init_dist();
 import { readdir as readdir6 } from "node:fs/promises";
-import { basename as basename7, dirname as dirname12, join as join23 } from "node:path";
+import { basename as basename6, dirname as dirname10, join as join23 } from "node:path";
 var AGY_PLUGIN = "holyagent";
 var agyUserTarget = (env) => ({
   label: "Antigravity plugin",
   folder: join23(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
 });
 var agyT3Profiles = (env) => {
-  const root = join23(dirname12(t3SettingsFile(env)), "providers", "antigravity");
+  const root = join23(dirname10(t3SettingsFile(env)), "providers", "antigravity");
   return io(root, () => readdir6(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => join23(root, name)).toSorted((a, b) => a.localeCompare(b))));
 };
 var agyT3Targets = (env) => agyT3Profiles(env).pipe(map5((profiles) => profiles.map((profile) => ({
-  label: `Antigravity plugin in T3 Code (${basename7(profile).slice(0, 8)})`,
+  label: `Antigravity plugin in T3 Code (${basename6(profile).slice(0, 8)})`,
   folder: join23(profile, "config", "plugins", AGY_PLUGIN)
 }))));
 
 init_dist();
-import { readdir as readdir7, readFile as readFile7, stat as stat6 } from "node:fs/promises";
+import { readdir as readdir7, readFile as readFile6, stat as stat5 } from "node:fs/promises";
 import { join as join24 } from "node:path";
 var Tokens = optional2(NullOr(Number6));
 var Name = optional2(NullOr(String6));
@@ -24498,7 +23527,7 @@ var finalClaudeReport = (text) => {
 var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
-var isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
+var isFile = (path) => tryPromise2(() => stat5(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
 var names2 = (folder) => tryPromise2(() => readdir7(folder)).pipe(orElseSucceed2(() => []));
 var claudeAgentTranscript = (env, agentId) => gen2(function* () {
   if (!SAFE_ID.test(agentId))
@@ -24536,20 +23565,20 @@ var measureClaudeAgent = (env, agentId) => gen2(function* () {
   const path = yield* claudeAgentTranscript(env, agentId);
   if (path === undefined)
     return;
-  const size = (yield* tryPromise2(() => stat6(path))).size;
+  const size = (yield* tryPromise2(() => stat5(path))).size;
   if (size > MAX_TRANSCRIPT_BYTES)
     return;
-  const text = yield* tryPromise2(() => readFile7(path, "utf8"));
+  const text = yield* tryPromise2(() => readFile6(path, "utf8"));
   return measureClaudeTranscript(text, yield* pricer);
 }).pipe(catchCause2(() => succeed6(undefined)));
 var claudeAgentReport = (env, agentId) => gen2(function* () {
   const path = yield* claudeAgentTranscript(env, agentId);
   if (path === undefined)
     return { missing: "unavailable" };
-  const size = (yield* tryPromise2(() => stat6(path))).size;
+  const size = (yield* tryPromise2(() => stat5(path))).size;
   if (size > MAX_TRANSCRIPT_BYTES)
     return { missing: "unavailable" };
-  const report = finalClaudeReport(yield* tryPromise2(() => readFile7(path, "utf8")));
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile6(path, "utf8")));
   return report === undefined ? { missing: "unfinished" } : { report };
 }).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
 
@@ -24562,12 +23591,12 @@ var Step = Struct({
   truncated_fields: optionalKey2(ArraySchema(String6))
 });
 var decodeStep = decodeUnknownOption2(fromJsonString2(Step));
-var readSteps = (path) => tryPromise2(() => readFile8(path, "utf8")).pipe(map5((text) => text.split(`
+var readSteps = (path) => tryPromise2(() => readFile7(path, "utf8")).pipe(map5((text) => text.split(`
 `).flatMap((line) => toArray(decodeStep(line)))));
 var isAnswer = (step) => step?.type === "PLANNER_RESPONSE" && step.content !== undefined && (step.tool_calls ?? []).length === 0;
-var wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join25(dirname13(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content);
+var wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join25(dirname11(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content);
 var reportIn = (path, assignmentId, since) => gen2(function* () {
-  const file = yield* tryPromise2(() => stat7(path));
+  const file = yield* tryPromise2(() => stat6(path));
   if (!file.isFile() || file.size > MAX_TRANSCRIPT_BYTES || file.mtimeMs < since)
     return;
   const steps = yield* readSteps(path);
@@ -24599,7 +23628,169 @@ init_dist();
 init_dist();
 import { readdir as readdir9, rm as rm9, stat as stat8 } from "node:fs/promises";
 import { join as join26 } from "node:path";
-
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var plain = (value) => {
+  if (Array.isArray(value))
+    return value.map(plain);
+  if (typeof value !== "object" || value === null)
+    return value;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
+};
+var parseToml = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
+};
+var NUMERIC = /^\d+$/;
+var compareIdentifiers = (left, right) => {
+  const leftNumber = NUMERIC.test(left);
+  const rightNumber = NUMERIC.test(right);
+  if (leftNumber && rightNumber)
+    return Math.sign(Number(left) - Number(right));
+  if (leftNumber)
+    return -1;
+  if (rightNumber)
+    return 1;
+  return left < right ? -1 : left > right ? 1 : 0;
+};
+var matchedVersionOrder = (a, b) => {
+  const sign = (value) => value < 0 ? -1 : value > 0 ? 1 : 0;
+  for (const at of [1, 2, 3]) {
+    const order = sign(Number(a[at]) - Number(b[at]));
+    if (order !== 0)
+      return order;
+  }
+  const first = a[4]?.split(".");
+  const second = b[4]?.split(".");
+  if (first === undefined || second === undefined)
+    return first === second ? 0 : first === undefined ? 1 : -1;
+  for (let at = 0;at < Math.min(first.length, second.length); at += 1) {
+    const order = sign(compareIdentifiers(first[at] ?? "", second[at] ?? ""));
+    if (order !== 0)
+      return order;
+  }
+  return sign(first.length - second.length);
+};
+import { mkdir as mkdir7, open as open7, readFile as readFile8, stat as stat7, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
+import { dirname as dirname12 } from "node:path";
+var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content;
+var readText3 = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile8(path, "utf8").then(withoutBom) : bun.file(path).text();
+};
+var readBytes = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? readFile8(path) : bun.file(path).bytes();
+};
+var notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
+  code: "ENOTDIR",
+  errno: -20,
+  syscall: "mkdir",
+  path: folder
+}) : error;
+var writeFileAt = (path, data) => {
+  const bun = bunRuntime();
+  if (bun !== undefined)
+    return bun.write(path, data, { createPath: true });
+  const folder = dirname12(path);
+  return mkdir7(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
+};
+var removeFile = (path) => {
+  const bun = bunRuntime();
+  return bun === undefined ? unlink3(path) : bun.file(path).delete();
+};
+import { spawn as spawn2, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { existsSync as existsSync3, realpathSync as realpathSync3, statSync as statSync2 } from "node:fs";
+import { constants as constants8 } from "node:os";
+import { basename as basename7, dirname as dirname13, resolve as resolve10 } from "node:path";
+import { Readable } from "node:stream";
+var empty5 = () => new ReadableStream({ start: (controller) => controller.close() });
+var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty5();
+var signalCode = (signal) => signal === null ? -1 : 128 + (constants8.signals[signal] ?? 0);
+var startFailure = (program, cwd) => {
+  const code = (() => {
+    if (cwd !== undefined && !existsSync3(cwd))
+      return "ENOENT";
+    if (!program.includes("/"))
+      return "ENOENT";
+    try {
+      statSync2(resolve10(cwd ?? ".", program));
+      return "EACCES";
+    } catch (error) {
+      return error.code ?? "ENOENT";
+    }
+  })();
+  return Object.assign(new Error(`cannot start ${program}: ${code}`), { code });
+};
+var spawnProcess = (options) => {
+  const [program = "", ...args] = options.cmd;
+  const stdin = options.stdin ?? "ignore";
+  const stdout = options.stdout ?? "pipe";
+  const stderr = options.stderr ?? "inherit";
+  const env = options.env === undefined ? undefined : Object.fromEntries(Object.entries(options.env).filter((entry) => entry[1] !== undefined));
+  const bun = bunRuntime();
+  if (bun !== undefined) {
+    const child = bun.spawn({
+      cmd: [program, ...args],
+      ...options.cwd === undefined ? {} : { cwd: options.cwd },
+      ...env === undefined ? {} : { env },
+      stdin,
+      stdout,
+      stderr,
+      ...options.detached === undefined ? {} : { detached: options.detached }
+    });
+    return {
+      pid: child.pid,
+      exited: child.exited,
+      get exitCode() {
+        return child.exitCode;
+      },
+      get signalCode() {
+        return typeof child.signalCode === "string" ? child.signalCode : null;
+      },
+      stdout: streamOf(child.stdout),
+      stderr: streamOf(child.stderr),
+      kill: (signal) => child.kill(signal),
+      unref: () => child.unref()
+    };
+  }
+  const child = spawn2(program, [...args], {
+    ...options.cwd === undefined ? {} : { cwd: options.cwd },
+    ...env === undefined ? {} : { env },
+    stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
+    detached: options.detached === true
+  });
+  child.on("error", () => {});
+  if (child.pid === undefined)
+    throw startFailure(program, options.cwd);
+  child.stdin?.on("error", () => {});
+  if (stdin instanceof Uint8Array)
+    child.stdin?.end(stdin);
+  const exited = once(child, "exit").then(([code, signal]) => typeof code === "number" ? code : signalCode(signal), () => 127);
+  return {
+    pid: child.pid,
+    exited,
+    get exitCode() {
+      return child.exitCode;
+    },
+    get signalCode() {
+      return child.signalCode;
+    },
+    stdout: child.stdout === null ? empty5() : streamOf(Readable.toWeb(child.stdout)),
+    stderr: child.stderr === null ? empty5() : streamOf(Readable.toWeb(child.stderr)),
+    kill: (signal) => {
+      child.kill(signal);
+    },
+    unref: () => child.unref()
+  };
+};
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
 
@@ -26799,7 +25990,7 @@ init_dist();
 init_dist();
 
 init_dist();
-import { posix as posix7, win32 as win3211 } from "node:path";
+import { posix as posix7 } from "node:path";
 var Installed = Struct({
   version: String6,
   install_path: String6,
@@ -26823,12 +26014,11 @@ var discoveryOptions = {
 };
 var versionNumber = /^\d+\.\d+\.\d+(?:[-+][\dA-Za-z.-]+)*$/;
 var controls = /\p{Cc}/u;
-var managedCtx7Prefix = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
-var managedCtx7Bin = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(managedCtx7Prefix(env, api), "bin");
-var findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
-  const api = platform === "win32" ? win3211 : posix7;
+var managedCtx7Prefix = (env) => posix7.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7");
+var managedCtx7Bin = (env) => posix7.join(managedCtx7Prefix(env), "bin");
+var findManagedCtx7 = (env) => gen2(function* () {
   const shell = yield* Shell;
-  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
+  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env) });
 });
 var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform = process.platform) {
   const shell = yield* Shell;
@@ -26838,7 +26028,7 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform
   const inBun = yield* shell.which("ctx7", { includeBunBin: true });
   if (isSome2(inBun))
     return { kind: "bun", path: inBun.value };
-  const configured = yield* findManagedCtx7(env, platform);
+  const configured = yield* findManagedCtx7(env);
   const fallback = (kind) => isSome2(configured) ? { kind: "managed", path: configured.value } : { kind };
   const mise = yield* shell.which("mise", {
     strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true }
@@ -26854,8 +26044,7 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform
     return fallback("unverified");
   if (records.value.length === 0)
     return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
-  const api = platform === "win32" ? win3211 : posix7;
-  const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
+  const absolute = (path) => posix7.isAbsolute(path) && !controls.test(path);
   const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
   for (const record of installed.toReversed()) {
     const reported = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${tool}@${record.version}`], options);
@@ -26865,14 +26054,13 @@ var lookupCtx7 = fn2("lookupCtx7")(function* (env, cwd = process.cwd(), platform
     for (const bin of bins.value) {
       if (!absolute(bin.path))
         continue;
-      const name = api.basename(bin.path);
-      if (platform === "win32" ? !/^ctx7(?:\.(?:exe|cmd|bat))?$/i.test(name) : name !== "ctx7")
+      if (posix7.basename(bin.path) !== "ctx7")
         continue;
-      const relative = api.relative(record.install_path, bin.path);
-      if (relative === "" || relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative))
+      const relative = posix7.relative(record.install_path, bin.path);
+      if (relative === "" || relative === ".." || relative.startsWith("../") || posix7.isAbsolute(relative))
         continue;
-      const found = yield* shell.which("ctx7", { directory: api.dirname(bin.path) });
-      if (isSome2(found) && api.relative(bin.path, found.value) === "")
+      const found = yield* shell.which("ctx7", { directory: posix7.dirname(bin.path) });
+      if (isSome2(found) && posix7.relative(bin.path, found.value) === "")
         return { kind: "mise", path: found.value };
     }
   }
@@ -27080,7 +26268,6 @@ var justBashEnvironment = (config) => justBashOn(config) ? BILLION_CONTEXT_GUARD
 var READ_TOOLS = ["read", "grep", "find", "ls"];
 var WRITE_TOOLS = ["write", "edit", "bash", "powershell"];
 var SHELL_TOOLS = ["bash", "powershell"];
-var POWERSHELL_ENTRY = "+powershell";
 var CODEMODE_ENTRY = "+codemode";
 var CODEMODE_TOOL = "codemode";
 var CODEMODE_MAX_WORKERS_ENV = "PI_CODEMODE_MAX_WORKERS";
@@ -27656,7 +26843,7 @@ var installCloudPlugin = fn2("installCloudPlugin")(function* (env, channel, dryR
 init_dist();
 import { lstat as lstat9, mkdir as mkdir9, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm13 } from "node:fs/promises";
 import { tmpdir as tmpdir4 } from "node:os";
-import { delimiter as delimiter2, dirname as dirname17, isAbsolute as isAbsolute11, join as join38, posix as posix8, relative as relative4, win32 as win3212 } from "node:path";
+import { delimiter as delimiter2, dirname as dirname17, isAbsolute as isAbsolute11, join as join38, posix as posix8, relative as relative4 } from "node:path";
 var fail10 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
 var docsQuestion = "React useState initial state";
@@ -27694,22 +26881,14 @@ var output = (stream) => tryPromise2(async () => {
   }
 });
 var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
-  const windows = process.platform === "win32";
-  const systemRoot = env["SystemRoot"] ?? "";
-  const systemTools = windows && /^[a-z]:[/\\]/i.test(systemRoot);
-  const batch = windows && isBatchFile(executable);
-  const cmd = batch ? cmdExeArguments(executable, args) : undefined;
   const unavailable = { exitCode: 127, stdout: "", stderr: "" };
-  if (batch && (cmd?.ok !== true || !systemTools))
-    return succeed6(unavailable);
   return acquireUseRelease2(try_2(() => spawnProcess({
-    cmd: cmd?.ok === true ? [win3212.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
+    cmd: [executable, ...args],
     cwd,
     env,
     stdin: "ignore",
     stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true
+    stderr: "pipe"
   })), (child) => all2([promise2(() => child.exited), output(child.stdout), output(child.stderr)], {
     concurrency: "unbounded"
   }).pipe(timeoutOption2(timeoutMs), map5((result) => {
@@ -27720,7 +26899,7 @@ var liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
   })), (child) => gen2(function* () {
     if (child.exitCode !== null)
       return;
-    yield* killGroup(child, process.platform, 1000);
+    yield* killGroup(child);
     yield* promise2(() => child.exited).pipe(timeoutOption2(500));
   })).pipe(catch_2(() => succeed6(unavailable)));
 };
@@ -27736,40 +26915,31 @@ var transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PRO
     ["NODE_USE_ENV_PROXY", "1"]
   ] : [];
 }));
-var absolute = (path) => isAbsolute11(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path));
-var system = (env) => firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-var systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
-var smokeEnvironment = (env, directory, search) => {
-  const windowsRoot = system(env);
-  return {
-    ...transportEnvironment(env),
-    PATH: search,
-    HOME: directory,
-    USERPROFILE: directory,
-    XDG_CONFIG_HOME: directory,
-    XDG_STATE_HOME: directory,
-    XDG_DATA_HOME: directory,
-    XDG_CACHE_HOME: directory,
-    APPDATA: directory,
-    LOCALAPPDATA: directory,
-    TMP: directory,
-    TEMP: directory,
-    TMPDIR: directory,
-    CI: "1",
-    NODE_USE_SYSTEM_CA: "1",
-    CTX7_TELEMETRY_DISABLED: "1",
-    NO_COLOR: "1",
-    ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
-  };
-};
+var absolute = (path) => isAbsolute11(path) && !/\p{Cc}/u.test(path);
+var systemExecutables = ["/usr/bin", "/bin"];
+var smokeEnvironment = (env, directory, search) => ({
+  ...transportEnvironment(env),
+  PATH: search,
+  HOME: directory,
+  XDG_CONFIG_HOME: directory,
+  XDG_STATE_HOME: directory,
+  XDG_DATA_HOME: directory,
+  XDG_CACHE_HOME: directory,
+  TMP: directory,
+  TEMP: directory,
+  TMPDIR: directory,
+  CI: "1",
+  NODE_USE_SYSTEM_CA: "1",
+  CTX7_TELEMETRY_DISABLED: "1",
+  NO_COLOR: "1"
+});
 var inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join38(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm13(directory, { recursive: true, force: true })).pipe(ignore2));
 var createManagedPrefix = async (prefix) => {
   const tools = dirname17(prefix);
   const state = dirname17(tools);
   const root = dirname17(state);
-  const pathApi = process.platform === "win32" ? win3212 : posix8;
   const physical = await realpath7(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join38(physical, relative4(root, prefix))]))
+  if (!isOutsideToolCheckouts(posix8, [prefix, join38(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir9(directory, { mode: 448 }).catch((error) => {
@@ -27833,25 +27003,24 @@ var verifyCtx7Anonymous = fn2("verifyCtx7Anonymous")(function* (env, executable,
   if (isNone2(transport)) {
     if (!absolute(command))
       return yield* fail10("ctx7 is not at a verified absolute path");
-    const pathApi = process.platform === "win32" ? win3212 : posix8;
     const paths = [
       command,
       yield* tryPromise2(() => realpath7(command)).pipe(mapError2(() => fail10("could not verify the ctx7 launcher path")))
     ];
-    const excluded = toolPathExclusions(pathApi, cwd, {
+    const excluded = toolPathExclusions(posix8, cwd, {
       includeCheckout: true,
       home: homeDirectory2(env)
     });
-    if (excluded === undefined || !isOutsideToolCheckouts(pathApi, paths) || paths.some((candidate) => excluded.some((root) => {
+    if (excluded === undefined || !isOutsideToolCheckouts(posix8, paths) || paths.some((candidate) => excluded.some((root) => {
       const within = relative4(root, candidate);
-      return within === "" || within !== ".." && !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute11(within);
+      return within === "" || within !== ".." && !within.startsWith("../") && !isAbsolute11(within);
     })))
       return yield* fail10("ctx7 resolves inside the checkout; use a trusted installation");
     const node = yield* shell.which("node", { strict: { cwd, excludeCheckout: true } });
     if (isNone2(node) || !absolute(node.value))
       return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
     const realNode = yield* tryPromise2(() => realpath7(node.value)).pipe(mapError2(() => fail10("could not verify the Node.js launcher path for ctx7")));
-    if (!isOutsideToolCheckouts(pathApi, [node.value, realNode]))
+    if (!isOutsideToolCheckouts(posix8, [node.value, realNode]))
       return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
     search = [dirname17(node.value), ...systemExecutables].join(delimiter2);
     command = paths[0];
@@ -27912,7 +27081,7 @@ var installedPackage = fn2("installedPiPackage")(function* (path) {
   if (physical === undefined || !installedLayout(physical))
     return yield* invalid;
   const manifest = yield* readJsonObject(join39(root, "package.json"));
-  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join39(root, "extensions", "holyagent.js"))))
+  if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join39(root, "extensions", "holyagent.js"))))
     return yield* invalid;
   return { root, physical, version: String(manifest.version) };
 });
@@ -28588,8 +27757,7 @@ var setup = fn2("setup")(function* (sourceEnv, options) {
             const mode = options.dryRun || form.form !== "normal" ? "preview" : options.devicePreparation ?? "preview";
             const prepared = yield* deviceToolchains(env, {
               mode,
-              cwd: piOptions.cwd,
-              ...options.androidSdkArchive === undefined ? {} : { androidSdkArchive: options.androidSdkArchive }
+              cwd: piOptions.cwd
             });
             deviceReadiness = prepared.ready ?? null;
             return prepared.lines;
@@ -28866,7 +28034,6 @@ var schemas4 = {
     worktrees: optionalKey2(Boolean3),
     deviceAccess: optionalKey2(Boolean3),
     devicePreparation: optionalKey2(Literals(["preview", "inspect", "apply"])),
-    androidSdkArchive: optionalKey2(String6),
     desktopBrowseHandoff: optionalKey2(Boolean3),
     capabilities: optionalKey2(Choices),
     form: optionalKey2(Form)
@@ -31391,7 +30558,7 @@ var disables = (path) => readText(path).pipe(flatMap2((text) => text === undefin
 var screenForm = (env) => {
   const ci = setting(env.CI)?.toLowerCase();
   const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci);
-  const display = process.platform === "win32" || process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY);
+  const display = process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY);
   return env.CLAUDE_CODE_REMOTE === "true" || inCi || !display ? "headless" : "normal";
 };
 var workflowAvailability = (options, root) => gen2(function* () {
@@ -40008,7 +39175,7 @@ init_dist();
 
 import { lstatSync as lstatSync2, realpathSync as realpathSync4 } from "node:fs";
 import { homedir as homedir3 } from "node:os";
-import { posix as posix9, win32 as win3213 } from "node:path";
+import { posix as posix9, win32 } from "node:path";
 import { fileURLToPath as fileURLToPath3 } from "node:url";
 init_dist();
 
@@ -40405,7 +39572,7 @@ var PROTECTED_FOLDERS = [
   ".agents"
 ];
 var currentHost = () => ({ platform: process.platform, home: homedir3() });
-var pathsOf2 = (host) => host.platform === "win32" ? win3213 : posix9;
+var pathsOf = (host) => host.platform === "win32" ? win32 : posix9;
 var UNICODE_SPACES = /[  -   　]/g;
 var SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i;
 var shellDrivePath = (path) => {
@@ -40417,7 +39584,7 @@ var shellDrivePath = (path) => {
 var errorCode = (error) => typeof error === "object" && error !== null && "code" in error && typeof error.code === "string" ? error.code : undefined;
 var probe = (run) => runSync2(try_2({ try: run, catch: errorCode }).pipe(map5((value) => ({ found: true, value })), catch_2((code) => succeed6({ found: false, code }))));
 var piPath = (input, root, host) => {
-  const paths = pathsOf2(host);
+  const paths = pathsOf(host);
   const windows = host.platform === "win32";
   let text = input.replace(UNICODE_SPACES, " ");
   if (text.startsWith("@"))
@@ -40439,7 +39606,7 @@ var piPath = (input, root, host) => {
 var throughLinks = (path, host) => {
   if (host.platform !== process.platform)
     return path;
-  const paths = pathsOf2(host);
+  const paths = pathsOf(host);
   const tail = [];
   let current = path;
   for (;; ) {
@@ -40469,7 +39636,7 @@ var isProtectedName = (part, host) => {
   return PROTECTED_FOLDERS.some((folder) => bare === folder || short !== undefined && short === shortStem(folder));
 };
 var writeTrigger = (path, root, host = currentHost()) => {
-  const paths = pathsOf2(host);
+  const paths = pathsOf(host);
   const target = piPath(path, root, host);
   const real = target === undefined ? undefined : throughLinks(target, host);
   const base = paths.resolve(root);
@@ -41162,7 +40329,6 @@ var waitForExit = (child) => new Promise((resolve, reject) => {
   });
 });
 var createJustBashOperations = (host) => {
-  const platform = host.platform ?? process.platform;
   const local = host.local ?? createLocalBashOperations();
   let state = NO_STATE;
   return {
@@ -41181,16 +40347,15 @@ Cannot execute bash commands.`);
         throw new Error(`The bash tool cannot start its shell: ${launch.reason}`);
       const child = spawn4(launch.program, [...launch.args], {
         cwd: launch.cwd,
-        detached: platform !== "win32",
+        detached: true,
         env: process.env,
-        stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true
+        stdio: ["pipe", "pipe", "pipe"]
       });
       let timedOut = false;
       let ended;
       let failure;
       const diagnostics = [];
-      const kill = () => void runPromise2(killGroup(child, platform));
+      const kill = () => void runPromise2(killGroup(child));
       const timer = timeout === undefined ? undefined : setTimeout(() => {
         timedOut = true;
         kill();
@@ -43733,33 +42898,27 @@ var requirementsOf = (snapshot) => resolveIntent(snapshot).pipe(map5(({ id, revi
 var nodeExecutable = (versions = process.versions, execPath = process.execPath) => versions["bun"] === undefined ? execPath : undefined;
 var isFile2 = (path) => runSync2(try_2(() => statSync4(path, { throwIfNoEntry: false })?.isFile() === true).pipe(orElseSucceed2(() => false)));
 var hasExecutableBit = (path) => runSync2(try_2(() => ((statSync4(path, { throwIfNoEntry: false })?.mode ?? 0) & 73) !== 0).pipe(orElseSucceed2(() => false)));
-var ABSOLUTE_FOLDER = { posix: /^\//, win32: /^(?:[a-zA-Z]:[\\/]|[\\/]{2})/ };
-var findBun = (platform, platformPath, { env = process.env, exists = isFile2, executable = hasExecutableBit } = {}, refusal = () => {
+var ABSOLUTE_FOLDER = /^\//;
+var findBun = (_platform, platformPath, { env = process.env, exists = isFile2, executable = hasExecutableBit } = {}, refusal = () => {
   return;
 }) => {
-  const windows = platform === "win32";
   const value = (name) => {
-    const key = Object.keys(env).find((entry) => windows ? entry.toUpperCase() === name : entry === name);
-    const given = key === undefined ? undefined : env[key];
+    const given = env[name];
     return given === "" ? undefined : given;
   };
-  const names = windows ? ["bun.exe", "bun.cmd"] : ["bun"];
-  const home = windows ? value("USERPROFILE") ?? value("HOME") : value("HOME");
+  const home = value("HOME");
   const installs = [
     ...new Set([
       value("BUN_INSTALL"),
       ...home === undefined ? [] : [platformPath.join(home, ".bun")]
     ].flatMap((install) => install === undefined ? [] : [platformPath.join(install, "bin")]))
   ];
-  const onPath = (value("PATH") ?? "").split(windows ? ";" : ":").map((folder) => windows ? folder.replace(/^"(.*)"$/, "$1") : folder).filter((folder) => ABSOLUTE_FOLDER[windows ? "win32" : "posix"].test(folder));
-  const searched = onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name)));
-  const candidates = [
-    ...searched,
-    ...installs.map((folder) => platformPath.join(folder, names[0] ?? "bun"))
-  ];
+  const onPath = (value("PATH") ?? "").split(":").filter((folder) => ABSOLUTE_FOLDER.test(folder));
+  const searched = onPath.map((folder) => platformPath.join(folder, "bun"));
+  const candidates = [...searched, ...installs.map((folder) => platformPath.join(folder, "bun"))];
   const refused = [];
   const program = candidates.find((candidate) => {
-    if (!exists(candidate) || !windows && !executable(candidate))
+    if (!exists(candidate) || !executable(candidate))
       return false;
     const reason = refusal(candidate);
     if (reason !== undefined)
@@ -43778,7 +42937,6 @@ var scriptArgs = (packageRoot, script, platformPath = nodePath2) => [
   platformPath.join(packageRoot, "scripts", script)
 ];
 var nodeScriptArgs = (packageRoot, script, platformPath = nodePath2) => [...NODE_FLAGS, platformPath.join(packageRoot, "scripts", script)];
-var CMD_NOT_FOUND = 9009;
 var oneLine4 = (text) => printable(text).replace(/\s+/g, " ").trim();
 var notice = (text) => ({
   customType: NOTICE_MESSAGE,
@@ -43924,23 +43082,18 @@ var createExtension = ({
   node = nodeExecutable(),
   coreServices
 } = {}) => (pi) => {
-  const windows = platform === "win32";
   let bun;
   let bunOnPath = true;
   const root = toPosix(packageRoot, platformPath.sep);
   const isChild = () => childAgent(pi.getSessionName()) !== undefined;
   let held;
   const running = new Set;
-  const isShim = (command) => windows && (command === "pi" || /\.cmd$/i.test(command));
-  const launchOf = (command, args) => isShim(command) ? cmdExeArguments(command, args) : { ok: true, args };
   const exec = (signal, command, args) => {
     const failed = (reason) => new CommandFailed({ command: args.join(" "), reason });
-    const launch = launchOf(command, args);
-    const program = isShim(command) ? "cmd.exe" : command;
-    return !launch.ok ? fail5(failed(launch.reason)) : signal.aborted ? fail5(failed("it was stopped")) : acquireUseRelease2(try_2({
+    return signal.aborted ? fail5(failed("it was stopped")) : acquireUseRelease2(try_2({
       try: () => {
         const stop = new AbortController;
-        const settled = pi.exec(program, [...launch.args], {
+        const settled = pi.exec(command, [...args], {
           cwd: packageRoot,
           signal: AbortSignal.any([signal, stop.signal]),
           timeout: COMMAND_TIMEOUT_MS
@@ -43962,12 +43115,9 @@ var createExtension = ({
       return exited(settled, graceMs);
     });
   };
-  const bunFor = (argv) => {
-    if (bun === undefined || !launchOf(bun, argv).ok) {
-      const lookup = findBun(platform, platformPath, bunSearch, (candidate) => {
-        const launch = launchOf(candidate, argv);
-        return launch.ok ? undefined : launch.reason;
-      });
+  const bunFor = () => {
+    if (bun === undefined) {
+      const lookup = findBun(platform, platformPath, bunSearch);
       if (!lookup.found)
         return { ok: false, reason: lookup.looked, refused: lookup.refused };
       bun = lookup.program;
@@ -43977,7 +43127,7 @@ var createExtension = ({
   };
   const bundleLaunch = (script, rest = []) => {
     const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest];
-    const found = bunFor(argv);
+    const found = bunFor();
     if (!found.ok)
       return node === undefined ? { ok: false, reason: `${found.reason}; there is no Node to run it on instead` } : {
         ok: true,
@@ -43985,18 +43135,13 @@ var createExtension = ({
         args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
         fallback: { reason: found.reason, refused: found.refused }
       };
-    const launch = launchOf(found.program, argv);
-    return launch.ok ? {
-      ok: true,
-      program: isShim(found.program) ? "cmd.exe" : found.program,
-      args: launch.args
-    } : { ok: false, reason: launch.reason };
+    return { ok: true, program: found.program, args: argv };
   };
   const modelRuntime = () => {
-    const found = bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath));
+    const found = bunFor();
     if (!found.ok)
       return node === undefined ? {} : { node: toPosix(node, platformPath.sep) };
-    return bunOnPath || isShim(found.program) ? {} : { bun: toPosix(found.program, platformPath.sep) };
+    return bunOnPath ? {} : { bun: toPosix(found.program, platformPath.sep) };
   };
   const fill = (text) => fillPackageRoot(text, packageRoot, platformPath, modelRuntime());
   const shellLaunch = () => {
@@ -44170,7 +43315,7 @@ var createExtension = ({
   const checkProvider = (signal, config) => {
     let unanswered = false;
     const run = (command, args) => exec(signal, command, args).pipe(map5((result) => {
-      const unstarted = result.code === 1 && result.stdout === "" && SPAWN_FAILURE.test(result.stderr.trim()) || windows && result.code === CMD_NOT_FOUND;
+      const unstarted = result.code === 1 && result.stdout === "" && SPAWN_FAILURE.test(result.stderr.trim());
       unanswered ||= result.killed || unstarted;
       return {
         exitCode: unstarted ? 127 : result.code,
@@ -44197,11 +43342,10 @@ var createExtension = ({
   const applyRootTools = (tools, t3) => runSync2(try_2({
     try: () => {
       const registered = pi.getAllTools().map(({ name }) => name);
-      const added = windows ? { ...tools, tools: [...tools.tools, POWERSHELL_ENTRY] } : tools;
       const selection = t3 ? {
-        ...added,
-        excludeTools: [...added.excludeTools, ...deactivatedT3Tools(registered)]
-      } : added;
+        ...tools,
+        excludeTools: [...tools.excludeTools, ...deactivatedT3Tools(registered)]
+      } : tools;
       pi.setActiveTools([...rootActiveTools(selection, pi.getActiveTools(), registered)]);
     },
     catch: (cause) => notice(`the root's tools were not applied: ${String(cause)}`)
@@ -44552,7 +43696,6 @@ var extension_default = createExtension();
 export {
   AGENT_TOOL,
   CACHE_RETENTION_ENV,
-  CMD_NOT_FOUND,
   CODEMODE_TOOL_NAME,
   COMMAND_TIMEOUT_MS,
   CONTEXT_MESSAGE,

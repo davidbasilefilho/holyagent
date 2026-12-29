@@ -45,9 +45,6 @@
                 "context": "check"
               },
               {
-                "context": "windows"
-              },
-              {
                 "context": "installers"
               },
               {
@@ -112,10 +109,6 @@
             "required_status_checks": [
               {
                 "context": "check",
-                "integration_id": 15368
-              },
-              {
-                "context": "windows",
                 "integration_id": 15368
               },
               {

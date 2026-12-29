@@ -4,7 +4,7 @@ This page covers setting up a clone, running tasks, checking hooks and lint rule
 
 ## Quick start
 
-Install native [mise](https://mise.jdx.dev/getting-started.html) (`winget install --id jdx.mise --exact` on Windows; never use the npm `mise` wrapper, whose install hook fails on Windows). Then run these commands in a fresh clone, installing mise's tools before `bun install` because the Git hook installer needs `hk` from mise:
+Install native [mise](https://mise.jdx.dev/getting-started.html). Then run these commands in a fresh clone, installing mise's tools before `bun install` because the Git hook installer needs `hk` from mise:
 
 ```sh
 bunx --no-install mise install
@@ -44,7 +44,7 @@ All tasks live in `mise.toml` and run through `bunx --no-install mise run <task>
 | `benchmark`, `history:*`, `ablation:*`, `designbench-app:*` | [Benchmark](benchmark.md), [history metrics](history-metrics.md), [ablation](ablation.md), results site                                    |
 | `prepare`                                                   | Install Git hooks via `hk` (skipped automatically outside a Git work tree)                                                                 |
 
-One check surprises contributors: `scripts/repo-paths.test.ts` fails if any tracked path exceeds 120 characters (to stay within Windows marketplace clone path limits) or if anything is tracked under `.holyagent/`, which belongs on the `holyagent/state` branch.
+One check surprises contributors: `scripts/repo-paths.test.ts` fails if any tracked path exceeds 120 characters or if anything is tracked under `.holyagent/`, which belongs on the `holyagent/state` branch.
 
 ## Repository layout
 
@@ -86,7 +86,7 @@ After an update finishes, run `mise run build` and `mise run verify`. If an upda
 
 - **Version forms:** npm packages use zeroed carets (`^X.0.0`, `^0.X.0`, `^0.0.X`), with `*` for workspace links and Pi peer dependencies; PyPI packages use `>=X.Y.Z,<next>`; mise tools use major or minor prefixes (`node = "lts"` stays a channel, and a `0.0.X` tool such as `blood` is exact); GitHub Actions pin full commit SHAs with a `# vX.Y.Z` comment; the `hk.pkl` schema URL and `pr.yml` `NPM_CLI_VERSION`/`NPM_CLI_SHA512` stay exact.
 - **Release age guard:** `bunfig.toml` enforces `minimumReleaseAge = 86400` (24 hours), exempting lockstep `@earendil-works/*` packages by name. No install scripts run during an update; inspect the lockfile diff before running a plain `bun install`.
-- **Platform lockfile:** `mise.lock` tracks `linux-x64`, `macos-arm64`, and `windows-x64` (`lockfile_platforms` in `mise.toml`). Do not commit entries generated for other local architectures.
+- **Platform lockfile:** `mise.lock` tracks `linux-x64` and `macos-arm64` (`lockfile_platforms` in `mise.toml`). Do not commit entries generated for other local architectures.
 - **Pinned research links:** commit links in `docs/reference/pi-research.md` are historical references and stay untouched.
 
 ## Git hooks
@@ -160,24 +160,23 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 - **`static`:** runs `verify:static` plus generated package and plugin drift checks.
 - **`tests` → `check`:** runs the Linux test suite across 4 shards; `check` passes once `static` and every shard pass.
-- **`windows-tests` → `windows`:** runs OS-sensitive tests (`test:os`) across 3 Windows shards; `windows` aggregates them.
-- **`macos`:** runs OS-sensitive tests on macOS.
+- **`macos`:** runs OS-sensitive tests on macOS (Apple silicon).
 - **`installers`:** packs `holyagent`, installs it with Bun and npm, and verifies both commands start.
 - **`branch-model`:** runs on pull requests only; rejects forks and bad titles, allows only this repository's `next` into `main`, and blocks work targeting a future version before the bump.
 - **`version`:** runs on pull requests into `main` only; requires a newer version than `main`.
 - **Impacted tests (`scripts/test-impact.ts`):** pull requests into `dev` or `next` run only tests reachable from changed modules, falling back to `full` on pushes, pull requests into `main`, non-module edits, deletions, or renames. Pass `--reuse` to repeat unchanged test results from Vite+'s cache in `node_modules/.vite/task-cache`.
-- **Test timings:** workers run slowest-first using `scripts/test-timings.json` (Linux) and `scripts/test-timings-windows.json` (Windows). Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
+- **Test timings:** workers run slowest-first using `scripts/test-timings.json`. Add any test touching real paths, links, modes, shells, or processes to `scripts/os-sensitive-tests.txt`.
 
 ### Reusing a validated tree
 
-Full-suite green pull request runs upload a `validated-tree-<tree>` artifact (and `validated-merge-<base>-<head>` for title or body edits). Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `windows`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
+Full-suite green pull request runs upload a `validated-tree-<tree>` artifact (and `validated-merge-<base>-<head>` for title or body edits). Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
 
 ### Branch protection
 
 Repository merge settings and branch rulesets are declared in `.github/settings.json` and applied by `.github/workflows/settings.yml` on pushes to `main` and weekly on a schedule. Never edit rulesets on GitHub by hand.
 
 - **Protected branches:** `main`, `next`, and `dev` accept pull requests only, enforce squash-only merges, and forbid force pushes and deletion.
-- **Required checks:** `main` requires `check`, `windows`, `installers`, `branch-model`, `version`, and an up-to-date branch. `next` and `dev` require the first four.
+- **Required checks:** `main` requires `check`, `installers`, `branch-model`, `version`, and an up-to-date branch. `next` and `dev` require the first three.
 - **Protected tags:** `refs/tags/holyagent-*` cannot be modified or deleted. `refs/tags/holyagent-aot-*` can be created only by the reconcile App.
 - **Bypass list changes:** the plan summary cannot show who currently holds bypass rights on GitHub, only what `.github/settings.json` declares. Because a change that modifies only a bypass list does not trigger approval on its own, set `always-ask: true` in the `plan` job of `settings.yml` when making that change.
 

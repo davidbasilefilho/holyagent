@@ -91,12 +91,7 @@ const breakIfStale = <E, R>(file: string, authorize: Effect.Effect<void, E, R>) 
     yield* io(taken, () => rm(taken, { force: true }))
   }).pipe(Effect.catchTag("StateIo", () => Effect.void))
 
-/**
- * Codes a create-exclusive open can fail with, besides EEXIST, while a lock file is in the way. On
- * Windows a file that was removed while another process still has it open (a contender reading the
- * owner, as `breakIfStale` does) lingers as delete-pending, and creating it again fails with EPERM,
- * or EACCES or EBUSY, until the last handle closes.
- */
+/** Codes a create-exclusive open can fail with, besides EEXIST, while a lock file is in the way. */
 const BLOCKED_CODES = ["EPERM", "EACCES", "EBUSY"] as const
 
 /**
@@ -173,9 +168,9 @@ export const deadlineIn = (ms: number) =>
   Effect.map(Clock.currentTimeMillis, (now): Deadline => ({ until: now + ms }))
 
 /**
- * The patience of a caller whose lock is held across a git commit, which takes a while on Windows
- * or in a large tree: the state lock, and the migration that takes it. One definition, so that the
- * callers that default to it stay in step.
+ * The patience of a caller whose lock is held across a git commit, which takes a while in a large
+ * tree: the state lock, and the migration that takes it. One definition, so that the callers that
+ * default to it stay in step.
  */
 export const STATE_PATIENCE: Patience = "short"
 
@@ -237,10 +232,9 @@ const RELEASE_RETRY = { delay: 50, times: 60 } as const
 
 /**
  * Removes the lock file, but only while it still carries the token. A file that cannot be read or
- * removed right now (on Windows a virus scanner or indexer holds a new file open, and the removal
- * fails with EBUSY or EPERM) is tried again for a few seconds: given up on after one attempt, the
- * lock stays behind naming this live process, and the process's own next lock on it waits for
- * itself, up to the whole patience. Never fails.
+ * removed right now is tried again for a few seconds: given up on after one attempt, the lock stays
+ * behind naming this live process, and the process's own next lock on it waits for itself, up to
+ * the whole patience. Never fails.
  */
 const release = (file: string, token: string) =>
   Effect.gen(function* () {

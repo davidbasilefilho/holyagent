@@ -16,21 +16,10 @@ import {
   writeFile,
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import {
-  basename,
-  dirname,
-  isAbsolute,
-  join,
-  posix,
-  relative,
-  resolve,
-  sep,
-  win32,
-} from "node:path"
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from "node:path"
 
 import {
   globMatch,
-  importBunFfi,
   parseToml as parseTomlText,
   semverOrder,
   sha256Hex,
@@ -181,11 +170,8 @@ const startCodex = (home: string, alternate: boolean) => {
   // A copied command must still mean the same path after terminal sanitization.
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
     return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`
-  const windows = process.platform === "win32"
-  const command = windows
-    ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex`
-    : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`
-  return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`
+  const command = `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`
+  return `${prompt}${note} To select this profile explicitly, Shell command: ${command}`
 }
 const codexVersion = /^codex-cli (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)\s*$/m
 // The oldest release with an audited behavioral result for the experimental native delegation
@@ -327,67 +313,28 @@ const parseToml = (content: string) =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-const localMarketplacePath = (path: string, platform: NodeJS.Platform): string | undefined => {
+const localMarketplacePath = (path: string): string | undefined => {
   if (/[\p{Cc}]/u.test(path)) return undefined
-  // Never collapse parent segments before filesystem lookup. A junction or symlink can give
+  // Never collapse parent segments before filesystem lookup. A symlink can give
   // those segments different meaning from lexical normalization.
-  if (
-    path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === "..")
-  )
-    return undefined
-  if (platform !== "win32") return posix.isAbsolute(path) ? posix.normalize(path) : undefined
-  const extended = path.startsWith("\\\\?\\")
-  if (extended && (path.includes("/") || path.slice(4).includes("\\\\"))) return undefined
-  const drivePath = extended ? path.slice(4) : path.replaceAll("/", "\\")
-  if (!/^[a-z]:\\/i.test(drivePath)) return undefined
-  if (
-    drivePath
-      .slice(3)
-      .split("\\")
-      .some((part) => /[<>:"|?*]|[. ]$/u.test(part))
-  )
-    return undefined
-  return win32.normalize(drivePath)
+  if (path.split("/").some((part) => part === "." || part === "..")) return undefined
+  return posix.isAbsolute(path) ? posix.normalize(path) : undefined
 }
 
-/** Compare local Win32 path spellings, including the extended prefix native Codex writes. */
-export const sameCodexMarketplacePath = (
-  first: string,
-  second: string,
-  platform: NodeJS.Platform = process.platform,
-): boolean => {
-  const a = localMarketplacePath(first, platform)
-  const b = localMarketplacePath(second, platform)
-  if (a === undefined || b === undefined) return false
-  return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b
+/** Compare local marketplace paths after validation. */
+export const sameCodexMarketplacePath = (first: string, second: string): boolean => {
+  const a = localMarketplacePath(first)
+  const b = localMarketplacePath(second)
+  return a !== undefined && b !== undefined && a === b
 }
 
 const resolvedLocalPath = (path: string) =>
   io(path, () => realpath(path)).pipe(
-    Effect.map((actual) => localMarketplacePath(actual, process.platform)),
+    Effect.map((actual) => localMarketplacePath(actual)),
     Effect.orElseSucceed(() => undefined),
   )
 
-const sameResolvedMarketplace = Effect.fn("sameResolvedCodexMarketplace")(function* (
-  left: string,
-  right: string,
-) {
-  if (left === right) return true
-  if (process.platform !== "win32" || !sameCodexMarketplacePath(left, right)) return false
-  const a = yield* statOptional(left)
-  const b = yield* statOptional(right)
-  // NTFS can have case-sensitive directories. Only accept a casing alias when both spellings
-  // resolve to the very same existing directory, not just the same lowercased string.
-  return (
-    a !== undefined &&
-    b !== undefined &&
-    a.isDirectory() &&
-    b.isDirectory() &&
-    a.ino > 0 &&
-    a.ino === b.ino &&
-    a.dev === b.dev
-  )
-})
+const sameResolvedMarketplace = (left: string, right: string) => Effect.succeed(left === right)
 
 const receiptFor = (content: string) =>
   Schema.decodeUnknownEffect(Receipt, { onExcessProperty: "error" })(content).pipe(
@@ -544,8 +491,7 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
 })
 
 const marketplaceConflict = (source: unknown) => {
-  const local =
-    typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined
+  const local = typeof source === "string" ? localMarketplacePath(source) : undefined
   return fail(
     `Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`,
   )
@@ -559,9 +505,9 @@ const marketplaceLink = Effect.fn("planCodexMarketplaceLink")(function* (
   const source = registered.source
   if (registered.source_type !== "local" || typeof source !== "string")
     return yield* marketplaceConflict(source)
-  const clean = localMarketplacePath(source, process.platform)
+  const clean = localMarketplacePath(source)
   if (clean === undefined) return yield* marketplaceConflict(source)
-  if (clean === localMarketplacePath(target, process.platform)) return { kind: "keep" } as const
+  if (clean === localMarketplacePath(target)) return { kind: "keep" } as const
   const actual = yield* resolvedLocalPath(clean)
   const destination = yield* resolvedLocalPath(target)
   if (
@@ -804,257 +750,6 @@ export const planCodexHost = Effect.fn("planCodexHostAnnouncement")(function* (b
       } as const satisfies CodexHostPlan)
 })
 
-const replaceWindowsConfig = Effect.fn("replaceWindowsCodexConfig")(function* (
-  path: string,
-  staged: string,
-  backup: string,
-  content: string,
-  stillExpected: Effect.Effect<boolean, StartupStageError>,
-  created: () => void,
-) {
-  if (process.arch !== "x64" && process.arch !== "arm64") return false
-  const ffi = yield* Effect.tryPromise(() => importBunFfi()).pipe(Effect.option)
-  if (Option.isNone(ffi)) return false
-  const { dlopen, FFIType, ptr } = ffi.value
-  const utf16 = (entry: string) => Buffer.from(win32.toNamespacedPath(entry) + "\0", "utf16le")
-  const originalPath = utf16(path)
-  const stagePath = utf16(staged)
-  const backupPath = utf16(backup)
-  const guarded = Effect.gen(function* () {
-    const { symbols: kernel } = yield* Effect.acquireRelease(
-      Effect.try(() =>
-        dlopen("kernel32.dll", {
-          CreateFileW: {
-            args: [
-              FFIType.ptr,
-              FFIType.u32,
-              FFIType.u32,
-              FFIType.ptr,
-              FFIType.u32,
-              FFIType.u32,
-              FFIType.ptr,
-            ],
-            returns: FFIType.u64,
-          },
-          WriteFile: {
-            args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-            returns: FFIType.i32,
-          },
-          ReadFile: {
-            args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-            returns: FFIType.i32,
-          },
-          FlushFileBuffers: { args: [FFIType.u64], returns: FFIType.i32 },
-          CloseHandle: { args: [FFIType.u64], returns: FFIType.i32 },
-          GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
-          GetFileInformationByHandle: { args: [FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
-          ReplaceFileW: {
-            args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-            returns: FFIType.i32,
-          },
-        }),
-      ),
-      (library) => Effect.sync(() => library.close()),
-    )
-    const { symbols: security } = yield* Effect.acquireRelease(
-      Effect.try(() =>
-        dlopen("advapi32.dll", {
-          GetKernelObjectSecurity: {
-            args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
-            returns: FFIType.i32,
-          },
-        }),
-      ),
-      (library) => Effect.sync(() => library.close()),
-    )
-    const information = 0x15 // OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION
-    const access = (
-      query: (
-        buffer: ReturnType<typeof ptr> | null,
-        size: number,
-        needed: ReturnType<typeof ptr>,
-      ) => number,
-    ) => {
-      const length = new Uint32Array(1)
-      query(null, 0, ptr(length))
-      const size = length[0] ?? 0
-      if (size < 20 || size > 128 * 1024) return
-      const descriptor = Buffer.alloc(size)
-      if (query(ptr(descriptor), size, ptr(length)) === 0) return
-      const control = descriptor.readUInt16LE(2)
-      // Self-relative, with an owner and a non-null DACL. Leave specially labeled files alone.
-      const ownerAt = descriptor.readUInt32LE(4)
-      const daclAt = descriptor.readUInt32LE(16)
-      if (
-        (control & 0x8004) !== 0x8004 ||
-        descriptor.readUInt32LE(12) !== 0 ||
-        ownerAt < 20 ||
-        ownerAt + 8 > size ||
-        daclAt < 20 ||
-        daclAt + 8 > size
-      )
-        return
-      const ownerEnd = ownerAt + 8 + 4 * (descriptor[ownerAt + 1] ?? 0)
-      const daclEnd = daclAt + descriptor.readUInt16LE(daclAt + 2)
-      if (ownerEnd > size || daclEnd < daclAt + 8 || daclEnd > size) return
-      return {
-        descriptor,
-        control,
-        owner: descriptor.subarray(ownerAt, ownerEnd),
-        dacl: descriptor.subarray(daclAt, daclEnd),
-      }
-    }
-    const handleAccess = (handle: bigint) =>
-      access((bytes, size, needed) =>
-        security.GetKernelObjectSecurity(handle, information, bytes, size, needed),
-      )
-    const validHandle = (handle: bigint) => handle !== 0n && handle !== 0xffff_ffff_ffff_ffffn
-    // Only NORMAL/ARCHIVE plain source files are eligible. Copying an EFS file's DACL
-    // is insufficient, and offline/reparse/special sources are not safe to stage.
-    const plain = (attributes: number) => (attributes & ~0xa0) === 0
-    const info = (handle: bigint) => {
-      const data = Buffer.alloc(52) // BY_HANDLE_FILE_INFORMATION
-      if (
-        kernel.GetFileInformationByHandle(handle, ptr(data)) === 0 ||
-        !plain(data.readUInt32LE(0)) ||
-        data.readUInt32LE(40) !== 1
-      )
-        return
-      return Buffer.concat([data.subarray(28, 32), data.subarray(44, 52)])
-    }
-    // FILE_FLAG_OPEN_REPARSE_POINT; read share only, so neither writes nor deletes can race staging.
-    const readonlyGuard = (filename: Buffer) =>
-      kernel.CreateFileW(ptr(filename), 0x80020000, 1, null, 3, 0x00200000, null)
-    if (!plain(kernel.GetFileAttributesW(ptr(originalPath)))) return false
-    let sourceOpen = true
-    const sourceHandle = yield* Effect.acquireRelease(
-      Effect.try(() => readonlyGuard(originalPath)),
-      (handle) =>
-        Effect.sync(() => {
-          if (sourceOpen && validHandle(handle)) kernel.CloseHandle(handle)
-        }),
-    )
-    if (!validHandle(sourceHandle)) return false
-    const originalId = yield* Effect.try(() => info(sourceHandle))
-    const original = yield* Effect.try(() => handleAccess(sourceHandle))
-    if (originalId === undefined || original === undefined || !(yield* stillExpected)) return false
-    // Windows can clear an ACE's inherited provenance bit when protecting a copied DACL. The
-    // bit is not a permission; compare all other header and ordered ACE bytes exactly.
-    const normalizedAcl = (acl: Buffer) => {
-      const copy = Buffer.from(acl)
-      let start = 8
-      const count = copy.readUInt16LE(4)
-      for (let index = 0; index < count; index++) {
-        if (start + 4 > copy.length) return
-        const size = copy.readUInt16LE(start + 2)
-        if (size < 4 || start + size > copy.length) return
-        copy[start + 1] = (copy[start + 1] ?? 0) & ~0x10
-        start += size
-      }
-      return copy
-    }
-    const originalAcl = normalizedAcl(original.dacl)
-    if (originalAcl === undefined) return false
-    const matchesOriginal = (other: ReturnType<typeof access>) =>
-      other !== undefined &&
-      other.owner.equals(original.owner) &&
-      normalizedAcl(other.dacl)?.equals(originalAcl) === true
-    const stagedId = yield* Effect.acquireUseRelease(
-      Effect.try(() => {
-        // Apply the original access policy at creation. No plaintext is ever staged in a file
-        // with the parent directory's inherited permissions.
-        original.descriptor.writeUInt16LE(original.control | 0x1000, 2)
-        const attributes = Buffer.alloc(24)
-        attributes.writeUInt32LE(24)
-        attributes.writeBigUInt64LE(BigInt(ptr(original.descriptor)), 8)
-        const handle = kernel.CreateFileW(
-          ptr(stagePath),
-          0x40020000,
-          0,
-          ptr(attributes),
-          1,
-          0x80,
-          null,
-        )
-        if (!validHandle(handle)) return
-        created()
-        return handle
-      }),
-      (handle) =>
-        handle === undefined
-          ? Effect.succeed(undefined)
-          : Effect.try(() => {
-              const stage = handleAccess(handle)
-              const identity = info(handle)
-              if (
-                stage === undefined ||
-                identity === undefined ||
-                (stage.control & 0x1000) === 0 ||
-                !matchesOriginal(stage)
-              )
-                return
-              const data = Buffer.from(content, "utf8")
-              const bytes = new Uint32Array(1)
-              if (
-                kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 &&
-                bytes[0] === data.length &&
-                kernel.FlushFileBuffers(handle) !== 0
-              )
-                return identity
-            }),
-      (handle) =>
-        handle === undefined
-          ? Effect.void
-          : Effect.sync(() => {
-              kernel.CloseHandle(handle)
-            }),
-    )
-    if (stagedId === undefined || !(yield* stillExpected)) return false
-    let stageOpen = true
-    const stageGuard = yield* Effect.acquireRelease(
-      Effect.try(() => readonlyGuard(stagePath)),
-      (handle) =>
-        Effect.sync(() => {
-          if (stageOpen && validHandle(handle)) kernel.CloseHandle(handle)
-        }),
-    )
-    if (!validHandle(stageGuard)) return false
-    return yield* Effect.try(() => {
-      if (
-        info(sourceHandle)?.equals(originalId) !== true ||
-        info(stageGuard)?.equals(stagedId) !== true ||
-        !matchesOriginal(handleAccess(sourceHandle)) ||
-        !matchesOriginal(handleAccess(stageGuard))
-      )
-        return false
-      const planned = Buffer.from(content, "utf8")
-      const actual = Buffer.alloc(planned.length + 1)
-      const bytes = new Uint32Array(1)
-      if (
-        kernel.ReadFile(stageGuard, ptr(actual), actual.length, ptr(bytes), null) === 0 ||
-        bytes[0] !== planned.length ||
-        !actual.subarray(0, planned.length).equals(planned)
-      )
-        return false
-      // ReplaceFileW requires DELETE access. Release our own pins only after checking both
-      // identities/attributes and transition synchronously to replacement with no await.
-      stageOpen = kernel.CloseHandle(stageGuard) === 0
-      sourceOpen = kernel.CloseHandle(sourceHandle) === 0
-      if (
-        stageOpen ||
-        sourceOpen ||
-        !plain(kernel.GetFileAttributesW(ptr(originalPath))) ||
-        !plain(kernel.GetFileAttributesW(ptr(stagePath)))
-      )
-        return false
-      return (
-        kernel.ReplaceFileW(ptr(originalPath), ptr(stagePath), ptr(backupPath), 0, null, null) !== 0
-      )
-    })
-  }).pipe(Effect.scoped)
-  return yield* guarded.pipe(Effect.orElseSucceed(() => false))
-})
-
 const lockedText = (path: string) =>
   `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`
 
@@ -1075,15 +770,13 @@ const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function
     () =>
       Effect.gen(function* () {
         const original = yield* statOptional(path)
-        const windows = process.platform === "win32"
         if (
           original === undefined ||
           !original.isFile() ||
           original.isSymbolicLink() ||
           original.nlink !== 1 ||
-          (!windows &&
-            (process.getuid?.() !== original.uid ||
-              (name === "config.toml" && (original.mode & 0o077) !== 0)))
+          process.getuid?.() !== original.uid ||
+          (name === "config.toml" && (original.mode & 0o077) !== 0)
         )
           return yield* fail(
             "Could not verify private permissions for this Codex config; kept it unchanged.",
@@ -1108,60 +801,28 @@ const replaceProfileText = Effect.fn("replaceExistingCodexProfileText")(function
         if (!(yield* sameFile()))
           return yield* fail("Codex config changed; kept the newer settings.")
         yield* Effect.gen(function* () {
-          if (!windows) {
-            yield* Effect.acquireUseRelease(
-              io(next, () => open(next, "wx", 0o600)),
-              (file) =>
-                Effect.gen(function* () {
-                  created = true
-                  yield* io(next, () => file.writeFile(content))
-                }),
-              (file) => io(next, () => file.close()).pipe(Effect.ignore),
-            )
-            const staged = yield* io(next, () => lstat(next))
-            if (staged.gid !== original.gid)
-              yield* io(next, () => chown(next, original.uid, original.gid))
-            yield* io(next, () => chmod(next, original.mode & 0o777))
-          }
+          yield* Effect.acquireUseRelease(
+            io(next, () => open(next, "wx", 0o600)),
+            (file) =>
+              Effect.gen(function* () {
+                created = true
+                yield* io(next, () => file.writeFile(content))
+              }),
+            (file) => io(next, () => file.close()).pipe(Effect.ignore),
+          )
+          const staged = yield* io(next, () => lstat(next))
+          if (staged.gid !== original.gid)
+            yield* io(next, () => chown(next, original.uid, original.gid))
+          yield* io(next, () => chmod(next, original.mode & 0o777))
           if (!(yield* sameFile()))
             return yield* fail("Codex config changed; kept the newer settings.")
-          if (!windows) {
-            if (retainedBackup !== undefined)
-              yield* io(retainedBackup, () =>
-                writeFile(retainedBackup, before, { flag: "wx", mode: 0o600 }),
-              )
-            if (!(yield* sameFile()))
-              return yield* fail(`Codex ${name} changed; kept the newer version.`)
-            yield* io(path, () => rename(next, path))
-            return
-          }
-          // ReplaceFileW retains the original backup's access controls, including for user instructions.
-          const backup = retainedBackup ?? `${path}.${randomUUID()}.holyagent-backup`
-          if (
-            yield* replaceWindowsConfig(path, next, backup, content, sameFile(), () => {
-              created = true
-            })
-          ) {
-            if (retainedBackup === undefined) yield* io(backup, () => rm(backup, { force: true }))
-            return
-          }
-          const retained = yield* statOptional(backup)
-          if (retained?.isFile() === true && !retained.isSymbolicLink()) {
-            if (
-              (yield* statOptional(path)) === undefined &&
-              (yield* io(backup, () => readFile(backup, "utf8"))) === before
+          if (retainedBackup !== undefined)
+            yield* io(retainedBackup, () =>
+              writeFile(retainedBackup, before, { flag: "wx", mode: 0o600 }),
             )
-              yield* io(path, () => linkFile(backup, path)).pipe(Effect.ignore)
-            if ((yield* read(home, name)) === before)
-              yield* io(backup, () => rm(backup, { force: true }))
-            else
-              return yield* fail(
-                `Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`,
-              )
-          }
-          return yield* fail(
-            "Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.",
-          )
+          if (!(yield* sameFile()))
+            return yield* fail(`Codex ${name} changed; kept the newer version.`)
+          yield* io(path, () => rename(next, path))
         }).pipe(
           Effect.ensuring(
             Effect.suspend(() =>

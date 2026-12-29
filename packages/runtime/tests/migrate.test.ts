@@ -19,9 +19,6 @@ import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { completeSetup } from "./setup-fixture.ts"
 
-// Tests that run git processes: process creation on Windows is slow enough on the CI runner to pass
-// Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the default.
-if (process.platform === "win32") setDefaultTimeout(60_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 let project: string

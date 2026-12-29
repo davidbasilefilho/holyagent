@@ -27,8 +27,7 @@ import {
   readMigrationJournal,
 } from "../src/state/migration-journal.ts"
 
-const test = (name: string, run: () => Promise<void>) =>
-  bunTest(name, run, process.platform === "win32" ? 30_000 : 5_000)
+const test = (name: string, run: () => Promise<void>) => bunTest(name, run, 5_000)
 
 const fixture = async () => {
   // The host temp path may itself be an alias, such as /var on macOS.
@@ -204,102 +203,46 @@ test("a journal changed during an authorization wait is not overwritten", async 
   }
 })
 
-bunTest.skipIf(process.platform === "win32")(
-  "symlinks, hardlinks and nonprivate journal files are rejected",
-  async () => {
-    const f = await fixture()
-    try {
-      const foreign = join(f.root, "foreign")
-      await writeFile(foreign, "foreign bytes", { mode: 0o600 })
-      await symlink(foreign, f.location.path)
-      await failed(readMigrationJournal(f.location))
-      await failed(beginMigrationJournal(f.location, f.record, Effect.void))
-      expect(await readFile(foreign, "utf8")).toBe("foreign bytes")
-      await rm(f.location.path)
-      await Effect.runPromise(beginMigrationJournal(f.location, f.record, Effect.void))
-      const alias = join(f.root, "alias")
-      await link(f.location.path, alias)
-      await failed(readMigrationJournal(f.location))
-      await rm(alias)
-      // A crash between the exclusive link and temporary-name removal is recoverable.
-      const temporary = `${f.location.path}.${crypto.randomUUID()}.tmp`
-      await link(f.location.path, temporary)
-      expect(await Effect.runPromise(readMigrationJournal(f.location))).toEqual(f.record)
-      await Effect.runPromise(
-        advanceMigrationJournal(
-          f.location,
-          f.record.transaction,
-          "prepared",
-          "ref-published",
-          Effect.void,
-        ),
-      )
-      expect(await Bun.file(temporary).exists()).toBe(false)
-      await chmod(f.location.path, 0o644)
-      await failed(readMigrationJournal(f.location))
-      await chmod(f.location.path, 0o600)
-      const symlinked = join(f.root, "link")
-      await symlink(join(f.root, "private"), symlinked)
-      await failed(readMigrationJournal({ ...f.location, path: join(symlinked, "journal.json") }))
-      expect(await Effect.runPromise(readMigrationJournal(f.location))).toEqual({
-        ...f.record,
-        phase: "ref-published",
-      })
-    } finally {
-      await f.close()
-    }
-  },
-)
-
-bunTest.skipIf(process.platform !== "win32")(
-  "Windows rejects a journal or parent with an untrusted access grant",
-  async () => {
-    const f = await fixture()
-    try {
-      await Effect.runPromise(beginMigrationJournal(f.location, f.record, Effect.void))
-      expect(await Effect.runPromise(readMigrationJournal(f.location))).toEqual(f.record)
-      const grantEveryoneRead = (path: string, inheritance = "") => {
-        const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"] ?? ""
-        const changed = spawnSync(
-          join(system, "System32", "icacls.exe"),
-          [path, "/grant", `*S-1-1-0:${inheritance}(R)`],
-          { encoding: "utf8" },
-        )
-        expect(changed.status, changed.stderr).toBe(0)
-      }
-      grantEveryoneRead(f.location.path)
-      await expect(Effect.runPromise(readMigrationJournal(f.location))).rejects.toThrow(
-        "untrusted-grant",
-      )
-      await rm(f.location.path)
-      const parent = join(f.root, "private")
-      // This grant applies only to descendants. The empty temporary file inherits it,
-      // so a new journal must fail without writing sensitive bytes.
-      grantEveryoneRead(parent, "(OI)(CI)(IO)")
-      expect(await Effect.runPromise(readMigrationJournal(f.location))).toBeUndefined()
-      await expect(
-        Effect.runPromise(beginMigrationJournal(f.location, f.record, Effect.void)),
-      ).rejects.toThrow("untrusted-grant")
-      expect(await Bun.file(f.location.path).exists()).toBe(false)
-      grantEveryoneRead(parent)
-      // Ignoring an absent journal does not authorize creating one in this directory.
-      expect(await Effect.runPromise(readMigrationJournal(f.location))).toBeUndefined()
-      await ensureMigrationJournalDirectory(parent)
-      await expect(
-        Effect.runPromise(beginMigrationJournal(f.location, f.record, Effect.void)),
-      ).rejects.toThrow("untrusted-grant")
-      expect(await Bun.file(f.location.path).exists()).toBe(false)
-
-      // A newly provisioned child starts private even under a parent that grants read access.
-      const child = join(parent, "new-private")
-      await ensureMigrationJournalDirectory(child)
-      const childLocation = { ...f.location, path: join(child, "journal.json") }
-      await Effect.runPromise(beginMigrationJournal(childLocation, f.record, Effect.void))
-      expect(await Effect.runPromise(readMigrationJournal(childLocation))).toEqual(f.record)
-    } finally {
-      await f.close()
-    }
-  },
-  // Exercises multiple real PowerShell and icacls calls, including cold startup.
-  45_000,
-)
+bunTest("symlinks, hardlinks and nonprivate journal files are rejected", async () => {
+  const f = await fixture()
+  try {
+    const foreign = join(f.root, "foreign")
+    await writeFile(foreign, "foreign bytes", { mode: 0o600 })
+    await symlink(foreign, f.location.path)
+    await failed(readMigrationJournal(f.location))
+    await failed(beginMigrationJournal(f.location, f.record, Effect.void))
+    expect(await readFile(foreign, "utf8")).toBe("foreign bytes")
+    await rm(f.location.path)
+    await Effect.runPromise(beginMigrationJournal(f.location, f.record, Effect.void))
+    const alias = join(f.root, "alias")
+    await link(f.location.path, alias)
+    await failed(readMigrationJournal(f.location))
+    await rm(alias)
+    // A crash between the exclusive link and temporary-name removal is recoverable.
+    const temporary = `${f.location.path}.${crypto.randomUUID()}.tmp`
+    await link(f.location.path, temporary)
+    expect(await Effect.runPromise(readMigrationJournal(f.location))).toEqual(f.record)
+    await Effect.runPromise(
+      advanceMigrationJournal(
+        f.location,
+        f.record.transaction,
+        "prepared",
+        "ref-published",
+        Effect.void,
+      ),
+    )
+    expect(await Bun.file(temporary).exists()).toBe(false)
+    await chmod(f.location.path, 0o644)
+    await failed(readMigrationJournal(f.location))
+    await chmod(f.location.path, 0o600)
+    const symlinked = join(f.root, "link")
+    await symlink(join(f.root, "private"), symlinked)
+    await failed(readMigrationJournal({ ...f.location, path: join(symlinked, "journal.json") }))
+    expect(await Effect.runPromise(readMigrationJournal(f.location))).toEqual({
+      ...f.record,
+      phase: "ref-published",
+    })
+  } finally {
+    await f.close()
+  }
+})

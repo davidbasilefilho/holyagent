@@ -182,7 +182,7 @@ export const useStateRepos = () => {
   // Every test runs a dozen or more git processes in branch mode, and process creation is slow enough
   // on the CI runners (2 to 5 seconds a test on Windows, close to 5 on macOS) to pass Bun's 5 second
   // default; a slow test there is not a hung one.
-  setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+  setDefaultTimeout(30_000)
   afterAll(() => setDefaultTimeout(30_000))
   afterEach(removeScratch, PROCESS_TIMEOUT_MS + 5_000)
   for (const { dispose } of [seeded, stated, planned]) afterAll(dispose)

@@ -374,7 +374,7 @@ export const claudeHarness = (
           stdin: Bun.file(input.promptFile),
           stdout: Bun.file(input.sessionLog),
           stderr: Bun.file(`${input.sessionLog}.stderr`),
-          detached: process.platform !== "win32",
+          detached: true,
         }),
       catch: (cause) =>
         new HarnessFailed({ detail: `cannot start ${executable}: ${String(cause)}` }),

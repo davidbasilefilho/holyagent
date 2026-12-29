@@ -26,7 +26,7 @@ import {
   script,
   start,
 } from "./hooks-fixture.ts"
-import { BUN_FOLDER, hostMatches, pathEnv, posixShell, searchPath, systemEnv } from "./host.ts"
+import { BUN_FOLDER, hostMatches, pathEnv, searchPath } from "./host.ts"
 
 const bundle = join(await freshPlugin(), "scripts", "holyagent.js")
 useHooks(bundle)
@@ -94,7 +94,7 @@ describe("hook commit-msg", () => {
             HOME: home,
             GIT_CONFIG_GLOBAL: "/dev/null",
             GIT_CONFIG_NOSYSTEM: "1",
-            ...pathEnv([BUN_FOLDER], process.env),
+            ...pathEnv([BUN_FOLDER]),
           })
           .quiet()
       await git("init", "-q", "-b", "main", ".")
@@ -166,7 +166,7 @@ describe("hook commit-msg", () => {
             HOME: home,
             GIT_CONFIG_GLOBAL: "/dev/null",
             GIT_CONFIG_NOSYSTEM: "1",
-            ...pathEnv([BUN_FOLDER], process.env),
+            ...pathEnv([BUN_FOLDER]),
           })
           .quiet()
           .nothrow()
@@ -506,13 +506,12 @@ describe("the built wrapper", () => {
   // The wrapper is a POSIX shell script: Windows runs no extensionless script as a program, and the
   // root starts it from Git Bash there. The tests do the same through the shell, naming the script
   // with `/` only, since a `$0` without one reads as a bare name.
-  const SH = posixShell()
+  const SH = "/bin/sh"
   const script = toPosix(wrapper)
   /** The environment of a wrapper run: Bun first on the search path. */
   const withBun = (): Record<string, string> => ({
     ...TELEMETRY_OFF,
     ...pathEnv([BUN_FOLDER]),
-    ...systemEnv(),
     HOME: home,
     USERPROFILE: home,
   })
@@ -583,7 +582,7 @@ describe("the built wrapper", () => {
       for (const args of [["hook", "session-start"], ["hook", "workflow"], ["status"]]) {
         const result = await $`${SH} ${script} ${args}`
           .cwd(project)
-          .env({ PATH: empty, HOME: empty, ...systemEnv() })
+          .env({ PATH: empty, HOME: empty })
           .quiet()
           .nothrow()
         expect(result.exitCode).toBe(127)

@@ -131,6 +131,13 @@ const CLOUD_FAILURE_NOTES = {
     "cloud: a failed step above does not fail this run (exit 0), so the environment still starts; fix its cause and run the command again",
 } as const
 
+const UNSUPPORTED_WINDOWS = "HolyAgent does not support Windows."
+
+const windowsRefusal = (args: Parameters<typeof booleanFlag>[0]) =>
+  process.platform === "win32" && !booleanFlag(args, "undo")
+    ? new Verbatim(`${UNSUPPORTED_WINDOWS}\n`, "", 1)
+    : undefined
+
 /**
  * A report as the text of stdout, one line each, and exit 1 when any step failed. A `cloud` run
  * exits 0 instead and keeps the `!` lines: an environment's setup script stops the session or task
@@ -185,7 +192,7 @@ const TELEMETRY_FLAGS = {
 
 /** The help lines that describe the telemetry flags on every setup command. */
 const TELEMETRY_NOTES = [
-  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+  "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
   "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
   "--channel latest|next|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest, next and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, next, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest`, `@next` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)",
 ] as const
@@ -213,10 +220,7 @@ const CLAUDE_USAGE =
   COUNCIL_USAGE
 const PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "")
   .replace(CLAUDE_CHOICE_USAGE, "")
-  .replace(
-    "[--no-tui]",
-    "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]",
-  )
+  .replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]")
 
 const CODEX_USAGE =
   "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" +
@@ -299,17 +303,7 @@ export const codexPlan = (
       ok: !ctx7.some((line) => line.startsWith("! ")),
     }
   }).pipe(
-    // Each native probe/apply call supplies its absolute CODEX_HOME explicitly. Remove aliases
-    // before merging the child environment so a differently cased Windows key cannot compete.
-    Effect.provide(
-      shellLive(
-        process.platform === "win32"
-          ? Object.fromEntries(
-              Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME"),
-            )
-          : env,
-      ),
-    ),
+    Effect.provide(shellLive(env)),
     Effect.catch((error) =>
       Effect.succeed({ ok: false, lines: [`! Codex setup: ${error.detail}`] }),
     ),
@@ -388,6 +382,8 @@ const codexCommand: Command = {
   positionals: 0,
   run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) =>
     Effect.gen(function* () {
+      const refused = windowsRefusal(args)
+      if (refused !== undefined) return refused
       const dryRun = booleanFlag(args, "dry-run")
       const form = yield* formOf(args, env, CODEX_USAGE)
       const telemetry = yield* telemetryChoices(args, CODEX_USAGE)
@@ -835,6 +831,8 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
           scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo")
             ? recordCloudRun(env, version, report.lines).pipe(Effect.as(printed(report, "claude")))
             : Effect.succeed(printed(report))
+        const refused = windowsRefusal(args)
+        if (refused !== undefined) return refused
         const resolved = yield* resolveScope(
           stringFlag(args, "scope"),
           usage,
@@ -971,28 +969,6 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
             message: "--undo takes no capability flag and no --form",
             hint: `Usage: holyagent ${usage}`,
           })
-        const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip")
-        if (
-          androidSdkArchive !== undefined &&
-          (androidSdkArchive.trim() === "" ||
-            surface !== "public" ||
-            target !== "pi" ||
-            process.platform !== "win32" ||
-            process.arch !== "x64" ||
-            resolved.scope !== "user" ||
-            flagged.deviceAccess !== true ||
-            terminal?.stdin !== true ||
-            !terminal.stdout ||
-            form.form !== "normal" ||
-            localGraphicalHostUnavailable(env) !== undefined ||
-            booleanFlag(args, "undo") ||
-            booleanFlag(args, "non-interactive"))
-        )
-          return yield* new Usage({
-            message:
-              "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access true",
-            hint: `Usage: holyagent ${usage}`,
-          })
         const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env))
         let reviewedPiProfile: string | undefined
         let piReviewGeneration = 0
@@ -1089,7 +1065,6 @@ const setupCommand = (target?: SetupTarget, usage = INTERNAL_USAGE): Command => 
                 : choices.deviceAccess === undefined
                   ? {}
                   : { deviceAccess: choices.deviceAccess }),
-              ...(androidSdkArchive === undefined ? {} : { androidSdkArchive }),
               ...(openBrowse && browseUnavailable === undefined && selected === undefined
                 ? { desktopBrowseHandoff: true }
                 : {}),
@@ -1406,8 +1381,10 @@ const t3CodeCommand: Command = {
   },
   stateless: true,
   positionals: 0,
-  run: ({ args, env }) =>
-    Effect.gen(function* () {
+  run: ({ args, env }) => {
+    const refused = windowsRefusal(args)
+    if (refused !== undefined) return Effect.succeed(refused)
+    return Effect.gen(function* () {
       const dryRun = booleanFlag(args, "dry-run")
       const answer = stringFlag(args, "settings")
       if (booleanFlag(args, "undo")) {
@@ -1423,7 +1400,8 @@ const t3CodeCommand: Command = {
         Effect.succeed<Report>({ ok: false, lines: [`! t3 settings: ${errorDetail(error)}`] }),
       ),
       Effect.map((report) => printed(report)),
-    ),
+    )
+  },
 }
 
 /**
@@ -1478,6 +1456,8 @@ export const SETUP_COMMANDS = [
     positionals: 0,
     run: ({ args, env, cwd, t3Workflow, surface }) =>
       Effect.gen(function* () {
+        const refused = windowsRefusal(args)
+        if (refused !== undefined) return refused
         const resolved = yield* resolveScope(
           stringFlag(args, "scope"),
           DOCTOR_USAGE,
@@ -1573,7 +1553,6 @@ const publicPiSetup = (target?: "pi"): Command => {
             "open-browse": "boolean",
             "no-open-browse": "boolean",
             "browse-browser": "string",
-            "android-sdk-tools-zip": "string",
           }
         : {}),
       ...(target === undefined
@@ -1593,7 +1572,7 @@ const publicPiSetup = (target?: "pi"): Command => {
         ? [
             "In a local graphical terminal, --no-tui --browser-use true opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
             "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-            "Select T3 Device Simulator in local setup, or use --device-access true, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access true after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode.",
+            "Select T3 Device Simulator in local setup, or use --device-access true, to authorize preparation. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode.",
           ]
         : []),
     ],
@@ -1675,6 +1654,8 @@ const turningOn = (command: Command, integration: Integration): Command => ({
   ...command,
   run: (call) =>
     Effect.gen(function* () {
+      const refused = windowsRefusal(call.args)
+      if (refused !== undefined) return refused
       const off =
         !booleanFlag(call.args, "undo") && !(yield* integrationEnabled(call.env, integration))
       if (off) {
@@ -1715,6 +1696,8 @@ const agyCommand: Command = {
   positionals: 0,
   run: ({ args, env }) =>
     Effect.gen(function* () {
+      const refused = windowsRefusal(args)
+      if (refused !== undefined) return refused
       const dryRun = booleanFlag(args, "dry-run")
       const t3Code = yield* choiceFlag(
         BooleanAnswer,

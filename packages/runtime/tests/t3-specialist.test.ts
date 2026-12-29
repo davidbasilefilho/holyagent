@@ -288,7 +288,7 @@ const turned = (providers: Readonly<Record<string, boolean>>) => {
 }
 
 // The `pi` that lists its models here is a shell script.
-const posix = test.skipIf(process.platform === "win32")
+const posix = test
 posix(
   "a dispatch goes to a provider that is on, by what its role needs and what is left",
   async () => {

@@ -177,16 +177,12 @@ const gitEnvironment = (env: Readonly<Record<string, string | undefined>>, forGh
 /**
  * The folder git and gh start in: one the telemetry remote cannot write to. They run against the
  * telemetry folder with `git -C`, never inside it, so a program a remote smuggled into the folder
- * is never found by a search of the working directory (Windows looks there first).
+ * is never found by a search of the working directory.
  */
-export const neutralFolder = (platform: NodeJS.Platform, env: Env): string =>
-  platform === "win32" ? (env["SystemRoot"] ?? "C:\\Windows") : "/"
+const NEUTRAL_FOLDER = "/"
 
-const NEUTRAL_FOLDER = neutralFolder(process.platform, process.env)
-
-/** The null device of a platform, which `core.hooksPath` points at so that no hook can run. */
-export const nullDevice = (platform: NodeJS.Platform): string =>
-  platform === "win32" ? "NUL" : "/dev/null"
+/** The null device, which `core.hooksPath` points at so that no hook can run. */
+const NULL_DEVICE = "/dev/null"
 
 /**
  * The absolute path of a program found on the absolute entries of the environment's `PATH`, so the
@@ -252,7 +248,7 @@ const GIT_SETTINGS = [
   "-c",
   "core.symlinks=false",
   "-c",
-  `core.hooksPath=${nullDevice(process.platform)}`,
+  `core.hooksPath=${NULL_DEVICE}`,
   "-c",
   "core.fsmonitor=false",
   "-c",

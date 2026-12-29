@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, posix, resolve, win32 } from "node:path"
+import { join, posix, resolve } from "node:path"
 
 import { createEventBus, type ToolDefinition } from "@earendil-works/pi-coding-agent"
 import type {
@@ -36,7 +36,6 @@ import {
   type BunSearch,
   CACHE_RETENTION_ENV,
   childAgent,
-  CMD_NOT_FOUND,
   CONTEXT_MESSAGE,
   type CoreServices,
   createExtension as actualCreateExtension,
@@ -123,11 +122,6 @@ const BUN_SEARCH: BunSearch = {
   env: { PATH: "/stub/bin" },
   exists: (path) => path === BUN,
   executable: () => true,
-}
-const WINDOWS_BUN = "C:\\stub\\bin\\bun.exe"
-const WINDOWS_SEARCH: BunSearch = {
-  env: { Path: "C:\\stub\\bin" },
-  exists: (path) => path === WINDOWS_BUN,
 }
 const DEFAULTS = await Effect.runPromise(defaultConfig)
 const CONFIG = JSON.stringify(DEFAULTS)
@@ -388,7 +382,7 @@ const run = async (
     packageRoot?: string
     platformPath?: ExtensionOptions["platformPath"]
     platform?: ExtensionOptions["platform"]
-    /** Where Bun is: on the PATH of a POSIX machine, or of a Windows one with `platform` win32. */
+    /** Where Bun is on the PATH of a POSIX machine. */
     bunSearch?: BunSearch
     /** The Node the extension falls back on; none by default, as under Bun. */
     node?: string
@@ -417,7 +411,7 @@ const run = async (
     ...(options.platformPath === undefined ? {} : { platformPath: options.platformPath }),
     // A POSIX machine unless a test says otherwise, whatever the platform the tests run on.
     platform: options.platform ?? "linux",
-    bunSearch: options.bunSearch ?? (options.platform === "win32" ? WINDOWS_SEARCH : BUN_SEARCH),
+    bunSearch: options.bunSearch ?? BUN_SEARCH,
     ...(options.node === undefined ? {} : { node: options.node }),
   })(api.pi)
   await api.emit("session_start", options.start ?? { reason: "startup" })
@@ -831,12 +825,12 @@ describe("asking git where the project is", () => {
 describe("finding Bun", () => {
   /** What the lookup finds on a machine whose files are exactly `files`, all executable but `plain`. */
   const found = (
-    platform: "linux" | "win32",
+    platform: "linux",
     env: Record<string, string>,
     files: ReadonlyArray<string>,
     plain: ReadonlyArray<string> = [],
   ) => {
-    const lookup = findBun(platform, platform === "win32" ? win32 : posix, {
+    const lookup = findBun(platform, posix, {
       env,
       exists: (path) => files.includes(path),
       executable: (path) => !plain.includes(path),
@@ -858,69 +852,6 @@ describe("finding Bun", () => {
     const planted = ["bin/bun", "node_modules/.bin/bun", "../x/bun", "bun", "/a/bun"]
     expect(found("linux", { PATH: ":bin:./node_modules/.bin:../x:.:/a" }, planted)).toBe("/a/bun")
     expect(found("linux", { PATH: "bin:." }, planted)).toBeUndefined()
-    expect(
-      found("win32", { Path: 'bin;.\\x;C:bun;\\rooted;"rel";C:\\ok' }, [
-        "bin\\bun.exe",
-        "x\\bun.exe",
-        "C:bun\\bun.exe",
-        "\\rooted\\bun.exe",
-        "rel\\bun.exe",
-        "C:\\ok\\bun.exe",
-      ]),
-    ).toBe("C:\\ok\\bun.exe")
-  })
-
-  test("on Windows it is bun.exe before the bun.cmd of the same folder, with USERPROFILE as the home and a case-blind Path", () => {
-    const env = { Path: 'C:\\a;"C:\\b c"', USERPROFILE: "C:\\Users\\me" }
-    const files = ["C:\\b c\\bun.exe", "C:\\b c\\bun.cmd", "C:\\Users\\me\\.bun\\bin\\bun.exe"]
-    for (const [at, file] of files.entries())
-      expect(found("win32", env, files.slice(at))).toBe(file)
-  })
-})
-
-describe("a Windows package root", () => {
-  const WINDOWS_ROOT = "C:\\Users\\me\\pkg"
-
-  const WINDOWS = { packageRoot: WINDOWS_ROOT, platformPath: win32, platform: "win32" } as const
-
-  test("pi starts through cmd.exe, since Node cannot start its pi.cmd shim without a shell", async () => {
-    const { api } = await run(healthy("/missing"), { ...WINDOWS, startOnly: true })
-    await probesEnded(api, 2)
-    const probes = api.calls.filter((call) => probeArgs(call) !== undefined)
-    expect(probes.map((call) => call.command)).toEqual(["cmd.exe", "cmd.exe"])
-    expect(probes.map((call) => call.args.slice(0, 5))).toEqual([
-      ["/d", "/s", "/c", "call", "pi"],
-      ["/d", "/s", "/c", "call", "pi"],
-    ])
-    expect(probes.map((call) => probeArgs(call)?.[0])).toEqual(["auth", "--list-models"])
-    for (const call of probes) expect(call.cwd).toBe(WINDOWS_ROOT)
-    expect(api.calls.some((call) => call.command === "pi")).toBe(false)
-  })
-
-  test("cmd.exe's not-found code says nothing about the provider, as a missing pi does elsewhere", async () => {
-    for (const code of [CMD_NOT_FOUND, 1]) {
-      const { api } = await run(healthy("/missing"), {
-        ...WINDOWS,
-        pi: () => ({ code, stderr: "pi is not recognized" }),
-        startOnly: true,
-      })
-      await probesEnded(api, 1)
-      expect(await nextMessages(api)).toHaveLength(code === 1 ? 1 : 0)
-    }
-  })
-
-  test("the root gets powershell beside bash on Windows, and not elsewhere", async () => {
-    // A fresh list for each run: the fake API edits the active tools in place.
-    const options = () => ({
-      activeTools: ["read", "bash", "write", "edit"],
-      allTools: ["read", "bash", "write", "edit", "powershell", "codemode"],
-    })
-    const windows = await run(healthy("/missing"), { ...WINDOWS, ...options() })
-    expect(windows.api.toolSets).toEqual([
-      ["read", "bash", "write", "edit", "codemode", "powershell"],
-    ])
-    const elsewhere = await run(healthy("/missing"), options())
-    expect(elsewhere.api.toolSets).toEqual([["read", "bash", "write", "edit", "codemode"]])
   })
 })
 
@@ -949,18 +880,17 @@ describe("telling a child from the root", () => {
       sessionName: "default-writer#a1b2c3d4",
       activeTools: ["SubagentWorkflow", "codemode"],
       systemPrompt: prompt,
-      packageRoot: "C:\\Users\\me\\pkg",
-      platformPath: win32,
-      platform: "win32",
+      packageRoot: "/home/me/pkg",
+      platformPath: posix,
+      platform: "linux",
       env: {},
     })
-    expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "C:\\Users\\me\\pkg", win32))
+    expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "/home/me/pkg", posix))
     expect(delivered?.systemPrompt).toBe(
-      "run bun --no-env-file --config='C:/Users/me/pkg/scripts/empty-bunfig.toml' 'C:/Users/me/pkg/scripts/holyagent-cli.js' status, then bun --no-env-file --config='C:/Users/me/pkg/scripts/empty-bunfig.toml' 'C:/Users/me/pkg/scripts/holyagent-cli.js' rg x .",
+      "run bun --no-env-file --config='/home/me/pkg/scripts/empty-bunfig.toml' '/home/me/pkg/scripts/holyagent-cli.js' status, then bun --no-env-file --config='/home/me/pkg/scripts/empty-bunfig.toml' '/home/me/pkg/scripts/holyagent-cli.js' rg x .",
     )
-    // The wrapper of a Windows root is not the one the fake answers for, so the config is
-    // unreadable and the provider's variables are the defaults'; the host and the worker cap are
-    // the root's alone.
+    // The wrapper of this root is not the one the fake answers for, so the config is unreadable
+    // and the provider's variables are the defaults'; the host and the worker cap are the root's alone.
     expect(env).toEqual(providerEnv(DEFAULTS))
   })
 
@@ -976,29 +906,13 @@ describe("telling a child from the root", () => {
     })
 
   test("with no Bun on the machine, a child's commands name the Node the extension is given, with `/` separators on every system", async () => {
-    // Built with the host's path module: a `\` path on Windows, which the command writes with `/`.
     const { delivered } = await child({ bunSearch: NO_BUN, node: join("/opt/node", "bin", "node") })
     expect(delivered?.systemPrompt).toBe(
       "run '/opt/node/bin/node' --disable-warning=ExperimentalWarning '/pkg/scripts/holyagent-cli.js' status",
     )
   })
 
-  test("a Bun that exists but cannot be started is named in a notice to the root, which runs on Node meanwhile", async () => {
-    // cmd.exe would read the % in the package folder as syntax, so the bun.cmd shim is refused.
-    const { results } = await run(healthy("/missing"), {
-      platform: "win32",
-      platformPath: win32,
-      packageRoot: "C:\\Users\\me\\100%\\pkg",
-      bunSearch: {
-        env: { Path: "C:\\npm" },
-        exists: (path) => path === "C:\\npm\\bun.cmd",
-      },
-      node: "C:\\node\\node.exe",
-    })
-    const notices = JSON.stringify(results)
-    expect(notices).toContain("Bun was found but cannot be started")
-    expect(notices).toContain("runs on Node meanwhile")
-    // With no Bun at all there is nothing to fix: no notice, only the Node start.
+  test("with no Bun at all there is no refusal notice, only the Node start", async () => {
     const none = await run(healthy("/missing"), {
       bunSearch: NO_BUN,
       node: "/opt/node/bin/node",
@@ -1033,38 +947,35 @@ describe("telling a child from the root", () => {
     )
   })
 
-  test.skipIf(process.platform === "win32")(
-    "Unix prompt commands execute the installed agent bundle with their arguments",
-    async () => {
-      const directory = await mkdtemp(join(tmpdir(), "holyagent-prompt-"))
-      try {
-        const root = join(directory, "My Apps' $(touch injected); package")
-        const scripts = join(root, "scripts")
-        await mkdir(scripts, { recursive: true })
-        await Bun.write(join(scripts, "empty-bunfig.toml"), "")
-        await Bun.write(
-          join(scripts, "holyagent-cli.js"),
-          'console.log(Bun.argv.slice(2).join("\\n"))',
-        )
-        for (const prompt of [
-          "`holyagent-cli status --project 'my project'`",
-          `${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status --project 'my project'`,
-        ]) {
-          const command = fillPackageRoot(prompt, root).replaceAll("`", "")
-          const child = Bun.spawn(["sh", "-c", command], {
-            cwd: directory,
-            stdout: "pipe",
-            stderr: "pipe",
-          })
-          expect(await child.exited).toBe(0)
-          expect(await new Response(child.stdout).text()).toBe("status\n--project\nmy project\n")
-        }
-        expect(await Bun.file(join(directory, "injected")).exists()).toBe(false)
-      } finally {
-        await removeTemporary(directory)
+  test("Unix prompt commands execute the installed agent bundle with their arguments", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "holyagent-prompt-"))
+    try {
+      const root = join(directory, "My Apps' $(touch injected); package")
+      const scripts = join(root, "scripts")
+      await mkdir(scripts, { recursive: true })
+      await Bun.write(join(scripts, "empty-bunfig.toml"), "")
+      await Bun.write(
+        join(scripts, "holyagent-cli.js"),
+        'console.log(Bun.argv.slice(2).join("\\n"))',
+      )
+      for (const prompt of [
+        "`holyagent-cli status --project 'my project'`",
+        `${PI_ROOT_PLACEHOLDER}/scripts/holyagent-cli.js status --project 'my project'`,
+      ]) {
+        const command = fillPackageRoot(prompt, root).replaceAll("`", "")
+        const child = Bun.spawn(["sh", "-c", command], {
+          cwd: directory,
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        expect(await child.exited).toBe(0)
+        expect(await new Response(child.stdout).text()).toBe("status\n--project\nmy project\n")
       }
-    },
-  )
+      expect(await Bun.file(join(directory, "injected")).exists()).toBe(false)
+    } finally {
+      await removeTemporary(directory)
+    }
+  })
 })
 
 describe("the host and process variables", () => {

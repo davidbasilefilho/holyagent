@@ -11,7 +11,7 @@ import {
 } from "@holyagent/core/setup/json-file.ts"
 import { Effect, Option } from "effect"
 
-import { findCommand, pathWithBunBin } from "../src/setup/shell.ts"
+import { findCommand } from "../src/setup/shell.ts"
 import { installPrograms, programName, scratch } from "./setup-fixture.ts"
 
 let directory: string
@@ -81,7 +81,7 @@ describe("the JSON files setup edits", () => {
     expect(await readFile(file, "utf8")).toBe('{\n  "a": 1\n}\n')
     expect(await readdir(dirname(file))).toEqual(["settings.json"])
     await Effect.runPromise(writeJsonObject(file, { a: 2 }))
-    if (process.platform !== "win32") expect((await stat(file)).mode & 0o777).toBe(0o600)
+    expect((await stat(file)).mode & 0o777).toBe(0o600)
   })
 
   test("a stale temporary file is never overwritten and the target is left as it was", async () => {
@@ -127,16 +127,6 @@ describe("the JSON files setup edits", () => {
 })
 
 describe("finding commands", () => {
-  test("pathWithBunBin extends a Windows Path in place with BUN_INSTALL's bin", () => {
-    const found = pathWithBunBin(
-      { Path: "C:\\Windows;C:\\Tools" },
-      { home: "C:\\Users\\me", bunInstall: "D:\\bun", delimiter: ";", insensitive: true },
-    )
-    expect(found.key).toBe("Path")
-    expect(found.value.startsWith("C:\\Windows;C:\\Tools;")).toBe(true)
-    expect(found.bunBin).toContain("bun")
-  })
-
   test("findCommand looks on PATH, and in Bun's global bin directory only when asked", async () => {
     const onPath = join(directory, "onpath")
     await installPrograms(directory)

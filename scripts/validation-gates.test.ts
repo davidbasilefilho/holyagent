@@ -185,7 +185,7 @@ const running = (scenario: Scenario): string[] => {
   return [...ran].sort()
 }
 
-const FULL = ["check", "installers", "macos", "static", "tests", "windows", "windows-tests"]
+const FULL = ["check", "installers", "macos", "static", "tests"]
 
 describe("which jobs run", () => {
   test.each(["opened", "synchronize", "reopened"])(
@@ -206,7 +206,7 @@ describe("which jobs run", () => {
       ["description", { body: { from: "old" } }],
       ["title and description", { title: { from: "a" }, body: { from: "b" } }],
     ])(
-      "of the %s skips check, windows, macos and installers only when the lookup finds a validated tree",
+      "of the %s skips check, macos and installers only when the lookup finds a validated tree",
       (_, changes) => {
         expect(running(edit(changes, { lookup: "found" }))).toEqual(["branch-model", "reuse"])
       },
@@ -265,7 +265,7 @@ describe("which jobs run", () => {
   describe("the release pull request from next into main", () => {
     const release = { event: "pull_request", action: "opened", base: "main", head: "next" } as const
 
-    test("skips check, windows, macos and installers when the tree is already validated", () => {
+    test("skips check, macos and installers when the tree is already validated", () => {
       expect(running({ ...release, lookup: "found" })).toEqual([
         "branch-model",
         "preview-evidence",

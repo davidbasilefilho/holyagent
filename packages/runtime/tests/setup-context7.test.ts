@@ -9,13 +9,11 @@ import { lookupCtx7 } from "../../core/src/setup/context7.ts"
 import { findCommand, Shell, type ShellResult, type WhichOptions } from "../src/setup/shell.ts"
 import { scratch } from "./setup-fixture.ts"
 
-const windows = process.platform === "win32"
-const fixtureHome = windows ? "C:\\Fixture" : "/user"
-const MISE = join(fixtureHome, "bin", windows ? "mise.exe" : "mise")
+const fixtureHome = "/user"
+const MISE = join(fixtureHome, "bin", "mise")
 const ROOT = join(fixtureHome, "mise-data", "installs", "npm-ctx7", "0.13.1")
-const BIN = join(ROOT, "node_modules", ".bin", windows ? "ctx7.cmd" : "ctx7")
+const BIN = join(ROOT, "node_modules", ".bin", "ctx7")
 const list = ["--no-config", "ls", "--installed", "--json", "npm:ctx7"]
-const bins = ["--no-config", "bin-paths", "--json", "npm:ctx7@0.13.1"]
 
 const mock = (options: {
   readonly mise?: string
@@ -91,45 +89,6 @@ const mock = (options: {
   return { shell, queries, calls }
 }
 
-test("recognizes a registered npm:ctx7 under Windows mise without activating it or reading the project config", async () => {
-  const root = "C:\\Users\\Case Name\\mise\\installs\\npm-ctx7\\0.13.1"
-  const directory = `${root}\\bin`
-  const executable = `${directory}\\ctx7.cmd`
-  const mise = "C:\\Users\\Case Name\\bin\\mise.exe"
-  const home = "C:\\Users\\Case Name"
-  const project = "D:\\repo"
-  const fixture = mock({ mise, root, bin: executable, directory })
-  const env = { USERPROFILE: home, Path: project, MISE_CONFIG_FILE: `${project}\\mise.toml` }
-  expect(
-    await Effect.runPromise(lookupCtx7(env, project, "win32").pipe(Effect.provide(fixture.shell))),
-  ).toEqual({ kind: "mise", path: executable })
-  expect(fixture.queries).toContainEqual({
-    command: "mise",
-    options: {
-      strict: {
-        cwd: project,
-        platform: "win32",
-        excludeCheckout: true,
-        excludeIndependentCheckouts: true,
-      },
-    },
-  })
-  expect(fixture.queries).toContainEqual({ command: "ctx7", options: { directory } })
-  expect(fixture.calls).toEqual(
-    [list, bins].map((args) => ({
-      command: mise,
-      args,
-      cwd: home,
-      env: { MISE_OFFLINE: "1", MISE_AUTO_INSTALL: "0", MISE_NOT_FOUND_AUTO_INSTALL: "0" },
-    })),
-  )
-  expect(env).toEqual({
-    USERPROFILE: home,
-    Path: project,
-    MISE_CONFIG_FILE: `${project}\\mise.toml`,
-  })
-})
-
 test("nested checkout mise and its aliases are never run, but a user mise is still found", async () => {
   const { directory, remove } = await scratch("holyagent-ctx7-worktree-")
   try {
@@ -143,7 +102,7 @@ test("nested checkout mise and its aliases are never run, but a user mise is sti
     const binAlias = join(home, "bin-alias")
     const userBinAlias = join(project, "outside-alias")
     const cwdOutside = join(project, "cwd-outside")
-    const name = windows ? "mise.exe" : "mise"
+    const name = "mise"
     for (const dir of [nested, admin, checkoutBin, userBin]) await mkdir(dir, { recursive: true })
     await writeFile(join(project, ".git"), `gitdir: ${admin}\n`)
     await writeFile(join(admin, "HEAD"), "ref: refs/heads/main\n")
@@ -193,7 +152,7 @@ test("nested checkout mise and its aliases are never run, but a user mise is sti
 })
 
 test("PATH short-circuits mise and an empty installed inventory allows the existing Bun fallback", async () => {
-  const existing = mock({ path: join(fixtureHome, "bin", windows ? "ctx7.cmd" : "ctx7") })
+  const existing = mock({ path: join(fixtureHome, "bin", "ctx7") })
   expect(
     await Effect.runPromise(installCtx7({}, true).pipe(Effect.provide(existing.shell))),
   ).toEqual(["= ctx7: already installed"])
@@ -214,7 +173,7 @@ test.each([
   { verify: false },
   { root: "relative/path" },
   { root: join(fixtureHome, "ctx7", "not-the-parent"), bin: join(fixtureHome, "ctx7") },
-  { bin: join(fixtureHome, "outside", "the", "install", windows ? "ctx7.cmd" : "ctx7") },
+  { bin: join(fixtureHome, "outside", "the", "install", "ctx7") },
   { bin: join(ROOT, "ctx7\nother-line") },
 ])(
   "unverified mise output never selects the claimed command or requests a duplicate install %#",

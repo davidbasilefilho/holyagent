@@ -97,106 +97,92 @@ const interrupt = async (fiber: ReturnType<typeof Effect.runFork>) => {
 
 const CAS = "update-ref refs/heads/holyagent/state"
 
-test.skipIf(process.platform === "win32")(
-  "a different registered worktree resumes the recorded source",
-  async () => {
-    const f = await fixture(false)
-    try {
-      const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      f.addOther()
-      await f.source(f.other, "second")
-      const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(fiber)
-      const result = await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      expect(result.directory).toBe(state.directory)
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
-      expect(
-        await Bun.file(join(f.root, ".git", "holyagent", "migration", "journal.json")).exists(),
-      ).toBe(false)
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("a different registered worktree resumes the recorded source", async () => {
+  const f = await fixture(false)
+  try {
+    const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    f.addOther()
+    await f.source(f.other, "second")
+    const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(fiber)
+    const result = await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    expect(result.directory).toBe(state.directory)
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+    expect(
+      await Bun.file(join(f.root, ".git", "holyagent", "migration", "journal.json")).exists(),
+    ).toBe(false)
+  } finally {
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "initial discovery resumes all sources after a CAS interruption",
-  async () => {
-    const f = await fixture()
-    try {
-      await f.source(f.root, "first")
-      await f.source(f.other, "second")
-      const fiber = Effect.runFork(resolveState(f.root, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(fiber)
-      const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("initial discovery resumes all sources after a CAS interruption", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    await f.source(f.other, "second")
+    const fiber = Effect.runFork(resolveState(f.root, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(fiber)
+    const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+  } finally {
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "initial discovery survives interruption before a journal exists",
-  async () => {
-    const f = await fixture()
+test("initial discovery survives interruption before a journal exists", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    await f.source(f.other, "second")
+    const fiber = Effect.runFork(
+      resolveState(f.root, f.gateEnv("status --porcelain=v1", false), "create"),
+    )
+    await f.wait()
+    await interrupt(fiber)
+    expect(
+      await Bun.file(join(f.root, ".git", "holyagent", "migration", "journal.json")).exists(),
+    ).toBe(false)
+    expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe("Failure")
+    const state = await Effect.runPromise(resolveState(f.other, f.env, "create"))
+    expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+  } finally {
+    await f.close()
+  }
+})
+
+test("recovery refuses an unregistered source root", async () => {
+  const f = await fixture(false)
+  try {
+    await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    f.addOther()
+    await f.source(f.other, "second")
+    const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(fiber)
+    const foreign = await mkdtemp(join(await realpath(tmpdir()), "holyagent-foreign-root-"))
     try {
-      await f.source(f.root, "first")
-      await f.source(f.other, "second")
-      const fiber = Effect.runFork(
-        resolveState(f.root, f.gateEnv("status --porcelain=v1", false), "create"),
-      )
-      await f.wait()
-      await interrupt(fiber)
-      expect(
-        await Bun.file(join(f.root, ".git", "holyagent", "migration", "journal.json")).exists(),
-      ).toBe(false)
-      expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe(
+      const journal = join(f.root, ".git", "holyagent", "migration", "journal.json")
+      const record = JSON.parse(await readFile(journal, "utf8")) as { sourceRoot: string }
+      record.sourceRoot = foreign
+      const forged = JSON.stringify(record)
+      await writeFile(journal, forged)
+      expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "create")))._tag).toBe(
         "Failure",
       )
-      const state = await Effect.runPromise(resolveState(f.other, f.env, "create"))
-      expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+      expect(await readFile(journal, "utf8")).toBe(forged)
+      expect(await readFile(join(f.other, ".holyagent", "second"), "utf8")).toBe("second")
     } finally {
-      await f.close()
+      await rm(foreign, { recursive: true, force: true })
     }
-  },
-)
-
-test.skipIf(process.platform === "win32")(
-  "recovery refuses an unregistered source root",
-  async () => {
-    const f = await fixture(false)
-    try {
-      await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      f.addOther()
-      await f.source(f.other, "second")
-      const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(fiber)
-      const foreign = await mkdtemp(join(await realpath(tmpdir()), "holyagent-foreign-root-"))
-      try {
-        const journal = join(f.root, ".git", "holyagent", "migration", "journal.json")
-        const record = JSON.parse(await readFile(journal, "utf8")) as { sourceRoot: string }
-        record.sourceRoot = foreign
-        const forged = JSON.stringify(record)
-        await writeFile(journal, forged)
-        expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "create")))._tag).toBe(
-          "Failure",
-        )
-        expect(await readFile(journal, "utf8")).toBe(forged)
-        expect(await readFile(join(f.other, ".holyagent", "second"), "utf8")).toBe("second")
-      } finally {
-        await rm(foreign, { recursive: true, force: true })
-      }
-    } finally {
-      await f.close()
-    }
-  },
-)
+  } finally {
+    await f.close()
+  }
+})
 
 const sweepMarker = async (root: string) => {
   const parent = join(root, ".git", "holyagent")
@@ -205,200 +191,176 @@ const sweepMarker = async (root: string) => {
   return join(parent, names[0]!)
 }
 
-test.skipIf(process.platform === "win32")(
-  "an old journal gains a durable sweep before a second interruption",
-  async () => {
-    const f = await fixture()
-    try {
-      await f.source(f.root, "first")
-      await f.source(f.other, "second")
-      const first = Effect.runFork(resolveState(f.root, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(first)
-      await rm(await sweepMarker(f.root)) // A journal produced by the previous release had no marker.
-      await f.resetGate()
-      const second = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(second)
-      await sweepMarker(f.root)
-      const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
-    } finally {
-      await f.release()
-      await f.close()
-    }
-  },
-)
+test("an old journal gains a durable sweep before a second interruption", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    await f.source(f.other, "second")
+    const first = Effect.runFork(resolveState(f.root, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(first)
+    await rm(await sweepMarker(f.root)) // A journal produced by the previous release had no marker.
+    await f.resetGate()
+    const second = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(second)
+    await sweepMarker(f.root)
+    const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "revocation during the first sweep leaves its marker and sources recoverable",
-  async () => {
-    const f = await fixture()
-    try {
-      await f.source(f.root, "first")
-      await f.source(f.other, "second")
-      let allowed = true
-      const authorize = Effect.suspend(() => (allowed ? Effect.void : Effect.fail("revoked")))
-      const fiber = Effect.runFork(
-        resolveState(
-          f.root,
-          f.gateEnv("status --porcelain=v1", false),
-          "create",
-          true,
-          undefined,
-          authorize,
-          () => allowed,
-        ),
-      )
-      await f.wait()
-      allowed = false
-      await f.release()
-      expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
-      await sweepMarker(f.root)
-      expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe(
-        "Failure",
-      )
-      expect(await readFile(join(f.root, ".holyagent", "first"), "utf8")).toBe("first")
-      allowed = true
-      const state = await Effect.runPromise(
-        resolveState(f.other, f.env, "create", true, undefined, authorize, () => allowed),
-      )
-      expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
-    } finally {
-      await f.release()
-      await f.close()
-    }
-  },
-)
+test("revocation during the first sweep leaves its marker and sources recoverable", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    await f.source(f.other, "second")
+    let allowed = true
+    const authorize = Effect.suspend(() => (allowed ? Effect.void : Effect.fail("revoked")))
+    const fiber = Effect.runFork(
+      resolveState(
+        f.root,
+        f.gateEnv("status --porcelain=v1", false),
+        "create",
+        true,
+        undefined,
+        authorize,
+        () => allowed,
+      ),
+    )
+    await f.wait()
+    allowed = false
+    await f.release()
+    expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
+    await sweepMarker(f.root)
+    expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe("Failure")
+    expect(await readFile(join(f.root, ".holyagent", "first"), "utf8")).toBe("first")
+    allowed = true
+    const state = await Effect.runPromise(
+      resolveState(f.other, f.env, "create", true, undefined, authorize, () => allowed),
+    )
+    expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "a registered source replaced by a foreign link is not used for recovery",
-  async () => {
-    const f = await fixture(false)
-    const foreign = await mkdtemp(join(await realpath(tmpdir()), "holyagent-foreign-root-"))
-    try {
-      await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      f.addOther()
-      await f.source(f.other, "second")
-      const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
-      await f.wait()
-      await interrupt(fiber)
-      const journal = join(f.root, ".git", "holyagent", "migration", "journal.json")
-      const before = await readFile(journal, "utf8")
-      const saved = join(f.root, "saved-other")
-      await rename(f.other, saved)
-      await symlink(foreign, f.other)
-      expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "create")))._tag).toBe(
-        "Failure",
-      )
-      expect(await readFile(journal, "utf8")).toBe(before)
-      expect(await readFile(join(saved, ".holyagent", "second"), "utf8")).toBe("second")
-      expect(await readdir(foreign)).toEqual([])
-    } finally {
-      await f.release()
-      await rm(foreign, { recursive: true, force: true })
-      await f.close()
-    }
-  },
-)
+test("a registered source replaced by a foreign link is not used for recovery", async () => {
+  const f = await fixture(false)
+  const foreign = await mkdtemp(join(await realpath(tmpdir()), "holyagent-foreign-root-"))
+  try {
+    await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    f.addOther()
+    await f.source(f.other, "second")
+    const fiber = Effect.runFork(resolveState(f.other, f.gateEnv(CAS, true), "create"))
+    await f.wait()
+    await interrupt(fiber)
+    const journal = join(f.root, ".git", "holyagent", "migration", "journal.json")
+    const before = await readFile(journal, "utf8")
+    const saved = join(f.root, "saved-other")
+    await rename(f.other, saved)
+    await symlink(foreign, f.other)
+    expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "create")))._tag).toBe(
+      "Failure",
+    )
+    expect(await readFile(journal, "utf8")).toBe(before)
+    expect(await readFile(join(saved, ".holyagent", "second"), "utf8")).toBe("second")
+    expect(await readdir(foreign)).toEqual([])
+  } finally {
+    await f.release()
+    await rm(foreign, { recursive: true, force: true })
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "a linked sweep marker is refused without following or removing it",
-  async () => {
-    const f = await fixture()
-    try {
-      await f.source(f.root, "first")
-      const fiber = Effect.runFork(
-        resolveState(f.root, f.gateEnv("status --porcelain=v1", false), "create"),
-      )
-      await f.wait()
-      await interrupt(fiber)
-      const marker = await sweepMarker(f.root)
-      const victim = join(f.root, "victim")
-      await writeFile(victim, "keep")
-      await rm(marker)
-      await symlink(victim, marker)
-      expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe(
-        "Failure",
-      )
-      expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "create")))._tag).toBe(
-        "Failure",
-      )
-      expect(await readFile(victim, "utf8")).toBe("keep")
-      expect(await readFile(join(f.root, ".holyagent", "first"), "utf8")).toBe("first")
-    } finally {
-      await f.release()
-      await f.close()
-    }
-  },
-)
+test("a linked sweep marker is refused without following or removing it", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    const fiber = Effect.runFork(
+      resolveState(f.root, f.gateEnv("status --porcelain=v1", false), "create"),
+    )
+    await f.wait()
+    await interrupt(fiber)
+    const marker = await sweepMarker(f.root)
+    const victim = join(f.root, "victim")
+    await writeFile(victim, "keep")
+    await rm(marker)
+    await symlink(victim, marker)
+    expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "peek")))._tag).toBe("Failure")
+    expect((await Effect.runPromiseExit(resolveState(f.other, f.env, "create")))._tag).toBe(
+      "Failure",
+    )
+    expect(await readFile(victim, "utf8")).toBe("keep")
+    expect(await readFile(join(f.root, ".holyagent", "first"), "utf8")).toBe("first")
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "sweep cleanup refuses a marker replaced during authorization",
-  async () => {
-    const f = await fixture()
-    try {
-      await f.source(f.root, "first")
-      const parent = join(f.root, ".git", "holyagent")
-      const victim = join(f.root, "victim")
-      await writeFile(victim, "keep")
-      let replaced = false
-      const authorize = Effect.promise(async () => {
-        if (replaced) return
-        const names = await readdir(parent).catch(() => [] as string[])
-        const name = names.find((item) => item.endsWith(".migration-sweep"))
-        if (name === undefined) return
-        const marker = join(parent, name)
-        const tree = marker.slice(0, -".migration-sweep".length)
-        const journal = join(parent, "migration", "journal.json")
-        if (
-          (await Bun.file(join(tree, ".holyagent", "first")).exists()) &&
-          !(await Bun.file(journal).exists())
-        ) {
-          await rm(marker)
-          await symlink(victim, marker)
-          replaced = true
-        }
-      })
-      const exit = await Effect.runPromiseExit(
-        resolveState(f.root, f.env, "create", true, undefined, authorize, () => true),
-      )
-      expect(replaced).toBe(true)
-      expect(exit._tag).toBe("Failure")
-      const marker = await sweepMarker(f.root)
-      expect(await readFile(marker, "utf8")).toBe("keep")
-      expect(await readFile(victim, "utf8")).toBe("keep")
-      expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "peek")))._tag).toBe(
-        "Failure",
-      )
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("sweep cleanup refuses a marker replaced during authorization", async () => {
+  const f = await fixture()
+  try {
+    await f.source(f.root, "first")
+    const parent = join(f.root, ".git", "holyagent")
+    const victim = join(f.root, "victim")
+    await writeFile(victim, "keep")
+    let replaced = false
+    const authorize = Effect.promise(async () => {
+      if (replaced) return
+      const names = await readdir(parent).catch(() => [] as string[])
+      const name = names.find((item) => item.endsWith(".migration-sweep"))
+      if (name === undefined) return
+      const marker = join(parent, name)
+      const tree = marker.slice(0, -".migration-sweep".length)
+      const journal = join(parent, "migration", "journal.json")
+      if (
+        (await Bun.file(join(tree, ".holyagent", "first")).exists()) &&
+        !(await Bun.file(journal).exists())
+      ) {
+        await rm(marker)
+        await symlink(victim, marker)
+        replaced = true
+      }
+    })
+    const exit = await Effect.runPromiseExit(
+      resolveState(f.root, f.env, "create", true, undefined, authorize, () => true),
+    )
+    expect(replaced).toBe(true)
+    expect(exit._tag).toBe("Failure")
+    const marker = await sweepMarker(f.root)
+    expect(await readFile(marker, "utf8")).toBe("keep")
+    expect(await readFile(victim, "utf8")).toBe("keep")
+    expect((await Effect.runPromiseExit(resolveState(f.root, f.env, "peek")))._tag).toBe("Failure")
+  } finally {
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "initial discovery includes a registered worktree whose path contains a newline",
-  async () => {
-    const f = await fixture(false)
-    try {
-      const unusual = join(f.root, "line\nbreak ")
-      f.git("worktree", "add", "-b", "unusual", unusual)
-      await f.source(f.root, "first")
-      await f.source(unusual, "second")
-      const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
-      expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
-      expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("initial discovery includes a registered worktree whose path contains a newline", async () => {
+  const f = await fixture(false)
+  try {
+    const unusual = join(f.root, "line\nbreak ")
+    f.git("worktree", "add", "-b", "unusual", unusual)
+    await f.source(f.root, "first")
+    await f.source(unusual, "second")
+    const state = await Effect.runPromise(resolveState(f.root, f.env, "create"))
+    expect(await readFile(join(state.directory, "first"), "utf8")).toBe("first")
+    expect(await readFile(join(state.directory, "second"), "utf8")).toBe("second")
+  } finally {
+    await f.close()
+  }
+})
 
 // Completing a real Git migration includes repeated native ACL checks on Windows.
-const terminalBudget = process.platform === "win32" ? 45_000 : 5_000
+const terminalBudget = 5_000
 
 const terminalSweepRevocation = async () => {
   const f = await fixture(false)

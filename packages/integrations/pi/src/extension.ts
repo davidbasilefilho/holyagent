@@ -33,7 +33,6 @@ import {
 import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
 import { toPosix } from "@holyagent/core/domain/paths.ts"
-import { cmdExeArguments, type CmdLaunch } from "@holyagent/core/pi/bash/cmd.ts"
 import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
 import {
   enabledPiProviders,
@@ -43,7 +42,6 @@ import {
 } from "@holyagent/core/pi/provider.ts"
 import {
   deactivatedT3Tools,
-  POWERSHELL_ENTRY,
   rootActiveTools,
   type ToolArgs,
   toolArgs,
@@ -805,15 +803,9 @@ export interface ExtensionOptions {
    * default. A test passes its own, so the process keeps its variables.
    */
   readonly env?: Record<string, string | undefined>
-  /**
-   * The path module of the platform the package is installed on; the process's own by default. A
-   * test passes `win32` to stand in for Windows.
-   */
+  /** The path module of the platform the package is installed on; the process's own by default. */
   readonly platformPath?: Pick<typeof nodePath, "join" | "sep">
-  /**
-   * The platform the package is installed on; the process's own by default. A test passes `win32`
-   * to stand in for Windows.
-   */
+  /** The platform the package is installed on; the process's own by default. */
   readonly platform?: NodeJS.Platform
   /**
    * Where Bun is looked up, the process's own environment and file system by default. A test passes
@@ -914,38 +906,31 @@ const hasExecutableBit = (path: string): boolean =>
     ),
   )
 
-// A folder a shell would search from anywhere: a rooted POSIX path, or a Windows drive or UNC path.
-// A relative one (`bin`, `./node_modules/.bin`) names a place under the working directory, which is
-// not where the program starts.
-const ABSOLUTE_FOLDER = { posix: /^\//, win32: /^(?:[a-zA-Z]:[\\/]|[\\/]{2})/ }
+// A folder a shell would search from anywhere: a rooted POSIX path. A relative one (`bin`,
+// `./node_modules/.bin`) names a place under the working directory, which is not where the program
+// starts.
+const ABSOLUTE_FOLDER = /^\//
 
 /**
  * Finds Bun in the order the `scripts/holyagent` wrapper does: on `PATH`, then `$BUN_INSTALL/bin`,
- * then `~/.bun/bin` (the home folder is `USERPROFILE` on Windows, else `HOME`). On Windows Bun is
- * `bun.exe`, and on `PATH` a `bun.cmd` shim (an npm global install) counts too, after the `bun.exe`
- * of the same folder. An empty variable counts as unset, and a relative `PATH` entry (an empty one
+ * then `~/.bun/bin`. An empty variable counts as unset, and a relative `PATH` entry (an empty one
  * included) is skipped, since it would name a place under the working directory, which is not where
- * Bun starts. On POSIX a file without an executable bit is skipped, as `command -v` does. `refusal`
- * names why a program that exists cannot be started; such a program is passed over for the next
- * one, and a miss then says why. The program is a full path, so no lookup in the working directory
- * can pick a planted `bun`. A miss says where Bun was looked for.
+ * Bun starts. A file without an executable bit is skipped, as `command -v` does. `refusal` names
+ * why a program that exists cannot be started; such a program is passed over for the next one, and
+ * a miss then says why. The program is a full path, so no lookup in the working directory can pick
+ * a planted `bun`. A miss says where Bun was looked for.
  */
 export const findBun = (
-  platform: NodeJS.Platform,
+  _platform: NodeJS.Platform,
   platformPath: Pick<typeof nodePath, "join">,
   { env = process.env, exists = isFile, executable = hasExecutableBit }: BunSearch = {},
   refusal: (program: string) => string | undefined = () => undefined,
 ): BunLookup => {
-  const windows = platform === "win32"
   const value = (name: string): string | undefined => {
-    const key = Object.keys(env).find((entry) =>
-      windows ? entry.toUpperCase() === name : entry === name,
-    )
-    const given = key === undefined ? undefined : env[key]
+    const given = env[name]
     return given === "" ? undefined : given
   }
-  const names = windows ? ["bun.exe", "bun.cmd"] : ["bun"]
-  const home = windows ? (value("USERPROFILE") ?? value("HOME")) : value("HOME")
+  const home = value("HOME")
   const installs = [
     ...new Set(
       [
@@ -954,18 +939,12 @@ export const findBun = (
       ].flatMap((install) => (install === undefined ? [] : [platformPath.join(install, "bin")])),
     ),
   ]
-  const onPath = (value("PATH") ?? "")
-    .split(windows ? ";" : ":")
-    .map((folder) => (windows ? folder.replace(/^"(.*)"$/, "$1") : folder))
-    .filter((folder) => ABSOLUTE_FOLDER[windows ? "win32" : "posix"].test(folder))
-  const searched = onPath.flatMap((folder) => names.map((name) => platformPath.join(folder, name)))
-  const candidates = [
-    ...searched,
-    ...installs.map((folder) => platformPath.join(folder, names[0] ?? "bun")),
-  ]
+  const onPath = (value("PATH") ?? "").split(":").filter((folder) => ABSOLUTE_FOLDER.test(folder))
+  const searched = onPath.map((folder) => platformPath.join(folder, "bun"))
+  const candidates = [...searched, ...installs.map((folder) => platformPath.join(folder, "bun"))]
   const refused: Array<string> = []
   const program = candidates.find((candidate) => {
-    if (!exists(candidate) || (!windows && !executable(candidate))) return false
+    if (!exists(candidate) || !executable(candidate)) return false
     const reason = refusal(candidate)
     if (reason !== undefined) refused.push(`${candidate}: ${reason}`)
     return reason === undefined
@@ -986,8 +965,7 @@ export const findBun = (
  * The Bun arguments that run an installed package's bundled CLI: the flags the `scripts/holyagent`
  * wrapper passes (see {@link bunFlags}), then `scripts/holyagent.js`. Without them Bun would read
  * the project's `.env` and `bunfig.toml`, which the project could use to redirect the state folder
- * or preload code. Bun is started directly, since the extension has to work where there is no `sh`
- * (native Windows); the path module is a parameter so a test can stand in for Windows.
+ * or preload code. Bun is started directly instead of through `sh`.
  */
 export const runtimeArgs = (
   packageRoot: string,
@@ -1017,13 +995,6 @@ export const nodeScriptArgs = (
   script: string,
   platformPath: Pick<typeof nodePath, "join"> = nodePath,
 ): ReadonlyArray<string> => [...NODE_FLAGS, platformPath.join(packageRoot, "scripts", script)]
-
-/**
- * What `cmd.exe` reports as the exit code of a program it cannot find. Pi's `exec` starts a program
- * without a shell, and on Windows Node refuses to start the `pi.cmd` that npm installs that way, so
- * `pi` runs through `cmd.exe /c`.
- */
-export const CMD_NOT_FOUND = 9009
 
 // A notice is built from text a project or Pi printed, so it loses its control characters.
 const oneLine = (text: string): string => printable(text).replace(/\s+/g, " ").trim()
@@ -1249,10 +1220,8 @@ export const createExtension =
     coreServices,
   }: ExtensionOptions = {}) =>
   (pi: ExtensionAPI): void => {
-    const windows = platform === "win32"
     // Bun is looked up when first needed, since the extension may load before an install finishes;
-    // a miss is looked up again, a hit is kept until it is gone or cmd.exe cannot start it with a
-    // command's arguments.
+    // a miss is looked up again, a hit is kept.
     let bun: string | undefined
     // Whether the shell the model's commands run in finds that Bun by its bare name.
     let bunOnPath = true
@@ -1264,75 +1233,59 @@ export const createExtension =
     // children of this process until they exit, and the shutdown waits for all of them.
     const running = new Set<Promise<void>>()
 
-    // Every program starts in the package's own folder, never the project's: on Windows a bare
-    // `bun` or `git` is looked up in the working directory first, where a project could plant one.
-    // The project is named in the arguments instead.
+    // Every program starts in the package's own folder, never the project's. The project is named
+    // in the arguments instead.
     //
     // A command that is stopped (the deadline, a sibling that failed, a newer collection or the
     // shutdown) is awaited: the effect ends only once Pi's exec has settled, or the grace has passed
-    // for a process that does not exit, so no process outlives the gather. On Windows a process still
-    // running holds its working directory, here the project's. A start that throws is a failed
-    // command too.
-    // On Windows `pi` and an npm-installed `bun.cmd` are `.cmd` shims, which only a shell starts.
-    const isShim = (command: string) => windows && (command === "pi" || /\.cmd$/i.test(command))
-    const launchOf = (command: string, args: ReadonlyArray<string>): CmdLaunch =>
-      isShim(command) ? cmdExeArguments(command, args) : { ok: true, args }
+    // for a process that does not exit, so no process outlives the gather. A start that throws is a
+    // failed command too.
     const exec = (signal: AbortSignal, command: string, args: ReadonlyArray<string>) => {
       const failed = (reason: string) => new CommandFailed({ command: args.join(" "), reason })
-      const launch = launchOf(command, args)
-      const program = isShim(command) ? "cmd.exe" : command
       type Answer = Effect.Effect<ExecResult, CommandFailed>
-      return !launch.ok
-        ? Effect.fail(failed(launch.reason))
-        : signal.aborted
-          ? Effect.fail(failed("it was stopped"))
-          : Effect.acquireUseRelease(
-              Effect.try({
-                try: () => {
-                  const stop = new AbortController()
-                  const settled = pi
-                    .exec(program, [...launch.args], {
-                      cwd: packageRoot,
-                      signal: AbortSignal.any([signal, stop.signal]),
-                      timeout: COMMAND_TIMEOUT_MS,
-                    })
-                    .then<Answer, Answer>(
-                      (result) => Effect.succeed(result),
-                      (cause) => Effect.fail(failed(String(cause))),
-                    )
-                  return { stop, settled }
-                },
-                catch: (cause) => failed(String(cause)),
-              }),
-              ({ settled }) =>
-                Effect.callback<ExecResult, CommandFailed>((resume) => {
-                  void settled.then((answer) => resume(answer))
-                  const stopped = () => resume(Effect.fail(failed("it was stopped")))
-                  if (signal.aborted) stopped()
-                  signal.addEventListener("abort", stopped, { once: true })
-                  return Effect.sync(() => signal.removeEventListener("abort", stopped))
-                }),
-              ({ stop, settled }, exit) => {
-                // A command that answered has exited; any other end stops it and waits for its exit.
-                if (Exit.isSuccess(exit)) return Effect.void
-                stop.abort()
-                return exited(settled, graceMs)
+      return signal.aborted
+        ? Effect.fail(failed("it was stopped"))
+        : Effect.acquireUseRelease(
+            Effect.try({
+              try: () => {
+                const stop = new AbortController()
+                const settled = pi
+                  .exec(command, [...args], {
+                    cwd: packageRoot,
+                    signal: AbortSignal.any([signal, stop.signal]),
+                    timeout: COMMAND_TIMEOUT_MS,
+                  })
+                  .then<Answer, Answer>(
+                    (result) => Effect.succeed(result),
+                    (cause) => Effect.fail(failed(String(cause))),
+                  )
+                return { stop, settled }
               },
-            )
+              catch: (cause) => failed(String(cause)),
+            }),
+            ({ settled }) =>
+              Effect.callback<ExecResult, CommandFailed>((resume) => {
+                void settled.then((answer) => resume(answer))
+                const stopped = () => resume(Effect.fail(failed("it was stopped")))
+                if (signal.aborted) stopped()
+                signal.addEventListener("abort", stopped, { once: true })
+                return Effect.sync(() => signal.removeEventListener("abort", stopped))
+              }),
+            ({ stop, settled }, exit) => {
+              // A command that answered has exited; any other end stops it and waits for its exit.
+              if (Exit.isSuccess(exit)) return Effect.void
+              stop.abort()
+              return exited(settled, graceMs)
+            },
+          )
     }
 
-    // The Bun that starts `argv`: the one found before while cmd.exe can still start it with these
-    // arguments, else the next one on the search path, or why there is none.
-    const bunFor = (
-      argv: ReadonlyArray<string>,
-    ):
+    // The Bun that starts a bundle, or why there is none.
+    const bunFor = ():
       | { readonly ok: true; readonly program: string }
       | { readonly ok: false; readonly reason: string; readonly refused: boolean } => {
-      if (bun === undefined || !launchOf(bun, argv).ok) {
-        const lookup = findBun(platform, platformPath, bunSearch, (candidate) => {
-          const launch = launchOf(candidate, argv)
-          return launch.ok ? undefined : launch.reason
-        })
+      if (bun === undefined) {
+        const lookup = findBun(platform, platformPath, bunSearch)
         if (!lookup.found) return { ok: false, reason: lookup.looked, refused: lookup.refused }
         bun = lookup.program
         bunOnPath = lookup.onPath
@@ -1357,7 +1310,7 @@ export const createExtension =
         }
       | { readonly ok: false; readonly reason: string } => {
       const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest]
-      const found = bunFor(argv)
+      const found = bunFor()
       if (!found.ok)
         return node === undefined
           ? { ok: false, reason: `${found.reason}; there is no Node to run it on instead` }
@@ -1367,27 +1320,17 @@ export const createExtension =
               args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
               fallback: { reason: found.reason, refused: found.refused },
             }
-      const launch = launchOf(found.program, argv)
-      return launch.ok
-        ? {
-            ok: true,
-            program: isShim(found.program) ? "cmd.exe" : found.program,
-            args: launch.args,
-          }
-        : { ok: false, reason: launch.reason }
+      return { ok: true, program: found.program, args: argv }
     }
 
     // The program the model's commands name for the agent CLI, with `/` separators: the Node that
     // runs Pi when no Bun is found, or the full path of a Bun found where a shell would not look
     // (`~/.bun/bin` of a Pi started from a desktop, whose shell has no such `PATH`); nothing while
-    // the bare name `bun` finds it, so the commands name Bun. A `.cmd` shim stays a bare name,
-    // since only `cmd.exe` starts it.
+    // the bare name `bun` finds it, so the commands name Bun.
     const modelRuntime = (): { readonly node?: string; readonly bun?: string } => {
-      const found = bunFor(scriptArgs(packageRoot, "holyagent-cli.js", platformPath))
+      const found = bunFor()
       if (!found.ok) return node === undefined ? {} : { node: toPosix(node, platformPath.sep) }
-      return bunOnPath || isShim(found.program)
-        ? {}
-        : { bun: toPosix(found.program, platformPath.sep) }
+      return bunOnPath ? {} : { bun: toPosix(found.program, platformPath.sep) }
     }
     const fill = (text: string) => fillPackageRoot(text, packageRoot, platformPath, modelRuntime())
 
@@ -1740,12 +1683,8 @@ export const createExtension =
           Effect.map((result) => {
             // Pi's exec reports a program that did not start (a missing `pi`) as exit 1 with the
             // spawn error on standard error, which `pi auth check` would read as "not logged in".
-            // Under `cmd.exe` on Windows a missing `pi` is its exit code 9009 instead.
             const unstarted =
-              (result.code === 1 &&
-                result.stdout === "" &&
-                SPAWN_FAILURE.test(result.stderr.trim())) ||
-              (windows && result.code === CMD_NOT_FOUND)
+              result.code === 1 && result.stdout === "" && SPAWN_FAILURE.test(result.stderr.trim())
             unanswered ||= result.killed || unstarted
             return {
               exitCode: unstarted ? 127 : result.code,
@@ -1790,8 +1729,7 @@ export const createExtension =
       void ended.then(() => running.delete(ended))
     }
 
-    // The root's tools: its active selection plus its own tools, minus its excluded ones. On
-    // Windows its own tools include `powershell`, beside the default `bash` that needs Git Bash.
+    // The root's tools: its active selection plus its own tools, minus its excluded ones.
     // Under T3 Code the tools of T3 the root keeps off (see isDeactivatedT3Tool) go too, as exact
     // names. A failure is a notice, not an error that reaches Pi.
     const applyRootTools = (
@@ -1802,13 +1740,12 @@ export const createExtension =
         Effect.try({
           try: () => {
             const registered = pi.getAllTools().map(({ name }) => name)
-            const added = windows ? { ...tools, tools: [...tools.tools, POWERSHELL_ENTRY] } : tools
             const selection = t3
               ? {
-                  ...added,
-                  excludeTools: [...added.excludeTools, ...deactivatedT3Tools(registered)],
+                  ...tools,
+                  excludeTools: [...tools.excludeTools, ...deactivatedT3Tools(registered)],
                 }
-              : added
+              : tools
             pi.setActiveTools([...rootActiveTools(selection, pi.getActiveTools(), registered)])
           },
           catch: (cause) => notice(`the root's tools were not applied: ${String(cause)}`),

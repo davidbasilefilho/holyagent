@@ -7,7 +7,7 @@ import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, vcs } from "./vcs-fixtures.ts"
 
 // Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup, 65_000)
 

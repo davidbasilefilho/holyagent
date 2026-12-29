@@ -213,39 +213,36 @@ describe("direct shared application operations", () => {
       await f.close()
     }
   })
-  test.skipIf(process.platform === "win32")(
-    "interrupting a Node subprocess kills its helper process group",
-    async () => {
-      const f = await fixture()
-      try {
-        const marker = join(f.cwd, "process.json")
-        const script = `const fs=require("node:fs");const {spawn}=require("node:child_process");const child=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});fs.writeFileSync(process.argv[1],JSON.stringify({parent:process.pid,child:child.pid}));setInterval(()=>{},1000)`
-        const env = Object.fromEntries(
-          Object.entries(process.env).filter(
-            (entry): entry is [string, string] => entry[1] !== undefined,
-          ),
-        )
-        const fiber = Effect.runFork(spawn("node", ["-e", script, marker], { cwd: f.cwd, env }))
-        for (let attempt = 0; attempt < 100 && !(await Bun.file(marker).exists()); attempt++)
-          await Bun.sleep(20)
-        const pids = JSON.parse(await readFile(marker, "utf8")) as { parent: number; child: number }
-        expect(pids.parent).toBeGreaterThan(1)
-        expect(pids.child).toBeGreaterThan(1)
-        await Effect.runPromise(Fiber.interrupt(fiber))
-        const alive = (pid: number) => {
-          const result = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" })
-          const state = result.stdout.trim()
-          return state !== "" && !state.startsWith("Z")
-        }
-        for (let attempt = 0; attempt < 100 && (alive(pids.parent) || alive(pids.child)); attempt++)
-          await Bun.sleep(20)
-        expect(alive(pids.parent)).toBe(false)
-        expect(alive(pids.child)).toBe(false)
-      } finally {
-        await f.close()
+  test("interrupting a Node subprocess kills its helper process group", async () => {
+    const f = await fixture()
+    try {
+      const marker = join(f.cwd, "process.json")
+      const script = `const fs=require("node:fs");const {spawn}=require("node:child_process");const child=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"});fs.writeFileSync(process.argv[1],JSON.stringify({parent:process.pid,child:child.pid}));setInterval(()=>{},1000)`
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(
+          (entry): entry is [string, string] => entry[1] !== undefined,
+        ),
+      )
+      const fiber = Effect.runFork(spawn("node", ["-e", script, marker], { cwd: f.cwd, env }))
+      for (let attempt = 0; attempt < 100 && !(await Bun.file(marker).exists()); attempt++)
+        await Bun.sleep(20)
+      const pids = JSON.parse(await readFile(marker, "utf8")) as { parent: number; child: number }
+      expect(pids.parent).toBeGreaterThan(1)
+      expect(pids.child).toBeGreaterThan(1)
+      await Effect.runPromise(Fiber.interrupt(fiber))
+      const alive = (pid: number) => {
+        const result = spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" })
+        const state = result.stdout.trim()
+        return state !== "" && !state.startsWith("Z")
       }
-    },
-  )
+      for (let attempt = 0; attempt < 100 && (alive(pids.parent) || alive(pids.child)); attempt++)
+        await Bun.sleep(20)
+      expect(alive(pids.parent)).toBe(false)
+      expect(alive(pids.child)).toBe(false)
+    } finally {
+      await f.close()
+    }
+  })
   const rejectLinkedTarget = async () => {
     const f = await fixture()
     const linked = `${f.cwd}-linked`
@@ -287,7 +284,7 @@ describe("direct shared application operations", () => {
   test(
     "direct ownership checks accept a linked worktree's files as a work location and reject its state folder",
     rejectLinkedTarget,
-    process.platform === "win32" ? 30_000 : 5_000,
+    5_000,
   )
   test("direct migration preserves legacy state and makes its records readable", async () => {
     const f = await fixture()

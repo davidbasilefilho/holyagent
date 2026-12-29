@@ -205,17 +205,14 @@ describe("operational path validation", () => {
     expect((await validate(join(above, "home", "agent")))._tag).toBe("Success")
   })
 
-  test.skipIf(process.platform === "win32")(
-    "resolves symlinks and rejects dangling aliases",
-    async () => {
-      await symlink(root, join(home, "repo-alias"))
-      await symlink(join(base, "missing"), join(home, "dangling"))
-      expect((await validate(join(home, "repo-alias", "new")))._tag).toBe("Failure")
-      expect((await validate(join(home, "dangling", "new")))._tag).toBe("Failure")
-      await symlink(home, join(root, "external-alias"))
-      expect((await validate(join(root, "external-alias", "new")))._tag).toBe("Failure")
-    },
-  )
+  test("resolves symlinks and rejects dangling aliases", async () => {
+    await symlink(root, join(home, "repo-alias"))
+    await symlink(join(base, "missing"), join(home, "dangling"))
+    expect((await validate(join(home, "repo-alias", "new")))._tag).toBe("Failure")
+    expect((await validate(join(home, "dangling", "new")))._tag).toBe("Failure")
+    await symlink(home, join(root, "external-alias"))
+    expect((await validate(join(root, "external-alias", "new")))._tag).toBe("Failure")
+  })
 })
 
 describe.each(["claude", "pi"])("%s host", (host) => {
@@ -269,23 +266,20 @@ describe.each(["claude", "pi"])("%s host", (host) => {
     expect(blocked.code).toBe(3)
   })
 
-  test.skipIf(process.platform === "win32")(
-    "rechecks a saved draft after an alias changes",
-    async () => {
-      expect((await cli(["intent", "create"], { objective: "Operate" })).code).toBe(0)
-      const target = join(home, "later", "file")
-      const draft = {
-        roleTask: "Worker.implementation",
-        objective: "External",
-        criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-        operationalResources: resource(target),
-      }
-      const created = await cli(["assignment", "create"], draft)
-      expect(created.code).toBe(0)
-      const id = String((decode(created.stdout) as { id: string }).id)
-      await symlink(root, join(home, "later"))
-      const refused = await cli(["assignment", "dispatch"], { id })
-      expect(refused.stderr).toContain("overlaps a repository worktree")
-    },
-  )
+  test("rechecks a saved draft after an alias changes", async () => {
+    expect((await cli(["intent", "create"], { objective: "Operate" })).code).toBe(0)
+    const target = join(home, "later", "file")
+    const draft = {
+      roleTask: "Worker.implementation",
+      objective: "External",
+      criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+      operationalResources: resource(target),
+    }
+    const created = await cli(["assignment", "create"], draft)
+    expect(created.code).toBe(0)
+    const id = String((decode(created.stdout) as { id: string }).id)
+    await symlink(root, join(home, "later"))
+    const refused = await cli(["assignment", "dispatch"], { id })
+    expect(refused.stderr).toContain("overlaps a repository worktree")
+  })
 })

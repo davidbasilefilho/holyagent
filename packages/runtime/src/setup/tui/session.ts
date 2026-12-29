@@ -278,7 +278,7 @@ export const reviewOf = (
               mark: choices.deviceAccess ? ("~" as const) : ("-" as const),
               name: "T3 Device Simulator",
               detail: choices.deviceAccess
-                ? "check prerequisites and install licensed SDK packages; show the official ZIP and license steps on a fresh Windows host"
+                ? "check prerequisites and install licensed SDK packages"
                 : "not selected; keep current simulator settings and do not download",
             },
           ]

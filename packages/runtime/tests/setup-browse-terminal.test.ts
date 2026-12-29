@@ -38,7 +38,6 @@ const display = { DISPLAY: ":0", TERM: "xterm" }
 
 test("screenless Browse still needs a local desktop terminal independently of --form normal", () => {
   expect(terminalBrowseUnavailable(display, mode, "linux", "regular desktop")).toBeUndefined()
-  expect(terminalBrowseUnavailable({}, mode, "win32")).toBeUndefined()
   expect(terminalBrowseUnavailable({}, mode, "darwin")).toBeUndefined()
   for (const fake of [
     { CI: "true" },
@@ -58,7 +57,6 @@ test("screenless Browse still needs a local desktop terminal independently of --
     ).toBeDefined()
   }
   expect(terminalBrowseUnavailable(display, mode, "linux", "microsoft-standard-WSL2")).toBeDefined()
-  expect(terminalBrowseUnavailable({ SESSIONNAME: "Services" }, mode, "win32")).toBeDefined()
   for (const suppressed of [
     { terminal: { stdin: false, stdout: true } },
     { terminal: { stdin: true, stdout: false } },
@@ -165,18 +163,6 @@ test("the relay preflight uses native paths/ports and prevents legacy replacemen
   expect(ports.splice(0)).toEqual([21032])
   await expect(check({ ...local, HOME: "" })).rejects.toThrow("folders could not be verified")
   expect(ports).toEqual([])
-})
-
-test("ambiguous drive-less or device-namespace paths cannot authorize Windows pairing", async () => {
-  const probe = () => Effect.die("must not probe an ambiguous root")
-  const check = (environment: Env) =>
-    Effect.runPromise(checkLocalBrowseRelay(environment, probe, "win32"))
-  for (const directory of ["\\fake-drive-root", "/fake/drive-root", "\\\\?\\C:", "\\\\.\\pipe"]) {
-    await expect(check({ OPENCODE_BROWSER_HOME: directory })).rejects.toThrow("fully qualified")
-    await expect(check({ HOME: "C:\\Profile", XDG_DATA_HOME: directory })).rejects.toThrow(
-      "complete drive or UNC",
-    )
-  }
 })
 
 test("legacy data stays untouched and the preflight never probes or starts the relay", async () => {

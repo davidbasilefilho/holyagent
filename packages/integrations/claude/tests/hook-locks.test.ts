@@ -9,7 +9,7 @@ import { TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { completeSetup } from "../../../runtime/tests/setup-fixture.ts"
 import { cleanup, GIT_ENV, initRepo, seed, sh } from "../../../runtime/tests/vcs-fixtures.ts"
 import { freshPlugin } from "./built.ts"
-import { BUN_FOLDER, pathEnv, systemEnv } from "./host.ts"
+import { BUN_FOLDER, pathEnv } from "./host.ts"
 
 // These tests run real processes against locks that live processes hold, so that the agent-launch
 // hook is seen to record a launch without waiting for any of them: the host kills it after 10
@@ -30,7 +30,6 @@ const env = () => ({
   ...TELEMETRY_OFF,
   ...GIT_ENV,
   ...pathEnv([BUN_FOLDER]),
-  ...systemEnv(),
   HOME: home,
 })
 

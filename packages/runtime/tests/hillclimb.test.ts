@@ -9,7 +9,7 @@ import { CAPABILITIES } from "../src/native/catalog.ts"
 import { HILLCLIMB_STATE_MODE_NOTICE } from "../src/native/hillclimb.ts"
 import { cleanup, GIT_ENV, initRepo, scratch, seed, sh } from "./vcs-fixtures.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup)
 

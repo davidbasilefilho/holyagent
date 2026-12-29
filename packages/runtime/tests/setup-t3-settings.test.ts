@@ -453,7 +453,7 @@ describe("T3 settings, worktrees and the config", () => {
   test("an explicitly configured T3 home that is a file reports a failure and is not overwritten", async () => {
     await machine({ t3: false })
     await writeFile(t3Home, "not a directory")
-    const failure = await installFailure({ dryRun: false, platform: "win32" })
+    const failure = await installFailure({ dryRun: false, platform: "linux" })
     expect(failure.message).toContain(`T3 Code home ${t3Home} is not a directory`)
     expect(failure.message).toContain("check T3CODE_HOME")
     expect(await readText(t3Home)).toBe("not a directory")

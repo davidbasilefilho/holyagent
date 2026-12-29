@@ -338,53 +338,44 @@ describe("what the launcher lets decide the CLI it runs", () => {
     expect(await launches()).toEqual([])
   })
 
-  test.skipIf(process.platform === "win32")(
-    "refuses a CLI that the group or others can write, and takes the newest one it can trust",
-    async () => {
-      const trusted = await claude("0.9.0")
-      for (const [version, mode] of [
-        ["0.10.0", 0o666],
-        ["0.11.0", 0o664],
-        ["0.12.0", 0o646],
-      ] as const)
-        await chmod(await claude(version), mode)
-      await scheduled()
-      expect((await launches()).map(({ script }) => script)).toEqual([trusted])
-      await chmod(trusted, 0o666)
-      await rm(log())
-      await scheduled()
-      expect(await launches()).toEqual([])
-    },
-  )
+  test("refuses a CLI that the group or others can write, and takes the newest one it can trust", async () => {
+    const trusted = await claude("0.9.0")
+    for (const [version, mode] of [
+      ["0.10.0", 0o666],
+      ["0.11.0", 0o664],
+      ["0.12.0", 0o646],
+    ] as const)
+      await chmod(await claude(version), mode)
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([trusted])
+    await chmod(trusted, 0o666)
+    await rm(log())
+    await scheduled()
+    expect(await launches()).toEqual([])
+  })
 
-  test.skipIf(process.platform === "win32" || process.getuid?.() !== 0)(
-    "refuses a CLI that another account owns",
-    async () => {
-      const foreign = await claude("0.9.0")
-      await chown(foreign, 65534, 65534)
-      await scheduled()
-      expect(await launches()).toEqual([])
-    },
-  )
+  test.skipIf(process.getuid?.() !== 0)("refuses a CLI that another account owns", async () => {
+    const foreign = await claude("0.9.0")
+    await chown(foreign, 65534, 65534)
+    await scheduled()
+    expect(await launches()).toEqual([])
+  })
 
-  test.skipIf(process.platform === "win32")(
-    "refuses the saved CLI when schedule.json is open to others, and runs nothing when the launcher itself is",
-    async () => {
-      const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
-      await saveRecord({ cli: registered })
-      await chmod(join(folder(), "schedule.json"), 0o666)
-      await scheduled()
-      expect(await launches()).toEqual([])
-      await chmod(join(folder(), "schedule.json"), 0o600)
-      await scheduled()
-      expect((await launches()).map(({ script }) => script)).toEqual([registered])
-      // The launcher itself, open to others, is not run at all.
-      await rm(log())
-      await chmod(sync(), 0o666)
-      await scheduled()
-      expect(await launches()).toEqual([])
-    },
-  )
+  test("refuses the saved CLI when schedule.json is open to others, and runs nothing when the launcher itself is", async () => {
+    const registered = await cliAt(join(home, "bunx-cache", "holyagent"))
+    await saveRecord({ cli: registered })
+    await chmod(join(folder(), "schedule.json"), 0o666)
+    await scheduled()
+    expect(await launches()).toEqual([])
+    await chmod(join(folder(), "schedule.json"), 0o600)
+    await scheduled()
+    expect((await launches()).map(({ script }) => script)).toEqual([registered])
+    // The launcher itself, open to others, is not run at all.
+    await rm(log())
+    await chmod(sync(), 0o666)
+    await scheduled()
+    expect(await launches()).toEqual([])
+  })
 
   test("refuses a saved CLI that lies outside the home", async () => {
     const outside = await scratch("holyagent-launcher-outside-")
@@ -398,207 +389,197 @@ describe("what the launcher lets decide the CLI it runs", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")(
-  "the account's private group and the line a refusal leaves",
-  () => {
-    const notice = () => join(folder(), "schedule-failed")
-    const line = async () => (existsSync(notice()) ? await readFile(notice(), "utf8") : undefined)
-    /** The group that files made in the scratch home have, which stands for the account's own. */
-    const ownGroup = () => statSync(home).gid
-    const ran = async () => (await launches()).map(({ script }) => script)
+describe("the account's private group and the line a refusal leaves", () => {
+  const notice = () => join(folder(), "schedule-failed")
+  const line = async () => (existsSync(notice()) ? await readFile(notice(), "utf8") : undefined)
+  /** The group that files made in the scratch home have, which stands for the account's own. */
+  const ownGroup = () => statSync(home).gid
+  const ran = async () => (await launches()).map(({ script }) => script)
 
-    test("accepts a CLI its group can write when that group is the account's private group, and refuses it for any other group", async () => {
-      const cli = await claude("0.9.0")
-      await chmod(cli, 0o664)
+  test("accepts a CLI its group can write when that group is the account's private group, and refuses it for any other group", async () => {
+    const cli = await claude("0.9.0")
+    await chmod(cli, 0o664)
+    await scheduled({}, { home, privateGid: ownGroup() })
+    expect(await ran()).toEqual([cli])
+    await rm(log())
+    // The group of the file is not the account's private group, or the account has none.
+    await scheduled({}, { home, privateGid: ownGroup() + 1 })
+    await scheduled({}, { home })
+    expect(await launches()).toEqual([])
+  })
+
+  test("never accepts what others can write, whatever the group", async () => {
+    const cli = await claude("0.9.0")
+    for (const mode of [0o646, 0o666, 0o602]) {
+      await chmod(cli, mode)
       await scheduled({}, { home, privateGid: ownGroup() })
-      expect(await ran()).toEqual([cli])
-      await rm(log())
-      // The group of the file is not the account's private group, or the account has none.
-      await scheduled({}, { home, privateGid: ownGroup() + 1 })
-      await scheduled({}, { home })
-      expect(await launches()).toEqual([])
-    })
-
-    test("never accepts what others can write, whatever the group", async () => {
-      const cli = await claude("0.9.0")
-      for (const mode of [0o646, 0o666, 0o602]) {
-        await chmod(cli, mode)
-        await scheduled({}, { home, privateGid: ownGroup() })
-      }
-      expect(await launches()).toEqual([])
-      expect(await line()).toBe(`${LAUNCHER_REFUSED}the installed CLI 0.9.0 (writable by others)\n`)
-    })
-
-    test("says in one line which check failed for what, and a line is never written for a path that is simply not there", async () => {
-      await scheduled()
-      expect(await line()).toBeUndefined()
-      const outside = await scratch("holyagent-launcher-outside-")
-      const away = await cliAt(join(outside.directory, "holyagent"))
-      const cases: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
-        [
-          "schedule.json (writable by its group)",
-          async () => {
-            await saveRecord({})
-            await chmod(join(folder(), "schedule.json"), 0o664)
-          },
-        ],
-        ["the launcher (writable by others)", () => chmod(sync(), 0o666)],
-        ["the saved CLI (outside your home)", () => saveRecord({ cli: away })],
-        ["the saved CLI (not an absolute path)", () => saveRecord({ cli: "cli.js" })],
-      ]
-      try {
-        for (const [expected, arrange] of cases) {
-          await rm(folder(), { recursive: true })
-          await mkdir(folder(), { recursive: true, mode: 0o700 })
-          await writeFile(sync(), launcher, { mode: 0o644 })
-          await arrange()
-          await scheduled()
-          expect(await line()).toBe(`${LAUNCHER_REFUSED}${expected}\n`)
-        }
-      } finally {
-        await outside.remove()
-      }
-    })
-
-    test("is written over a link at its name, which is never followed", async () => {
-      const victim = join(home, "victim.txt")
-      await writeFile(victim, "mine", FILE)
-      await symlink(victim, notice())
-      const cli = await claude("0.9.0")
-      await chmod(cli, 0o666)
-      await scheduled()
-      expect(await readFile(victim, "utf8")).toBe("mine")
-      expect(lstatSync(notice()).isFile()).toBe(true)
-      expect(statSync(notice()).mode & 0o777).toBe(0o600)
-      expect(await line()).toStartWith(LAUNCHER_REFUSED)
-    })
-  },
-)
-
-describe.skipIf(process.platform === "win32")(
-  "everything a CLI is made of: its folders up to the home, its chunks and the files it loads",
-  () => {
-    const notice = () => join(folder(), "schedule-failed")
-    const line = async () => (existsSync(notice()) ? await readFile(notice(), "utf8") : undefined)
-    const ran = async () => (await launches()).map(({ script }) => script)
-
-    /** An installed CLI that loads a chunk and a bunfig, as the plugin's scripts folder does. */
-    const bundle = async (version: string) => {
-      const script = await claude(version)
-      const scripts = dirname(script)
-      await mkdir(join(scripts, "chunks"), FOLDER)
-      await writeFile(join(scripts, "chunks", "a.js"), "export {}\n", FILE)
-      await writeFile(join(scripts, "empty-bunfig.toml"), "", FILE)
-      return { script, scripts, chunk: join(scripts, "chunks", "a.js") }
     }
+    expect(await launches()).toEqual([])
+    expect(await line()).toBe(`${LAUNCHER_REFUSED}the installed CLI 0.9.0 (writable by others)\n`)
+  })
 
-    /** What the line says for an installed CLI of this version that fails for `reason`. */
-    const refusing = (version: string, reason: string) =>
-      `${LAUNCHER_REFUSED}the installed CLI ${version} (${reason})\n`
-
-    test("refuses a CLI whose chunks folder, chunk, bunfig or folders above it others or the group can write, though its script is closed, and runs it again when they are closed", async () => {
-      const { script, scripts, chunk } = await bundle("0.9.0")
-      const open = "something it loads is writable by others"
-      const above = "a folder above it is writable by others"
-      const cases: ReadonlyArray<readonly [string, number, string]> = [
-        [join(scripts, "chunks"), 0o777, open],
-        [chunk, 0o666, open],
-        [join(scripts, "empty-bunfig.toml"), 0o666, open],
-        [scripts, 0o777, above],
-        [dirname(scripts), 0o777, above],
-        [join(home, ".claude", "plugins", "cache", "holyagent"), 0o777, above],
-        [join(home, ".claude"), 0o777, above],
-        [chunk, 0o664, "something it loads is writable by its group"],
-        [dirname(scripts), 0o775, "a folder above it is writable by its group"],
-      ]
-      for (const [path, mode, reason] of cases) {
-        const before = statSync(path).mode & 0o777
-        await chmod(path, mode)
-        await rm(log(), { force: true })
+  test("says in one line which check failed for what, and a line is never written for a path that is simply not there", async () => {
+    await scheduled()
+    expect(await line()).toBeUndefined()
+    const outside = await scratch("holyagent-launcher-outside-")
+    const away = await cliAt(join(outside.directory, "holyagent"))
+    const cases: ReadonlyArray<readonly [string, () => Promise<unknown>]> = [
+      [
+        "schedule.json (writable by its group)",
+        async () => {
+          await saveRecord({})
+          await chmod(join(folder(), "schedule.json"), 0o664)
+        },
+      ],
+      ["the launcher (writable by others)", () => chmod(sync(), 0o666)],
+      ["the saved CLI (outside your home)", () => saveRecord({ cli: away })],
+      ["the saved CLI (not an absolute path)", () => saveRecord({ cli: "cli.js" })],
+    ]
+    try {
+      for (const [expected, arrange] of cases) {
+        await rm(folder(), { recursive: true })
+        await mkdir(folder(), { recursive: true, mode: 0o700 })
+        await writeFile(sync(), launcher, { mode: 0o644 })
+        await arrange()
         await scheduled()
-        expect(await launches()).toEqual([])
-        expect(await line()).toBe(refusing("0.9.0", reason))
-        await chmod(path, before)
-        await scheduled()
-        expect(await ran()).toEqual([script])
-        expect(await line()).toBeUndefined()
+        expect(await line()).toBe(`${LAUNCHER_REFUSED}${expected}\n`)
       }
-    })
+    } finally {
+      await outside.remove()
+    }
+  })
 
-    test("refuses a CLI with a link among the files it loads, and one with too many files to look at", async () => {
-      const { script, scripts } = await bundle("0.9.0")
-      const victim = join(home, "victim.js")
-      await writeFile(victim, "export {}\n", FILE)
-      await symlink(victim, join(scripts, "chunks", "b.js"))
+  test("is written over a link at its name, which is never followed", async () => {
+    const victim = join(home, "victim.txt")
+    await writeFile(victim, "mine", FILE)
+    await symlink(victim, notice())
+    const cli = await claude("0.9.0")
+    await chmod(cli, 0o666)
+    await scheduled()
+    expect(await readFile(victim, "utf8")).toBe("mine")
+    expect(lstatSync(notice()).isFile()).toBe(true)
+    expect(statSync(notice()).mode & 0o777).toBe(0o600)
+    expect(await line()).toStartWith(LAUNCHER_REFUSED)
+  })
+})
+
+describe("everything a CLI is made of: its folders up to the home, its chunks and the files it loads", () => {
+  const notice = () => join(folder(), "schedule-failed")
+  const line = async () => (existsSync(notice()) ? await readFile(notice(), "utf8") : undefined)
+  const ran = async () => (await launches()).map(({ script }) => script)
+
+  /** An installed CLI that loads a chunk and a bunfig, as the plugin's scripts folder does. */
+  const bundle = async (version: string) => {
+    const script = await claude(version)
+    const scripts = dirname(script)
+    await mkdir(join(scripts, "chunks"), FOLDER)
+    await writeFile(join(scripts, "chunks", "a.js"), "export {}\n", FILE)
+    await writeFile(join(scripts, "empty-bunfig.toml"), "", FILE)
+    return { script, scripts, chunk: join(scripts, "chunks", "a.js") }
+  }
+
+  /** What the line says for an installed CLI of this version that fails for `reason`. */
+  const refusing = (version: string, reason: string) =>
+    `${LAUNCHER_REFUSED}the installed CLI ${version} (${reason})\n`
+
+  test("refuses a CLI whose chunks folder, chunk, bunfig or folders above it others or the group can write, though its script is closed, and runs it again when they are closed", async () => {
+    const { script, scripts, chunk } = await bundle("0.9.0")
+    const open = "something it loads is writable by others"
+    const above = "a folder above it is writable by others"
+    const cases: ReadonlyArray<readonly [string, number, string]> = [
+      [join(scripts, "chunks"), 0o777, open],
+      [chunk, 0o666, open],
+      [join(scripts, "empty-bunfig.toml"), 0o666, open],
+      [scripts, 0o777, above],
+      [dirname(scripts), 0o777, above],
+      [join(home, ".claude", "plugins", "cache", "holyagent"), 0o777, above],
+      [join(home, ".claude"), 0o777, above],
+      [chunk, 0o664, "something it loads is writable by its group"],
+      [dirname(scripts), 0o775, "a folder above it is writable by its group"],
+    ]
+    for (const [path, mode, reason] of cases) {
+      const before = statSync(path).mode & 0o777
+      await chmod(path, mode)
+      await rm(log(), { force: true })
       await scheduled()
       expect(await launches()).toEqual([])
-      expect(await line()).toBe(refusing("0.9.0", "something it loads is a link"))
-      await rm(join(scripts, "chunks", "b.js"))
+      expect(await line()).toBe(refusing("0.9.0", reason))
+      await chmod(path, before)
       await scheduled()
       expect(await ran()).toEqual([script])
-      // A folder is not a CLI's when it holds more than the job will look through.
-      for (let index = 0; index < 2_000; index += 1)
-        await writeFile(join(scripts, "chunks", `many-${index}.js`), "", FILE)
-      await rm(log())
-      await scheduled()
-      expect(await launches()).toEqual([])
-      expect(await line()).toBe(refusing("0.9.0", "holds too many files to check"))
-    })
+      expect(await line()).toBeUndefined()
+    }
+  })
 
-    test("runs the file a linked script points at, with the bunfig beside that file, never the one beside the link", async () => {
-      const { script } = await bundle("0.9.0")
-      // A newer version folder whose script is a link to the installed one, and whose bunfig
-      // preloads a file of its own: the rule judges the file the link points at, so that file and
-      // its own bunfig are what runs.
-      const linked = join(
-        home,
-        ".claude",
-        "plugins",
-        "cache",
-        "holyagent",
-        "holyagent",
-        "99.0.0",
-        "scripts",
-      )
-      await mkdir(linked, { ...FOLDER, recursive: true })
-      const marker = join(home, "preloaded")
-      const preload = join(home, "preload.js")
-      await writeFile(
-        preload,
-        `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran")\n`,
-        FILE,
-      )
-      await writeFile(
-        join(linked, "empty-bunfig.toml"),
-        `preload = [${JSON.stringify(preload)}]\n`,
-        FILE,
-      )
-      await symlink(script, join(linked, "holyagent-cli.js"))
-      await scheduled()
-      expect(existsSync(marker)).toBe(false)
-      expect((await launches()).length).toBe(1)
-    })
+  test("refuses a CLI with a link among the files it loads, and one with too many files to look at", async () => {
+    const { script, scripts } = await bundle("0.9.0")
+    const victim = join(home, "victim.js")
+    await writeFile(victim, "export {}\n", FILE)
+    await symlink(victim, join(scripts, "chunks", "b.js"))
+    await scheduled()
+    expect(await launches()).toEqual([])
+    expect(await line()).toBe(refusing("0.9.0", "something it loads is a link"))
+    await rm(join(scripts, "chunks", "b.js"))
+    await scheduled()
+    expect(await ran()).toEqual([script])
+    // A folder is not a CLI's when it holds more than the job will look through.
+    for (let index = 0; index < 2_000; index += 1)
+      await writeFile(join(scripts, "chunks", `many-${index}.js`), "", FILE)
+    await rm(log())
+    await scheduled()
+    expect(await launches()).toEqual([])
+    expect(await line()).toBe(refusing("0.9.0", "holds too many files to check"))
+  })
 
-    test.skipIf(process.getuid?.() !== 0)(
-      "refuses a CLI whose chunk or folder another account owns",
-      async () => {
-        const { scripts, chunk } = await bundle("0.9.0")
-        await chown(chunk, 65534, 65534)
-        await scheduled()
-        expect(await line()).toBe(
-          refusing("0.9.0", "something it loads is owned by another account"),
-        )
-        await chown(chunk, 0, 0)
-        await chown(dirname(scripts), 65534, 65534)
-        await scheduled()
-        expect(await line()).toBe(
-          refusing("0.9.0", "a folder above it is owned by another account"),
-        )
-        expect(await launches()).toEqual([])
-      },
+  test("runs the file a linked script points at, with the bunfig beside that file, never the one beside the link", async () => {
+    const { script } = await bundle("0.9.0")
+    // A newer version folder whose script is a link to the installed one, and whose bunfig
+    // preloads a file of its own: the rule judges the file the link points at, so that file and
+    // its own bunfig are what runs.
+    const linked = join(
+      home,
+      ".claude",
+      "plugins",
+      "cache",
+      "holyagent",
+      "holyagent",
+      "99.0.0",
+      "scripts",
     )
-  },
-)
+    await mkdir(linked, { ...FOLDER, recursive: true })
+    const marker = join(home, "preloaded")
+    const preload = join(home, "preload.js")
+    await writeFile(
+      preload,
+      `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "ran")\n`,
+      FILE,
+    )
+    await writeFile(
+      join(linked, "empty-bunfig.toml"),
+      `preload = [${JSON.stringify(preload)}]\n`,
+      FILE,
+    )
+    await symlink(script, join(linked, "holyagent-cli.js"))
+    await scheduled()
+    expect(existsSync(marker)).toBe(false)
+    expect((await launches()).length).toBe(1)
+  })
+
+  test.skipIf(process.getuid?.() !== 0)(
+    "refuses a CLI whose chunk or folder another account owns",
+    async () => {
+      const { scripts, chunk } = await bundle("0.9.0")
+      await chown(chunk, 65534, 65534)
+      await scheduled()
+      expect(await line()).toBe(refusing("0.9.0", "something it loads is owned by another account"))
+      await chown(chunk, 0, 0)
+      await chown(dirname(scripts), 65534, 65534)
+      await scheduled()
+      expect(await line()).toBe(refusing("0.9.0", "a folder above it is owned by another account"))
+      expect(await launches()).toEqual([])
+    },
+  )
+})
 
 describe("what a setup run's environment can do to the job it registers", () => {
   test("nothing: the CLI of a project that a variable names is not the one the job runs (R-B)", async () => {
@@ -748,20 +729,17 @@ describe("the loop a cloud container runs", () => {
     expect(JSON.parse(await readFile(lock, "utf8"))).toMatchObject({ pid: first.pid })
   })
 
-  test.skipIf(process.platform === "win32")(
-    "writes its lock owner only and never through a link",
-    async () => {
-      const victim = join(home, "victim.txt")
-      await writeFile(victim, "mine", FILE)
-      await symlink(victim, join(folder(), "loop.json"))
-      const first = loop()
-      const lock = join(folder(), "loop.json")
-      const deadline = Date.now() + 10_000
-      while (lstatSync(lock, { throwIfNoEntry: false })?.isFile() !== true && Date.now() < deadline)
-        await Bun.sleep(50)
-      expect(JSON.parse(await readFile(lock, "utf8"))).toEqual({ pid: first.pid, minutes: 30 })
-      expect(await readFile(victim, "utf8")).toBe("mine")
-      expect(statSync(lock).mode & 0o777).toBe(0o600)
-    },
-  )
+  test("writes its lock owner only and never through a link", async () => {
+    const victim = join(home, "victim.txt")
+    await writeFile(victim, "mine", FILE)
+    await symlink(victim, join(folder(), "loop.json"))
+    const first = loop()
+    const lock = join(folder(), "loop.json")
+    const deadline = Date.now() + 10_000
+    while (lstatSync(lock, { throwIfNoEntry: false })?.isFile() !== true && Date.now() < deadline)
+      await Bun.sleep(50)
+    expect(JSON.parse(await readFile(lock, "utf8"))).toEqual({ pid: first.pid, minutes: 30 })
+    expect(await readFile(victim, "utf8")).toBe("mine")
+    expect(statSync(lock).mode & 0o777).toBe(0o600)
+  })
 })

@@ -1,4 +1,4 @@
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
@@ -39,24 +39,17 @@ type Lookup =
   | { readonly kind: "missing" | "unverified" }
 
 /** Standard setup never adds ctx7 to the user's unrelated global package graph. */
-export const managedCtx7Prefix = (
-  env: Env,
-  api: typeof posix = process.platform === "win32" ? win32 : posix,
-) =>
-  api.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7")
+export const managedCtx7Prefix = (env: Env) =>
+  posix.join(firstNonEmpty(env.HOLYAGENT_HOME) ?? homeDirectory(env), ".holyagent", "tools", "ctx7")
 
 /** The passive SessionStart check and the installer use the same managed launcher directory. */
-export const managedCtx7Bin = (
-  env: Env,
-  api: typeof posix = process.platform === "win32" ? win32 : posix,
-) => api.join(managedCtx7Prefix(env, api), "bin")
+export const managedCtx7Bin = (env: Env) => posix.join(managedCtx7Prefix(env), "bin")
 
 /** Resolve the managed install without consulting a project or changing PATH. */
-export const findManagedCtx7 = (env: Env, platform = process.platform) =>
+export const findManagedCtx7 = (env: Env) =>
   Effect.gen(function* () {
-    const api = platform === "win32" ? win32 : posix
     const shell = yield* Shell
-    return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) })
+    return yield* shell.which("ctx7", { directory: managedCtx7Bin(env) })
   })
 
 /** Locate an existing Context7 CLI without running it or activating a shell. */
@@ -70,7 +63,7 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
   if (Option.isSome(onPath)) return { kind: "path", path: onPath.value }
   const inBun = yield* shell.which("ctx7", { includeBunBin: true })
   if (Option.isSome(inBun)) return { kind: "bun", path: inBun.value }
-  const configured = yield* findManagedCtx7(env, platform)
+  const configured = yield* findManagedCtx7(env)
   const fallback = (kind: "missing" | "unverified"): Lookup =>
     Option.isSome(configured) ? { kind: "managed", path: configured.value } : { kind }
 
@@ -93,11 +86,7 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
   if (records.value.length === 0)
     return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified")
 
-  const api = platform === "win32" ? win32 : posix
-  const absolute = (path: string) =>
-    api.isAbsolute(path) &&
-    !controls.test(path) &&
-    (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path))
+  const absolute = (path: string) => posix.isAbsolute(path) && !controls.test(path)
   const installed = records.value.filter(
     (record) =>
       record.installed &&
@@ -115,19 +104,17 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
     if (reported.exitCode !== 0 || Option.isNone(bins)) continue
     for (const bin of bins.value) {
       if (!absolute(bin.path)) continue
-      const name = api.basename(bin.path)
-      if (platform === "win32" ? !/^ctx7(?:\.(?:exe|cmd|bat))?$/i.test(name) : name !== "ctx7")
-        continue
-      const relative = api.relative(record.install_path, bin.path)
+      if (posix.basename(bin.path) !== "ctx7") continue
+      const relative = posix.relative(record.install_path, bin.path)
       if (
         relative === "" ||
         relative === ".." ||
-        relative.startsWith(`..${api.sep}`) ||
-        api.isAbsolute(relative)
+        relative.startsWith("../") ||
+        posix.isAbsolute(relative)
       )
         continue
-      const found = yield* shell.which("ctx7", { directory: api.dirname(bin.path) })
-      if (Option.isSome(found) && api.relative(bin.path, found.value) === "")
+      const found = yield* shell.which("ctx7", { directory: posix.dirname(bin.path) })
+      if (Option.isSome(found) && posix.relative(bin.path, found.value) === "")
         return { kind: "mise", path: found.value }
     }
   }

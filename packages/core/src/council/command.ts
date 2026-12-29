@@ -1,4 +1,4 @@
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import type { CouncilRole } from "../domain/council.ts"
 import type { IntendedLaunch } from "../domain/route.ts"
@@ -268,23 +268,18 @@ const CLAUDE_CLOUD_ENVIRONMENT = {
  * cannot put a committed program, such as the `node` a `#!/usr/bin/env node` shim runs, in the
  * member's way.
  */
-const trustedPath = (
-  path: string,
-  excluded: ReadonlyArray<string>,
-  platform: NodeJS.Platform,
-): string => {
-  const api = platform === "win32" ? win32 : posix
+const trustedPath = (path: string, excluded: ReadonlyArray<string>): string => {
   const inside = (root: string, entry: string) => {
-    const relative = api.relative(api.resolve(root), api.resolve(entry))
+    const relative = posix.relative(posix.resolve(root), posix.resolve(entry))
     return (
       relative === "" ||
-      (relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative))
+      (relative !== ".." && !relative.startsWith(`..${posix.sep}`) && !posix.isAbsolute(relative))
     )
   }
   return path
-    .split(api.delimiter)
-    .filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry)))
-    .join(api.delimiter)
+    .split(posix.delimiter)
+    .filter((entry) => posix.isAbsolute(entry) && !excluded.some((root) => inside(root, entry)))
+    .join(posix.delimiter)
 }
 
 /**
@@ -302,7 +297,7 @@ export const memberEnvironment = (
   host: IntendedLaunch["host"],
   env: Readonly<Record<string, string | undefined>>,
   excluded: ReadonlyArray<string> = [],
-  platform: NodeJS.Platform = process.platform,
+  _platform: NodeJS.Platform = process.platform,
 ): Record<string, string> => {
   const routed = (flag: keyof typeof CLAUDE_CLOUD_ENVIRONMENT) =>
     Object.entries(env).some(
@@ -329,7 +324,7 @@ export const memberEnvironment = (
       upper.startsWith("LC_") ||
       prefixes.some((prefix) => upper.startsWith(prefix))
     )
-      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded) : value
   }
   return kept
 }

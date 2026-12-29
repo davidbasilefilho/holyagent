@@ -6991,27 +6991,8 @@ import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
 import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync3 } from "fs";
 import { constants as constants2 } from "os";
-import { basename, dirname as dirname2, resolve as resolve3, win32 as win323 } from "path";
+import { basename, dirname as dirname2, resolve as resolve3 } from "path";
 import { Readable } from "stream";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
 
 import * as sync3 from "fs";
 import * as promises from "fs/promises";
@@ -7071,48 +7052,22 @@ class FileSystem extends Service()("holyagent/host/FileSystem") {
 var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSystem)));
 
 import { constants, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname, isAbsolute, join, posix, win32 as win322 } from "path";
+import { delimiter, dirname, isAbsolute, join, posix } from "path";
 import { fileURLToPath } from "url";
 
 import { spawn as spawnChild } from "child_process";
-import { win32 } from "path";
-var taskkillCommand = (pid, env = process.env) => {
-  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
-  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
-  return {
-    program: win32.join(root, "System32", "taskkill.exe"),
-    args: ["/pid", String(pid), "/T", "/F"],
-    cwd: root
-  };
-};
-var killGroup = (child, platform = process.platform, timeout = 0) => {
+var killGroup = (child) => {
   const pid = child.pid ?? 0;
   const real = Number.isInteger(pid) && pid > 1;
   const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
-  if (platform !== "win32")
-    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
-  if (!real)
-    return alone;
-  const { program, args, cwd } = taskkillCommand(pid);
-  return callback2((done) => {
-    const killer = spawnChild(program, args, {
-      cwd,
-      timeout,
-      killSignal: "SIGKILL",
-      stdio: "ignore",
-      windowsHide: true
-    });
-    killer.once("error", () => done(void_3));
-    killer.once("close", () => done(void_3));
-  }).pipe(catchDefect2(() => void_3), andThen2(alone));
+  return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
 };
 var spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
     env: options.env,
-    detached: process.platform !== "win32",
-    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
-    windowsHide: true
+    detached: true,
+    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"]
   });
   if (child.pid !== undefined)
     options.onStart?.(child.pid);
@@ -7148,9 +7103,7 @@ var spawn = (program, args, options) => callback2((resume) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
-      child.kill("SIGKILL");
-    }) : killGroup(child);
+    const killed = killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);
@@ -7167,18 +7120,15 @@ var spawn = (program, args, options) => callback2((resume) => {
 import { homedir } from "os";
 var firstNonEmpty = (...values) => values.find((value) => value !== undefined && value !== "");
 var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
-var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback();
+var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME) ?? fallback();
 
 var whichInDirectory = (fs, command, directory) => {
-  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
-  for (const name of names) {
-    const candidate = join(directory || ".", name);
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants.F_OK : constants.X_OK);
-      if (fs.statSync(candidate).isFile())
-        return candidate;
-    } catch {}
-  }
+  const candidate = join(directory || ".", command);
+  try {
+    fs.accessSync(candidate, constants.X_OK);
+    if (fs.statSync(candidate).isFile())
+      return candidate;
+  } catch {}
   return null;
 };
 var whichWith = (fs, command, options) => {
@@ -7190,33 +7140,14 @@ var whichWith = (fs, command, options) => {
   return null;
 };
 var which = (command, options) => whichWith(nodeFileSystem, command, options);
-var pathKey = (env, insensitive = process.platform === "win32") => {
-  if (!insensitive || env.PATH !== undefined)
-    return "PATH";
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-};
 var pathWithBunBin = (env, options) => {
-  const key = pathKey(env, options.insensitive);
   const root = options.bunInstall ? options.bunInstall : join(options.home, ".bun");
   const bunBin = join(root, "bin");
-  return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
+  return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
 };
-var shellRunEnvironment = (env, child, path, searchPath) => {
-  const merged = { ...env, ...child };
-  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
-  return { ...definedEnv(merged, omit), [path.key]: searchPath ?? path.value };
-};
-var comparableToolPath = (api, path) => {
-  if (api !== win322)
-    return path;
-  if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win322.normalize(path.slice(4));
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win322.normalize(`\\\\${path.slice(8)}`);
-  return win322.normalize(path);
-};
+var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value });
 var isInside = (api, parent, path) => {
-  const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
+  const relative = api.relative(parent, path);
   return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
 };
 var checkoutAncestors = (api, cwd, fs) => {
@@ -7242,7 +7173,7 @@ var checkoutAncestors = (api, cwd, fs) => {
 };
 var isOutsideToolCheckouts = (api, paths) => {
   try {
-    return paths.every((path) => checkoutAncestors(api, comparableToolPath(api, api.dirname(path)), nodeFileSystem).length === 0);
+    return paths.every((path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0);
   } catch {
     return false;
   }
@@ -7251,12 +7182,12 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   if (!api.isAbsolute(cwd))
     return;
   try {
-    const lexical = comparableToolPath(api, cwd);
-    const physical = comparableToolPath(api, fs.realpathSync(cwd));
+    const lexical = cwd;
+    const physical = fs.realpathSync(cwd);
     const roots = new Set([lexical, physical]);
     if (options.home !== undefined) {
-      const home = comparableToolPath(api, options.home);
-      const physicalHome = comparableToolPath(api, fs.realpathSync(options.home));
+      const home = options.home;
+      const physicalHome = fs.realpathSync(options.home);
       for (const root of roots) {
         if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
           roots.delete(root);
@@ -7268,7 +7199,7 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
         ...checkoutAncestors(api, physical, fs)
       ]) {
         roots.add(root);
-        roots.add(comparableToolPath(api, fs.realpathSync(root)));
+        roots.add(fs.realpathSync(root));
       }
     }
     return [...roots];
@@ -7277,26 +7208,22 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
   }
 };
 var strictWhich = (command, path, strict, lookup = which) => {
-  const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win322 : posix;
-  if (!api.isAbsolute(strict.cwd))
+  if (!posix.isAbsolute(strict.cwd))
     return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  const excluded = strict.which === undefined ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
   if (excluded === undefined)
     return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
-  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  const excludedPath = (candidate) => excluded.some((root) => isInside(posix, root, candidate));
+  const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
   if (trusted.length === 0)
     return null;
   const acceptable = (found) => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found))
-      return false;
-    if (windows && !found.toLowerCase().endsWith(".exe"))
+    if (found === null || !posix.isAbsolute(found) || excludedPath(found))
       return false;
     if (strict.which === undefined) {
       try {
         const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
           return false;
       } catch {
         return false;
@@ -7305,7 +7232,7 @@ var strictWhich = (command, path, strict, lookup = which) => {
     return true;
   };
   if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    const found = strict.which(command, { PATH: trusted.join(":") });
     return acceptable(found) ? found : null;
   }
   for (const directory of trusted) {
@@ -7329,15 +7256,10 @@ class Shell extends Service()("holyagent/Shell") {
       which: (command, options) => sync2(() => findCommand(env, command, options)),
       run: (command, args, options) => {
         const runEnv = options.replaceEnv === true ? definedEnv(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
-        const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
-        const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
-        if (batch !== undefined && !batch.ok)
-          return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-        return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+        return spawn(command, args, {
           cwd: options.cwd,
           env: runEnv,
           stdin: options.input,
-          ...options.replaceEnv === true ? { singleProcess: true } : {},
           ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
         }).pipe(map4((result) => ({
           exitCode: result.code,
@@ -7354,22 +7276,11 @@ class Shell extends Service()("holyagent/Shell") {
 var empty3 = () => new ReadableStream({ start: (controller) => controller.close() });
 var streamOf = (stream) => stream instanceof ReadableStream ? stream : empty3();
 var signalCode = (signal) => signal === null ? -1 : 128 + (constants2.signals[signal] ?? 0);
-var nodeLaunch = (platform, program, args, env) => {
-  if (platform !== "win32" || !isBatchFile(program))
-    return { program, args };
-  const launch = cmdExeArguments(program, args);
-  if (!launch.ok)
-    throw new Error(`cannot start ${program}: ${launch.reason}`);
-  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
-  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
-    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
-  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
-};
 var startFailure = (program, cwd) => {
   const code = (() => {
     if (cwd !== undefined && !existsSync2(cwd))
       return "ENOENT";
-    if (!/[\\/]/.test(program))
+    if (!program.includes("/"))
       return "ENOENT";
     try {
       statSync3(resolve3(cwd ?? ".", program));
@@ -7395,8 +7306,7 @@ var spawnProcess = (options) => {
       stdin,
       stdout,
       stderr,
-      ...options.detached === undefined ? {} : { detached: options.detached },
-      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
+      ...options.detached === undefined ? {} : { detached: options.detached }
     });
     return {
       pid: child.pid,
@@ -7413,13 +7323,11 @@ var spawnProcess = (options) => {
       unref: () => child.unref()
     };
   }
-  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
-  const child = spawn2(launch.program, [...launch.args], {
+  const child = spawn2(program, [...args], {
     ...options.cwd === undefined ? {} : { cwd: options.cwd },
     ...env === undefined ? {} : { env },
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
-    detached: options.detached === true,
-    windowsHide: options.windowsHide === true
+    detached: options.detached === true
   });
   child.on("error", () => {});
   if (child.pid === undefined)
@@ -7457,8 +7365,7 @@ var spawnProcessSync = (cmd, options = {}) => {
     });
     return { exitCode: done.exitCode ?? -1, stdout: done.stdout };
   }
-  const launch = nodeLaunch(process.platform, program, args, options.env ?? process.env);
-  const done = spawnSync(launch.program, [...launch.args], {
+  const done = spawnSync(program, [...args], {
     stdio: ["ignore", "pipe", "ignore"],
     ...options.env === undefined ? {} : { env: { ...options.env } },
     ...options.cwd === undefined ? {} : { cwd: options.cwd }
@@ -8036,7 +7943,6 @@ import {
   readFileSync as readFileSync2,
   realpathSync as realpathSync4
 } from "fs";
-import { userInfo } from "os";
 import { join as join7, resolve as resolve5 } from "path";
 var SCHEDULE_FILE = "schedule.json";
 class Cron extends Service()("holyagent/Cron") {
@@ -8050,10 +7956,6 @@ var passwdEntry = (uid) => {
 `)[0]?.split(":") : undefined;
 };
 var accountHome = () => {
-  if (process.platform === "win32")
-    return try_2(() => userInfo().homedir).pipe(orElseSucceed2(() => {
-      return;
-    }));
   const uid = process.getuid?.();
   if (uid === undefined)
     return succeed6(undefined);
@@ -8070,7 +7972,7 @@ var accountHome = () => {
 var ownsHome = (env) => {
   if (holyagentHome(env) !== undefined)
     return succeed6(false);
-  const canonical = (folder) => try_2(() => realpathSync4(folder)).pipe(orElseSucceed2(() => resolve5(folder)), map4((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  const canonical = (folder) => try_2(() => realpathSync4(folder)).pipe(orElseSucceed2(() => resolve5(folder)));
   return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory(env)), canonical(account)]).pipe(map4(([own, theirs]) => own === theirs))));
 };
 var narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants3.O_RDONLY | constants3.O_NOFOLLOW | constants3.O_NONBLOCK)), (descriptor) => try_2(() => {
@@ -8090,7 +7992,7 @@ var secureFolder = (folder) => gen2(function* () {
   yield* try_2(() => {
     mkdirSync2(folder, { recursive: true, mode: 448 });
   }).pipe(ignore2);
-  if (process.platform === "win32" || !(yield* ownFolder(folder)))
+  if (!(yield* ownFolder(folder)))
     return;
   yield* narrowed(folder, "folder");
   const names = yield* try_2(() => readdirSync4(folder)).pipe(orElseSucceed2(() => []));
@@ -8138,7 +8040,7 @@ var syncCron = (minutes) => {
 };
 var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
 var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
-var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var objectAt = (value, key) => isRecord(value) ? value[key] : undefined;
@@ -9016,11 +8918,11 @@ var installedCopy = (root) => {
 
 import { createHash as createHash2 } from "crypto";
 import { lstat as lstat2, mkdir as mkdir4, open as open3, rm as rm2, writeFile as writeFile2 } from "fs/promises";
-import { tmpdir, userInfo as userInfo2 } from "os";
+import { tmpdir, userInfo } from "os";
 import { join as join13 } from "path";
 var SAFE_SESSION = /^[\w.-]{1,80}$/;
 var isSessionId = (id) => id !== undefined && SAFE_SESSION.test(id) && !/^\.+$/.test(id);
-var markers = () => join13(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo2().username).toString().replace(/[^\w.-]/g, "_")}`);
+var markers = () => join13(tmpdir(), `holyagent-sessions-${(process.getuid?.() ?? userInfo().username).toString().replace(/[^\w.-]/g, "_")}`);
 var markerOf = (sessionId) => join13(markers(), sessionId);
 var ensureMarkers = () => {
   const folder = markers();

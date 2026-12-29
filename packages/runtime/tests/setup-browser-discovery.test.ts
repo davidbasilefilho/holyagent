@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { mkdir, writeFile } from "node:fs/promises"
-import { join, win32 } from "node:path"
+import { join } from "node:path"
 
 import { Effect, Layer } from "effect"
 
@@ -8,28 +8,10 @@ import { FileSystem, nodeFileSystem } from "../../core/src/ports/filesystem.ts"
 import {
   checkBrowserExecutable,
   discoverBrowsers,
-  isChromiumBrowser,
   systemDefaultBrowser,
 } from "../../core/src/setup/browser-discovery.ts"
 import { Shell } from "../../core/src/setup/shell.ts"
-import { fakeShell, scratch } from "./setup-fixture.ts"
-
-const WIN = {
-  USERPROFILE: "C:\\Users\\Fixture",
-  LOCALAPPDATA: "C:\\Users\\Fixture\\AppData\\Local",
-  APPDATA: "C:\\Users\\Fixture\\AppData\\Roaming",
-  ProgramFiles: "C:\\Program Files",
-  "ProgramFiles(x86)": "C:\\Program Files (x86)",
-  SystemRoot: "C:\\Windows",
-  Path: "C:\\Windows\\System32;C:\\portable;relative",
-} as const
-const REG = "C:\\Windows\\System32\\reg.exe"
-const CHROME = `${WIN.ProgramFiles}\\Google\\Chrome\\Application\\chrome.exe`
-const HELIUM = `${WIN.LOCALAPPDATA}\\imput\\Helium\\Application\\chrome.exe`
-const FIREFOX = `${WIN["ProgramFiles(x86)"]}\\Mozilla Firefox\\firefox.exe`
-const HKCU = "HKEY_CURRENT_USER\\SOFTWARE\\Clients\\StartMenuInternet"
-const HKLM = "HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet"
-const APP_PATHS = "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths"
+import { scratch, fakeShell } from "./setup-fixture.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -47,10 +29,9 @@ beforeEach(async () => {
 })
 afterEach(() => remove())
 
-const key = (file: string) => (/^[a-z]:/i.test(file) ? win32.normalize(file).toLowerCase() : file)
 const fixturePath = (file: string) => {
   reads.push(file)
-  return files.get(key(file)) ?? join(home, "missing")
+  return files.get(file) ?? join(home, "missing")
 }
 
 const filesystem = () =>
@@ -66,148 +47,17 @@ const filesystem = () =>
           : nodeFileSystem.readFile(fixturePath(file))) as typeof nodeFileSystem.readFile,
       accessSync: (file, mode) => nodeFileSystem.accessSync(fixturePath(String(file)), mode),
       readdirSync: ((dir: string) =>
-        directories.get(key(dir)) ?? []) as typeof nodeFileSystem.readdirSync,
+        directories.get(dir) ?? []) as typeof nodeFileSystem.readdirSync,
     }),
   )
 
 const touch = async (file: string, contents = "fixture", mode = 0o755) => {
   const materialized = join(home, String(files.size + 1))
   await writeFile(materialized, contents, { mode })
-  files.set(key(file), materialized)
+  files.set(file, materialized)
 }
 
-const lookup = (shell = fakeShell({ commands: [] })) =>
-  Effect.runPromise(
-    discoverBrowsers(WIN, "win32").pipe(Effect.provide(shell.layer), Effect.provide(filesystem())),
-  )
-
 describe("read-only discovery of installed browsers", () => {
-  test("registered Windows custom browsers use only the fixed system registry reader", async () => {
-    const customHelium = `${WIN.LOCALAPPDATA}\\Custom Helium\\chrome.exe`
-    const customFirefox = "D:\\Browsers\\Firefox Custom\\firefox.exe"
-    await touch(REG)
-    await touch(customHelium)
-    await touch(customFirefox)
-    const shell = fakeShell({
-      commands: [],
-      respond: (line) => {
-        if (line.endsWith(`${HKCU} /reg:64`))
-          return {
-            stdout: `${HKCU}\r\n${HKCU}\\Helium\r\n${HKCU}\\Brave\r\n${HKCU}\\Unknown Client\r\n`,
-          }
-        if (line.endsWith(`${HKLM} /reg:32`))
-          return { stdout: `${HKLM}\\Firefox-5A371F28ABCDEF12\r\n` }
-        if (line.includes("\\Helium\\shell\\open\\command"))
-          return {
-            stdout:
-              '    (Default)    REG_EXPAND_SZ    "%LOCALAPPDATA%\\Custom Helium\\chrome.exe" -- "%1"\r\n',
-          }
-        if (line.includes("\\Firefox-5A371F28ABCDEF12\\shell\\open\\command"))
-          return { stdout: `    (Default)    REG_SZ    ${customFirefox} -osint -url "%1"\r\n` }
-        if (line.includes("\\Brave\\shell\\open\\command"))
-          return { stdout: '    (Default)    REG_SZ    "\\\\untrusted.test\\share\\brave.exe"\r\n' }
-        return { exitCode: 1 }
-      },
-    })
-    expect(await lookup(shell)).toMatchObject([
-      {
-        id: "helium",
-        executable: customHelium,
-        source: "registry",
-        browseCompatibility: "unverified",
-      },
-      {
-        id: "firefox",
-        executable: customFirefox,
-        source: "registry",
-        browseCompatibility: "unsupported",
-      },
-    ])
-    expect(shell.calls.every(({ command, args }) => command === REG && args[0] === "query")).toBe(
-      true,
-    )
-    expect(
-      shell.lines().some((line) => line.includes("Unknown Client\\shell\\open\\command")),
-    ).toBe(true)
-    expect(reads.some((file) => file.startsWith("\\\\"))).toBe(false)
-  })
-
-  test("an unknown Windows registered derivative is detected from installed Chromium engine files without claiming compatibility", async () => {
-    const root = "D:\\Fixture\\Aurora\\Application"
-    const binary = `${root}\\aurora.exe`
-    await touch(REG)
-    await touch(binary)
-    directories.set(key(root), ["120.0.0.1", "other"])
-    await touch(`${root}\\120.0.0.1\\chrome.dll`)
-    await touch(FIREFOX)
-    await touch(HELIUM)
-    const internetExplorer = "D:\\Windows\\Internet Explorer\\iexplore.exe"
-    await touch(internetExplorer)
-    const shell = fakeShell({
-      commands: [],
-      respond: (line) => {
-        if (line.endsWith(`${HKCU} /reg:64`))
-          return { stdout: `${HKCU}\\New Vendor Client\r\n${HKCU}\\Internet Explorer\r\n` }
-        if (line.includes("New Vendor Client\\shell\\open\\command"))
-          return { stdout: `  (Default)  REG_SZ  "${binary}" -- "%1"\r\n` }
-        if (line.endsWith(`${HKCU}\\New Vendor Client /ve /reg:64`))
-          return { stdout: "  (Default)  REG_SZ  Aurora Browser\n" }
-        if (line.includes("Internet Explorer\\shell\\open\\command"))
-          return { stdout: `  (Default)  REG_SZ  "${internetExplorer}" "%1"\r\n` }
-        return { exitCode: 1 }
-      },
-    })
-    const found = await lookup(shell)
-    expect(found).toMatchObject([
-      { id: "helium", executable: HELIUM, family: "chromium" },
-      { id: "firefox", executable: FIREFOX, family: "gecko", browseCompatibility: "unsupported" },
-      {
-        id: "registered-new-vendor-client",
-        name: "Aurora Browser",
-        executable: binary,
-        family: "chromium",
-        browseCompatibility: "unverified",
-      },
-      { name: "Internet Explorer", executable: internetExplorer, family: "unknown" },
-    ])
-    expect(found.filter(isChromiumBrowser).map(({ name }) => name)).toEqual([
-      "Helium",
-      "Aurora Browser",
-    ])
-    expect(shell.calls.every(({ command }) => command === REG)).toBe(true)
-  })
-
-  test("Windows requires both effective handlers to identify one compatible installed browser", async () => {
-    const edge = `${WIN.LOCALAPPDATA}\\Microsoft\\Edge\\Application\\msedge.exe`
-    for (const path of [CHROME, HELIUM, edge, FIREFOX]) await touch(path)
-    const detect = async (http: string | null, https = http) => {
-      const shell = fakeShell({
-        commands: [],
-        respond: () => ({ stdout: JSON.stringify({ http, https }) }),
-      })
-      const found = await lookup(shell)
-      const chosen = await Effect.runPromise(
-        systemDefaultBrowser(WIN, WIN.USERPROFILE, found, "win32").pipe(
-          Effect.provide(shell.layer),
-          Effect.provide(filesystem()),
-        ),
-      )
-      expect(shell.calls).toHaveLength(1)
-      expect(shell.calls[0]?.command).toBe(
-        `${WIN.SystemRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`,
-      )
-      expect(found.map(({ id }) => id)).toContain("edge")
-      return chosen
-    }
-    expect(await detect(HELIUM, HELIUM.toLowerCase())).toBe("helium")
-    expect(await detect(HELIUM, `\\\\?\\${HELIUM}`)).toBe("helium")
-    expect(await detect(CHROME)).toBe("chrome")
-    expect(await detect(HELIUM, edge)).toBeUndefined()
-    expect(await detect(FIREFOX)).toBeUndefined()
-    expect(await detect(null, HELIUM)).toBeUndefined()
-    expect(await detect("C:\\fixture\\missing\\chrome.exe")).toBeUndefined()
-  })
-
   test("Linux queries the desktop per scheme, then XDG MIME if that query is unavailable", async () => {
     const env = { HOME: "/fixture", PATH: "/fixture/bin", WAYLAND_DISPLAY: "wayland-0" }
     const apps = "/fixture/.local/share/applications"
@@ -273,27 +123,6 @@ describe("read-only discovery of installed browsers", () => {
     expect(await query({ https: "vendor-helium.desktop\nmicrosoft-edge.desktop" })).toBeUndefined()
     expect(await query({ https: "unknown.desktop" })).toBeUndefined()
     expect(await query({ headless: true })).toBeUndefined()
-  })
-
-  test("App Paths cannot misattribute a generic chrome.exe or a removed browser to Chrome", async () => {
-    await touch(REG)
-    await touch("D:\\other\\chrome.exe")
-    await touch(HELIUM)
-    const shell = fakeShell({
-      commands: [],
-      respond: (line) => {
-        if (line.endsWith(`${APP_PATHS}\\chrome.exe /ve /reg:64`))
-          return { stdout: "    (Default)    REG_SZ    D:\\other\\chrome.exe\r\n" }
-        if (line.endsWith(`${APP_PATHS}\\chrome.exe /ve /reg:32`))
-          return { stdout: `    (Default)    REG_SZ    ${HELIUM}\r\n` }
-        if (line.endsWith(`${APP_PATHS}\\firefox.exe /ve /reg:64`))
-          return { stdout: "    (Default)    REG_SZ    D:\\missing\\firefox.exe\r\n" }
-        return { exitCode: 1 }
-      },
-    })
-    expect(await lookup(shell)).toMatchObject([
-      { id: "helium", source: "registry", executable: HELIUM },
-    ])
   })
 
   test("limited PATH and standard macOS bundle lookup distinguish Chromium and Gecko", async () => {
@@ -392,13 +221,14 @@ describe("read-only discovery of installed browsers", () => {
   })
 
   test("portable manual choice checks one absolute executable and cannot claim Browse support", async () => {
-    const portable = "D:\\Portable Helium\\chrome.exe"
+    const portable = "/opt/portable-helium/browser"
+    const helium = "/usr/bin/helium"
     await touch(portable)
-    await touch(HELIUM)
-    await touch("D:\\launch.cmd")
+    await touch(helium)
+    const env = { HOME: "/fixture", PATH: "/usr/bin" }
     const check = (path: string) =>
       Effect.runPromise(
-        checkBrowserExecutable(WIN, path, "win32").pipe(Effect.provide(filesystem())),
+        checkBrowserExecutable(env, path, "linux").pipe(Effect.provide(filesystem())),
       )
     expect(await check(portable)).toMatchObject({
       id: "manual",
@@ -407,21 +237,14 @@ describe("read-only discovery of installed browsers", () => {
       executable: portable,
       browseCompatibility: "unverified",
     })
-    expect(reads).toEqual([portable])
-    expect(await check(HELIUM)).toMatchObject({
+    expect([...new Set(reads)]).toEqual([portable])
+    expect(await check(helium)).toMatchObject({
       id: "helium",
       source: "manual",
-      browseCompatibility: "unverified",
+      browseCompatibility: "supported",
     })
-    for (const file of [
-      "relative.exe",
-      "D:relative.exe",
-      "D:\\launch.cmd",
-      "\\\\untrusted.test\\foo.exe",
-      "D:\\not-installed.exe",
-    ])
+    for (const file of ["relative", "./browser", "/not-installed"])
       expect(await check(file)).toBeUndefined()
-    expect(reads.filter((file) => file.startsWith("\\\\"))).toEqual([])
   })
 })
 

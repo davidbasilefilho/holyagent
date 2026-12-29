@@ -14,11 +14,7 @@ import {
   CODEX_PLUGIN,
   codexHolyAgentOnlyMarketplaceFiles,
 } from "../src/setup/codex/assets.ts"
-import {
-  type CodexSetupOptions,
-  sameCodexMarketplacePath,
-  setupCodex,
-} from "../src/setup/codex/setup.ts"
+import { type CodexSetupOptions, setupCodex } from "../src/setup/codex/setup.ts"
 import {
   auditableCodexQuestionConfig,
   CODEX_STARTUP_MARKETPLACE,
@@ -252,35 +248,6 @@ test("an exact earlier marketplace layout can be relinked and is no longer owned
     expect(p.shell.calls).toEqual([])
   } finally {
     await fixture.remove()
-  }
-})
-
-test("native Windows literal TOML path aliases resolve to the same local marketplace, not UNC or unrelated paths", () => {
-  const normal = "C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"
-  const native = "\\\\?\\C:\\Fixture User\\Codex Profile\\holyagent\\marketplace"
-  const parsed = sourceFrom(marketSection(native, "local", true))
-  expect(parsed).toBe(native)
-  expect(sameCodexMarketplacePath(parsed, normal, "win32")).toBe(true)
-  expect(
-    sameCodexMarketplacePath(parsed, normal.toLowerCase().replaceAll("\\", "/"), "win32"),
-  ).toBe(true)
-  expect(
-    sameCodexMarketplacePath(parsed, normal.replace("Codex Profile", "Another Profile"), "win32"),
-  ).toBe(false)
-  expect(sameCodexMarketplacePath("\\\\?\\UNC\\server\\share\\marketplace", normal, "win32")).toBe(
-    false,
-  )
-  expect(sameCodexMarketplacePath("C:holyagent\\marketplace", normal, "win32")).toBe(false)
-  const parentAlias = native.replace(
-    "holyagent\\marketplace",
-    "holyagent\\another\\..\\marketplace",
-  )
-  expect(sameCodexMarketplacePath(parentAlias, normal, "win32")).toBe(false)
-  const mixedExtended = native.replace("\\holyagent\\", "/holyagent\\")
-  expect(sameCodexMarketplacePath(mixedExtended, normal, "win32")).toBe(false)
-  for (const name of ["Codex Profile.", "Codex Profile "]) {
-    const ambiguous = normal.replace("Codex Profile", name)
-    expect(sameCodexMarketplacePath(ambiguous, ambiguous, "win32")).toBe(false)
   }
 })
 
@@ -942,21 +909,18 @@ test.each([
   }
 })
 
-test.skipIf(process.platform === "win32")(
-  "does not migrate a non-private POSIX config or change its permissions",
-  async () => {
-    const fixture = await scratch("holyagent-codex-shared-delegation-")
-    try {
-      const p = await profile(await realpath(fixture.directory), "non-private")
-      const before = await seedLegacyConfig(p)
-      await chmod(p.config, 0o640)
-      await expect(p.apply({ force: true })).rejects.toMatchObject({
-        detail: expect.stringContaining("Could not verify private permissions"),
-      })
-      expect(await Bun.file(p.config).text()).toBe(before)
-      expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
-    } finally {
-      await fixture.remove()
-    }
-  },
-)
+test("does not migrate a non-private POSIX config or change its permissions", async () => {
+  const fixture = await scratch("holyagent-codex-shared-delegation-")
+  try {
+    const p = await profile(await realpath(fixture.directory), "non-private")
+    const before = await seedLegacyConfig(p)
+    await chmod(p.config, 0o640)
+    await expect(p.apply({ force: true })).rejects.toMatchObject({
+      detail: expect.stringContaining("Could not verify private permissions"),
+    })
+    expect(await Bun.file(p.config).text()).toBe(before)
+    expect((await lstat(p.config)).mode & 0o777).toBe(0o640)
+  } finally {
+    await fixture.remove()
+  }
+})

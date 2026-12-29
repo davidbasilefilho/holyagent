@@ -11,7 +11,6 @@ import {
   readFileSync,
   realpathSync,
 } from "node:fs"
-import { userInfo } from "node:os"
 import { join, resolve } from "node:path"
 
 import { holyagentHome } from "@holyagent/core/config/user-file.ts"
@@ -52,8 +51,8 @@ export const LAUNCHER_REFUSED = "launcher refused: "
 
 /**
  * The part of `Bun.cron` the schedule uses: `Bun.cron(script, pattern, title)` registers an
- * operating-system job (crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows)
- * and `Bun.cron.remove(title)` takes it away. {@link Cron} replaces it for tests.
+ * operating-system job (crontab on Linux, a LaunchAgent on macOS) and `Bun.cron.remove(title)`
+ * takes it away. {@link Cron} replaces it for tests.
  */
 export interface CronApi {
   (script: string, pattern: string, title: string): Promise<void>
@@ -94,11 +93,9 @@ const passwdEntry = (uid: number): ReadonlyArray<string> | undefined => {
  * that sets `HOME` from the account. On Linux `/etc/passwd` is read for the user id, then `getent`
  * for an account a directory service holds; on macOS `id -P` prints the entry. Undefined when none
  * is found, which {@link ownsHome} treats as not the account's own, so nothing is registered on a
- * guess. Windows has the Win32 profile folder of `os.userInfo()`.
+ * guess.
  */
 const accountHome = (): Effect.Effect<string | undefined> => {
-  if (process.platform === "win32")
-    return Effect.try(() => userInfo().homedir).pipe(Effect.orElseSucceed(() => undefined))
   const uid = process.getuid?.()
   if (uid === undefined) return Effect.succeed(undefined)
   const inFile = Effect.try(
@@ -128,10 +125,7 @@ const accountHome = (): Effect.Effect<string | undefined> => {
 export const ownsHome = (env: Env): Effect.Effect<boolean> => {
   if (holyagentHome(env) !== undefined) return Effect.succeed(false)
   const canonical = (folder: string) =>
-    Effect.try(() => realpathSync(folder)).pipe(
-      Effect.orElseSucceed(() => resolve(folder)),
-      Effect.map((real) => (process.platform === "win32" ? real.toLowerCase() : real)),
-    )
+    Effect.try(() => realpathSync(folder)).pipe(Effect.orElseSucceed(() => resolve(folder)))
   return accountHome().pipe(
     Effect.flatMap((account) =>
       account === undefined || account === ""
@@ -185,14 +179,14 @@ const ownFolder = (folder: string) =>
  * another account can write to is a way to run code as it. A folder that is a link or that another
  * account owns is left as it is, and so is each file in it that is a link or another account's
  * (nothing here follows a link or changes what the account does not own). Nothing here fails the
- * caller, and there are no modes to change on Windows.
+ * caller.
  */
 export const secureFolder = (folder: string): Effect.Effect<void> =>
   Effect.gen(function* () {
     yield* Effect.try(() => {
       mkdirSync(folder, { recursive: true, mode: 0o700 })
     }).pipe(Effect.ignore)
-    if (process.platform === "win32" || !(yield* ownFolder(folder))) return
+    if (!(yield* ownFolder(folder))) return
     yield* narrowed(folder, "folder")
     const names = yield* Effect.try(() => readdirSync(folder)).pipe(
       Effect.orElseSucceed((): string[] => []),

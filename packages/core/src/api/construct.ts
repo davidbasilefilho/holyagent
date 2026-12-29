@@ -53,10 +53,7 @@ const screenForm = (env: ContextOptions["env"]): "headless" | "normal" => {
   const ci = setting(env.CI)?.toLowerCase()
   const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci)
   const display =
-    process.platform === "win32" ||
-    process.platform === "darwin" ||
-    !!setting(env.DISPLAY) ||
-    !!setting(env.WAYLAND_DISPLAY)
+    process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY)
   return env.CLAUDE_CODE_REMOTE === "true" || inCi || !display ? "headless" : "normal"
 }
 

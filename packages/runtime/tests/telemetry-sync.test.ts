@@ -5,7 +5,6 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { neutralFolder } from "../src/telemetry/repository.ts"
 import {
   type Machine,
   cli,
@@ -491,14 +490,5 @@ describe("who the commits are from", () => {
     await record(container)
     await syncs(container, { env: { CLAUDE_PROJECT_DIR: project, CLAUDE_CODE_REMOTE: "true" } })
     expect(await people()).toEqual(["Ada Example <ada@example.test>", FALLBACK])
-  })
-})
-
-describe("what the sync decides by platform, checked on any platform", () => {
-  test("git and gh start in the system folder on Windows, never in a folder of the project, and in the root elsewhere", () => {
-    expect(neutralFolder("win32", { SystemRoot: "D:\\Windows" })).toBe("D:\\Windows")
-    expect(neutralFolder("win32", {})).toBe("C:\\Windows")
-    expect(neutralFolder("linux", { SystemRoot: "D:\\Windows" })).toBe("/")
-    expect(neutralFolder("darwin", {})).toBe("/")
   })
 })

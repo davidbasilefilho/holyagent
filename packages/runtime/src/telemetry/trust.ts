@@ -4,13 +4,9 @@ import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { spawnProcessSync } from "@holyagent/core/platform/index.ts"
 import { Context, Effect, Option } from "effect"
 
-/**
- * Whether `path` is below `home` (never `home` itself), as two real paths. Windows compares without
- * regard to case, as its file system does.
- */
+/** Whether `path` is below `home` (never `home` itself), as two real paths. */
 const below = (path: string, home: string): boolean => {
-  const windows = process.platform === "win32"
-  const from = windows ? relative(home.toLowerCase(), path.toLowerCase()) : relative(home, path)
+  const from = relative(home, path)
   return from !== "" && from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute(from)
 }
 
@@ -51,13 +47,13 @@ export const privateGidFrom = (
  * Fedora and their kin give each user, which only that user belongs to). A file the account owns
  * may be group-writable for that group without anyone else being able to write it. Read from the
  * account database (`/etc/passwd` and `/etc/group`, then `getent` for a directory service, or `id`
- * on macOS), never from the environment. Windows has no groups to read, so none is found there.
+ * on macOS), never from the environment.
  */
 export const privateGroupId = (): number | undefined =>
   Effect.runSync(
     Effect.try(() => {
       const uid = process.getuid?.()
-      if (uid === undefined || process.platform === "win32") return undefined
+      if (uid === undefined) return undefined
       const darwin = process.platform === "darwin"
       const passwd = darwin ? printed(["/usr/bin/id", "-P"]) : databaseEntry("passwd", String(uid))
       const [name, gid] = [passwd?.[0], passwd?.[3]]
@@ -92,12 +88,11 @@ const MISSING = "missing"
 /**
  * Why the account cannot rely on `path` as a file or folder only it writes, or undefined when it
  * can: another account owns it, others can write it, or its group can and that group is not the
- * account's private group (`privateGid`, see {@link privateGroupId}). `path` is a real path. Windows
- * has no owner or group bits to read (its access lists decide), so nothing is flawed there.
+ * account's private group (`privateGid`, see {@link privateGroupId}). `path` is a real path.
  */
 const ownerFlaw = (path: string, privateGid: number | undefined): string | undefined => {
   const uid = process.getuid?.()
-  if (uid === undefined || process.platform === "win32") return undefined
+  if (uid === undefined) return undefined
   const { uid: owner, gid, mode } = statSync(path)
   if (owner !== uid) return "owned by another account"
   if ((mode & 0o002) !== 0) return "writable by others"

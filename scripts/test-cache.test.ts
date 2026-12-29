@@ -36,7 +36,7 @@ process.exit(await cachedTest(["one.test.ts"], ${JSON.stringify(root)}))`
     symlinkSync(
       join(repository, "node_modules/vite-plus"),
       join(root, "node_modules/vite-plus"),
-      process.platform === "win32" ? "junction" : "dir",
+      "dir",
     )
     copyFileSync(join(repository, "vite.config.ts"), join(root, "vite.config.ts"))
     writeFileSync(join(root, "package.json"), '{ "name": "fixture", "private": true }')

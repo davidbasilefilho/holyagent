@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises"
-import { join, win32 } from "node:path"
+import { join } from "node:path"
 
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 
 import { spawn } from "../state/process.ts"
 
@@ -35,7 +35,6 @@ const card = (
 const output = (program: string, args: ReadonlyArray<string>, env: Environment, cwd = "/") =>
   spawn(program, args, { cwd, env }).pipe(
     Effect.map(({ code, stdout }) => (code === 0 ? new TextDecoder().decode(stdout) : undefined)),
-    // PowerShell alone can take over five seconds to start on a busy machine.
     Effect.timeoutOption("10 seconds"),
     Effect.map(Option.getOrUndefined),
     Effect.catchDefect(() => Effect.succeed(undefined)),
@@ -154,115 +153,6 @@ const macCards = (env: Environment): Cards =>
   )
 
 /**
- * The adapters DirectX knows, from the registry, with Windows' own counters of the memory and the
- * engines in use. These classes keep their English names in every language of Windows, unlike the
- * paths of `Get-Counter`. Numbers go out as text, because PowerShell writes a large one as it
- * likes.
- */
-const WINDOWS_PROBE = `
-$ProgressPreference = 'SilentlyContinue'
-$ErrorActionPreference = 'SilentlyContinue'
-$counters = 'Win32_PerfFormattedData_GPUPerformanceCounters_'
-$adapters = @(Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.Description -and $null -ne $_.AdapterLuid } |
-  ForEach-Object { @{ name = "$($_.Description)"; luid = "$($_.AdapterLuid)"; total = "$($_.DedicatedVideoMemory)"; vendor = "$($_.VendorId)" } })
-$memory = @(Get-CimInstance ($counters + 'GPUAdapterMemory') |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.DedicatedUsage)" } })
-$engines = @(Get-CimInstance ($counters + 'GPUEngine') | Where-Object { $_.UtilizationPercentage -gt 0 } |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.UtilizationPercentage)" } })
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-ConvertTo-Json -Compress -Depth 3 @{ adapters = $adapters; memory = $memory; engines = $engines }
-exit 0
-`
-
-const Counter = Schema.Struct({ name: Schema.String, value: Schema.String })
-const WindowsProbe = Schema.fromJsonString(
-  Schema.Struct({
-    adapters: Schema.Array(
-      Schema.Struct({
-        name: Schema.String,
-        luid: Schema.String,
-        total: Schema.String,
-        vendor: Schema.String,
-      }),
-    ),
-    memory: Schema.Array(Counter),
-    engines: Schema.Array(Counter),
-  }),
-)
-
-/** Microsoft's vendor id, in decimal: the adapter that draws on the processor, not a card. */
-const SOFTWARE_VENDOR = "5140"
-
-/**
- * The adapter id as the counters write it, `luid_0x00000000_0x0000d1c2_`, from the registry's
- * number.
- */
-const luidOf = (value: string): string => {
-  const luid = BigInt.asUintN(64, BigInt(/^-?\d+$/.test(value) ? value : 0))
-  const part = (half: bigint) => half.toString(16).padStart(8, "0")
-  return `luid_0x${part(luid >> 32n)}_0x${part(luid & 0xffff_ffffn)}_`
-}
-
-/**
- * Reads what {@link WINDOWS_PROBE} prints. A card is as busy as its busiest engine (3D, copy,
- * video), summed over the programs that use it, which is the figure of the Task Manager. The
- * registry keeps adapters that are gone, so one without a counter is left out where there are
- * counters.
- */
-export const parseWindowsCards = (text: string) =>
-  Schema.decodeUnknownEffect(WindowsProbe)(text, { onExcessProperty: "error" }).pipe(
-    Effect.map(({ adapters, memory, engines }): ReadonlyArray<GraphicsCard> =>
-      adapters
-        .filter(({ vendor }) => vendor !== SOFTWARE_VENDOR)
-        .flatMap(({ name, luid, total }) => {
-          const id = luidOf(luid)
-          const own = (rows: ReadonlyArray<typeof Counter.Type>) =>
-            rows.filter((row) => row.name.toLowerCase().includes(id))
-          const used = own(memory)
-          if (memory.length > 0 && used.length === 0) return []
-          const busy = new Map<string, number>()
-          for (const row of own(engines)) {
-            const engine = row.name.toLowerCase().split(id)[1] ?? ""
-            busy.set(engine, (busy.get(engine) ?? 0) + Number(row.value))
-          }
-          return [
-            card(
-              name,
-              used.length === 0 ? undefined : used.reduce((sum, row) => sum + Number(row.value), 0),
-              Number(total) > 0 ? Number(total) : undefined,
-              memory.length === 0 ? undefined : Math.min(100, Math.max(0, ...busy.values())),
-            ),
-          ]
-        }),
-    ),
-  )
-
-const windowsCards = (env: Environment): Cards =>
-  Effect.gen(function* () {
-    const system = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? ""
-    const text = !win32.isAbsolute(system)
-      ? undefined
-      : yield* output(
-          win32.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-          [
-            "-NoLogo",
-            "-NoProfile",
-            "-NonInteractive",
-            "-EncodedCommand",
-            Buffer.from(WINDOWS_PROBE, "utf16le").toString("base64"),
-          ],
-          env,
-          system,
-        )
-    const cards =
-      text === undefined
-        ? undefined
-        : yield* parseWindowsCards(text).pipe(Effect.orElseSucceed(() => undefined))
-    return cards === undefined || cards.length === 0 ? ((yield* nvidiaCards(env)) ?? cards) : cards
-  })
-
-/**
  * The machine's graphics cards of any maker, as the operating system reports them (NVIDIA's own
  * tool on Linux for its cards). Undefined where nothing answers, which says nothing about whether a
  * card is there.
@@ -270,5 +160,4 @@ const windowsCards = (env: Environment): Cards =>
 export const graphicsCards = (
   env: Environment,
   platform: NodeJS.Platform = process.platform,
-): Cards =>
-  platform === "win32" ? windowsCards(env) : platform === "darwin" ? macCards(env) : linuxCards(env)
+): Cards => (platform === "darwin" ? macCards(env) : linuxCards(env))

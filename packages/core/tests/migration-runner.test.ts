@@ -17,8 +17,7 @@ import {
   runMigrationTransaction,
 } from "../src/state/migration-runner.ts"
 
-const test = (name: string, run: () => Promise<void>) =>
-  bunTest(name, run, process.platform === "win32" ? 30_000 : 5_000)
+const test = (name: string, run: () => Promise<void>) => bunTest(name, run, 5_000)
 
 const fixture = async () => {
   // The host temp path may itself be an alias, such as /var on macOS.

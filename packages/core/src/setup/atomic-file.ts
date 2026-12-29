@@ -1,4 +1,4 @@
-// Node supplies atomic replacement and Windows long-path writes, which Bun.write does not support.
+// Node supplies atomic replacement, which Bun.write does not support.
 import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 

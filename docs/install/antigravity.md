@@ -1,6 +1,6 @@
 # Antigravity CLI
 
-Use this guide to set up HolyAgent with `agy`, Google's Antigravity CLI. This is an initial integration tested with `agy` 1.6.4 on Linux (in both the terminal and T3 Code) using a signed-in Google account. macOS and Windows have not been verified yet; see [what is missing compared with Claude Code](../../packages/integrations/agy/README.md#what-is-missing-compared-with-claude-code) and [what was checked](../../packages/integrations/agy/README.md#what-was-checked).
+Use this guide to set up HolyAgent with `agy`, Google's Antigravity CLI. This is an initial integration tested with `agy` 1.6.4 on Linux (in both the terminal and T3 Code) using a signed-in Google account. macOS has not been verified yet; see [what is missing compared with Claude Code](../../packages/integrations/agy/README.md#what-is-missing-compared-with-claude-code) and [what was checked](../../packages/integrations/agy/README.md#what-was-checked).
 
 ## Install
 

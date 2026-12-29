@@ -125,7 +125,6 @@ export const verifyOriginalDevRun = (
       return yield* fail("The signed attempt does not match the official dev push and its jobs")
     for (const [name, allowed] of [
       ["validation / check", ["success"]],
-      ["validation / windows", ["success"]],
       ["validation / macos", ["success"]],
       ["validation / installers", ["success"]],
       ["publish", ["success", "failure"]],

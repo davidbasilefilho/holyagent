@@ -21,7 +21,7 @@ import {
 } from "../src/domain/hillclimb.ts"
 import { resolveState } from "../src/state/tree.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
 const BENCHMARK_DEFINITION = join(import.meta.dir, "..", "..", "..", "benchmark", "hillclimb.md")

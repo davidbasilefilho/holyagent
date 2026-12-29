@@ -40,8 +40,7 @@ const markerOf = (sessionId: string) => join(markers(), sessionId)
 /**
  * Makes the marker folder private (mode 0700) when it is absent and checks, without following a
  * link, that it is a real directory owned by this user and closed to others. Anything else is an
- * error, so no marker is written into a folder another account controls. Where the system has no
- * user ids or modes (Windows), only the real-directory check applies.
+ * error, so no marker is written into a folder another account controls.
  */
 const ensureMarkers = () => {
   const folder = markers()

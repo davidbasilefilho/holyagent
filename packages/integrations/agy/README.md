@@ -90,7 +90,7 @@ With `agy` 1.6.4 on Linux, signed in to a Google account:
 - a reviewer with `model: pro` ran on Gemini Helium, and two agents with `model: inherit` on the root's Neon;
 - setup, a second run, doctor and undo worked.
 
-**Not checked:** the ten agents in `agy`, its interactive screen, the other permission modes of T3 Code, a pull request from a thread, heavy work on the root's model, Claude models in `agy`, and macOS and Windows.
+**Not checked:** the ten agents in `agy`, its interactive screen, the other permission modes of T3 Code, a pull request from a thread, heavy work on the root's model, Claude models in `agy`, and macOS.
 
 ## Build
 

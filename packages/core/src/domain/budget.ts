@@ -9,7 +9,7 @@ export interface MachineReading {
   readonly cores: number
   /** Memory available to new work, in bytes. */
   readonly freeMemoryBytes: number
-  /** The one-minute load average; 0 where the system has none (Windows). */
+  /** The one-minute load average; 0 where the system has none. */
   readonly loadAverage: number
   /** Heavy checks currently running under the lease. */
   readonly heavyChecks: number

@@ -142,7 +142,7 @@ test("a PATH candidate in a different checkout is refused before execution", asy
   try {
     const foreign = join(directory, "foreign")
     const cwd = join(directory, "current")
-    const executable = join(foreign, process.platform === "win32" ? "ctx7.cmd" : "ctx7")
+    const executable = join(foreign, "ctx7")
     await mkdir(join(foreign, ".git"), { recursive: true })
     await mkdir(cwd)
     await writeFile(join(foreign, ".git", "HEAD"), "ref: refs/heads/fixture\n")

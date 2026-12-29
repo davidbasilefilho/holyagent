@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import { type Stats } from "node:fs"
 import { mkdir } from "node:fs/promises"
-import { dirname, join, win32 } from "node:path"
+import { dirname, join, posix } from "node:path"
 
 import { Effect } from "effect"
 
@@ -19,27 +19,19 @@ import { setup } from "../../core/src/setup/steps.ts"
 import { Shell, shellLive } from "../src/setup/shell.ts"
 import { fakeShell, fixturePiProbe, scratch } from "./setup-fixture.ts"
 
-const home = "C:\\Users\\Pi Test"
-const checkout = "D:\\checkout"
-const work = win32.join(checkout, "packages")
-const transient = win32.join(
-  home,
-  "AppData",
-  "Local",
-  "Temp",
-  "bunx-3218864598-holyagent@dev",
-  "node_modules",
-  ".bin",
-)
-const global = win32.join(home, ".bun", "bin")
-const first = "C:\\first"
-const second = "C:\\second"
-const settings = win32.join(home, ".t3", "userdata", "settings.json")
+const home = "/home/pi-test"
+const checkout = "/work/checkout"
+const work = posix.join(checkout, "packages")
+const transient = "/tmp/bunx-3218864598-holyagent@dev/node_modules/.bin"
+const global = posix.join(home, ".bun", "bin")
+const first = "/opt/first"
+const second = "/opt/second"
+const settings = posix.join(home, ".t3", "userdata", "settings.json")
 
 const missing = () => Object.assign(new Error("not found"), { code: "ENOENT" })
-const pi = (directory: string) => win32.join(directory, "pi.exe")
+const pi = (directory: string) => posix.join(directory, "pi")
 
-const simulatedWindows = ({
+const simulatedHost = ({
   launchers,
   incompatible,
   t3,
@@ -53,19 +45,19 @@ const simulatedWindows = ({
   const files = new Set<string>()
   const folders = new Set<string>()
   const addDirectory = (path: string) => {
-    for (let name = path; ; name = win32.dirname(name)) {
+    for (let name = path; ; name = posix.dirname(name)) {
       folders.add(name)
-      if (name === win32.dirname(name)) break
+      if (name === posix.dirname(name)) break
     }
   }
   for (const item of [home, work]) addDirectory(item)
   for (const file of [
     ...launchers,
-    win32.join(checkout, ".git"),
+    posix.join(checkout, ".git"),
     ...(t3 === undefined ? [] : [settings]),
   ]) {
     files.add(file)
-    addDirectory(win32.dirname(file))
+    addDirectory(posix.dirname(file))
   }
   const lookup = (path: string) => {
     if (!files.has(path) && !folders.has(path)) throw missing()
@@ -112,12 +104,12 @@ const simulatedWindows = ({
       }),
   })
   const env = {
-    USERPROFILE: home,
-    Path: [transient, first, second, win32.join(checkout, "scripts"), "."].join(";"),
+    HOME: home,
+    PATH: [transient, first, second, posix.join(checkout, "scripts"), "."].join(":"),
     OPENAI_API_KEY: "synthetic-secret-never-pass",
     NODE_OPTIONS: "--require=synthetic-never-load",
   }
-  const options = { cwd: work, platform: "win32" as const, t3Settings: settings }
+  const options = { cwd: work, platform: "linux" as const, t3Settings: settings }
   const probe = () =>
     Effect.runPromise(
       probePiHost(env, options).pipe(
@@ -130,8 +122,8 @@ const simulatedWindows = ({
   return { installed, probe, requests }
 }
 
-test("skips the actual Windows bunx path pattern and finds a persistent global Bun launcher off PATH", async () => {
-  const host = simulatedWindows({ launchers: [pi(transient), pi(global)] })
+test("skips a bunx path pattern and finds a persistent global Bun launcher off PATH", async () => {
+  const host = simulatedHost({ launchers: [pi(transient), pi(global)] })
   expect(await host.installed()).toBe(true)
   expect(host.requests).toEqual([])
   const result = await host.probe()
@@ -144,13 +136,13 @@ test("skips the actual Windows bunx path pattern and finds a persistent global B
   for (const { env } of host.requests) {
     expect(env).not.toHaveProperty("OPENAI_API_KEY")
     expect(env).not.toHaveProperty("NODE_OPTIONS")
-    expect(env.Path).not.toContain("bunx-")
+    expect(env.PATH).not.toContain("bunx-")
     expect(env.PI_CODING_AGENT_DIR).not.toBe(home)
   }
 })
 
 test("falls through incompatible persistent PATH launchers without exposing child text", async () => {
-  const host = simulatedWindows({ launchers: [pi(first), pi(second)], incompatible: pi(first) })
+  const host = simulatedHost({ launchers: [pi(first), pi(second)], incompatible: pi(first) })
   const result = await host.probe()
   expect(result.path).toBe(pi(second))
   expect(result.version).toBe("1.6.0")
@@ -168,8 +160,8 @@ test("falls through incompatible persistent PATH launchers without exposing chil
 })
 
 test("never probes checkout or temporary aliases if they are the only candidates", async () => {
-  const bad = win32.join(checkout, "bin", "pi.exe")
-  const host = simulatedWindows({
+  const bad = posix.join(checkout, "bin", "pi")
+  const host = simulatedHost({
     launchers: [pi(transient), pi(first), bad],
     aliases: { [pi(first)]: bad },
   })
@@ -178,20 +170,20 @@ test("never probes checkout or temporary aliases if they are the only candidates
 })
 
 test("explicit native T3 Pi Binary path is used exclusively and never falls back if bad", async () => {
-  const override = "C:\\alternate install\\pi.exe"
+  const override = "/opt/alternate-install/pi"
   const t3 = {
     providerInstances: {
       pi: { driver: "pi", enabled: true, config: { binaryPath: override } },
       other: { driver: "pi", enabled: true, config: { binaryPath: pi(first) } },
     },
   }
-  const good = simulatedWindows({ launchers: [pi(first), override], t3 })
+  const good = simulatedHost({ launchers: [pi(first), override], t3 })
   expect((await good.probe()).path).toBe(override)
   expect(good.requests.every(({ executable }) => executable === override)).toBe(true)
-  const missing = simulatedWindows({ launchers: [pi(first)], t3 })
+  const missing = simulatedHost({ launchers: [pi(first)], t3 })
   await expect(missing.probe()).rejects.toThrow("no fallback was used")
   expect(missing.requests).toEqual([])
-  const incompatible = simulatedWindows({
+  const incompatible = simulatedHost({
     launchers: [pi(first), override],
     t3,
     incompatible: override,
@@ -203,13 +195,9 @@ test("explicit native T3 Pi Binary path is used exclusively and never falls back
 })
 
 test("Pi package subprocess adapters preserve the verified dependency PATH and other install options", async () => {
-  const windows = process.platform === "win32"
-  const pathVariable = windows ? "Path" : "PATH"
-  const trusted = windows ? "C:\\persistent" : "/persistent/bin"
-  const inherited = windows ? "C:\\untrusted" : "/untrusted/bunx"
+  const trusted = "/persistent/bin"
   const env = {
-    [pathVariable]: inherited,
-    ...(windows ? { PATH: "C:\\other-untrusted" } : {}),
+    PATH: "/untrusted/bunx",
     HOME: "/fixture",
     PI_INSTALL_FIXTURE: "keep",
   }

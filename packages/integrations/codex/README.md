@@ -14,7 +14,7 @@ codex features list
 
 Pass `--codex-home` with an absolute path to select a different profile. Without that flag, setup uses `CODEX_HOME` if set, otherwise Codex's native `~/.codex`. It no longer automatically selects or creates `~/.holyagent/codex`; to keep using a previous profile, select it explicitly or set `CODEX_HOME` before launch. The profile receives the root rules in its `AGENTS.md` and the rules of each specialist in its `agents/holyagent-<agent>.toml` (see [The instructions](#the-instructions)), and the plugin provides the skills.
 
-Setup recognizes equivalent local marketplace paths, including the extended Windows path Codex writes. When a marketplace points to another location, setup can relink it only if the previous HolyAgent marketplace still has its unchanged receipt-backed files. Otherwise it leaves the entry alone. Setup preserves unrelated settings and plugin opt-outs.
+Setup recognizes equivalent local marketplace paths. When a marketplace points to another location, setup can relink it only if the previous HolyAgent marketplace still has its unchanged receipt-backed files. Otherwise it leaves the entry alone. Setup preserves unrelated settings and plugin opt-outs.
 
 Ordinary setup leaves native delegation to Codex. It does not force a particular model or delegation protocol and preserves explicit opt-outs. For Codex 0.172.0, setup can repair the old HolyAgent direct-only defaults where it can prove they came from a matching earlier setup. If it cannot prove the settings are managed, it leaves them in place. The plugin check does not prove delegation or skill discovery in a newly launched session.
 

@@ -273,7 +273,7 @@ export const packPreview = (
         name,
       )
       // These exact hashes and lengths have already passed the preview tree allowlist and bounds.
-      // One read-only Git process avoids starting hundreds of processes on Windows runners.
+      // One read-only Git process avoids starting hundreds of processes.
       const input = new Blob([entries.map(({ oid }) => `${oid}\n`).join("")])
       const batch = await $`git --no-replace-objects cat-file --batch < ${input}`.cwd(root).quiet()
       const contents = readBlobs(batch.stdout, entries)

@@ -110,7 +110,6 @@ const inherited = (
   group: Group,
 ) =>
   Effect.callback<number>((resume) => {
-    const grouped = process.platform !== "win32"
     const child = spawnProcess({
       cmd: argv,
       cwd: call.cwd,
@@ -118,11 +117,11 @@ const inherited = (
       stdin: call.stdin,
       stdout: "inherit",
       stderr: "inherit",
-      detached: grouped,
+      detached: true,
     })
     call.onStart?.(child.pid)
     // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
-    const stop = () => (grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM"))
+    const stop = () => signalGroup(child.pid, "SIGTERM")
     group.stop = stop
     void child.exited.then((code) => resume(Effect.succeed(code)))
     return Effect.sync(() => {
@@ -190,7 +189,7 @@ const leaseStatus: Command = {
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
     "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
-    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
+    "graphicsCards lists the cards of any maker, on Linux and macOS, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
   ],
   flags: {},
   stateless: true,

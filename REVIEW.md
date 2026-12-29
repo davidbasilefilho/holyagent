@@ -18,7 +18,7 @@ Report these, and hold the PR until each is fixed or answered:
 
 ## What to leave out
 
-CI already runs the type check, lint, format check, the full test suite, the dependency-range, version, workflow-pin and commit-title tests, and the Windows, macOS and installer jobs. Do not repeat what they report; read their result instead.
+CI already runs the type check, lint, format check, the full test suite, the dependency-range, version, workflow-pin and commit-title tests, and the macOS and installer jobs. Do not repeat what they report; read their result instead.
 
 ## How to report
 

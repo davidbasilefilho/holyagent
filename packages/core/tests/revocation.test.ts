@@ -66,107 +66,100 @@ const context = (cwd: string, env: Record<string, string>, authorize: () => bool
   authorize,
 })
 
-test.skipIf(process.platform === "win32")(
-  "revocation during fetch prevents worktree creation",
-  async () => {
-    const f = await fixture()
-    try {
-      f.git("remote", "add", "origin", join(f.cwd, "missing-remote"))
-      let allowed = true
-      const fiber = Effect.runFork(
-        intent.create(
-          context(f.cwd, { ...f.env, GATE_PATTERN: "fetch -q" }, () => allowed),
-          { objective: "fixture" },
-        ),
-      )
-      await f.wait()
-      allowed = false
-      await f.release()
-      expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
-      expect(f.git("branch", "--list", "holyagent/state").trim()).toBe("")
-      expect(f.git("worktree", "list", "--porcelain")).not.toContain("holyagent/state")
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("revocation during fetch prevents worktree creation", async () => {
+  const f = await fixture()
+  try {
+    f.git("remote", "add", "origin", join(f.cwd, "missing-remote"))
+    let allowed = true
+    const fiber = Effect.runFork(
+      intent.create(
+        context(f.cwd, { ...f.env, GATE_PATTERN: "fetch -q" }, () => allowed),
+        { objective: "fixture" },
+      ),
+    )
+    await f.wait()
+    allowed = false
+    await f.release()
+    expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
+    expect(f.git("branch", "--list", "holyagent/state").trim()).toBe("")
+    expect(f.git("worktree", "list", "--porcelain")).not.toContain("holyagent/state")
+  } finally {
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "a successful migration commit interrupted before its caller sees success is recoverable",
-  async () => {
-    const f = await fixture()
-    try {
-      const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      const target = join(state.directory, "user-edit")
-      await writeFile(target, "staged edit")
-      f.git("-C", join(state.directory, ".."), "add", "-f", ".holyagent/user-edit")
-      await writeFile(target, "unstaged edit")
-      const targetBefore = f.git(
-        "-C",
-        join(state.directory, ".."),
-        "diff",
-        "--cached",
-        "--",
-        ".holyagent/user-edit",
-      )
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
-      await mkdir(join(source, ".."), { recursive: true })
-      await writeFile(source, "source")
-      f.git("add", ".holyagent/intents/fixture/intent.json")
-      const sourceBefore = f.git("status", "--porcelain", "--", ".holyagent")
-      const beforeHead = f.git("-C", join(state.directory, ".."), "rev-parse", "HEAD")
-      const after = join(f.cwd, "descendant-continued")
-      const fiber = Effect.runFork(
-        resolveState(
-          f.cwd,
-          {
-            ...f.env,
-            GATE_PATTERN: "update-ref refs/heads/holyagent/state",
-            GATE_COMMIT_FIRST: "1",
-            GATE_AFTER: after,
-          },
-          "create",
-        ),
-      )
-      await f.wait()
-      expect(f.git("-C", join(state.directory, ".."), "rev-parse", "HEAD")).not.toBe(beforeHead)
-      const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
-      const pending = await readFile(journal, "utf8")
-      expect((await Effect.runPromiseExit(resolveState(f.cwd, { HOME: f.cwd }, "peek")))._tag).toBe(
-        "Failure",
-      )
-      expect(await readFile(journal, "utf8")).toBe(pending)
-      const interrupted = await Promise.race([
-        Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
-        new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
-      ])
-      if (!interrupted) {
-        await f.release()
-        await Effect.runPromise(Fiber.await(fiber))
-      }
-      expect(interrupted).toBe(true)
-      expect(await readFile(source, "utf8")).toBe("source")
-      expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(sourceBefore)
+test("a successful migration commit interrupted before its caller sees success is recoverable", async () => {
+  const f = await fixture()
+  try {
+    const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    const target = join(state.directory, "user-edit")
+    await writeFile(target, "staged edit")
+    f.git("-C", join(state.directory, ".."), "add", "-f", ".holyagent/user-edit")
+    await writeFile(target, "unstaged edit")
+    const targetBefore = f.git(
+      "-C",
+      join(state.directory, ".."),
+      "diff",
+      "--cached",
+      "--",
+      ".holyagent/user-edit",
+    )
+    await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
+    const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
+    await mkdir(join(source, ".."), { recursive: true })
+    await writeFile(source, "source")
+    f.git("add", ".holyagent/intents/fixture/intent.json")
+    const sourceBefore = f.git("status", "--porcelain", "--", ".holyagent")
+    const beforeHead = f.git("-C", join(state.directory, ".."), "rev-parse", "HEAD")
+    const after = join(f.cwd, "descendant-continued")
+    const fiber = Effect.runFork(
+      resolveState(
+        f.cwd,
+        {
+          ...f.env,
+          GATE_PATTERN: "update-ref refs/heads/holyagent/state",
+          GATE_COMMIT_FIRST: "1",
+          GATE_AFTER: after,
+        },
+        "create",
+      ),
+    )
+    await f.wait()
+    expect(f.git("-C", join(state.directory, ".."), "rev-parse", "HEAD")).not.toBe(beforeHead)
+    const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
+    const pending = await readFile(journal, "utf8")
+    expect((await Effect.runPromiseExit(resolveState(f.cwd, { HOME: f.cwd }, "peek")))._tag).toBe(
+      "Failure",
+    )
+    expect(await readFile(journal, "utf8")).toBe(pending)
+    const interrupted = await Promise.race([
+      Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
+      new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
+    ])
+    if (!interrupted) {
       await f.release()
-      expect(await Bun.file(after).exists()).toBe(false)
-      await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      expect(
-        await readFile(join(state.directory, "intents", "fixture", "intent.json"), "utf8"),
-      ).toBe("source")
-      expect(await readFile(target, "utf8")).toBe("unstaged edit")
-      expect(
-        f.git("-C", join(state.directory, ".."), "diff", "--cached", "--", ".holyagent/user-edit"),
-      ).toBe(targetBefore)
-    } finally {
-      await f.release()
-      await f.close()
+      await Effect.runPromise(Fiber.await(fiber))
     }
-  },
-)
+    expect(interrupted).toBe(true)
+    expect(await readFile(source, "utf8")).toBe("source")
+    expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(sourceBefore)
+    await f.release()
+    expect(await Bun.file(after).exists()).toBe(false)
+    await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    expect(await readFile(join(state.directory, "intents", "fixture", "intent.json"), "utf8")).toBe(
+      "source",
+    )
+    expect(await readFile(target, "utf8")).toBe("unstaged edit")
+    expect(
+      f.git("-C", join(state.directory, ".."), "diff", "--cached", "--", ".holyagent/user-edit"),
+    ).toBe(targetBefore)
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
-const migrationTest = (name: string, run: () => Promise<void>) =>
-  test(name, run, process.platform === "win32" ? 30_000 : 5_000)
+const migrationTest = (name: string, run: () => Promise<void>) => test(name, run, 5_000)
 
 migrationTest("migration retains the separate staged and unstaged source versions", async () => {
   const f = await fixture()
@@ -217,36 +210,33 @@ migrationTest(
   },
 )
 
-test.skipIf(process.platform === "win32")(
-  "revocation during migration preparation preserves source and shared state",
-  async () => {
-    const f = await fixture()
-    try {
-      const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      await mkdir(join(f.cwd, ".holyagent"), { recursive: true })
-      await writeFile(join(f.cwd, ".holyagent", "fixture"), "source")
-      f.git("add", ".holyagent/fixture")
-      const before = f.git("status", "--porcelain", "--", ".holyagent")
-      let allowed = true
-      const fiber = Effect.runFork(
-        intent.list(
-          context(f.cwd, { ...f.env, GATE_PATTERN: "status --porcelain=v1" }, () => allowed),
-          {},
-        ),
-      )
-      await f.wait()
-      allowed = false
-      await f.release()
-      expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
-      expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(before)
-      expect(await readFile(join(f.cwd, ".holyagent", "fixture"), "utf8")).toBe("source")
-      expect(await Bun.file(join(state.directory, "fixture")).exists()).toBe(false)
-    } finally {
-      await f.close()
-    }
-  },
-)
+test("revocation during migration preparation preserves source and shared state", async () => {
+  const f = await fixture()
+  try {
+    const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
+    await mkdir(join(f.cwd, ".holyagent"), { recursive: true })
+    await writeFile(join(f.cwd, ".holyagent", "fixture"), "source")
+    f.git("add", ".holyagent/fixture")
+    const before = f.git("status", "--porcelain", "--", ".holyagent")
+    let allowed = true
+    const fiber = Effect.runFork(
+      intent.list(
+        context(f.cwd, { ...f.env, GATE_PATTERN: "status --porcelain=v1" }, () => allowed),
+        {},
+      ),
+    )
+    await f.wait()
+    allowed = false
+    await f.release()
+    expect((await Effect.runPromise(Fiber.await(fiber)))._tag).toBe("Failure")
+    expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(before)
+    expect(await readFile(join(f.cwd, ".holyagent", "fixture"), "utf8")).toBe("source")
+    expect(await Bun.file(join(state.directory, "fixture")).exists()).toBe(false)
+  } finally {
+    await f.close()
+  }
+})
 
 test("lock setup checks authority after an asynchronous wait before creating local state", async () => {
   const cwd = await mkdtemp(join(tmpdir(), "holyagent-lock-guard-"))
@@ -273,83 +263,77 @@ test("lock setup checks authority after an asynchronous wait before creating loc
   }
 })
 
-test.skipIf(process.platform === "win32")(
-  "interrupting a stalled checkout returns and a later run recovers",
-  async () => {
-    const f = await fixture()
-    try {
-      const fiber = Effect.runFork(
-        intent.create(
-          context(f.cwd, { ...f.env, GATE_PATTERN: "worktree add -q" }, () => true),
-          { objective: "first" },
-        ),
-      )
-      await f.wait()
-      const interrupted = await Promise.race([
-        Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
-        new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
-      ])
-      expect(interrupted).toBe(true)
-      expect(f.git("worktree", "list", "--porcelain")).not.toContain("holyagent/state")
-      await Effect.runPromise(
-        intent.create(
-          context(f.cwd, { HOME: f.cwd }, () => true),
-          { objective: "recovered" },
-        ),
-      )
-      expect(f.git("worktree", "list", "--porcelain")).toContain("holyagent/state")
-    } finally {
-      await f.release()
-      await f.close()
-    }
-  },
-)
+test("interrupting a stalled checkout returns and a later run recovers", async () => {
+  const f = await fixture()
+  try {
+    const fiber = Effect.runFork(
+      intent.create(
+        context(f.cwd, { ...f.env, GATE_PATTERN: "worktree add -q" }, () => true),
+        { objective: "first" },
+      ),
+    )
+    await f.wait()
+    const interrupted = await Promise.race([
+      Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
+      new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
+    ])
+    expect(interrupted).toBe(true)
+    expect(f.git("worktree", "list", "--porcelain")).not.toContain("holyagent/state")
+    await Effect.runPromise(
+      intent.create(
+        context(f.cwd, { HOME: f.cwd }, () => true),
+        { objective: "recovered" },
+      ),
+    )
+    expect(f.git("worktree", "list", "--porcelain")).toContain("holyagent/state")
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
-test.skipIf(process.platform === "win32")(
-  "interrupting a stalled migration commit preserves source and permits retry",
-  async () => {
-    const f = await fixture()
-    try {
-      const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
-      await mkdir(join(source, ".."), { recursive: true })
-      await writeFile(source, "source")
-      f.git("add", ".holyagent/intents/fixture/intent.json")
-      const before = f.git("status", "--porcelain", "--", ".holyagent")
-      const after = join(f.cwd, "descendant-continued")
-      const fiber = Effect.runFork(
-        resolveState(
-          f.cwd,
-          { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state", GATE_AFTER: after },
-          "create",
-        ),
-      )
-      await f.wait()
-      const interrupted = await Promise.race([
-        Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
-        new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
-      ])
-      if (!interrupted) {
-        await f.release()
-        await Effect.runPromise(Fiber.await(fiber))
-      }
-      expect(interrupted).toBe(true)
-      expect(await readFile(source, "utf8")).toBe("source")
-      expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(before)
+test("interrupting a stalled migration commit preserves source and permits retry", async () => {
+  const f = await fixture()
+  try {
+    const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
+    const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
+    await mkdir(join(source, ".."), { recursive: true })
+    await writeFile(source, "source")
+    f.git("add", ".holyagent/intents/fixture/intent.json")
+    const before = f.git("status", "--porcelain", "--", ".holyagent")
+    const after = join(f.cwd, "descendant-continued")
+    const fiber = Effect.runFork(
+      resolveState(
+        f.cwd,
+        { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state", GATE_AFTER: after },
+        "create",
+      ),
+    )
+    await f.wait()
+    const interrupted = await Promise.race([
+      Effect.runPromise(Fiber.interrupt(fiber)).then(() => true),
+      new Promise<boolean>((done) => setTimeout(() => done(false), 3000)),
+    ])
+    if (!interrupted) {
       await f.release()
-      await new Promise((done) => setTimeout(done, 100))
-      expect(await Bun.file(after).exists()).toBe(false)
-      await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      expect(
-        await readFile(join(state.directory, "intents", "fixture", "intent.json"), "utf8"),
-      ).toBe("source")
-    } finally {
-      await f.release()
-      await f.close()
+      await Effect.runPromise(Fiber.await(fiber))
     }
-  },
-)
+    expect(interrupted).toBe(true)
+    expect(await readFile(source, "utf8")).toBe("source")
+    expect(f.git("status", "--porcelain", "--", ".holyagent")).toBe(before)
+    await f.release()
+    await new Promise((done) => setTimeout(done, 100))
+    expect(await Bun.file(after).exists()).toBe(false)
+    await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    expect(await readFile(join(state.directory, "intents", "fixture", "intent.json"), "utf8")).toBe(
+      "source",
+    )
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
 migrationTest(
   "a read spanning completed migration is rejected instead of returning a mixed snapshot",
@@ -383,48 +367,45 @@ migrationTest(
   },
 )
 
-test.skipIf(process.platform === "win32")(
-  "a read spanning an active migration fails without recovering it",
-  async () => {
-    const f = await fixture()
-    try {
-      await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
-      await mkdir(join(source, ".."), { recursive: true })
-      await writeFile(source, "source")
-      const readOnly = {
-        ...context(f.cwd, { HOME: f.cwd }, () => false),
-        authorize: (capability: string) => capability === "intent.list",
-      }
-      let migration: ReturnType<typeof Effect.runFork> | undefined
-      const result = await Effect.runPromiseExit(
-        withState(readOnly, "intent.list", "peek", () =>
-          Effect.promise(async () => {
-            migration = Effect.runFork(
-              resolveState(
-                f.cwd,
-                { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state" },
-                "create",
-              ),
-            )
-            await f.wait()
-            return "snapshot"
-          }),
-        ),
-      )
-      expect(result._tag).toBe("Failure")
-      const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
-      expect(await Bun.file(journal).exists()).toBe(true)
-      if (migration !== undefined) await Effect.runPromise(Fiber.interrupt(migration))
-      await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      expect(await Bun.file(journal).exists()).toBe(false)
-    } finally {
-      await f.release()
-      await f.close()
+test("a read spanning an active migration fails without recovering it", async () => {
+  const f = await fixture()
+  try {
+    await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
+    const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
+    await mkdir(join(source, ".."), { recursive: true })
+    await writeFile(source, "source")
+    const readOnly = {
+      ...context(f.cwd, { HOME: f.cwd }, () => false),
+      authorize: (capability: string) => capability === "intent.list",
     }
-  },
-)
+    let migration: ReturnType<typeof Effect.runFork> | undefined
+    const result = await Effect.runPromiseExit(
+      withState(readOnly, "intent.list", "peek", () =>
+        Effect.promise(async () => {
+          migration = Effect.runFork(
+            resolveState(
+              f.cwd,
+              { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state" },
+              "create",
+            ),
+          )
+          await f.wait()
+          return "snapshot"
+        }),
+      ),
+    )
+    expect(result._tag).toBe("Failure")
+    const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
+    expect(await Bun.file(journal).exists()).toBe(true)
+    if (migration !== undefined) await Effect.runPromise(Fiber.interrupt(migration))
+    await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    expect(await Bun.file(journal).exists()).toBe(false)
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})
 
 migrationTest("migration refuses a matching untracked target without staging it", async () => {
   const f = await fixture()
@@ -456,49 +437,46 @@ migrationTest("migration refuses a matching untracked target without staging it"
   }
 })
 
-test.skipIf(process.platform === "win32")(
-  "recovery refuses a journal whose source is not a planned state file",
-  async () => {
-    const f = await fixture()
-    try {
-      const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
-      const targetRoot = join(state.directory, "..")
-      const head = f.git("-C", targetRoot, "rev-parse", "HEAD")
-      await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
-      const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
-      const victim = join(f.cwd, "unrelated")
-      await mkdir(join(source, ".."), { recursive: true })
-      await writeFile(source, "source")
-      await writeFile(victim, "source")
-      const fiber = Effect.runFork(
-        resolveState(
-          f.cwd,
-          { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state" },
-          "create",
-        ),
-      )
-      await f.wait()
-      await Effect.runPromise(Fiber.interrupt(fiber))
-      const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
-      const record = JSON.parse(await readFile(journal, "utf8")) as {
-        source: Array<{ path: string }>
-      }
-      record.source[0]!.path = "unrelated"
-      const forged = JSON.stringify(record)
-      await writeFile(journal, forged)
-      expect(
-        (await Effect.runPromiseExit(resolveState(f.cwd, { HOME: f.cwd }, "create")))._tag,
-      ).toBe("Failure")
-      expect(f.git("-C", targetRoot, "rev-parse", "HEAD")).toBe(head)
-      expect(await readFile(journal, "utf8")).toBe(forged)
-      expect(await readFile(source, "utf8")).toBe("source")
-      expect(await readFile(victim, "utf8")).toBe("source")
-      expect(
-        await Bun.file(join(state.directory, "intents", "fixture", "intent.json")).exists(),
-      ).toBe(false)
-    } finally {
-      await f.release()
-      await f.close()
+test("recovery refuses a journal whose source is not a planned state file", async () => {
+  const f = await fixture()
+  try {
+    const state = await Effect.runPromise(resolveState(f.cwd, { HOME: f.cwd }, "create"))
+    const targetRoot = join(state.directory, "..")
+    const head = f.git("-C", targetRoot, "rev-parse", "HEAD")
+    await rm(join(f.cwd, ".git", "holyagent", "migrated"), { recursive: true, force: true })
+    const source = join(f.cwd, ".holyagent", "intents", "fixture", "intent.json")
+    const victim = join(f.cwd, "unrelated")
+    await mkdir(join(source, ".."), { recursive: true })
+    await writeFile(source, "source")
+    await writeFile(victim, "source")
+    const fiber = Effect.runFork(
+      resolveState(
+        f.cwd,
+        { ...f.env, GATE_PATTERN: "update-ref refs/heads/holyagent/state" },
+        "create",
+      ),
+    )
+    await f.wait()
+    await Effect.runPromise(Fiber.interrupt(fiber))
+    const journal = join(f.cwd, ".git", "holyagent", "migration", "journal.json")
+    const record = JSON.parse(await readFile(journal, "utf8")) as {
+      source: Array<{ path: string }>
     }
-  },
-)
+    record.source[0]!.path = "unrelated"
+    const forged = JSON.stringify(record)
+    await writeFile(journal, forged)
+    expect((await Effect.runPromiseExit(resolveState(f.cwd, { HOME: f.cwd }, "create")))._tag).toBe(
+      "Failure",
+    )
+    expect(f.git("-C", targetRoot, "rev-parse", "HEAD")).toBe(head)
+    expect(await readFile(journal, "utf8")).toBe(forged)
+    expect(await readFile(source, "utf8")).toBe("source")
+    expect(await readFile(victim, "utf8")).toBe("source")
+    expect(
+      await Bun.file(join(state.directory, "intents", "fixture", "intent.json")).exists(),
+    ).toBe(false)
+  } finally {
+    await f.release()
+    await f.close()
+  }
+})

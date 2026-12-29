@@ -1,12 +1,12 @@
 import { constants } from "node:fs"
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { Effect, Option } from "effect"
 
 import { fileSystem } from "../ports/filesystem.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { hint, present } from "./report.ts"
-import { comparableToolPath, Shell, toolPathExclusions } from "./shell.ts"
+import { Shell, toolPathExclusions } from "./shell.ts"
 
 /** Local evidence for the video prerequisite, not evidence of a running device stream. */
 export interface AndroidVideoReport {
@@ -46,34 +46,26 @@ export const probeAndroidVideo = Effect.fn("probeAndroidVideo")(function* (
   options: AndroidVideoOptions,
 ) {
   const platform = options.platform ?? process.platform
-  if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
+  if (platform !== "linux" && platform !== "darwin")
     return unavailable("FFmpeg verification is unavailable on this platform")
-  const windows = platform === "win32"
-  const api = windows ? win32 : posix
-  const envValue = (name: string) =>
-    firstNonEmpty(
-      env[name],
-      windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined,
-    )
+  const envValue = (name: string) => firstNonEmpty(env[name])
   const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? ""
   const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG"
   const requested = override || "ffmpeg"
-  const home = (windows ? envValue("USERPROFILE") : undefined) ?? homeDirectory(env)
+  const home = homeDirectory(env)
   const fs = yield* fileSystem
   const shell = yield* Shell
-  const excluded = toolPathExclusions(api, options.cwd, { includeCheckout: true, home }, fs)
+  const excluded = toolPathExclusions(posix, options.cwd, { includeCheckout: true, home }, fs)
   if (excluded === undefined) return unavailable("checkout and home paths could not be verified")
-  const normalize = (path: string) => comparableToolPath(api, api.normalize(path))
+  const normalize = (path: string) => posix.normalize(path)
   const trusted = (path: string) =>
     !/\p{Cc}/u.test(path) &&
-    (windows
-      ? /^[a-z]:[\\/][^:]*$/i.test(normalize(path)) && api.extname(path).toLowerCase() === ".exe"
-      : api.isAbsolute(path)) &&
+    posix.isAbsolute(path) &&
     excluded.every((root) => {
-      const relative = api.relative(normalize(root), normalize(path))
-      return relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative)
+      const relative = posix.relative(normalize(root), normalize(path))
+      return relative === ".." || relative.startsWith("../") || posix.isAbsolute(relative)
     })
-  const absolute = api.isAbsolute(requested)
+  const absolute = posix.isAbsolute(requested)
   let candidate = requested
   if (!absolute) {
     if (!commandName.test(requested))
@@ -97,24 +89,17 @@ export const probeAndroidVideo = Effect.fn("probeAndroidVideo")(function* (
   const verified = yield* Effect.try(() => {
     const binary = fs.realpathSync(candidate)
     if (!trusted(binary) || !fs.statSync(binary).isFile()) return undefined
-    fs.accessSync(binary, windows ? constants.F_OK : constants.X_OK)
+    fs.accessSync(binary, constants.X_OK)
     return binary
   }).pipe(Effect.option)
   const binary = Option.getOrUndefined(verified)
   if (binary === undefined)
     return unavailable(`the executable selected by ${source} could not be verified`)
   // Do not inherit FFREPORT (which can write a log without -report), preload variables, or PATH.
-  const childEnv: Env = windows
-    ? Object.fromEntries(
-        Object.keys(env)
-          .filter((key) => /^(?:systemroot|windir)$/i.test(key))
-          .map((key) => [key, env[key]]),
-      )
-    : {}
   const encoders = yield* shell
     .run(binary, encoderArgs, {
-      cwd: api.dirname(binary),
-      env: childEnv,
+      cwd: posix.dirname(binary),
+      env: {},
       replaceEnv: true,
       stdin: "closed",
     })

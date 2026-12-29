@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { win32 } from "node:path"
+import { posix } from "node:path"
 
 import { Effect, Fiber, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
@@ -9,12 +9,12 @@ import { probeAndroidVideo } from "../src/setup/android-video.ts"
 import { type Env } from "../src/setup/environment.ts"
 import { Shell } from "../src/setup/shell.ts"
 
-const home = "C:\\Users\\Fixture"
-const cwd = "D:\\Repo\\nested"
-const native = "C:\\Program Files\\FFmpeg\\bin\\ffmpeg.exe"
-const custom = "D:\\Tools\\Media Runtime\\custom.exe"
-const projectTool = "D:\\Repo\\tools\\ffmpeg.exe"
-const realEncoder = "Encoders:\r\n V....D libx264              libx264 H.264 / AVC\r\n"
+const home = "/home/fixture"
+const cwd = "/work/repo/nested"
+const native = "/usr/local/bin/ffmpeg"
+const custom = "/opt/media-runtime/custom-ffmpeg"
+const projectTool = "/work/repo/tools/ffmpeg"
+const realEncoder = "Encoders:\n V....D libx264              libx264 H.264 / AVC\n"
 const fakeMissing = () => Object.assign(new Error("fixture path not found"), { code: "ENOENT" })
 
 const fixture = (
@@ -32,7 +32,7 @@ const fixture = (
 ) => {
   const calls: ReadonlyArray<unknown>[] = []
   const lookups: ReadonlyArray<unknown>[] = []
-  const env: Env = { USERPROFILE: home, SystemRoot: "C:\\Windows", ...options.env }
+  const env: Env = { HOME: home, ...options.env }
   const lookup = Layer.succeed(
     Shell,
     Shell.of({
@@ -60,12 +60,11 @@ const fixture = (
     FileSystem.of({
       ...nodeFileSystem,
       realpathSync: ((path: string) => {
-        if (path.startsWith("/")) throw fakeMissing()
         if (options.missing && (path === native || path === custom)) throw fakeMissing()
         return path === native || path === custom ? (options.resolved ?? path) : path
       }) as typeof nodeFileSystem.realpathSync,
       lstatSync: ((path: string) => {
-        if (path === "D:\\Repo\\.git")
+        if (path === "/work/repo/.git")
           return {
             isDirectory: () => false,
             isFile: () => true,
@@ -83,15 +82,14 @@ const fixture = (
     lookups,
     effect: probeAndroidVideo(env, {
       cwd,
-      platform: "win32",
+      platform: "linux",
     }).pipe(Effect.provide(lookup), Effect.provide(fs)),
   }
 }
 
-test("advertises the exact libx264 encoder from the first trusted Windows PATH result", async () => {
+test("advertises the exact libx264 encoder from the first trusted PATH result", async () => {
   const example = fixture({
     env: {
-      HOME: "/c/Users/Fixture",
       FFREPORT: "fixture.log",
       FIXTURE_CREDENTIAL: "synthetic",
     },
@@ -101,15 +99,15 @@ test("advertises the exact libx264 encoder from the first trusted Windows PATH r
   expect(result.lines.join(" ")).toContain("does not verify the T3 environment server or streaming")
   expect(example.lookups).toEqual([
     ["ffmpeg", undefined],
-    ["ffmpeg", { cwd, platform: "win32", excludeCheckout: true }],
+    ["ffmpeg", { cwd, platform: "linux", excludeCheckout: true }],
   ])
   expect(example.calls).toEqual([
     [
       native,
       ["-hide_banner", "-encoders"],
       {
-        cwd: win32.dirname(native),
-        env: { SystemRoot: "C:\\Windows" },
+        cwd: posix.dirname(native),
+        env: {},
         replaceEnv: true,
         stdin: "closed",
       },
@@ -117,8 +115,8 @@ test("advertises the exact libx264 encoder from the first trusted Windows PATH r
   ])
 })
 
-test("a Windows override wins without asking PATH and uses a physical executable", async () => {
-  const example = fixture({ env: { serve_emu_ffmpeg: `  ${custom}  ` }, resolved: native })
+test("an override wins without asking PATH and uses a physical executable", async () => {
+  const example = fixture({ env: { SERVE_EMU_FFMPEG: `  ${custom}  ` }, resolved: native })
   const result = await Effect.runPromise(example.effect)
   expect(result.lines.join(" ")).toContain("via SERVE_EMU_FFMPEG")
   expect(result.ready).toBe(true)
@@ -127,11 +125,9 @@ test("a Windows override wins without asking PATH and uses a physical executable
 })
 
 test.each([
-  { env: { SERVE_EMU_FFMPEG: "C:ffmpeg.exe" } },
-  { env: { SERVE_EMU_FFMPEG: "..\\tools\\ffmpeg.exe" } },
-  { env: { SERVE_EMU_FFMPEG: "\\\\server\\share\\ffmpeg.exe" } },
-  { env: { SERVE_EMU_FFMPEG: "C:\\Tools\\ffmpeg.cmd" } },
-  { env: { SERVE_EMU_FFMPEG: "C:\\Tools\\media:ffmpeg.exe" } },
+  { env: { SERVE_EMU_FFMPEG: "bin/ffmpeg" } },
+  { env: { SERVE_EMU_FFMPEG: "../tools/ffmpeg" } },
+  { env: { SERVE_EMU_FFMPEG: "/opt/media\nffmpeg" } },
   { env: { SERVE_EMU_FFMPEG: projectTool } },
   { env: { SERVE_EMU_FFMPEG: custom }, missing: true },
   { env: { SERVE_EMU_FFMPEG: custom }, resolved: projectTool },

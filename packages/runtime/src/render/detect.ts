@@ -73,10 +73,7 @@ const LAUNCH_ARGUMENTS = [
 
 /** Where a Playwright browser folder keeps its executable, by platform, newest layout first. */
 const PLAYWRIGHT_EXECUTABLES: Readonly<
-  Record<
-    "linux" | "darwin" | "win32",
-    Readonly<Record<"shell" | "chromium", ReadonlyArray<string>>>
-  >
+  Record<"linux" | "darwin", Readonly<Record<"shell" | "chromium", ReadonlyArray<string>>>>
 > = {
   linux: {
     shell: [
@@ -87,38 +84,21 @@ const PLAYWRIGHT_EXECUTABLES: Readonly<
     chromium: ["chrome-linux64/chrome", "chrome-linux/chrome"],
   },
   darwin: {
-    shell: [
-      "chrome-headless-shell-mac-arm64/chrome-headless-shell",
-      "chrome-headless-shell-mac-x64/chrome-headless-shell",
-      "chrome-mac/headless_shell",
-    ],
+    shell: ["chrome-headless-shell-mac-arm64/chrome-headless-shell", "chrome-mac/headless_shell"],
     chromium: [
       "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-      "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
       "chrome-mac/Chromium.app/Contents/MacOS/Chromium",
     ],
-  },
-  win32: {
-    shell: [
-      "chrome-headless-shell-win64/chrome-headless-shell.exe",
-      "chrome-win/headless_shell.exe",
-    ],
-    chromium: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"],
   },
 }
 
 /** Browsers installed by hand at their usual places, for a machine with none on PATH. */
-const SYSTEM_PATHS: Readonly<Record<"linux" | "darwin" | "win32", ReadonlyArray<string>>> = {
+const SYSTEM_PATHS: Readonly<Record<"linux" | "darwin", ReadonlyArray<string>>> = {
   linux: [],
   darwin: [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-  ],
-  win32: [
-    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
   ],
 }
 
@@ -134,19 +114,17 @@ const names = (folder: string) =>
   )
 
 /** The platform the paths are for; `linux` stands for every other Unix. */
-const platformOf = (platform: NodeJS.Platform): "linux" | "darwin" | "win32" =>
-  platform === "darwin" || platform === "win32" ? platform : "linux"
+const platformOf = (platform: NodeJS.Platform): "linux" | "darwin" =>
+  platform === "darwin" ? platform : "linux"
 
 /** Playwright's browser folders, the one the environment names first, then the default cache. */
-const playwrightFolders = (env: Env, platform: "linux" | "darwin" | "win32") => {
+const playwrightFolders = (env: Env, platform: "linux" | "darwin") => {
   const home = homeDirectory(env)
   const named = env.PLAYWRIGHT_BROWSERS_PATH?.trim()
   const fallback =
-    platform === "win32"
-      ? join(env.LOCALAPPDATA ?? join(home, "AppData", "Local"), "ms-playwright")
-      : platform === "darwin"
-        ? join(home, "Library", "Caches", "ms-playwright")
-        : join(home, ".cache", "ms-playwright")
+    platform === "darwin"
+      ? join(home, "Library", "Caches", "ms-playwright")
+      : join(home, ".cache", "ms-playwright")
   return [
     // "0" tells Playwright to keep browsers inside the package, which is no folder to scan here.
     ...(named === undefined || named === "" || named === "0"
@@ -161,7 +139,7 @@ const playwrightFolders = (env: Env, platform: "linux" | "darwin" | "win32") => 
  * Chromium and the newest revision first in each (`chromium_headless_shell-1200`,
  * `chromium-1200`).
  */
-const playwrightBrowsers = (folder: string, platform: "linux" | "darwin" | "win32") =>
+const playwrightBrowsers = (folder: string, platform: "linux" | "darwin") =>
   Effect.gen(function* () {
     const entries = yield* names(folder)
     const found: Array<string> = []

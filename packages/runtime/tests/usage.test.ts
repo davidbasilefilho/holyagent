@@ -380,20 +380,16 @@ describe("loading the session files of this machine", () => {
 
   // A FIFO has no end until a writer closes it, so reading one blocks: the test times out if the
   // loader opens it.
-  test.skipIf(process.platform === "win32")(
-    "counts a session file that is a symlink to a FIFO as unreadable without opening it",
-    async () => {
-      const project = join(home, ".claude", "projects", "-work")
-      await mkdir(project, { recursive: true })
-      expect((await $`mkfifo ${join(project, "pipe")}`.quiet().nothrow()).exitCode).toBe(0)
-      await symlink(join(project, "pipe"), join(project, "link.jsonl"))
-      await writeFile(join(project, "ok.jsonl"), claudeFixture)
-      const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
-      expect(loaded.sessions).toHaveLength(1)
-      expect(loaded.unreadable).toBe(1)
-    },
-    10_000,
-  )
+  test("counts a session file that is a symlink to a FIFO as unreadable without opening it", async () => {
+    const project = join(home, ".claude", "projects", "-work")
+    await mkdir(project, { recursive: true })
+    expect((await $`mkfifo ${join(project, "pipe")}`.quiet().nothrow()).exitCode).toBe(0)
+    await symlink(join(project, "pipe"), join(project, "link.jsonl"))
+    await writeFile(join(project, "ok.jsonl"), claudeFixture)
+    const loaded = await Effect.runPromise(loadSessions({ HOME: home }))
+    expect(loaded.sessions).toHaveLength(1)
+    expect(loaded.unreadable).toBe(1)
+  }, 10_000)
 
   test("counts a file over the size cap as unreadable and reads the others", async () => {
     const project = join(home, ".claude", "projects", "-work")

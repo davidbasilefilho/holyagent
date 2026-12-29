@@ -8,12 +8,8 @@ export type Env = Readonly<Record<string, string | undefined>>
 export const firstNonEmpty = (...values: ReadonlyArray<string | undefined>) =>
   values.find((value) => value !== undefined && value !== "")
 
-/** Find a native environment value as the OS does, including Windows' case aliases. */
-export const nativeEnvValue = (env: Env, key: string, platform = process.platform) =>
-  env[key] ??
-  (platform === "win32"
-    ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1]
-    : undefined)
+/** Find an environment value by exact name. */
+export const nativeEnvValue = (env: Env, key: string) => env[key]
 
 /**
  * The environment without its unset entries, the form a child process takes. Names in `omit` are
@@ -29,22 +25,17 @@ export const definedEnv = (
     ),
   )
 
-/**
- * The current user's home directory: `HOME`, else `USERPROFILE` (what Windows sets), else the
- * operating system's answer. An empty variable counts as unset.
- */
+/** The current user's home directory: `HOME`, else the operating system's answer. */
 export const homeDirectory = (env: Env, fallback: () => string = homedir): string =>
-  firstNonEmpty(env.HOME, env.USERPROFILE) ?? fallback()
+  firstNonEmpty(env.HOME) ?? fallback()
 
-/** A local native harness uses the Windows profile home ahead of a shell's HOME. */
+/** The current user's home directory from `HOME` or the operating system. */
 export const nativeUserHome = (env: Env, fallback: () => string = homedir): string =>
-  (process.platform === "win32"
-    ? firstNonEmpty(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME"))
-    : firstNonEmpty(env.HOME)) ?? fallback()
+  firstNonEmpty(env.HOME) ?? fallback()
 
 /**
  * The folder of the user's Claude Code settings: `CLAUDE_CONFIG_DIR` when set, else `.claude` in
- * the native home directory (`USERPROFILE` on Windows, otherwise `HOME`).
+ * the home directory.
  */
 export const claudeConfigDirectory = (env: Env, home: () => string = homedir): string =>
   firstNonEmpty(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ??

@@ -29,12 +29,11 @@ export const DEFAULT_FORM_CHOICE: FormChoice = {
 
 /**
  * Whether the machine has a graphical session: `DISPLAY` or `WAYLAND_DISPLAY` set on Linux and the
- * other Unix systems; macOS and Windows have one unless they are reached some other way (a cloud
- * session or CI, which {@link detectForm} checks first).
+ * other Unix systems; macOS has one unless it is reached some other way (a cloud session or CI,
+ * which {@link detectForm} checks first).
  */
 export const hasDisplay = (env: Env, platform: string = process.platform): boolean =>
   platform === "darwin" ||
-  platform === "win32" ||
   [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "")
 
 /**
@@ -68,12 +67,11 @@ export const localGraphicalHostUnavailable = (
   )
     return "remote"
   if (
-    !["darwin", "linux", "win32"].includes(platform) ||
+    !["darwin", "linux"].includes(platform) ||
     !hasDisplay(env, platform) ||
     (platform === "linux" &&
       !firstNonEmpty(env.WAYLAND_DISPLAY) &&
-      !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "")) ||
-    (platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
+      !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? ""))
   )
     return "no-display"
   return undefined

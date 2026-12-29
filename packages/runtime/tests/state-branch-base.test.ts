@@ -93,57 +93,54 @@ describe("the first commit on a state branch that tracks nothing yet", () => {
 
 describe("staging the state files of a long history", () => {
   // The git that counts arguments is a shell script, which Windows does not run as `git`.
-  test.skipIf(process.platform === "win32")(
-    "the command line of a state commit does not grow with the number of records",
-    async () => {
-      const { dir } = await planned.create()
-      for (const name of ["b", "c", "d", "e", "f"])
-        await planAssignment(dir, `Build ${name}`, `src/${name}.ts`)
-      // A git that records how many arguments each `add` got, then runs the real one.
-      const bin = await scratch("holyagent-git-")
-      const log = join(bin, "add-arguments")
-      const real = Bun.which("git") ?? "git"
-      await writeFile(
-        join(bin, "git"),
-        [
-          "#!/bin/sh",
-          `for argument in "$@"; do`,
-          `  if [ "$argument" = add ]; then echo "$#" >> "${log}"; break; fi`,
-          "done",
-          `exec "${real}" "$@"`,
-          "",
-        ].join("\n"),
-        { mode: 0o755 },
-      )
+  test("the command line of a state commit does not grow with the number of records", async () => {
+    const { dir } = await planned.create()
+    for (const name of ["b", "c", "d", "e", "f"])
+      await planAssignment(dir, `Build ${name}`, `src/${name}.ts`)
+    // A git that records how many arguments each `add` got, then runs the real one.
+    const bin = await scratch("holyagent-git-")
+    const log = join(bin, "add-arguments")
+    const real = Bun.which("git") ?? "git"
+    await writeFile(
+      join(bin, "git"),
+      [
+        "#!/bin/sh",
+        `for argument in "$@"; do`,
+        `  if [ "$argument" = add ]; then echo "$#" >> "${log}"; break; fi`,
+        "done",
+        `exec "${real}" "$@"`,
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    )
 
-      const created = toon(
-        await vcs(
-          dir,
-          ["assignment", "create"],
-          fakeGitHub().layer,
-          {
-            roleTask: "Worker.implementation",
-            objective: "Build g",
-            criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
-            evidence: ["tests"],
-            ownershipPaths: ["src/g.ts"],
-          },
-          { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
-        ),
-      ) as { id: string }
+    const created = toon(
+      await vcs(
+        dir,
+        ["assignment", "create"],
+        fakeGitHub().layer,
+        {
+          roleTask: "Worker.implementation",
+          objective: "Build g",
+          criteria: [{ text: "works", blocking: true, dimension: "behavior" }],
+          evidence: ["tests"],
+          ownershipPaths: ["src/g.ts"],
+        },
+        { PATH: `${bin}:${process.env["PATH"] ?? ""}` },
+      ),
+    ) as { id: string }
 
-      // The state holds eight records and the settings. None of their names is on the command line,
-      // so the number of arguments does not depend on how many there are.
-      const counts = lines(await readFile(log, "utf8")).map(Number)
-      expect(counts.length).toBeGreaterThan(0)
-      expect(Math.max(...counts)).toBeLessThanOrEqual(10)
-      // The new record was still staged and committed.
-      const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
-      expect(tracked.filter((path) => path.includes("/assignments/"))).toHaveLength(7)
-      expect(tracked.some((path) => path.includes(bare(created.id)))).toBe(true)
-      expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
-    },
-  )
+    // The state holds eight records and the settings. None of their names is on the command line,
+    // so the number of arguments does not depend on how many there are.
+    const counts = lines(await readFile(log, "utf8")).map(Number)
+    expect(counts.length).toBeGreaterThan(0)
+    expect(Math.max(...counts)).toBeLessThanOrEqual(10)
+    // The new record was still staged and committed.
+    const tracked = lines(await sh(dir, ["git", "ls-tree", "-r", "--name-only", STATE]))
+    expect(tracked.filter((path) => path.includes("/assignments/"))).toHaveLength(7)
+    expect(tracked.some((path) => path.includes(bare(created.id)))).toBe(true)
+    expect(await sh(await stateTree(dir), ["git", "status", "--porcelain"])).toBe("")
+  })
 })
 
 describe("the config file of the project", () => {

@@ -115,9 +115,9 @@ Available flags: `--subagents`, `--context-compression`, `--todo`, `--ask`, `--p
 Setup and doctor automatically detect whether your machine has a desktop display (override with `--form headless` or `--form normal`):
 
 - **`headless`:** claude.ai cloud sessions, CI environments, or Unix shells without `DISPLAY` or `WAYLAND_DISPLAY`.
-- **`normal`:** desktop environments (macOS and Windows always count as desktop machines).
+- **`normal`:** desktop environments (macOS always counts as a desktop machine).
 
-Capabilities that do not apply to your machine or enabled providers—such as `computer-use` on a headless machine, `processes` on Windows, `fff` on an unsupported OS or CPU, or provider-specific MCP servers for providers you did not enable—are skipped automatically without failing `doctor`, and your saved preference is kept.
+Capabilities that do not apply to your machine or enabled providers—such as `computer-use` on a headless machine, `fff` on an unsupported OS or CPU, or provider-specific MCP servers for providers you did not enable—are skipped automatically without failing `doctor`, and your saved preference is kept.
 
 ## Council keys
 

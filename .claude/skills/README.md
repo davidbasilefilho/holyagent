@@ -20,7 +20,7 @@ standalone `oxlint`, and `oxfmt`. Installing or reading these files grants no au
 releases, deployments, settings changes, new downloads, or self-updates.
 
 Git checks out the `.agents/skills` symlink directly on macOS and Linux filesystems that support
-symlinks. On Windows, enable Developer Mode (or use an account permitted to create symbolic links)
+symlinks.
 and clone with `git clone -c core.symlinks=true <url>`; with `core.symlinks=false`, Git writes a
 text file instead of a directory, leaving `.claude/skills` as the canonical path. See
 [Git's core.symlinks documentation](https://git-scm.com/docs/git-config#Documentation/git-config.txt-coresymlinks).

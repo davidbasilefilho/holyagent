@@ -37,7 +37,6 @@ import {
   which,
   writeFileAt,
 } from "../src/platform/index.ts"
-import { nodeLaunch } from "../src/platform/process.ts"
 
 const bun = isBun()
 // A process that is not the superuser, which file permissions bind.
@@ -165,26 +164,6 @@ describe("processes", () => {
         stderr: `bun: command not found: ${program}\n`,
       })
     await assert.rejects(runCommand(node, ["-v"], { cwd: join(folder, "no-such-folder"), env }))
-  })
-
-  test("a Windows batch file starts through cmd.exe from the system folder, and nothing else changes", () => {
-    const env = { SystemRoot: "C:\\Windows" }
-    assert.deepEqual(nodeLaunch("win32", "C:\\npm\\bun.cmd", ["--version"], env), {
-      program: "C:\\Windows\\System32\\cmd.exe",
-      args: ["/d", "/s", "/c", "call", "C:\\npm\\bun.cmd", "--version"],
-    })
-    assert.deepEqual(nodeLaunch("win32", "C:\\bun\\bun.exe", ["--version"], env), {
-      program: "C:\\bun\\bun.exe",
-      args: ["--version"],
-    })
-    assert.deepEqual(nodeLaunch("linux", "/x/run.cmd", ["a"], env), {
-      program: "/x/run.cmd",
-      args: ["a"],
-    })
-    // An argument cmd.exe would read as syntax, and a system folder that is not a drive path.
-    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", ["a%PATH%"], env), /cannot start/)
-    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", [], { SystemRoot: "..\\x" }))
-    assert.throws(() => nodeLaunch("win32", "C:\\npm\\bun.cmd", [], {}))
   })
 
   test("the standard input is read whole", async () => {

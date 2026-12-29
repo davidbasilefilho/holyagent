@@ -383,7 +383,7 @@ describe("HOLYAGENT_HOME", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("a home that is not the account's own", () => {
+describe("a home that is not the account's own", () => {
   /** Everything in `folder`: the names, the modes and what the files hold. */
   const snapshot = async (path: string) =>
     Object.fromEntries(
@@ -432,7 +432,7 @@ describe.skipIf(process.platform === "win32")("a home that is not the account's 
   })
 })
 
-describe.skipIf(process.platform === "win32")("what narrowing the telemetry folder changes", () => {
+describe("what narrowing the telemetry folder changes", () => {
   test("is never behind a link: not the folder, and not a file in it", async () => {
     const open = join(home, "open")
     await mkdir(open, FOLDER)
@@ -557,7 +557,7 @@ describe("the launcher an older HolyAgent finds", () => {
   })
 })
 
-describe.skipIf(process.platform === "win32")("the account's private group", () => {
+describe("the account's private group", () => {
   /** The group that files made in the scratch home have, which stands for the account's own. */
   const ownGroup = () => statSync(home).gid
 
@@ -621,7 +621,7 @@ describe.skipIf(process.platform === "win32")("the account's private group", () 
   )
 })
 
-describe.skipIf(process.platform === "win32")("what the launcher refused", () => {
+describe("what the launcher refused", () => {
   const notice = () => join(folder(), NOTICE_FILE)
   const refusal = `${LAUNCHER_REFUSED}the saved CLI (writable by its group)`
 
@@ -644,90 +644,85 @@ describe.skipIf(process.platform === "win32")("what the launcher refused", () =>
   })
 })
 
-describe.skipIf(process.platform === "win32")(
-  "the rule for a CLI at registration and in the launcher",
-  () => {
-    /** What the launcher's own check says of each script, run as the scheduler would run it. */
-    const asked = async (
-      scripts: ReadonlyArray<string>,
-      who: { home: string; privateGid?: number },
-    ) => {
-      const asking = join(home, "asking.ts")
-      await writeFile(
-        asking,
-        `import { cliFlaw } from ${JSON.stringify(join(folder(), LAUNCHER_FILE))}
+describe("the rule for a CLI at registration and in the launcher", () => {
+  /** What the launcher's own check says of each script, run as the scheduler would run it. */
+  const asked = async (
+    scripts: ReadonlyArray<string>,
+    who: { home: string; privateGid?: number },
+  ) => {
+    const asking = join(home, "asking.ts")
+    await writeFile(
+      asking,
+      `import { cliFlaw } from ${JSON.stringify(join(folder(), LAUNCHER_FILE))}
 const [who, ...scripts] = process.argv.slice(2)
 console.log(JSON.stringify(scripts.map((script) => cliFlaw(script, JSON.parse(who ?? "{}")) ?? null)))
 `,
-        FILE,
-      )
-      const child = Bun.spawn(
-        [process.execPath, "--no-env-file", asking, JSON.stringify(who), ...scripts],
-        { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
-      )
-      const out = JSON.parse(await new Response(child.stdout).text()) as Array<string | null>
-      expect(await child.exited).toBe(0)
-      return out
-    }
+      FILE,
+    )
+    const child = Bun.spawn(
+      [process.execPath, "--no-env-file", asking, JSON.stringify(who), ...scripts],
+      { stdin: "ignore", stdout: "pipe", stderr: "pipe" },
+    )
+    const out = JSON.parse(await new Response(child.stdout).text()) as Array<string | null>
+    expect(await child.exited).toBe(0)
+    return out
+  }
 
-    test("is the same for each way a CLI can be open: the answer of the launcher is the registration's", async () => {
-      await configure({ autosync: true })
-      await reconcile({ bootstrap: true })
-      const outside = await scratch("holyagent-security-outside-")
-      try {
-        const closed = await bundleAt("closed")
-        const chunks = await bundleAt("chunks")
-        await chmod(join(chunks.scripts, "chunks"), 0o777)
-        const chunk = await bundleAt("chunk")
-        await chmod(chunk.chunk, 0o666)
-        const group = await bundleAt("group")
-        await chmod(group.chunk, 0o664)
-        const above = await bundleAt("above")
-        await chmod(join(home, "above"), 0o777)
-        const linked = await bundleAt("linked")
-        await symlink(closed.script, join(linked.scripts, "chunks", "b.js"))
-        const manifest = await bundleAt("manifest")
-        await writeFile(join(home, "manifest", "package.json"), "{}", FILE)
-        await chmod(join(home, "manifest", "package.json"), 0o666)
-        const many = await bundleAt("many")
-        for (let index = 0; index < 2_001; index += 1)
-          await writeFile(join(many.scripts, "chunks", `m-${index}.js`), "", FILE)
-        await writeFile(join(home, "in-home.js"), "", FILE)
-        const away = join(outside.directory, "holyagent-cli.js")
-        await writeFile(away, "", FILE)
-        const scripts = [
-          closed.script,
-          chunks.script,
-          chunk.script,
-          group.script,
-          above.script,
-          linked.script,
-          manifest.script,
-          many.script,
-          join(home, "in-home.js"),
-          away,
-          "relative/cli.js",
-          join(home, "missing", "cli.js"),
-        ]
-        for (const privateGid of [undefined, statSync(home).gid]) {
-          const answers = await asked(scripts, {
-            home,
-            ...(privateGid === undefined ? {} : { privateGid }),
-          })
-          expect(answers).toEqual(
-            scripts.map((script) => cliFlaw(script, home, privateGid) ?? null),
-          )
-        }
-        // The cases are not all the same answer.
-        const withoutGroup = scripts.map((script) => cliFlaw(script, home))
-        expect(withoutGroup[0]).toBeUndefined()
-        expect(withoutGroup.slice(1, 11).every((answer) => typeof answer === "string")).toBe(true)
-      } finally {
-        await outside.remove()
+  test("is the same for each way a CLI can be open: the answer of the launcher is the registration's", async () => {
+    await configure({ autosync: true })
+    await reconcile({ bootstrap: true })
+    const outside = await scratch("holyagent-security-outside-")
+    try {
+      const closed = await bundleAt("closed")
+      const chunks = await bundleAt("chunks")
+      await chmod(join(chunks.scripts, "chunks"), 0o777)
+      const chunk = await bundleAt("chunk")
+      await chmod(chunk.chunk, 0o666)
+      const group = await bundleAt("group")
+      await chmod(group.chunk, 0o664)
+      const above = await bundleAt("above")
+      await chmod(join(home, "above"), 0o777)
+      const linked = await bundleAt("linked")
+      await symlink(closed.script, join(linked.scripts, "chunks", "b.js"))
+      const manifest = await bundleAt("manifest")
+      await writeFile(join(home, "manifest", "package.json"), "{}", FILE)
+      await chmod(join(home, "manifest", "package.json"), 0o666)
+      const many = await bundleAt("many")
+      for (let index = 0; index < 2_001; index += 1)
+        await writeFile(join(many.scripts, "chunks", `m-${index}.js`), "", FILE)
+      await writeFile(join(home, "in-home.js"), "", FILE)
+      const away = join(outside.directory, "holyagent-cli.js")
+      await writeFile(away, "", FILE)
+      const scripts = [
+        closed.script,
+        chunks.script,
+        chunk.script,
+        group.script,
+        above.script,
+        linked.script,
+        manifest.script,
+        many.script,
+        join(home, "in-home.js"),
+        away,
+        "relative/cli.js",
+        join(home, "missing", "cli.js"),
+      ]
+      for (const privateGid of [undefined, statSync(home).gid]) {
+        const answers = await asked(scripts, {
+          home,
+          ...(privateGid === undefined ? {} : { privateGid }),
+        })
+        expect(answers).toEqual(scripts.map((script) => cliFlaw(script, home, privateGid) ?? null))
       }
-    })
-  },
-)
+      // The cases are not all the same answer.
+      const withoutGroup = scripts.map((script) => cliFlaw(script, home))
+      expect(withoutGroup[0]).toBeUndefined()
+      expect(withoutGroup.slice(1, 11).every((answer) => typeof answer === "string")).toBe(true)
+    } finally {
+      await outside.remove()
+    }
+  })
+})
 
 describe("a scheduled run", () => {
   const data = () => join(home, "data")

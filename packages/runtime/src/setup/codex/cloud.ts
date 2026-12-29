@@ -86,14 +86,7 @@ const inside = (root: string, path: string) => {
 }
 
 const isOrdinaryZip = (path: string) =>
-  !/\p{Cc}/u.test(path) &&
-  !/[/\\]$/.test(path) &&
-  extname(path).toLowerCase() === ".zip" &&
-  (process.platform !== "win32" ||
-    (!/^[/\\]{2}/.test(path) &&
-      !/^\w:(?![/\\])/.test(path) &&
-      !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) &&
-      !/^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu.test(basename(path))))
+  !/\p{Cc}/u.test(path) && !path.endsWith("/") && extname(path).toLowerCase() === ".zip"
 
 const existsAt = (path: string, failure: string) =>
   Effect.tryPromise({ try: () => lstat(path).then(() => true), catch: (cause) => cause }).pipe(
@@ -143,8 +136,6 @@ const destination = Effect.fn("codexCloudArchiveDestination")(function* (
     catch: () => failed("The output directory could not be inspected."),
   })
   if (!metadata.isDirectory()) return yield* failed("The output parent must be a directory.")
-  if (process.platform === "win32" && directory.startsWith("\\\\"))
-    return yield* failed("Choose a local directory for the plugin ZIP.")
   const target = join(directory, basename(requested))
   const configuredHome = firstNonEmpty(nativeEnvValue(env, "CODEX_HOME"))
   const homes = new Set([

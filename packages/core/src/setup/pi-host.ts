@@ -1,11 +1,10 @@
 import { constants } from "node:fs"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, posix, win32 } from "node:path"
+import { join, posix } from "node:path"
 
 import { Context, Effect, Option, Schema } from "effect"
 
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { spawn } from "../state/process.ts"
 import {
@@ -18,13 +17,7 @@ import {
 import { SetupFailure } from "./errors.ts"
 import { isJsonObject, readJsonObjectSnapshot } from "./json-file.ts"
 import { normalizePiProfilePath } from "./pi-profile.ts"
-import {
-  comparableToolPath,
-  pathKey,
-  type Shell,
-  type ShellResult,
-  toolPathExclusions,
-} from "./shell.ts"
+import { type Shell, type ShellResult, toolPathExclusions } from "./shell.ts"
 
 const PROBE_COMMAND = "holyagent-compatibility-probe"
 const PROBE_APIS = [
@@ -78,43 +71,18 @@ export class PiProbeTransport extends Context.Service<
   }
 >()("holyagent/PiProbeTransport") {}
 
-const commandFor = (executable: string, args: ReadonlyArray<string>, env: Env) => {
-  if (process.platform !== "win32" || !isBatchFile(executable)) return { program: executable, args }
-  const windows = firstNonEmpty(
-    caseInsensitiveEnv(env, "SYSTEMROOT"),
-    caseInsensitiveEnv(env, "WINDIR"),
-  )
-  const wrapped = cmdExeArguments(executable, args)
-  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok
-    ? { program: win32.join(windows, "System32", "cmd.exe"), args: wrapped.args }
-    : undefined
-}
-
 /** Call the exact host verified by setup, never a second lookup of pi in another cwd. */
 export const runVerifiedPi = (
   shell: Shell["Service"],
-  env: Env,
+  _env: Env,
   launcher: VerifiedPiLauncher,
   args: ReadonlyArray<string>,
   options: Parameters<Shell["Service"]["run"]>[2],
-) => {
-  const call = commandFor(launcher.path, args, env)
-  return call === undefined
-    ? Effect.succeed({
-        exitCode: 127,
-        stdout: "",
-        stderr: "The verified Pi shim cannot be started safely",
-      })
-    : shell.run(call.program, call.args, {
-        ...options,
-        ...(launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath }),
-        ...(process.platform !== "win32"
-          ? {}
-          : {
-              env: { ...options.env, NoDefaultCurrentDirectoryInExePath: "1" },
-            }),
-      })
-}
+) =>
+  shell.run(launcher.path, args, {
+    ...options,
+    ...(launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath }),
+  })
 
 /** A verified Pi executable, with the same dependency PATH used during verification. */
 export interface VerifiedPiLauncher {
@@ -124,9 +92,7 @@ export interface VerifiedPiLauncher {
 
 const liveRun = ({ executable, args, cwd, env, stdin }: PiProbeRequest) =>
   Effect.gen(function* () {
-    const call = commandFor(executable, args, env)
-    if (call === undefined) return { exitCode: 127, stdout: "", stderr: "" }
-    const result = yield* spawn(call.program, call.args, { cwd, env, stdin })
+    const result = yield* spawn(executable, args, { cwd, env, stdin })
     return {
       exitCode: result.code,
       stdout: new TextDecoder().decode(result.stdout),
@@ -134,15 +100,7 @@ const liveRun = ({ executable, args, cwd, env, stdin }: PiProbeRequest) =>
     }
   }).pipe(Effect.catchDefect(() => Effect.succeed({ exitCode: 127, stdout: "", stderr: "" })))
 
-const caseInsensitiveEnv = (env: Env, name: string) =>
-  Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1]
-
-const pathEntries = (env: Env, windows: boolean) =>
-  (env[pathKey(env, windows)] ?? "")
-    .split(windows ? ";" : ":")
-    .map((entry) =>
-      windows && entry.startsWith('"') && entry.endsWith('"') ? entry.slice(1, -1) : entry,
-    )
+const pathEntries = (env: Env) => (env["PATH"] ?? "").split(":")
 
 /** Pi candidate discovery is relative to the invocation, not the disposable probe profile. */
 interface PiLauncherOptions {
@@ -249,25 +207,20 @@ export const resolveT3PiProfile = Effect.fn("resolveT3PiProfile")(function* (
   if (provider === undefined) return undefined
   const launch = provider.config?.["launchArgs"]
   const home = nativeUserHome(env)
-  const windows = process.platform === "win32"
-  const path = windows ? win32 : posix
   const fullyQualified = (directory: string) =>
-    path.isAbsolute(directory) &&
-    !/\p{Cc}/u.test(directory) &&
-    (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory))
+    posix.isAbsolute(directory) && !/\p{Cc}/u.test(directory)
   const environment = provider.instance["environment"]
   const variable = (expected: string) => {
     if (!Array.isArray(environment)) return undefined
     const entry = environment.findLast((item) => {
       if (!isJsonObject(item) || typeof item["name"] !== "string") return false
-      const name = item["name"].trim()
-      return (windows ? name.toUpperCase() : name) === expected
+      return item["name"].trim() === expected
     })
     return isJsonObject(entry) ? entry : undefined
   }
   const opaque = (entry: Record<string, unknown>) =>
     entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret")
-  const homeVariable = windows ? "USERPROFILE" : "HOME"
+  const homeVariable = "HOME"
   const homeEntry = variable(homeVariable)
   const providerHome = Effect.gen(function* () {
     if (homeEntry === undefined) return home
@@ -276,16 +229,15 @@ export const resolveT3PiProfile = Effect.fn("resolveT3PiProfile")(function* (
       return yield* fail(
         `T3 Pi’s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`,
       )
-    return path.normalize(override)
+    return posix.normalize(override)
   })
-  const usesHome = (value: string) =>
-    value === "~" || value.startsWith("~/") || (windows && value.startsWith("~\\"))
+  const usesHome = (value: string) => value === "~" || value.startsWith("~/")
   const selected = Effect.fnUntraced(function* (value: string, source: T3PiProfile["source"]) {
     const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home
     const directory = yield* Effect.try({
       try: () =>
         value === ""
-          ? path.join(selectedHome, ".pi", "agent")
+          ? posix.join(selectedHome, ".pi", "agent")
           : normalizePiProfilePath(value, selectedHome),
       catch: () =>
         fail(`Could not resolve the profile configured in ${source}. ${profileGuidance}`),
@@ -294,7 +246,7 @@ export const resolveT3PiProfile = Effect.fn("resolveT3PiProfile")(function* (
       return yield* fail(
         `The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`,
       )
-    return { directory: path.normalize(directory), source } satisfies T3PiProfile
+    return { directory: posix.normalize(directory), source } satisfies T3PiProfile
   })
   if (typeof launch === "string" && launch.includes(profileFlag)) {
     const args = t3Tokens(launch)
@@ -337,18 +289,9 @@ export const resolveT3PiProfile = Effect.fn("resolveT3PiProfile")(function* (
   return yield* selected(value, "T3 Pi provider environment")
 })
 
-/** Apply only the resolved profile variable, replacing equivalent Windows spellings. */
+/** Apply only the resolved profile variable. */
 export const withT3PiProfile = (env: Env, profile: T3PiProfile | undefined): Env =>
-  profile === undefined
-    ? env
-    : {
-        ...Object.fromEntries(
-          Object.entries(env).filter(
-            ([key]) => (process.platform === "win32" ? key.toUpperCase() : key) !== profileVariable,
-          ),
-        ),
-        [profileVariable]: profile.directory,
-      }
+  profile === undefined ? env : { ...env, [profileVariable]: profile.directory }
 
 const temporaryLauncher = (file: string) =>
   /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(
@@ -370,29 +313,21 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
       candidates: path === undefined ? [] : [{ path, source: "PATH" }],
       notes: [],
       explicit: false,
-      path: env[pathKey(env)],
+      path: env["PATH"],
     }
   }
 
-  const windows = (options.platform ?? process.platform) === "win32"
-  const api = windows ? win32 : posix
   const f = yield* fileSystem
-  const get = (name: string) => (windows ? caseInsensitiveEnv(env, name) : env[name])
-  const home =
-    (windows ? firstNonEmpty(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env)
-  const localAbsolute = (path: string) =>
-    api.isAbsolute(path) &&
-    !/[\p{Cc}]/u.test(path) &&
-    (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)))
-  const scopePath = (path: string) => comparableToolPath(api, path)
-  const identity = (path: string) => (windows ? scopePath(path).toLowerCase() : api.normalize(path))
+  const home = nativeUserHome(env)
+  const localAbsolute = (path: string) => posix.isAbsolute(path) && !/[\p{Cc}]/u.test(path)
+  const identity = (path: string) => posix.normalize(path)
   const inside = (parent: string, child: string) => {
-    const relative = api.relative(scopePath(parent), scopePath(child))
-    return relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative)
+    const relative = posix.relative(parent, child)
+    return relative !== ".." && !relative.startsWith("../") && !posix.isAbsolute(relative)
   }
   const knownHome = yield* Effect.try(() => f.realpathSync(home)).pipe(Effect.option)
   const excluded = toolPathExclusions(
-    api,
+    posix,
     options.cwd ?? process.cwd(),
     {
       includeCheckout: true,
@@ -407,13 +342,8 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
     if (!notes.includes(message)) notes.push(message)
   }
   const ignored = (path: string) => excluded.some((parent) => inside(parent, path))
-  const pathDirs = pathEntries(env, windows)
-  const localAppData = get("LOCALAPPDATA")
-  const managedNode =
-    windows && localAppData !== undefined && localAbsolute(localAppData)
-      ? api.join(localAppData, "pi-node", "current")
-      : undefined
-  const cleanPath = [...pathDirs, ...(managedNode === undefined ? [] : [managedNode])]
+  const pathDirs = pathEntries(env)
+  const cleanPath = pathDirs
     .flatMap((path) => {
       if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path)) return []
       try {
@@ -430,11 +360,11 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
         return []
       }
     })
-    .join(windows ? ";" : ":")
+    .join(":")
   const verified = (candidate: string) => {
     if (!localAbsolute(candidate) || ignored(candidate)) return undefined
     try {
-      f.accessSync(candidate, windows ? constants.F_OK : constants.X_OK)
+      f.accessSync(candidate, constants.X_OK)
       if (!f.statSync(candidate).isFile()) return undefined
       const path = f.realpathSync(candidate)
       if (!localAbsolute(path) || ignored(path) || temporaryLauncher(path)) {
@@ -443,8 +373,6 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
         )
         return undefined
       }
-      if (windows && !/\.(?:exe|cmd|bat)$/i.test(path)) return undefined
-      if (windows && isBatchFile(path) && !cmdExeArguments(path, ["--version"]).ok) return undefined
       return path
     } catch {
       return undefined
@@ -452,8 +380,6 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
   }
 
   // T3's default name is `pi`; a different name remains explicit and is resolved only on PATH.
-  const names = (name: string) =>
-    windows && api.extname(name) === "" ? [name + ".exe", name + ".cmd", name + ".bat"] : [name]
   if (override !== undefined && localAbsolute(override)) {
     const path = temporaryLauncher(override) ? undefined : verified(override)
     if (path === undefined)
@@ -476,7 +402,7 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
   const addDir = (path: string | undefined, source: string) => {
     if (path === undefined || !localAbsolute(path)) return
     if (temporaryLauncher(path)) {
-      if (names(override ?? "pi").some((name) => f.existsSync(api.join(path, name))))
+      if (f.existsSync(posix.join(path, override ?? "pi")))
         note("skipped a temporary package-runner or project dependency entry on PATH")
     } else if (ignored(path)) {
       note("skipped a checkout-local launcher directory")
@@ -486,36 +412,25 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
   }
   for (const path of pathDirs) addDir(path, "PATH")
   if (override === undefined) {
-    addDir(get("BUN_INSTALL_BIN"), "Bun global bin")
-    const bun = get("BUN_INSTALL")
-    if (bun !== undefined && localAbsolute(bun)) addDir(api.join(bun, "bin"), "Bun global bin")
-    addDir(api.join(home, ".bun", "bin"), "Bun global bin")
-    const profile = get("PI_CODING_AGENT_DIR")
+    addDir(env["BUN_INSTALL_BIN"], "Bun global bin")
+    const bun = env["BUN_INSTALL"]
+    if (bun !== undefined && localAbsolute(bun)) addDir(posix.join(bun, "bin"), "Bun global bin")
+    addDir(posix.join(home, ".bun", "bin"), "Bun global bin")
+    const profile = env["PI_CODING_AGENT_DIR"]
     if (profile !== undefined && localAbsolute(profile))
-      addDir(api.join(profile, "bin"), "Pi managed install")
-    addDir(api.join(home, ".pi", "agent", "bin"), "Pi managed install")
-    if (windows) {
-      const appData = get("APPDATA")
-      if (appData !== undefined && localAbsolute(appData))
-        addDir(api.join(appData, "npm"), "npm user bin")
-      addDir(api.join(home, "AppData", "Roaming", "npm"), "npm user bin")
-    }
+      addDir(posix.join(profile, "bin"), "Pi managed install")
+    addDir(posix.join(home, ".pi", "agent", "bin"), "Pi managed install")
   }
   const resolved: Candidate[] = []
   for (const directory of directories) {
-    for (const name of names(override ?? "pi")) {
-      const path = verified(api.join(directory.path, name))
-      if (
-        path !== undefined &&
-        !resolved.some((entry) => identity(entry.path) === identity(path))
-      ) {
-        resolved.push({
-          path,
-          source: override === undefined ? directory.source : "T3 Binary path",
-        })
-        if (override !== undefined)
-          return { candidates: resolved, notes, explicit: true, path: cleanPath }
-      }
+    const path = verified(posix.join(directory.path, override ?? "pi"))
+    if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
+      resolved.push({
+        path,
+        source: override === undefined ? directory.source : "T3 Binary path",
+      })
+      if (override !== undefined)
+        return { candidates: resolved, notes, explicit: true, path: cleanPath }
     }
   }
   if (override !== undefined)
@@ -536,17 +451,10 @@ export const hasPiLauncher = (env: Env, options: PiLauncherOptions = {}) =>
     Effect.orElseSucceed(() => options.t3Settings !== undefined),
   )
 
-const isolatedEnv = (env: Env, directory: string, path: string | undefined, windows: boolean) =>
+const isolatedEnv = (env: Env, directory: string, path: string | undefined) =>
   definedEnv({
-    [pathKey(env, windows)]: path,
-    ...(windows ? { NoDefaultCurrentDirectoryInExePath: "1" } : {}),
-    SystemRoot: caseInsensitiveEnv(env, "SYSTEMROOT"),
-    WINDIR: caseInsensitiveEnv(env, "WINDIR"),
-    PATHEXT: caseInsensitiveEnv(env, "PATHEXT"),
+    PATH: path,
     HOME: directory,
-    USERPROFILE: directory,
-    APPDATA: directory,
-    LOCALAPPDATA: directory,
     XDG_CONFIG_HOME: directory,
     XDG_STATE_HOME: directory,
     XDG_DATA_HOME: directory,
@@ -608,7 +516,6 @@ const probeLauncher = (
   path: string,
   env: Env,
   searchPath: string | undefined,
-  windows: boolean,
   requireAgentDir: boolean,
   run: (request: PiProbeRequest) => Effect.Effect<ShellResult>,
 ) =>
@@ -619,7 +526,7 @@ const probeLauncher = (
     }),
     (directory) =>
       Effect.gen(function* () {
-        const childEnv = isolatedEnv(env, directory, searchPath, windows)
+        const childEnv = isolatedEnv(env, directory, searchPath)
         const invoke = (args: ReadonlyArray<string>, stdin?: string) =>
           run({
             executable: path,
@@ -692,14 +599,7 @@ export const probePiHost = Effect.fn("probePiHost")(function* (
   const run = Option.isSome(transport) ? transport.value.run : liveRun
   for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
     const result = yield* Effect.result(
-      probeLauncher(
-        candidate.path,
-        env,
-        searchPath,
-        (options.platform ?? process.platform) === "win32",
-        options.requireAgentDir === true,
-        run,
-      ),
+      probeLauncher(candidate.path, env, searchPath, options.requireAgentDir === true, run),
     )
     if (result._tag === "Success") {
       const fallback = rejected.length > 0 || (candidate.source !== "PATH" && !explicit)

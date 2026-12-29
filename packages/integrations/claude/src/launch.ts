@@ -35,7 +35,6 @@ const start = () => {
       cmd: [process.execPath, ...process.execArgv, join(dirname(here), "aot-fetch.js"), folder],
       stdio: ["ignore", "ignore", "ignore"],
       detached: true,
-      windowsHide: true,
     }).unref()
   const approved = approval(program)
   if (approved === undefined || !existsSync(approved)) return
@@ -49,15 +48,6 @@ const start = () => {
     ...flags,
     ...args,
   ]
-  // Windows cannot replace a process, so there the program is a child that shares the streams.
-  if (process.platform === "win32")
-    process.exit(
-      Bun.spawnSync({
-        cmd: [process.execPath, ...command],
-        stdio: ["inherit", "inherit", "inherit"],
-        windowsHide: true,
-      }).exitCode,
-    )
   process.execve?.(process.execPath, [process.argv0, ...command], process.env)
 }
 

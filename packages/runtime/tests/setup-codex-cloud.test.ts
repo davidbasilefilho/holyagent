@@ -160,24 +160,21 @@ test("invalid or occupied destinations and managed homes are preserved", async (
   expect(await Bun.file(join(fixture.directory, "missing", "next.zip")).exists()).toBe(false)
 })
 
-test.skipIf(process.platform === "win32")(
-  "refuses a symlink destination and a parent alias to a profile",
-  async () => {
-    const existing = join(profile, "config.toml")
-    await symlink(existing, join(fixture.directory, "symlink.zip"))
-    expect((await exportWith(["--output", "symlink.zip"])).code).toBe(4)
-    expect(await Bun.file(existing).text()).toBe("# Unchanged\n")
-    await symlink(profile, join(fixture.directory, "alias"), "dir")
-    expect((await exportWith(["--output", "alias/export.zip"])).code).toBe(4)
-    expect(await readdir(profile)).toEqual(["config.toml"])
-  },
-)
+test("refuses a symlink destination and a parent alias to a profile", async () => {
+  const existing = join(profile, "config.toml")
+  await symlink(existing, join(fixture.directory, "symlink.zip"))
+  expect((await exportWith(["--output", "symlink.zip"])).code).toBe(4)
+  expect(await Bun.file(existing).text()).toBe("# Unchanged\n")
+  await symlink(profile, join(fixture.directory, "alias"), "dir")
+  expect((await exportWith(["--output", "alias/export.zip"])).code).toBe(4)
+  expect(await readdir(profile)).toEqual(["config.toml"])
+})
 
 test("refuses a not-yet-created Codex home under an aliased parent", async () => {
   const physical = join(fixture.directory, "physical")
   const alias = join(fixture.directory, "profile-alias")
   await mkdir(physical)
-  await symlink(physical, alias, process.platform === "win32" ? "junction" : "dir")
+  await symlink(physical, alias, "dir")
   const reserved = join(alias, "future.zip")
   for (const args of [
     ["--output", join(physical, "future.zip")],

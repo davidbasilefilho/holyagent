@@ -10,7 +10,7 @@ import { TestClock } from "effect/testing"
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import { cleanup, fakeGitHub, GIT_ENV, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
-setDefaultTimeout(process.platform === "win32" ? 60_000 : 30_000)
+setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 afterEach(cleanup, PROCESS_TIMEOUT_MS + 5_000)
 
@@ -88,36 +88,33 @@ const said = (result: { stdout: string; stderr: string }) => `${result.stderr}${
 describe("state sync in branch mode", () => {
   // Git finds its translations only where they are installed, so this git speaks Portuguese itself
   // unless it is told to speak English.
-  test.skipIf(process.platform === "win32")(
-    "makes the state branch on the remote when git speaks another language",
-    async () => {
-      const remote = await bareRemote()
-      const dir = await firstClone(remote)
-      await createIntent(dir, "Ship the parser")
-      const bin = await scratch("holyagent-git-pt-")
-      const git = (await sh(dir, ["which", "git"])).trim()
-      await writeFile(
-        join(bin, "git"),
-        `#!/bin/sh
+  test("makes the state branch on the remote when git speaks another language", async () => {
+    const remote = await bareRemote()
+    const dir = await firstClone(remote)
+    await createIntent(dir, "Ship the parser")
+    const bin = await scratch("holyagent-git-pt-")
+    const git = (await sh(dir, ["which", "git"])).trim()
+    await writeFile(
+      join(bin, "git"),
+      `#!/bin/sh
 if [ "$LC_ALL" = C ]; then exec "${git}" "$@"; fi
 "${git}" "$@" 2>"${bin}/said"
 code=$?
 sed "s/couldn't find remote ref/não foi possível encontrar a ref remota/" "${bin}/said" >&2
 exit $code
 `,
-      )
-      await chmod(join(bin, "git"), 0o755)
+    )
+    await chmod(join(bin, "git"), 0o755)
 
-      const synced = await vcs(dir, ["state", "sync"], fakeGitHub().layer, undefined, {
-        PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-        LC_ALL: "pt_BR.UTF-8",
-        LANGUAGE: "pt_BR",
-      })
+    const synced = await vcs(dir, ["state", "sync"], fakeGitHub().layer, undefined, {
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      LC_ALL: "pt_BR.UTF-8",
+      LANGUAGE: "pt_BR",
+    })
 
-      expect(synced.code).toBe(0)
-      expect(await head(remote)).toBe(await head(dir))
-    },
-  )
+    expect(synced.code).toBe(0)
+    expect(await head(remote)).toBe(await head(dir))
+  })
 
   test("pushes the state branch to a remote that has none, then finds nothing left to move", async () => {
     const remote = await bareRemote()

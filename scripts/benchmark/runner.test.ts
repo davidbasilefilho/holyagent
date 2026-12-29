@@ -993,7 +993,7 @@ describe("the preflight", () => {
         "socat is not installed; the sandbox on Linux and WSL2 needs bubblewrap and socat",
       ])
       const windows = await failure(rig, { preflight: { ...linux, platform: "win32" } })
-      expect(windows.problems[0]).toContain("native Windows has no sandbox")
+      expect(windows.problems[0]).toContain("Windows is not supported")
       const nobun = await failure(rig, {
         preflight: { ...linux, which: (name) => (name === "bun" ? null : "/x") },
       })

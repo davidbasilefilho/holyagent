@@ -202,7 +202,6 @@ export const toolHost = (timeoutMs: number): ToolHost => ({
             stdout: "pipe",
             stderr: "pipe",
             detached: true,
-            windowsHide: true,
           }),
         catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
       }).pipe(Effect.result)
