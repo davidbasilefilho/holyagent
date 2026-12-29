@@ -1,0 +1,86 @@
+/// What the files of the folder say of a job. Sessions of different versions share the folder, so a field nobody knows
+/// is no fault: it would hide the job, and another would start beside it.
+namespace lease
+
+/// The conversation a job or a message of the person belongs to, by keys that show neither.
+@derive(Eq, Show, std.Json)
+pub struct Conversation {
+    /// The repository, the same for all of its work trees.
+    @std.Json(omit_empty)
+    pub project: Option<str>
+    /// The session, for work in a folder outside the repository.
+    @std.Json(omit_empty)
+    pub session: Option<str>
+}
+
+/// A job that runs or waits. Times are in milliseconds since 1970, with the fractions JavaScript gives them.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Job {
+    pub command: str
+    pub folder: str
+    /// When it took its slot or began to wait.
+    pub since: f64
+    /// Whether it goes before the others in line, because the person waits for it.
+    pub first: bool
+    /// Whether it measures, so that nothing else may run beside it.
+    pub measure: bool = false
+    /// Whether it uses the graphics card, which one job has at a time.
+    pub card: bool = false
+    /// Whether it mostly writes to the disk, which one job does at a time.
+    pub disk: bool = false
+    /// How long it should take.
+    @std.Json(omit_empty)
+    pub minutes: Option<f64>
+    /// Whether `minutes` is what the command took the last time, and not what its caller said.
+    pub as_last_time: bool = false
+    /// The most memory the command held the last time, in bytes.
+    @std.Json(omit_empty)
+    pub memory: Option<u64>
+    /// The reservation it took over, which stays its id in line.
+    @std.Json(omit_empty)
+    pub turn: Option<str>
+    /// When a reservation ends. A job has none.
+    @std.Json(omit_empty)
+    pub until: Option<f64>
+    @std.Json(omit_empty)
+    pub from: Option<Conversation>
+}
+
+/// The order the person gave to the jobs in line.
+@derive(Eq, Show, std.Json)
+pub struct Order {
+    pub ids: Vec<str>
+    /// The person's words, for the other sessions to see who decided.
+    pub said: str
+    pub at: f64
+}
+
+/// What a command took the last time.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Took {
+    /// None for a command that has not succeeded yet.
+    @std.Json(omit_empty)
+    pub minutes: Option<f64>
+    /// The most memory it held, in bytes. None where the system does not say.
+    @std.Json(omit_empty)
+    pub memory: Option<u64>
+}
+
+/// What the caller says of a job.
+@derive(Copy, Eq, Show, std.Json)
+pub struct Request {
+    pub first: bool = false
+    pub measure: bool = false
+    pub card: bool = false
+    pub disk: bool = false
+    pub minutes: Option<f64>
+}
+
+/// The value a file of the folder holds, or none when it is of another form.
+priv fn decoded<T: std.Json>(text: str) -> Option<T> { (try std.json.decode<T>(text)).ok() }
+
+priv fn now_ms() -> f64 needs { std.sys.Clock } { (std.sys.Clock.wall().ns / 1_000_000).to_f64() }
+
+/// The start of the SHA-1 of `text`, in hexadecimal digits.
+priv fn sha1_start(text: str, digits: u64) -> str { std.enc.hex_str(std.crypto.sha1(text))[..digits].clone() }

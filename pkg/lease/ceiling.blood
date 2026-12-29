@@ -1,0 +1,99 @@
+/// The ceiling on the memory and the processes of heavy work. Only Linux with systemd has one.
+namespace lease
+
+/// The group all heavy commands of the user share. Its ceiling holds for them together, and counts the files they read.
+priv const SLICE: str = "app-holyagent.slice"
+
+/// What stays free for the person's own programs, and the least a command gets when little is free.
+priv const KEPT_MEMORY: u64 = 2 * GIB
+
+/// Memory and swap, in bytes.
+@derive(Copy, Eq, Show)
+priv struct Limits { memory: u64, swap: u64 }
+
+priv fn Limits.properties(limits: Limits) -> [str; 2] { ["MemoryMax=${limits.memory}", "MemorySwapMax=${limits.swap}"] }
+
+/// What all heavy commands may use together.
+priv fn shared_limits(total: u64) -> Limits { Limits { memory: heavy_memory(total), swap: total / 4 } }
+
+/// What one command may use. Past the memory its own pages go to swap, and then it is killed: a command that may take
+/// all and never swap pushes the pages of the programs in use out instead, and the machine stops answering. A
+/// measurement gets no swap, which would change its figures.
+priv fn command_limits(memory: Memory, measure: bool) -> Limits {
+    let all = shared_limits(memory.total)
+    if measure { return Limits { memory: all.memory, swap: 0 } }
+    Limits { memory: std.num.min(all.memory, std.num.max(KEPT_MEMORY, memory.free.saturating_sub(KEPT_MEMORY))), swap: all.swap }
+}
+
+/// The group of a process in the system's tree of groups, or none where there is no such tree.
+priv fn group_of(process: str) -> Option<str> needs { std.sys.Fs } {
+    for line in system_text("/proc/$process/cgroup").lines() {
+        if line.starts_with("0::") { return .Some(line[3..].clone()) }
+    }
+    .None
+}
+
+/// The unit of a user's systemd that `group` is in. None for a process of an SSH login or of a system service.
+priv fn unit_in(group: str) -> Option<str> {
+    let is_of_user = false
+    let unit: Option<str> = .None
+    for part in group.split("/") {
+        if is_of_user && (part.ends_with(".scope") || part.ends_with(".service")) { unit = .Some(part.clone()) }
+        if part.starts_with("user@") && part.ends_with(".service") { is_of_user = true }
+    }
+    unit
+}
+
+/// The first version of systemd that can be told to leave `$` alone. The later ones change it when they are not told.
+priv const LEAVES_WORDS: u64 = 254
+
+/// Whether the `systemd-run` at `program` may put variables into the words of a command.
+priv fn expands_words(program: str) -> bool needs { std.sys.Process } {
+    (number_after(printed([program.clone(), "--version"]) ?? "", "systemd ") ?? 0) >= LEAVES_WORDS
+}
+
+/// The command line that runs `command` under a ceiling of its own and the one of `slice`, or none where the system has
+/// no such ceiling and for a program that does not exist, whose error stays its own.
+///
+/// `systemd-run --scope` becomes the command, so its process id, signals and exit code are the command's. It leaves the
+/// group of its caller and is bound to it, so it still ends with the session.
+priv fn under_ceiling(
+    command: Vec<str>, measure: bool, slice: str,
+) -> Option<Vec<str>> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Machine } {
+    if !(std.os.target() is .Linux) { return .None }
+    let runtime = std.sys.Env.var_non_empty("XDG_RUNTIME_DIR")?
+    if !(std.sys.Fs.exists(std.path.join(runtime, "systemd/private")) ?? false) { return .None }
+    let caller = unit_in(group_of("self")?)?
+    let run = std.sys.which("systemd-run", .BinaryOnly)?
+    let control = std.sys.which("systemctl", .BinaryOnly)?
+    let _ = std.sys.which(command[0], .BinaryOnly)?
+    let memory = Machine.memory()
+    // Forgotten when the machine restarts.
+    let shared = shared_limits(memory.total).properties()
+    let ceiling = std.sys.argv_command([control, "--user", "set-property", "--runtime", slice.clone(), shared[0].clone(), shared[1].clone()])
+    ceiling.stderr = .Null
+    if (try std.sys.Process.run_status(ceiling)).ok()?.status != .Code(0) { return .None }
+    let own = command_limits(memory, measure).properties()
+    let line: Vec<str> = [run.clone(), "--user", "--scope", "--quiet", "--collect", "--slice=$slice"]
+    for property in ["BindsTo=$caller", "TasksMax=4096", own[0].clone(), own[1].clone()] {
+        line.push("-p")
+        line.push(property.clone())
+    }
+    if command.any({ word => word.contains("$") }) && expands_words(run) { line.push("--expand-environment=no") }
+    line.push("--")
+    for word in command { line.push(word.clone()) }
+    .Some(line)
+}
+
+/// The group of a command under the ceiling of `slice`, or none before it is there and after it ended.
+priv fn ceiling_group(pid: u32, slice: str) -> Option<str> needs { std.sys.Fs } {
+    let group = group_of("$pid")?
+    if group.contains("/$slice/") { .Some(group) } else { .None }
+}
+
+/// The memory the programs of a group hold, in bytes, without the files the system keeps for them.
+priv fn held_by(group: str) -> u64 needs { std.sys.Fs } {
+    let said = system_text("/sys/fs/cgroup$group/memory.stat")
+    let swapped = std.num.parse_u64(system_text("/sys/fs/cgroup$group/memory.swap.current").trim()) ?? 0
+    (number_after(said, "anon ") ?? 0) + (number_after(said, "shmem ") ?? 0) + swapped
+}

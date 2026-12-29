@@ -1,0 +1,201 @@
+/// The folder of the line, and who holds a file in it. Every version of HolyAgent works in it at the same time, so the
+/// names, the formats and the rules here change for all of them or for none.
+namespace lease
+
+/// How often a job shows that it is alive, by touching its file.
+priv const BEAT_NS: u64 = 5_000_000_000
+
+/// How long a file counts as held without a touch. Its process id may be another program's by then.
+priv const STALE_MS: f64 = 30_000.0
+
+/// The same for the lock of a takeover, which takes milliseconds.
+priv const LOCK_STALE_MS: f64 = 10_000.0
+
+/// The folder of this user's line: in the folder for temporary files, so it goes with it and never to another machine.
+pub fn line_folder() -> str needs { std.sys.Env } {
+    let name = "holyagent-lease-${std.os.current_euid() ?? 0}"
+    for variable in ["TMPDIR", "TEMP", "TMP"] {
+        if std.sys.Env.var_non_empty(variable) is .Some(temporary) { return std.path.normalize(std.path.join(temporary, name)) }
+    }
+    std.path.join("/tmp", name)
+}
+
+/// What a file of the folder is for, by its name.
+@derive(Eq)
+priv enum Kind {
+    /// A slot that a running job holds.
+    Slot
+    /// A place in line, with its id.
+    Waiting(str)
+    /// A turn kept for a folder that prepares its work, with its id.
+    Reserved(str)
+    /// The order the person gave.
+    Order
+}
+
+/// What is between `start` and `end` in `name`, which is not empty.
+priv fn between(name: str, start: str, end: str) -> Option<str> {
+    let is_named_so = name.starts_with(start) && name.ends_with(end) && name.len() > start.len() + end.len()
+    if is_named_so { .Some(name[start.len()..name.len() - end.len()].clone()) } else { .None }
+}
+
+/// What `name` is for, or none for a draft, a lock and all else that says nothing of the line.
+priv fn kind_of(name: str) -> Option<Kind> {
+    if name == "order.json" { return .Some(.Order) }
+    if between(name, "heavy-", ".lease") is .Some(slot) && slot.skip_bytes(0, std.text.is_ascii_digit) == slot.len() { return .Some(.Slot) }
+    if between(name, "waiting-", ".wait") is .Some(id) { return .Some(.Waiting(id.clone())) }
+    if between(name, "reserved-", ".hold") is .Some(id) { return .Some(.Reserved(id.clone())) }
+    .None
+}
+
+/// Who has a file: nobody when it is gone, or a process that is alive or not.
+@derive(Copy, Eq)
+priv enum Holder { Nobody, Live, Stale }
+
+/// Whether a process runs, also one that is not the user's.
+priv fn is_running(pid: u64) -> bool needs { std.sys.Process } {
+    try { std.sys.Process.kill(pid, 0)?; true } catch { std.os.Errno { code } => code != std.os.ESRCH }
+}
+
+/// The process id a file starts with.
+priv fn pid_in(text: str) -> Option<u64> { (try std.num.parse_u64(text[..text.skip_bytes(0, std.text.is_ascii_digit)])).ok() }
+
+/// The text of a file, or none when it is gone.
+priv fn text_of(path: str) -> Option<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { .Some(std.text.from_utf8_lossy(std.sys.Fs.read(path)?)) } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => .None
+        _ => ?
+    }
+}
+
+/// Who has the file at `path`, whose text is `text`. A file without a process id has only its time to speak for it.
+priv fn holder_by(
+    path: str, text: str, stale_ms: f64,
+) -> Holder needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let touched = try { std.sys.Fs.stat(path)?.modified } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => return .Nobody
+        _ => ?
+    }
+    if pid_in(text) is .Some(pid) && !is_running(pid) { return .Stale }
+    if now_ms() - touched.ns.to_f64() / 1_000_000.0 > stale_ms { .Stale } else { .Live }
+}
+
+priv fn holder(path: str, stale_ms: f64 = STALE_MS) -> Holder needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let .Some(text) = text_of(path)? else { return .Nobody }
+    holder_by(path, text, stale_ms)?
+}
+
+/// Whether a job that runs holds the slot at `path` now. A process may outlive the slot it once had.
+priv fn is_held(path: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    kind_of(std.path.file_name(path) ?? "") == .Some(.Slot) && (try holder(path)).ok() == .Some(.Live)
+}
+
+/// A file that says something of the line now.
+@derive(Eq)
+priv struct Entry { name: str, kind: Kind, text: str }
+
+/// The files that say something of the line, without the slots and the places whose process is gone.
+priv fn entries(directory: str) -> Vec<Entry> needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let listed = try { std.sys.Fs.list(directory)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => return []
+        _ => ?
+    }
+    let found: Vec<Entry> = []
+    for file in listed {
+        let .Some(kind) = kind_of(file.name) else { continue }
+        let path = std.path.join(directory, file.name)
+        let .Some(text) = text_of(path)? else { continue }
+        let has_process = kind is .Slot | .Waiting(_)
+        if has_process && holder_by(path, text, STALE_MS)? != .Live { continue }
+        found.push(Entry { name: file.name.clone(), kind, text })
+    }
+    found
+}
+
+/// Whether something was done, or false when it failed for `reason`, as the file is there or gone already.
+priv fn is_done(done: Result<(), std.sys.IoError>, reason: std.sys.IoKind) -> bool fails { std.sys.IoError } {
+    let .Err(error) = done else { return true }
+    if error.kind != reason { fail std.sys.io(error.kind, error.path) }
+    false
+}
+
+/// Removes a file that may be gone already.
+priv fn remove(path: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let _ = is_done(try std.sys.Fs.remove(path), .NotFound)?
+}
+
+/// Gives a file a second name, or answers false when that name is taken.
+priv fn link(path: str, name: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    is_done(try std.sys.Fs.link_os(std.path.OsPath.from_str(path), std.path.OsPath.from_str(name)), .Exists)?
+}
+
+/// Makes the folder of the line, which only its user can read.
+priv fn ensure_folder(directory: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(directory) ?? "/")?
+    let _ = is_done(try std.sys.Fs.create_dir_mode(directory, 0o700), .Exists)?
+}
+
+/// Puts a value into a file of the folder in one step.
+priv fn put<T: std.Json>(directory: str, name: str, value: T) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    ensure_folder(directory)?
+    std.sys.Fs.write_atomic(std.path.join(directory, name), std.json.encode(value))?
+}
+
+/// The text of a file that this process holds.
+priv fn held_text(job: Option<Job>) -> str needs { std.sys.Process } {
+    "${std.sys.Process.pid()}\n${if job is .Some(described) { std.json.encode(described) } else { "" }}"
+}
+
+/// Makes the file at `path` for this process, unless there is one. It is written under a hidden name and linked, so no
+/// session ever sees it without its process id.
+priv fn create(path: str, job: Option<Job>) -> bool needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let folder = std.path.parent(path) ?? "."
+    let draft = std.path.join(folder, ".${std.path.file_name(path) ?? ""}.${std.sys.Process.pid()}.1.draft")
+    let fd = std.sys.Fs.open(draft, .Truncate)?
+    defer { let _ = (try remove(draft)).ok() }
+    {
+        defer std.sys.Fs.close_quiet(move fd)
+        std.sys.Fs.write_all(fd, held_text(job))?
+    }
+    link(draft, path)?
+}
+
+/// Takes the lock of a takeover, or answers false while another has it. One whose process died is moved aside and
+/// judged again there, as another may have put its own in the place: that one is put back.
+priv fn lock(path: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    if create(path, .None)? { return true }
+    if holder(path, LOCK_STALE_MS)? != .Stale { return false }
+    let aside = "$path.${std.sys.Process.pid()}.aside"
+    if is_done(try std.sys.Fs.rename(path, aside), .NotFound)? {
+        if holder(aside, LOCK_STALE_MS)? != .Stale { let _ = link(aside, path)? }
+        remove(aside)?
+    }
+    create(path, .None)?
+}
+
+/// Takes the slot at `path` when nobody alive has it. The file of a dead holder is judged again and removed under a
+/// lock, so that the file of a job that just took the slot is never removed for it.
+priv fn take(path: str, job: Job) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    if create(path, .Some(job.clone()))? { return true }
+    if holder(path)? == .Live { return false }
+    let guard = "$path.cleanup"
+    if !lock(guard)? { return false }
+    defer { let _ = (try remove(guard)).ok() }
+    match holder(path)? {
+        .Live => return false
+        .Stale => remove(path)?
+        .Nobody => {}
+    }
+    create(path, .Some(job.clone()))?
+}
+
+/// Shows that this process still has the file at `path`. One that is gone stays so.
+priv fn beat(path: str) -> () needs { std.os.Libc } {
+    let now = std.os.Timespec { sec: 0, nsec: std.os.UTIME_NOW }
+    let _ = (try std.os.utimens(path, std.os.FileTimes { access: now, modified: now }, 0)).ok()
+}
+
+/// Gives a slot back, unless another process took it over as stale.
+priv fn release(path: str) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    if text_of(path)? is .Some(text) && pid_in(text) == .Some(std.sys.Process.pid().to_u64()) { remove(path)? }
+}
