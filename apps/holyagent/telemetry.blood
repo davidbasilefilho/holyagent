@@ -81,7 +81,7 @@ priv fn is_kept_apart(start: str) -> bool needs { std.sys.Fs } {
 
 /// The folder of the person's own settings and state.
 priv fn user_folder() -> Option<str> needs { std.sys.Env } {
-    let home = env_trimmed("HOLYAGENT_HOME") ?? env_text("HOME") ?? return .None
+    let home = core.home_folder() ?? return .None
     .Some(std.path.join(home, ".holyagent"))
 }
 

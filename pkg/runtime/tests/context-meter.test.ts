@@ -16,7 +16,7 @@ describe("the context meter", () => {
     const row = meter.rows.find(({ harness }) => harness === "codex")
     if (row === undefined) throw new Error("no row for the codex harness")
     const bytes = new TextEncoder().encode(CODEX_ROOT_TEXT).length
-    expect(row.family).toBe("gpt-6.2")
+    expect(row.family).toBe("gpt-6.3")
     expect(row.unit).toBe("bytes")
     expect(row.parts).toEqual([{ part: "root text", chars: bytes }])
     expect(row.total).toBe(bytes)

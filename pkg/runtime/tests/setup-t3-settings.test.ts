@@ -218,7 +218,7 @@ describe("holyagent setup, T3 Code settings", () => {
     expect(await read(settingsFile())).toMatchObject({
       defaultModelSelection: {
         instanceId: "pi",
-        model: "openai-codex/gpt-6.2-astra",
+        model: "openai-codex/gpt-6.3-astra",
         options: [{ id: "thinking", value: "medium" }],
       },
     })

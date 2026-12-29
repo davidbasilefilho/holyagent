@@ -35,6 +35,7 @@ export const SOURCE_NAMES = {
   scale: "SWE Atlas leaderboard (labs.scale.com)",
   aa: "Coding Agent Index page (artificialanalysis.ai)",
   myPriors: "MyPriors model page (www.mypriors.com)",
+  arena: "arena.ai leaderboard dataset (huggingface.co)",
 } as const
 
 const strict = { onExcessProperty: "error" } as const
@@ -43,10 +44,11 @@ const strict = { onExcessProperty: "error" } as const
  * A struct that names the fields the refresh reads and lets any other field of the third-party
  * object through unchecked: the pattern the other scripts' decoders use.
  */
-const open = <F extends Schema.Struct.Fields>(fields: F) =>
+export const open = <F extends Schema.Struct.Fields>(fields: F) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
 
-const decodeFrom = <A>(
+/** Decodes one record of `source`, or fails naming it. */
+export const decodeFrom = <A>(
   source: string,
   schema: Schema.Decoder<A>,
   input: unknown,
@@ -260,18 +262,41 @@ const AaRecord = open({
 /** One AA agent variant: its label, its index and its mean reward per component (all 0 to 1). */
 export type AaVariant = typeof AaRecord.Type
 
-/** Every AA agent variant (an object with an `indexScore` key) in the flight text of AA's page. */
+/** AA's short repeat of a variant, for the page's best and default efforts: it adds nothing. */
+const AaSummary = Schema.Struct({
+  id: Schema.String,
+  effortLabel: Schema.String,
+  indexScore: Schema.NullOr(Schema.Finite),
+  costUsd: Schema.NullOr(Schema.Finite),
+  hasTieredPricing: Schema.Boolean,
+})
+const isAaSummary = (value: unknown): value is typeof AaSummary.Type =>
+  Option.isSome(Schema.decodeUnknownOption(AaSummary, { onExcessProperty: "error" })(value))
+
+/**
+ * Every AA agent variant (an object with an `indexScore` key) in the flight text of AA's page. A
+ * summary is passed over; one whose variant is not on the page fails the extraction.
+ */
 export const aaVariants = (
   flight: string,
 ): Effect.Effect<ReadonlyArray<AaVariant>, SourceDecodeError> =>
   Effect.gen(function* () {
     const variants: Array<AaVariant> = []
+    const summarized = new Set<string>()
     let at = flight.indexOf('"indexScore"')
     while (at >= 0) {
       const found = enclosingObject(flight, at, "indexScore")
-      if (found !== undefined) variants.push(yield* decodeFrom(SOURCE_NAMES.aa, AaRecord, found))
+      if (isAaSummary(found)) summarized.add(found.id)
+      else if (found !== undefined)
+        variants.push(yield* decodeFrom(SOURCE_NAMES.aa, AaRecord, found))
       at = flight.indexOf('"indexScore"', at + 12)
     }
+    const lost = [...summarized].filter((id) => !variants.some((variant) => variant.id === id))
+    if (lost.length > 0)
+      return yield* new SourceDecodeError({
+        source: SOURCE_NAMES.aa,
+        detail: `the page summarizes variants it does not hold: ${lost.join(", ")}`,
+      })
     return variants
   })
 

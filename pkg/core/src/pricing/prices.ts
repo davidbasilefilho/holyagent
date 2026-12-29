@@ -13,21 +13,23 @@ import pricesCsv from "./data/api-prices.csv" with { type: "text" }
  */
 
 /** The providers whose own pricing page the table is read from. */
-export const PROVIDERS = ["anthropic", "openai", "zai", "minimax"] as const
+export const PROVIDERS = ["anthropic", "openai", "zai", "minimax", "moonshot"] as const
 
 /** One provider of the price table. */
 export type Provider = (typeof PROVIDERS)[number]
 
 /**
- * The one page each provider's rows may come from: the vendor's own pricing page. A row whose
- * `source_url` is anything else is refused when the table is decoded, and the refresh refuses to
- * read anything else.
+ * The one page each provider's rows may come from: the vendor's own pricing page, or for Moonshot,
+ * whose price list has no numbers in its Markdown, the page of the model. A row whose `source_url`
+ * is anything else is refused when the table is decoded, and the refresh refuses to read anything
+ * else.
  */
 export const PRICE_PAGES: Readonly<Record<Provider, string>> = {
   anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
   openai: "https://developers.openai.com/api/docs/pricing",
   zai: "https://docs.z.ai/guides/overview/pricing",
   minimax: "https://platform.minimax.io/docs/pricing/overview",
+  moonshot: "https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart",
 }
 
 /** Whether `url` is the provider's own pricing page, the only primary source for its prices. */
@@ -138,13 +140,20 @@ export interface PriceRow {
   readonly note: string
 }
 
-/** The model id the table keys on: lowercase, without a provider prefix, `[1m]` suffix or date. */
+/**
+ * The model id the table keys on: lowercase, without a provider prefix, `[1m]` suffix or date. A
+ * Kimi K3 model has the name Kimi Code gives it (`k3.2-flash`), since the API's `kimi-k3.2-flash`
+ * is the same model.
+ */
 export const canonicalModel = (id: string): string => {
   const base = id
     .trim()
     .toLowerCase()
     .replace(/\[[^\]]*\]$/, "")
-  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "")
+  return base
+    .slice(base.lastIndexOf("/") + 1)
+    .replace(/-\d{8}$/, "")
+    .replace(/^kimi-(?=k3)/, "")
 }
 
 /**

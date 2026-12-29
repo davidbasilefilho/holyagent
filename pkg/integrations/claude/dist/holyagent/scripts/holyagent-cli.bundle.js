@@ -51,8 +51,8 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/k689d8bp.js";
-import"./chunks/kcjwm43r.js";
+} from "./chunks/wtsnf25e.js";
+import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
   currentTimeMillis,
@@ -203,11 +203,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/bs9rca2s.js";
-import"./chunks/1wzpf72m.js";
+} from "./chunks/ge3h5b5a.js";
+import"./chunks/vm13qdzs.js";
 import {
   detectForm
-} from "./chunks/je1q7c7j.js";
+} from "./chunks/c5cmr509.js";
 import"./chunks/thgc8btc.js";
 import {
   isSemver,
@@ -233,12 +233,12 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/8cavpaw6.js";
-import"./chunks/t8q67e98.js";
+} from "./chunks/w7g7gj8b.js";
+import"./chunks/yqbbne97.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/3f7zegmh.js";
+} from "./chunks/9twfk345.js";
 import"./chunks/9xenhq6m.js";
 import {
   savedRemoteProblem,
@@ -251,7 +251,7 @@ import"./chunks/ra8kx305.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/pd0k5g53.js";
+} from "./chunks/bh9g1vtg.js";
 import {
   shellLive
 } from "./chunks/63r6f3x2.js";
@@ -264,7 +264,7 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/skjc76cm.js";
+} from "./chunks/n5080mvy.js";
 import {
   inCloudSession
 } from "./chunks/9hmxey9x.js";
@@ -1558,7 +1558,7 @@ class ListingNotRecognised extends TaggedError("ListingNotRecognised") {
     return `pi --list-models printed no model table (a header line starting "provider model" and one row per model), so its listing format was not recognised: ${this.detail}`;
   }
 }
-var MODELS_FIX = "Change the model in pi.routes of config.json or log in to a plan that has it.";
+var MODELS_FIX = "Update Pi, change the model in pi.routes of config.json, or log in to a plan that has it.";
 
 class ModelsNotInCatalog extends TaggedError("ModelsNotInCatalog") {
   get message() {
@@ -2533,7 +2533,7 @@ var DRAFT_NOTES2 = [
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
-  "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
+  "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];
@@ -2836,7 +2836,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/86bwmspf.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/3pjxp48z.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2859,7 +2859,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/zhyssk3a.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/xkajgbm2.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4719,7 +4719,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/ws3k5kz1.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/rgrj6h7v.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5193,11 +5193,11 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/ry51rgrb.js"));
+var repository = () => promise(() => import("./chunks/kk67944q.js"));
 var scheduler = () => promise(() => import("./chunks/wgjt5j94.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/jpdhvpt7.js")),
+  promise(() => import("./chunks/hcptkzry.js")),
   promise(() => import("./chunks/r0qg24nx.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5404,7 +5404,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/m115b8xb.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/wzz43z03.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5435,10 +5435,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/qh1a5e5w.js")),
+  promise(() => import("./chunks/9h30174e.js")),
   promise(() => import("./chunks/f7g8drte.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/zmq042gq.js"));
+var meterModule = () => promise(() => import("./chunks/cjf6sdfr.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

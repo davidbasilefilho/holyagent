@@ -1,0 +1,68 @@
+board,model,effort,score,lower,upper,published,source_url,retrieved
+E5,GPT-6.3 Astra,max,1936,1918,1954,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Opus 5.6,high,1861,1844,1879,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Kimi K3.2 Flash,max,1773,1760,1787,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Sonnet 5.5,xhigh,1770,1762,1778,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6.1 Sol,max,1750,1742,1758,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,MiniMax-M4,default,1735,1723,1746,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Sonnet 5.5,high,1710,1703,1717,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GLM-5.4,max,1694,1684,1704,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6.1 Terra,max,1694,1686,1702,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Kimi K3.1 Pro,max,1683,1675,1690,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GLM-5.3-Flash,default,1612,1607,1618,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Haiku 5.5,high,1593,1587,1600,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,MiniMax-M3.1-Flash,default,1582,1574,1589,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6 Luna,max,1581,1576,1586,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.3 Astra,max,1503,1461,1545,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Opus 5.6,high,1469,1441,1497,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.6,max,1395,1357,1433,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.3 Astra,medium,1365,1326,1405,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.5,max,1350,1278,1421,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Sol,max,1277,1253,1301,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Kimi K3.2 Flash,max,1273,1228,1317,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,MiniMax-M4,default,1264,1236,1292,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Terra,max,1257,1239,1274,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.5,high,1225,1176,1273,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Sol,medium,1208,1189,1228,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Kimi K3.1 Pro,max,1169,1150,1187,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GLM-5.4,max,1151,1121,1182,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Terra,medium,1143,1133,1153,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Haiku 5.5,high,1090,1070,1110,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,max,1084,1077,1091,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GLM-5.3-Flash,default,1077,1060,1093,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,MiniMax-M3.1-Flash,default,1048,1023,1073,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,medium,1024,1018,1030,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,low,973,965,981,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.3 Astra,max,1361,1341,1381,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.1 Sol,max,1290,1281,1298,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GLM-5.3-Flash,default,1275,1271,1280,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GLM-5.4,max,1275,1264,1286,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.1 Terra,max,1273,1263,1282,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,Claude Sonnet 5.5,xhigh,1264,1256,1272,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,Kimi K3.2 Flash,max,1258,1243,1273,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,MiniMax-M4,default,1253,1239,1267,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6 Luna,max,1238,1231,1245,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.3 Astra,max,1547,1527,1567,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Opus 5.6,medium,1505,1487,1524,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Sonnet 5.6,medium,1499,1482,1517,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Sonnet 5.5,xhigh,1462,1453,1471,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Kimi K3.1 Pro,max,1453,1442,1464,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.1 Terra,max,1453,1441,1464,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.1 Sol,max,1448,1438,1459,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GLM-5.3-Flash,default,1436,1430,1442,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Kimi K3.2 Flash,max,1426,1401,1452,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,MiniMax-M4,default,1419,1403,1436,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6 Luna,max,1406,1400,1411,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Haiku 5.5,high,1364,1356,1373,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.3 Astra,max,1584,1562,1606,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.1 Sol,max,1546,1536,1556,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Kimi K3.1 Pro,max,1542,1531,1553,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.1 Terra,max,1537,1525,1549,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Opus 5.6,medium,1535,1512,1557,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Sonnet 5.6,medium,1533,1511,1555,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GLM-5.3-Flash,default,1528,1522,1534,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Sonnet 5.5,xhigh,1516,1507,1525,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,MiniMax-M4,default,1511,1492,1531,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Kimi K3.2 Flash,max,1507,1478,1535,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6 Luna,max,1501,1495,1506,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Haiku 5.5,high,1488,1480,1497,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29

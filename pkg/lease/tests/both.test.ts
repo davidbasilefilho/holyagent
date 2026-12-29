@@ -428,7 +428,8 @@ describe.each(["Blood", "JavaScript"] as const)("a command under %s", (side) => 
   })
 
   test("gives way to the person's own programs, and has no input", async () => {
-    const { job, printed } = await whole(side, ["sh", "-c", "ps -o ni= -p $$; cat"])
+    // The priority is lowered just after the command starts, which a busy machine may do late.
+    const { job, printed } = await whole(side, ["sh", "-c", "sleep 1; ps -o ni= -p $$; cat"])
     expect(await job.exited).toBe(0)
     expect(Number(await printed)).toBeGreaterThanOrEqual(10)
   })

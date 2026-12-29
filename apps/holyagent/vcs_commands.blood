@@ -1,0 +1,22 @@
+/// The commands of `holyagent-cli vcs` that make a commit or a pull request.
+namespace holyagent
+
+/// Answers a call of `holyagent-cli vcs`. `words` are the ones after `name`.
+priv fn vcs_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, core.Failure, vcs.HandOver, std.sys.IoError, state.NoPlace, state.HandOver } {
+    match name {
+        "commit" => {
+            let it = read_arguments(words, Takes { many: ["message"] }, words.len())?
+            if it.all("message").is_empty() || it.positionals.is_empty() { fail core.NotHere {} }
+            .Printed(toon_of(context.commit(core.CommitInput { messages: it.all("message"), paths: it.positionals.clone(), is_cloud: in_cloud() })?))
+        },
+        "pr" => {
+            let it = read_arguments(words, Takes { one: ["base", "title", "body", "body-file", "update", "repo"] })?
+            .Printed(toon_of(context.send_pull(core.PullInput {
+                repo: it.value("repo"), base: it.value("base"), title: it.value("title"), body: it.value("body"), body_file: it.value("body-file"),
+                update: it.value("update"),
+            })?))
+        },
+        _ => fail core.NotHere {},
+    }
+}

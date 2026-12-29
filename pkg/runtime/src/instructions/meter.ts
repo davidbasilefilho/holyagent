@@ -142,7 +142,7 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
       ...PI_FAMILIES.map((family) =>
         row(family, "pi", [["root text", piRootText(piRoot, family)]]),
       ),
-      row("gpt-6.2", "codex", [["root text", CODEX_ROOT_TEXT]], 0, {
+      row("gpt-6.3", "codex", [["root text", CODEX_ROOT_TEXT]], 0, {
         budget: CODEX_PROJECT_DOC_BYTES,
         unit: "bytes",
       }),

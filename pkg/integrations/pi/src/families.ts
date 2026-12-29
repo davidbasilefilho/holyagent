@@ -15,17 +15,17 @@ export const DEFAULT_PI_FAMILY: PiFamily = "kimi-k3.1"
 /** The families the package carries besides {@link DEFAULT_PI_FAMILY}, built next to it. */
 export const EXTRA_PI_FAMILIES: ReadonlyArray<PiFamily> = [
   "gpt-6",
-  "gpt-6.2",
+  "gpt-6.3",
   "minimax-m4",
   "glm-5.4",
 ]
 
 /**
- * Selects the GPT-6.2 family for the 6.2 and 6.3 generations, including model variants (GPT-6.3
- * Astra runs the 6.2 text); any other model gets the GPT-6 family.
+ * Selects the GPT-6.3 family for the 6.3 generation, and for the 6.2 one a person may still pick in
+ * Pi, including model variants; any other model gets the GPT-6 family.
  */
 export const codexFamily = (model: string): PiFamily =>
-  /^gpt-6\.[23](?:-|$)/.test(model) ? "gpt-6.2" : "gpt-6"
+  /^gpt-6\.[23](?:-|$)/.test(model) ? "gpt-6.3" : "gpt-6"
 
 /**
  * Selects the MiniMax family for the `minimax` provider and for OpenCode Go's `minimax-*` models,

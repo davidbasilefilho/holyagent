@@ -76,7 +76,7 @@ export const UNKNOWN = "unknown"
 /**
  * The shape of a provider or model id: up to three namespace levels of letters, digits and `_-`
  * (`openai/gpt-oss-120b`, `accounts/fireworks/models/kimi-k2-instruct`), then letters, digits and
- * `._:+-` (`claude-opus-5-5`, `gpt-6.2-sol`, `llama3:8b`, `...-v1:0`), at most 64 characters, and
+ * `._:+-` (`claude-opus-5-5`, `gpt-6.3-astra`, `llama3:8b`, `...-v1:0`), at most 64 characters, and
  * an optional Vertex version (`@20250929`, `@001`, `@latest`, `@default`). A URL, an email or
  * `user@host`, a relative path, a query, a fragment and whitespace do not fit.
  */

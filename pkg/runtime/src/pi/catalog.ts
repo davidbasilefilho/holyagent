@@ -46,7 +46,8 @@ export class ListingNotRecognised extends Data.TaggedError("ListingNotRecognised
   }
 }
 
-const MODELS_FIX = "Change the model in pi.routes of config.json or log in to a plan that has it."
+const MODELS_FIX =
+  "Update Pi, change the model in pi.routes of config.json, or log in to a plan that has it."
 
 /** Route-table models the user's catalog does not list, with the rows that use each. */
 export class ModelsNotInCatalog extends Data.TaggedError("ModelsNotInCatalog")<{

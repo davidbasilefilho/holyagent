@@ -112,7 +112,7 @@ test("npm's package whitelist ships every family's skills and the manifest leave
     expect(expected.length).toBeGreaterThan(0)
     expect(paths.filter((path) => path.startsWith("skills/"))).toEqual(expected)
     expect(paths.some((path) => path.startsWith("guidance/"))).toBe(false)
-    for (const family of ["gpt-6", "gpt-6.2", "kimi-k3.1"]) {
+    for (const family of ["gpt-6", "gpt-6.3", "kimi-k3.1"]) {
       expect(paths).toContain(`skills/${family}/hillclimb/SKILL.md`)
       for (const removed of [
         "evidence-judging",
