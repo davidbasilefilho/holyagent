@@ -113,8 +113,8 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Check the draft fact by fact without rewording it.
-2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Given a path in the repository, it puts the text there and into `written.json`, and `scripts/written.test.ts` refuses a text changed by hand or longer than its limit. Check the draft fact by fact; what is wrong is mended in the brief.
+2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording; [Writing for each model family](model-families.md) has what the makers advise.
 3. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
 4. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 
@@ -171,7 +171,7 @@ Merged into `dev` first, the new version would make `next` skip one.
 
 - **`static`:** runs `verify:static` plus generated package and plugin drift checks.
 - **`tests` → `check`:** runs the Linux test suite across 4 shards; `check` passes once `static` and every shard pass.
-- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 2 shards; `macos` passes once both do.
+- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 4 shards; `macos` passes once all do.
 - **`record`:** runs on pull requests only; keeps what the run tested, for [reuse](#reusing-a-validated-tree), once `check` and `macos` pass.
 - **`installers`:** packs `holyagent`, installs it with Bun and npm, and verifies both commands start.
 - **`branch-model`:** runs on pull requests only; rejects forks and bad titles, allows only this repository's `next` into `main`, and blocks work targeting a future version before the bump.

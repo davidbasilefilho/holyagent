@@ -13,13 +13,20 @@ export const WRITTEN: ReadonlyArray<string> = [
   "pkg/runtime/src/setup/{agy,codex}/setup-skill.md",
   "pkg/integrations/claude/src/setup-skill.md",
   "pkg/runtime/AGENTS.md",
+  "AGENTS.md",
+  "REVIEW.md",
+  "docs/maintain/model-families.md",
 ]
 
 const SHARED = "pkg/runtime/src/instructions/shared"
-/** The most words of a text that is read before every piece of work; other texts take 1,500. */
+/**
+ * The most words of a text that is read before every piece of work, and of the page on model
+ * families; others take 1,500.
+ */
 const LONGEST: Readonly<Record<string, number>> = {
   [`${SHARED}/root.md`]: 1500,
   [`${SHARED}/specialist.md`]: 600,
+  "docs/maintain/model-families.md": 4500,
 }
 /** The most words a file may have. */
 export const longest = (file: string) => LONGEST[file] ?? 1500

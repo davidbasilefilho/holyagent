@@ -347,10 +347,12 @@ jobs:
       # One failure does not hide the others.
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     outputs:
       mode-1: ${{ steps.tests.outputs.mode-1 }}
       mode-2: ${{ steps.tests.outputs.mode-2 }}
+      mode-3: ${{ steps.tests.outputs.mode-3 }}
+      mode-4: ${{ steps.tests.outputs.mode-4 }}
     steps:
       # Depth 2, as in `tests`.
       - name: Check out
@@ -405,11 +407,11 @@ jobs:
         id: parts
         env:
           RESULTS: ${{ needs.macos-tests.result }}
-          MODES: ${{ needs.macos-tests.outputs.mode-1 }} ${{ needs.macos-tests.outputs.mode-2 }}
+          MODES: ${{ needs.macos-tests.outputs.mode-1 }} ${{ needs.macos-tests.outputs.mode-2 }} ${{ needs.macos-tests.outputs.mode-3 }} ${{ needs.macos-tests.outputs.mode-4 }}
         run: |
           echo "macOS tests: $RESULTS; test modes: $MODES"
           test "$RESULTS" = "success"
-          if [ "$MODES" = "full full" ]; then echo "mode=full" >> "$GITHUB_OUTPUT"; fi
+          if [ "$MODES" = "full full full full" ]; then echo "mode=full" >> "$GITHUB_OUTPUT"; fi
 
   # Records what a pull request run tested, once Linux and macOS both passed. The tree is read from
   # the commit GitHub checked out, which is the merge with the base, not the head; the other jobs

@@ -152,12 +152,12 @@ Dry runs, `--undo`, and local setup runs do not write a cloud status file and ex
 
 If you only want selected HolyAgent skills in Claude Code—without the root agent, hooks, or settings changes—install one or more standalone plugins from the same marketplace:
 
-| Plugin      | Included skills                             |
-| ----------- | ------------------------------------------- |
-| `design`    | `common-design`, `gui-design`, `tui-design` |
-| `iteration` | `hillclimb`                                 |
-| `delivery`  | `commits-and-pull-requests`                 |
-| `prompting` | `instruction-writing`                       |
+| Plugin      | Included skills                                          |
+| ----------- | -------------------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design`, `3d-design` |
+| `iteration` | `hillclimb`                                              |
+| `delivery`  | `commits-and-pull-requests`                              |
+| `prompting` | `instruction-writing`                                    |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent

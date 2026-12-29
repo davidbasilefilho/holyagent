@@ -136,6 +136,10 @@ const fixture = async (configuration: {
       }),
     )
   await mkdir(bin)
+  // The folder of Node on this machine may hold a HolyAgent of its own.
+  const nodeAlone = join(scratch, "node-alone")
+  await mkdir(nodeAlone)
+  await symlink(node, join(nodeAlone, "node"))
   await set()
   if (!configuration.noNpm) await writeFile(join(bin, "npm"), fakeNpm, { mode: 0o755 })
   await writeFile(join(bin, "bun"), fakeNpm, { mode: 0o755 })
@@ -225,7 +229,7 @@ catch (error) { console.error(error.message); process.exitCode = 1 }
     profiles: () => calls(join(bin, "profiles.jsonl")),
     runByName: (prefix: string) =>
       Bun.spawnSync(["/bin/sh", "-c", "exec holyagent-cli --version"], {
-        env: { PATH: [prefix, dirname(node)].join(delimiter) },
+        env: { PATH: [prefix, nodeAlone].join(delimiter) },
       }),
     context: () => calls(contextLog),
     cleanup: () => rm(scratch, { recursive: true, force: true }),

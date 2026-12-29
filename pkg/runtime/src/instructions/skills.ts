@@ -198,6 +198,7 @@ export const OWNED_SKILLS: ReadonlyArray<{
   { name: "gui-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
   { name: "update", kinds: [] },
   { name: "tui-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
+  { name: "3d-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
   { name: "t3code-design", kinds: [] },
 ]
 

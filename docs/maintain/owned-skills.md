@@ -14,18 +14,18 @@ Skills may include `references/` (read conditionally) and `scripts/` (determinis
 
 **Standalone skills** work without the root, specialists, CLI, or `.holyagent/` state; **root-internal skills** require HolyAgent's orchestration or state (default for any new skill until assigned a category):
 
-| Skill                                       | Distribution             | Purpose                                                                             |
-| ------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
-| `common-design`, `gui-design`, `tui-design` | standalone (`design`)    | Shared and platform-specific interface design and capture review standards          |
-| `hillclimb`                                 | standalone (`iteration`) | Iterative improvement loop against a baseline with keep-or-revert verdicts          |
-| `commits-and-pull-requests`                 | standalone (`delivery`)  | Commits, branches, pull requests, merges, and what is easy to miss in them          |
-| `instruction-writing`                       | standalone (`prompting`) | Writing, trimming, and auditing model-facing instructions                           |
-| `running-specialists`                       | root-internal            | Dispatch, launch, closing, leases, and the council                                  |
-| `catch-up`                                  | root-internal            | Reconciling open Intents, PRs, and worktrees against real repo state                |
-| `update`                                    | root-internal            | Saving active work and updating enabled integrations safely                         |
-| `project-records`                           | root-internal            | Where records live (`branch`, `work`, or `local`), syncing, and what may go in them |
-| `documentation-lookup`                      | root-internal            | Version-pinned external library/tool lookups via `ctx7` or vendor docs              |
-| `t3code-design`                             | root-internal            | Inline HTML/SVG visuals in T3 Code threads (`html_preview` + `html_render`)         |
+| Skill                                                    | Distribution             | Purpose                                                                             |
+| -------------------------------------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `common-design`, `gui-design`, `tui-design`, `3d-design` | standalone (`design`)    | Shared and platform-specific interface design and capture review standards          |
+| `hillclimb`                                              | standalone (`iteration`) | Iterative improvement loop against a baseline with keep-or-revert verdicts          |
+| `commits-and-pull-requests`                              | standalone (`delivery`)  | Commits, branches, pull requests, merges, and what is easy to miss in them          |
+| `instruction-writing`                                    | standalone (`prompting`) | Writing, trimming, and auditing model-facing instructions                           |
+| `running-specialists`                                    | root-internal            | Dispatch, launch, closing, leases, and the council                                  |
+| `catch-up`                                               | root-internal            | Reconciling open Intents, PRs, and worktrees against real repo state                |
+| `update`                                                 | root-internal            | Saving active work and updating enabled integrations safely                         |
+| `project-records`                                        | root-internal            | Where records live (`branch`, `work`, or `local`), syncing, and what may go in them |
+| `documentation-lookup`                                   | root-internal            | Version-pinned external library/tool lookups via `ctx7` or vendor docs              |
+| `t3code-design`                                          | root-internal            | Inline HTML/SVG visuals in T3 Code threads (`html_preview` + `html_render`)         |
 
 `setup` is a Claude-Code-only plugin skill (`pkg/integrations/claude/src/setup-skill.md`). No skill sets `disable-model-invocation` (enforced by `plugin.test.ts`). Rules needed on every turn stay in the root prompt (or `AGENTS.md` on Codex), not in a skill.
 
