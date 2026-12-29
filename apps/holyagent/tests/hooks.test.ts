@@ -5,13 +5,13 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
+import { bloodProgram } from "../../../pkg/runtime/tests/run-cli.ts"
 import { start, STARTS, treeName } from "./starts.ts"
 import { SNOOZE, withState } from "./state.ts"
 
 // Each hook in Blood against the one in JavaScript: the same input in two equal places has to give
 // the same answer and leave the same files.
 const repository = join(import.meta.dir, "../../..")
-const program = join(repository, "dist/holyagent")
 const plugin = join(repository, "pkg/integrations/claude/dist/holyagent")
 
 type Env = Record<string, string>
@@ -30,8 +30,9 @@ interface Case {
 }
 
 let places: string
+let program: string
 beforeAll(async () => {
-  await $`bunx --no-install mise run build:blood`.cwd(repository).quiet()
+  program = await bloodProgram()
   places = await realpath(await mkdtemp(join(tmpdir(), "holyagent-blood-")))
   // The first build on a machine compiles Blood's libraries too, which takes longer than a test may.
 }, 300_000)
