@@ -11,7 +11,7 @@ import {
 import {
   launchedAgent,
   hostInstructions
-} from "./7mbthtje.js";
+} from "./f6yvjbgc.js";
 import {
   version
 } from "./feas4wwa.js";
@@ -68,29 +68,43 @@ name: catch-up
 description: "Bring HolyAgent Intents, pull requests, and work trees back in line with the live repository and forge, then continue with what remains. Open this to catch up on a project after other sessions or people have changed it."
 ---
 
-# Catch-up
+# Catch up
 
-A catch-up brings HolyAgent's Intents, pull requests, and work trees back in line with what is actually there. Start only after the previous session has stopped, beginning with \`holyagent-cli state sync\` and a fetch.
+HolyAgent records work as Intents. A catch-up brings a project's Intents, pull requests, and work trees back in line with what is really there.
 
-## What decides
+## Starting
 
-Records and notes go out of date while other sessions and other people keep working, so what is in the repository and on the forge decides, not the record. A recorded check counts only while the version it ran on is still the one in use.
+Start a catch-up only after the previous session has stopped. \`holyagent-cli state sync\` and a fetch come first.
 
-## Outside projects and versions
+Records and notes grow old while other sessions and other people go on, so what is really in the repository and on the forge decides, not the record. A recorded check counts only while the version it ran on is still the one in use.
 
-Check an outside project that this one depends on or follows only when it is named in this project's files or records. Look only at release notes and merged pull requests since the last catch-up, and only for what helps, breaks, or makes open work here unnecessary. Record the version or date checked up to.
+## Outside projects
 
-Compare pinned languages, tools, and packages with their newest releases, and record what an update would take. Put whether to update into one question at the end, with what each update gives and costs.
+Look at an outside project that this project depends on or follows when it is named in this project's files or records. Check only what changed since the last catch-up in release notes and merged pull requests, and keep only what helps, breaks, or makes open work here unnecessary. The record says up to which version or date it was checked.
 
-## Intents and cleanup
+When this project carries changes of its own on top of another project, as a fork with patches does, check every carried change against what the original has done since: whether it was taken in, replaced, or solved another way, which a tool that compares patches does not see. Tell the person, without asking, which carried changes are no longer needed and why, how many stay, and which were compared only by a tool or not at all.
 
-Leave alone work that another session is doing now and work the person paused. Close finished or superseded work with the evidence for it; work that only looks finished stays open or goes into the one question at the end. \`holyagent-cli intent close\` closes the Intent in use, so \`holyagent-cli intent use <id>\` comes first. \`intent park\` pauses an Intent and needs the person's words.
+## Pinned releases
 
-Close your own pull request if another one replaced it, with a comment that says why; leave someone else's open. Remove a work tree when everything in it is merged or saved elsewhere, and remove a branch proven merged. Keep stashes and anything with work found nowhere else. Archive sessions rather than deleting them, and never while a session runs something or waits for the person.
+Compare pinned languages, tools, and packages with their newest releases, and record what an update would take. Put whether to update into the one question at the end, with what each update gives and costs.
 
-## Next work
+## Intents
 
-The catch-up is not the end of the turn. After it, continue with the highest-priority work that remains.
+Close finished or superseded work with the evidence for it. Work that only looks finished stays open or goes into the one question at the end. Leave alone work that another session is doing now and work the person paused.
+
+\`holyagent-cli intent close\` closes the Intent in use, so \`holyagent-cli intent use <id>\` comes first. \`intent park\` pauses an Intent and needs the person's words.
+
+## Pull requests, work trees, and sessions
+
+Close your own pull request if another pull request replaced it, with a comment that says why. Leave someone else's pull request open.
+
+Remove a work tree when everything in it is merged or saved elsewhere, and remove a branch proven merged. Keep stashes and anything with work found nowhere else.
+
+Archive a session rather than deleting it, and do not archive one while it is running something or waiting for the person.
+
+## After the catch-up
+
+After the catch-up, continue with the highest-priority remaining work. The catch-up is not the end of the turn.
 `
   },
   {
@@ -353,7 +367,63 @@ A record does not hold the person's own words, their routine, plans and use of t
   },
   {
     path: "skills/running-specialists/SKILL.md",
-    content: '---\n# Generated by pkg/runtime/scripts/codex-repository-skills.ts from pkg/runtime/src/instructions/shared/skills/running-specialists/SKILL.md; edit the source and rebuild.\nname: running-specialists\ndescription: "Dispatch, launch, close, and reconcile specialist Assignments with `holyagent-cli`, and run heavy commands under leases. Open this skill when giving work to specialists, closing their results, or checking running Assignments after a restart or compaction."\n---\n\n# Running specialists\n\n## Dispatching\n\n`holyagent-cli assignment dispatch` creates and starts an Assignment in one step. Repeat `--id` or pass a JSON list with `--file` to dispatch several in one call.\n\n`--role-task <Role.task>` chooses the agent and model; `--role` is only a display name. Lookup, mapping, mechanical work, operations, validation, and requirement checks run on light; security review runs on heavy; everything else runs on default. For writing code, `--decides <text>` names what the specialist must judge for itself and keeps the work on default; without it the brief counts as settled and the work runs on light. Going lower than dispatch chose needs no reason. Going higher needs one recorded with `holyagent-cli assignment raise`: a light attempt falling short is a reason, and caution is not.\n\n`--minutes <n>` sets a time aim. The brief includes it, and closing shows how long the work took beside it so later aims improve. Work running far past its aim is a sign to look at how the work is being done, not to hurry it.\n\nWriters that run at the same time need non-overlapping `--ownership-path` values, and work outside the repository uses `--operational-path`. On Pi, `--screen` gives a specialist screen and browser tools. How many writers may run is worked out from current processor and memory. When there is no room, dispatch ends with exit code 3 and the Assignment stays Ready for later. Reviews are never held back.\n\n## Launching\n\nPass what dispatch prints to the specialist unchanged:\n\n- In T3 Code, pass it to `delegate_task`.\n- In Claude Code, use the `Agent` tool.\n- In Codex, call `spawn_agent` with the printed agent as `agent_type` and `fork_turns: "none"` so the root\'s history is not included; a finished agent still counts against the limit of open agents until `close_agent`.\n- In Antigravity, call `invoke_subagent` with the printed agent as `TypeName` and `Workspace` left at `inherit` so the changes land in this checkout.\n\nOn Codex and Antigravity, record the launch with `holyagent-cli assignment record <id> --agent <agent>`, and record a failed launch with `--failed`.\n\n## Closing and reconciling\n\nClose finished work with `holyagent-cli assignment close <id> --outcome success --from-agent`, which reads the report itself; where it cannot, use `--report-file`. Retyping a report loses evidence.\n\nUse `--accept` on close to say why the work is good, matching goal criteria by id (`c1`) or text, never by a bare number. Work done for an older revision is closed first and accepted afterward with `holyagent-cli assignment accept --carry-forward`.\n\nAfter a restart or compaction, `holyagent-cli reconcile` lists what is recorded as running. Close any Assignment whose agent is gone with `--outcome interrupted`.\n\n## Leases and council\n\nRun heavy commands through `holyagent-cli lease run`. Use `--measure` to keep other heavy work away from a measurement, and `--card` to queue work for the graphics card.\n\nCouncil members are other models that give a second opinion and exist only when the person turned them on. When they are on, `plan` and `dispatch` list them, and `references/council.md` explains how to run them.\n'
+    content: `---
+# Generated by pkg/runtime/scripts/codex-repository-skills.ts from pkg/runtime/src/instructions/shared/skills/running-specialists/SKILL.md; edit the source and rebuild.
+name: running-specialists
+description: "Dispatch, launch, close, and reconcile specialist Assignments with \`holyagent-cli\`, and run heavy commands under leases. Open this skill when giving work to specialists, closing their results, or checking running Assignments after a restart or compaction."
+---
+
+# Running specialists
+
+Run \`holyagent-cli help <command>\` to see the flags for any command.
+
+## Scoping work
+
+The size of a piece decides what it costs, because more than half of what a specialist uses goes to reading what is new to it. In one observed case, a piece that touched six programs at once read about 330,000 tokens before most of its edits and had its conversation compacted twice. Divide a large piece into smaller ones by what each has to read, with nothing of the work left out. Work whose reading the root has already done stays with the root or goes over with what that reading found.
+
+## Dispatching and model tiers
+
+\`holyagent-cli assignment dispatch\` creates and starts an Assignment in one step. Several can go in one call by repeating \`--id\` or passing \`--file\` with a JSON list.
+
+\`--role-task <Role.task>\` decides which agent and model do the work; \`--role\` is only a name to show. Lookup, mapping, mechanical work, operations, validation, and requirement checks run on light, security review runs on heavy, and the rest runs on default. For writing code, \`--decides <text>\` names what the specialist has to judge for itself and keeps the work on default; without it, the brief counts as settled and the work runs on light.
+
+Going lower than what dispatch chose needs no reason. Going higher needs a reason recorded with \`holyagent-cli assignment raise\`: that a light attempt fell short is a valid reason, and caution is not.
+
+\`--minutes <n>\` gives the work a time aim. The brief shows that aim, and closing shows how long the work took beside it so the next aim is better. Work far past its aim is a sign to look at how the work is done, not to hurry it.
+
+## Paths, tools, and capacity
+
+Writers running at the same time need paths that do not overlap via \`--ownership-path\`. Work outside the repository uses \`--operational-path\`. On Pi, \`--screen\` gives a specialist the tools for a screen or a browser.
+
+How many writers may run is worked out from processor and memory at that moment. When there is no room, dispatch ends with exit code 3 and the Assignment stays Ready for later. Reviews are never held back.
+
+## Launching specialists
+
+Pass what dispatch prints to the specialist unchanged.
+
+- In T3 Code, pass it to \`delegate_task\`.
+- In Claude Code, pass it to the \`Agent\` tool.
+- In Codex, pass it to \`spawn_agent\` with the printed agent as \`agent_type\` and without the root's history (\`fork_turns: "none"\`). A finished agent counts against the limit of open ones until \`close_agent\`.
+- In Antigravity, pass it to \`invoke_subagent\` with the printed agent as \`TypeName\` and \`Workspace\` left at \`inherit\`, so the changes land in this checkout.
+
+On Codex and Antigravity, the root records the launch with \`holyagent-cli assignment record <id> --agent <agent>\`. A launch that failed is recorded with \`--failed\`.
+
+## Closing, accepting, and reconciling
+
+Close finished work with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report itself. Where it cannot, use \`--report-file\`; typing a report again loses evidence.
+
+\`--accept\` on close says why the work is good. Match goal criteria by their id (such as \`c1\`) or their text, never by a bare number. Close work done for an older revision first and accept it after with \`holyagent-cli assignment accept --carry-forward\`.
+
+After a restart or a compaction, \`holyagent-cli reconcile\` lists what is recorded as running. Close any Assignment whose agent is gone with \`--outcome interrupted\`.
+
+## Heavy commands
+
+Run heavy commands through \`holyagent-cli lease run\`. Use \`--measure\` to keep other heavy work away from a measurement and \`--card\` to queue work for the graphics card.
+
+## Council members
+
+Council members, which are other models that give a second opinion, exist only when the person turned them on. When they are on, \`plan\` and \`dispatch\` list them, and \`references/council.md\` says how to run them.
+`
   },
   {
     path: "skills/running-specialists/references/council.md",
