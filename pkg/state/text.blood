@@ -1,13 +1,21 @@
 /// The rules the texts of a record follow.
 namespace state
 
-priv fn is_blank(text: str) -> bool { text.skip_bytes(0, std.text.is_ascii_space) == text.len() }
+/// Whether `c` is what JavaScript takes for space.
+priv fn is_space(c: std.text.Char) -> bool { (std.text.is_whitespace(c) && c != 0x85) || c == 0xFEFF }
+
+priv fn is_blank(text: str) -> bool {
+    for c in text.chars() {
+        if !is_space(c) { return false }
+    }
+    true
+}
 
 /// `text` in one line, with a single space for each run of what JavaScript takes for space.
 priv fn one_line(text: str) -> str {
     let spaced = ""
     for c in text.chars() {
-        if (std.text.is_whitespace(c) && c != 0x85) || c == 0xFEFF { spaced.push(" ") } else { spaced.push_scalar(c) }
+        if is_space(c) { spaced.push(" ") } else { spaced.push_scalar(c) }
     }
     std.text.join([word.clone() for word in spaced.split(" ") if !word.is_empty()], " ")
 }

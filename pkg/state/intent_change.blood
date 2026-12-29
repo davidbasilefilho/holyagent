@@ -1,0 +1,242 @@
+/// How the Intents change.
+namespace state
+
+/// What somebody wants done.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct IntentDraft {
+    pub objective: str
+    pub requirements: Vec<str> = []
+    pub ship: Option<str>
+    /// What the person asked for, before what the root adds.
+    pub criteria: Vec<NewCriterion> = []
+    pub additions: Vec<NewCriterion> = []
+    pub assumptions: Vec<str> = []
+}
+
+/// Other values for an Intent. A list is replaced as a whole or edited, never both.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct IntentUpdate {
+    /// The Intent in use when absent.
+    pub id: Option<str>
+    pub objective: Option<str>
+    pub status: Option<str>
+    /// Changes to the lines of the status.
+    pub edit_status: Option<ListEdit<str>>
+    pub ship: Option<str>
+    /// Whether the Intent says no more when it ships.
+    pub clears_ship: bool = false
+    pub requirements: Option<Vec<str>>
+    pub edit_requirements: Option<ListEdit<str>>
+    pub criteria: Vec<NewCriterion> = []
+    pub additions: Vec<NewCriterion> = []
+    pub edit_criteria: Vec<CriterionEdit> = []
+    pub remove_criteria: Vec<str> = []
+    /// Assumptions for the end of the list.
+    pub assumptions: Vec<str> = []
+    pub edit_assumptions: Option<ListEdit<str>>
+    /// Whether the work already planned is out of date.
+    pub material: bool = false
+}
+
+/// Where the work stands before it begins.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct BaselineDraft {
+    /// The Intent in use when absent.
+    pub id: Option<str>
+    pub summary: str
+    pub evidence: str
+    pub sha: Option<str>
+}
+
+/// A closed Intent, and why files of its Assignments could not be removed.
+pub struct ClosedIntent { pub intent: Intent, pub unremoved: Vec<str> }
+
+/// The fields of a new Intent or an update that are text, without local paths.
+fn Folders.criteria(it: Folders, given: Vec<NewCriterion>) -> Vec<NewCriterion> {
+    [NewCriterion {
+        text: it.portable(row.text), why: row.why, kind: row.kind,
+        target: it.portable_option(row.target), stretch: it.portable_option(row.stretch),
+    } for row in given]
+}
+
+/// An item to remove keeps its exact text, which may have an old path.
+fn Folders.edit(it: Folders, given: Option<ListEdit<str>>) -> Option<ListEdit<str>> {
+    let .Some(edit) = given else { return .None }
+    .Some(ListEdit<str> {
+        add: it.portable_all(edit.add), remove: edit.remove.clone(),
+        replace: [Replacement<str> { at: swap.at, item: it.portable(swap.item) } for swap in edit.replace],
+    })
+}
+
+fn Writer.folders(w: Writer) -> Folders { Folders { root: w.place.root.clone(), home: w.home.clone() } }
+
+/// Makes an Intent and puts it in use.
+pub fn Writer.create_intent(
+    w: Writer, draft: IntentDraft,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    if draft.ship.is_none() && w.requires_ship { fail Refused.ShipRequired { is_new: true } }
+    let opened = w.open()?
+    defer w.close(opened)
+    let folders = w.folders()
+    let id = new_id("intent")?
+    let change = GoalChange {
+        criteria: folders.criteria(draft.criteria), additions: folders.criteria(draft.additions), assumptions: folders.portable_all(draft.assumptions),
+    }
+    let objective = folders.portable(draft.objective)
+    let intent = Intent {
+        slug: slug_of(objective), objective, requirements: folders.portable_all(draft.requirements), revision: 1, state: .Open,
+        close_reason: .None, status: .None, ship: draft.ship.clone(), goal: changed_goal(id, .None, change, true)?,
+        snooze: .None, parked: .None, council: .None, created_at: now_text(), id: id.clone(),
+    }
+    w.save(opened, Change { intents: [intent.clone()], in_use: .Some(id) })?
+    intent
+}
+
+/// The status after an update, or none when nothing is left of it.
+priv fn next_status(now: Option<str>, update: IntentUpdate, folders: Folders) -> Option<str> fails { Refused } {
+    if update.status.is_some() && update.edit_status.is_some() {
+        fail Refused.InvalidDraft("status replaces the whole status and editStatus edits single lines: give one of them")
+    }
+    let status = either(folders.portable_option(update.status), now)
+    if update.edit_status.is_some() {
+        let lines = if now is .Some(text) { text.split("\n") } else { [] }
+        status = .Some(std.text.join(edited_texts("status lines", lines, folders.edit(update.edit_status))?, "\n"))
+    } else if update.status is .Some(text) && is_blank(text) { fail Refused.InvalidDraft("the status is blank") }
+    if status is .Some(text) && is_blank(text) { .None } else { status }
+}
+
+priv fn updated(now: Intent, update: IntentUpdate, folders: Folders) -> Intent fails { Refused } {
+    if update.requirements.is_some() && update.edit_requirements.is_some() {
+        fail Refused.InvalidDraft("requirements replaces the whole list and editRequirements edits single items: give one of them")
+    }
+    if update.ship.is_some() && update.clears_ship { fail Refused.InvalidDraft("ship is set or cleared, not both") }
+    let next = now.clone()
+    next.status = next_status(now.status, update, folders)?
+    next.requirements = if update.requirements is .Some(list) { folders.portable_all(list) } else {
+        edited_texts("requirements", now.requirements, folders.edit(update.edit_requirements))?
+    }
+    let held = now.goal.clone()
+    let assumptions = folders.portable_all(update.assumptions)
+    if update.edit_assumptions.is_some() {
+        let before = if held is .Some(goal) { goal.assumptions.clone() } else { [] }
+        let after = edited_texts("assumptions", before, folders.edit(update.edit_assumptions))?
+        if held is .Some(goal) { held = .Some(Goal { assumptions: after, ..goal.clone() }) } else { assumptions.append_cloned(after) }
+    }
+    next.goal = changed_goal(now.id, held, GoalChange {
+        criteria: folders.criteria(update.criteria), additions: folders.criteria(update.additions), assumptions,
+        edits: [CriterionEdit {
+            id: edit.id.clone(), text: folders.portable_option(edit.text), kind: edit.kind,
+            target: folders.portable_option(edit.target), stretch: folders.portable_option(edit.stretch),
+        } for edit in update.edit_criteria],
+        removals: update.remove_criteria.clone(),
+    }, update.material)?
+    next.objective = folders.portable_option(update.objective) ?? now.objective.clone()
+    if update.clears_ship { next.ship = .None } else if update.ship.is_some() { next.ship = update.ship.clone() }
+    if update.material { next.revision += 1 }
+    next
+}
+
+/// Changes an open Intent. The name of its folder stays.
+pub fn Writer.update_intent(
+    w: Writer, update: IntentUpdate,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    if update.clears_ship && w.requires_ship { fail Refused.ShipRequired { is_new: false } }
+    let opened = w.open()?
+    defer w.close(opened)
+    let now = opened.chosen(update.id)?
+    require_open(now)?
+    let intent = updated(now, update, w.folders())?
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+/// Records where the work of an Intent with a goal stands, once at each revision.
+pub fn Writer.record_baseline(
+    w: Writer, draft: BaselineDraft,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(draft.id)?
+    require_open(intent)?
+    let goal = intent.goal.clone() ?? Goal { criteria: [], issued: 0, assumptions: [], baseline: .None }
+    if goal.criteria.is_empty() { fail Refused.NoGoalCriteria { id: intent.id.clone() } }
+    if goal.baseline is .Some(before) && before.revision == intent.revision {
+        fail Refused.BaselineAlreadyRecorded { id: intent.id.clone(), revision: intent.revision }
+    }
+    let folders = w.folders()
+    goal.baseline = .Some(Baseline {
+        summary: folders.portable(draft.summary), evidence: folders.portable(draft.evidence), sha: folders.portable_option(draft.sha),
+        revision: intent.revision, at: now_text(),
+    })
+    intent.goal = .Some(goal)
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+/// Puts an open Intent in use in this work tree and session.
+pub fn Writer.use_intent(w: Writer, id: str) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.project.intent(id)?
+    require_open(intent)?
+    w.save(opened, Change { in_use: .Some(id.clone()) })?
+    intent
+}
+
+/// Closes the Intent in use. It is refused while work runs or waits for acceptance, unless `cancel` says why that work
+/// is dropped.
+pub fn Writer.close_intent(
+    w: Writer, reason: str, cancel: Option<str>,
+) -> ClosedIntent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let folders = w.folders()
+    let intent = opened.chosen(.None)?
+    let own = opened.project.assignments.filter { row => row.intent_id == intent.id }
+    let dropped: Vec<Assignment> = []
+    let registry = opened.local.specialists.clone()
+    if cancel is .Some(why) {
+        for row in own {
+            if row.state != .Ready && row.state != .Running { continue }
+            let settled = settle(row, .Cancelled, folders.portable(why), now_text(), .None)
+            if settled.specialist is .Some(who) && who.agent_id is .Some(agent) { registry.retain { known => known.agent_id != agent } }
+            dropped.push(settled)
+        }
+    } else {
+        let running = [row.id.clone() for row in own if row.state == .Running]
+        let unaccepted = [row.id.clone() for row in own if row.state == .Succeeded && row.acceptance.is_none()]
+        if running.len() + unaccepted.len() > 0 { fail Refused.IntentHasOpenWork { id: intent.id.clone(), running, unaccepted } }
+    }
+    intent.state = .Closed
+    intent.close_reason = .Some(folders.portable(reason))
+    intent.snooze = .None
+    intent.parked = .None
+    intent.status = .None
+    w.save(opened, Change { intents: [intent.clone()], assignments: dropped, registry: .Some(registry) })?
+    let unremoved: Vec<str> = []
+    for row in own {
+        for path in [w.place.brief_path(row.id), w.place.report_path(row.id)] {
+            try { let _ = remove(path)? } catch { std.sys.IoError { path, kind } => unremoved.push("$path: ${kind.message()}") }
+        }
+    }
+    ClosedIntent { intent, unremoved }
+}
+
+/// Opens a closed Intent, the one last in use when `id` is absent, at the next revision, and puts it in use.
+pub fn Writer.reopen_intent(
+    w: Writer, id: Option<str>,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let .Some(named) = either(id, opened.local.intent) else { fail Refused.NoReopenTarget }
+    let intent = opened.project.intent(named)?
+    if intent.state != .Closed { fail Refused.InvalidTransition { id: named, state: "Open", action: "reopen" } }
+    intent.state = .Open
+    intent.close_reason = .None
+    intent.revision += 1
+    w.save(opened, Change { intents: [intent.clone()], in_use: .Some(named) })?
+    intent
+}

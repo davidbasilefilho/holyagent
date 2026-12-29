@@ -1,0 +1,47 @@
+/// What each role is, which every version of HolyAgent takes from the same table. A test compares it with the one in
+/// TypeScript.
+namespace state
+
+/// What the agent of a role can do.
+pub fn RoleTask.kind(role: RoleTask) -> AgentKind {
+    match role {
+        .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerOperations | .WorkerDebugging => .Writer
+        .WorkerVisual => .Visual
+        .ReviewerVisual => .Inspector
+        .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerValidation => .Reader
+        .ReviewerCode | .ReviewerTesting | .ReviewerAudit | .ReviewerSecurity | .ReviewerArtifact => .Reader
+    }
+}
+
+/// The agent a role starts on.
+pub fn RoleTask.tier(role: RoleTask) -> Tier {
+    match role {
+        .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation | .ReviewerAudit => .Light
+        .ReviewerSecurity => .Heavy
+        .ExplorerTrace | .LibrarianResearch | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual => .Default
+        .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerArtifact => .Default
+    }
+}
+
+/// The model a tier runs on in Claude Code.
+pub fn Tier.model(tier: Tier) -> str { if tier == .Light { "sonnet" } else { "opus" } }
+
+/// The effort a tier runs at in Claude Code when a launch names none.
+pub fn Tier.effort(tier: Tier) -> str { if tier == .Heavy { "medium" } else { "low" } }
+
+fn RoleTask.is_writer(role: RoleTask) -> bool { role.kind() is .Writer | .Visual }
+
+fn RoleTask.is_reviewer(role: RoleTask) -> bool { word_of(role).starts_with("Reviewer.") }
+
+/// The role in the root's words, read as `<name> for <focus>`, else the one the role task says.
+priv fn role_of(role: RoleTask, said: Option<str>) -> AssignmentRole {
+    let words = one_line(said.clone() ?? "")
+    if words.is_empty() {
+        let parts = std.text.lower(word_of(role)).split(".")
+        return AssignmentRole { name: "${parts[1]} ${parts[0]}", kind: role.kind(), focus: .None }
+    }
+    let at = words.find(" for ") ?? words.len()
+    let name = words[..at].clone()
+    let focus = if at < words.len() { Option.Some(words[at + 5..].clone()) } else { Option<str>.None }
+    AssignmentRole { name, kind: role.kind(), focus }
+}

@@ -43,17 +43,23 @@ priv const REPOSITORY_VARIABLES: [str; 9] = [
 /// How long git may take, in nanoseconds. Everything it is asked is on this machine, so it takes milliseconds.
 priv const GIT_NS: u64 = 5_000_000_000
 
-/// Runs git in `folder`, in English, whatever its status.
-priv fn git(folder: str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+/// How to run git in `folder`, in English. `more` are variables on top of the ones of this process.
+priv fn git_command(folder: str, args: Vec<str>, limit_ns: u64, more: Vec<str>) -> std.sys.Command needs { std.sys.Env } {
     let command = std.sys.command("git")
     command.args = args.clone()
     std.sys.in_dir(mut command, folder)
-    std.sys.timeout(mut command, GIT_NS)
+    std.sys.timeout(mut command, limit_ns)
     let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if !REPOSITORY_VARIABLES.any { name => name == key } && key != "LC_ALL" && key != "LANGUAGE"]
     variables.push("LC_ALL=C")
     variables.push("LANGUAGE=C")
+    variables.append_cloned(more)
     command.env = .Some(variables)
-    std.sys.Process.run_status(command)?
+    command
+}
+
+/// Runs git in `folder`, whatever its status.
+priv fn git(folder: str, args: Vec<str>) -> std.sys.Output needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    std.sys.Process.run_status(git_command(folder, args, GIT_NS, []))?
 }
 
 /// What git printed, or none when it failed.
@@ -270,10 +276,16 @@ pub fn Place.has_unsent(place: Place) -> bool needs { std.sys.Process, std.sys.E
     !unsent.trim().is_empty()
 }
 
-/// The file where the report of an Assignment is kept for whoever closes it.
-pub fn Place.report_path(place: Place, assignment: str) -> str {
+/// A file of the clone that belongs to an Assignment: out of version control, for all work trees.
+fn Place.artifact_path(place: Place, folder: str, assignment: str) -> str {
     match place.git {
-        .Some(common) => std.path.join(common, "holyagent/reports/$assignment.md")
-        .None => local_path(place.directory, "reports/$assignment.md")
+        .Some(common) => std.path.join(common, "holyagent/$folder/$assignment.md")
+        .None => local_path(place.directory, "$folder/$assignment.md")
     }
 }
+
+/// The file where the report of an Assignment is kept for whoever closes it.
+pub fn Place.report_path(place: Place, assignment: str) -> str { place.artifact_path("reports", assignment) }
+
+/// The file with what the specialist of an Assignment is told.
+pub fn Place.brief_path(place: Place, assignment: str) -> str { place.artifact_path("briefs", assignment) }
