@@ -51,22 +51,22 @@ fn Os.name(it: Os) -> str {
 /// The kind that a call of the tool `name` counts as, the same for every host. The name of a server of MCP is dropped.
 priv fn tool_kind(name: str) -> str {
     let low = std.text.lower(state.stripped(name))
-    if low.starts_with("mcp__") { return "mcp" }
+    if low == "mcp" || low.starts_with("mcp_") || low == "call_mcp_tool" { return "mcp" }
     match low {
-        "bash" | "shell" | "exec_command" | "local_shell" | "write_stdin" | "bashoutput" | "killshell" | "killbash" => "shell"
-        "read" | "view_image" | "notebookread" => "read"
-        "write" => "write"
-        "edit" | "multiedit" | "notebookedit" | "apply_patch" => "edit"
+        "bash" | "shell" | "exec" | "exec_command" | "shell_command" | "run_command" | "local_shell" | "write_stdin" | "bashoutput" | "killshell" | "killbash" => "shell"
+        "read" | "read_file" | "view_file" | "view_image" | "notebookread" => "read"
+        "write" | "write_file" => "write"
+        "edit" | "edit_file" | "multiedit" | "notebookedit" | "apply_patch" => "edit"
         "grep" | "glob" | "find" | "ls" => "search"
-        "webfetch" | "websearch" | "web_fetch" | "web_search" => "web"
-        "agent" | "task" | "subagent" | "spawn_agent" | "send_input" | "wait" | "close_agent" => "agent"
-        "todowrite" | "todoread" | "update_plan" | "taskcreate" | "taskupdate" | "tasklist" | "taskget" => "todo"
+        "webfetch" | "websearch" | "search_web" | "web_fetch" | "web_search" => "web"
+        "agent" | "task" | "subagent" | "invoke_subagent" | "get_subagent_result" | "steer_subagent" | "wait_for_agents" | "spawn_agent" | "send_input" | "followup_task" | "wait" | "wait_agent" | "resume_agent" | "interrupt_agent" | "close_agent" | "list_agents" => "agent"
+        "todowrite" | "todoread" | "update_plan" | "update_steps" | "taskcreate" | "taskupdate" | "tasklist" | "taskget" => "todo"
         "skill" => "skill"
-        "toolsearch" => "toolSearch"
+        "toolsearch" | "tool_search" => "toolSearch"
         "exitplanmode" | "enterplanmode" => "plan"
         "askuserquestion" | "request_user_input" => "ask"
-        "sendmessage" => "message"
-        "monitor" | "taskoutput" | "taskstop" => "monitor"
+        "sendmessage" | "send_message" => "message"
+        "monitor" | "manage_task" | "taskoutput" | "taskstop" => "monitor"
         _ => OTHER
     }
 }
@@ -109,10 +109,10 @@ priv fn is_host_agent(name: str) -> bool {
 priv fn is_agent_type(name: str) -> bool { name == OTHER || is_host_agent(name) || route.is_own_agent(name) }
 
 /// The type that a start of the agent `name` counts under: one that HolyAgent or a host ships. An agent of the person's own
-/// is `other`.
+/// is `other`. HolyAgent is before the name of its agents with a colon in Claude Code, and a dash in Codex and Antigravity.
 priv fn agent_type(name: str) -> str {
-    let low = std.text.lower(state.stripped(name))
-    let bare = if low.starts_with("holyagent:") { low["holyagent:".len()..].clone() } else { low }
+    let bare = std.text.lower(state.stripped(name))
+    for start in ["holyagent:", "holyagent-"] { if bare.starts_with(start) { bare = bare[start.len()..].clone() } }
     if bare.ends_with("-screen") { bare = bare[..bare.len() - "-screen".len()].clone() }
     if is_agent_type(bare) { bare } else { OTHER.clone() }
 }
@@ -129,6 +129,8 @@ priv fn is_series(text: str) -> bool {
 /// another form.
 priv fn is_known_model(name: str) -> bool {
     let bare = name[..name.find("@") ?? name.len()]
+    // The one that has no number in its name.
+    if bare == "gemini-helium" { return true }
     if !std.bytes.of_str(name).any(std.text.is_ascii_digit) { return false }
     for start in ["claude-", "gpt-", "gemini-", "kimi-", "glm-", "minimax-"] { if bare.starts_with(start) { return is_series(bare[start.len()..]) } }
     bare.len() > 1 && (bare.starts_with("o") || bare.starts_with("k")) && std.text.is_ascii_digit(bare.byte(1)) && is_series(bare[1..])

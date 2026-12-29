@@ -16460,7 +16460,10 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
 })), {});
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
-var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
+var AgySection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  telemetry: optionalKey2(Struct({ enable: optionalKey2(Enabled) }))
+}), {});
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
@@ -16515,6 +16518,7 @@ var USER_ONLY = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
+  ["agy", "telemetry"],
   ["claude", "enable"],
   ["codex", "enable"],
   ["agy", "enable"],
@@ -20914,6 +20918,7 @@ var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env
 var homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var nativeUserHome = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback();
 var claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join14(nativeUserHome(env, home), ".claude");
+var codexHome = (env) => firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join14(nativeUserHome(env), ".codex");
 var userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
@@ -24925,7 +24930,7 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexProfileFile = (launched, env) => join29(firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join29(nativeUserHome(env), ".codex"), "agents", `${launched}.toml`);
+var codexProfileFile = (launched, env) => join29(codexHome(env), "agents", `${launched}.toml`);
 var codexProfile = (launched, env) => readText(codexProfileFile(launched, env));
 var codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
@@ -42687,7 +42692,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-269c7fb0e75a", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-27fa0d20a1d2", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

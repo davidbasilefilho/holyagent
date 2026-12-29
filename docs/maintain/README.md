@@ -16,5 +16,5 @@ For contributors and maintainers building, testing, publishing, and measuring Ho
 | [benchmark.md](benchmark.md)                       | Running, judging, exporting, and viewing the frontend design benchmark                |
 | [history-metrics.md](history-metrics.md)           | Collecting PR speed/quality baselines and mining history eval cases                   |
 | [ablation.md](ablation.md)                         | Pre-registered, blinded instruction ablations and pruning rules                       |
-| [telemetry-v2.md](telemetry-v2.md)                 | Design and build status (V1–V4 built, V5–V9 planned) for session telemetry            |
+| [telemetry-v2.md](telemetry-v2.md)                 | How session telemetry works, and what each host tells                                 |
 | [examples/](examples/README.md)                    | Copyable workflow policy templates                                                    |

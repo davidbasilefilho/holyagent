@@ -1,0 +1,190 @@
+/// Reads the story of a session of Codex from the rollouts of its threads.
+///
+/// The work of the agent is in turns, whose starts and ends Codex tells with their exact times. A thread that was made from
+/// another one starts with a copy of its lines, in which turns and responses keep their ids: a message is known by its turn
+/// and its place in there, so that the copy of it counts nowhere else.
+namespace telemetry
+
+/// The id of the session that the rollout at `path` is of, which is that of its first thread, and whether the rollout is of
+/// a subagent.
+priv fn codex_session_at(path: str) -> Option<(str, bool)> needs { std.sys.Fs } {
+    let thread = usage.thread_at(path)?
+    .Some((thread.root.clone(), thread.root != thread.id))
+}
+
+/// What is known at a line of a rollout.
+struct CodexReader {
+    rollout: usage.Rollout = usage.Rollout {}
+    /// The time of the last line that has one.
+    now: u64 = 0
+    /// The turn that was read last, how many messages it had, and whether the agent is at work in it.
+    turn: str = ""
+    messages: u64 = 0
+    is_running: bool = false
+    /// When the agent did something last.
+    last_work: u64 = 0
+    /// The calls of tools without a result.
+    open: Set<u64> = Set.new()
+}
+
+/// Whether a line can matter.
+priv fn matters_to_codex(line: [u8]) -> bool {
+    ["_call", "_output\"", "\"event_msg\"", "\"turn_context\"", "\"token_usage_record\"", "\"session_meta\"", "\"compacted\""].any { word => usage.has(line, std.bytes.of_str(word)) }
+}
+
+/// Ends the work of the agent at the last thing it did, unless its end was told.
+fn CodexReader.settle(mut it: CodexReader, mut story: Story) {
+    if it.is_running { story.tell(it.last_work, .Stop { ms: .None, first_token_ms: .None }) }
+    it.is_running = false
+}
+
+/// Notes the turn that a line is in.
+fn CodexReader.enter(mut it: CodexReader, mut story: Story) {
+    if it.rollout.turn == it.turn { return }
+    it.settle(mut story)
+    it.turn = it.rollout.turn.clone()
+    it.messages = 0
+}
+
+/// Notes that the agent works. A turn without a message is one that Codex began by itself.
+fn CodexReader.work(mut it: CodexReader, mut story: Story) {
+    if !it.is_running { story.hear(it.now, id_of("${it.turn}:auto"), .Autonomous) }
+    it.is_running = true
+    it.last_work = it.now
+}
+
+fn CodexReader.hear(mut it: CodexReader, mut story: Story) {
+    story.hear(it.now, id_of("${it.turn}:${it.messages}"), if it.is_running { .Running } else { .Idle })
+    it.messages += 1
+    it.is_running = true
+    it.last_work = it.now
+}
+
+/// Tells the end of a tool, unless it was told.
+fn CodexReader.end_tool(mut it: CodexReader, mut story: Story, call: str, is_error: bool) {
+    let id = id_of(call)
+    if !it.open.remove(id) { return }
+    story.tell(it.now, .ToolEnd { id, is_error, ms: .None, origin: .None })
+    it.last_work = it.now
+}
+
+/// Reads a call of a tool or its result.
+fn CodexReader.read_item(mut it: CodexReader, mut story: Story, item: std.json.DocNode) {
+    let kind = word_at(item, "type")
+    let call = word_at(item, "call_id")
+    let name = match kind {
+        "function_call" | "custom_tool_call" => if word_at(item, "namespace").starts_with("mcp__") { "mcp__" } else { word_at(item, "name") }
+        "local_shell_call" => "local_shell"
+        "tool_search_call" => "tool_search"
+        // Nothing tells the end of these.
+        "web_search_call" => "web_search"
+        "image_generation_call" => OTHER
+        "function_call_output" | "custom_tool_call_output" | "tool_search_output" => return it.end_tool(mut story, call, false)
+        _ => return
+    }
+    it.work(mut story)
+    let id = if call == "" { 0 } else { id_of(call) }
+    story.tell(it.now, .ToolStart { id, kind: tool_kind(name) })
+    if id != 0 { let _ = it.open.insert(id) }
+}
+
+/// Reads the end of what Codex shows as one thing: a message, or a tool that may have failed.
+fn CodexReader.read_shown(mut it: CodexReader, mut story: Story, item: std.json.DocNode) {
+    match word_at(item, "type") {
+        "UserMessage" => it.hear(mut story)
+        "CommandExecution" | "FileChange" | "McpToolCall" => it.end_tool(mut story, word_at(item, "id"), word_at(item, "status") is "failed" | "declined")
+        _ => {}
+    }
+}
+
+fn CodexReader.read_event(mut it: CodexReader, mut story: Story, event: std.json.DocNode) {
+    match word_at(event, "type") {
+        "user_message" => it.hear(mut story)
+        "item_completed" => { if event.get("item") is .Some(item) { it.read_shown(mut story, item) } }
+        "mcp_tool_call_end" => it.end_tool(mut story, word_at(event, "call_id"), if event.get("result") is .Some(result) { result.get("Err").is_some() } else { false })
+        "patch_apply_end" => it.end_tool(mut story, word_at(event, "call_id"), !is_true(event, "success"))
+        "task_complete" | "turn_complete" => {
+            if !it.is_running { return }
+            story.tell(it.now, .Stop { ms: ms_at(event, "duration_ms"), first_token_ms: ms_at(event, "time_to_first_token_ms") })
+            it.is_running = false
+        }
+        "turn_aborted" => {
+            if word_at(event, "reason") == "interrupted" { story.tell(it.now, .Interrupt) }
+            if it.is_running { story.tell(it.now, .Stop { ms: ms_at(event, "duration_ms"), first_token_ms: .None }) }
+            it.is_running = false
+        }
+        _ => {}
+    }
+}
+
+/// Reads what a line says of a request.
+fn CodexReader.read_request(mut it: CodexReader, mut story: Story, line: std.json.DocNode, is_agent: bool) -> () fails { usage.Odd, usage.Unclear } {
+    let request = it.rollout.read(line)?
+    if !is_agent { it.enter(mut story) }
+    let .Some(call) = request else { return }
+    let id = id_of(call.id)
+    // A subagent may start with a copy of the thread that it is from.
+    if is_agent && story.requests.contains(id) { return }
+    if !is_agent && !call.is_agent { it.work(mut story) }
+    let charge = if call.model is .Some(name) { usage.charge_of(name, usage.Request { tokens: call.tokens }) } else { usage.Charge.Unpriced }
+    story.ask(it.now, id, Asked { model: model_id(call.model), tokens: call.tokens, kept_an_hour: 0, is_agent: is_agent || call.is_agent, charge })
+}
+
+/// How and when the last task of a subagent ended, which is none while it is at one. `known` is so before `line`.
+priv fn end_of_agent(line: std.json.DocNode, now: u64, known: Option<(Outcome, u64)>) -> Option<(Outcome, u64)> {
+    let .Some(event) = line.get("payload") else { return known }
+    match word_at(event, "type") {
+        "task_started" | "turn_started" => .None
+        "task_complete" | "turn_complete" => .Some((if event.get("error") is .Some(error) && !error.is_null() { .Failed } else { .Completed }, now))
+        "turn_aborted" => .Some((.Stopped, now))
+        _ => known
+    }
+}
+
+/// Adds the rollout of a subagent to the story of its session: its requests, and when it started and ended.
+priv fn read_codex_agent(mut story: Story, file: str) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    let thread = usage.thread_at(file) ?? return
+    let id = id_of(thread.id)
+    let reader = CodexReader {}
+    let has_started = false
+    let ended: Option<(Outcome, u64)> = .None
+    let _ = usage.each_entry(file, matters_to_codex) { line =>
+        if ms_of(word_at(line, "timestamp")) is .Some(at) { reader.now = at }
+        if !has_started { story.tell(reader.now, .AgentStart { id, kind: agent_type(thread.role) }) }
+        has_started = true
+        if word_at(line, "type") == "event_msg" { ended = end_of_agent(line, reader.now, ended) }
+        try {
+            reader.read_request(mut story, line, true)?
+            true
+        } catch { usage.Odd {} | usage.Unclear {} => false }
+    }?
+    if ended is .Some((outcome, at)) { story.tell(at, .AgentEnd { id, outcome }) }
+}
+
+/// Adds what the rollout `file` tells to the story of its session. Of a subagent only its requests, its start and its end
+/// are read, as what it did is in the times that the session waited for it.
+priv fn read_codex(mut story: Story, file: str, is_agent: bool) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    if is_agent { return read_codex_agent(mut story, file)? }
+    let reader = CodexReader {}
+    let is_first = true
+    let _ = usage.each_entry(file, matters_to_codex) { line =>
+        if ms_of(word_at(line, "timestamp")) is .Some(at) { reader.now = at }
+        try {
+            reader.read_request(mut story, line, false)?
+            let .Some(payload) = line.get("payload") else { return true }
+            match usage.kind_of(line)? {
+                "session_meta" => {
+                    // Any other is of a thread that this one was made from.
+                    if is_first { story.name_version(word_at(payload, "cli_version")) }
+                    is_first = false
+                }
+                "event_msg" => reader.read_event(mut story, payload)
+                "response_item" => reader.read_item(mut story, payload)
+                "compacted" => story.tell(reader.now, .Compaction)
+                _ => {}
+            }
+            true
+        } catch { usage.Odd {} | usage.Unclear {} => false }
+    }?
+    reader.settle(mut story)
+}

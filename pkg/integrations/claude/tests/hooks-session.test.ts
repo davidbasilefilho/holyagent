@@ -198,7 +198,7 @@ describe("hook session-start, after a resume or compaction", () => {
         expect(text).toContain("agent-7")
         expect(text).not.toContain("interrupted")
       }
-      for (const source of ["startup", "clear"])
+      for (const source of ["startup", "clear", "fork"])
         expect(additional((await hook("session-start", start(source), stated)).stdout)).toBe(
           `${DATA_NOTICE}\n\n${state}`,
         )
@@ -221,7 +221,7 @@ describe("hook session-start, after a resume or compaction", () => {
           text.indexOf("holyagent requirements:"),
         )
       }
-      for (const source of ["startup", "clear"]) {
+      for (const source of ["startup", "clear", "fork"]) {
         const text = additional((await hook("session-start", start(source), stated)).stdout)
         expect(text).not.toContain("holyagent requirements:")
         expect(text).not.toContain("Parse every file")

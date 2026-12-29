@@ -21,7 +21,7 @@ pub struct Turn {
     pub cumulative_total: u64
 }
 
-/// The media by the host that sent them. The sessions of Codex are not read yet.
+/// The media by the host that sent them.
 @derive(Copy, std.Json)
 pub struct HostMedia { pub claude: Media, pub pi: Media, pub codex: Media }
 
@@ -121,20 +121,21 @@ priv fn media_of(media: Vec<(Source, Media)>, source: Source) -> Media {
     sum
 }
 
-/// What the sessions of Claude Code and Pi on this machine used.
+/// What the sessions of Claude Code, Pi and Codex on this machine used.
 pub fn overview() -> Overview needs { std.sys.Fs, std.sys.Env } fails { Unclear } {
     let tally = Tally { sessions: 0, skipped_lines: 0, unreadable: 0, entries: Kept { places: Map.new(), items: [] }, media: Kept { places: Map.new(), items: [] } }
     count_sessions(mut tally, .Claude, claude_projects())?
     count_sessions(mut tally, .Pi, pi_sessions()?)?
+    count_sessions(mut tally, .Codex, codex_sessions())?
     let models = by_model(tally.entries.items)?
     let series = series_of(tally.entries.items)
     let tokens = Tokens {}
     for model in models { tokens = tokens.plus(model.tokens) }
     let in_turns = if series.is_empty() { Tokens {} } else { series[series.len() - 1].cumulative }
-    let media = HostMedia { claude: media_of(tally.media.items, .Claude), pi: media_of(tally.media.items, .Pi), codex: Media {} }
+    let media = HostMedia { claude: media_of(tally.media.items, .Claude), pi: media_of(tally.media.items, .Pi), codex: media_of(tally.media.items, .Codex) }
     Overview {
         sessions: tally.sessions, skipped_lines: tally.skipped_lines, unreadable_files: tally.unreadable, turns: series.len(), tokens
-        total: tokens.total(), per_turn: in_turns.per(series.len()), providers: by_provider(models)?, models, media: media.claude.plus(media.pi)
+        total: tokens.total(), per_turn: in_turns.per(series.len()), providers: by_provider(models)?, models, media: media.claude.plus(media.pi).plus(media.codex)
         media_by_source: media, series,
     }
 }

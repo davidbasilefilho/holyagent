@@ -50,9 +50,15 @@ pub fn each_entry(file: str, matters: [u8] -> bool, take: std.json.DocNode -> bo
 
 /// Counts what a session of `source` used.
 priv fn count_session(mut tally: Tally, source: Source, file: str) -> () needs { std.sys.Fs } fails { Unreadable, Unclear } {
+    let rollout = Rollout {}
+    let messages: Map<str, u64> = Map.new()
     tally.skipped_lines += each_entry(file, { _ => true }) { line =>
         try {
-            if source == .Claude { count_claude(mut tally, line)? } else { count_pi(mut tally, line)? }
+            match source {
+                .Claude => count_claude(mut tally, line)?
+                .Pi => count_pi(mut tally, line)?
+                .Codex => count_codex(mut tally, mut rollout, mut messages, line)?
+            }
             true
         } catch { Odd {} => false, Unclear {} => fail Unclear {} }
     }?

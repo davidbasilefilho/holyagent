@@ -4,7 +4,7 @@ In Claude Code, HolyAgent runs small automatic hook programs at key moments in a
 
 | Hook                                   | When it runs                                                  | What it does                                                                       |
 | -------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| [`session-start`](#session-start)      | Session startup, resume, clear, or compaction                 | Loads open work, setup notices, and root rules when the root agent is not active   |
+| [`session-start`](#session-start)      | Session startup, resume, fork, clear, or compaction           | Loads open work, setup notices, and root rules when the root agent is not active   |
 | [`stop-reminder`](#stop-reminder)      | Main agent stops                                              | Reminds the root of running specialists, unrecorded messages, or unsynced state    |
 | [`agent-launch`](#agent-launch)        | After `Agent` or T3 `delegate_task` runs                      | Records the launched specialist's id, tier, model, and effort                      |
 | [`workflow`](#workflow)                | Before an inline `Workflow` runs                              | Auto-approves safe inline specialist scripts without prompting you every time      |

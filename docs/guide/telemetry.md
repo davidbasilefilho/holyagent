@@ -1,6 +1,6 @@
 # Telemetry
 
-HolyAgent can keep a local performance log of its own commands and hooks—recording how fast they run and when they fail—and of what your Claude Code sessions used, in a Git repository on your machine, completely outside your projects. Nothing ever leaves your machine unless you give it a Git remote, and automatic background syncing stays off until you turn it on.
+HolyAgent can keep a local performance log of its own commands and hooks—recording how fast they run and when they fail—and of what the sessions of your coding agents used, in a Git repository on your machine, completely outside your projects. Nothing ever leaves your machine unless you give it a Git remote, and automatic background syncing stays off until you turn it on.
 
 ## Quick reference
 
@@ -8,7 +8,7 @@ HolyAgent can keep a local performance log of its own commands and hooks—recor
 | --------------------------------------- | -------------------------------------------------------------------------- |
 | Check status, folder path, and sync job | `holyagent-cli telemetry`                                                  |
 | View speed and failure report           | `holyagent-cli telemetry report [--top N] [--machine <id\|name>] [--json]` |
-| View Claude Code and Pi token usage     | `holyagent-cli telemetry usage [--json]`                                   |
+| View Claude Code, Pi and Codex tokens   | `holyagent-cli telemetry usage [--json]`                                   |
 | Check startup context size              | `holyagent-cli telemetry context [--json]`                                 |
 | Add your latest sessions now            | `holyagent-cli telemetry collect`                                          |
 | Turn recording off                      | `holyagent settings set telemetry.enable false`                            |
@@ -27,25 +27,38 @@ Each time a HolyAgent hook or `holyagent-cli` command runs, HolyAgent appends on
 
 No prompts, replies, command arguments, file paths, hostnames, usernames, environment variables, or command output are ever recorded. The `holyagent` setup CLI and Pi's in-process hooks are not recorded; Codex records only `holyagent-cli` calls.
 
-### Your Claude Code sessions
+### Your sessions
 
-With background sync on, HolyAgent also reads the Claude Code transcripts of this machine (subagents included) before each sync, and writes one record and one readable page per session, plus pages for the month, the machine, and all your machines together. `holyagent-cli telemetry collect` does the same whenever you like, without sending anything.
+With background sync on, HolyAgent also reads the transcripts of Claude Code, Pi, Codex, and Antigravity (`agy`) on this machine (subagents included) before each sync, and writes one record and one readable page per session, plus pages for the month, the machine, and all your machines together. `holyagent-cli telemetry collect` does the same whenever you like, without sending anything. Sessions of an agent whose telemetry is off are not read, and those of every other one are read once, into one telemetry folder, whichever agent the job or the command was started from.
 
 A session record holds only numbers, times, and names from fixed lists:
 
 - Prompts, model requests, tokens by type, and what they would cost at API prices, per model and per day.
 - How long prompts, tools, hooks, and subagents took, as far as the transcript tells.
 - How many tools of each kind (`shell`, `edit`, `mcp`, ...), subagents of each type, compactions, and interruptions there were.
-- The start and end time, the versions of HolyAgent and Claude Code, the operating system, your machine id, and a hash that stands for the session id.
+- The start and end time, the versions of HolyAgent and the coding agent, the operating system, your machine id, and a hash that stands for the session id.
 
 No prompt, reply, command, path, project, branch, server, or person's name is ever written. A tool, model, or agent that is not on HolyAgent's lists is counted as `other`.
 
-Reading runs at the lowest priority and only looks at sessions that changed. It needs HolyAgent's own program for your system (Linux x64 or macOS arm64), which the Claude Code plugin downloads at the start of a session; without it, no session is read and the command says so. Files over 128 MB are left out. Sessions of Pi, Codex, and Antigravity are not read yet.
+Reading runs at the lowest priority and only looks at sessions that changed. It needs HolyAgent's own program for your system (Linux x64 or macOS arm64), which the Claude Code plugin downloads at the start of a session; without it, no session is read and the command says so. Files over 128 MB are left out.
 
-To get the same files for one folder of transcripts, apart from your telemetry and with no Git or network, name both folders:
+The agents do not all write down the same things. What one does not tell is missing from its records, not zero:
+
+|                             | Claude Code                 | Pi                          | Codex             | Antigravity                                 |
+| --------------------------- | --------------------------- | --------------------------- | ----------------- | ------------------------------------------- |
+| Time of a prompt            | Until the last thing it did | Until the last thing it did | Measured by Codex | Until its last step began, in whole seconds |
+| Time to the first token     | –                           | –                           | Yes               | –                                           |
+| Time of tools               | Yes                         | Yes                         | Yes               | –                                           |
+| Time of hooks               | Yes, of those it tells      | –                           | –                 | –                                           |
+| Version of the agent        | Yes                         | –                           | Yes               | –                                           |
+| Tokens written to the cache | Yes                         | Yes                         | Newer versions    | Part of the uncached input                  |
+
+Three things to know: Codex compresses its older sessions and moves archived ones to another folder, and neither is read there, though a record that was made before stays; Pi sessions in a folder of your own choosing (`--session-dir`) are not found; and Google's models have no price in HolyAgent's list, so they count as unpriced.
+
+To get the same files for one folder of transcripts, apart from your telemetry and with no Git or network, name both folders, and the agent (`pi`, `codex`, or `agy`) when it is not Claude Code:
 
 ```sh
-holyagent-cli telemetry collect --from <sessions> --to <folder>
+holyagent-cli telemetry collect --from <sessions> --to <folder> --host <agent>
 ```
 
 ## Turning recording off and deleting records
@@ -54,7 +67,7 @@ To turn recording off across all agents, or for one agent at a time, update your
 
 ```sh
 holyagent settings set telemetry.enable false        # all agents
-holyagent settings set claude.telemetry.enable false # Claude Code only (or pi / codex)
+holyagent settings set claude.telemetry.enable false # Claude Code only (or pi / codex / agy)
 ```
 
 You can also run `holyagent-cli telemetry off --user-answer "<your confirmation>"` (or `on`), which updates the same setting. A project's `.holyagent/config.json` cannot change your telemetry settings. Off means off everywhere, including in a directory that keeps [its own records](#per-directory-holyagent-telemetry).
@@ -116,7 +129,7 @@ holyagent-cli telemetry sync
 
 ### Background sync
 
-Once you have a remote configured, you can let one background job sync the records of all your agents (Claude Code, Pi, and Codex) automatically every 30 minutes. It adds [your latest Claude Code sessions](#your-claude-code-sessions) first:
+Once you have a remote configured, you can let one background job sync the records of all your agents (Claude Code, Pi, and Codex) automatically every 30 minutes. It adds [your latest sessions](#your-sessions) first:
 
 ```sh
 holyagent settings set telemetry.autosync true   # turn background sync on
@@ -150,7 +163,7 @@ The folder only decides where the records go. If you turned recording off, nothi
 ## Reports, token usage, and context size
 
 - **`holyagent-cli telemetry report`:** summarizes median (p50) and p95 latencies for your slowest commands and hooks, failures by exit code, version comparisons, and per-machine breakdowns (separating wrapper commands such as `lease run`).
-- **`holyagent-cli telemetry usage`:** totals token usage (input, cache read, cache write, and output), turns, averages, and media from your local Claude Code (`~/.claude/projects`) and Pi (`~/.pi/agent/sessions`) session transcripts, without double-counting subagent copies. Codex sessions are not read yet.
+- **`holyagent-cli telemetry usage`:** totals token usage (input, cache read, cache write, and output), turns, averages, and media from your local Claude Code (`~/.claude/projects`), Pi (`~/.pi/agent/sessions`), and Codex (`~/.codex/sessions`) session transcripts, without double-counting copies. Antigravity is not counted there.
 - **`holyagent-cli telemetry context`:** measures how much startup instruction text HolyAgent injects per host and model family against each host's context budget (characters for Claude Code and Pi; bytes against Codex's 32 KiB `project_doc_max_bytes`).
 
 ## How it works under the hood

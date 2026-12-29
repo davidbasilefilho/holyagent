@@ -2,19 +2,22 @@ import { existsSync, readdirSync } from "node:fs"
 import { dirname, join } from "node:path"
 
 import { homeDirectory } from "@holyagent/core/config/environment.ts"
+import type { Integration } from "@holyagent/core/config/integrations.ts"
 import { mainScript } from "@holyagent/core/platform/index.ts"
-import { claudeConfigDirectory } from "@holyagent/core/setup/environment.ts"
+import { agyT3Profiles } from "@holyagent/core/setup/agy-folders.ts"
+import { nativeUserHome } from "@holyagent/core/setup/environment.ts"
 import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Schema } from "effect"
 
 import { BUNDLED_VERSION } from "../cli/version.ts"
 import { readyProgram } from "../native/aot.ts"
+import { sessionFolders } from "../usage/load.ts"
 import { inCloud } from "./cloud.ts"
-import { telemetryFolder } from "./folder.ts"
+import { HARNESSES, type Harness, telemetryFolder } from "./folder.ts"
 import { isMachineId, readMachineId, sharedMachineFile } from "./machine.ts"
 import { markerSet } from "./marker.ts"
 import { optedOut } from "./record.ts"
-import { telemetryEnabled } from "./setting.ts"
+import { telemetryAutosync, telemetryEnabled } from "./setting.ts"
 import { programFlaw, privateGroup } from "./trust.ts"
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -30,6 +33,10 @@ export class CollectFailed extends Data.TaggedError("CollectFailed")<{ readonly 
 /** The line that stands for a collection on a machine without the program that does it. */
 export const NO_PROGRAM =
   "no session was read: that takes HolyAgent's own program for this system, which the Claude Code plugin downloads at the start of a session"
+
+/** The line that stands for a collection before there is a place for its records. */
+const NOT_READY =
+  "no session was read: the telemetry repository is not set up yet (the first `holyagent-cli telemetry sync` makes it)"
 
 /** The most a scheduled collection takes before the sync goes on, which has to end in time too. */
 export const SCHEDULED_SECONDS = 300
@@ -75,70 +82,160 @@ const answer = (path: string, args: ReadonlyArray<string>) =>
 
 const count = (many: number, of: string) => `${many} ${of}${many === 1 ? "" : "s"}`
 
-/** Collects with these arguments of the program, and says in one line what came of it. */
-const collect = (env: Env, args: ReadonlyArray<string>): Effect.Effect<string, CollectFailed> =>
-  Effect.gen(function* () {
-    const path = yield* program(env)
-    if (path === undefined) return NO_PROGRAM
-    const it = yield* Schema.decodeUnknownEffect(Collected, { onExcessProperty: "error" })(
-      yield* answer(path, ["collect", "claude", ...args]),
-    ).pipe(Effect.mapError(() => new CollectFailed({ detail: "it gave no answer" })))
-    if (it.is_busy) return "another run is reading the sessions"
-    return [
-      `${count(it.written, "session")} new or changed`,
-      ...(it.unreadable === 0 ? [] : [`${count(it.unreadable, "file")} could not be read`]),
-      ...(it.left === 0 ? [] : [`${count(it.left, "session")} left for the next time`]),
-    ].join(", ")
-  })
+/** Transcripts to read: those of a host, in a folder. */
+interface Source {
+  readonly host: Integration
+  readonly folder: string
+}
 
-/**
- * The folder with the transcripts of the Claude Code whose telemetry is in `folder`:
- * `<claude>/projects` for `<claude>/plugins/data/<plugin>/telemetry`, as the scheduled job knows no
- * other name for `<claude>`.
- */
-const transcripts = (folder: string, env: Env) => {
-  const claude = /^(.+)[\\/]plugins[\\/]data[\\/][^\\/]+[\\/]telemetry$/.exec(folder)?.[1]
-  return join(claude ?? claudeConfigDirectory(env), "projects")
+/** Where the records go, and what they say of the machine. */
+interface Target {
+  readonly folder: string
+  /** The folder for what the program has to remember. */
+  readonly memory: string
+  readonly machine: string
+  readonly environment: "local" | "cloud" | "benchmark"
 }
 
 /**
- * Writes the record, the page and the sums of every Claude Code session of this machine that
- * changed since the last time into the repository at `folder`, and says in one line what it did.
- * Nothing is read while telemetry is off or before the repository is there.
+ * Reads one source after the other, in `seconds` for all of them, and says in one line what came of
+ * it.
  */
-export const collectSessions = (
-  folder: string,
+const collect = (
   env: Env,
-  seconds = ASKED_SECONDS,
+  sources: ReadonlyArray<Source>,
+  to: Target,
+  seconds: number,
 ): Effect.Effect<string, CollectFailed> =>
   Effect.gen(function* () {
-    if (optedOut(env) || markerSet(folder) || !(yield* telemetryEnabled(env, "claude")))
-      return "no session was read: telemetry is off"
-    const machine = yield* readMachineId(folder, sharedMachineFile(env))
-    if (machine === undefined || !isMachineId(machine) || !existsSync(join(folder, ".git", "HEAD")))
-      return "no session was read: the telemetry repository is not set up yet (the first `holyagent-cli telemetry sync` makes it)"
-    return yield* collect(env, [
-      transcripts(folder, env),
-      folder,
-      join(folder, ".git", "holyagent-collect"),
-      machine,
-      inCloud(env) ? "cloud" : "local",
-      BUNDLED_VERSION,
-      String(seconds),
-    ])
+    const path = yield* program(env)
+    if (path === undefined) return NO_PROGRAM
+    const end = Date.now() + seconds * 1000
+    let [written, unreadable, left] = [0, 0, 0]
+    for (const { host, folder } of sources) {
+      const rest = Math.max(0, Math.ceil((end - Date.now()) / 1000))
+      const it = yield* Schema.decodeUnknownEffect(Collected, { onExcessProperty: "error" })(
+        yield* answer(path, [
+          "collect",
+          host,
+          folder,
+          to.folder,
+          to.memory,
+          to.machine,
+          to.environment,
+          BUNDLED_VERSION,
+          String(rest),
+        ]),
+      ).pipe(Effect.mapError(() => new CollectFailed({ detail: "it gave no answer" })))
+      if (it.is_busy) return "another run is reading the sessions"
+      written += it.written
+      unreadable += it.unreadable
+      left += it.left
+    }
+    return [
+      `${count(written, "session")} new or changed`,
+      ...(unreadable === 0 ? [] : [`${count(unreadable, "file")} could not be read`]),
+      ...(left === 0 ? [] : [`${count(left, "session")} left for the next time`]),
+    ].join(", ")
   })
 
-/** Like {@link collectSessions} for the transcripts in one folder, into any other one. */
-export const collectBetween = (from: string, to: string, env: Env) =>
-  collect(env, [
-    from,
-    to,
-    join(to, ".collect"),
-    NO_MACHINE,
-    "benchmark",
-    BUNDLED_VERSION,
-    String(ASKED_SECONDS),
-  ])
+/** Whether the person has telemetry on for a host. */
+const isOn = (host: Harness, env: Env, script: string) =>
+  telemetryEnabled(env, host).pipe(
+    Effect.map((enabled) => enabled && !markerSet(telemetryFolder(host, env, script))),
+  )
+
+/** The folders with the conversations of Antigravity: its own, and one for each account of T3 Code. */
+const agyFolders = (env: Env) =>
+  agyT3Profiles(env).pipe(
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+    Effect.map((profiles) =>
+      [
+        join(nativeUserHome(env), ".gemini", "antigravity-cli"),
+        ...profiles.map((profile) => join(profile, "antigravity-acp")),
+      ].map((folder) => join(folder, "brain")),
+    ),
+  )
+
+/**
+ * The transcripts of every host whose telemetry is on. Those of Claude Code are in
+ * `<claude>/projects` for its telemetry in `<claude>/plugins/data/<plugin>/telemetry`, as the
+ * scheduled job knows no other name for `<claude>`.
+ */
+const sources = (env: Env, script: string): Effect.Effect<ReadonlyArray<Source>> =>
+  Effect.gen(function* () {
+    const claude = /^(.+)[\\/]plugins[\\/]data[\\/][^\\/]+[\\/]telemetry$/.exec(
+      telemetryFolder("claude", env, script),
+    )?.[1]
+    const folders = {
+      ...sessionFolders(env),
+      ...(claude === undefined ? {} : { claude: join(claude, "projects") }),
+    }
+    const on = yield* Effect.filter(HARNESSES, (host) => isOn(host, env, script))
+    const found: Source[] = on.map((host) => ({ host, folder: folders[host] }))
+    if (yield* telemetryEnabled(env, "agy"))
+      for (const folder of yield* agyFolders(env)) found.push({ host: "agy", folder })
+    return found.filter(({ folder }) => existsSync(folder))
+  })
+
+/**
+ * The host whose repository gets the records of all sessions of this machine: the first one that
+ * syncs in the background, else the first one that has a repository. The repositories of a machine
+ * share their remote and its id, so one of them is enough, and a second would count each session
+ * twice until it is synced. Undefined when no host with telemetry on has one.
+ */
+export const collectingHost = (env: Env, script = mainScript()) =>
+  Effect.gen(function* () {
+    if (optedOut(env)) return undefined
+    const ready = yield* Effect.filter(HARNESSES, (host) =>
+      existsSync(join(telemetryFolder(host, env, script), ".git", "HEAD"))
+        ? isOn(host, env, script)
+        : Effect.succeed(false),
+    )
+    const synced = yield* Effect.filter(ready, (host) => telemetryAutosync(env, host))
+    return synced[0] ?? ready[0]
+  })
+
+/**
+ * Writes the record, the page and the sums of every session of this machine that changed since the
+ * last time into the repository of {@link collectingHost}, whichever host it is of, and says in one
+ * line what it did. Nothing is read of a host whose telemetry is off, or before there is a
+ * repository.
+ */
+export const collectSessions = (
+  env: Env,
+  seconds = ASKED_SECONDS,
+  script = mainScript(),
+): Effect.Effect<string, CollectFailed> =>
+  Effect.gen(function* () {
+    const host = yield* collectingHost(env, script)
+    if (host === undefined) {
+      const some = yield* Effect.filter(HARNESSES, (each) => isOn(each, env, script))
+      return optedOut(env) || some.length === 0
+        ? "no session was read: telemetry is off"
+        : NOT_READY
+    }
+    const folder = telemetryFolder(host, env, script)
+    const machine = yield* readMachineId(folder, sharedMachineFile(env))
+    if (machine === undefined || !isMachineId(machine)) return NOT_READY
+    const memory = join(folder, ".git", "holyagent-collect")
+    const environment = inCloud(env) ? "cloud" : "local"
+    return yield* collect(
+      env,
+      yield* sources(env, script),
+      { folder, memory, machine, environment },
+      seconds,
+    )
+  })
+
+/** Like {@link collectSessions} for the transcripts of a host in one folder, into any other one. */
+export const collectBetween = (host: Integration, from: string, to: string, env: Env) =>
+  collect(
+    env,
+    [{ host, folder: from }],
+    { folder: to, memory: join(to, ".collect"), machine: NO_MACHINE, environment: "benchmark" },
+    ASKED_SECONDS,
+  )
 
 /** Whether any machine has records of sessions in the repository. */
 const hasSessions = (folder: string) =>

@@ -8263,7 +8263,10 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
 })), {});
 var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
-var AgySection = defaulted(Struct({ enable: defaulted(Enabled, true) }), {});
+var AgySection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  telemetry: optionalKey2(Struct({ enable: optionalKey2(Enabled) }))
+}), {});
 var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),

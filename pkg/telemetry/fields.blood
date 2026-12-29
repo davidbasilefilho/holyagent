@@ -1,0 +1,20 @@
+/// What a line of a transcript says in a field. One that is missing, or of another type, says nothing.
+namespace telemetry
+
+priv fn word_at(object: std.json.DocNode, key: str) -> str { if object.get(key) is .Some(node) { node.as_str() ?? "" } else { "" } }
+
+priv fn is_true(object: std.json.DocNode, key: str) -> bool { if object.get(key) is .Some(node) { node.as_bool() ?? false } else { false } }
+
+/// A time in milliseconds, rounded. A host may write a fraction.
+priv fn ms_at(object: std.json.DocNode, key: str) -> Option<u64> {
+    let ms = object.get(key)?.as_f64()?
+    if ms >= 0.0 && ms < 1_000_000_000_000.0 { .Some(std.f64.round(ms).to_u64()) } else { .None }
+}
+
+/// Gives `take` each block of a message. One that is a text has none.
+priv fn each_block(message: std.json.DocNode, take: std.json.DocNode -> ()) {
+    let .Some(content) = message.get("content") else { return }
+    if !content.is_array() { return }
+    let items = content.elems()
+    while items.next(content) is .Some(item) { if item.is_object() { take(item) } }
+}

@@ -1,0 +1,23 @@
+/// A made-up conversation of Antigravity with subagents, one of which started another, a checkpoint and a last line that was
+/// cut off.
+namespace telemetry
+
+test "tells what happened in a conversation of Antigravity" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts(.Agy)? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put(files)?
+        assert collect(job(.Agy))? == Collected { written: 1, unreadable: 0, left: 0 }
+        let root = session_with(.Agy, "root-$MARK")
+        assert root.prompts == PromptCounts { autonomous_turns: 1, first: 1, follow_up: 1, steering: 1 }
+        assert (root.main_usage.calls, root.main_usage.uncached_input, root.main_usage.cache_read, root.main_usage.output) == (6, 240, 2840, 65)
+        assert (root.agent_usage.calls, root.agent_usage.output) == (4, 45)
+        assert std.json.encode(root.agents) == r#"{"byType":{"default-reader":1,"light-reader":1,"other":1},"completed":1,"failed":0,"spawned":3,"stopped":1,"unfinished":1}"#
+        assert std.json.encode(root.counts) == r#"{"compactions":1,"hookRuns":{},"interrupts":1,"toolCalls":{"agent":1,"mcp":1,"other":1,"read":1,"shell":1},"toolErrors":{"mcp":1,"shell":1}}"#
+        assert std.json.encode(root.models.keys()) == r#"["claude-opus-5-5","gemini-4-neon","gemini-helium","other","unknown"]"#
+        // Until the last step began, and when the subagent woke the agent.
+        assert (root.prompt_rows[0].ms, root.prompt_rows[1].ms) == (10_000 + 1000, 12_000)
+        assert root.latency.tool.is_none() && root.latency.tool_by_kind.is_empty() && root.latency.first_token.is_none() && root.versions.host.is_none()
+        assert collect(job(.Agy))? == Collected {}
+    }
+}

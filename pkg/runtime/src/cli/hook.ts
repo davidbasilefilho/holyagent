@@ -116,7 +116,10 @@ const hook = (
     ),
 })
 
-/** The SessionStart sources after which pending notices are lost and the Running rows need a check. */
+/**
+ * The SessionStart sources after which pending notices are lost and the Running rows need a check.
+ * After a `fork` the session it was made from may still have its agents at work.
+ */
 export const RESUMED: ReadonlySet<string | undefined> = new Set(["resume", "compact"])
 
 /**

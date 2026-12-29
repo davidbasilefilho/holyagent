@@ -628,4 +628,93 @@ describe("the overview of all sessions", () => {
     await overviews({ PI_CODING_AGENT_DIR: join(home, "other") })
     expect(await run(["text"], { PI_CODING_AGENT_DIR: "other" })).toEqual(["unclear"])
   })
+
+  test("rollouts of Codex, with forks, reviews, older versions and faults", async () => {
+    const used = (input: number, cached = 0, output = 1, written = 0) => ({
+      input_tokens: input,
+      cached_input_tokens: cached,
+      cache_write_input_tokens: written,
+      output_tokens: output,
+    })
+    let second = 0
+    const line = (type: string, payload: unknown) => ({
+      timestamp: new Date(Date.UTC(2026, 11, 20, 9, 0, ++second)).toISOString(),
+      type,
+      payload,
+    })
+    const event = (type: string, more: Line = {}) => line("event_msg", { type, ...more })
+    const meta = (id: string) => line("session_meta", { id, model_provider: "openai" })
+    const turn = (turn_id: string, model = "gpt-6-sol") => line("turn_context", { turn_id, model })
+    const count = (total: Line, last: Line) =>
+      event("token_count", { info: { total_token_usage: total, last_token_usage: last } })
+    const request = (response_id: string, usage: Line, more: Line = {}) =>
+      line("token_usage_record", { response_id, usage, model: "gpt-6-luna", ...more })
+    const says = (role: string, ...content: ReadonlyArray<Line>) =>
+      line("response_item", { type: "message", role, content })
+    const image = { type: "input_image", image_url: "x" }
+    const old = [
+      turn("t1"),
+      says("user", { type: "input_text", text: "x" }, image),
+      event("token_count", { info: null }),
+      count(used(100, 40, 5), used(100, 40, 5)),
+      count(used(100, 40, 5), used(100, 40, 5)),
+      count(used(300, 140, 9), used(200, 100, 4)),
+      event("task_started", { turn_id: "t2" }),
+      count(used(300, 140, 9), used(200, 100, 4)),
+      count(used(410, 140, 10), used(110, 0, 1)),
+    ]
+    const named = [
+      event("task_started", { turn_id: "t3" }),
+      says("user", image),
+      says("user", image, image),
+      request("r1", used(50, 20, 3, 10)),
+      count(used(460, 160, 13), used(50, 20, 3)),
+      request("r2", used(5, 50, 3), { model: null }),
+      count(used(1), used(1)),
+    ]
+    await put(".codex/sessions/2026/12/20/rollout-a.jsonl", [meta("a"), ...old, ...named])
+    await put(".codex/sessions/2026/12/20/rollout-b.jsonl", [
+      meta("b"),
+      meta("a"),
+      ...[...old, ...named].map((copy) => ({ ...copy, timestamp: "2026-12-21T09:00:00Z" })),
+      request("r3", used(7)),
+      event("raw_response_completed", {
+        response_id: "r4",
+        guardian: { model: "gpt-6.2-sol" },
+        token_usage: used(9),
+      }),
+      event("raw_response_completed", { response_id: "r5", token_usage: used(9) }),
+      line("response_item", { type: "function_call_output", call_id: "c1", output: [image] }),
+      line("response_item", { type: "function_call_output", call_id: "c2", output: "text" }),
+    ])
+    await put(".codex/sessions/2026/12/20/rollout-odd.jsonl", [
+      meta("odd"),
+      "cut {",
+      line("event_msg", null),
+      line("event_msg", []),
+      line("event_msg", {}),
+      { type: "event_msg" },
+      { payload: {} },
+      line("turn_context", { model: 7 }),
+      line("token_usage_record", { usage: used(3) }),
+      line("token_usage_record", { response_id: "r9" }),
+      line("response_item", { type: "function_call_output" }),
+      event("token_count", { info: 5 }),
+      event("token_count", { info: { total_token_usage: used(8) } }),
+      line("world_state", { model: 7 }),
+      '{"timestamp":"2026-12-20T09:00:00Z","type":"token_usage_record","payload":{"resp',
+    ])
+    const report = await overviews()
+    expect(report.turns).toBe(7)
+    expect(report.tokens).toEqual({
+      uncachedInput: 60 + 100 + 110 + 20 + 0 + 7 + 9,
+      cacheRead: 40 + 100 + 20 + 5,
+      cacheWrite: 10,
+      output: 5 + 4 + 1 + 3 + 3 + 1 + 1,
+    })
+    expect(report.mediaBySource.codex).toEqual({ images: 5, videos: 0 })
+    expect(report.providers.map(({ provider }) => provider)).toEqual(["openai"])
+    await $`mv ${join(home, ".codex")} ${join(home, "other")}`
+    expect((await overviews({ CODEX_HOME: join(home, "other") })).turns).toBe(7)
+  })
 })

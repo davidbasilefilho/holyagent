@@ -8,18 +8,18 @@ import {
   homeDirectory2,
   findCommand,
   Shell
-} from "./chunks/fbjqht0j.js";
-import"./chunks/8dyy5tz2.js";
+} from "./chunks/5ch0wvys.js";
+import"./chunks/cc35dj6w.js";
 import {
   StateIo,
   CorruptRecord,
   io,
   hasCode,
-  readText,
-  readJson,
+  readText2,
+  readJson2,
   encodeJson,
   commitFile
-} from "./chunks/yh2sn9m3.js";
+} from "./chunks/nyqqnz7y.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
@@ -36,6 +36,7 @@ import {
   userConfigFile
 } from "./chunks/pgq7atbh.js";
 import {
+  inCloudSession,
   compareShip,
   UnknownRecord,
   InvalidDraft,
@@ -52,9 +53,8 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/kcjwcm15.js";
+} from "./chunks/24nqf885.js";
 import"./chunks/128agq0v.js";
-import"./chunks/5pe9df1z.js";
 import"./chunks/8w9dhenj.js";
 import {
   currentTimeMillis,
@@ -205,20 +205,19 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/y3xwt1ey.js";
-import"./chunks/5x8hann3.js";
+} from "./chunks/8nscbadx.js";
+import"./chunks/s9b6dws1.js";
 import {
   detectForm
-} from "./chunks/vrzd85p4.js";
-import"./chunks/thgc8btc.js";
+} from "./chunks/q3305fx5.js";
 import {
-  fileExists2,
+  fileExists,
   readStdin,
   spawnProcess,
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/801jckyr.js";
+} from "./chunks/yats7a2q.js";
 import {
   Usage
 } from "./chunks/40cr3y0f.js";
@@ -233,8 +232,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/kyf5n7gd.js";
-import"./chunks/4gbscse0.js";
+} from "./chunks/p7tsa8cp.js";
+import"./chunks/tj9dg0nc.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
@@ -242,15 +241,15 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/e1z03cb5.js";
+} from "./chunks/2rqy8r19.js";
 import"./chunks/9xenhq6m.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/12j911w0.js";
-import"./chunks/txm8wgq0.js";
+} from "./chunks/netkkyyh.js";
+import"./chunks/cyfbafda.js";
 import"./chunks/ekda8zkv.js";
 import {
   PI_ROOT_PLACEHOLDER,
@@ -258,7 +257,7 @@ import {
 } from "./chunks/e76rynxw.js";
 import {
   shellLive
-} from "./chunks/9s96sbms.js";
+} from "./chunks/9xf2ve1p.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -269,14 +268,11 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/e25gsn98.js";
-import"./chunks/46q8wn68.js";
+import"./chunks/57srq1s9.js";
 import {
   harnessOf,
   telemetryFolder
 } from "./chunks/zpjn4dhb.js";
-import {
-  inCloudSession
-} from "./chunks/9hmxey9x.js";
 import {
   is,
   decodeUnknownEffect,
@@ -1512,7 +1508,7 @@ var notesFolder = (env) => join3(dirname(userConfigFile(env)), "notes");
 var readNotes = (env) => gen(function* () {
   const folder = notesFolder(env);
   const names = yield* io(folder, () => readdir(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
-  const notes = yield* forEach(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson(Note, join3(folder, name)));
+  const notes = yield* forEach(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson2(Note, join3(folder, name)));
   return notes.filter((note) => note !== undefined).toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
 });
 var addNote = (env, note) => gen(function* () {
@@ -2835,7 +2831,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/45gxf4yn.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/2pp6kk2s.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2858,7 +2854,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/zczjgn2b.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/2khnxmf4.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3359,7 +3355,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText(join6(root, path));
+  const text = yield* readText2(join6(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3425,13 +3421,13 @@ var withoutGoals = (value) => {
   };
 };
 var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join7(folder, APPROVALS)));
-var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
+var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson2(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
   const read = yield* forEach(files, (file) => gen(function* () {
     const path = join7(directory, file);
-    const text = yield* readText(path);
+    const text = yield* readText2(path);
     if (text === undefined)
       return [];
     const record = yield* decodeUnknownEffect(JsonValue, {
@@ -3535,7 +3531,7 @@ var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillc
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
   const file = isAbsolute3(path) ? path : join8(root, path);
-  const text = yield* readText(file);
+  const text = yield* readText2(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
   return yield* parseDefinition(text);
@@ -4682,7 +4678,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/js09vp5m.js"));
+var detectModule = () => promise(() => import("./chunks/ym5chv67.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4721,7 +4717,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/6hv7jfwc.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/y01g7sm7.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5197,13 +5193,14 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve4 } from "path";
-var repository = () => promise(() => import("./chunks/0fxaw7e0.js"));
-var scheduler = () => promise(() => import("./chunks/84zyzzq7.js"));
+var repository = () => promise(() => import("./chunks/x2dk8awe.js"));
+var scheduler = () => promise(() => import("./chunks/k80b6j2x.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/7dx9qj8f.js")),
-  promise(() => import("./chunks/653ycnvb.js"))
+  promise(() => import("./chunks/xdnjy2kj.js")),
+  promise(() => import("./chunks/dtxv8qpf.js"))
 ]);
+var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
   const given = stringFlag(call.args, "top");
@@ -5268,7 +5265,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/6xtnnssx.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/7as77ykr.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/9x8ecvpd.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -5377,38 +5374,42 @@ var TELEMETRY_SUBCOMMANDS = [
   },
   {
     path: ["telemetry", "collect"],
-    usage: "telemetry collect [--from <sessions> --to <folder>]",
-    summary: "Read the Claude Code sessions of this machine that changed since the last time and write how much they used and how long they took into the telemetry repository: a record and a page for each, and pages of all of them. The background sync does this first; safe to run again and to stop",
+    usage: "telemetry collect [--from <sessions> --to <folder> [--host <host>]]",
+    summary: "Read the sessions of every host on this machine that changed since the last time and write how much they used and how long they took into the telemetry repository: a record and a page for each, and pages of all of them. The background sync does this first; safe to run again and to stop",
     output: "`sessions`: in one line, what was written, or why nothing was",
     notes: [
       "a record holds counts, tokens, costs, durations, times and names from fixed lists (kinds of tools, models, types of agents), and nothing else: no text of a session, command, path, name or session id",
-      "needs telemetry on and a telemetry repository, which the first `telemetry sync` makes; sends nothing",
-      "--from and --to read the transcripts below one folder and write the same files into another, with no git, network or setting, for a measurement of its own such as a benchmark"
+      "needs a telemetry repository, which the first `telemetry sync` makes; sends nothing, and reads no host whose telemetry is off",
+      "--from and --to read the transcripts of a host (--host, or Claude Code) below one folder and write the same files into another, with no git, network or setting, for a measurement of its own such as a benchmark"
     ],
-    flags: { from: "string", to: "string" },
+    flags: { from: "string", to: "string", host: "string" },
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/wa2td0m0.js"));
+      const host = stringFlag(call.args, "host");
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/gammvsjj.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve4(call.cwd, from), resolve4(call.cwd, to)];
         if (!existsSync2(source))
           return yield* new Usage({
             message: `There is no folder ${source}`,
-            hint: "Give --from a folder with transcripts of Claude Code (*.jsonl)."
+            hint: "Give --from a folder with transcripts (*.jsonl)."
           });
-        return { sessions: yield* collectBetween(source, target, call.env) };
+        const read = SESSION_HOSTS.find((each) => each === (host ?? "claude"));
+        if (read === undefined)
+          return yield* new Usage({
+            message: `No sessions of ${printable(host ?? "")} are read`,
+            hint: `Give --host one of ${SESSION_HOSTS.join(", ")}.`
+          });
+        return { sessions: yield* collectBetween(read, source, target, call.env) };
       }
-      if (from !== undefined || to !== undefined)
+      if (from !== undefined || to !== undefined || host !== undefined)
         return yield* new Usage({
-          message: "--from and --to go together",
-          hint: "Give both, or neither for the sessions of this machine."
+          message: "--from, --to and --host go together",
+          hint: "Give --from and --to, or none of them for the sessions of this machine."
         });
-      const env = { ...call.env, HOLYAGENT_HOST: "claude" };
-      return {
-        sessions: yield* collectSessions(telemetryFolder("claude", env, mainScript()), env)
-      };
+      return { sessions: yield* collectSessions(call.env) };
     })
   },
   {
@@ -5444,7 +5445,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/janr9ve3.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/r3ygsk5h.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5476,27 +5477,27 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/zqakbffh.js")),
-  promise(() => import("./chunks/g51q7ts3.js"))
+  promise(() => import("./chunks/e7yyzk25.js")),
+  promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/n7bc58tw.js"));
+var meterModule = () => promise(() => import("./chunks/4whh5sxa.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
   const manifest = call.packageManifest;
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
-  const present = yield* promise(() => fileExists2(manifest));
+  const present = yield* promise(() => fileExists(manifest));
   return present ? dirname5(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [
   {
     path: ["telemetry", "usage"],
     usage: "telemetry usage [--json]",
-    summary: "Total the tokens the Claude Code and Pi session files on this machine record, per provider and model, with per-turn averages and cumulative series",
+    summary: "Total the tokens the Claude Code, Pi and Codex session files on this machine record, per provider and model, with per-turn averages and cumulative series",
     output: "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
     notes: [
-      "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent); nothing is sent anywhere and no provider is called",
+      "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent, `CODEX_HOME` or ~/.codex); nothing is sent anywhere and no provider is called",
       "a session file that is not a regular file (a FIFO or device) or is over 128 MiB is not read and is counted as unreadable",
       "the output holds counts, timestamps and provider and model names only: no message text, path or other content of a session"
     ],

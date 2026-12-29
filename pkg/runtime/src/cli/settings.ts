@@ -110,8 +110,7 @@ const withMarker = (
 /** Removes the marker of every integration a `telemetry.enable` key turned on. */
 const clearMarkers = (call: Call, key: SettingKey) => {
   const [first] = key.segments
-  const own = HARNESSES.find((harness) => harness === first)
-  const named = own === undefined ? HARNESSES : [own]
+  const named = first === "telemetry" ? HARNESSES : HARNESSES.filter((harness) => harness === first)
   return Effect.forEach(named, (harness) =>
     clearMarker(telemetryFolder(harness, call.env, mainScript())),
   )
