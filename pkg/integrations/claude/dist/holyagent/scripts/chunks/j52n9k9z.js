@@ -36,10 +36,10 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./dhr77tes.js";
+} from "./8c8r89nt.js";
 import {
   hasCode
-} from "./61a5w9jk.js";
+} from "./px7yc7bt.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -48,7 +48,7 @@ import {
   webChoice,
   systemScreen,
   describeScreen
-} from "./0116s4gp.js";
+} from "./y4z2g5h2.js";
 import {
   fileSystem,
   spawn,

@@ -20,8 +20,10 @@ import {
   readText2,
   readJson2,
   encodeJson,
-  commitFile
-} from "./chunks/61a5w9jk.js";
+  commitFile,
+  readJsonFiles,
+  removeFile
+} from "./chunks/px7yc7bt.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
@@ -62,7 +64,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/dhr77tes.js";
+} from "./chunks/8c8r89nt.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -72,10 +74,12 @@ import {
   CriterionKind,
   AdditionWhy,
   goalsToSet,
+  inMinutes,
   briefNow,
   timeTaken,
   IntentId,
   AssignmentId,
+  newId,
   agentTypeName,
   launchedModel,
   ranOn,
@@ -231,11 +235,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/5vfy8sw3.js";
+} from "./chunks/drgcej76.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/0116s4gp.js";
+} from "./chunks/y4z2g5h2.js";
 import {
   fileExists,
   readStdin,
@@ -246,7 +250,7 @@ import {
 } from "./chunks/cf7whss7.js";
 import {
   screenExecution
-} from "./chunks/gt1vev4q.js";
+} from "./chunks/j52n9k9z.js";
 import {
   Usage
 } from "./chunks/50z7ngqw.js";
@@ -261,8 +265,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/hd47fz0w.js";
-import"./chunks/pnpvassm.js";
+} from "./chunks/14k4jea6.js";
+import"./chunks/6g35fc8r.js";
 import {
   oneLine,
   STATUS_CHARS,
@@ -272,7 +276,7 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/fhtcbde1.js";
+} from "./chunks/hmhtg32s.js";
 import"./chunks/b0103m1r.js";
 import {
   savedRemoteProblem,
@@ -301,7 +305,7 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/e40f1grw.js";
-import"./chunks/5nzzr31a.js";
+import"./chunks/qazzz8qc.js";
 import {
   harnessOf,
   telemetryFolder
@@ -820,7 +824,7 @@ var readRoleTask = (given) => {
 var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
-  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
+  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it. Without it a dispatch takes the aim from how long the last finished Assignments of the role task took, when there are at least 5, and `aim` says so.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -1675,10 +1679,134 @@ var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI:
   return reason === undefined ? {} : { decision: "deny", reason };
 })));
 
-import { join as join4 } from "path";
-
-import { mkdir, readdir, rm } from "fs/promises";
+import { mkdir } from "fs/promises";
 import { dirname, join as join3 } from "path";
+var SessionAim = Struct({
+  id: String2,
+  text: String2,
+  minutes: Int,
+  session: optionalKey(String2),
+  startedAt: String2,
+  endedAt: optionalKey(String2)
+});
+var AIM_FILE = /^aim-[a-z\d]+-[a-z\d]+\.json$/;
+var KEPT = 20;
+var FORGOTTEN_MS = 24 * 60 * 60000;
+var aimsFolder = (env) => join3(dirname(userConfigFile(env)), "aims");
+var aimFile = (env, id) => join3(aimsFolder(env), `${id}.json`);
+var now = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
+var readAims = (env) => readJsonFiles(SessionAim, aimsFolder(env), AIM_FILE).pipe(map3((aims) => {
+  const latest = (of) => aims.toSorted((a, b) => of(a) < of(b) ? 1 : -1);
+  return {
+    ended: latest((aim) => `${aim.endedAt} ${aim.id}`).filter(({ endedAt }) => endedAt !== undefined),
+    open: latest(({ id }) => id).filter(({ endedAt }) => endedAt === undefined)
+  };
+}));
+var writeAim = (env, aim) => gen(function* () {
+  const folder = aimsFolder(env);
+  yield* io(folder, () => mkdir(folder, { recursive: true }));
+  yield* commitFile(aimFile(env, aim.id), yield* encodeJson(SessionAim, aim));
+  return aim;
+});
+var startAim = (env, aim) => gen(function* () {
+  const { ended, open } = yield* readAims(env);
+  const startedAt = yield* now;
+  const started = yield* writeAim(env, { ...aim, id: yield* newId("aim"), startedAt });
+  const isForgotten = (other) => Date.parse(startedAt) - Date.parse(other.startedAt) > FORGOTTEN_MS;
+  yield* forEach([...ended.slice(KEPT), ...open.filter(isForgotten)], ({ id }) => removeFile(aimFile(env, id)).pipe(ignore));
+  return {
+    started,
+    ended,
+    open: open.filter((other) => !isForgotten(other) && aim.session !== undefined && other.session === aim.session)
+  };
+});
+var endAim = (env, { id, session }) => gen(function* () {
+  const { open } = yield* readAims(env);
+  const aim = open.find((other) => id === undefined ? session !== undefined && other.session === session : other.id === id);
+  if (aim === undefined)
+    return;
+  const endedAt = yield* now;
+  yield* writeAim(env, { ...aim, endedAt });
+  return { ...aim, endedAt };
+});
+
+var SHOWN = 5;
+var START = "aim start <what will be delivered> --minutes <n>";
+var minutesBetween = (start, end) => inMinutes(Date.parse(end) - Date.parse(start));
+var endedRow = ({ text, minutes, startedAt, endedAt = startedAt }) => ({
+  text,
+  saidMinutes: minutes,
+  tookMinutes: minutesBetween(startedAt, endedAt)
+});
+var AIM_COMMANDS = [
+  {
+    path: ["aim", "start"],
+    usage: START,
+    summary: "Say what you will deliver and in how many minutes, and see how your last aims went",
+    notes: [
+      "the program keeps the time, so write none. `last` has the last aims of this machine, of every session and project, with the minutes said and taken, the newest first: use it to correct the number you say next",
+      "`open` has the aims this session began before and did not end. End those that are done",
+      "it is written in the user's own .holyagent folder and never leaves it. The last 20 that ended are kept. One that nobody ended counts for nothing and is removed after a day"
+    ],
+    flags: { minutes: "string" },
+    positionals: 1,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const text = call.args.positionals[0]?.trim() ?? "";
+      const minutes = stringFlag(call.args, "minutes") ?? "";
+      if (text === "" || !/^[1-9]\d{0,5}$/.test(minutes))
+        return yield* new Usage({
+          message: "aim start needs what will be delivered and --minutes, a positive whole number",
+          hint: `Usage: holyagent-cli ${START}`
+        });
+      const session = sessionOf(call.env);
+      const { started, ended, open } = yield* startAim(call.env, {
+        text,
+        minutes: Number(minutes),
+        ...session === undefined ? {} : { session }
+      });
+      return {
+        id: started.id,
+        ...ended.length === 0 ? {} : { last: ended.slice(0, SHOWN).map(endedRow) },
+        ...open.length === 0 ? {} : {
+          open: open.map((aim) => ({
+            id: aim.id,
+            text: aim.text,
+            saidMinutes: aim.minutes,
+            soFarMinutes: minutesBetween(aim.startedAt, started.startedAt)
+          }))
+        }
+      };
+    })
+  },
+  {
+    path: ["aim", "end"],
+    usage: "aim end [<id>]",
+    summary: "End the aim this session began last, or the one with the id, and see said and taken",
+    notes: [
+      "end it when what it names is delivered, or when that is given up. An aim that ended keeps its time"
+    ],
+    flags: {},
+    positionals: 1,
+    optional: true,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const id = call.args.positionals[0];
+      const aim = yield* endAim(call.env, { id, session: sessionOf(call.env) });
+      if (aim === undefined)
+        return yield* new Usage({
+          message: id === undefined ? "this session has no aim that goes on" : `no aim that goes on has the id ${id}`,
+          hint: `\`holyagent-cli ${START}\` begins one and prints its id.`
+        });
+      return { id: aim.id, ...endedRow(aim) };
+    })
+  }
+];
+
+import { join as join5 } from "path";
+
+import { mkdir as mkdir2 } from "fs/promises";
+import { dirname as dirname2, join as join4 } from "path";
 var Note = Struct({
   id: String2,
   text: String2,
@@ -1688,13 +1816,8 @@ var Note = Struct({
   at: String2
 });
 var NOTE_FILE = /^note-[a-z\d]+\.json$/;
-var notesFolder = (env) => join3(dirname(userConfigFile(env)), "notes");
-var readNotes = (env) => gen(function* () {
-  const folder = notesFolder(env);
-  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
-  const notes = yield* forEach(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson2(Note, join3(folder, name)));
-  return notes.filter((note) => note !== undefined).toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
-});
+var notesFolder = (env) => join4(dirname2(userConfigFile(env)), "notes");
+var readNotes = (env) => readJsonFiles(Note, notesFolder(env), NOTE_FILE).pipe(map3((notes) => notes.toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)));
 var addNote = (env, note) => gen(function* () {
   const folder = notesFolder(env);
   const digits = yield* nextIntBetween(36 ** 5, 36 ** 6 - 1);
@@ -1703,16 +1826,11 @@ var addNote = (env, note) => gen(function* () {
     id: `note-${digits.toString(36)}`,
     at: new Date(yield* currentTimeMillis).toISOString()
   };
-  yield* io(folder, () => mkdir(folder, { recursive: true }));
-  yield* commitFile(join3(folder, `${added.id}.json`), yield* encodeJson(Note, added));
+  yield* io(folder, () => mkdir2(folder, { recursive: true }));
+  yield* commitFile(join4(folder, `${added.id}.json`), yield* encodeJson(Note, added));
   return added;
 });
-var removeNote = (env, id) => {
-  const path = join3(notesFolder(env), `${id}.json`);
-  if (!NOTE_FILE.test(`${id}.json`))
-    return succeed3(false);
-  return io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
-};
+var removeNote = (env, id) => NOTE_FILE.test(`${id}.json`) ? removeFile(join4(notesFolder(env), `${id}.json`)) : succeed3(false);
 
 var STATE_MODE_NOTICE = "State mode is unset. Open `project-records` before creating an Intent.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
@@ -1967,7 +2085,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     host,
     authorize: () => true,
     firstPass,
-    ...root === undefined ? {} : { agents: join4(root, "agents") },
+    ...root === undefined ? {} : { agents: join5(root, "agents") },
     ...name === "assignment dispatch" ? {
       signedInPiModels: signedInPiModels(call.cwd, call.env),
       claudePlanPrice: claudePlanPrice(call.cwd, call.env)
@@ -2090,6 +2208,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
+          aim: started.aim,
           note: started.note,
           ..."kind" in started.launch ? { routing: started.launch } : {},
           ...councilOutput(started.council)
@@ -2443,9 +2562,9 @@ var opinePrompt = (intent, question) => [
 ].join(`
 `);
 
-import { mkdtemp, rm as rm2 } from "fs/promises";
+import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
-import { join as join5 } from "path";
+import { join as join6 } from "path";
 class CouncilRefused extends TaggedError("CouncilRefused") {
   get message() {
     return this.reason;
@@ -2549,14 +2668,14 @@ var createWorkTree = (options) => gen(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise({
-    try: () => mkdtemp(join5(tmpdir(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp(join6(tmpdir(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
   });
   const added = yield* git(["worktree", "add", "--detach", path, commit], repo);
   if (added.exitCode !== 0) {
-    yield* tryPromise(() => rm2(path, { recursive: true, force: true })).pipe(ignore);
+    yield* tryPromise(() => rm(path, { recursive: true, force: true })).pipe(ignore);
     return yield* new CouncilRefused({
       reason: `the work tree for the delegate cannot be made: ${detail(added)}`
     });
@@ -2569,7 +2688,7 @@ var removeWorkTree = (repo, workTree) => gen(function* () {
   const removed = yield* git(["worktree", "remove", "--force", workTree.path]);
   if (removed.exitCode === 0)
     return;
-  yield* tryPromise(() => rm2(workTree.path, { recursive: true, force: true })).pipe(ignore);
+  yield* tryPromise(() => rm(workTree.path, { recursive: true, force: true })).pipe(ignore);
   yield* git(["worktree", "prune"]);
 });
 var withWorkTree = (options, use) => options.keep ? flatMap(createWorkTree(options), use) : acquireUseRelease(createWorkTree(options), use, (workTree) => removeWorkTree(options.repo, workTree));
@@ -2742,7 +2861,7 @@ var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objec
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
-  "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it",
+  "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it. Without it a dispatch takes the aim from how long the last finished Assignments of the role task took, when there are at least 5, and `aim` says so",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -3040,7 +3159,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/w8cvd8fs.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/qp4c0bev.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3063,7 +3182,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/k6es09p9.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/0tn0z70q.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3083,7 +3202,7 @@ var CODEX_CLOUD_SETUP = {
   })
 };
 
-import { isAbsolute as isAbsolute3, join as join8 } from "path";
+import { isAbsolute as isAbsolute3, join as join9 } from "path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -3530,8 +3649,8 @@ var skillFileState = (text, rendered) => {
   return claimed !== undefined && sha256(text.replace(HASH_LINE, `  hash: "${NO_HASH}"`)) === claimed ? "outdated" : "edited";
 };
 
-import { lstat, realpath as realpath2, rm as rm3, rmdir } from "fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join6, relative } from "path";
+import { lstat, realpath as realpath2, rm as rm2, rmdir } from "fs/promises";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join7, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -3541,8 +3660,8 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath2(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname2(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join6(real, basename(path))));
+  const parent = dirname3(path);
+  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join7(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3552,8 +3671,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath2(root));
-  const real = yield* realPathOf(join6(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join6(realRoot, folder), real));
+  const real = yield* realPathOf(join7(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join7(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -3564,7 +3683,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText2(join6(root, path));
+  const text = yield* readText2(join7(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3585,7 +3704,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join6(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join7(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3599,16 +3718,16 @@ var removeSkills = (root, record, force) => gen(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join6(root, file.path);
-    yield* io(path, () => rm3(path, { force: true }));
-    yield* io(dirname2(path), () => rmdir(dirname2(path))).pipe(ignore);
+    const path = join7(root, file.path);
+    yield* io(path, () => rm2(path, { force: true }));
+    yield* io(dirname3(path), () => rmdir(dirname3(path))).pipe(ignore);
     removed.push(file.path);
   }
   return { removed, kept };
 });
 
-import { rm as rm4 } from "fs/promises";
-import { join as join7 } from "path";
+import { rm as rm3 } from "fs/promises";
+import { join as join8 } from "path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String2.check(isPattern(/^[0-9a-f]{64}$/)),
@@ -3629,13 +3748,13 @@ var withoutGoals = (value) => {
     ...stop === undefined ? {} : { stop: without(stop, ["target"]) }
   };
 };
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join7(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join8(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson2(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
   const read = yield* forEach(files, (file) => gen(function* () {
-    const path = join7(directory, file);
+    const path = join8(directory, file);
     const text = yield* readText2(path);
     if (text === undefined)
       return [];
@@ -3659,7 +3778,7 @@ var describe = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join7(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join8(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -3694,7 +3813,7 @@ var updateHillclimbs = (place, transition, options = {}) => {
       for (const file of files)
         yield* commitFile(file.path, file.content);
       for (const name of change.remove ?? [])
-        yield* io(hillclimbFile(directory, name), () => rm4(hillclimbFile(directory, name), { force: true }));
+        yield* io(hillclimbFile(directory, name), () => rm3(hillclimbFile(directory, name), { force: true }));
       if (changesApprovals) {
         if (approvalsPath === localFile(directory, APPROVALS))
           yield* ensureLocalDirectory(directory);
@@ -3722,7 +3841,7 @@ var schemas3 = {
   remove: Struct({ name: HillclimbName, force: optionalKey(Boolean2) }),
   start: Struct({ name: HillclimbName, force: optionalKey(Boolean2) })
 };
-var now = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
+var now2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var isApproved = (approvals, stored) => approvals[stored.record.name]?.hash === stored.hash;
 var find = (stored, name) => gen(function* () {
   const found = stored.find((item) => item.record.name === name);
@@ -3739,7 +3858,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
-  const file = isAbsolute3(path) ? path : join8(root, path);
+  const file = isAbsolute3(path) ? path : join9(root, path);
   const text = yield* readText2(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -3755,7 +3874,7 @@ var nextStep = (context, files, name) => {
 };
 var save = (context, input) => gen(function* () {
   const request = yield* decode(schemas3.save, input);
-  const at = yield* now;
+  const at = yield* now2;
   return yield* withState(context, "hillclimb.save", "create", ({ root, directory, resolved, authorize }) => gen(function* () {
     const force = request.force === true;
     const draft = "from" in request ? yield* readDefinition(root, request.from) : (({ force: _force, ...fields }) => fields)(request);
@@ -4295,11 +4414,11 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { availableParallelism, tmpdir as tmpdir2 } from "os";
-import { dirname as dirname3, resolve as resolve3 } from "path";
+import { dirname as dirname4, resolve as resolve3 } from "path";
 
 import { existsSync, readFileSync } from "fs";
 import { freemem, totalmem } from "os";
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 var GIB = 1024 ** 3;
 var KEPT_BYTES = 2 * GIB;
 var swapOf = (total) => Math.floor(total / 4);
@@ -4335,7 +4454,7 @@ var withCeiling = (argv, call) => {
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
   const caller = ownUnit();
-  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
+  if (!existsSync(join10(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
     return argv;
   const systemd = which("systemd-run", { PATH });
   const systemctl = which("systemctl", { PATH });
@@ -4362,10 +4481,10 @@ var withCeiling = (argv, call) => {
   ];
 };
 var heldBy = (group) => {
-  const folder = join9("/sys/fs/cgroup", group);
-  const stat = readFileSync(join9(folder, "memory.stat"), "utf8");
+  const folder = join10("/sys/fs/cgroup", group);
+  const stat = readFileSync(join10(folder, "memory.stat"), "utf8");
   const held = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].map(([, bytes]) => Number(bytes));
-  const swapped = Number(readFileSync(join9(folder, "memory.swap.current"), "utf8"));
+  const swapped = Number(readFileSync(join10(folder, "memory.swap.current"), "utf8"));
   return held.reduce((sum, bytes) => sum + bytes, swapped);
 };
 var SAMPLE_MS = 1000;
@@ -4385,8 +4504,8 @@ var watchMemory = (pid) => {
   };
 };
 
-import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join10 } from "path";
+import { readdir, readFile as readFile3 } from "fs/promises";
+import { join as join11 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4410,8 +4529,8 @@ var VENDORS = {
   [NVIDIA]: "NVIDIA"
 };
 var kernelCards = (folder) => gen(function* () {
-  const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join10(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
+  const read = (entry, file) => tryPromise(() => readFile3(join11(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4702,7 +4821,7 @@ var leaseRun = {
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    const inside = held !== "" && dirname3(resolve3(held)) === resolve3(directory) && (yield* isLiveLease(held));
+    const inside = held !== "" && dirname4(resolve3(held)) === resolve3(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
     const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
     const took = inside ? {} : yield* lastTook(directory, named);
@@ -5066,11 +5185,11 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/vp8vshpp.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/vv2dgxkr.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
-import { readdir as readdir3 } from "fs/promises";
-import { join as join11 } from "path";
+import { readdir as readdir2 } from "fs/promises";
+import { join as join12 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
@@ -5152,12 +5271,12 @@ var isGuidance = (name, root) => {
   return root && (lower === "agents.md" || lower === "claude.md") || lower === "contributing" || lower.startsWith("contributing.");
 };
 var scanDir = (dir, prefix, root) => tryPromise({
-  try: () => readdir3(dir, { withFileTypes: true }),
+  try: () => readdir2(dir, { withFileTypes: true }),
   catch: () => {
     return;
   }
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
-var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join11(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join12(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
@@ -5275,7 +5394,7 @@ var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
 });
 
 import { readFile as readFile4, stat as stat3, writeFile } from "fs/promises";
-import { dirname as dirname4, join as join12 } from "path";
+import { dirname as dirname5, join as join13 } from "path";
 
 var TOLD_GAP_MS = 30 * 60000;
 var TAIL_BYTES = 8 * 1024 * 1024;
@@ -5315,7 +5434,7 @@ var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config"
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
-  const worktree = dirname4(tree.directory);
+  const worktree = dirname5(tree.directory);
   const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
   if (!present)
     return;
@@ -5356,7 +5475,7 @@ var makeImpersonal = (worktree, directory, env, resolved, known, base) => gen(fu
   const changed = [];
   for (const name of new Set(names.split(`
 `).filter((each) => each !== ""))) {
-    const path = join12(worktree, name);
+    const path = join13(worktree, name);
     const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed3("") : fail3(error)));
     const said = neutralFile(person, text);
     if (said.facts.length === 0)
@@ -5592,11 +5711,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/fjky04js.js"));
+var repository = () => promise(() => import("./chunks/3t7k7zkg.js"));
 var scheduler = () => promise(() => import("./chunks/wwwjsprx.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/cypytrzh.js")),
+  promise(() => import("./chunks/87wafyqc.js")),
   promise(() => import("./chunks/vnw8ha82.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5787,7 +5906,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/8391gkht.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/1bhthry5.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5844,7 +5963,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/3cgew52j.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/e8y77s4v.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5873,10 +5992,10 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname5 } from "path";
+import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/1290r79h.js")),
+  promise(() => import("./chunks/3htga266.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/dnd7caz1.js"));
@@ -5887,7 +6006,7 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => fileExists(manifest));
-  return present ? dirname5(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname6(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [
   {
@@ -5939,6 +6058,7 @@ var AGENT_COMMANDS = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...AIM_COMMANDS,
   ...NOTE_COMMANDS,
   ...SESSION_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,

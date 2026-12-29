@@ -92,7 +92,7 @@ priv fn answer_to(arguments: Vec<str>, script: str, data: str) -> Answer needs {
     if group == "machine" { return machine_answer(arguments)? }
     if group == "settings" { return settings_answer(arguments, data)? }
     if group == "telemetry" { return telemetry_answer(arguments)? }
-    let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
+    let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "aim" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }
     records_answer(.Claude, plugin_folder(script), group, arguments)?
 }
@@ -115,6 +115,7 @@ priv fn answer_in(host: route.AgentHost, plugin: Option<str>, group: str, argume
             "intent" => intent_answer(context, arguments[1], words)?,
             "assignment" => assignment_answer(context, arguments[1], words)?,
             "state" => state_answer(context, arguments[1], words)?,
+            "aim" => aim_answer(context, arguments[1], words)?,
             "note" => note_answer(context, arguments[1], words)?,
             "vcs" => vcs_answer(context, arguments[1], words)?,
             "hillclimb" => hillclimb_answer(context, arguments[1], words)?,

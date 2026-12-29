@@ -84,7 +84,7 @@ priv fn change(
         "assignment.update" => w.update_assignment(std.json.decode<state.AssignmentUpdate>(input)?)?.id
         "assignment.dispatch" => {
             let asked = std.json.decode<Direct>(input)?
-            w.dispatch_assignment<state.Refused>(.Planned(asked.id.clone()), asked.work_tree, { _, _, _ => state.Answer.Go(state.Start { host: .None, intended_launch: .None }) })?.id
+            w.dispatch_assignment<state.Refused>(.Planned(asked.id.clone()), asked.work_tree, { _, _, _ => state.Answer.Go(state.Start { host: .None, intended_launch: .None }) })?.0.id
         }
         "assignment.start" => {
             let asked = std.json.decode<Direct>(input)?

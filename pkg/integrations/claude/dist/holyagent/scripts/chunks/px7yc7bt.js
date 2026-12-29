@@ -12,8 +12,10 @@ import {
   TaggedError
 } from "./y1j28c45.js";
 import {
+  forEach,
   tryPromise,
   succeed3,
+  gen,
   flatMap,
   map3,
   as,
@@ -21,7 +23,8 @@ import {
   mapError
 } from "./txsk0qf7.js";
 
-import { lstat, readFile } from "fs/promises";
+import { lstat, readdir, readFile, rm } from "fs/promises";
+import { join } from "path";
 
 class StateIo extends TaggedError("StateIo") {
   get message() {
@@ -62,5 +65,11 @@ var encodeJson = (schema, value) => encodeEffect(schema)(value).pipe(map3((encod
 `));
 var commitFile = (path, content) => writeFileAtomic(path, content, { suffix: ".tmp" }).pipe(mapError(({ cause }) => new StateIo({ path, cause })));
 var exists = (path) => io(path, () => lstat(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+var readJsonFiles = (schema, folder, name) => gen(function* () {
+  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
+  const read = yield* forEach(names.filter((entry) => name.test(entry)), (entry) => readJson2(schema, join(folder, entry)));
+  return read.filter((value) => value !== undefined);
+});
+var removeFile = (path) => io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 
-export { StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly, io, hasCode, readText2, readJson2, encodeJson, commitFile, exists };
+export { StateIo, CorruptRecord, StateLocked, StateModeRefused, StateConfigReadOnly, io, hasCode, readText2, readJson2, encodeJson, commitFile, exists, readJsonFiles, removeFile };

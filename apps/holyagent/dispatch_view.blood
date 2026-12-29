@@ -89,6 +89,9 @@ priv struct DispatchView {
     @std.Json(omit_empty)
     effort: Option<str>,
     work_tree: str,
+    /// How long the work should take, and where that came from.
+    @std.Json(omit_empty)
+    aim: Option<str>,
     @std.Json(omit_empty)
     note: Option<str>,
     prompt: str,
@@ -101,7 +104,7 @@ priv fn dispatch_view(it: core.Dispatched) -> DispatchView {
     let view = DispatchView {
         id: it.assignment.id.clone(), state: it.assignment.state, tool: .None, agent: launch.agent.clone(), target: launch.target.clone(),
         provider: .None, why: .None, providers: .None, model: .None, effort: .None, work_tree: "${launch.where.root}$branch$own",
-        note: launch.note.clone(), prompt: launch.prompt.clone(),
+        aim: it.aim.clone(), note: launch.note.clone(), prompt: launch.prompt.clone(),
     }
     if launch.target.is_some() { view.tool = .Some("delegate_task") }
     if launch.offered is .Some(offered) {

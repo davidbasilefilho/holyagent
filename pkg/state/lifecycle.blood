@@ -100,10 +100,10 @@ pub enum Answer {
 /// Starts an Assignment for a specialist, who is launched after. Once nothing in the records is against it, `prepare`
 /// chooses what the specialist runs on and makes ready what it reads. When that fails nothing starts, though a new
 /// Assignment that the machine has no room for is kept Ready. `work_tree` is the top folder of the work tree to work in:
-/// the one an earlier start asked for when absent, else the one of the command.
+/// the one an earlier start asked for when absent, else the one of the command. Answers the time aim it has beside it.
 pub fn Writer.dispatch_assignment<E>(
     w: Writer, work: Work, work_tree: Option<str>, prepare: (Project, Assignment, Site) -> Answer fails E,
-) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit, E } {
+) -> (Assignment, Option<Aim>) needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit, E } {
     let opened = w.open()?
     defer w.close(opened)
     let row = match work {
@@ -118,10 +118,14 @@ pub fn Writer.dispatch_assignment<E>(
     // Kept also when it cannot start now, as the next start by its id has to go to the same place.
     if work_tree.is_some() { write_json(asked_path(w.place.directory, row.id), AskedTree { work_tree: tree.root.clone() })? }
     check_startable(opened, row, tree.root)?
+    let planned = row.clone()
+    let aim = opened.project.aim_for(row)
+    if aim is .Some(it) { row.objective = it.objective.clone() }
     let start = match prepare(opened.project, row, tree)? {
         .Go(start) => start
         .Full(why) => {
-            if work is .New(_) { w.save(opened, Change { assignments: [row.clone()] })? }
+            // Without the aim, which its start takes from what is finished by then.
+            if work is .New(_) { w.save(opened, Change { assignments: [planned] })? }
             fail why
         }
     }
@@ -134,7 +138,7 @@ pub fn Writer.dispatch_assignment<E>(
         started_at: now_text(), finished_at: .None, work_tree: .Some("${tree_key(tree.root)}@${tree.root}"),
     })
     w.save(opened, Change { assignments: [row.clone()] })?
-    row
+    (row, aim)
 }
 
 /// Starts a Ready Assignment that the root does itself. A review has to come from somebody else.

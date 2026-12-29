@@ -33,7 +33,7 @@ import {
   encodeJson,
   commitFile,
   exists
-} from "./61a5w9jk.js";
+} from "./px7yc7bt.js";
 import {
   RoleTask,
   caseInsensitive,
@@ -192,7 +192,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./dhr77tes.js";
+} from "./8c8r89nt.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -209,7 +209,7 @@ import {
   enabledPiProviders,
   agentScreen,
   describeScreen
-} from "./0116s4gp.js";
+} from "./y4z2g5h2.js";
 import {
   parseToml,
   semverOrder,
@@ -261,7 +261,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./gt1vev4q.js";
+} from "./j52n9k9z.js";
 import {
   Usage
 } from "./50z7ngqw.js";
@@ -275,12 +275,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./hd47fz0w.js";
+} from "./14k4jea6.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./pnpvassm.js";
+} from "./6g35fc8r.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -314,7 +314,7 @@ import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./5nzzr31a.js";
+} from "./qazzz8qc.js";
 import {
   HARNESSES,
   harnessOf,
@@ -716,9 +716,11 @@ var accept2 = (project, assignmentId, input) => gen(function* () {
   return { assignment: accepted, assignments: [accepted] };
 });
 
-import { isAbsolute } from "path";
-
 var AIM = /^Time aim: about (\d+) /m;
+var MINUTE = 60000;
+var ENOUGH = 5;
+var RECENT = 20;
+var inMinutes = (spent) => Math.floor((spent + MINUTE / 2) / MINUTE);
 var withAim = (objective, minutes) => minutes === undefined ? objective : `${objective.trimEnd()}
 
 Time aim: about ${minutes} ${minutes === 1 ? "minute" : "minutes"}. If it takes longer, do not rush or skip checks: report what is done and what is left.`;
@@ -732,8 +734,33 @@ var timeTaken = ({
   if (aim === undefined || specialist?.finishedAt === undefined)
     return;
   const spent = Date.parse(specialist.finishedAt) - Date.parse(specialist.startedAt);
-  return `${Math.floor((spent + 30000) / 60000)} min, aim ${aim} min`;
+  return `${inMinutes(spent)} min, aim ${aim} min`;
 };
+var aimFor = (assignments, { objective, roleTask }) => {
+  const given = AIM.exec(objective)?.[1];
+  if (given !== undefined)
+    return { objective, said: `${given} min, as the Assignment says` };
+  const spent = assignments.flatMap((row) => {
+    const { specialist } = row;
+    if (row.roleTask !== roleTask || row.state !== "Succeeded")
+      return [];
+    if (specialist?.finishedAt === undefined || specialist.direct === true)
+      return [];
+    const end = Date.parse(specialist.finishedAt);
+    const took = end - Date.parse(specialist.startedAt);
+    return took < 0 ? [] : [{ end, took }];
+  }).toSorted((a, b) => b.end - a.end || b.took - a.took).slice(0, RECENT).map(({ took }) => took).toSorted((a, b) => a - b);
+  const middle = spent[Math.floor(spent.length / 2)];
+  if (middle === undefined || spent.length < ENOUGH)
+    return;
+  const minutes = Math.max(1, Math.ceil(middle * 5 / (4 * MINUTE)));
+  return {
+    objective: withAim(objective, minutes),
+    said: `${minutes} min, as the last ${spent.length} finished ${roleTask} took about ${Math.max(1, inMinutes(middle))} min`
+  };
+};
+
+import { isAbsolute } from "path";
 
 var identifier = (kind) => String2.check(isPattern(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
   expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
@@ -6930,7 +6957,12 @@ var dispatch = (context, input) => gen(function* () {
       };
       if (asked !== undefined)
         yield* keepAskedWorkTree(directory, id, workTree);
-      const attempt = yield* dispatch2(project, id, at, { ...execution, host: launchHost }, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => "id" in request ? fail3(over) : succeed3({ over })));
+      const aim = aimFor(project.assignments, assignment);
+      const aimed = aim === undefined ? assignment : { ...assignment, objective: aim.objective };
+      const attempt = yield* dispatch2({
+        ...project,
+        assignments: project.assignments.map((row) => row.id === id ? aimed : row)
+      }, id, at, { ...execution, host: launchHost }, workTreeKey(workTree), { workTreeRoot: workTree, ...budget === undefined ? {} : { budget } }).pipe(map3((started) => ({ started })), catchTag("OverBudget", (over) => "id" in request ? fail3(over) : succeed3({ over })));
       if ("over" in attempt)
         return { over: attempt.over, assignments: [assignment] };
       const started = attempt.started;
@@ -6973,6 +7005,7 @@ var dispatch = (context, input) => gen(function* () {
           ...branch === undefined ? {} : { branch },
           threadsOwn: known !== undefined
         },
+        aim: aim?.said,
         prompt,
         agent,
         target: inThread ? {
@@ -10956,7 +10989,7 @@ var claudeRootOf = (call) => gen(function* () {
 
 import { join as join33 } from "path";
 
-var loadSettings = () => promise(() => import("./k5ng3m59.js"));
+var loadSettings = () => promise(() => import("./khgkt09v.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11216,7 +11249,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./k6es09p9.js"));
+var setupCommands = () => promise(() => import("./0tn0z70q.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11481,4 +11514,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, goalsToSet, briefNow, timeTaken, IntentId, AssignmentId, agentTypeName, launchedModel, ranOn, launchProfile, unexplainedRaise, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, record, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, systemCpuTimes, busyCoresBetween, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, isSessionId, pauseSession, readDispatchNote, recordThreadTask, readThreadTask, writeLaunchNote, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, personHere, requireImpersonal, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, hostRoute, dispatchedAssignment, renderPrompt, schemas, create, update, dispatch, start, record2, close, accept, show, brief, launchPending, list, reports, schemas2, requiresStretch, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, goalsToSet, inMinutes, briefNow, timeTaken, IntentId, AssignmentId, newId, agentTypeName, launchedModel, ranOn, launchProfile, unexplainedRaise, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, record, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, systemCpuTimes, busyCoresBetween, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, isSessionId, pauseSession, readDispatchNote, recordThreadTask, readThreadTask, writeLaunchNote, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, personHere, requireImpersonal, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, hostRoute, dispatchedAssignment, renderPrompt, schemas, create, update, dispatch, start, record2, close, accept, show, brief, launchPending, list, reports, schemas2, requiresStretch, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

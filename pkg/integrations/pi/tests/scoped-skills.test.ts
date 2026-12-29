@@ -103,8 +103,12 @@ test("npm's package whitelist ships every family's skills and the manifest leave
       child.exited,
     ])
     expect(exit, err).toBe(0)
-    const packed = JSON.parse(out) as Array<{ files: Array<{ path: string }> }>
-    const paths = packed[0]?.files.map(({ path }) => path).toSorted() ?? []
+    // npm 12.2 answers with an object by package name, and earlier ones with a list.
+    const packed = JSON.parse(out) as Record<string, { files: Array<{ path: string }> }>
+    const paths =
+      Object.values(packed)[0]
+        ?.files.map(({ path }) => path)
+        .toSorted() ?? []
     const expected = files
       .filter((file) => file.startsWith(`${DIST_DIRECTORY}/skills/`))
       .map((file) => file.slice(`${DIST_DIRECTORY}/`.length))

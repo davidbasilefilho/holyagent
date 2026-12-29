@@ -3,6 +3,21 @@ namespace state
 
 priv const LEAD: str = "Time aim: about "
 
+/// How many finished Assignments an aim needs: with fewer, one odd one would decide it.
+priv const ENOUGH: u64 = 5
+
+/// How many of the last ones count, as older work ran on other models and with other rules.
+priv const RECENT: u64 = 20
+
+priv const MINUTE_NS: i64 = 60_000_000_000
+
+/// The time aim an Assignment starts with, in words that say where it came from, and its objective with it.
+@derive(Eq, Show)
+pub struct Aim { pub objective: str, pub said: str }
+
+/// A length of time in whole minutes.
+priv fn in_minutes(ns: i64) -> i64 { (ns + MINUTE_NS / 2) / MINUTE_NS }
+
 /// `objective` with the time aim as its last paragraph. It is kept there because every version of HolyAgent reads an
 /// objective, and an older one refuses a record with a field it does not know.
 fn with_aim(objective: str, minutes: Option<u64>) -> str {
@@ -28,7 +43,38 @@ pub fn brief_now(brief: str) -> str needs { std.sys.Clock } {
 pub fn Assignment.took(row: Assignment) -> Option<str> {
     let aim = aim_in(row.objective)?
     let who = row.specialist.clone()?
+    .Some("${in_minutes(ran(who)?.took)} min, aim $aim min")
+}
+
+/// When finished work ended and how long it took, in nanoseconds.
+@derive(Copy)
+priv struct Ran { end: i64, took: i64 }
+
+priv fn ran(who: Specialist) -> Option<Ran> {
     let start = (try std.time.parse_rfc3339(who.started_at)).ok()?
     let end = (try std.time.parse_rfc3339(who.finished_at.clone()?)).ok()?
-    .Some("${(end.ns - start.ns + 30_000_000_000) / 60_000_000_000} min, aim $aim min")
+    .Some(Ran { end: end.ns, took: end.ns - start.ns })
+}
+
+/// The time aim that `row` starts with. One that its objective has stays. Otherwise it is a quarter above the middle
+/// time that specialists took for the last work of the same role task: the middle one, as a computer that slept makes
+/// some times very long. Work that failed or was stopped says nothing about how long it takes. Nothing with too little
+/// to go by.
+pub fn Project.aim_for(project: Project, row: Assignment) -> Option<Aim> {
+    if aim_in(row.objective) is .Some(given) { return .Some(Aim { objective: row.objective.clone(), said: "$given min, as the Assignment says" }) }
+    let done: Vec<Ran> = []
+    for other in project.assignments {
+        if other.role_task != row.role_task || other.state != .Succeeded { continue }
+        if other.specialist is .Some(who) && who.direct != .Some(true) && ran(who) is .Some(it) && it.took >= 0 { done.push(it) }
+    }
+    done.sort_by { a, b => std.Ord.cmp((b.end, b.took), (a.end, a.took)) }
+    let spent = [it.took for it in done.slice(0, std.num.min(RECENT, done.len()))]
+    if spent.len() < ENOUGH { return .None }
+    spent.sort()
+    let middle = spent[spent.len() / 2]
+    let minutes = std.num.max(1, (middle * 5 + 4 * MINUTE_NS - 1) / (4 * MINUTE_NS)).to_u64()
+    .Some(Aim {
+        objective: with_aim(row.objective, .Some(minutes)),
+        said: "$minutes min, as the last ${spent.len()} finished ${word_of(row.role_task)} took about ${std.num.max(1, in_minutes(middle))} min"
+    })
 }

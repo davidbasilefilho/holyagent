@@ -25,7 +25,7 @@ import {
 import {
   io,
   hasCode
-} from "./61a5w9jk.js";
+} from "./px7yc7bt.js";
 import {
   COUNCIL_INTEGRATIONS,
   BASE_AGENTS,
@@ -65,7 +65,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./dhr77tes.js";
+} from "./8c8r89nt.js";
 import"./128agq0v.js";
 import"./8w9dhenj.js";
 import {
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./5vfy8sw3.js";
+} from "./drgcej76.js";
 import {
   enabledPiProviders
-} from "./0116s4gp.js";
+} from "./y4z2g5h2.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -142,7 +142,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./gt1vev4q.js";
+} from "./j52n9k9z.js";
 import {
   Usage
 } from "./50z7ngqw.js";
@@ -153,13 +153,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./hd47fz0w.js";
+} from "./14k4jea6.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./pnpvassm.js";
+} from "./6g35fc8r.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -201,7 +201,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./wtjqy15x.js";
+} from "./cejztstn.js";
 import {
   shellLive
 } from "./b6kgavgf.js";
@@ -215,7 +215,7 @@ import {
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./5nzzr31a.js";
+} from "./qazzz8qc.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5155,7 +5155,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./fjky04js.js"));
+var repository = () => promise(() => import("./3t7k7zkg.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
