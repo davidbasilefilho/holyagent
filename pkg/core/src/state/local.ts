@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
-import { lstat } from "node:fs/promises"
+import { lstat, readdir } from "node:fs/promises"
+import { join } from "node:path"
 
 import { Context, Effect, Schema } from "effect"
 
@@ -182,6 +183,28 @@ export const keepSessionIntent = (directory: string, sessionId: string, intentId
   encodeJson(ActiveIntentFile, { intentId }).pipe(
     Effect.flatMap((text) => commitFile(sessionIntentFile(directory, sessionId), text)),
   )
+
+/**
+ * Whether a session put the Intent in use, for a caller that has it only because no other is open.
+ * A choice nobody can read counts as none.
+ */
+export const isSessionIntent = (directory: string, intentId: string) => {
+  const folder = localFile(directory, "active-intent")
+  return io(folder, () => readdir(folder)).pipe(
+    Effect.flatMap((names) =>
+      Effect.forEach(
+        names.filter((name) => /^session-.+\.json$/.test(name)),
+        (name) =>
+          readJson(ActiveIntentFile, join(folder, name)).pipe(
+            Effect.map((choice) => choice?.intentId === intentId),
+            Effect.orElseSucceed(() => false),
+          ),
+      ),
+    ),
+    Effect.map((found) => found.includes(true)),
+    Effect.orElseSucceed(() => false),
+  )
+}
 
 /**
  * What to change in the per-clone state; an absent field stays as it is. The Intent in use is set

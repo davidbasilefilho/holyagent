@@ -105,7 +105,7 @@ export const INTENT_COMMANDS: ReadonlyArray<Command> = [
     usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
-      "--status prints only the status with real line breaks, without the rest of the Intent",
+      "--status prints only the status with real line breaks, without the rest of the Intent, and says on stderr when it was written; without the flag that is `statusAt`",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)",
     ],
     flags: { status: "boolean" },

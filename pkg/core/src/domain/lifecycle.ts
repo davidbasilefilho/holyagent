@@ -243,6 +243,8 @@ export const Closing = Schema.Struct({
   result: Text,
   /** Accept the work in the same step; only a Succeeded Assignment can be accepted. */
   accept: Schema.optionalKey(AcceptanceInput),
+  /** Whether the report and its acceptance replace those of an Assignment accepted already. */
+  again: Schema.optionalKey(Schema.Boolean),
   /**
    * What the agent spent, measured from its transcript by the caller; absent when it could not be
    * measured. A measurement already on the record is kept.
@@ -259,7 +261,7 @@ export type Closing = typeof Closing.Type
  * acceptance is refused, nothing is closed. A Succeeded Assignment that was not accepted yet can be
  * closed as Succeeded again with a corrected report (the evidence gap that refused its acceptance
  * is the usual reason): the report is replaced, the specialist is not touched again, and the
- * acceptance may come with it.
+ * acceptance may come with it. With `again` an accepted one can too, with a new acceptance.
  */
 export const closeAssignment = (
   project: Project,
@@ -274,7 +276,7 @@ export const closeAssignment = (
     const assignment = yield* findAssignment(project, assignmentId)
     const corrects =
       assignment.state === "Succeeded" &&
-      assignment.acceptance === undefined &&
+      (assignment.acceptance === undefined || closing.again === true) &&
       closing.outcome === "Succeeded"
     const open =
       assignment.state === "Running" ||
@@ -301,6 +303,7 @@ export const closeAssignment = (
               corrected,
               yield* findIntent(project, assignment.intentId),
               closing.accept,
+              closing.again,
             )
       return { assignment: closed, assignments: [closed] } satisfies Change & {
         assignment: Assignment

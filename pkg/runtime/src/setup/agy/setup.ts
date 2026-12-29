@@ -236,18 +236,18 @@ export const undoAgy = Effect.fn("undoAgy")(function* (env: Env, dryRun: boolean
 })
 
 /**
- * A `~` line when `node` is a shim of mise. The `holyagent-cli` of the npm package starts with that
- * `node`, and the shim refuses to run in a folder whose `mise.toml` is not trusted, a new worktree
- * included: the conversation there starts without HolyAgent's rules and says nothing.
+ * A `~` line when `holyagent-cli` is itself a shim of mise, as it is where npm installs into mise's
+ * Node and `PATH` has only the shims: the shim refuses to run in a folder whose `mise.toml` is not
+ * trusted, a new worktree included, and the conversation there starts without HolyAgent's rules.
  */
-const untrustedNode = Effect.fn("untrustedNode")(function* (node: Option.Option<string>) {
-  if (Option.isNone(node)) return []
-  const program = yield* optional(node.value, () => realpath(node.value))
+const untrustedCommand = Effect.fn("untrustedCommand")(function* (cli: Option.Option<string>) {
+  if (Option.isNone(cli)) return []
+  const program = yield* optional(cli.value, () => realpath(cli.value))
   return program === undefined || basename(program) !== "mise"
     ? []
     : [
         hint(
-          "Antigravity: node comes from mise, which runs nothing in a folder whose mise.toml it does not trust, and holyagent-cli needs it; to trust the projects in a folder of yours, run mise settings add trusted_config_paths <folder>",
+          "Antigravity: holyagent-cli is started by mise, which runs nothing in a folder whose mise.toml it does not trust; to trust the projects in a folder of yours, run mise settings add trusted_config_paths <folder>",
         ),
       ]
 })
@@ -282,6 +282,7 @@ export const checkAgy = Effect.fn("checkAgy")(function* (env: Env) {
       ...keptLines(target, plan.kept),
     )
   }
-  if (lines.length > 0) lines.push(...(yield* untrustedNode(yield* shell.which("node"))))
+  if (lines.length > 0)
+    lines.push(...(yield* untrustedCommand(yield* shell.which("holyagent-cli"))))
   return lines
 })

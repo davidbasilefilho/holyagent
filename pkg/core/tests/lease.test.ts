@@ -168,7 +168,9 @@ describe("heavy-check lease", () => {
     const work = await run(heavyWork(directory))
     expect(work.running).toMatchObject([{ command: "build", folder: "/work/other" }])
     expect(work.waiting.map((job) => job.command)).toEqual(["urgent", "one", "two"])
-    expect(notes[1]).toContain("running: build (other, 0 min); 1 ahead in line")
+    expect(notes[1]).toContain(
+      "running: build (other, 0 min, length unknown, as it was started without --minutes); 1 ahead in line",
+    )
 
     await run(releaseLease(held))
     await Promise.all(pending)
@@ -303,13 +305,13 @@ describe("heavy-check lease", () => {
   test("a job waits for the memory it used the last time, and never when it is alone", async () => {
     const GIB = 1024 ** 3
     const memory = { total: 16 * GIB, free: 12 * GIB }
-    const needs = (gib: number, onWait?: (note: string) => Effect.Effect<void>) =>
+    const needs = (gib: number, onWait?: (note: string) => Effect.Effect<void>, card = false) =>
       run(
         acquireLease(directory, {
           slots: () => 4,
           memory,
           ...(onWait === undefined ? {} : { onWait }),
-          job: { command: `check ${gib}`, folder: "/work/demo", memory: gib * GIB },
+          job: { command: `check ${gib}`, folder: "/work/demo", memory: gib * GIB, card },
         }),
       )
     const notes: Array<string> = []
@@ -317,6 +319,8 @@ describe("heavy-check lease", () => {
     const second = needs(3, (note) => Effect.sync(() => void notes.push(note)))
     await settled()
     expect(notes[0]).toStartWith("waiting for memory")
+    // The card's job takes little of what the others may still use, so what is free now decides.
+    await run(releaseLease(await needs(3, undefined, true)))
     await run(releaseLease(large))
     const beside = [await second, await needs(5)]
     await Promise.all(beside.map((lease) => run(releaseLease(lease))))

@@ -70393,9 +70393,19 @@ var transpileTypeScript = (code) => {
   return transpiler.transformSync(code);
 };
 import { text } from "node:stream/consumers";
-var readStdin = () => {
+var readStdin = async (signal) => {
   const bun = bunRuntime();
-  return bun === undefined ? text(process.stdin) : bun.stdin.text();
+  if (bun === undefined) {
+    signal?.addEventListener("abort", () => process.stdin.destroy());
+    return text(process.stdin);
+  }
+  const reader = bun.stdin.stream().getReader();
+  signal?.addEventListener("abort", () => void reader.cancel());
+  const decoder = new TextDecoder;
+  let read = "";
+  for (let part = await reader.read();!part.done; part = await reader.read())
+    read += decoder.decode(part.value, { stream: true });
+  return read + decoder.decode();
 };
 import { spawn as spawn2, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -77833,6 +77843,10 @@ var spawnProcess = (options) => {
       stdout: streamOf(child.stdout),
       stderr: streamOf(child.stderr),
       kill: (signal) => child.kill(signal),
+      cpuSeconds: () => {
+        const took = child.resourceUsage()?.cpuTime.total;
+        return took === undefined ? undefined : Number(took) / 1e6;
+      },
       unref: () => child.unref()
     };
   }
@@ -77862,6 +77876,9 @@ var spawnProcess = (options) => {
     stderr: child.stderr === null ? empty4() : streamOf(Readable.toWeb(child.stderr)),
     kill: (signal) => {
       child.kill(signal);
+    },
+    cpuSeconds: () => {
+      return;
     },
     unref: () => child.unref()
   };

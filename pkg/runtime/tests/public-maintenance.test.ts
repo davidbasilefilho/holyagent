@@ -101,6 +101,19 @@ describe("public update", () => {
     expect(calls[0]?.[2]).toBe("holyagent@0.99.99")
   })
 
+  test("a dev install is told its channel's own command instead of the stable version", async () => {
+    const installedPackageRoot = join(home, "holyagent")
+    await writePackage(installedPackageRoot, "0.6.1-dev.2026-12-29.17-41-11.g6d8ebf2")
+    const dry = update([], { dry: true, installedPackageRoot })
+    expect(await dry.result).toMatchObject({
+      code: 0,
+      stdout: expect.stringContaining("npm install -g holyagent@dev"),
+    })
+    const { result, calls } = update([], { installedPackageRoot })
+    expect(await result).toMatchObject({ code: 1, stderr: expect.stringContaining("dev channel") })
+    expect([...dry.calls, ...calls]).toEqual([])
+  })
+
   test("refuses to add a duplicate npm package alongside a Git installation", async () => {
     const file = join(agentDirectory, "settings.json")
     const settings = JSON.stringify({

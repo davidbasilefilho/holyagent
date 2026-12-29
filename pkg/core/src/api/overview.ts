@@ -8,6 +8,7 @@ import { findIntent } from "../domain/project.ts"
 import { stateDirectory } from "../state/layout.ts"
 import { workTreeKey } from "../state/local.ts"
 import { StateMode } from "../state/mode.ts"
+import { statusTime } from "../state/status-time.ts"
 import { readOpenState } from "../state/store.ts"
 import {
   readStateBranch,
@@ -20,6 +21,7 @@ import {
   type Context,
   decode,
   followIntent,
+  intentInUse,
   requireCapability,
   resolveIntent,
   withState,
@@ -125,7 +127,8 @@ export const status = (context: Context, input: typeof schemas.status.Encoded) =
         const snapshot = yield* readOpenState(directory)
         yield* followIntent(directory, snapshot)
         const requireShip = yield* requiresShip(context.env, root)
-        return { ...snapshot, requireShip }
+        const statusAt = yield* statusTime(directory, intentInUse(snapshot))
+        return { ...snapshot, requireShip, statusAt }
       }),
     )
   })

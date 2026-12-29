@@ -1,4 +1,4 @@
-import { DATA_NOTICE } from "@holyagent/core/domain/project-data.ts"
+import { DATA_NOTICE, firstLines } from "@holyagent/core/domain/project-data.ts"
 import { encode } from "@toon-format/toon"
 
 /**
@@ -80,10 +80,9 @@ const render = (
           : Object.fromEntries(
               Object.entries(row).map(([field, text]) => [
                 field,
-                shorten(
-                  text,
-                  field === "objective" ? chars : field === "status" ? statusChars : AGENT_CHARS,
-                ),
+                field === "status" && typeof text === "string"
+                  ? firstLines(text, statusChars)
+                  : shorten(text, field === "objective" ? chars : AGENT_CHARS),
               ]),
             ),
       )

@@ -25,6 +25,7 @@ import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
 import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
+import { statusTime } from "@holyagent/core/state/status-time.ts"
 import { readOpenState, readState, type Snapshot } from "@holyagent/core/state/store.ts"
 import { stopReminder } from "@holyagent/core/state/sync.ts"
 import { resolveState } from "@holyagent/core/state/tree.ts"
@@ -313,9 +314,10 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
           const requirements = resumed ? yield* requirementsFrom(snapshot) : undefined
           // A config file that cannot be read must not stop the session context: nothing is marked.
           const requireShip = yield* requiresShip(call.env, call.root)
+          const statusAt = yield* statusTime(call.directory, inUse)
           const build = (listed: string | undefined) =>
             sessionContext(
-              statusFrom(snapshot, { requireShip }),
+              statusFrom(snapshot, { requireShip, statusAt }),
               lead,
               reconcile,
               requirements,

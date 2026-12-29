@@ -250,17 +250,19 @@ export const followIntent = (directory: string, snapshot: Snapshot): Effect.Effe
       yield* keepSessionIntent(directory, session, chosen.id)
   }).pipe(Effect.ignore)
 
-/**
- * The Intent in use: the one chosen in this work tree, else the one this session chose or found in
- * another, else the only one open.
- */
-export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
+/** The open Intent chosen in this work tree, else the one this session chose or found in another. */
+export const chosenIntent = (snapshot: Snapshot): Intent | undefined => {
   const open = openIntents(snapshot)
   return (
     open.find((item) => item.id === snapshot.activeIntent) ??
-    open.find((item) => item.id === snapshot.sessionIntent) ??
-    (open.length === 1 ? open[0] : undefined)
+    open.find((item) => item.id === snapshot.sessionIntent)
   )
+}
+
+/** The Intent in use: the {@link chosenIntent}, else the only one open. */
+export const intentInUse = (snapshot: Snapshot): Intent | undefined => {
+  const open = openIntents(snapshot)
+  return chosenIntent(snapshot) ?? (open.length === 1 ? open[0] : undefined)
 }
 
 /**

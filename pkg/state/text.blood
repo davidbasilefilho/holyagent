@@ -30,6 +30,40 @@ pub fn one_line(text: str) -> str {
     std.text.join([word.clone() for word in spaced.split(" ") if !word.is_empty()], " ")
 }
 
+/// The most characters of a status that the command `status` shows.
+pub const STATUS_CHARS: u64 = 600
+
+/// The first lines of a status that together fit in `limit` characters, on one line, with where to read the rest.
+/// Whole lines, since a step cut in its middle can say the opposite of the whole one; only a first line longer than
+/// `limit` is cut.
+pub fn first_lines(text: str, limit: u64) -> str {
+    let lines = [one_line(line) for line in text.split("\n")].filter { line => !line.is_empty() }
+    let shown = ""
+    let count: u64 = 0
+    for line in lines {
+        let next = if count == 0 { line.clone() } else { "$shown $line" }
+        if length_of(next) > limit { break }
+        shown = next
+        count += 1
+    }
+    if count == lines.len() { return shown }
+    if count == 0 { shown = clipped(lines[0], limit) }
+    "$shown (rest: `holyagent-cli intent show --status`)"
+}
+
+/// `text` with at most `most` characters, the last one an ellipsis when some are cut.
+pub fn clipped(text: str, most: u64) -> str {
+    if length_of(text) <= most { return text.clone() }
+    let short = ""
+    let length: u64 = 0
+    for c in text.chars() {
+        length += if c > 0xFFFF { 2 } else { 1 }
+        if length >= most { break }
+        short.push_scalar(c)
+    }
+    "$short…"
+}
+
 /// How many characters `text` has, as JavaScript counts them.
 pub fn length_of(text: str) -> u64 {
     let units: u64 = 0

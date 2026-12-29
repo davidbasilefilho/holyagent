@@ -71,6 +71,9 @@ const AGENT_BIN_SOURCE = `${SOURCES}/agent-bin.js`
 const PUBLIC_BIN_SOURCE = `${SOURCES}/public-bin.js`
 const LAUNCHER_SOURCE = `${SOURCES}/launcher.js`
 
+/** What each `bin` file starts with instead of `env node`: it finds the Node that runs the rest. */
+const NODE_SOURCE = `${SOURCES}/node.sh`
+
 /**
  * The entry the package bundles as `scripts/just-bash.js` (see `SHELL_BUNDLE`): the shell process
  * the extension starts with Bun for each bash call, with just-bash inside. A bundle of its own,
@@ -253,10 +256,10 @@ const wrapperExecLine = (): string =>
 const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
   const [shebang = "", ...wrapper] = (await readSource(WRAPPER_SOURCE)).split("\n")
   const bin = async (name: string, source: string): Promise<GeneratedFile> => {
-    const [first = "", ...body] = (await readSource(source)).split("\n")
+    const [, ...body] = (await readSource(source)).split("\n")
     return {
       path: inPackage(`scripts/${name}`),
-      content: [first, `// ${generatedNote(source)}`, ...body].join("\n"),
+      content: `${await readSource(NODE_SOURCE)}// ${generatedNote(source)}\n${body.join("\n")}`,
       executable: true,
     }
   }

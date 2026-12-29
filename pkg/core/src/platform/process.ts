@@ -51,6 +51,11 @@ export interface Subprocess {
   readonly stderr: ReadableStream<Uint8Array>
   /** Sends a signal to the child, SIGTERM by default. */
   readonly kill: (signal?: NodeJS.Signals | number) => void
+  /**
+   * The processor time of the child and of what it waited for, in seconds, once it exited;
+   * undefined before that and on Node, which does not say it.
+   */
+  readonly cpuSeconds: () => number | undefined
   /** Lets this process exit while the child runs. */
   readonly unref: () => void
 }
@@ -126,6 +131,10 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
       stdout: streamOf(child.stdout),
       stderr: streamOf(child.stderr),
       kill: (signal) => child.kill(signal),
+      cpuSeconds: () => {
+        const took = child.resourceUsage()?.cpuTime.total
+        return took === undefined ? undefined : Number(took) / 1_000_000
+      },
       unref: () => child.unref(),
     }
   }
@@ -159,6 +168,7 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
     kill: (signal) => {
       child.kill(signal)
     },
+    cpuSeconds: () => undefined,
     unref: () => child.unref(),
   }
 }

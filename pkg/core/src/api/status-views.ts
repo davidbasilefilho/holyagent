@@ -6,7 +6,7 @@ import {
 } from "../domain/assignment.ts"
 import type { Goal } from "../domain/goal.ts"
 import type { HostWords } from "../domain/host.ts"
-import { oneLine } from "../domain/project-data.ts"
+import { firstLines, oneLine } from "../domain/project-data.ts"
 import { compareShip } from "../domain/ship.ts"
 import { sumUsage, usageView } from "../domain/usage.ts"
 import type { Snapshot } from "../state/store.ts"
@@ -119,11 +119,18 @@ const STALE_READY_NEXT =
  * spent (the `status` command); the context a session starts with leaves it out. The Intents are
  * listed by ship timing (specific releases from the earliest, then `future`, then `whenever`, then
  * those with none), by id within each; with `requireShip` (the project setting
- * `intents.requireShip`) an Intent with no ship timing says it is missing.
+ * `intents.requireShip`) an Intent with no ship timing says it is missing. `statusChars` keeps the
+ * first lines of the status within that many characters; without it the status is whole and keeps
+ * its lines, for a caller that cuts it. `statusAt` is when it was written.
  */
 export const statusFrom = (
   snapshot: Snapshot,
-  options: { readonly spend?: boolean; readonly requireShip?: boolean } = {},
+  options: {
+    readonly spend?: boolean
+    readonly requireShip?: boolean
+    readonly statusChars?: number
+    readonly statusAt?: string | undefined
+  } = {},
 ) => {
   const open = byId(snapshot.project.intents.filter((intent) => intent.state === "Open")).toSorted(
     (a, b) => compareShip(a.ship, b.ship),
@@ -149,7 +156,15 @@ export const statusFrom = (
       return {
         id,
         revision,
-        ...(id === inUse && status !== undefined ? { status: oneLine(status) } : {}),
+        ...(id === inUse && status !== undefined
+          ? present({
+              status:
+                options.statusChars === undefined
+                  ? status
+                  : firstLines(status, options.statusChars),
+              statusAt: options.statusAt,
+            })
+          : {}),
         objective: oneLine(objective),
         ...(ship === undefined
           ? options.requireShip === true
