@@ -112,10 +112,7 @@ export const leaseDirectory = (
   env: Readonly<Record<string, string | undefined>>,
   temp: string,
 ): string =>
-  join(
-    env.TMPDIR || env.TEMP || env.TMP || temp,
-    `holyagent-lease-${process.getuid?.() ?? process.env.USERNAME ?? "user"}`,
-  )
+  join(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? "user"}`)
 
 /** The names of the files in `directory` that `pattern` matches and that a live process holds. */
 const liveFiles = (directory: string, pattern: RegExp) =>

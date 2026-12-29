@@ -465,7 +465,7 @@ describe("holyagent doctor, capabilities", () => {
         )
         // Not listed is fine where Pi keeps its own find and grep: nothing is expected of it.
         expect(await probe(entry, form, [], [], "freebsd-x64")).toBe(
-          `~ pi capability fff: not offered in the ${form} form (its native library does not cover freebsd-x64, only darwin-arm64, darwin-x64, linux-arm64, linux-x64, win32-arm64, win32-x64, android-arm64); nothing is expected of it`,
+          `~ pi capability fff: not offered in the ${form} form (its native library does not cover freebsd-x64, only darwin-arm64, linux-arm64, linux-x64, android-arm64); nothing is expected of it`,
         )
       }
     })
@@ -485,7 +485,6 @@ describe("which package sources name the HolyAgent package", () => {
     "git@github.com:davidbasilefilho/holyagent.git",
     "/work/holyagent",
     "../holyagent/",
-    "C:\\work\\holyagent-0.3.0\\packages\\integrations\\pi\\dist",
     "/work/holyagent-0.3.0-install/pkg/integrations/pi/dist/",
     "/work/holyagent-0.3.0-install/packages/integrations/pi/dist",
   ])("%s", (source) => {

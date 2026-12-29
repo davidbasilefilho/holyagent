@@ -15,7 +15,6 @@ import { basename, dirname, join, relative, sep } from "node:path"
 
 import { Effect, type Exit } from "effect"
 
-import { fromGitPath, toPosix } from "../domain/paths.ts"
 import { forgetSettings, remembered } from "./answers.ts"
 import { StateConfigReadOnly, StateIo, type StateLocked, StateModeRefused } from "./errors.ts"
 import { commitFile, hasCode, io, readText } from "./files.ts"
@@ -234,9 +233,7 @@ const withoutMarked = (lines: ReadonlyArray<string>) =>
 
 /** The clone's exclude file; git resolves a symbolic link at it, so a rename replaces its target. */
 const excludePath = (top: string, env: Environment) =>
-  gitText(top, env, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).pipe(
-    Effect.map((path) => fromGitPath(path)),
-  )
+  gitText(top, env, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).pipe()
 
 /** The lines of a file; the empty file and the missing one have none. */
 const linesOf = (text: string | undefined) =>
@@ -453,7 +450,7 @@ const listWorktrees = (cwd: string, env: Environment) =>
           const field = (name: string) =>
             lines.find((line) => line.startsWith(`${name} `))?.slice(name.length + 1)
           return {
-            path: fromGitPath(field("worktree") ?? ""),
+            path: field("worktree") ?? "",
             branch: field("branch"),
             prunable: lines.some((line) => line === "prunable" || line.startsWith("prunable ")),
           }
@@ -473,7 +470,7 @@ export const operationalWorktrees = (cwd: string, env: Environment) =>
       const roots = result.stdout
         .split("\0")
         .filter((field) => field.startsWith("worktree "))
-        .map((field) => fromGitPath(field.slice(9)))
+        .map((field) => field.slice(9))
       return roots.length
         ? Effect.succeed(roots)
         : Effect.fail(new StateIo({ path: cwd, cause: "git listed no worktrees" }))
@@ -486,7 +483,7 @@ export const operationalWorktrees = (cwd: string, env: Environment) =>
  */
 export const operationalGitDirectory = (cwd: string, env: Environment) =>
   git(cwd, env, ["rev-parse", "--path-format=absolute", "--git-common-dir"]).pipe(
-    Effect.map((ran) => (ran.code === 0 ? fromGitPath(ran.stdout.trim()) : undefined)),
+    Effect.map((ran) => (ran.code === 0 ? ran.stdout.trim() : undefined)),
   )
 
 /** Whether `path`, a real path, is the top folder of a work tree of some repository. */
@@ -1030,9 +1027,7 @@ const workTreeEntries = (top: string, env: Environment) =>
   Effect.gen(function* () {
     const folder = stateDirectory(top)
     if (!(yield* isDirectory(folder))) return [] as ReadonlyArray<Entry>
-    const files = yield* io(folder, () => scanFiles(folder)).pipe(
-      Effect.map((paths) => paths.map((path) => toPosix(path))),
-    )
+    const files = yield* io(folder, () => scanFiles(folder)).pipe()
     const status = new Map<string, string>()
     const listing = yield* git(top, env, [
       "status",
@@ -1384,16 +1379,13 @@ const stageState = <E>(
     const folder = stateDirectory(worktree)
     const files = yield* io(folder, () => scanFiles(folder))
     const named = copied
-      .map((path) => toPosix(relative(folder, path)))
+      .map((path) => relative(folder, path))
       .filter((path) => path !== "" && !path.startsWith("../") && !/^local(?:\/|$)/.test(path))
-    const wanted = [
-      ...new Set([
-        ...files.map((path) => toPosix(path)).filter((path) => STATE_FILE.test(path)),
-        ...named,
-      ]),
-    ].map((path) => `${STATE_DIRECTORY}/${path}`)
+    const wanted = [...new Set([...files.filter((path) => STATE_FILE.test(path)), ...named])].map(
+      (path) => `${STATE_DIRECTORY}/${path}`,
+    )
     // The names go to git on its standard input, NUL-separated: on the command line they would
-    // outgrow the operating system's limit as the history grows (about 200 files on Windows).
+    // outgrow the operating system's limit as the history grows.
     if (wanted.length > 0) {
       yield* begin
       yield* gitText(
@@ -1430,7 +1422,7 @@ export const commitState = <E = never>(
     if (top.code !== 0) return false
     const own = yield* Effect.all([
       io(worktree, () => realpath(worktree)),
-      io(worktree, () => realpath(fromGitPath(top.stdout.trim()))),
+      io(worktree, () => realpath(top.stdout.trim())),
     ]).pipe(Effect.map(([a, b]) => a === b))
     if (!own) return false
     const settings = resolved === undefined ? yield* stateSettings(worktree, env) : undefined
@@ -1476,7 +1468,7 @@ const locate = (cwd: string, env: Environment) =>
     const [top = "", common = "", rest, ...more] = both.stdout.split("\n")
     if (rest !== "" || more.length > 0 || top === "" || common === "")
       return yield* locateByParts(cwd, env)
-    return { top: fromGitPath(top), common: fromGitPath(common) }
+    return { top, common }
   })
 
 /** {@link locate} with one git call for each path, which is also how its failures are reported. */
@@ -1496,10 +1488,7 @@ const locateByParts = (cwd: string, env: Environment) =>
     if (commonResult.code !== 0) return yield* failed(cwd, ["rev-parse"], commonResult)
     // Each command emits one path followed by a newline; embedded and trailing whitespace in
     // worktree names is part of that path, not a separator between multiple results.
-    const gitPath = (text: string) => {
-      const ending = text.endsWith("\n") ? 1 : 0
-      return fromGitPath(ending === 0 ? text : text.slice(0, -ending))
-    }
+    const gitPath = (text: string) => (text.endsWith("\n") ? text.slice(0, -1) : text)
     const top = gitPath(located.stdout)
     const common = gitPath(commonResult.stdout)
     if (top === "" || common === "")
@@ -2020,11 +2009,9 @@ const copyRecordsHere = (top: string, worktree: string, env: Environment) =>
     const to = stateDirectory(top)
     if (!(yield* isDirectory(from))) return
     yield* requireStateFolder(to)
-    const paths = (yield* io(from, () => scanFiles(from)))
-      .map((path) => toPosix(path))
-      .filter(
-        (path) => path !== CONFIG_FILE && (STATE_FILE.test(path) || LOCAL_WITH_RECORDS.test(path)),
-      )
+    const paths = (yield* io(from, () => scanFiles(from))).filter(
+      (path) => path !== CONFIG_FILE && (STATE_FILE.test(path) || LOCAL_WITH_RECORDS.test(path)),
+    )
     const kept = new Set(
       (yield* gitText(top, env, ["ls-files", "-z", "--", STATE_DIRECTORY])).split("\0"),
     )

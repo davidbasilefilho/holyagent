@@ -200,15 +200,6 @@ export const memberCommand = (
 const COMMON_ENVIRONMENT = new Set([
   "PATH",
   "HOME",
-  "USERPROFILE",
-  "HOMEDRIVE",
-  "HOMEPATH",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "SYSTEMROOT",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
   "TEMP",
   "TMP",
   "TMPDIR",
@@ -287,7 +278,7 @@ const trustedPath = (path: string, excluded: ReadonlyArray<string>): string => {
  * locale settings, proxy and CA variables, and the harness's own configuration and login variables)
  * and nothing else, so a token or key of the person's shell that has nothing to do with the member
  * (`GITHUB_TOKEN`, a cloud key, `HOLYAGENT_*`) is out of its reach. Names are matched without
- * regard to case, as Windows does, and `PATH` keeps only its absolute entries outside `excluded`.
+ * regard to case, and `PATH` keeps only its absolute entries outside `excluded`.
  *
  * @example
  *   memberEnvironment("codex", { PATH: "/usr/bin", HOME: "/home/a", GITHUB_TOKEN: "x" })
@@ -297,7 +288,6 @@ export const memberEnvironment = (
   host: IntendedLaunch["host"],
   env: Readonly<Record<string, string | undefined>>,
   excluded: ReadonlyArray<string> = [],
-  _platform: NodeJS.Platform = process.platform,
 ): Record<string, string> => {
   const routed = (flag: keyof typeof CLAUDE_CLOUD_ENVIRONMENT) =>
     Object.entries(env).some(

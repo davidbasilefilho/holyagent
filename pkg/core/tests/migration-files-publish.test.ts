@@ -63,8 +63,8 @@ const gate = () => {
  * Resolves `done` once the removal of a temporary file has settled. That removal is the last step
  * of the cleanup that runs after an interrupted or failed preparation settles, behind the real
  * `sync` and `close` of the file. A fixed deadline on the folder listing raced those disk
- * operations, which take close to a second on a loaded Windows runner. Removals of other paths,
- * such as the state lock, do not count.
+ * operations, which take close to a second on a loaded runner. Removals of other paths, such as the
+ * state lock, do not count.
  */
 const watchRemoval = () => {
   const removed = gate()

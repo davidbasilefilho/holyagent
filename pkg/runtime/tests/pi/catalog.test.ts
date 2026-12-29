@@ -43,7 +43,7 @@ describe("parseModelCatalog", () => {
     ])
   })
 
-  test("reads Windows line endings", () => {
+  test("reads CRLF line endings", () => {
     expect(parseModelCatalog(FULL.replaceAll("\n", "\r\n"))).toHaveLength(3)
   })
 

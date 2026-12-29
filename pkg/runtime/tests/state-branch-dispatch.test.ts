@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test"
 import { readdir, readFile, stat } from "node:fs/promises"
 import { join } from "node:path"
 
-import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { decode } from "@toon-format/toon"
 
 import {
@@ -55,14 +54,14 @@ describe("the writers of the worktrees of a clone", () => {
     const briefPath = /at (.+?\.md) with/.exec(started.stdout)?.[1]
     expect(briefPath).toBeDefined()
     const brief = await readFile(briefPath ?? "", "utf8")
-    const root = fromGitPath((await sh(tree, ["git", "rev-parse", "--show-toplevel"])).trim())
+    const root = (await sh(tree, ["git", "rev-parse", "--show-toplevel"])).trim()
     expect(brief).toContain(
       `Work tree: ${root} (branch feature). This is the only place to read, edit and run commands`,
     )
     expect(brief).toContain(`- ${join(root, "src", "parser.ts")}`)
     expect(brief).not.toContain("- src/parser.ts")
     // The dispatch output names the same checkout, so a dispatch run from the wrong one shows.
-    // Its line is decoded alone: TOON quotes a Windows path, and the prompt after it is raw text.
+    // Its line is decoded alone: the prompt after it is raw text.
     const workTreeLine = started.stdout.split("\n").find((line) => line.startsWith("workTree: "))
     expect(decode(workTreeLine ?? "")).toEqual({ workTree: `${root} (branch feature)` })
     // The primary checkout is another tree: its path is not a place to work.

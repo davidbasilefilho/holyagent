@@ -250,8 +250,8 @@ const repositoryControl = Effect.fn("repositoryControl")(function* (
   file: string,
 ) {
   const shell = yield* Shell
-  const name = relative(root, file).split(sep).join("/")
-  const folderName = relative(root, folder).split(sep).join("/")
+  const name = relative(root, file)
+  const folderName = relative(root, folder)
   const listed = yield* shell.run("git", ["ls-files", "--cached", "-z"], { cwd: root })
   if (listed.exitCode !== 0) return "git could not say whether it tracks it"
   const everything = listed.stdout.split("\0").filter((entry) => entry !== "")

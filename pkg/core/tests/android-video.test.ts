@@ -99,7 +99,7 @@ test("advertises the exact libx264 encoder from the first trusted PATH result", 
   expect(result.lines.join(" ")).toContain("does not verify the T3 environment server or streaming")
   expect(example.lookups).toEqual([
     ["ffmpeg", undefined],
-    ["ffmpeg", { cwd, platform: "linux", excludeCheckout: true }],
+    ["ffmpeg", { cwd, excludeCheckout: true }],
   ])
   expect(example.calls).toEqual([
     [

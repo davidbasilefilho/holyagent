@@ -249,7 +249,6 @@ const t3Setup = async (
         setup(
           {
             HOME: directory,
-            USERPROFILE: directory,
             T3CODE_HOME: join(directory, "t3"),
             PI_CODING_AGENT_DIR: "ambient-profile",
           },
@@ -337,7 +336,6 @@ test("T3 profile projection follows the last explicit environment value and neve
         resolveT3PiProfile(
           {
             HOME: directory,
-            USERPROFILE: directory,
             PI_CODING_AGENT_DIR: join(directory, "ambient-profile"),
           },
           t3,

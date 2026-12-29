@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises"
 
-/** Error codes Windows raises while a just-exited child process still holds a directory handle. */
+/** Error codes a removal can fail with while a just-exited child process still holds the folder. */
 const TRANSIENT_CODES = new Set(["EBUSY", "EPERM", "ENOTEMPTY"])
 
 /** Attempts made before the last error is rethrown. */
@@ -14,8 +14,8 @@ const RETRY_DELAY_MS = 50
 const MAX_DELAY_STEPS = 5
 
 /**
- * Removes a folder tree, retrying with a growing, capped delay while Windows reports it busy,
- * locked or not yet empty.
+ * Removes a folder tree, retrying with a growing, capped delay while it is busy, locked or not yet
+ * empty.
  */
 export async function removeTemporary(
   path: string,

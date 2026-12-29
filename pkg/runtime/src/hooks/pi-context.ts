@@ -45,8 +45,7 @@ export const piRootText = (
   family: PiFamily = defaultFamily,
   node?: string,
   bun?: string,
-): string =>
-  fillPackageRoot(PI_ROOT_PROMPTS[family], piRoot, undefined, { rootOnce: true, node, bun })
+): string => fillPackageRoot(PI_ROOT_PROMPTS[family], piRoot, { rootOnce: true, node, bun })
 
 /**
  * What the CLI printed for a status or reconcile call, as the context builders read it: the decoded

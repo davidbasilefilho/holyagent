@@ -244,7 +244,7 @@ describe("local mode and files that git tracks under .holyagent", () => {
       for (const ignoreCase of [true, false])
         for (const path of [".HolyAgent/x", ".HOLYAGENT"]) {
           const failure = await Effect.runPromise(
-            Effect.flip(commitScope([path], "/", mode, ignoreCase)),
+            Effect.flip(commitScope([path], mode, ignoreCase)),
           )
           expect(failure.message).toContain("Intent state")
         }
@@ -253,10 +253,10 @@ describe("local mode and files that git tracks under .holyagent", () => {
   test("the short name of the state folder is refused in every mode, in any case", async () => {
     for (const mode of ["local", "branch", "work"] as const)
       for (const path of ["HOLYAG~1", "holyag~1/x", "HolyAg~12/a/b"]) {
-        const failure = await Effect.runPromise(Effect.flip(commitScope([path], "/", mode, true)))
+        const failure = await Effect.runPromise(Effect.flip(commitScope([path], mode, true)))
         expect(failure.message).toContain("short name")
       }
-    expect(await Effect.runPromise(commitScope(["src/HOLYAG~1"], "/", "local"))).toEqual([
+    expect(await Effect.runPromise(commitScope(["src/HOLYAG~1"], "local"))).toEqual([
       "src/HOLYAG~1",
     ])
   })

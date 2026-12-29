@@ -1,5 +1,5 @@
 import { lstat, realpath } from "node:fs/promises"
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path"
+import { basename, dirname, isAbsolute, join, resolve } from "node:path"
 
 import { Effect, Option } from "effect"
 
@@ -39,7 +39,7 @@ const canonical = (path: string): Effect.Effect<string, InvalidDraft> =>
     }),
   )
 
-const comparable = (path: string) => resolve(path).split(sep).join("/").toLowerCase()
+const comparable = (path: string) => resolve(path).toLowerCase()
 const contains = (parent: string, child: string) =>
   child === parent || child.startsWith(parent.endsWith("/") ? parent : `${parent}/`)
 const overlaps = (a: string, b: string) => contains(a, b) || contains(b, a)
@@ -53,10 +53,10 @@ const worksIn = (root: string, target: string) =>
 
 /**
  * Whether `target`, which resolves to `resolved`, is a file of the worktree whose real root is
- * `root`, written through a link that lies above that root (`/var` for `/private/var` on macOS, a
- * short Windows name). Git lists a worktree by its real path, so such a spelling matches no root as
- * written. The target is only respelled when what it writes below the root is what it resolves to
- * and the folder it names as the root is that real folder, not a link to it.
+ * `root`, written through a link that lies above that root (`/var` for `/private/var` on macOS).
+ * Git lists a worktree by its real path, so such a spelling matches no root as written. The target
+ * is only respelled when what it writes below the root is what it resolves to and the folder it
+ * names as the root is that real folder, not a link to it.
  */
 const respelled = (root: string, target: string, resolved: string) =>
   Effect.gen(function* () {
@@ -64,14 +64,14 @@ const respelled = (root: string, target: string, resolved: string) =>
     const there = comparable(resolved)
     if (!worksIn(real, there)) return false
     const tail = there.slice(real.length).split("/").filter(Boolean)
-    const parts = resolve(target).split(sep)
+    const parts = resolve(target).split("/")
     const written = parts.slice(parts.length - tail.length)
     if (
       written.length !== tail.length ||
       written.some((part, at) => part.toLowerCase() !== tail[at])
     )
       return false
-    const anchor = parts.slice(0, parts.length - tail.length).join(sep)
+    const anchor = parts.slice(0, parts.length - tail.length).join("/")
     const info = yield* io(anchor, () => lstat(anchor))
     return !info.isSymbolicLink() && comparable(yield* canonical(anchor)) === real
   }).pipe(Effect.catch(() => Effect.succeed(false)))

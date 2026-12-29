@@ -359,7 +359,7 @@ test("initial discovery includes a registered worktree whose path contains a new
   }
 })
 
-// Completing a real Git migration includes repeated native ACL checks on Windows.
+// Completing a real Git migration starts many processes.
 const terminalBudget = 5_000
 
 const terminalSweepRevocation = async () => {

@@ -5,7 +5,6 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { defaultConfig } from "@holyagent/core/config/schema.ts"
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { type AgentKind, BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -92,22 +91,21 @@ describe("the runtime scripts", () => {
       .split("\n")
       .find((entry) => entry.startsWith('exec "$bun" '))
     // `exec "$bun"` and `"$@"` are the wrapper's own; the rest, with the shell quoting and the
-    // wrapper's folder removed, is the flags and the file, which `runtimeArgs` repeats with only
-    // the file's name left of each path (a path module that keeps its last part).
+    // wrapper's folder removed, is the flags and the file, which `runtimeArgs` repeats once
+    // the scripts folder is removed from its paths.
     const wrapped = (line ?? "")
       .split(" ")
       .slice(2, -1)
       .map((word) => word.replaceAll('"', "").replaceAll("$here/", ""))
     expect(wrapped.length).toBeGreaterThan(1)
-    expect(wrapped).toEqual([...runtimeArgs("/pkg", { join: (...parts) => parts.at(-1) ?? "" })])
+    expect(wrapped).toEqual(runtimeArgs("/pkg").map((word) => word.replaceAll("/pkg/scripts/", "")))
   })
 
   test(
     "the sh wrapper runs the bundle",
     async () => {
       const root = await mkdtemp(join(tmpdir(), "holyagent-pi-bundle-run-"))
-      // `/` only: the shell reads a script path without one as a bare name, as it is on Windows.
-      const wrapper = toPosix(join(REPOSITORY, DIST_DIRECTORY, "scripts/holyagent"))
+      const wrapper = join(REPOSITORY, DIST_DIRECTORY, "scripts/holyagent")
       const run = await $`sh ${wrapper} --version`
         .cwd(root)
         .env({ ...process.env, HOLYAGENT_HOME: join(root, "home") })
@@ -148,12 +146,9 @@ describe("the specialists", () => {
   test("the kinds differ in tools as the config decides", () => {
     const tools = (kind: AgentKind) => agentTools(config, kind)
     for (const kind of ["reader", "writer", "visual"] as const) {
-      // A shell is `bash` and Windows' `powershell` together.
       expect(tools(kind)).toContain("bash")
-      expect(tools(kind)).toContain("powershell")
     }
     expect(tools("inspector")).not.toContain("bash")
-    expect(tools("inspector")).not.toContain("powershell")
     expect(tools("inspector").some((tool) => tool.startsWith("mcp__t3"))).toBe(true)
     expect(tools("inspector")).toContain("mcp__holyagent_cua_driver__get_window_state")
     for (const { kind } of BASE_AGENTS)

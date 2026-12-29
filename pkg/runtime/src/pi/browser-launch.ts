@@ -117,13 +117,13 @@ export const chromiumArguments = (profile: string, sandbox: boolean): ReadonlyAr
 
 /**
  * The variables of the inherited environment that reach the browser-use server (`uvx` and the
- * Python it runs), matched without regard to case because Windows names are case-insensitive, and
- * every `LC_*`. Only what a process needs to run, find its programs, reach the network through the
- * person's proxy and certificates, and reuse uv's cache and the Python it installed (the XDG cache
- * and data folders and `UV_PYTHON_INSTALL_DIR` only say where that lives). Everything else stays
- * behind: `UV_INDEX*`, `UV_FIND_LINKS`, `PIP_*` and `PYTHONPATH` could redirect where the code of a
- * server with browser control comes from, and the provider API keys and tokens of the environment
- * would otherwise reach the Python that `browser_exec` runs.
+ * Python it runs), matched without regard to case, and every `LC_*`. Only what a process needs to
+ * run, find its programs, reach the network through the person's proxy and certificates, and reuse
+ * uv's cache and the Python it installed (the XDG cache and data folders and
+ * `UV_PYTHON_INSTALL_DIR` only say where that lives). Everything else stays behind: `UV_INDEX*`,
+ * `UV_FIND_LINKS`, `PIP_*` and `PYTHONPATH` could redirect where the code of a server with browser
+ * control comes from, and the provider API keys and tokens of the environment would otherwise reach
+ * the Python that `browser_exec` runs.
  */
 export const SERVER_ENVIRONMENT_ALLOWLIST: ReadonlyArray<string> = [
   "PATH",
@@ -149,17 +149,6 @@ export const SERVER_ENVIRONMENT_ALLOWLIST: ReadonlyArray<string> = [
   "UV_PYTHON_INSTALL_DIR",
   "XDG_CACHE_HOME",
   "XDG_DATA_HOME",
-  // Windows needs these to start a process and to find its profile and programs.
-  "SYSTEMROOT",
-  "SYSTEMDRIVE",
-  "WINDIR",
-  "COMSPEC",
-  "PATHEXT",
-  "USERPROFILE",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "PROGRAMDATA",
-  "PROGRAMFILES",
 ]
 
 const ALLOWED_NAMES: ReadonlySet<string> = new Set(SERVER_ENVIRONMENT_ALLOWLIST)
@@ -382,11 +371,7 @@ const terminateGroup = (child: Pick<Subprocess, "pid">) =>
  * signalled even when the child exited already: the helpers it started (Chromium's renderers, a
  * server's workers) stay in the group and outlive their leader. Once the leader is reaped its pid
  * could in principle belong to an unrelated group, but a group id is not reused while any member
- * lives, and an empty group only answers ESRCH, so the signal is the safer side of that risk. On
- * Windows, which has no group signals, `taskkill /T /F` ends the whole tree at once, since waiting
- * out a grace for a process with no signal to ask it gives it nothing; a child that exited already
- * is left alone there, because Windows reuses the pid of a reaped process. `platform` is a
- * parameter so a test can stand in for either system.
+ * lives, and an empty group only answers ESRCH, so the signal is the safer side of that risk.
  */
 export const stopGroup = (child: Pick<Subprocess, "pid" | "kill" | "exited" | "exitCode">) =>
   Effect.gen(function* () {

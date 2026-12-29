@@ -10,7 +10,7 @@ import { Effect } from "effect"
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
-import { fixturePiProbe, programName, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
+import { fixturePiProbe, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
 
 let home: string
 let remove: () => Promise<void>
@@ -41,7 +41,6 @@ const settings = () => join(home, "claude", "settings.json")
 
 const publicEnv = () => ({
   HOME: home,
-  USERPROFILE: home,
   XDG_CONFIG_HOME: join(home, "config"),
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   PI_CODING_AGENT_DIR: join(home, "pi"),
@@ -88,9 +87,6 @@ const packagedCli = async (
       cwd,
       env: {
         ...publicEnv(),
-        ...(process.platform === "win32"
-          ? { SystemRoot: process.env["SystemRoot"], WINDIR: process.env["WINDIR"] }
-          : {}),
         ...extra,
       },
       stdin: "pipe",
@@ -123,7 +119,6 @@ describe("public setup harnesses", () => {
     const opts = ["setup", "codex", "--non-interactive", "--dry-run"]
     const env = {
       HOME: nativeHome,
-      USERPROFILE: home,
       HOLYAGENT_HOME: holyagentHome,
     }
     for (const [flags, configured, expected] of [
@@ -165,7 +160,6 @@ describe("public setup harnesses", () => {
       const before = await Bun.file(otherFile).text()
       const env = {
         HOME: nativeHome,
-        USERPROFILE: home,
         CLAUDE_CONFIG_DIR: envDir,
       }
       const preview = await packagedCli([...args, "--dry-run"], env)
@@ -210,7 +204,7 @@ describe("public setup harnesses", () => {
       quietStartup: true,
     }
     await mkdir(transientBin, { recursive: true })
-    await writeFile(join(transientBin, programName("pi")), "", { mode: 0o755 })
+    await writeFile(join(transientBin, "pi"), "", { mode: 0o755 })
     await writePiProbeExecutable(durableBin)
     await mkdir(join(home, "t3"), { recursive: true })
     await Bun.write(
@@ -276,7 +270,7 @@ describe("public setup harnesses", () => {
   test("Pi and Claude setup and undo only touch their own settings even with Pi on PATH", async () => {
     const bin = join(home, "bin")
     await mkdir(bin)
-    await writeFile(join(bin, programName("pi")), "", { mode: 0o755 })
+    await writeFile(join(bin, "pi"), "", { mode: 0o755 })
     const config = await Effect.runPromise(defaultConfig)
     await Bun.write(
       join(home, ".holyagent", "config.json"),

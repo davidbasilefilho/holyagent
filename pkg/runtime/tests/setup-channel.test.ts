@@ -26,7 +26,6 @@ const readJson = async (file: string) => (await Bun.file(file).json()) as Record
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   PATH: dirname(process.execPath),
   TERM: "xterm",

@@ -63,14 +63,13 @@ const entries = (stdout: string) => {
  * `https://github.com/org/repo` name the same project. A local path stays a path.
  */
 export const projectEntry = (url: string): string => {
-  const text = url.trim().replace(/\\/g, "/")
+  const text = url.trim()
   const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]*)(?::\d*)?(\/.*)?$/i.exec(text)
   const scp = /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)(.*)$/.exec(text)
-  const drive = /^[a-z]:\//i.test(text)
   const joined =
     scheme !== null
       ? `${scheme[1] ?? ""}/${scheme[2] ?? ""}`
-      : scp !== null && !drive
+      : scp !== null
         ? `${scp[1] ?? ""}/${scp[2] ?? ""}`
         : text
   return joined

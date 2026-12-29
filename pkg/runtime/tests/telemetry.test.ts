@@ -58,7 +58,6 @@ const telemetry = () => join(data, "telemetry")
 const environmentOf = (env: Record<string, string>): Record<string, string> => ({
   PATH: process.env.PATH ?? "",
   HOME: root,
-  USERPROFILE: root,
   CLAUDE_PLUGIN_DATA: data,
   HOLYAGENT_TELEMETRY: "on",
   GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
@@ -538,7 +537,6 @@ describe("the background sync under Pi and Codex", () => {
   const codexRuns = async () => {
     const env = {
       HOME: root,
-      USERPROFILE: root,
       HOLYAGENT_HOST: "codex",
       CODEX_HOME: join(root, "codex-home"),
       HOLYAGENT_TELEMETRY: "on",

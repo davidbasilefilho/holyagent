@@ -1,6 +1,6 @@
 import { lstatSync, realpathSync } from "node:fs"
 import { homedir } from "node:os"
-import { posix, win32 } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { type PiPackageName, piPackageSourceMatches } from "@holyagent/core/config/pi-packages.ts"
@@ -57,8 +57,8 @@ export interface ToolTraits {
   readonly mcp?: boolean
 }
 
-/** The shell tools of Pi. */
-const SHELL_TOOLS: ReadonlySet<string> = new Set(["bash", "powershell"])
+/** The shell tool of Pi. */
+const SHELL_TOOL = "bash"
 
 /** The tools that write one file, by the `path` of their input. */
 const FILE_TOOLS: ReadonlySet<string> = new Set(["write", "edit"])
@@ -289,31 +289,7 @@ export const PROTECTED_FOLDERS: ReadonlyArray<string> = [
   ".agents",
 ]
 
-/** The platform a path is read on, and the home folder a leading `~` stands for. */
-export interface PathHost {
-  readonly platform: NodeJS.Platform
-  readonly home: string
-}
-
-/** The host this process runs on: the platform paths are read on and the user's home folder. */
-export const currentHost = (): PathHost => ({ platform: process.platform, home: homedir() })
-
-// The path functions of a platform: Windows paths use backslashes and ignore case.
-const pathsOf = (host: PathHost) => (host.platform === "win32" ? win32 : posix)
-
 const UNICODE_SPACES = /[  -   　]/g
-
-// A Git Bash, MSYS, Cygwin or WSL drive path (`/c/Users/me`, `/mnt/c/x`, `/cygdrive/c/x`), which
-// Pi maps to the drive path Windows opens (`normalizeWindowsShellPath`).
-const SHELL_DRIVE_PATH = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i
-
-const shellDrivePath = (path: string): string => {
-  if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return path
-  const match = SHELL_DRIVE_PATH.exec(path)
-  return match === null
-    ? path
-    : `${(match[1] ?? "").toUpperCase()}:\\${(match[2] ?? "").replaceAll("/", "\\")}`
-}
 
 const errorCode = (error: unknown): string | undefined =>
   typeof error === "object" && error !== null && "code" in error && typeof error.code === "string"
@@ -334,95 +310,56 @@ const probe = <A>(run: () => A): Probe<A> =>
   )
 
 // The path as Pi's write and edit tools read it (`resolveToCwd`): Unicode spaces become spaces, a
-// leading `@` goes, on Windows a Git Bash drive path becomes a drive path, `~` and `~/` (`~\` on
-// Windows) are the home folder, a `file://` URL is its path, and a relative path is taken against
-// the project root. `undefined` for a URL that is not a path.
-const piPath = (input: string, root: string, host: PathHost): string | undefined => {
-  const paths = pathsOf(host)
-  const windows = host.platform === "win32"
+// leading `@` goes, `~` and `~/` are the home folder, a `file://` URL is its path, and a relative
+// path is taken against the project root. `undefined` for a URL that is not a path.
+const piPath = (input: string, root: string): string | undefined => {
   let text = input.replace(UNICODE_SPACES, " ")
   if (text.startsWith("@")) text = text.slice(1)
-  if (windows) text = shellDrivePath(text)
-  if (text === "~") text = host.home
-  else if (text.startsWith("~/") || (windows && text.startsWith("~\\")))
-    text = paths.join(host.home, text.slice(2))
+  if (text === "~") text = homedir()
+  else if (text.startsWith("~/")) text = join(homedir(), text.slice(2))
   if (text.startsWith("file://")) {
-    const url = probe(() => fileURLToPath(text, { windows }))
+    const url = probe(() => fileURLToPath(text))
     if (!url.found) return undefined
     text = url.value
   }
-  return paths.resolve(root, text)
+  return resolve(root, text)
 }
 
 // The path with every link that exists resolved: the deepest ancestor that exists is resolved by
 // the file system, and the part below it, which does not exist yet, follows as written. A link that
 // leads nowhere, or one the file system will not resolve, gives `undefined`: where a write through
-// it would land is not known. A path of another platform than this process runs on has no file
-// system to ask and stays as it is.
-const throughLinks = (path: string, host: PathHost): string | undefined => {
-  if (host.platform !== process.platform) return path
-  const paths = pathsOf(host)
+// it would land is not known.
+const throughLinks = (path: string): string | undefined => {
   const tail: Array<string> = []
   let current = path
   for (;;) {
     const real = probe(() => realpathSync(current))
-    if (real.found) return paths.join(real.value, ...tail)
+    if (real.found) return join(real.value, ...tail)
     if (real.code !== "ENOENT") return undefined
     // The path itself exists but its target does not: a dangling link.
     if (probe(() => lstatSync(current)).found) return undefined
-    const parent = paths.dirname(current)
+    const parent = dirname(current)
     if (parent === current) return path
-    tail.unshift(paths.basename(current))
+    tail.unshift(basename(current))
     current = parent
   }
 }
 
-// The short (8.3) name Windows gives a folder, before its `~N`: the name without its leading dots,
-// cut to six characters (`.git` is `GIT~1`).
-const shortStem = (folder: string): string => folder.replace(/^\.+/, "").slice(0, 6)
-
-// Whether a path part names a protected folder. On Windows the folder also opens under an alias:
-// trailing dots and spaces are dropped (`.git.`), a stream suffix is ignored (`.git::$INDEX_ALLOCATION`)
-// and the short name (`GIT~1`) stands for it.
-const isProtectedName = (part: string, host: PathHost): boolean => {
-  const name = part.toLowerCase()
-  if (PROTECTED_FOLDERS.includes(name)) return true
-  if (host.platform !== "win32") return false
-  const bare = (name.split(":")[0] ?? name).replace(/[. ]+$/, "")
-  const short = /^(.+)~\d+$/.exec(bare)?.[1]
-  return PROTECTED_FOLDERS.some(
-    (folder) => bare === folder || (short !== undefined && short === shortStem(folder)),
-  )
-}
-
 /**
  * Whether a write to `path` goes to review, and why: the path is read as Pi's tools read it (a
- * leading `@`, `~`, a `file://` URL, and on Windows `~\` and Git Bash drive paths), resolved
- * through the links that exist, and compared with the project root (itself resolved). A target
- * outside the root, or one that cannot be resolved, is `write-outside-root`; one inside it that has
- * a protected folder (see {@link PROTECTED_FOLDERS}, with its Windows aliases) among its parts is
- * `protected-path`. `host` is the platform and home folder the path is read on, this process's by
- * default.
+ * leading `@`, `~`, a `file://` URL), resolved through the links that exist, and compared with the
+ * project root (itself resolved). A target outside the root, or one that cannot be resolved, is
+ * `write-outside-root`; one inside it that has a protected folder (see {@link PROTECTED_FOLDERS})
+ * among its parts is `protected-path`.
  */
-export const writeTrigger = (
-  path: string,
-  root: string,
-  host: PathHost = currentHost(),
-): Trigger | undefined => {
-  const paths = pathsOf(host)
-  const target = piPath(path, root, host)
-  const real = target === undefined ? undefined : throughLinks(target, host)
-  const base = paths.resolve(root)
-  const away =
-    real === undefined ? undefined : paths.relative(throughLinks(base, host) ?? base, real)
-  if (
-    away === undefined ||
-    away === ".." ||
-    away.startsWith(`..${paths.sep}`) ||
-    paths.isAbsolute(away)
-  )
+export const writeTrigger = (path: string, root: string): Trigger | undefined => {
+  const target = piPath(path, root)
+  const real = target === undefined ? undefined : throughLinks(target)
+  const base = resolve(root)
+  const away = real === undefined ? undefined : relative(throughLinks(base) ?? base, real)
+  if (away === undefined || away === ".." || away.startsWith(`..${sep}`) || isAbsolute(away))
     return { kind: "write-outside-root", reason: `${path} is outside the project root` }
-  return away.split(paths.sep).some((part) => isProtectedName(part, host))
+  return away.split(sep).some((part) => PROTECTED_FOLDERS.includes(part.toLowerCase()))
     ? {
         kind: "protected-path",
         reason: `${path} is in a folder that holds git or agent configuration, which Codex's sandbox keeps read-only`,
@@ -447,12 +384,8 @@ const writtenPath = (input: Readonly<Record<string, unknown>>): string | undefin
   stringInput(input, "path") ?? stringInput(input, "file_path")
 
 // The first trigger among the paths of a write, an outside path ahead of a protected one.
-const firstTrigger = (
-  paths: ReadonlyArray<string>,
-  root: string,
-  host: PathHost,
-): Trigger | undefined => {
-  const triggers = paths.flatMap((path) => writeTrigger(path, root, host) ?? [])
+const firstTrigger = (paths: ReadonlyArray<string>, root: string): Trigger | undefined => {
+  const triggers = paths.flatMap((path) => writeTrigger(path, root) ?? [])
   return triggers.find((trigger) => trigger.kind === "write-outside-root") ?? triggers[0]
 }
 
@@ -501,9 +434,8 @@ export const classify = (
   call: ToolCallInput,
   root: string,
   traits: ToolTraits = {},
-  host: PathHost = currentHost(),
 ): Trigger | undefined => {
-  if (SHELL_TOOLS.has(call.toolName)) {
+  if (call.toolName === SHELL_TOOL) {
     const command = stringInput(call.input, "command")
     if (command === undefined)
       return { kind: "command", reason: "the shell command could not be read" }
@@ -515,10 +447,10 @@ export const classify = (
   if (FILE_TOOLS.has(call.toolName)) {
     const path = writtenPath(call.input)
     if (path === undefined) return { kind: "write-outside-root", reason: "no path to write" }
-    return writeTrigger(path, root, host)
+    return writeTrigger(path, root)
   }
   if (call.toolName === PATCH_TOOL)
-    return firstTrigger(patchPaths(stringInput(call.input, "input") ?? ""), root, host)
+    return firstTrigger(patchPaths(stringInput(call.input, "input") ?? ""), root)
   if (NETWORK_TOOLS.test(call.toolName))
     return { kind: "network", reason: `${call.toolName} reaches the network` }
   if (traits.annotations?.readOnlyHint === true) return undefined
@@ -548,7 +480,7 @@ const truncated = (value: unknown): unknown => {
 export const actionJson = (call: ToolCallInput, root: string, trigger: Trigger): string =>
   JSON.stringify(
     {
-      tool: SHELL_TOOLS.has(call.toolName) ? "shell" : call.toolName,
+      tool: call.toolName === SHELL_TOOL ? "shell" : call.toolName,
       cwd: root,
       trigger: trigger.kind,
       trigger_reason: trigger.reason,

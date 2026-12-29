@@ -29,7 +29,6 @@ const SCRIPT = () => join(home, "scripts", "holyagent-cli.js")
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   HOLYAGENT_HOST: "claude",
   CLAUDE_PLUGIN_DATA: join(home, "data"),
   PI_CODING_AGENT_DIR: join(home, "pi-agent"),

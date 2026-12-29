@@ -3,7 +3,7 @@
 name: default-writer
 description: "Use for ordinary work that needs judgment: implementation, integration, debugging. Reads and edits files inside its ownership paths. The brief names the role."
 prompt_mode: replace
-tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, write, edit, bash, powershell, ext:builtin:codemode"
+tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, write, edit, bash, ext:builtin:codemode"
 ---
 
 # Specialist agent

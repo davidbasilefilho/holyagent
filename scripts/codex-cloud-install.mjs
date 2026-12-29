@@ -509,7 +509,6 @@ export function installCloud(env = process.env, localCandidate, annotate = () =>
     }
     const context7Env = {
       ...safeEnv,
-      USERPROFILE: home,
       XDG_CONFIG_HOME: join(home, ".config"),
       XDG_STATE_HOME: join(home, ".local", "state"),
       XDG_CACHE_HOME: join(home, ".cache"),

@@ -42,13 +42,10 @@ test("the preview identifies a fresh session and quotes its dedicated profile pa
   fixture(async (scratch) => {
     const home = join(await realpath(scratch), "profile's settings $HOME")
     const result = await Effect.runPromise(plan(home))
-    const windows = process.platform === "win32"
     const line = result.lines.find((value) => value.startsWith("~ Restart Codex"))
     expect(line).toContain("Setup does not start or change a session.")
     expect(line).toContain(
-      windows
-        ? `PowerShell command: $env:CODEX_HOME = '${home.replace("profile's", "profile''s")}'; codex`
-        : `Shell command: CODEX_HOME='${home.replace("profile's", "profile'\\''s")}' codex`,
+      `Shell command: CODEX_HOME='${home.replace("profile's", "profile'\\''s")}' codex`,
     )
     expect(result.lines).toContain(
       "~ Startup: native Codex delegation settings preserved (availability not verified)",

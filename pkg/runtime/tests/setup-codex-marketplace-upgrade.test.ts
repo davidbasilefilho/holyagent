@@ -1,4 +1,3 @@
-import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from "bun:ffi"
 import { expect, test } from "bun:test"
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { chmod, lstat, readdir, realpath, rm } from "node:fs/promises"
@@ -215,10 +214,7 @@ test("an exact earlier marketplace layout can be relinked and is no longer owned
     const originalReceipt = await Bun.file(receiptAt(old.home)).text()
     const receipt = JSON.parse(originalReceipt) as { files: Record<string, string> }
     const canonical = Object.keys(receipt.files).find((path) => path.endsWith("marketplace.json"))!
-    const alternate =
-      process.platform === "win32"
-        ? canonical.replaceAll("\\", "/")
-        : canonical.replaceAll("/", "\\")
+    const alternate = canonical.replaceAll("/", "\\")
     expect(alternate).not.toBe(canonical)
     await Bun.write(
       receiptAt(old.home),
@@ -725,105 +721,6 @@ const seedLegacyConfig = async (
   return before
 }
 
-// Use the named Win32 security APIs to create and inspect a real protected ACL on the
-// scratch config, independently of setup's handle/ReplaceFileW path and without a shell.
-const configAcl = (file: string, protect: boolean) => {
-  const p = FFIType.ptr
-  const u = FFIType.u32
-  const memory = dlopen("kernel32.dll", { LocalFree: { args: [p], returns: p } })
-  try {
-    const acl = dlopen("advapi32.dll", {
-      GetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p, p], returns: u },
-      SetNamedSecurityInfoW: { args: [p, u, u, p, p, p, p], returns: u },
-      ConvertSecurityDescriptorToStringSecurityDescriptorW: {
-        args: [p, u, u, p, p],
-        returns: FFIType.i32,
-      },
-    })
-    try {
-      const name = Buffer.from(file + "\0", "utf16le")
-      const fileObject = 1
-      const ownerAndDacl = 0x0000_0005
-      const protectedDacl = 0x8000_0004
-      // These cells contain only pointers written by the documented Win32 out parameters.
-      const outputPointer = (cell: BigUint64Array) => read.ptr(ptr(cell)) as Pointer | null
-      const withDescriptor = <T>(use: (descriptor: Pointer, dacl: Pointer | null) => T) => {
-        const descriptorOut = new BigUint64Array(1)
-        const daclOut = new BigUint64Array(1)
-        expect(
-          acl.symbols.GetNamedSecurityInfoW(
-            ptr(name),
-            fileObject,
-            ownerAndDacl,
-            null,
-            null,
-            ptr(daclOut),
-            null,
-            ptr(descriptorOut),
-          ),
-          "read fixture security descriptor",
-        ).toBe(0)
-        const descriptor = outputPointer(descriptorOut)
-        if (!descriptor) throw new Error("missing fixture security descriptor")
-        try {
-          return use(descriptor, outputPointer(daclOut))
-        } finally {
-          memory.symbols.LocalFree(descriptor)
-        }
-      }
-      if (protect) {
-        withDescriptor((_descriptor, dacl) => {
-          if (!dacl) throw new Error("fixture has no DACL to protect")
-          expect(
-            acl.symbols.SetNamedSecurityInfoW(
-              ptr(name),
-              fileObject,
-              protectedDacl,
-              null,
-              null,
-              dacl,
-              null,
-            ),
-            "protect fixture DACL without changing the owner",
-          ).toBe(0)
-        })
-      }
-      return withDescriptor((descriptor) => {
-        const sddlOut = new BigUint64Array(1)
-        const length = new Uint32Array(1)
-        expect(
-          acl.symbols.ConvertSecurityDescriptorToStringSecurityDescriptorW(
-            descriptor,
-            1,
-            ownerAndDacl,
-            ptr(sddlOut),
-            ptr(length),
-          ),
-          "read the fixture owner and DACL",
-        ).not.toBe(0)
-        const sddl = outputPointer(sddlOut)
-        if (!sddl) throw new Error("missing fixture owner and DACL text")
-        try {
-          const characters = length[0] ?? 0
-          if (characters < 2 || characters > 64 * 1024)
-            throw new Error("unexpected fixture DACL length")
-          const snapshot = Buffer.from(toArrayBuffer(sddl, 0, 2 * characters))
-            .toString("utf16le")
-            .replace(/\0$/, "")
-          expect(snapshot).toMatch(/^O:[^:]+D:P/)
-          return snapshot
-        } finally {
-          memory.symbols.LocalFree(sddl)
-        }
-      })
-    } finally {
-      acl.close()
-    }
-  } finally {
-    memory.close()
-  }
-}
-
 test("only the positively owned profile migrates after a minimum Codex 0.172.0 check", async () => {
   const fixture = await scratch("holyagent-codex-legacy-delegation-")
   try {
@@ -831,9 +728,8 @@ test("only the positively owned profile migrates after a minimum Codex 0.172.0 c
     const p = await profile(root, "selected profile")
     const unrelated = await profile(root, "unselected profile")
     const otherBefore = await seedLegacyConfig(unrelated)
-    const before = await seedLegacyConfig(p, ["\n[windows]", 'sandbox = "elevated"', ""].join("\n"))
-    const permissions =
-      process.platform === "win32" ? configAcl(p.config, true) : (await lstat(p.config)).mode
+    const before = await seedLegacyConfig(p, ["\n[history]", 'persistence = "none"', ""].join("\n"))
+    const permissions = (await lstat(p.config)).mode
     const syntheticAuth = join(p.home, "auth.json")
     await Bun.write(syntheticAuth, '{"synthetic":"unchanged"}\n')
     const preview = await p.apply({ dryRun: true, force: true })
@@ -846,9 +742,7 @@ test("only the positively owned profile migrates after a minimum Codex 0.172.0 c
     expect(await Bun.file(p.config).text()).toBe(
       before.replace("enabled = false\n", "").replace("multi_agent_v2 = false\n", ""),
     )
-    expect(
-      process.platform === "win32" ? configAcl(p.config, false) : (await lstat(p.config)).mode,
-    ).toBe(permissions)
+    expect((await lstat(p.config)).mode).toBe(permissions)
     expect(await Bun.file(unrelated.config).text()).toBe(otherBefore)
     expect(await Bun.file(syntheticAuth).text()).toBe('{"synthetic":"unchanged"}\n')
     expect((await p.apply()).lines.join("\n")).not.toContain("removed the two legacy")

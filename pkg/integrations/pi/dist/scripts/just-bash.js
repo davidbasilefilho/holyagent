@@ -77662,18 +77662,18 @@ var pathWithBunBin = (env, options) => {
   return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
 };
 var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value });
-var isInside = (api, parent, path) => {
-  const relative = api.relative(parent, path);
-  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+var isInside = (parent, path) => {
+  const relative = posix.relative(parent, path);
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${posix.sep}`) && !posix.isAbsolute(relative);
 };
-var checkoutAncestors = (api, cwd, fs) => {
+var checkoutAncestors = (cwd, fs) => {
   const roots = [];
-  for (let dir = cwd;; dir = api.dirname(dir)) {
+  for (let dir = cwd;; dir = posix.dirname(dir)) {
     try {
-      const path = api.join(dir, ".git");
+      const path = posix.join(dir, ".git");
       const marker = fs.lstatSync(path);
       if (marker.isDirectory()) {
-        const head = fs.lstatSync(api.join(path, "HEAD"));
+        const head = fs.lstatSync(posix.join(path, "HEAD"));
         if (head.isFile() || head.isSymbolicLink())
           roots.push(dir);
       } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
@@ -77683,19 +77683,19 @@ var checkoutAncestors = (api, cwd, fs) => {
       if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
         throw error;
     }
-    if (api.dirname(dir) === dir)
+    if (posix.dirname(dir) === dir)
       return roots;
   }
 };
-var isOutsideToolCheckouts = (api, paths) => {
+var isOutsideToolCheckouts = (paths) => {
   try {
-    return paths.every((path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0);
+    return paths.every((path) => checkoutAncestors(posix.dirname(path), nodeFileSystem).length === 0);
   } catch {
     return false;
   }
 };
-var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
-  if (!api.isAbsolute(cwd))
+var toolPathExclusions = (cwd, options = {}, fs = nodeFileSystem) => {
+  if (!posix.isAbsolute(cwd))
     return;
   try {
     const lexical = cwd;
@@ -77705,15 +77705,12 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
       const home = options.home;
       const physicalHome = fs.realpathSync(options.home);
       for (const root of roots) {
-        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+        if (posix.relative(home, root) === "" || posix.relative(physicalHome, root) === "")
           roots.delete(root);
       }
     }
     if (options.includeCheckout) {
-      for (const root of [
-        ...checkoutAncestors(api, lexical, fs),
-        ...checkoutAncestors(api, physical, fs)
-      ]) {
+      for (const root of [...checkoutAncestors(lexical, fs), ...checkoutAncestors(physical, fs)]) {
         roots.add(root);
         roots.add(fs.realpathSync(root));
       }
@@ -77726,10 +77723,10 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
 var strictWhich = (command, path, strict, lookup = which) => {
   if (!posix.isAbsolute(strict.cwd))
     return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  const excluded = strict.which === undefined ? toolPathExclusions(strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
   if (excluded === undefined)
     return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(posix, root, candidate));
+  const excludedPath = (candidate) => excluded.some((root) => isInside(root, candidate));
   const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
   if (trusted.length === 0)
     return null;
@@ -77739,7 +77736,7 @@ var strictWhich = (command, path, strict, lookup = which) => {
     if (strict.which === undefined) {
       try {
         const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts([found, physical]))
           return false;
       } catch {
         return false;
@@ -77916,28 +77913,8 @@ var frameLine = (frame) => `${JSON.stringify(frame)}
 var decodeRequest = decodeUnknownEffect2(fromJsonString2(ShellRequest), strict);
 var parseRequest = (text) => decodeRequest(text).pipe(mapError2((error) => new ProtocolError({ line: text, reason: error.message })));
 
-import { statSync as statSync5 } from "node:fs";
 import { constants as osConstants } from "node:os";
-import { posix as posix6 } from "node:path";
-
-var UNQUOTABLE = /["%^!]|\p{Cc}/u;
-var BARE_SYNTAX = /[&|<>()]/;
-var cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-};
-var isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
+import { resolve as resolve7 } from "node:path";
 
 init_chunk_RLC4S4X6();
 init_chunk_M2X42PA5();
@@ -97523,38 +97500,20 @@ var watchExit = (start) => {
 };
 
 import { accessSync as accessSync2, constants as constants4, readdirSync as readdirSync3, statSync as statSync4 } from "node:fs";
-import { posix as posix5, win32 as win322 } from "node:path";
-var variable = (env, name, platform = process.platform) => {
-  const key = platform === "win32" ? Object.keys(env).find((entry) => entry.toUpperCase() === name.toUpperCase()) : name;
-  const value = key === undefined ? undefined : env[key];
+import { join as join4 } from "node:path";
+var variable = (env, name) => {
+  const value = env[name];
   return value === "" ? undefined : value;
 };
-var pathFor = (platform) => platform === "win32" ? win322 : posix5;
-var ROOTED = { posix: /^\//, win32: /^(?:[a-zA-Z]:[\\/]|[\\/]{2})/ };
-var isRooted = (folder, platform) => ROOTED[platform === "win32" ? "win32" : "posix"].test(folder);
-var splitPath = (value, platform) => value.split(pathFor(platform).delimiter).map((folder) => platform === "win32" ? folder.replace(/^"(.*)"$/, "$1") : folder).filter((folder) => isRooted(folder, platform));
-var hostSearchFolders = (env, platform = process.platform) => {
-  const windows = platform === "win32";
-  const home = windows ? variable(env, "USERPROFILE", platform) ?? variable(env, "HOME", platform) : variable(env, "HOME", platform);
-  const joined = pathFor(platform).join;
-  const under = (base, ...parts) => base === undefined ? [] : [joined(base, ...parts)];
-  const bunInstall = variable(env, "BUN_INSTALL", platform);
-  const extra = windows ? [
-    ...under(bunInstall, "bin"),
-    ...under(home, ".bun", "bin"),
-    ...under(variable(env, "LOCALAPPDATA", platform), "mise", "shims"),
-    ...under(variable(env, "APPDATA", platform), "npm"),
-    ...under(variable(env, "ProgramFiles", platform), "Git", "cmd"),
-    ...under(variable(env, "ProgramW6432", platform), "Git", "cmd"),
-    ...under(variable(env, "LOCALAPPDATA", platform), "Programs", "Git", "cmd"),
-    ...under(variable(env, "ProgramFiles", platform), "GitHub CLI"),
-    ...under(variable(env, "SystemRoot", platform), "System32"),
-    ...under(variable(env, "SystemRoot", platform))
-  ] : [
-    ...under(bunInstall, "bin"),
+var isRooted = (folder) => folder.startsWith("/");
+var hostSearchFolders = (env) => {
+  const home = variable(env, "HOME");
+  const under = (base, ...parts) => base === undefined ? [] : [join4(base, ...parts)];
+  const extra = [
+    ...under(variable(env, "BUN_INSTALL"), "bin"),
     ...under(home, ".bun", "bin"),
     ...under(home, ".local", "bin"),
-    ...under(variable(env, "MISE_DATA_DIR", platform) ?? (home === undefined ? undefined : posix5.join(home, ".local", "share", "mise")), "shims"),
+    ...under(variable(env, "MISE_DATA_DIR") ?? (home === undefined ? undefined : join4(home, ".local", "share", "mise")), "shims"),
     ...under(home, ".cargo", "bin"),
     "/opt/homebrew/bin",
     "/home/linuxbrew/.linuxbrew/bin",
@@ -97562,88 +97521,33 @@ var hostSearchFolders = (env, platform = process.platform) => {
     "/usr/bin",
     "/bin"
   ];
-  const seen = new Set;
-  return [
-    ...splitPath(variable(env, "PATH", platform) ?? "", platform),
-    ...extra.filter((folder) => isRooted(folder, platform))
-  ].filter((folder) => {
-    const key = windows ? folder.toLowerCase() : folder;
-    if (seen.has(key))
-      return false;
-    seen.add(key);
-    return true;
-  });
+  return [...new Set([...pathFolders(env["PATH"]), ...extra.filter(isRooted)])];
 };
-var pathFolders = (value, platform = process.platform) => splitPath(value ?? "", platform);
-var hostPathValue = (env, platform = process.platform) => hostSearchFolders(env, platform).join(pathFor(platform).delimiter);
-var programExtensions = (env) => (variable(env, "PATHEXT", "win32") ?? ".COM;.EXE;.BAT;.CMD").split(";").filter((extension) => extension.startsWith(".")).map((extension) => extension.toLowerCase());
+var pathFolders = (value) => (value ?? "").split(":").filter(isRooted);
+var hostPathValue = (env) => hostSearchFolders(env).join(":");
 var COMMAND_NAME = /^[A-Za-z0-9_][A-Za-z0-9._+@-]*$/;
 var readNames = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => [])));
-var isRunnable = (path, windows) => runSync2(try_2(() => {
+var isRunnable = (path) => runSync2(try_2(() => {
   if (!statSync4(path).isFile())
     return false;
-  if (!windows)
-    accessSync2(path, constants4.X_OK);
+  accessSync2(path, constants4.X_OK);
   return true;
 }).pipe(orElseSucceed2(() => false)));
-var programName = (entry, platform, extensions) => {
-  if (platform !== "win32")
-    return COMMAND_NAME.test(entry) ? { name: entry, rank: 0 } : undefined;
-  const dot = entry.lastIndexOf(".");
-  const rank = extensions.indexOf(dot < 0 ? "" : entry.slice(dot).toLowerCase());
-  const name = entry.slice(0, dot < 0 ? entry.length : dot).toLowerCase();
-  return rank < 0 || !COMMAND_NAME.test(name) ? undefined : { name, rank };
-};
-var scanHostPrograms = (folders, platform = process.platform, extensions = []) => sync2(() => {
-  const windows = platform === "win32";
+var scanHostPrograms = (folders) => sync2(() => {
   const found = new Map;
-  for (const folder of folders) {
-    const here = new Map;
-    for (const entry of readNames(folder)) {
-      const named = programName(entry, platform, extensions);
-      if (named === undefined || found.has(named.name))
+  for (const folder of folders)
+    for (const name of readNames(folder)) {
+      if (!COMMAND_NAME.test(name) || found.has(name))
         continue;
-      const best = here.get(named.name);
-      const path = pathFor(platform).join(folder, entry);
-      if ((best === undefined || named.rank < best.rank) && isRunnable(path, windows))
-        here.set(named.name, { path, rank: named.rank });
+      const path = join4(folder, name);
+      if (isRunnable(path))
+        found.set(name, path);
     }
-    for (const [name, { path }] of here)
-      found.set(name, path);
-  }
   return found;
 });
 
-var DRIVE_PATH = /^([A-Za-z]):(?:[\\/]+(.*))?$/;
-var VIRTUAL_DRIVE = /^\/([a-z])(?:\/(.*))?$/;
-var toVirtualPath = (hostPath, platform = process.platform) => {
-  if (platform !== "win32")
-    return hostPath;
-  const drive = DRIVE_PATH.exec(hostPath);
-  if (drive === null)
-    return hostPath.replaceAll("\\", "/");
-  const rest = (drive[2] ?? "").replaceAll("\\", "/");
-  return `/${(drive[1] ?? "").toLowerCase()}${rest === "" ? "" : `/${rest}`}`;
-};
-var toHostPath = (virtualPath, drives, platform = process.platform) => {
-  if (platform !== "win32")
-    return virtualPath;
-  const drive = VIRTUAL_DRIVE.exec(virtualPath);
-  const letter = drive?.[1];
-  if (letter === undefined || !drives.has(letter))
-    return virtualPath;
-  return `${letter.toUpperCase()}:\\${(drive?.[2] ?? "").replaceAll("/", "\\")}`;
-};
-var toHostArgument = (argument, drives, platform = process.platform) => {
-  if (platform !== "win32")
-    return argument;
-  const drive = VIRTUAL_DRIVE.exec(argument);
-  return drive?.[2] === undefined || drive[2] === "" ? argument : toHostPath(argument, drives, platform);
-};
-var DRIVE_ROOTS = Array.from({ length: 26 }, (_, index) => `${String.fromCharCode(65 + index)}:\\`);
-
 import { closeSync, openSync, readSync } from "node:fs";
-import { basename as basename4, extname } from "node:path";
+import { basename as basename4 } from "node:path";
 var RUNNER = "holyagent-run";
 var RUNNER_PATH = `/usr/bin/${RUNNER}`;
 var SHELL_INTERPRETERS = new Set(["sh", "bash", "dash", "ash"]);
@@ -97662,12 +97566,9 @@ var interpreterOf = (head) => {
   const name = basename4(first);
   return name === "env" ? basename4(rest.find((word) => !word.startsWith("-") && !word.includes("=")) ?? "") : name;
 };
-var programKind = (path, platform, extensions) => {
-  const windows = platform === "win32";
-  if (!isRunnable(path, windows))
+var programKind = (path) => {
+  if (!isRunnable(path))
     return;
-  if (windows && extensions.includes(extname(path).toLowerCase()))
-    return "native";
   const head = runSync2(readHead(path));
   if (head === undefined)
     return;
@@ -97679,8 +97580,7 @@ var programKind = (path, platform, extensions) => {
 var trampoline = (path) => `#!/bin/sh
 ${RUNNER_PATH} '${path.replaceAll("'", "'\\''")}' "$@"
 `;
-var withProgramLaunch = (fs, options) => {
-  const windows = options.platform === "win32";
+var withProgramLaunch = (fs) => {
   const recent = [];
   return new Proxy(fs, {
     get: (target, name) => {
@@ -97694,15 +97594,9 @@ var withProgramLaunch = (fs, options) => {
         recent.push([name, path]);
         if (recent.length > 2)
           recent.shift();
-        if (asScript && programKind(options.toHost(path), options.platform, options.extensions) === "native")
-          return runPromise2(succeed6(trampoline(options.toHost(path))));
-        const result = Reflect.apply(member, target, args);
-        if (!windows || name !== "stat" && name !== "lstat" || !options.extensions.includes(extname(path).toLowerCase()))
-          return result;
-        return result.then((stat) => ({
-          ...stat,
-          mode: stat.mode | 73
-        }));
+        if (asScript && programKind(path) === "native")
+          return runPromise2(succeed6(trampoline(path)));
+        return Reflect.apply(member, target, args);
       };
     }
   });
@@ -97785,7 +97679,6 @@ var emitData = (emit, bytes) => {
       data: Buffer.from(bytes.subarray(at, at + CHUNK_BYTES)).toString("base64")
     });
 };
-var folderExists = (path) => runSync2(try_2(() => statSync5(path).isDirectory()).pipe(orElseSucceed2(() => false)));
 var isSingleHostCommand = (command, isHost) => runSync2(try_2(() => {
   const [statement, ...more] = Le10(command).statements;
   if (statement === undefined || more.length > 0 || statement.background)
@@ -97811,37 +97704,20 @@ var emittedOrder = (log, stdout, stderr) => {
   const merged = stderr.length === 0 && Buffer.concat([out, err]).equals(stdout);
   return separate || merged ? log.map((entry) => entry.bytes) : undefined;
 };
-var hostLaunch = (path, args, platform, cmdProgram = "cmd.exe") => {
-  if (platform !== "win32" || !isBatchFile(path))
-    return { ok: true, cmd: [path, ...args] };
-  const launch = cmdExeArguments(path, args);
-  return launch.ok ? { ok: true, cmd: [cmdProgram, ...launch.args] } : launch;
-};
-var isPathName = (name, platform) => platform === "win32" ? name.toUpperCase() === "PATH" : name === "PATH";
-var childPath = (run, shellPath) => hostPathValue({
-  ...Object.fromEntries(Object.entries(run.env).filter(([name]) => !isPathName(name, run.platform))),
-  PATH: machinePath(shellPath, run.drives, run.platform)
-}, run.platform);
-var machinePath = (value, drives, platform) => {
+var childPath = (run, shellPath) => hostPathValue({ ...run.env, PATH: machinePath(shellPath) });
+var machinePath = (value) => {
   const entries = (value ?? "").split(":");
   const own = SHELL_PATH.split(":");
   const at = entries.findIndex((_, index) => own.every((entry, step) => entries[index + step] === entry));
   const kept = at < 0 ? entries : [...entries.slice(0, at), ...entries.slice(at + own.length)];
-  const separator = pathFor(platform).delimiter;
-  return pathFolders(kept.filter((folder) => folder !== "").map((folder) => toHostPath(folder, drives, platform)).join(separator), platform).filter((folder, index, all) => all.indexOf(folder) === index).join(separator);
+  return [...new Set(pathFolders(kept.join(":")))].join(":");
 };
 var endState = (input) => {
   const changes = envChanges(input.before, input.after);
   const finalPath = input.after["PATH"];
   return {
-    cwd: toHostPath(input.cwd, input.drives, input.platform),
-    changes: finalPath === undefined || finalPath === input.startPath ? changes : {
-      ...changes,
-      set: {
-        ...changes.set,
-        [input.pathKey ?? "PATH"]: machinePath(finalPath, input.drives, input.platform)
-      }
-    }
+    cwd: input.cwd,
+    changes: finalPath === undefined || finalPath === input.startPath ? changes : { ...changes, set: { ...changes.set, PATH: machinePath(finalPath) } }
   };
 };
 var exitCodeOf = (code, signal) => code ?? 128 + (typeof signal === "number" ? signal : signal === null ? 0 : osConstants.signals[signal] ?? 0);
@@ -97852,13 +97728,10 @@ var runHost = (path, args, ctx, run) => gen2(function* () {
     ...ctx.exportedEnv ?? Object.fromEntries(ctx.env),
     PATH: childPath(run, ctx.env.get("PATH"))
   };
-  const launch = hostLaunch(path, args.map((arg) => toHostArgument(arg, run.drives, run.platform)), run.platform, run.cmdProgram);
-  if (!launch.ok)
-    return yield* fail5(new ShellFailed({ reason: launch.reason }));
   const proc = yield* try_2({
     try: () => spawnProcess({
-      cmd: [...launch.cmd],
-      cwd: toHostPath(ctx.cwd, run.drives, run.platform),
+      cmd: [path, ...args],
+      cwd: ctx.cwd,
       env,
       stdin: stdin.length > 0 ? stdin : "ignore",
       stdout: "pipe",
@@ -97919,14 +97792,9 @@ var runJsExec = (args, ctx) => gen2(function* () {
 })));
 var runShell = (request, options) => gen2(function* () {
   yield* sync2(installStableWaitAsync);
-  const platform = options.platform ?? process.platform;
-  const windows = platform === "win32";
-  const folders = hostSearchFolders(request.env, platform);
-  const extensions = windows ? programExtensions(request.env) : [];
-  const hosts = yield* scanHostPrograms(folders, platform, extensions);
+  const hosts = yield* scanHostPrograms(hostSearchFolders(request.env));
   const coreNames = Td().filter((name) => !UNAVAILABLE_BUILTINS.includes(name));
   const plan = planCommands(hosts, [...coreNames, ...Md()]);
-  const drives = new Set(windows ? DRIVE_ROOTS.filter((root) => folderExists(root)).map((root) => (root[0] ?? "").toLowerCase()) : []);
   const outsideEnv = {};
   const shellEnv = {};
   for (const [name, value] of Object.entries(request.env))
@@ -97934,25 +97802,16 @@ var runShell = (request, options) => gen2(function* () {
       shellEnv[name] = value;
     else
       outsideEnv[name] = value;
-  const pathKey = Object.keys(shellEnv).find((name) => isPathName(name, platform));
-  if (pathKey !== undefined)
-    delete shellEnv[pathKey];
-  const startPath = [
-    SHELL_PATH,
-    ...pathFolders(variable(request.env, "PATH", platform), platform).map((folder) => toVirtualPath(folder, platform))
-  ].join(":");
+  const startPath = [SHELL_PATH, ...pathFolders(request.env["PATH"])].join(":");
   shellEnv["PATH"] = startPath;
-  const cwd = toVirtualPath(request.cwd, platform);
+  const { cwd } = request;
   shellEnv["PWD"] = cwd;
   const before = { ...shellEnv };
-  const isHostProgram = (name) => plan.passthrough.has(name) || name.includes("/") && programKind(toHostPath(posix6.resolve(cwd, name), drives, platform), platform, extensions) === "native";
+  const isHostProgram = (name) => plan.passthrough.has(name) || name.includes("/") && programKind(resolve7(cwd, name)) === "native";
   const run = {
     streaming: isSingleHostCommand(request.command, isHostProgram),
     env: request.env,
     outsideEnv,
-    drives,
-    platform,
-    cmdProgram: variable(request.env, "ComSpec", platform) ?? "cmd.exe",
     emit: options.emit,
     log: []
   };
@@ -97970,17 +97829,10 @@ var runShell = (request, options) => gen2(function* () {
     mountPoint,
     filesystem: new wt9(stubs)
   }));
-  const hostFs = (root) => new wi2({ root, allowSymlinks: true });
-  const fs = withProgramLaunch(withNullDevice(windows ? new rr4({
-    base: new wt9,
-    mounts: [
-      ...stubMounts,
-      ...[...drives].map((letter) => ({
-        mountPoint: `/${letter}`,
-        filesystem: hostFs(`${letter.toUpperCase()}:\\`)
-      }))
-    ]
-  }) : new rr4({ base: hostFs("/"), mounts: stubMounts })), { toHost: (path) => toHostPath(path, drives, platform), platform, extensions });
+  const fs = withProgramLaunch(withNullDevice(new rr4({
+    base: new wi2({ root: "/", allowSymlinks: true }),
+    mounts: stubMounts
+  })));
   const hostCommands = [...plan.passthrough, ...plan.aliases].map(([name, path]) => Vd(name, (args, ctx) => runPromise2(runHost(path, args, ctx, run))));
   const runner = Vd(RUNNER, (args, ctx) => runPromise2(runHost(args[0] ?? "", args.slice(1), ctx, run)));
   const jsExec = Vd("js-exec", (args, ctx) => runPromise2(runJsExec(args, ctx)));
@@ -98012,10 +97864,7 @@ var runShell = (request, options) => gen2(function* () {
     before,
     after: left?.env ?? result.env,
     cwd: left?.cwd ?? result.env["PWD"] ?? cwd,
-    startPath,
-    pathKey,
-    drives,
-    platform
+    startPath
   });
   options.emit({ type: "end", exitCode: result.exitCode, ...ended });
 });

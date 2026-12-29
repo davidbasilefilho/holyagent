@@ -68,7 +68,7 @@ const decodeFile = Schema.decodeUnknownOption(Schema.fromJsonString(MachineFile)
  * bare process) keeps the id of the telemetry folder alone, as before.
  */
 export const sharedMachineFile = (env: Env): string | undefined =>
-  (holyagentHome(env) ?? firstNonEmpty(env["HOME"], env["USERPROFILE"])) === undefined
+  (holyagentHome(env) ?? firstNonEmpty(env["HOME"])) === undefined
     ? undefined
     : join(dirname(userConfigFile(env)), "telemetry", MACHINE_FILE)
 

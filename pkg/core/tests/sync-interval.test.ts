@@ -33,17 +33,6 @@ describe("syncCron", () => {
     }
   })
 
-  test("keeps every pattern within the 48 triggers a Windows task takes", () => {
-    for (const minutes of ACCEPTED) {
-      const pattern = syncCron(minutes) ?? ""
-      // A minute step that divides the hour is one trigger with a repetition; every other pattern
-      // expands to one trigger for each firing of its day.
-      if (pattern.startsWith("*/")) continue
-      const day = fires(pattern, 48 + 1).filter((time) => time < START.getTime() + 86_400_000)
-      expect({ minutes, triggers: day.length <= 48 }).toEqual({ minutes, triggers: true })
-    }
-  })
-
   test("the telemetry.syncInterval setting takes the accepted periods and no other", async () => {
     const decodeConfig = (input: unknown) =>
       Effect.runPromise(

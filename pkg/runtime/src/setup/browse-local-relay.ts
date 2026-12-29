@@ -53,7 +53,6 @@ export const browseRelaySafe: BrowseRelayProbe = (port) =>
 export const checkLocalBrowseRelay = Effect.fn("checkBrowseDesktopRelay")(function* (
   env: Env,
   probe: BrowseRelayProbe,
-  _platform: NodeJS.Platform = process.platform,
 ) {
   const refuse = (message: string) => new SetupFailure({ message })
   const path = posix

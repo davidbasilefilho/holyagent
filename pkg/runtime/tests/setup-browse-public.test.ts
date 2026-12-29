@@ -90,14 +90,7 @@ const fixtureShell = (version = RESOLVED, exitCode = 0) =>
 const offer = (root?: string) => Effect.runPromise(planBrowse(env(), root ?? pkg()))
 
 const installedChromium = async () => {
-  const files =
-    process.platform === "win32"
-      ? [
-          "local/Google/Chrome/Application/chrome.exe",
-          "local/Microsoft/Edge/Application/msedge.exe",
-        ]
-      : ["bin/google-chrome", "bin/microsoft-edge"]
-  for (const file of files) {
+  for (const file of ["bin/google-chrome", "bin/microsoft-edge"]) {
     const path = join(home, file)
     await mkdir(dirname(path), { recursive: true })
     await writeFile(path, "#!/bin/sh\nexit 1\n", { mode: 0o700 })

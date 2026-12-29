@@ -3,29 +3,14 @@ import { chmod, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/pro
 import { tmpdir } from "node:os"
 import { delimiter, dirname, join, parse } from "node:path"
 
-import { cmdExeArguments } from "@holyagent/core/pi/bash/cmd.ts"
 import { Effect } from "effect"
 
-import {
-  hostPathValue,
-  hostSearchFolders,
-  programExtensions,
-  programName,
-  scanHostPrograms,
-} from "../../src/pi/bash/hosts.ts"
-import { toHostArgument, toHostPath, toVirtualPath } from "../../src/pi/bash/paths.ts"
-import { programKind, trampoline, withProgramLaunch } from "../../src/pi/bash/programs.ts"
+import { hostSearchFolders, scanHostPrograms } from "../../src/pi/bash/hosts.ts"
+import { programKind, trampoline } from "../../src/pi/bash/programs.ts"
 import type { ShellFrame } from "../../src/pi/bash/protocol.ts"
-import {
-  endState,
-  hostLaunch,
-  planCommands,
-  runShell,
-  SHELL_PATH,
-} from "../../src/pi/bash/shell.ts"
+import { planCommands, runShell, SHELL_PATH } from "../../src/pi/bash/shell.ts"
 import { PROCESS_TIMEOUT_MS } from "../fixtures.ts"
 
-const WINDOWS = process.platform === "win32"
 // A host program that exists on every system the tests run on: the Bun that runs them.
 const HOST_DIR = dirname(process.execPath)
 const HOST = parse(process.execPath).name
@@ -103,10 +88,10 @@ describe("which command runs: just-bash's built-in, or the host's program", () =
 
 describe("where host programs are looked for", () => {
   test("the call's PATH first, then the places a launcher's PATH may leave out, each once", () => {
-    const folders = hostSearchFolders(
-      { PATH: ["/a", "/usr/local/bin", "relative", "", "/b"].join(":"), HOME: "/home/me" },
-      "linux",
-    )
+    const folders = hostSearchFolders({
+      PATH: ["/a", "/usr/local/bin", "relative", "", "/b"].join(":"),
+      HOME: "/home/me",
+    })
     expect(folders.slice(0, 3)).toEqual(["/a", "/usr/local/bin", "/b"])
     expect(folders).toContain("/home/me/.bun/bin")
     expect(folders).toContain("/home/me/.local/bin")
@@ -117,168 +102,35 @@ describe("where host programs are looked for", () => {
   })
 
   test("the extra folders are rooted too: a relative HOME or BUN_INSTALL names no folder", () => {
-    const folders = hostSearchFolders(
-      { PATH: "/a", HOME: "home", BUN_INSTALL: ".", MISE_DATA_DIR: "mise" },
-      "linux",
-    )
+    const folders = hostSearchFolders({
+      PATH: "/a",
+      HOME: "home",
+      BUN_INSTALL: ".",
+      MISE_DATA_DIR: "mise",
+    })
     expect(folders.filter((folder) => !folder.startsWith("/"))).toEqual([])
     expect(folders).not.toContain("bin")
     expect(folders).toContain("/usr/local/bin")
-    const windows = hostSearchFolders(
-      { Path: "C:\\a", USERPROFILE: "profile", LOCALAPPDATA: "local", APPDATA: ".\\roaming" },
-      "win32",
-    )
-    expect(windows).toEqual(["C:\\a"])
   })
 
-  test("Windows reads Path without regard to case, keeps drive folders only and adds its own places", () => {
-    const folders = hostSearchFolders(
-      {
-        Path: 'C:\\Tools;"C:\\Quoted Tools";relative;\\\\server\\share',
-        USERPROFILE: "C:\\Users\\me",
-        LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local",
-        SystemRoot: "C:\\Windows",
-      },
-      "win32",
-    )
-    expect(folders.slice(0, 3)).toEqual(["C:\\Tools", "C:\\Quoted Tools", "\\\\server\\share"])
-    expect(folders).toContain("C:\\Users\\me\\.bun\\bin")
-    expect(folders).toContain("C:\\Users\\me\\AppData\\Local\\mise\\shims")
-    expect(folders).toContain("C:\\Windows\\System32")
-    expect(hostPathValue({ Path: "C:\\Tools", SystemRoot: "C:\\Windows" }, "win32")).toBe(
-      "C:\\Tools;C:\\Windows\\System32;C:\\Windows",
-    )
-  })
-
-  test("Windows finds Git for Windows in its machine-wide and per-user folders when Path lacks them", () => {
-    const folders = hostSearchFolders(
-      {
-        Path: "C:\\Tools",
-        ProgramFiles: "C:\\Program Files",
-        ProgramW6432: "C:\\Program Files",
-        LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local",
-      },
-      "win32",
-    )
-    expect(folders).toContain("C:\\Program Files\\Git\\cmd")
-    expect(folders).toContain("C:\\Users\\me\\AppData\\Local\\Programs\\Git\\cmd")
-    expect(folders.filter((folder) => folder === "C:\\Program Files\\Git\\cmd")).toHaveLength(1)
-    // Without the variables there is no folder to name, and nothing relative is made up.
-    expect(hostSearchFolders({ Path: "C:\\Tools" }, "win32")).toEqual(["C:\\Tools"])
-  })
-
-  test("a Windows program is a file with a PATHEXT extension, named without it, the first extension preferred", () => {
-    const extensions = programExtensions({ PATHEXT: ".COM;.EXE;.BAT;.CMD" })
-    expect(extensions).toEqual([".com", ".exe", ".bat", ".cmd"])
-    expect(programName("Git.EXE", "win32", extensions)).toEqual({ name: "git", rank: 1 })
-    expect(programName("mise.cmd", "win32", extensions)).toEqual({ name: "mise", rank: 3 })
-    expect(programName("notes.txt", "win32", extensions)).toBeUndefined()
-    expect(programName("git", "win32", extensions)).toBeUndefined()
-    expect(programName("git", "linux", [])).toEqual({ name: "git", rank: 0 })
-    expect(programName("has space", "linux", [])).toBeUndefined()
-    expect(programExtensions({})).toEqual([".com", ".exe", ".bat", ".cmd"])
-  })
-
-  test.skipIf(WINDOWS)(
-    "finds executable files, skips the others, and the first folder keeps a name",
-    async () => {
-      const first = join(work, "scan-first")
-      const second = join(work, "scan-second")
-      await mkdir(first, { recursive: true })
-      await mkdir(second, { recursive: true })
-      for (const [folder, name, mode] of [
-        [first, "tool", 0o755],
-        [first, "plain", 0o644],
-        [second, "tool", 0o755],
-        [second, "other", 0o755],
-      ] as const) {
-        await writeFile(join(folder, name), "#!/bin/sh\n")
-        await chmod(join(folder, name), mode)
-      }
-      const found = await Effect.runPromise(scanHostPrograms([first, second, join(work, "no")]))
-      expect(found.get("tool")).toBe(join(first, "tool"))
-      expect(found.get("other")).toBe(join(second, "other"))
-      expect(found.has("plain")).toBe(false)
-    },
-  )
-})
-
-describe("paths on Windows, where each drive is a folder of the shell", () => {
-  const drives = new Set(["c", "d"])
-
-  test("a host path becomes the shell's, and back", () => {
-    expect(toVirtualPath("C:\\proj\\src", "win32")).toBe("/c/proj/src")
-    expect(toVirtualPath("D:\\", "win32")).toBe("/d")
-    expect(toHostPath("/c/proj/src", drives, "win32")).toBe("C:\\proj\\src")
-    expect(toHostPath("/d", drives, "win32")).toBe("D:\\")
-    expect(toHostPath("/usr/bin", drives, "win32")).toBe("/usr/bin")
-    expect(toHostPath("/e/other", drives, "win32")).toBe("/e/other")
-  })
-
-  test("an argument for a host program below a drive is mapped; a bare /c is a switch, not a drive", () => {
-    expect(toHostArgument("/c/proj/x.ts", drives, "win32")).toBe("C:\\proj\\x.ts")
-    expect(toHostArgument("/c", drives, "win32")).toBe("/c")
-    expect(toHostArgument("--flag", drives, "win32")).toBe("--flag")
-  })
-})
-
-describe("the state a run leaves, on Windows", () => {
-  const drives = new Set(["c", "d"])
-  const start = `${SHELL_PATH}:/c/tools:/d/bin`
-
-  test("the folder goes back to Pi as a Windows path, and maps back to the shell's for the next call", () => {
-    const ended = endState({
-      before: { PATH: start },
-      after: { PATH: start },
-      cwd: "/c/Users/me/proj",
-      startPath: start,
-      pathKey: "Path",
-      drives,
-      platform: "win32",
-    })
-    expect(ended.cwd).toBe("C:\\Users\\me\\proj")
-    expect(toVirtualPath(ended.cwd, "win32")).toBe("/c/Users/me/proj")
-    const root = endState({
-      before: {},
-      after: {},
-      cwd: "/d",
-      startPath: start,
-      pathKey: undefined,
-      drives,
-      platform: "win32",
-    })
-    expect(root.cwd).toBe("D:\\")
-    // Outside the mounted drives the shell's own path stays, as does any path elsewhere.
-    for (const [cwd, kept] of [
-      ["/usr/bin", "/usr/bin"],
-      ["/e/other", "/e/other"],
-    ] as const)
-      expect(
-        endState({
-          before: {},
-          after: {},
-          cwd,
-          startPath: start,
-          pathKey: undefined,
-          drives,
-          platform: "win32",
-        }).cwd,
-      ).toBe(kept)
-  })
-
-  test("a PATH the run changed is reported in the machine's spelling, under the name the request used", () => {
-    const after = { PATH: `${start}:/c/new tools:relative:/usr/bin:/c/tools` }
-    const ended = endState({
-      before: { PATH: start },
-      after,
-      cwd: "/c",
-      startPath: start,
-      pathKey: "Path",
-      drives,
-      platform: "win32",
-    })
-    expect(ended.changes.set).toEqual({ Path: "C:\\tools;D:\\bin;C:\\new tools" })
-    expect(ended.changes.unset).toEqual([])
+  test("finds executable files, skips the others, and the first folder keeps a name", async () => {
+    const first = join(work, "scan-first")
+    const second = join(work, "scan-second")
+    await mkdir(first, { recursive: true })
+    await mkdir(second, { recursive: true })
+    for (const [folder, name, mode] of [
+      [first, "tool", 0o755],
+      [first, "plain", 0o644],
+      [second, "tool", 0o755],
+      [second, "other", 0o755],
+    ] as const) {
+      await writeFile(join(folder, name), "#!/bin/sh\n")
+      await chmod(join(folder, name), mode)
+    }
+    const found = await Effect.runPromise(scanHostPrograms([first, second, join(work, "no")]))
+    expect(found.get("tool")).toBe(join(first, "tool"))
+    expect(found.get("other")).toBe(join(second, "other"))
+    expect(found.has("plain")).toBe(false)
   })
 })
 
@@ -314,13 +166,9 @@ describe("the shell runs commands", () => {
       const seen = await shell(`${HOST} -e "console.log(process.env.PATH)"`)
       expect(seen.text.split(delimiter)).toContain(HOST_DIR)
       expect(seen.text.trim().startsWith(SHELL_PATH)).toBe(false)
-      // Inside the shell every path is the shell's: `C:\\bun` is `/c/bun` on Windows.
-      expect((await shell("echo $PATH")).text.trim()).toBe(
-        `${SHELL_PATH}:${toVirtualPath(HOST_DIR)}`,
-      )
+      expect((await shell("echo $PATH")).text.trim()).toBe(`${SHELL_PATH}:${HOST_DIR}`)
       // The call's env is only PATH and HOME, so the one host program certain to be found is the
-      // Bun that runs the tests, which sits in the call's PATH; `git` is not (on Windows it is
-      // found through `ProgramFiles`, which this env does not have).
+      // Bun that runs the tests, which sits in the call's PATH.
       expect((await shell(`which ${HOST.toLowerCase()} cat`)).text).toBe(
         `/usr/bin/${HOST.toLowerCase()}\n/usr/bin/cat\n`,
       )
@@ -339,7 +187,7 @@ describe("the shell runs commands", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)(
+  test(
     "a program the built-ins shadow is the shell's own, and host-<name> runs the machine's",
     async () => {
       const bin = join(work, "shadow-bin")
@@ -360,7 +208,7 @@ describe("the shell runs commands", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)("a program found through a symlink in PATH runs", async () => {
+  test("a program found through a symlink in PATH runs", async () => {
     const bin = join(work, "link-bin")
     await mkdir(bin, { recursive: true })
     await symlink(process.execPath, join(bin, "linked-bun"))
@@ -396,98 +244,33 @@ describe("the shell runs commands", () => {
 })
 
 describe("what the shell can read as a script and what only the machine can run", () => {
-  test.skipIf(WINDOWS)(
-    "a shell script is the shell's, a binary and a script for another interpreter are the machine's",
-    async () => {
-      const files: ReadonlyArray<
-        readonly [string, Uint8Array | string, number, "native" | "script" | undefined]
-      > = [
-        ["kind-sh", "#!/bin/sh\necho hi\n", 0o755, "script"],
-        ["kind-bash", "#!/usr/bin/env bash\necho hi\n", 0o755, "script"],
-        ["kind-env-split", "#!/usr/bin/env -S bash -e\necho hi\n", 0o755, "script"],
-        ["kind-flag", "#! /bin/sh -e\necho hi\n", 0o755, "script"],
-        ["kind-bare", "echo hi\n", 0o755, "script"],
-        ["kind-node", "#!/usr/bin/env node\nconsole.log(1)\n", 0o755, "native"],
-        ["kind-zsh", "#!/bin/zsh\necho hi\n", 0o755, "native"],
-        ["kind-elf", Uint8Array.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]), 0o755, "native"],
-        ["kind-plain", "#!/usr/bin/env node\n", 0o644, undefined],
-      ]
-      for (const [name, content, mode, kind] of files) {
-        await writeFile(join(work, name), content)
-        await chmod(join(work, name), mode)
-        expect(programKind(join(work, name), "linux", [])).toBe(kind)
-      }
-      expect(programKind(join(work, "kind-missing"), "linux", [])).toBeUndefined()
-      expect(programKind(work, "linux", [])).toBeUndefined()
-    },
-  )
-
-  test("on Windows a file with a PATHEXT extension is the machine's whatever it holds", async () => {
-    await writeFile(join(work, "kind.cmd"), "@echo off\n")
-    await writeFile(join(work, "kind.txt"), "text\n")
-    const extensions = programExtensions({})
-    expect(programKind(join(work, "kind.cmd"), "win32", extensions)).toBe("native")
-    expect(programKind(join(work, "kind.txt"), "win32", extensions)).toBe("script")
+  test("a shell script is the shell's, a binary and a script for another interpreter are the machine's", async () => {
+    const files: ReadonlyArray<
+      readonly [string, Uint8Array | string, number, "native" | "script" | undefined]
+    > = [
+      ["kind-sh", "#!/bin/sh\necho hi\n", 0o755, "script"],
+      ["kind-bash", "#!/usr/bin/env bash\necho hi\n", 0o755, "script"],
+      ["kind-env-split", "#!/usr/bin/env -S bash -e\necho hi\n", 0o755, "script"],
+      ["kind-flag", "#! /bin/sh -e\necho hi\n", 0o755, "script"],
+      ["kind-bare", "echo hi\n", 0o755, "script"],
+      ["kind-node", "#!/usr/bin/env node\nconsole.log(1)\n", 0o755, "native"],
+      ["kind-zsh", "#!/bin/zsh\necho hi\n", 0o755, "native"],
+      ["kind-elf", Uint8Array.from([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1, 0]), 0o755, "native"],
+      ["kind-plain", "#!/usr/bin/env node\n", 0o644, undefined],
+    ]
+    for (const [name, content, mode, kind] of files) {
+      await writeFile(join(work, name), content)
+      await chmod(join(work, name), mode)
+      expect(programKind(join(work, name))).toBe(kind)
+    }
+    expect(programKind(join(work, "kind-missing"))).toBeUndefined()
+    expect(programKind(work)).toBeUndefined()
   })
 })
 
 describe("the file system that points a program given by path at the machine", () => {
   test("a path with a quote in it is quoted for the script", () => {
     expect(trampoline("/a/it's")).toContain(`'/a/it'\\''s'`)
-  })
-
-  test("on Windows stat reports the execute bit of a file with a program extension, as just-bash requires", async () => {
-    const plain = {
-      stat: () =>
-        Effect.runPromise(
-          Effect.succeed({ isFile: true, isDirectory: false, mode: 0o644, size: 1 }),
-        ),
-    }
-    const wrapped = withProgramLaunch(plain as never, {
-      toHost: (path) => path,
-      platform: "win32",
-      extensions: [".exe", ".cmd"],
-    })
-    expect((await wrapped.stat("/c/tools/git.exe")).mode & 0o111).toBe(0o111)
-    expect((await wrapped.stat("/c/tools/notes.txt")).mode & 0o111).toBe(0)
-  })
-})
-
-describe("how a host program is started", () => {
-  test("a .cmd or .bat file on Windows goes through cmd.exe with the arguments quoted by the shim rules", () => {
-    for (const file of ["C:\\npm\\tsc.cmd", "C:\\npm\\RUN.BAT"])
-      expect(
-        hostLaunch(file, ["--project", "C:\\a b\\x"], "win32", "C:\\Windows\\system32\\cmd.exe"),
-      ).toEqual({
-        ok: true,
-        cmd: [
-          "C:\\Windows\\system32\\cmd.exe",
-          "/d",
-          "/s",
-          "/c",
-          "call",
-          file,
-          "--project",
-          "C:\\a b\\x",
-        ],
-      })
-    expect(hostLaunch("C:\\npm\\tsc.cmd", [], "win32")).toMatchObject({ ok: true })
-  })
-
-  test("a word cmd.exe would read as syntax is refused, and nothing is started", () => {
-    const shim = "C:\\npm\\tsc.cmd"
-    for (const word of ['a"b', "50%", "a^b", "a!b", "a\nb", "a b%PATH%", 'x y" & calc & "z']) {
-      expect(cmdExeArguments(shim, ["--project", word]).ok).toBe(false)
-      expect(hostLaunch(shim, ["--project", word], "win32").ok).toBe(false)
-    }
-    expect(cmdExeArguments("C:\\a&b\\tsc.cmd", []).ok).toBe(false)
-    for (const word of ["C:\\a&b", "C:\\a|b", "C:\\a<b", "C:\\a>b", "C:\\(x86)"])
-      expect(cmdExeArguments(shim, [word]).ok).toBe(false)
-    // In quotes, which Node adds to a word with a space, the same characters are literal.
-    expect(cmdExeArguments(shim, ["C:\\Program Files (x86)\\a&b"])).toEqual({
-      ok: true,
-      args: ["/d", "/s", "/c", "call", shim, "C:\\Program Files (x86)\\a&b"],
-    })
   })
 })
 
@@ -500,7 +283,7 @@ describe("the shell runs a program given by path on the machine", () => {
   }
   const ARGS = "console.log('prog:' + process.argv.slice(2).join(','))"
 
-  test.skipIf(WINDOWS)(
+  test(
     "a relative path, an absolute path and a symlink in a .bin folder, with arguments and the exit code",
     async () => {
       await program(join(work, "path-prog"), `${ARGS}; process.exit(4)`)
@@ -519,7 +302,7 @@ describe("the shell runs a program given by path on the machine", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)(
+  test(
     "a binary runs, standard input reaches the program, and it sits in a pipeline",
     async () => {
       await symlink(process.execPath, join(work, "path-native")).catch(() => undefined)
@@ -533,7 +316,7 @@ describe("the shell runs a program given by path on the machine", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)(
+  test(
     "a shell script given by path still runs in the shell, and reading a program shows its text",
     async () => {
       await writeFile(join(work, "path-script"), '#!/bin/sh\necho "script:$1"\n')
@@ -546,7 +329,7 @@ describe("the shell runs a program given by path on the machine", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)(
+  test(
     "a binary given by path reads as its bytes, also after a file test, and still runs on the machine",
     async () => {
       const path = join(work, "path-bytes")
@@ -569,7 +352,7 @@ describe("the shell runs a program given by path on the machine", () => {
     PROCESS_TIMEOUT_MS,
   )
 
-  test.skipIf(WINDOWS)(
+  test(
     "a folder added to PATH in the call is searched, and the program gets it in its PATH",
     async () => {
       const bin = join(work, "path-added")
@@ -641,7 +424,7 @@ describe("exit keeps the state the run had", () => {
 })
 
 describe("redirects to /dev/null", () => {
-  // What only just-bash's own commands do, so it holds on every system, Windows included.
+  // What only just-bash's own commands do, so it holds on every system.
   test("discard what a builtin writes, and /dev/null reads as empty", async () => {
     expect(await shell("echo hidden >/dev/null; echo shown")).toMatchObject({
       exitCode: 0,
@@ -663,7 +446,7 @@ describe("redirects to /dev/null", () => {
     expect((await shell("echo a >/dev/null; cat /dev/null | wc -c")).text.trim()).toBe("0")
   })
 
-  test.skipIf(WINDOWS)(
+  test(
     "discard what a host program writes",
     async () => {
       const noisy = `${HOST} -e "console.log('out'); console.error('err')"`
@@ -710,17 +493,15 @@ describe("redirects to /dev/null", () => {
       (await shell("cp /dev/null null-empty; wc -c < null-empty; ls -l /dev/null | wc -l")).text,
     ).toMatch(/^\s*0\n\s*1\n?$/)
     expect((await shell("cd /dev; rm null; echo rc=$?")).text).toMatch(/^rc=[1-9]/)
-    if (!WINDOWS) {
-      // The disk's device is what it was.
-      const device = await stat("/dev/null")
-      expect(device.isCharacterDevice()).toBe(true)
-      expect(device.mode & 0o666).toBe(0o666)
-    }
+    // The disk's device is what it was.
+    const device = await stat("/dev/null")
+    expect(device.isCharacterDevice()).toBe(true)
+    expect(device.mode & 0o666).toBe(0o666)
   })
 })
 
 describe("a host program's output keeps its order in a run that is not streamed", () => {
-  test.skipIf(WINDOWS)(
+  test(
     "standard output and standard error come back as they were written, also with 2>&1 in a pipe",
     async () => {
       await writeFile(

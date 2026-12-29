@@ -8,7 +8,6 @@ const piRoot = "pkg/integrations/pi"
 const bytesLimit = 32 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
-const windowsDevice = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const repoUrl = "https://github.com/davidbasilefilho/holyagent"
 const stable = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 const map = Schema.Record(Schema.String, Schema.Unknown)
@@ -161,9 +160,7 @@ export const previewTree = (output: string, name: PreviewPackage): readonly Prev
       !original.startsWith(`${dist}/`) ||
       (path !== "package.json" && (segments.length < 2 || !directories.has(top))) ||
       path.length > 92 ||
-      segments.some(
-        (part) => !pattern.test(part) || part.endsWith(".") || windowsDevice.test(part),
-      ) ||
+      segments.some((part) => !pattern.test(part) || part.endsWith(".")) ||
       !Number.isSafeInteger(size) ||
       size > bytesLimit ||
       seen.has(path.toLowerCase())

@@ -95,7 +95,6 @@ const npm = async (where: "pi" | "bun", version: string) => {
 const env = (extra: Record<string, string> = {}) => ({
   PATH: process.env.PATH ?? "",
   HOME: home,
-  USERPROFILE: home,
   LAUNCH_LOG: log(),
   ...extra,
 })
@@ -608,7 +607,6 @@ describe("what a setup run's environment can do to the job it registers", () => 
       reconcileSchedule(
         {
           HOME: home,
-          USERPROFILE: home,
           CLAUDE_CONFIG_DIR: join(project, ".cfg"),
           BUN_INSTALL: join(project, "bun"),
           PI_CODING_AGENT_DIR: join(project, "pi"),

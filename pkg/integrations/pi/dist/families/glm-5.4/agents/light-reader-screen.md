@@ -3,7 +3,7 @@
 name: light-reader-screen
 description: "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements. Reads, searches, runs commands and uses the web; cannot edit files. The brief names the role. Launched for an Assignment that carries the screen capability on a machine with a graphical session: it also has the computer-use, browser-use and T3 preview tools."
 prompt_mode: replace
-tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, bash, powershell, ext:pi-provider-kimi-code/moonshot_search, ext:pi-provider-kimi-code/moonshot_fetch, ext:pi-web-kit/web_search, ext:pi-web-kit/web_fetch, mcp__t3*code__preview_*, mcp__t3*code__t3_preview_*, mcp__t3*code__html_render, mcp__t3*code__html_preview, mcp__browse__*, ext:builtin:codemode"
+tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, bash, ext:pi-provider-kimi-code/moonshot_search, ext:pi-provider-kimi-code/moonshot_fetch, ext:pi-web-kit/web_search, ext:pi-web-kit/web_fetch, mcp__t3*code__preview_*, mcp__t3*code__t3_preview_*, mcp__t3*code__html_render, mcp__t3*code__html_preview, mcp__browse__*, ext:builtin:codemode"
 ---
 
 # Specialist agent

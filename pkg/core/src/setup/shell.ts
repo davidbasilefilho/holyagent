@@ -86,8 +86,6 @@ export interface StrictLookup {
   readonly excludeCheckout?: boolean
   /** Refuse programs found in another checkout too, such as an unrelated git bin on PATH. */
   readonly excludeIndependentCheckouts?: boolean
-  /** The platform whose path rules apply; the running one when absent. For tests. */
-  readonly platform?: NodeJS.Platform
   /** The lookup in a search path; the Node host lookup when absent. For tests. */
   readonly which?: (command: string, options: { readonly PATH: string }) => string | null
 }
@@ -102,29 +100,28 @@ export interface WhichOptions {
   readonly strict?: StrictLookup
 }
 
-/** Whether `path` is `parent` or below it, by the path rules of `api`. */
-const isInside = (api: typeof posix, parent: string, path: string): boolean => {
-  const relative = api.relative(parent, path)
+/** Whether `path` is `parent` or below it. */
+const isInside = (parent: string, path: string): boolean => {
+  const relative = posix.relative(parent, path)
   return (
     relative === "" ||
-    (relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative))
+    (relative !== ".." && !relative.startsWith(`..${posix.sep}`) && !posix.isAbsolute(relative))
   )
 }
 
 /** A marker cuts off executable trust, never grants it. Do not follow a .git file or link. */
 const checkoutAncestors = (
-  api: typeof posix,
   cwd: string,
   fs: Pick<typeof nodeFileSystem, "lstatSync">,
 ): ReadonlyArray<string> => {
   const roots: Array<string> = []
-  for (let dir = cwd; ; dir = api.dirname(dir)) {
+  for (let dir = cwd; ; dir = posix.dirname(dir)) {
     try {
-      const path = api.join(dir, ".git")
+      const path = posix.join(dir, ".git")
       const marker = fs.lstatSync(path)
       if (marker.isDirectory()) {
         // An empty .git directory (including a sandbox placeholder) is not a checkout.
-        const head = fs.lstatSync(api.join(path, "HEAD"))
+        const head = fs.lstatSync(posix.join(path, "HEAD"))
         if (head.isFile() || head.isSymbolicLink()) roots.push(dir)
       } else if ((marker.isFile() && marker.size > 0) || marker.isSymbolicLink()) {
         roots.push(dir)
@@ -132,15 +129,15 @@ const checkoutAncestors = (
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error
     }
-    if (api.dirname(dir) === dir) return roots
+    if (posix.dirname(dir) === dir) return roots
   }
 }
 
 /** A launcher may enter an independent checkout via PATH or a link even when cwd is outside it. */
-export const isOutsideToolCheckouts = (api: typeof posix, paths: ReadonlyArray<string>) => {
+export const isOutsideToolCheckouts = (paths: ReadonlyArray<string>) => {
   try {
     return paths.every(
-      (path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0,
+      (path) => checkoutAncestors(posix.dirname(path), nodeFileSystem).length === 0,
     )
   } catch {
     return false
@@ -149,12 +146,11 @@ export const isOutsideToolCheckouts = (api: typeof posix, paths: ReadonlyArray<s
 
 /** Bound trusted executables away from a workspace, even when lookup starts below it or via a link. */
 export const toolPathExclusions = (
-  api: typeof posix,
   cwd: string,
   options: { readonly includeCheckout?: boolean; readonly home?: string } = {},
   fs: Pick<typeof nodeFileSystem, "lstatSync" | "realpathSync"> = nodeFileSystem,
 ): ReadonlyArray<string> | undefined => {
-  if (!api.isAbsolute(cwd)) return undefined
+  if (!posix.isAbsolute(cwd)) return undefined
   try {
     const lexical = cwd
     const physical = fs.realpathSync(cwd)
@@ -164,15 +160,12 @@ export const toolPathExclusions = (
       const home = options.home
       const physicalHome = fs.realpathSync(options.home)
       for (const root of roots) {
-        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+        if (posix.relative(home, root) === "" || posix.relative(physicalHome, root) === "")
           roots.delete(root)
       }
     }
     if (options.includeCheckout) {
-      for (const root of [
-        ...checkoutAncestors(api, lexical, fs),
-        ...checkoutAncestors(api, physical, fs),
-      ]) {
+      for (const root of [...checkoutAncestors(lexical, fs), ...checkoutAncestors(physical, fs)]) {
         roots.add(root)
         roots.add(fs.realpathSync(root))
       }
@@ -193,11 +186,10 @@ const strictWhich = (
   // Injected lookups model non-native paths. Real lookups also exclude resolved locations.
   const excluded =
     strict.which === undefined
-      ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true })
+      ? toolPathExclusions(strict.cwd, { includeCheckout: strict.excludeCheckout === true })
       : [strict.cwd]
   if (excluded === undefined) return null
-  const excludedPath = (candidate: string) =>
-    excluded.some((root) => isInside(posix, root, candidate))
+  const excludedPath = (candidate: string) => excluded.some((root) => isInside(root, candidate))
   const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry))
   if (trusted.length === 0) return null
   const acceptable = (found: string | null): found is string => {
@@ -207,7 +199,7 @@ const strictWhich = (
         const physical = realpathSync(found)
         if (
           excludedPath(physical) ||
-          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
+          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts([found, physical]))
         )
           return false
       } catch {

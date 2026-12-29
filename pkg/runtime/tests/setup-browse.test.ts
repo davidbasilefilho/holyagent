@@ -377,7 +377,7 @@ describe("holyagent setup on browse", () => {
 
 test.each([
   [
-    "C:/Users/person/AppData/Local/Temp/bunx-1275120565-holyagent@dev/node_modules/holyagent",
+    "/tmp/bunx-1275120565-holyagent@dev/node_modules/holyagent",
     "bunx",
     ["bunx", "--package", `@opencode/browse@${BROWSE_SPECIFIER}`, "browse", "pair"],
   ],

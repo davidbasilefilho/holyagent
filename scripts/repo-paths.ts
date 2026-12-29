@@ -1,9 +1,8 @@
 import { $ } from "bun"
 
 /**
- * The longest tracked path, in characters. A Windows install clones the repository under
- * `%USERPROFILE%\.claude\plugins\marketplaces\<owner>-<repo>..clone\`, so a long tracked path
- * pushes the checkout past MAX_PATH (260) there.
+ * The longest tracked path, in characters. An install clones the repository below the plugin folder
+ * of the agent, so a long tracked path makes a longer one there.
  */
 export const MAX_PATH_LENGTH = 120
 

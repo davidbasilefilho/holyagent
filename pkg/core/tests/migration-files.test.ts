@@ -68,12 +68,10 @@ test("preserves a destination created during authorization and rejects links", a
     const authorize = Effect.promise(() => writeFile(join(root, "dest"), "user"))
     await expect(publish(root, [f], authorize)).rejects.toThrow()
     expect(await readFile(join(root, "dest"), "utf8")).toBe("user")
-    if (process.platform !== "win32") {
-      await symlink(join(root, "dest"), join(root, "link"))
-      await expect(publish(root, [file("link")])).rejects.toThrow()
-      await symlink(root, join(root, "parent"))
-      await expect(publish(root, [file("parent/nested")])).rejects.toThrow()
-    }
+    await symlink(join(root, "dest"), join(root, "link"))
+    await expect(publish(root, [file("link")])).rejects.toThrow()
+    await symlink(root, join(root, "parent"))
+    await expect(publish(root, [file("parent/nested")])).rejects.toThrow()
   }))
 
 test("retry resumes partial publication after authorization fails", async () =>
