@@ -20,8 +20,10 @@ After recording the baseline, each measured or observed criterion gets one targe
 
 Make every trial reversible, compare against the baseline, and watch unmeasured qualities for regressions (such as visual defects introduced during speed work). Do not stop at the first small gain, and fix underlying causes rather than tuning to holdout examples.
 
+When cutting or speeding up code, always judge security even without the person asking. Seemingly unused, repeated, or slow code may enforce input or trust checks, permissions, pinned versions, or narrow secrets; revert trials weakening protection, despite gains, unless shown to hold elsewhere. With secrets, publishing, or code other repositories run, look closer; someone else reviews security before changes are kept. Keep every test unless another catches the same failure.
+
 - Permanent benchmark or telemetry infrastructure needs the person's yes (throwaway local probes need none).
-- Never merge an exploratory branch directly, never make evidence-only commits just to record numbers, and during cleanup never remove a test unless another test catches the same failure.
+- Never merge an exploratory branch directly, and never make evidence-only commits just to record numbers.
 
 ## Specialized guides
 

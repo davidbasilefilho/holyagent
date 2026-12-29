@@ -11,7 +11,7 @@ import"./htjwfwrc.js";
 import {
   CODEX_ROOT_TEXT,
   CODEX_PROJECT_DOC_BYTES
-} from "./k7hc9y9f.js";
+} from "./nnsh7k5c.js";
 import {
   fillPackageRoot
 } from "./7npn58hb.js";

@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./fezwqzc6.js";
+} from "./tt7pj0p7.js";
 import {
   enabledPiProviders
 } from "./j7b2wmva.js";
@@ -176,7 +176,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./k7hc9y9f.js";
+} from "./nnsh7k5c.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
@@ -6508,8 +6508,7 @@ var agyCommand = {
     return printed(report);
   })
 };
-var PUBLIC_SETUP_COMMANDS = [
-  t3CodeCommand,
+var HARNESS_SETUP_COMMANDS = [
   turningOn(offeringT3Settings(codexCommand), "codex"),
   turningOn(offeringT3Settings(agyCommand), "agy"),
   turningOn(publicPiSetup("pi"), "pi"),
@@ -6545,10 +6544,15 @@ var PUBLIC_SETUP_COMMANDS = [
       "Manage native browser access with Claude Code's /chrome and macOS computer-use with /mcp. Setup never selects a browser, grants OS permissions, or registers OpenCode Browse for Claude Code.",
       'An integration can be switched off with `holyagent settings set claude.enable false --user-answer "<their words>"` (also pi.enable, codex.enable and agy.enable): that takes back what its setup recorded, as --undo does, and doctor and the session-start notice stop checking it. Setting up a switched-off integration turns it on again.'
     ]
-  }), "claude"),
+  }), "claude")
+];
+var PUBLIC_SETUP_COMMANDS = [
+  t3CodeCommand,
+  ...HARNESS_SETUP_COMMANDS,
   publicPiSetup()
 ];
 export {
+  HARNESS_SETUP_COMMANDS,
   PUBLIC_SETUP_COMMANDS,
   SETUP_COMMANDS,
   codexPlan,

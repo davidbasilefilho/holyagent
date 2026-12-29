@@ -35,6 +35,10 @@ const supported = <A>(
   schema: Schema.Top,
   run: (context: Context, input: A) => Effect.Effect<unknown, unknown>,
 ): Capability => ({ kind: "supported", schema, run: (context, input) => run(context, input as A) })
+const setup = {
+  kind: "unsupported",
+  reason: "Interactive setup and installation changes require terminal and approval contracts.",
+} as const
 const hook = {
   kind: "unsupported",
   reason: "Host hook payloads require the host lifecycle, not a model tool call.",
@@ -149,10 +153,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Syncing publishes the state branch to the remote, a remote publication without a native approval contract; run `holyagent-cli state sync`.",
   },
-  setup: {
-    kind: "unsupported",
-    reason: "Interactive setup and installation changes require terminal and approval contracts.",
-  },
+  setup,
+  "setup agy": setup,
+  "setup claude": setup,
+  "setup codex": setup,
+  "setup pi": setup,
   "setup t3-code": {
     kind: "unsupported",
     reason:
