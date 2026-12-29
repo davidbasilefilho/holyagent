@@ -1,0 +1,320 @@
+/// Facts about a person, which records that are published with the project may not hold. The rule is the one of
+/// `pkg/core/src/domain/personal-fact.ts`, and `tests/facts.json` has the cases both are held to. A false alarm stops
+/// somebody's work and a miss is one line to correct, so what may be something else passes.
+namespace state
+
+@derive(Copy, Eq, Show)
+pub enum Fact { HomeFolder, Email, Name }
+
+/// Whom this machine works for, without what is public anyway.
+struct Person {
+    home: Option<str>
+    name: Option<str>
+    email: Option<str>
+}
+
+/// Accounts that are nobody's, as those of public machines.
+priv const ACCOUNTS: [str; 12] = ["codespace", "circleci", "gitpod", "linuxbrew", "node", "runner", "runneradmin", "shared", "ubuntu", "user", "username", "vscode"]
+
+/// Names that texts make up for the home folder of somebody, beside those of one or two letters.
+priv const EXAMPLES: [str; 8] = ["agent", "alice", "bob", "claude", "codex", "dev", "name", "you"]
+
+/// What stands before the `@` of an address that is no person's.
+priv const LOCALS: [str; 12] = ["claude", "do-not-reply", "donotreply", "git", "me", "name", "no-reply", "noreply", "someone", "user", "username", "you"]
+
+/// Parts of the domains of examples and of addresses that take no reply.
+priv const DOMAINS: [str; 4] = ["company", "domain", "example", "noreply"]
+
+/// Ends of names with an `@` that are files and units of systemd.
+priv const FILES: [str; 32] = [
+    "conf", "css", "diff", "gif", "html", "jpeg", "jpg", "js", "json", "jsx", "lock", "md", "mjs", "mount", "patch", "png", "py", "rs", "service", "sh",
+    "slice", "socket", "svg", "target", "timer", "toml", "ts", "tsx", "txt", "webp", "yaml", "yml",
+]
+
+/// Ends of the names of hosts that no mail reaches.
+priv const HOSTS: [str; 7] = ["example", "internal", "invalid", "lan", "local", "localhost", "test"]
+
+/// Names of one word that git is given on machines without a person.
+priv const NAMES: [str; 11] = ["admin", "agent", "developer", "holyagent", "root", "runner", "test", "tester", "ubuntu", "user", "username"]
+
+/// Whether `words`, which are in lower case, have `word` in any case.
+priv fn is_listed(words: [str], word: str) -> bool {
+    let lower = std.text.lower(word)
+    words.any { each => each == lower }
+}
+
+@derive(Copy)
+priv struct Found { fact: Fact, from: u64, to: u64 }
+
+/// The byte of `text` at `at`, or a space past its ends.
+priv fn byte_at(text: str, at: u64) -> u8 { if at < text.len() { text.byte(at) } else { ' ' } }
+
+priv fn byte_before(text: str, at: u64) -> u8 { if at == 0 { ' ' } else { text.byte(at - 1) } }
+
+/// Whether `c` belongs to a word, as every letter outside ASCII does.
+priv fn is_letter(c: u8) -> bool { is_word(c) || c >= 128 }
+
+priv fn is_byte_of(c: u8, any: str) -> bool {
+    for each in std.bytes.of_str(any) {
+        if each == c { return true }
+    }
+    false
+}
+
+/// Whether `text` has `word` at `at`, in any case of the ASCII letters unless `is_exact`.
+priv fn has_at(text: str, at: u64, word: str, is_exact: bool) -> bool {
+    if at + word.len() > text.len() { return false }
+    for i in 0..word.len() {
+        let a = text.byte(at + i)
+        let b = word.byte(i)
+        if a != b && (is_exact || std.text.ascii_lower(a) != std.text.ascii_lower(b)) { return false }
+    }
+    true
+}
+
+/// Whether a path from the root of the disk starts at `at`, and not one inside another folder.
+priv fn starts_path(text: str, at: u64) -> bool {
+    let before = byte_before(text, at)
+    if before == '/' { return at >= 7 && has_at(text, at - 7, "file://", true) }
+    !is_letter(before) && !is_byte_of(before, ".~-})>")
+}
+
+/// Whether a name that ends before `at` goes on there.
+priv fn goes_on(text: str, at: u64) -> bool {
+    let next = byte_at(text, at)
+    is_letter(next) || next == '-' || (next == '.' && (is_letter(byte_at(text, at + 1)) || byte_at(text, at + 1) == '-'))
+}
+
+/// The end of `/home/<name>` or `/Users/<name>` at `at`, where that may be a person's.
+priv fn home_end(text: str, at: u64) -> Option<u64> {
+    let from = if has_at(text, at, "/home/", true) { at + 6 } else if has_at(text, at, "/Users/", true) { at + 7 } else { return .None }
+    let to = from
+    while is_word(byte_at(text, to)) || (to > from && is_byte_of(byte_at(text, to), ".-")) { to += 1 }
+    if to < from + 3 || is_listed(ACCOUNTS, text[from..to]) || is_listed(EXAMPLES, text[from..to]) { .None } else { .Some(to) }
+}
+
+/// The address around the `@` at `at`, where it is one of a person.
+priv fn address_at(text: str, at: u64) -> Option<Found> {
+    let from = at
+    while from > 0 && (is_word(text.byte(from - 1)) || is_byte_of(text.byte(from - 1), ".%+-")) { from -= 1 }
+    while from < at && is_byte_of(text.byte(from), ".%+-") { from += 1 }
+    let to = at + 1
+    while (is_word(byte_at(text, to)) && byte_at(text, to) != '_') || is_byte_of(byte_at(text, to), ".-") { to += 1 }
+    while to > at + 1 && is_byte_of(text.byte(to - 1), ".-") { to -= 1 }
+    if from == at || is_letter(byte_at(text, to)) || byte_at(text, to) == '@' { return .None }
+    // `name@host:folder` is a place for SSH.
+    if byte_at(text, to) == ':' && !is_byte_of(byte_at(text, to + 1), " \n\t\r") { return .None }
+    // In an address of the web or the name of a package the `@` means something else.
+    let start = from
+    while start > 0 && !is_byte_of(text.byte(start - 1), " \n\t\r\"'`(<[,") {
+        start -= 1
+        if is_byte_of(text.byte(start), "/@") { return .None }
+    }
+    let domain = std.text.lower(text[at + 1..to])
+    let labels = domain.split(".")
+    if is_listed(LOCALS, text[from..at]) || is_listed(FILES, labels[labels.len() - 1]) || !is_mail_domain(domain) { return .None }
+    .Some(Found { fact: .Email, from, to })
+}
+
+/// Whether mail to a person may go to `domain`.
+priv fn is_mail_domain(domain: str) -> bool {
+    let labels = domain.split(".")
+    let last = labels[labels.len() - 1]
+    if labels.len() < 2 || last.len() < 2 || last.skip_bytes(0, std.text.is_ascii_alpha) != last.len() || is_listed(HOSTS, last) { return false }
+    for label in labels {
+        if label.is_empty() || is_listed(DOMAINS, label) { return false }
+    }
+    true
+}
+
+/// The `email` git has for the person around the `@` at `at`, whatever it looks like.
+priv fn known_address_at(text: str, at: u64, email: str) -> Option<Found> {
+    let before = email.find("@") ?? return .None
+    if at < before || !has_at(text, at - before, email, false) { return .None }
+    let from = at - before
+    let to = from + email.len()
+    if is_letter(byte_before(text, from)) || is_byte_of(byte_before(text, from), ".%+-@") || goes_on(text, to) { return .None }
+    .Some(Found { fact: .Email, from, to })
+}
+
+/// Whether the name of one word that ends a sentence's start could be any word there, as `Mark` in `Mark the end`.
+priv fn may_be_a_word(text: str, at: u64, name: str) -> bool {
+    let is_capital = name.byte(0) >= 'A' && name.byte(0) <= 'Z'
+    is_capital && !(at >= 2 && text.byte(at - 1) == ' ' && (std.text.is_ascii_alpha(text.byte(at - 2)) || text.byte(at - 2) == ','))
+}
+
+/// Whether the name of the person stands at `at` as words of its own, and not in a path or an address.
+priv fn has_name_at(text: str, at: u64, name: str) -> bool {
+    let is_single = !name.contains(" ")
+    if !has_at(text, at, name, is_single) { return false }
+    let before = byte_before(text, at)
+    let end = at + name.len()
+    if is_letter(before) || is_byte_of(before, "/.@~-") || goes_on(text, end) || is_byte_of(byte_at(text, end), "/@") { return false }
+    !is_single || !may_be_a_word(text, at, name)
+}
+
+/// The home folder `path`, where it is one of a person.
+priv fn personal_home(path: str) -> Option<str> {
+    let home = usable(path) ?? return .None
+    let nobody = ACCOUNTS[..].any({ each => home == "/home/$each" || home == "/Users/$each" })
+    if nobody || !home[1..].contains("/") { .None } else { .Some(home) }
+}
+
+/// The name git has for the person, unless it is an agent's, a word that says nobody, or in the `address` of the
+/// repository, which is public.
+priv fn personal_name(said: str, email: str, address: str) -> Option<str> {
+    let name = one_line(said)
+    if is_agent(name, email) { return .None }
+    if name.contains(" ") { return .Some(name) }
+    let lower = std.text.lower(name)
+    if length_of(name) < 4 || is_listed(NAMES, lower) { return .None }
+    let parts = std.text.lower(address).replace(":", "/").replace("@", "/").split("/")
+    for part in parts {
+        if part == lower || part == "$lower.git" { return .None }
+    }
+    .Some(name)
+}
+
+/// The address git has for the person, unless it is an agent's or takes no reply.
+priv fn personal_email(name: str, said: str) -> Option<str> {
+    let email = said.trim()
+    let at = email.find("@") ?? return .None
+    let is_public = is_agent(name, email) || std.text.lower(email[..at]).contains("reply") || !is_mail_domain(std.text.lower(email[at + 1..]))
+    if at == 0 || is_public { .None } else { .Some(email.clone()) }
+}
+
+/// What the settings of a machine and a clone say of the person: the home folder, what git calls them, and the address
+/// of the repository.
+@derive(std.Json)
+struct Known { home: str, name: str, email: str, address: str }
+
+/// Whom the machine works for by its settings.
+fn Known.person(it: Known) -> Person {
+    Person { home: personal_home(it.home), name: personal_name(it.name, it.email, it.address), email: personal_email(it.name, it.email) }
+}
+
+/// All facts in `text`, in the order they stand in.
+priv fn Person.find(it: Person, text: str) -> Vec<Found> {
+    let found: Vec<Found> = []
+    let at: u64 = 0
+    while at < text.len() {
+        let next: Option<Found> = .None
+        if text.byte(at) == '/' && starts_path(text, at) {
+            if it.home is .Some(home) && has_at(text, at, home, true) && !goes_on(text, at + home.len()) {
+                next = .Some(Found { fact: .HomeFolder, from: at, to: at + home.len() })
+            } else if home_end(text, at) is .Some(end) && byte_at(text, end) == '/' {
+                next = .Some(Found { fact: .HomeFolder, from: at, to: end })
+            }
+        } else if text.byte(at) == '@' {
+            if it.email is .Some(email) { next = known_address_at(text, at, email) }
+            if next.is_none() { next = address_at(text, at) }
+        } else if it.name is .Some(name) && has_name_at(text, at, name) {
+            next = .Some(Found { fact: .Name, from: at, to: at + name.len() })
+        }
+        if next is .Some(one) { at = one.to } else { at += 1 }
+        if next is .Some(one) { found.push(one) }
+    }
+    found
+}
+
+/// `text` with a neutral word for each fact, and which facts those were.
+fn Person.neutral(it: Person, text: str) -> (str, Vec<Fact>) {
+    let written = ""
+    let facts: Vec<Fact> = []
+    let from: u64 = 0
+    for one in it.find(text) {
+        written.push(text[from..one.from])
+        written.push(match one.fact { .HomeFolder => "~", .Email => "[email]", .Name => "[name]" })
+        from = one.to
+        facts.push(one.fact)
+    }
+    written.push(text[from..])
+    (written, facts)
+}
+
+/// A text of a record and the field it is in.
+priv struct Said { field: str, text: str }
+
+/// Fields that hold paths HolyAgent works with, and the name that is made from an objective.
+priv const UNJUDGED: [str; 3] = ["operationalResources", "ownershipPaths", "slug"]
+
+/// All texts below `node`, a value of `field`.
+priv fn gather(mut said: Vec<Said>, node: std.json.DocNode, field: str) -> () {
+    match node.kind() {
+        .Str => said.push(Said { field: field.clone(), text: node.as_str() ?? "" })
+        .Array => {
+            let items = node.elems()
+            while items.next(node) is .Some(item) { gather(mut said, item, field) }
+        }
+        .Object => {
+            let fields = node.fields()
+            while fields.next(node) is .Some(each) {
+                let key = each.key_str()
+                if !UNJUDGED.any({ name => name == key }) { gather(mut said, each.value, if field.is_empty() { key } else { "$field.$key" }) }
+            }
+        }
+        _ => {}
+    }
+}
+
+priv fn texts_of(record: str) -> Vec<Said> {
+    let said: Vec<Said> = []
+    if (try std.json.Doc.parse(record)).ok() is .Some(doc) { gather(mut said, doc.root(), "") }
+    said
+}
+
+/// The first fact that the record `now` has and `before` had not, with its field. A text that stays, wherever it is
+/// now, and a fact that the field had before are left alone, so that an old record can still change.
+fn Person.added(it: Person, before: str, now: str) -> Option<(str, Fact)> {
+    let suspects = texts_of(now)
+    suspects.retain { each => !it.find(each.text).is_empty() }
+    if suspects.is_empty() { return .None }
+    let earlier = texts_of(before)
+    for each in suspects {
+        if earlier.any({ old => old.text == each.text }) { continue }
+        for one in it.find(each.text) {
+            let words = each.text[one.from..one.to].clone()
+            if !earlier.any({ old => old.field == each.field && old.text.contains(words) }) { return .Some((each.field.clone(), one.fact)) }
+        }
+    }
+    .None
+}
+
+/// What the answer to a change says about the facts that were taken out of a report.
+priv fn replaced_notice(facts: Vec<Fact>) -> Option<str> {
+    if facts.is_empty() { return .None }
+    let kinds: Vec<str> = []
+    for fact in facts { if !kinds.contains(fact.words()) { kinds.push(fact.words()) } }
+    .Some("The report named ${std.text.join(kinds, " and ")}; the record is published with the project, so it has a neutral word there")
+}
+
+fn Fact.words(it: Fact) -> str {
+    match it {
+        .HomeFolder => "a home folder of a person"
+        .Email => "an email address"
+        .Name => "the name git has for the person here"
+    }
+}
+
+/// What to write in the place of the fact.
+fn Fact.advice(it: Fact) -> str {
+    match it {
+        .HomeFolder => "write the path from the root of the project, or with ~ for the home folder"
+        .Email => "leave it out, or say what the person does in the project"
+        .Name => "leave it out, or write \"the maintainer\""
+    }
+}
+
+/// Whom this machine works for, where the records are published with the project. In the others any text may stand.
+fn Writer.person(w: Writer) -> Option<Person> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    if !(w.place.home is .Work | .Branch(_)) { return .None }
+    let config = answer(w.place.root, ["config", "-z", "--get-regexp", "^(user\\.(name|email)|remote\\.origin\\.url)$$"])? ?? ""
+    let settings: Map<str, str> = Map.new()
+    for each in config.split("\0") {
+        let end = each.find("\n") ?? continue
+        settings.insert(each[..end].clone(), each[end + 1..].clone())
+    }
+    let name = std.sys.Env.var_non_empty("GIT_AUTHOR_NAME") ?? settings.get_cloned("user.name") ?? ""
+    let email = std.sys.Env.var_non_empty("GIT_AUTHOR_EMAIL") ?? settings.get_cloned("user.email") ?? ""
+    .Some(Known { home: w.home.clone(), name, email, address: settings.get_cloned("remote.origin.url") ?? "" }.person())
+}

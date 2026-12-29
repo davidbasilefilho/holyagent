@@ -35,6 +35,17 @@ struct Opened {
     /// The notes of launches that are laid over the project, and the Assignments they changed.
     notes: Vec<Noted>
     noted: Vec<Assignment>
+    /// Whose facts a change may not add, where the records are published.
+    person: Option<Person>
+}
+
+/// `text` of a report with neutral words for the facts about a person, which are added to `facts`. A report is long and
+/// its work is done, so it is not refused for them.
+fn Opened.neutral(it: Opened, text: str, mut facts: Vec<Fact>) -> str {
+    let person = it.person ?? return text.clone()
+    let (written, found) = person.neutral(text)
+    facts.append_cloned(found)
+    written
 }
 
 /// What to write. The records it does not have stay as they are.
@@ -89,7 +100,7 @@ priv fn read_opened(
             row.specialist = .Some(Specialist { work_tree: .Some(tree), ..who.clone() })
         }
     }
-    let opened = Opened { token: "", project, local, notes: read_notes(directory)?, noted: [] }
+    let opened = Opened { token: "", project, local, notes: read_notes(directory)?, noted: [], person: .None }
     opened.lay_notes()
     opened
 }
@@ -101,7 +112,7 @@ fn Writer.open(w: Writer) -> Opened needs { Disk } fails { std.sys.IoError, Dama
     ensure_local(directory)?
     let token = take_lock(w.lock_path())?
     errdefer give_lock(w.lock_path(), token)
-    let opened = Opened { token: token.clone(), ..read_opened(w.place, w.session, .All)? }
+    let opened = Opened { token: token.clone(), person: w.person()?, ..read_opened(w.place, w.session, .All)? }
     w.place.follow(w.session, opened.project, opened.local)
     opened
 }
@@ -122,22 +133,26 @@ pub fn Place.follow(place: Place, session: Option<str>, project: Project, local:
 struct Draft { path: str, text: str }
 
 /// The file of a record. One that is there has to be as this version writes it: else something in it would change that
-/// nobody asked for, and the TypeScript version knows what.
-priv fn draft_of<T: std.Json + Record>(path: str, record: T) -> Draft needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
+/// nobody asked for, and the TypeScript version knows what. A fact about `person` that the record has not had is refused.
+priv fn draft_of<T: std.Json + Record>(path: str, record: T, person: Option<Person>) -> Draft needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
     if Record.fault<T>(record) is .Some(reason) { fail Refused.InvalidDraft(reason) }
-    if read_record<T>(path)? is .Some(before) && (std.sys.Fs.read_text(path) ?? "") != text_in_file(before) {
-        fail HandOver { path: path.clone(), reason: "the record is written as an earlier version did" }
+    let earlier = ""
+    if read_record<T>(path)? is .Some(before) {
+        earlier = text_in_file(before)
+        if (std.sys.Fs.read_text(path) ?? "") != earlier { fail HandOver { path: path.clone(), reason: "the record is written as an earlier version did" } }
     }
-    Draft { path: path.clone(), text: text_in_file(record) }
+    let text = text_in_file(record)
+    if person is .Some(who) && who.added(earlier, text) is .Some((field, fact)) { fail Refused.PersonalFact { field, fact } }
+    Draft { path: path.clone(), text }
 }
 
 /// The file of a record that belongs to an Intent.
 priv fn part_draft<T: std.Json + Record + Part>(
-    directory: str, folder: str, intents: Vec<Intent>, record: T,
+    directory: str, folder: str, intents: Vec<Intent>, record: T, person: Option<Person>,
 ) -> Draft needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
     let id = Part.intent_id<T>(record)
     let .Some(intent) = intents.find({ row => row.id == id }) else { fail Refused.UnknownRecord { kind: "intent", id: id.to_owned() } }
-    draft_of<T>(std.path.join(directory, "intents/${folder_names(intent).now}/$folder/${Part.names<T>(record).now}.json"), record)?
+    draft_of<T>(std.path.join(directory, "intents/${folder_names(intent).now}/$folder/${Part.names<T>(record).now}.json"), record, person)?
 }
 
 /// The work trees of the Running Assignments after a change, in the order they had.
@@ -169,11 +184,11 @@ priv fn drafts_of(
     intents.append_cloned(opened.project.intents)
     let drafts: Vec<Draft> = []
     for intent in change.intents {
-        drafts.push(draft_of<Intent>(std.path.join(directory, "intents/${folder_names(intent).now}/intent.json"), intent)?)
+        drafts.push(draft_of<Intent>(std.path.join(directory, "intents/${folder_names(intent).now}/intent.json"), intent, opened.person)?)
     }
-    for row in change.assignments { drafts.push(part_draft<Assignment>(directory, "assignments", intents, without_tree(row))?) }
-    for row in change.branches { drafts.push(part_draft<Branch>(directory, "branches", intents, row)?) }
-    for row in change.pulls { drafts.push(part_draft<Pull>(directory, "pulls", intents, row)?) }
+    for row in change.assignments { drafts.push(part_draft<Assignment>(directory, "assignments", intents, without_tree(row), opened.person)?) }
+    for row in change.branches { drafts.push(part_draft<Branch>(directory, "branches", intents, row, opened.person)?) }
+    for row in change.pulls { drafts.push(part_draft<Pull>(directory, "pulls", intents, row, opened.person)?) }
     if change.in_use is .Some(id) {
         let text = text_in_file(ChosenIntent { intent_id: id.clone() })
         drafts.push(Draft { path: local_path(directory, "active-intent/${sha1_start(w.place.root, 16)}.json"), text: text.clone() })

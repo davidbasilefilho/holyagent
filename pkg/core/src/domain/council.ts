@@ -5,6 +5,7 @@ import type { Assignment } from "./assignment.ts"
 import { InvalidDraft } from "./errors.ts"
 import { decodeInput } from "./input.ts"
 import type { Intent } from "./intent.ts"
+import type { Reports } from "./personal-fact.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project, requireOpen } from "./project.ts"
 import { IntendedLaunch } from "./route.ts"
@@ -66,6 +67,15 @@ export const CouncilStep = Schema.Struct({
 )
 /** One recorded council step. */
 export type CouncilStep = typeof CouncilStep.Type
+
+/** The step with what the member said as the record takes in a report (see {@link Reports}). */
+export const withNeutralResult = <A extends { readonly result: string }>(
+  step: A,
+  reports: Reports,
+): A => ({
+  ...step,
+  result: reports.neutral(step.result),
+})
 
 /**
  * Appends a council step to an Assignment's record. Any Assignment takes one, since a member may

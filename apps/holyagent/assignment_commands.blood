@@ -25,12 +25,14 @@ priv struct AssignmentStep {
     revision: Option<u64>,
     @std.Json(omit_empty)
     carried_from: Option<u64>,
+    @std.Json(omit_empty)
+    notice: Option<str>,
 }
 
 priv fn step_of(it: state.Assignment) -> AssignmentStep {
     AssignmentStep {
         id: it.id.clone(), state: it.state, agent: .None, already_recorded: .None, dispatched_tier: .None, raise_reason: .None, accepted: .None,
-        revision: .None, carried_from: .None,
+        revision: .None, carried_from: .None, notice: .None,
     }
 }
 
@@ -146,8 +148,8 @@ priv fn close_assignment(context: core.Context, words: Vec<str>) -> Answer
     let report: Option<str> = .None
     if it.value("report-file") is .Some(path) { report = .Some(report_in(context, path)?) }
     if outcome == .Success { if report.is_none() { fail core.NotHere {} } } else if accept.is_some() { fail core.NotHere {} }
-    let row = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report })?
-    .Printed(toon_of(AssignmentStep { accepted: .Some(row.acceptance.is_some()), ..step_of(row) }))
+    let ended = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report })?
+    .Printed(toon_of(AssignmentStep { accepted: .Some(ended.assignment.acceptance.is_some()), notice: ended.notice.clone(), ..step_of(ended.assignment) }))
 }
 
 priv fn accept_assignment(context: core.Context, words: Vec<str>) -> Answer
@@ -155,9 +157,9 @@ priv fn accept_assignment(context: core.Context, words: Vec<str>) -> Answer
     let it = read_arguments(words, Takes { one: ["rationale", "report-file"], switches: ["carry-forward"] }, 1)?
     let report: Option<str> = .None
     if it.value("report-file") is .Some(path) { report = .Some(report_in(context, path)?) }
-    let row = context.accept_assignment(core.Accepting { id: it.id()?, rationale: it.said("rationale")?, carry_forward: it.has("carry-forward"), report })?
-    let step = AssignmentStep { accepted: .Some(true), ..step_of(row) }
-    if row.acceptance is .Some(acceptance) {
+    let ended = context.accept_assignment(core.Accepting { id: it.id()?, rationale: it.said("rationale")?, carry_forward: it.has("carry-forward"), report })?
+    let step = AssignmentStep { accepted: .Some(true), notice: ended.notice.clone(), ..step_of(ended.assignment) }
+    if ended.assignment.acceptance is .Some(acceptance) {
         step.revision = .Some(acceptance.revision)
         step.carried_from = acceptance.carried_from
     }

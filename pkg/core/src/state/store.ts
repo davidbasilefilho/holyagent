@@ -5,6 +5,7 @@ import { Effect, Schedule } from "effect"
 import { Assignment } from "../domain/assignment.ts"
 import { Intent } from "../domain/intent.ts"
 import { BranchRecord, type Links, PullRecord } from "../domain/links.ts"
+import { type Person, type Reports, reportsFor } from "../domain/personal-fact.ts"
 import type { Change, Project } from "../domain/project.ts"
 import { CorruptRecord, StateIo } from "./errors.ts"
 import { commitFile, encodeJson, type File, hasCode, io, readJson } from "./files.ts"
@@ -23,6 +24,7 @@ import {
 import { encodeLocal, type Local, type LocalChange, readLocal } from "./local.ts"
 import { deadlineIn, HOOK_WAIT_MS, type Patience, STATE_PATIENCE, withStateLock } from "./lock.ts"
 import { renameLegacyNames } from "./migration-names.ts"
+import { personHere, requireImpersonal } from "./person.ts"
 import { recordTouched } from "./reminders.ts"
 import { scanMatching } from "./scan.ts"
 import { commitState, type Environment, type Resolved } from "./tree.ts"
@@ -218,6 +220,12 @@ export interface Snapshot extends Local {
   readonly links: Links
 }
 
+/** Makes the change of a transition from what was read. `reports` takes in the text of a report. */
+export type Transition<A extends StateChange, E> = (
+  snapshot: Snapshot,
+  reports: Reports,
+) => Effect.Effect<A, E>
+
 /**
  * The project with the work tree of each Running Assignment put back into its specialist, from the
  * per-clone file that keeps it (see {@link Local.workTrees}).
@@ -354,9 +362,26 @@ export type StateChange = Change & Omit<LocalChange, "specialists" | "workTrees"
  * file is written, so a record that cannot be stored fails the whole change instead of leaving it
  * half done. Call it under the lock.
  */
-const persist = (directory: string, snapshot: Snapshot, change: StateChange) =>
+const persist = (
+  directory: string,
+  snapshot: Snapshot,
+  change: StateChange,
+  person: Person | undefined,
+) =>
   Effect.gen(function* () {
-    const { project } = snapshot
+    const { project, links } = snapshot
+    for (const [now, before] of [
+      [change.intents, project.intents],
+      [change.assignments?.map(withoutWorkTree), project.assignments],
+      [change.branches, links.branches],
+      [change.pulls, links.pulls],
+    ] as const)
+      for (const record of now ?? [])
+        yield* requireImpersonal(
+          person,
+          before.find(({ id }) => id === record.id),
+          record,
+        )
     const intents = [...(change.intents ?? []), ...project.intents]
     const files: Array<File> = []
     for (const intent of change.intents ?? [])
@@ -446,8 +471,9 @@ const withLaunches = (change: StateChange, snapshot: Snapshot, overlaid: Overlai
 
 /**
  * Applies a transition under the state lock: lock, read, run the transition on what was read, write
- * only the records and local files it changed, and commit the changed records on the state branch
- * (see {@link commitState}; nothing is committed outside the state worktree or when only local files
+ * only the records and local files it changed (see {@link requireImpersonal} for what a record that
+ * is published may not say), and commit the changed records on the state branch (see
+ * {@link commitState}; nothing is committed outside the state worktree or when only local files
  * changed). A transition that fails, or a record that cannot be encoded, writes nothing. The files
  * are then written one by one, so a crash between two leaves the earlier ones written; every file
  * on its own is whole. `env` is the environment git runs with for the commit; git's own (the
@@ -458,7 +484,7 @@ const withLaunches = (change: StateChange, snapshot: Snapshot, overlaid: Overlai
  */
 export const updateState = <A extends StateChange, E>(
   directory: string,
-  transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
+  transition: Transition<A, E>,
   env: Environment = {},
   patience: Patience = STATE_PATIENCE,
   resolved?: Resolved,
@@ -474,11 +500,12 @@ export const updateState = <A extends StateChange, E>(
       if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
         read = yield* readOverlaid(directory)
       const { snapshot, overlaid } = read
-      const result = yield* transition(snapshot)
+      const person = yield* personHere(directory, env, resolved)
+      const result = yield* transition(snapshot, reportsFor(person))
       const written = withLaunches(result, snapshot, overlaid)
       yield* Effect.uninterruptible(
         Effect.gen(function* () {
-          yield* persist(directory, snapshot, written)
+          yield* persist(directory, snapshot, written, person)
           if (
             written.intents !== undefined ||
             written.assignments !== undefined ||

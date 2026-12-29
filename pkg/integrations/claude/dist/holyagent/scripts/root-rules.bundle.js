@@ -7884,6 +7884,7 @@ var ERROR_NAMES = [
   "PatchFileError",
   "PatchPathError",
   "PatchSyntaxError",
+  "PersonalFact",
   "PiRecordMissing",
   "ProtocolError",
   "ProviderInvalid",
@@ -8458,6 +8459,7 @@ var USAGE_ERRORS = new Set([
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
+  "PersonalFact",
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
@@ -8500,6 +8502,7 @@ var HINTS = {
   InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as pkg/runtime/src.",
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
+  PersonalFact: "Nothing was written. Change that text and run the command again; what only this machine needs to know goes into `holyagent-cli note add`.",
   UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
@@ -8685,6 +8688,32 @@ var noteSpoken = (directory, conversation) => tryPromise2(() => mkdir3(directory
 
 import { basename as basename4, dirname as dirname10, join as join11 } from "path";
 
+var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
+
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+
+var FACT_WORDS = {
+  home: "a home folder of a person",
+  email: "an email address",
+  name: "the name git has for the person here"
+};
+var FACT_ADVICE = {
+  home: "write the path from the root of the project, or with ~ for the home folder",
+  email: "leave it out, or say what the person does in the project",
+  name: 'leave it out, or write "the maintainer"'
+};
+var LISTS = {
+  accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),
+  examples: "agent alice bob claude codex dev name you".split(" "),
+  locals: "claude do-not-reply donotreply git me name no-reply noreply someone user username you".split(" "),
+  domains: "company domain example noreply".split(" "),
+  files: "conf css diff gif html jpeg jpg js json jsx lock md mjs mount patch png py rs service sh slice socket svg target timer toml ts tsx txt webp yaml yml".split(" "),
+  hosts: "example internal invalid lan local localhost test".split(" "),
+  names: "admin agent developer holyagent root runner test tester ubuntu user username".split(" ")
+};
+var UNJUDGED = new Set(["operationalResources", "ownershipPaths", "slug"]);
+
 var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
@@ -8715,6 +8744,12 @@ class InvalidDraft extends TaggedError2("InvalidDraft") {
 class MissingOwnership extends TaggedError2("MissingOwnership") {
   get message() {
     return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class PersonalFact extends TaggedError2("PersonalFact") {
+  get message() {
+    return `${this.field} names ${FACT_WORDS[this.fact]}, and the record is published with the project: ${FACT_ADVICE[this.fact]}`;
   }
 }
 
@@ -8949,8 +8984,6 @@ var readThreadTask = (threadId) => readMarker(threadOf(threadId), THREAD_BYTES).
 `) ?? [];
   return agent === undefined || assignmentId === undefined ? undefined : { agent, assignmentId, ...folder ? { folder } : {} };
 }));
-
-var inCloudSession = (env) => env["CLAUDE_CODE_REMOTE"] === "true";
 
 var ELAPSED_MS = 5 * 60000;
 var MINUTE = 60000;
