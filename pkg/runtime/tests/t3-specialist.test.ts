@@ -203,6 +203,7 @@ test("an agy specialist with the plugin gets a one-line prompt, receives the bri
     await turned({ antigravity: true, codex: false })
     const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
     await Bun.write(join(folder, agents, "holyagent-light-reader.md"), "rules")
+    await Bun.write(join(folder, agents, "../plugin.json"), '{"version":"0.6.5"}')
     await Bun.write(
       join(folder, "plugin/agents/holyagent-light-reader.md"),
       "---\nname: x\n---\n\n# Reader",

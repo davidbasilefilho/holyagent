@@ -20911,6 +20911,7 @@ var parseToml = (text) => {
   const bun = bunRuntime();
   return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
 };
+var SEMVER = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
 var NUMERIC = /^\d+$/;
 var compareIdentifiers = (left, right) => {
   const leftNumber = NUMERIC.test(left);
@@ -20940,6 +20941,21 @@ var matchedVersionOrder = (a, b) => {
       return order;
   }
   return sign(first.length - second.length);
+};
+var nodeSemverOrder = (left, right) => {
+  const a = SEMVER.exec(left.trim());
+  const b = SEMVER.exec(right.trim());
+  if (a === null || b === null)
+    return a === null ? b === null ? 0 : -1 : 1;
+  return matchedVersionOrder(a, b);
+};
+var semverOrder = (left, right) => {
+  const bun = bunRuntime();
+  return bun === undefined ? nodeSemverOrder(left, right) : bun.semver.order(left, right);
+};
+var isSemver = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? SEMVER.test(text.trim()) : bun.semver.satisfies(text, text);
 };
 import { mkdir as mkdir7, open as open7, readFile as readFile6, stat as stat5, unlink as unlink3, writeFile as writeNodeFile } from "node:fs/promises";
 import { dirname as dirname7 } from "node:path";
@@ -25267,6 +25283,9 @@ var readyForSpecialists = (providers, route, env) => {
   const present = (path) => readText(path).pipe(map5((text) => text !== undefined));
   return filter2(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => present(join31(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map5((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed6(true)).pipe(orElseSucceed2(() => false)));
 };
+var decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
+var AGY_BRIEF_SINCE = "0.6.5-0";
+var agyGivesBrief = (env) => agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => readText(join31(folder, "plugin.json")))), flatMap2((texts) => forEach2(texts.filter((text) => text !== undefined), (text) => decodePlugin(text))), map5((plugins) => plugins.length > 0 && plugins.every(({ version }) => isSemver(version) && semverOrder(version, AGY_BRIEF_SINCE) >= 0)), orElseSucceed2(() => false));
 var codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)
@@ -26145,7 +26164,7 @@ var dispatch2 = (context, input) => gen2(function* () {
         yield* io(saved, () => rm12(saved, { force: true }));
         yield* recordDispatchNote(id, { folder: root, briefPath: path, workTree }).pipe(ignore2);
       }
-      const hasHook = launchHost === "claude" || launchHost === "agy" && (place !== undefined || context.host === "agy");
+      const hasHook = launchHost === "claude" || launchHost === "agy" && inThread && (yield* agyGivesBrief(context.env));
       const prompt = inThread && hasHook ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.` : [
         dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost)),
         inThread ? recordsLine(root) : undefined,
@@ -43165,7 +43184,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-bf6b42ce1f2f", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-20c6ccfc1294", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

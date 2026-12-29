@@ -24429,7 +24429,7 @@ var CodexProfile, codexProfileFile = (launched, env) => join33(codexHome(env), "
 }, readyForSpecialists = (providers, route, env) => {
   const present = (path) => readText(path).pipe(map5((text) => text !== undefined));
   return filter2(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => present(join33(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map5((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed6(true)).pipe(orElseSucceed2(() => false)));
-}, codexRoute = (launched, env) => gen2(function* () {
+}, decodePlugin, AGY_BRIEF_SINCE = "0.6.5-0", agyGivesBrief = (env) => agyT3Targets(env).pipe(flatMap2((targets) => forEach2(targets, ({ folder }) => readText(join33(folder, "plugin.json")))), flatMap2((texts) => forEach2(texts.filter((text) => text !== undefined), (text) => decodePlugin(text))), map5((plugins) => plugins.length > 0 && plugins.every(({ version }) => isSemver(version) && semverOrder(version, AGY_BRIEF_SINCE) >= 0)), orElseSucceed2(() => false)), codexRoute = (launched, env) => gen2(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)
     return {};
@@ -24471,6 +24471,7 @@ var init_host_route = __esm(() => {
     model: optionalKey2(Text),
     model_reasoning_effort: optionalKey2(Text)
   });
+  decodePlugin = decodeUnknownEffect2(fromJsonString2(Struct({ version: Text })));
 });
 
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim(), REPORT_FIELDS, JsonReport, section = (heading, lines) => lines.length === 0 ? [] : [`${heading}:`, ...lines.map((line) => `- ${oneLine3(line)}`)], KNOWN2, extraLines = (report) => Object.entries(report).filter(([name]) => !KNOWN2.has(name)).map(([name, value]) => `${name}: ${oneLine3(typeof value === "string" ? value : JSON.stringify(value) ?? "")}`), renderJsonReport = (report) => [
@@ -25241,7 +25242,7 @@ Left to you to decide: ${decides}`
         yield* io(saved, () => rm12(saved, { force: true }));
         yield* recordDispatchNote(id, { folder: root, briefPath: path, workTree }).pipe(ignore2);
       }
-      const hasHook = launchHost === "claude" || launchHost === "agy" && (place !== undefined || context.host === "agy");
+      const hasHook = launchHost === "claude" || launchHost === "agy" && inThread && (yield* agyGivesBrief(context.env));
       const prompt = inThread && hasHook ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.` : [
         dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost)),
         inThread ? recordsLine(root) : undefined,
@@ -41030,7 +41031,7 @@ import { join as join80 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join80(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join80(data, "aot"), "1.5.0-bf6b42ce1f2f", NATIVE);
+  const program = programFile(join80(data, "aot"), "1.5.0-20c6ccfc1294", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

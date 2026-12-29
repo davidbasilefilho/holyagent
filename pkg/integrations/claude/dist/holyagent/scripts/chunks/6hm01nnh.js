@@ -212,6 +212,8 @@ import {
 } from "./8y0fe8sp.js";
 import {
   parseToml,
+  semverOrder,
+  isSemver,
   readTextPrefix,
   fileExists,
   spawnProcess,
@@ -6040,6 +6042,9 @@ var readyForSpecialists = (providers, route, env) => {
   const present = (path) => readText2(path).pipe(map3((text) => text !== undefined));
   return filter(providers, ({ driver }) => (driver === T3_DRIVERS.agy ? agyT3Targets(env).pipe(flatMap((targets) => forEach(targets, ({ folder }) => present(join20(folder, "agents", `${launchedAgent("agy", route.baseAgent)}.md`)))), map3((found) => found.includes(true))) : driver === T3_DRIVERS.codex ? present(codexProfileFile(launchedAgent("codex", route.baseAgent), env)) : succeed3(true)).pipe(orElseSucceed(() => false)));
 };
+var decodePlugin = decodeUnknownEffect(fromJsonString(Struct({ version: Text })));
+var AGY_BRIEF_SINCE = "0.6.5-0";
+var agyGivesBrief = (env) => agyT3Targets(env).pipe(flatMap((targets) => forEach(targets, ({ folder }) => readText2(join20(folder, "plugin.json")))), flatMap((texts) => forEach(texts.filter((text) => text !== undefined), (text) => decodePlugin(text))), map3((plugins) => plugins.length > 0 && plugins.every(({ version }) => isSemver(version) && semverOrder(version, AGY_BRIEF_SINCE) >= 0)), orElseSucceed(() => false));
 var codexRoute = (launched, env) => gen(function* () {
   const text = yield* codexProfile(launched, env);
   if (text === undefined)
@@ -6915,7 +6920,7 @@ var dispatch = (context, input) => gen(function* () {
         yield* io(saved, () => rm10(saved, { force: true }));
         yield* recordDispatchNote(id, { folder: root, briefPath: path, workTree }).pipe(ignore);
       }
-      const hasHook = launchHost === "claude" || launchHost === "agy" && (place !== undefined || context.host === "agy");
+      const hasHook = launchHost === "claude" || launchHost === "agy" && inThread && (yield* agyGivesBrief(context.env));
       const prompt = inThread && hasHook ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.` : [
         dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost)),
         inThread ? recordsLine(root) : undefined,
@@ -11114,7 +11119,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./apf5n3xw.js"));
+var setupCommands = () => promise(() => import("./7c18tey8.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

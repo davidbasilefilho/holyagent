@@ -69,6 +69,7 @@ import { type Context, decode, requireCapability, resolveIntent, withState } fro
 import { councilFor } from "./council.ts"
 import {
   agyAgent,
+  agyGivesBrief,
   codexAgent,
   codexProfileFile,
   hostRoute,
@@ -609,7 +610,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               }
               const hasHook =
                 launchHost === "claude" ||
-                (launchHost === "agy" && (place !== undefined || context.host === "agy"))
+                (launchHost === "agy" && inThread && (yield* agyGivesBrief(context.env)))
               const prompt =
                 inThread && hasHook
                   ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.`

@@ -119,7 +119,7 @@ priv fn Context.prepare(
         // A report that an earlier thread of the Assignment left is not this one's.
         let _ = (try std.sys.Fs.remove(place.report_path(row.id))).ok()
     }
-    let has_hook = chosen.host == .Claude || (chosen.host == .Agy && (chosen.place.is_some() || context.host == .Agy))
+    let has_hook = chosen.host == .Claude || (chosen.host == .Agy && is_in_thread && route.agy_gives_brief())
     let prompt: Vec<str> = [role_line(row, it.name)]
     if !(is_in_thread && has_hook) {
         prompt.push(chosen.host.brief_step(row.id, brief_path))

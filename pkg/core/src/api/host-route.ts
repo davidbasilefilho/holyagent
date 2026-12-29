@@ -11,7 +11,7 @@ import { type Route, routeFor, type Tier } from "../domain/route.ts"
 import type { T3Provider } from "../domain/t3-room.ts"
 import { T3_DRIVERS, type T3Host, type T3Target, t3Target } from "../domain/t3.ts"
 import { routeModel, subagentModel } from "../pi/provider.ts"
-import { parseToml } from "../platform/index.ts"
+import { isSemver, parseToml, semverOrder } from "../platform/index.ts"
 import { agyT3Targets, agyUserTarget } from "../setup/agy-folders.ts"
 import { codexHome, type Env } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
@@ -109,6 +109,40 @@ export const readyForSpecialists = (
     ).pipe(Effect.orElseSucceed(() => false)),
   )
 }
+
+/** The part of the plugin's own file that says its version. */
+const decodePlugin = Schema.decodeUnknownEffect(
+  Schema.fromJsonString(Schema.Struct({ version: Text })),
+)
+
+/** The version of the plugin whose hook hands a specialist its brief, prereleases included. */
+const AGY_BRIEF_SINCE = "0.6.5-0"
+
+/**
+ * Whether the plugin in every Antigravity account of T3 Code hands a specialist its brief. The hook
+ * of an earlier version gives only the rules, so its specialist has to be told where the brief is.
+ */
+export const agyGivesBrief = (env: Env): Effect.Effect<boolean> =>
+  agyT3Targets(env).pipe(
+    Effect.flatMap((targets) =>
+      Effect.forEach(targets, ({ folder }) => readText(join(folder, "plugin.json"))),
+    ),
+    Effect.flatMap((texts) =>
+      Effect.forEach(
+        texts.filter((text) => text !== undefined),
+        (text) => decodePlugin(text),
+      ),
+    ),
+    Effect.map(
+      (plugins) =>
+        plugins.length > 0 &&
+        plugins.every(
+          ({ version }) => isSemver(version) && semverOrder(version, AGY_BRIEF_SINCE) >= 0,
+        ),
+    ),
+    // A file that is not the plugin's says nothing of its hook.
+    Effect.orElseSucceed(() => false),
+  )
 
 /**
  * The model and effort an installed Codex profile pins. The file is what `spawn_agent` runs, so it

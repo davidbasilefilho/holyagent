@@ -38,7 +38,10 @@ const setUp = (): NonNullable<Call["files"]> => ({
       ]),
     ),
   ),
+  [AGY_PLUGIN]: '{"version":"0.6.5"}',
 })
+
+const AGY_PLUGIN = `../home/.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/plugin.json`
 
 const plugin = () => ({ CLAUDE_PLUGIN_ROOT: `${root}/plugin` })
 
@@ -174,6 +177,15 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
           }),
         },
       },
+      // The hook of an earlier plugin gives no brief; a prerelease of the first one that does counts.
+      {
+        ...dispatch("Explorer.map", "--provider agy"),
+        files: { [AGY_PLUGIN]: '{"version":"0.6.4"}' },
+      },
+      {
+        ...dispatch("Explorer.lookup", "--provider agy"),
+        files: { [AGY_PLUGIN]: '{"version":"0.6.5-dev.1"}' },
+      },
     ],
     "local",
   )
@@ -202,6 +214,8 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
   expect(promptOf(12).split("\n").length).toBeGreaterThan(1)
   expect(promptOf(12)).toContain("The records of this Assignment are in")
   expect(promptOf(12)).toContain("Unless a hook already gave you")
+  expect(promptOf(14)).toContain("holyagent-cli assignment brief")
+  expect(promptOf(15).split("\n")).toHaveLength(1)
 })
 
 test("the brief has all that the Assignment and its Intent say", async () => {
