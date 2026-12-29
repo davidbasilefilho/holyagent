@@ -153,12 +153,13 @@ const nativeHookCommand = (name: string, script = "hook.js") => ({
 })
 
 /**
- * The four hooks. The session hook adds the state of the project (and, after a resume or
- * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
- * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once. Before a tool that a specialist may have no use for, it denies the tool in a thread T3 Code
- * opened for one, through a script that ends at once everywhere else. The Stop hook reminds the
- * root of the Assignments its session left Running, only when the host reports nothing running; it
+ * The hooks. The session hook adds the state of the project (and, after a resume or compaction, the
+ * reconcile result). The rules hook, on the first prompt of a main thread that did not get the
+ * rules at its start (the session hook's output can arrive late or never), adds them once. Before a
+ * tool that a specialist may have no use for, it denies the tool in a thread T3 Code opened for
+ * one, through a script that ends at once everywhere else. Before a Bash call that sleeps, and no
+ * other, it denies a long wait in the foreground of a main thread. The Stop hook reminds the root
+ * of the Assignments its session left Running, only when the host reports nothing running; it
  * blocks nothing and a failure in it is silent.
  */
 const hooks = (): GeneratedFile => ({
@@ -180,6 +181,18 @@ const hooks = (): GeneratedFile => ({
               type: "command",
               command: "sh",
               args: [`${SCRIPTS}/specialist-lock.sh`, "root-rules"],
+              timeout: 10,
+            },
+          ],
+        },
+        {
+          matcher: "Bash",
+          hooks: [
+            {
+              type: "command",
+              if: "Bash(sleep *)",
+              command: "sh",
+              args: [`${SCRIPTS}/wait-lock.sh`],
               timeout: 10,
             },
           ],
@@ -330,10 +343,12 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     { path: inPlugin("scripts/holyagent.bundle.js"), content: await bundle(CLI_SOURCE) },
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
-    {
-      path: inPlugin("scripts/specialist-lock.sh"),
-      content: (await shellScript("specialist-lock.sh")).replace("{{CHILD_THREAD}}", CHILD_THREAD),
-    },
+    ...(await Promise.all(
+      ["specialist-lock.sh", "wait-lock.sh"].map(async (name) => ({
+        path: inPlugin(`scripts/${name}`),
+        content: (await shellScript(name)).replace("{{CHILD_THREAD}}", CHILD_THREAD),
+      })),
+    )),
     { path: inPlugin("scripts/root-rules.bundle.js"), content: await bundle(ROOT_RULES_SOURCE) },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),

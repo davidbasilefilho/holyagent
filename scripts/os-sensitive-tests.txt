@@ -54,7 +54,10 @@ apps/holyagent/tests/leftovers.test.ts
 apps/holyagent/tests/settings.test.ts
 pkg/route/tests/both.test.ts
 pkg/state/tests/both.test.ts
-pkg/state/tests/place.test.ts
+pkg/state/tests/place-ended.test.ts
+pkg/state/tests/place-hillclimbs.test.ts
+pkg/state/tests/place-modes.test.ts
+pkg/state/tests/place-sync.test.ts
 pkg/runtime/tests/telemetry-collect.test.ts
 pkg/vcs/tests/both.test.ts
 pkg/core/tests/migration-journal.test.ts

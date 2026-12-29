@@ -23,7 +23,7 @@ import { Clock, Effect, Option, Schema } from "effect"
 
 import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
-import { visualsLine } from "../hooks/visuals.ts"
+import { transcriptVisualsLine } from "../hooks/visuals.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
@@ -134,7 +134,7 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
  */
 const ANSWERS_TAIL = 8 * 1024 * 1024
 
-/** The line of {@link visualsLine}, in T3 Code only. Every failure reads as nothing to say. */
+/** The line of {@link transcriptVisualsLine}, in T3 Code only. Every failure reads as nothing to say. */
 const visualsNoticeFor = (
   transcript: unknown,
   env: Readonly<Record<string, string | undefined>>,
@@ -148,7 +148,7 @@ const visualsNoticeFor = (
         const bytes = yield* Effect.tryPromise(() =>
           readByteRange(transcript, Math.max(0, size - ANSWERS_TAIL), size),
         )
-        return visualsLine(new TextDecoder().decode(bytes))
+        return transcriptVisualsLine(new TextDecoder().decode(bytes))
       }).pipe(Effect.orElseSucceed(() => undefined))
 
 /** How a prompt starts that a program or another agent wrote, which the host gives as the person's. */

@@ -20096,7 +20096,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.13", package_default;
+var version = "0.6.14", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -36662,13 +36662,29 @@ var init_version_notice = __esm(() => {
   PackageIdentity = Struct({ name: Literal2("holyagent"), version: String6 });
 });
 
-var LONG_ANSWER = 400, UNSEEN_ANSWERS = 2, Said, isLong = (text) => text !== undefined && Array.from(text).length >= LONG_ANSWER, answersUnseen = (tail) => {
-  let unseen = 0;
-  let long = false;
-  let drawn = false;
+function* transcriptSteps(tail) {
   for (const line of tail.split(`
 `).toReversed()) {
     if (line.includes('"type":"user"') && !line.includes('"tool_result"') && !line.includes('"isMeta":true')) {
+      yield "asked";
+      continue;
+    }
+    if (!line.includes('"type":"assistant"'))
+      continue;
+    const entry = getOrUndefined(decodeUnknownOption2(Said)(line));
+    if (entry !== undefined)
+      yield entry.message.content.map(({ text, name = "", input }) => ({
+        text: name.endsWith("__send_to_user") ? input?.message : text,
+        drew: name.endsWith("__html_render")
+      }));
+  }
+}
+var LONG_ANSWER = 400, UNSEEN_ANSWERS = 2, Said, isLong = (text) => text !== undefined && Array.from(text).length >= LONG_ANSWER, answersUnseen = (newestFirst) => {
+  let unseen = 0;
+  let long = false;
+  let drawn = false;
+  for (const step of newestFirst) {
+    if (step === "asked") {
       if (long && drawn)
         return unseen;
       if (long)
@@ -36677,21 +36693,18 @@ var LONG_ANSWER = 400, UNSEEN_ANSWERS = 2, Said, isLong = (text) => text !== und
       drawn = false;
       continue;
     }
-    if (!line.includes('"type":"assistant"'))
-      continue;
-    const entry = getOrUndefined(decodeUnknownOption2(Said)(line));
-    for (const { text, name = "", input } of entry?.message.content ?? []) {
-      if (name.endsWith("__html_render"))
+    for (const { text, drew } of step) {
+      if (drew)
         drawn = true;
-      if (isLong(text) || name.endsWith("__send_to_user") && isLong(input?.message))
+      if (isLong(text))
         long = true;
     }
   }
   return unseen;
-}, visualsLine = (tail) => {
-  const unseen = answersUnseen(tail);
+}, visualsLine = (newestFirst) => {
+  const unseen = answersUnseen(newestFirst);
   return unseen < UNSEEN_ANSWERS ? undefined : `The last ${unseen} longer answers in this thread had no visual.`;
-};
+}, transcriptVisualsLine = (tail) => visualsLine(transcriptSteps(tail));
 var init_visuals = __esm(() => {
   init_dist2();
   Said = fromJsonString2(Struct({
@@ -36915,7 +36928,7 @@ var ROOT_AGENTS, isSpecialist = (type) => type !== undefined && type.startsWith(
 })), ANSWERS_TAIL, visualsNoticeFor = (transcript, env) => typeof transcript !== "string" || !env.T3CODE_THREAD_ID || env.CLAUDE_CODE_ENTRYPOINT !== "t3-code" ? succeed6(undefined) : gen2(function* () {
   const size = yield* sync2(() => fileSize(transcript));
   const bytes = yield* tryPromise2(() => readByteRange(transcript, Math.max(0, size - ANSWERS_TAIL), size));
-  return visualsLine(new TextDecoder().decode(bytes));
+  return transcriptVisualsLine(new TextDecoder().decode(bytes));
 }).pipe(orElseSucceed2(() => {
   return;
 })), NOT_PERSON, noteMessage = (payload, env) => payload.prompt === undefined || NOT_PERSON.test(payload.prompt) ? void_3 : conversationOf(env.CLAUDE_PROJECT_DIR ?? payload.cwd ?? process.cwd(), payload.session_id).pipe(flatMap2((conversation) => noteSpoken(leaseDirectory(env, tmpdir8()), conversation)), ignore2), threadReply = (payload, env, cwd) => gen2(function* () {
@@ -46061,7 +46074,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-63d61d7449b4", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-5793a0334d58", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

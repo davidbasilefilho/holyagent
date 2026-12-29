@@ -2344,8 +2344,12 @@ export const createExtension =
       fill,
     })
 
-    // The time that passed and the context used, which Pi does not tell the model.
-    registerSessionClock(pi, { off: () => held?.gatesOff === true, notice })
+    // The time that passed and the answers without a visual, which Pi does not tell the model.
+    registerSessionClock(pi, {
+      off: () => held?.gatesOff === true,
+      draws: () => held?.t3 === true && !isChild(),
+      notice,
+    })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

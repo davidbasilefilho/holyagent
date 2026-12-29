@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
-import { mkdir, rm } from "node:fs/promises"
-import { join } from "node:path"
+import { mkdir, realpath, rm, stat } from "node:fs/promises"
+import { join, relative } from "node:path"
 
 import { $ } from "bun"
 
@@ -69,9 +69,17 @@ export const digestsOf = async (
     hashes.set(path, hash)
     return hash
   }
+  /** The path itself, or for a link to a folder the files of the repository in that folder. */
+  const filesAt = async (path: string): Promise<ReadonlyArray<string>> => {
+    const place = join(root, path)
+    if (!(await stat(place)).isDirectory()) return [path]
+    const folder = relative(await realpath(root), await realpath(place))
+    return [...graph.files].filter((file) => file.startsWith(`${folder}/`))
+  }
   const setup = SETUP.filter((path) => graph.files.has(path))
   const digest = async (file: string) => {
-    const used = [...new Set([...usedBy(graph, file), ...setup])].toSorted()
+    const reached = await Promise.all([...usedBy(graph, file), ...setup].map(filesAt))
+    const used = [...new Set(reached.flat())].toSorted()
     const lines = await Promise.all(used.map(async (path) => `${path} ${await hashOf(path)}`))
     return new Bun.CryptoHasher("sha256").update([file, ...lines].join("\n")).digest("hex")
   }
