@@ -37,6 +37,7 @@ import { Clock, Effect, Option, Schema } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { sessionRecordNotice } from "../hooks/state-mode-notice.ts"
+import { waitingBranchesNotice } from "../hooks/waiting-branches.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import { setupGaps } from "../setup/gaps.ts"
 import { scheduleNotice } from "../telemetry/notice.ts"
@@ -250,6 +251,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             yield* pluginNotice(call),
             yield* scheduleNotice(call.env),
             yield* cloudCheckoutNotice(call),
+            yield* waitingBranchesNotice(call),
             // Last, so the T3 Code rules never stand between two lines the root must act on.
             inT3Thread("claude", call.env) ? T3_RULES : undefined,
           ]

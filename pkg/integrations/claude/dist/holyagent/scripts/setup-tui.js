@@ -7121,6 +7121,20 @@ class ShipRequired extends TaggedError2("ShipRequired") {
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
   }
 }
+var VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.";
+
+class VersionRefused extends TaggedError2("VersionRefused") {
+  get message() {
+    return VERSION_REFUSED;
+  }
+}
+var FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.";
+
+class FinishedPartWaits extends TaggedError2("FinishedPartWaits") {
+  get message() {
+    return FINISHED_PART;
+  }
+}
 
 var Text = String5.check(isPattern2(/\S/));
 var Revision = Int.check(isGreaterThanOrEqualTo2(1));
@@ -8146,7 +8160,8 @@ var VcsSettings = Struct({
   stateBranch: optionalKey2(String5)
 });
 var IntentSettings = Struct({
-  requireShip: defaulted(Boolean3, false)
+  requireShip: defaulted(Boolean3, false),
+  smallVersions: defaulted(Boolean3, false)
 });
 var LeftoversSettings = Struct({
   enable: defaulted(Boolean3, true)

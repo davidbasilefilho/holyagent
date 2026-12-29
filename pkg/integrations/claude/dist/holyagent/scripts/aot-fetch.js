@@ -7081,7 +7081,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-3a9fb75058c2", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-d3fb9569f5d2", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));

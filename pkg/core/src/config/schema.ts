@@ -50,6 +50,12 @@ export const IntentSettings = Schema.Struct({
    * is optional unless a project turns this on.
    */
   requireShip: defaulted(Schema.Boolean, false),
+  /**
+   * Whether versions stay small: an Intent takes no version number, one with a finished part takes
+   * no new requirement, and the start of a session names branches that wait. Off by default, and
+   * the person's own file alone decides it.
+   */
+  smallVersions: defaulted(Schema.Boolean, false),
 })
 /** The `intents` section of `.holyagent/config.json`. */
 export type IntentSettings = typeof IntentSettings.Type

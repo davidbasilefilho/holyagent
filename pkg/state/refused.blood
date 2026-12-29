@@ -33,6 +33,10 @@ pub enum Refused {
     NoGoalCriteria { id: str }
     /// The project wants every Intent to say when it ships. `is_new` is whether one was made or cleared.
     ShipRequired { is_new: bool }
+    /// The person keeps versions small, and the ship timing names a release.
+    VersionRefused
+    /// The person keeps versions small, and an Intent with a finished part was given a new requirement.
+    FinishedPartWaits
     /// No Intent is in use, with the open ones: their ids and objectives.
     NoActiveIntent { open: Vec<OpenIntent> }
     NoReopenTarget
@@ -52,6 +56,10 @@ pub struct OpenIntent { pub id: str, pub objective: str }
 pub struct HandOver { pub path: str, pub reason: str }
 
 priv const SHIP_RULE: str = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)"
+
+priv const VERSION_REFUSED: str = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`."
+
+priv const FINISHED_PART: str = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version."
 
 /// The refusal in the words of the TypeScript version.
 pub fn Refused.message(it: Refused) -> str {
@@ -88,6 +96,8 @@ pub fn Refused.message(it: Refused) -> str {
             let what = if is_new { "give one when creating it" } else { "it cannot be cleared" }
             "This project requires a ship timing on every Intent (intents.requireShip): $what. ship is $SHIP_RULE"
         }
+        .VersionRefused => VERSION_REFUSED.clone()
+        .FinishedPartWaits => FINISHED_PART.clone()
         .NoActiveIntent { open } => {
             if open.is_empty() { return "No Intent is open" }
             let listed = ["${row.id} (${row.objective})" for row in open]

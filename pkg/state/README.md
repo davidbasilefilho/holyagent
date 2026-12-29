@@ -67,6 +67,7 @@ work in every version at once: they take the same locks and leave the same files
 | `has_launch_note(directory, assignment)`          | Whether a launch waits to be put into the record            |
 | `has_launch_notes(directory)`                     | Whether the launch of any Assignment does                   |
 | `keep_session_intent(directory, session, intent)` | Nothing: it keeps the Intent the session chose last         |
+| `Place.waiting_branches()`                        | The branches in work trees with old work on no main line    |
 
 A record with a field nobody knows, of the wrong kind or in the wrong place fails with `Damaged`, which has the path and
 the reason. `read_project` reads again a few times first, because a writer takes no notice of readers. `Place.read` also puts noted
