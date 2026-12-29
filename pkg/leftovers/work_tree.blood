@@ -57,14 +57,16 @@ priv fn own_folder(path: str) -> Option<str> needs { std.sys.Fs } {
 
 /// Writes down that an agent made the work tree at `path`, if one is there that is not older than `since`. A command
 /// that names the person's own work tree and fails leaves an older one. One in a scratch folder, or of a repository in
-/// one, is left out: git never runs there, since anything can have been unpacked in it.
+/// one, is left out: git never runs there, since anything can have been unpacked in it. So is one in the folder of T3 Code,
+/// which removes its own.
 pub fn note_work_tree(
     folder: str, path: str, by: Maker, since: std.time.Timestamp,
 ) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let real = std.sys.Fs.resolve(path)?
     let at = made_at(real) ?? return
     let own = own_folder(real) ?? return
-    if at < since.ns || real.contains("/scratchpad/") || own.contains("/scratchpad/") { return }
+    if at < since.ns || real.contains("/.t3/") { return }
+    if real.contains("/scratchpad/") || own.contains("/scratchpad/") { return }
     let made = made_folder(place_of(folder) catch { Unknown {} => return })
     std.sys.Fs.make_dir_all(made)?
     std.sys.Fs.write_atomic(record_path(made, real), std.json.encode(Made { path: real, at, by: by.clone() }))?
