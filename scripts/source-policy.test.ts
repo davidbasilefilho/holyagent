@@ -27,10 +27,10 @@ const sources = (directory: string, kind = /\.tsx?$/): ReadonlyArray<string> =>
         : []
   })
 
-const ALL = [...sources("packages"), ...sources("scripts")]
+const ALL = [...sources("apps"), ...sources("pkg"), ...sources("scripts")]
 /** TypeScript and JavaScript, the files the linter reads. */
 const CODE = /\.[cm]?[jt]sx?$/
-const ALL_CODE = [...sources("packages", CODE), ...sources("scripts", CODE)]
+const ALL_CODE = [...sources("apps", CODE), ...sources("pkg", CODE), ...sources("scripts", CODE)]
 const isTest = (path: string) => /\.test\.tsx?$/.test(path)
 
 /** How many lines of each file `scan` flags, for the files that have any. */
