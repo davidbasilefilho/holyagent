@@ -3,8 +3,9 @@ import { rm } from "node:fs/promises"
 import { Clock, Effect, Schema } from "effect"
 
 import type { Env } from "../config/environment.ts"
-import { loadConfig } from "../config/load.ts"
-import { ShipRequired } from "../domain/errors.ts"
+import { loadConfig, readConfigFile } from "../config/load.ts"
+import { userConfigFile } from "../config/user-file.ts"
+import { FinishedPartWaits, ShipRequired, VersionRefused } from "../domain/errors.ts"
 import { BaselineInput, GoalDraftFields } from "../domain/goal.ts"
 import { IntentId, newId } from "../domain/ids.ts"
 import {
@@ -19,6 +20,7 @@ import {
 } from "../domain/intent.ts"
 import { asRecordText } from "../domain/portable-text.ts"
 import { findIntent, requireOpen } from "../domain/project.ts"
+import { isRelease } from "../domain/ship.ts"
 import { sumUsage } from "../domain/usage.ts"
 import { artifactFile } from "../state/artifacts.ts"
 import { io } from "../state/files.ts"
@@ -39,6 +41,8 @@ export const schemas = {
     ...IntentUpdate.fields,
     id: Schema.optionalKey(IntentId),
     material: Schema.optionalKey(Schema.Boolean),
+    /** Lets a new requirement into an Intent with a finished part, where that is refused. */
+    personInsists: Schema.optionalKey(Schema.Boolean),
   }),
   baseline: Schema.Struct({ ...BaselineInput.fields, id: Schema.optionalKey(IntentId) }),
   close: IntentClosing,
@@ -61,8 +65,25 @@ export const requiresShip = (env: Env, root: string) =>
   )
 
 /**
+ * Whether the person keeps versions small (`intents.smallVersions`, off by default). Only their own
+ * file is read, since no project decides it; one that cannot be read counts as off.
+ */
+export const keepsVersionsSmall = (env: Env) =>
+  readConfigFile(userConfigFile(env)).pipe(
+    Effect.map((config) => config?.intents?.smallVersions === true),
+    Effect.orElseSucceed(() => false),
+  )
+
+/** Fails with {@link VersionRefused} for a release where versions are kept small. */
+const refuseRelease = (env: Env, ship: string | null | undefined) =>
+  Effect.gen(function* () {
+    if (typeof ship === "string" && isRelease(ship) && (yield* keepsVersionsSmall(env)))
+      return yield* new VersionRefused()
+  })
+
+/**
  * Creates and selects a new Intent. A project that requires a ship timing refuses one without it
- * with {@link ShipRequired}.
+ * with {@link ShipRequired}, and where versions are kept small a release is refused.
  */
 export const create = (context: Context, input: typeof schemas.create.Encoded) =>
   Effect.gen(function* () {
@@ -73,6 +94,7 @@ export const create = (context: Context, input: typeof schemas.create.Encoded) =
       Effect.gen(function* () {
         if (draft.ship === undefined && (yield* requiresShip(context.env, root)))
           return yield* new ShipRequired({ action: "create" })
+        yield* refuseRelease(context.env, draft.ship)
         return yield* update(({ project }) =>
           createIntent(project, { ...asRecordText(draft, context.env, root), id, now: at }).pipe(
             Effect.map((change) => ({ ...change, activeIntent: id })),
@@ -155,14 +177,21 @@ const editsAsRecordText = (
 /**
  * Updates the Intent named by `id`, else the active one, advancing the revision for material
  * changes. A project that requires a ship timing refuses to clear it with {@link ShipRequired}.
+ * Where versions are kept small, a release is refused, and so is a new requirement for an Intent
+ * with a finished part, unless the person insists.
  */
 export const update = (context: Context, input: typeof schemas.update.Encoded) =>
   Effect.gen(function* () {
-    const { id, ...request } = yield* decode(schemas.update, input)
+    const { id, personInsists, ...request } = yield* decode(schemas.update, input)
     return yield* withState(context, "intent.update", "ifPresent", ({ root, update: apply }) =>
       Effect.gen(function* () {
         if (request.ship === null && (yield* requiresShip(context.env, root)))
           return yield* new ShipRequired({ action: "clear" })
+        yield* refuseRelease(context.env, request.ship)
+        const guarded =
+          (request.requirements ?? request.editRequirements?.add ?? []).length > 0 &&
+          personInsists !== true &&
+          (yield* keepsVersionsSmall(context.env))
         const written = {
           ...asRecordText(request, context.env, root),
           ...editsAsRecordText(request, context.env, root),
@@ -170,10 +199,19 @@ export const update = (context: Context, input: typeof schemas.update.Encoded) =
         return yield* apply((snapshot) =>
           Effect.gen(function* () {
             const current = yield* named(snapshot, id)
-            return yield* updateIntent(snapshot.project, current.id, {
+            const change = yield* updateIntent(snapshot.project, current.id, {
               ...written,
               material: request.material ?? false,
             })
+            // A list given whole may have other words for its items, so only a longer one adds.
+            const adds =
+              request.requirements === undefined ||
+              request.requirements.length > current.requirements.length
+            const hasFinishedPart = snapshot.project.assignments.some(
+              (row) => row.intentId === current.id && row.state === "Succeeded",
+            )
+            if (guarded && adds && hasFinishedPart) return yield* new FinishedPartWaits()
+            return change
           }),
         ).pipe(Effect.map(({ intent }) => intent))
       }),

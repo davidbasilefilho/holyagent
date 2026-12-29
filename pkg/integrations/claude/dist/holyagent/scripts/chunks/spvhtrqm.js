@@ -55,7 +55,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./0jj2880a.js";
+} from "./vrw9jdq3.js";
 import"./128agq0v.js";
 import {
   RELEASE_CHANNEL_RULE,
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./a7kv25wt.js";
+} from "./sbh0vny2.js";
 import {
   enabledPiProviders
-} from "./3mwjjj8w.js";
+} from "./pjgg6mf8.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -128,7 +128,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./92ra5ch1.js";
+} from "./czw8tj0x.js";
 import {
   SetupFailure,
   errorMessage,
@@ -158,13 +158,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./90vcp4wj.js";
+} from "./dn38gtk6.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./m9f9jj8e.js";
+} from "./9k61vhwa.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -193,11 +193,11 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./6bstdxxy.js";
+} from "./er2gp5nf.js";
 import"./ftdrb3st.js";
 import {
   reconcileSchedule2
-} from "./m0dn2nrm.js";
+} from "./nr99mw87.js";
 import"./9xenhq6m.js";
 import {
   telemetryDecided,
@@ -206,7 +206,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./tjymks6j.js";
+} from "./xs8p04e5.js";
 import {
   shellLive
 } from "./9s96sbms.js";
@@ -5220,7 +5220,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./mqa6ds9e.js"));
+var repository = () => promise(() => import("./bkz3mn3r.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

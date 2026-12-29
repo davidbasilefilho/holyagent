@@ -37,7 +37,7 @@ import {
   bunRuns,
   registrationFailure,
   optedOut
-} from "./6bstdxxy.js";
+} from "./er2gp5nf.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2

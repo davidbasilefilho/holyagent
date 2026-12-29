@@ -8,6 +8,10 @@ An Intent's `ship` field records when you plan to ship it: a release version (su
 
 If you want every new Intent in a repository to require `--ship`, set `intents.requireShip` to `true` in `.holyagent/config.json`.
 
+## Small versions
+
+Run `holyagent settings set intents.smallVersions true` to have finished work published instead of waiting for more. `--ship` then takes only `future` or `whenever`, an Intent with a succeeded Assignment refuses new requirements unless `--person-insists` is passed, and session start names the branches checked out in a work tree whose work is older than a day and on no main line. Only your own config turns it on, and versions that Intents already hold stay.
+
 ## Who did the work
 
 Each Assignment records both the job it was given and which specialist ran it:

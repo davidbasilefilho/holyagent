@@ -35,6 +35,8 @@ priv fn hint_of(refused: state.Refused, host: route.AgentHost) -> str needs { st
         .BaselineAlreadyRecorded { .. } => "Keep the recorded baseline, or change the criteria materially first (`holyagent-cli intent update --material`) to record a new one."
         .NoGoalCriteria { .. } => "Give the Intent goal criteria first, with `holyagent-cli intent update --criterion <text> --material`."
         .ShipRequired { .. } => "Pass --ship <release version|future|whenever> (ship in the JSON input), asking the user which when it is not clear; this project sets intents.requireShip, and the setting can be turned off in .holyagent/config.json."
+        .VersionRefused => "Nothing was written. In JSON input the field is ship."
+        .FinishedPartWaits => "Nothing was written. In JSON input the flag is personInsists: true."
         .NoActiveIntent { .. } => "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`."
         .NoReopenTarget => "Name the one to reopen, with `holyagent-cli intent reopen <id>`; `holyagent-cli intent list` has the ids."
         .UnknownHillclimb { .. } => "List the saved hillclimbs with `holyagent-cli hillclimb list`."
@@ -69,6 +71,8 @@ priv fn tag_of(refused: state.Refused) -> str {
         .BaselineAlreadyRecorded { .. } => "BaselineAlreadyRecorded"
         .NoGoalCriteria { .. } => "NoGoalCriteria"
         .ShipRequired { .. } => "ShipRequired"
+        .VersionRefused => "VersionRefused"
+        .FinishedPartWaits => "FinishedPartWaits"
         .NoActiveIntent { .. } => "NoActiveIntent"
         .NoReopenTarget => "NoReopenTarget"
         .UnknownHillclimb { .. } => "UnknownHillclimb"
@@ -79,7 +83,7 @@ priv fn tag_of(refused: state.Refused) -> str {
 
 priv fn is_wrong_request(refused: state.Refused) -> bool {
     refused is .UnknownRecord { .. } | .InvalidDraft(_) | .InvalidPath { .. } | .MissingOwnership { .. } | .PersonalFact { .. } | .UnknownCriterion { .. }
-        | .AdditionWithoutWhy { .. } | .ShipRequired { .. } | .NoActiveIntent { .. } | .NoReopenTarget | .UnknownHillclimb { .. }
+        | .AdditionWithoutWhy { .. } | .ShipRequired { .. } | .VersionRefused | .NoActiveIntent { .. } | .NoReopenTarget | .UnknownHillclimb { .. }
 }
 
 /// A change that the rules of the records refuse. Nothing was written.

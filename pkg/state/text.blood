@@ -76,6 +76,9 @@ priv fn is_count(text: str) -> bool {
 /// Whether `id` is `letter` and a number from 1: `c1`, `k12`.
 priv fn is_numbered(letter: u8, id: str) -> bool { id.len() > 1 && id.byte(0) == letter && id.byte(1) != '0' && is_count(id[1..]) }
 
+/// Whether a ship timing names a release and not one of the two words.
+priv fn is_release(ship: str) -> bool { is_ship(ship) && ship != "future" && ship != "whenever" }
+
 /// Whether `text` says when an Intent ships: a version, `future` or `whenever`.
 priv fn is_ship(text: str) -> bool {
     if text == "future" || text == "whenever" { return true }

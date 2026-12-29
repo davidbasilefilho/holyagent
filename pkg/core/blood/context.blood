@@ -26,7 +26,7 @@ pub fn home_folder() -> Option<str> needs { std.sys.Env } {
 
 @derive(Copy, std.Json)
 @std.Json(rename_all: "camelCase")
-priv struct IntentRules { require_ship: Option<bool> }
+priv struct IntentRules { require_ship: Option<bool>, small_versions: Option<bool> }
 
 @derive(Copy, std.Json)
 priv struct IntentConfig { intents: Option<IntentRules> }
@@ -39,6 +39,14 @@ pub fn requires_ship(root: str) -> bool needs { std.sys.Env, std.sys.Fs } {
         if config.intents is .Some(rules) && rules.require_ship is .Some(answer) { return answer }
     }
     false
+}
+
+/// Whether the person keeps versions small. Only their own config says so, whatever a project's does.
+pub fn keeps_versions_small() -> bool needs { std.sys.Env, std.sys.Fs } {
+    let file = std.path.join(home_folder() ?? return false, ".holyagent/config.json")
+    let text = std.sys.Fs.read_text(file) catch { std.sys.IoError { .. } => return false, std.Malformed { .. } => return false }
+    let config = std.json.decode<IntentConfig>(text) catch { std.json.Bad { .. } => return false }
+    config.intents is .Some(rules) && rules.small_versions == .Some(true)
 }
 
 /// The place of the records.
@@ -57,7 +65,10 @@ fn Context.read(
 
 /// Changes the records.
 fn Context.writer_at(context: Context, place: state.Place) -> state.Writer needs { std.sys.Fs, std.sys.Env } {
-    state.Writer { place: place.clone(), session: context.session.clone(), home: variable("HOME") ?? "", requires_ship: requires_ship(place.root) }
+    state.Writer {
+        place: place.clone(), session: context.session.clone(), home: variable("HOME") ?? "",
+        requires_ship: requires_ship(place.root), keeps_versions_small: keeps_versions_small(),
+    }
 }
 
 fn Context.writer(context: Context) -> state.Writer needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, state.NoPlace } {

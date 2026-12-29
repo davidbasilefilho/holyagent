@@ -220,6 +220,7 @@ var ERROR_NAMES = [
   "DirectStartRefused",
   "DistributionError",
   "DuplicateRecord",
+  "FinishedPartWaits",
   "GitFailed",
   "GitHubFailed",
   "HillclimbPending",
@@ -296,6 +297,7 @@ var ERROR_NAMES = [
   "UnknownRole",
   "Usage",
   "UsageStatusUnavailable",
+  "VersionRefused",
   "Defect"
 ];
 var UNLISTED_ERROR = "Other";

@@ -38,6 +38,8 @@ pub struct IntentUpdate {
     pub edit_assumptions: Option<ListEdit<str>>
     /// Whether the work already planned is out of date.
     pub material: bool = false
+    /// Lets a new requirement into an Intent with a finished part, where that is refused.
+    pub person_insists: bool = false
 }
 
 /// Where the work stands before it begins.
@@ -83,11 +85,17 @@ fn Folders.edit(it: Folders, given: Option<ListEdit<str>>) -> Option<ListEdit<st
 
 fn Writer.folders(w: Writer) -> Folders { Folders { root: w.place.root.clone(), home: w.home.clone() } }
 
+/// Fails for a release where versions are kept small.
+fn Writer.refuse_release(w: Writer, ship: Option<str>) -> () fails { Refused } {
+    if w.keeps_versions_small && ship is .Some(name) && is_release(name) { fail Refused.VersionRefused }
+}
+
 /// Makes an Intent and puts it in use.
 pub fn Writer.create_intent(
     w: Writer, draft: IntentDraft,
 ) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
     if draft.ship.is_none() && w.requires_ship { fail Refused.ShipRequired { is_new: true } }
+    w.refuse_release(draft.ship)?
     let opened = w.open()?
     defer w.close(opened)
     let folders = w.folders()
@@ -149,16 +157,26 @@ priv fn updated(now: Intent, update: IntentUpdate, folders: Folders) -> Intent f
     next
 }
 
+/// Whether `update` asks for more than `now` does. A list given whole may have other words for its items, so only a
+/// longer one adds.
+priv fn adds_requirement(now: Intent, update: IntentUpdate) -> bool {
+    if update.requirements is .Some(list) { return list.len() > now.requirements.len() }
+    update.edit_requirements is .Some(edit) && !edit.add.is_empty()
+}
+
 /// Changes an open Intent. The name of its folder stays.
 pub fn Writer.update_intent(
     w: Writer, update: IntentUpdate,
 ) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
     if update.clears_ship && w.requires_ship { fail Refused.ShipRequired { is_new: false } }
+    w.refuse_release(update.ship)?
     let opened = w.open()?
     defer w.close(opened)
     let now = opened.chosen(update.id)?
     require_open(now)?
     let intent = updated(now, update, w.folders())?
+    let has_finished_part = opened.project.assignments.any { row => row.intent_id == now.id && row.state == .Succeeded }
+    if w.keeps_versions_small && !update.person_insists && has_finished_part && adds_requirement(now, update) { fail Refused.FinishedPartWaits }
     w.save(opened, Change { intents: [intent.clone()] })?
     intent
 }

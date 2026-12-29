@@ -361,6 +361,7 @@ var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
 var isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value);
+var isRelease = (value) => RELEASE.test(value);
 var Ship = String2.check(makeFilter((value) => isShip(value) ? undefined : `ship must be ${SHIP_RULE}`));
 var parts = (release) => release.split(".").map(Number);
 var compareShip = (a, b) => {
@@ -511,6 +512,20 @@ class NoGoalCriteria extends TaggedError("NoGoalCriteria") {
 class ShipRequired extends TaggedError("ShipRequired") {
   get message() {
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`;
+  }
+}
+var VERSION_REFUSED = "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`.";
+
+class VersionRefused extends TaggedError("VersionRefused") {
+  get message() {
+    return VERSION_REFUSED;
+  }
+}
+var FINISHED_PART = "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version.";
+
+class FinishedPartWaits extends TaggedError("FinishedPartWaits") {
+  get message() {
+    return FINISHED_PART;
   }
 }
 
@@ -1352,7 +1367,8 @@ var VcsSettings = Struct({
   stateBranch: optionalKey(String2)
 });
 var IntentSettings = Struct({
-  requireShip: defaulted(Boolean2, false)
+  requireShip: defaulted(Boolean2, false),
+  smallVersions: defaulted(Boolean2, false)
 });
 var LeftoversSettings = Struct({
   enable: defaulted(Boolean2, true)
@@ -1524,7 +1540,8 @@ var USER_ONLY = [
   ["agy", "enable"],
   ["council"],
   ["t3"],
-  ["leftovers"]
+  ["leftovers"],
+  ["intents", "smallVersions"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var lockedOffValue = (path) => FINAL_OFF.find((entry) => entry.path.join(".") === path.join("."));
@@ -2149,4 +2166,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { SettingRefused, recordSwapper, asRecordText, personOf, addedFact, reportsFor, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, PersonalFact, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, problemsOf, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, withNeutralResult, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, orchestrationOrder, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };
+export { SettingRefused, recordSwapper, asRecordText, personOf, addedFact, reportsFor, isRelease, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, PersonalFact, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, VersionRefused, FinishedPartWaits, problemsOf, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, withNeutralResult, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, orchestrationOrder, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };

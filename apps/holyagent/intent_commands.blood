@@ -139,7 +139,7 @@ priv fn intent_update(it: Arguments) -> (state.IntentUpdate, Vec<str>) fails { c
         id: it.first(), objective: it.value("objective"), status: it.value("status"), edit_status: it.edit("status-line")?, ship: it.value("ship"),
         clears_ship, requirements, edit_requirements: edit, criteria: criteria_in(it)?, additions: additions_in(it)?, edit_criteria: edits,
         remove_criteria: it.all("remove-criterion"), assumptions: it.all("assumption"), edit_assumptions: it.edit("assumption")?,
-        material: it.has("material"),
+        material: it.has("material"), person_insists: it.has("person-insists"),
     }
     let changed = named_changes([
         ("objective", update.objective.is_some()), ("status", update.status.is_some()), ("editStatus", update.edit_status.is_some()),
@@ -159,7 +159,7 @@ priv fn update_intent(context: core.Context, words: Vec<str>) -> Answer
     many.append_cloned(["edit-criterion", "remove-criterion"])
     for list in ["status-line", "requirement"] { many.append_move(move item_flags(list)) }
     many.append_cloned(["remove-assumption", "remove-assumption-at", "replace-assumption"])
-    let switches: Vec<str> = ["clear-ship", "material", "full", "clear-requirements"]
+    let switches: Vec<str> = ["clear-ship", "material", "person-insists", "full", "clear-requirements"]
     let it = read_arguments(words, Takes { one: ["objective", "ship", "status"], many, switches }, 1)?
     let (update, changed) = intent_update(it)?
     let intent = context.update_intent(update)?
