@@ -210,7 +210,7 @@ const play = async (sideOf: (index: number) => Side, steps: ReadonlyArray<Step>)
       answer = answer.replace(/; Expected no excess property at .*$/s, "")
       if (answer.startsWith("hand-over ")) {
         // What is left to JavaScript is as it was, so that JavaScript does all of it.
-        expect(await seen()).toEqual(before)
+        expect<unknown>(await seen()).toEqual(before)
         handed.push(`${index} ${name}`)
         answer = await act("JavaScript", folder, name, input)
       }
