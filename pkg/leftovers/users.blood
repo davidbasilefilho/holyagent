@@ -41,6 +41,8 @@ priv fn read_linux() -> Users needs { std.sys.Fs } fails { Unknown } {
 priv fn printed(program: str, args: Vec<str>) -> str needs { std.sys.Process } fails { Unknown } {
     let command = std.sys.command(program)
     command.args = args.clone()
+    // Without it `lsof` prints `\xc3` for a letter outside ASCII.
+    command.env = .Some(["LC_ALL=en_US.UTF-8"])
     std.sys.timeout(mut command, 60_000_000_000)
     let ran = std.sys.Process.run_status(command) catch { std.sys.IoError { .. } => fail Unknown {} }
     if ran.timed_out || ran.stdout.trim().is_empty() { fail Unknown {} }
@@ -52,7 +54,7 @@ priv fn paths_in(said: str) -> Vec<str> { [line[1..].clone() for line in said.li
 
 priv fn read_mac() -> Users needs { std.sys.Process } fails { Unknown } {
     let paths = paths_in(printed("/usr/sbin/lsof", ["-w", "-n", "-P", "-F", "n"])?)
-    if paths.is_empty() { fail Unknown {} }
+    if paths.is_empty() || paths.any({ path => path.contains("\\x") }) { fail Unknown {} }
     Users { paths, words: [printed("/bin/ps", ["-axwwE", "-o", "command="])?] }
 }
 

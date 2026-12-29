@@ -102,7 +102,10 @@ const addTree = async () => {
   await $`sh -c ${command}`.quiet()
   // GitHub merged what it has.
   const head = (await $`git -C ${tree()} rev-parse HEAD`.text()).trim()
-  await Bun.write(at("bin/gh"), `#!/bin/sh\necho '[{"headRefOid":"${head}"}]'\n`)
+  await Bun.write(
+    at("bin/gh"),
+    `#!/bin/sh\ncase "$*" in *--base*) echo "[]";; *) echo '[{"headRefOid":"${head}"}]';; esac\n`,
+  )
   await chmod(at("bin/gh"), 0o755)
   await hook("work-tree", {
     hook_event_name: "PostToolUse",

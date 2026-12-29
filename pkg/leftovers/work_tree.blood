@@ -1,9 +1,10 @@
 /// The work trees that agents made. Only one that was written down as it was made is ever looked at.
 namespace leftovers
 
-/// A work tree and when its `.git` was written, which tells it from another one that later has the same path.
+/// A work tree, when its `.git` was written, which tells it from another one that later has the same path, and the
+/// session that made it.
 @derive(std.Json)
-priv struct Made { path: str, at: i64 }
+priv struct Made { path: str, at: i64, session: str }
 
 /// What git keeps for a work tree that is locked, has submodules, or has something under way.
 priv const HELD: [str; 9] = [
@@ -46,17 +47,19 @@ priv fn own_folder(path: str) -> Option<str> needs { std.sys.Fs } {
     if (std.path.parent(own) ?? "").ends_with("/worktrees") { .Some(own) } else { .None }
 }
 
-/// Writes down that an agent made the work tree at `path`, if one is there that is not older than `since`. A command
+/// Writes down that an agent of `session` made the work tree at `path`, if one is there that is not older than `since`. A command
 /// that names the person's own work tree and fails leaves an older one. One in a scratch folder, or of a repository in
 /// one, is left out: git never runs there, since anything can have been unpacked in it.
-pub fn note_work_tree(folder: str, path: str, since: std.time.Timestamp) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+pub fn note_work_tree(
+    folder: str, path: str, session: str, since: std.time.Timestamp,
+) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let real = std.sys.Fs.resolve(path)?
     let at = made_at(real) ?? return
     let own = own_folder(real) ?? return
     if at < since.ns || real.contains("/scratchpad/") || own.contains("/scratchpad/") { return }
     let made = made_folder(place_of(folder) catch { Unknown {} => return })
     std.sys.Fs.make_dir_all(made)?
-    std.sys.Fs.write_atomic(record_path(made, real), std.json.encode(Made { path: real, at }))?
+    std.sys.Fs.write_atomic(record_path(made, real), std.json.encode(Made { path: real, at, session: session.clone() }))?
 }
 
 /// Whether a filter of the person or the repository can hide a change from git, as one that strips results from notebooks
@@ -112,11 +115,20 @@ priv fn is_spare(path: str, branch: str, rows: Vec<str>) -> bool needs { std.sys
 @std.Json(rename_all: "camelCase")
 priv struct Pull { head_ref_oid: str }
 
-/// Whether GitHub merged a pull request of `branch` that ended at `head`.
+/// What GitHub says of the pull requests with `args`, or none without an answer.
+priv fn pulls_of(path: str, args: Vec<str>) -> Option<Vec<Pull>> needs { std.sys.Process, std.sys.Env } {
+    let all: Vec<str> = ["pr", "list", "--limit", "20", "--json", "headRefOid"]
+    all.append_cloned(args)
+    let said = answer("gh", path, all) ?? return .None
+    .Some(std.json.decode<Vec<Pull>>(said) catch { std.json.Bad { .. } => return .None })
+}
+
+/// Whether GitHub merged a pull request of `branch` that ended at `head`, and none was ever made to `branch`. One that
+/// others are merged into, as `dev` is, goes on after its own.
 priv fn is_merged(path: str, branch: str, head: str) -> bool needs { std.sys.Process, std.sys.Env } {
-    let said = answer("gh", path, ["pr", "list", "--state", "merged", "--head", branch.clone(), "--limit", "20", "--json", "headRefOid"]) ?? return false
-    let pulls = std.json.decode<Vec<Pull>>(said) catch { std.json.Bad { .. } => return false }
-    pulls.any { pull => pull.head_ref_oid == head }
+    let own = pulls_of(path, ["--state", "merged", "--head", branch.clone()]) ?? return false
+    if !own.any({ pull => pull.head_ref_oid == head }) { return false }
+    pulls_of(path, ["--state", "all", "--base", branch.clone()]) is .Some(others) && others.is_empty()
 }
 
 /// The commit of a work tree, asked of git's folder for it, so that git notes no new place of the work tree.
@@ -133,13 +145,14 @@ priv fn is_unused(path: str) -> bool needs { std.sys.Fs, std.sys.Process } {
 
 /// Removes a work tree whose pull request is merged, or only what a tool makes again when more than that is in it. Its
 /// branch stays.
-priv fn clean_tree(place: str, made: Made) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+priv fn clean_tree(place: str, open: str, made: Made) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
     let path = made.path
     if made_at(path) != .Some(made.at) {
         // Gone, or another one by now.
         std.sys.Fs.remove(record_path(made_folder(place), path))?
         return
     }
+    if is_open(open, made.session) { return }
     let own = own_folder(path) ?? return
     if (HELD.any { name => kind_at(std.path.join(own, name)).is_some() }) { return }
     let extent = extent_of(path)?
@@ -157,12 +170,12 @@ priv fn clean_tree(place: str, made: Made) -> () needs { std.sys.Fs, std.sys.Clo
         }
     }
     if items.is_empty() || !branch.starts_with("refs/heads/") || !is_merged(path, branch[11..].clone(), head) { return }
-    remove(place, move items, { => is_unused(path) && head_of(own) == .Some(head.clone()) })?
+    remove(place, move items, { => !is_open(open, made.session) && is_unused(path) && head_of(own) == .Some(head.clone()) })?
 }
 
-priv fn clean_trees(place: str) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } {
+priv fn clean_trees(place: str, open: str) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } {
     for text in texts_in(made_folder(place)) {
         let made = std.json.decode<Made>(text) catch { std.json.Bad { .. } => continue }
-        let _ = (try clean_tree(place, made)).ok()
+        let _ = (try clean_tree(place, open, made)).ok()
     }
 }

@@ -28,10 +28,13 @@ priv fn since_last(folder: str) -> i64 needs { std.sys.Fs, std.sys.Clock } {
     std.sys.Clock.wall().ns - last.modified.ns
 }
 
-/// Whether the last run did not begin in the day before now. Reads the time of one file.
+/// The file that is there while a run works, and stays after one that was stopped.
+priv fn mark_in(folder: str) -> str { std.path.join(folder, "started") }
+
+/// Whether the last run did not begin in the day before now, or was stopped. Looks at two files.
 pub fn is_due(folder: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
     let since = since_last(folder)
-    since < 0 || since >= DAY_NS
+    since < 0 || since >= DAY_NS || kind_at(mark_in(folder)).is_some()
 }
 
 /// Removes what sessions left, once a day however many ask for it. `scratch` is the folder with the scratch folders of
@@ -44,13 +47,23 @@ pub fn clean_daily(
     let .Some(lock) = std.sys.Fs.try_lock_path(std.path.join(folder, "lock"))? else { return }
     defer std.sys.Fs.Lock.release(move lock)
     if !is_due(folder) { return }
-    // Without a last run that makes sense this one only starts the count.
+    std.sys.Fs.write_atomic(mark_in(folder), "")?
+    // What another place began is ended here too, as a container may never come back with the same processes.
+    for entry in entries_of(folder)? { if entry.kind == .Dir { end_started(std.path.join(folder, entry.name)) } }
     let since = since_last(folder)
-    std.sys.Fs.write_atomic(std.path.join(folder, "last-run"), "")?
-    if since < 0 || since > LONG_NS { return }
+    if since < 0 || since >= DAY_NS {
+        std.sys.Fs.write_atomic(std.path.join(folder, "last-run"), "")?
+        // Without a last run that makes sense this one only starts the count.
+        if since >= 0 && since <= LONG_NS { clean_all(folder, scratch, transcripts)? }
+    }
+    std.sys.Fs.remove(mark_in(folder))?
+}
+
+priv fn clean_all(
+    folder: str, scratch: str, transcripts: str,
+) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
     let place = place_of(folder) catch { Unknown {} => return }
-    end_started(place)
-    clean_trees(place)
+    clean_trees(place, open_sessions(transcripts))
     // A link in the place of the folder could lead anywhere.
     if is_folder(scratch) { clean_scratch(place, std.sys.Fs.resolve(scratch)?, transcripts)? }
 }

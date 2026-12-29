@@ -24,6 +24,7 @@ import { $ } from "bun"
 const root = join(import.meta.dir, "..")
 const DAY = 86_400_000
 const SESSION = "0190a0b0-1111-4222-8333-444455556666"
+const MAKER = "0190a0b0-5555-4222-8333-444455556666"
 const TREE = "tree"
 const ASIDE = ".holyagent-removing"
 const TAG = "Signature: 8a477f597d28d172789f06886806bc55\n"
@@ -68,7 +69,7 @@ beforeEach(async () => {
   await mkdir(at("claude/sessions"))
   await Bun.write(join(records(), "last-run"), "")
   // GitHub knows the merged pull requests in `merged.json`, and is out of reach without it.
-  await script("gh", `exec cat "${base}/merged.json"`)
+  await beforeRemoval(":")
   await $`git init -q --bare ${at("remote.git")}`.env(env()).quiet()
   await $`git clone -q ${at("remote.git")} ${at("project")}`.env(env()).quiet()
   await Bun.write(
@@ -122,7 +123,13 @@ const GIT = Bun.which("git") ?? "git"
 /** The shell runs `then` whenever the run calls git. */
 const onGit = (then: string) => script("git", `${then}\nexec ${GIT} "$@"`)
 /** The shell runs `then` as the run asks GitHub, which is after its checks and before the removal. */
-const beforeRemoval = (then: string) => script("gh", `${then}\nexec cat "${base}/merged.json"`)
+const beforeRemoval = (then: string) =>
+  script(
+    "gh",
+    `case "$*" in *--base*) if [ -e "${base}/into.json" ]; then exec cat "${base}/into.json"; else echo "[]"; exit; fi;; esac
+${then}
+exec cat "${base}/merged.json"`,
+  )
 
 const records = () => at("home/.holyagent/leftovers")
 const clean = (days = 4, through: ReadonlyArray<string> = []) =>
@@ -141,7 +148,7 @@ const removed = async () => {
 }
 
 const note = (since: number) =>
-  $`${trial} note ${records()} ${at(TREE)} ${since}`.env(env()).quiet()
+  $`${trial} note ${records()} ${at(TREE)} ${MAKER} ${since}`.env(env()).quiet()
 const merge = async () =>
   Bun.write(
     at("merged.json"),
@@ -246,6 +253,17 @@ const STAYS: Record<string, Change> = {
     await Bun.write(at("merged.json"), "[]")
   },
   "no answer from GitHub": () => rm(at("merged.json")),
+  "a branch that others are merged into": () => Bun.write(at("into.json"), '[{"headRefOid":"x"}]'),
+  "no answer about what is merged into its branch": () => Bun.write(at("into.json"), "busy"),
+  "a session that made it and is open": () => Bun.write(at("claude/sessions/1.json"), MAKER),
+  "no word on which sessions are open": () => rm(at("claude/sessions"), { recursive: true }),
+  "scripts in an environment of another name": async () => {
+    // As `uv venv` leaves one.
+    await write("tools/pyvenv.cfg", "1")
+    await write("tools/CACHEDIR.TAG", TAG)
+    await write("tools/.gitignore", "*")
+    await write("tools/run.py", "mine")
+  },
   "a lock": () => git("project", "worktree", "lock", at(TREE)),
   "a build of the last days": async () => {
     await write("node_modules/a.js", "1")
@@ -437,25 +455,25 @@ rm "${at("worker")}"`,
   test("scripts in whose folder an environment was made", async () => {
     for (const name of ["pyvenv.cfg", "lib/analysis.py", "bin/run.sh"])
       await Bun.write(join(pad, "trial", name), "1")
+    await Bun.write(join(pad, "trial/CACHEDIR.TAG"), TAG)
     await keeps()
   })
 
-  test("a folder whose CACHEDIR.TAG is not one", async () => {
-    await Bun.write(join(pad, "trial/CACHEDIR.TAG"), "mine")
+  test("a target that Cargo made, which can have results", async () => {
+    await Bun.write(join(pad, "trial/target/CACHEDIR.TAG"), TAG)
+    await Bun.write(join(pad, "trial/target/criterion/base.json"), "1")
     await keeps()
   })
 
   test("a folder that has a repository, or is a work tree", async () => {
-    await Bun.write(join(pad, "trial/CACHEDIR.TAG"), TAG)
-    await Bun.write(join(pad, "trial/.git"), "gitdir: /elsewhere")
-    await Bun.write(join(pad, "cache/CACHEDIR.TAG"), TAG)
-    await Bun.write(join(pad, "cache/clone/.git/HEAD"), "x")
+    await Bun.write(join(pad, "trial/node_modules/.git"), "gitdir: /elsewhere")
+    await Bun.write(join(pad, "cache/node_modules/clone/.git/HEAD"), "x")
     await keeps()
   })
 
   test("a folder that somebody named as if it was being removed", async () => {
     await Bun.write(join(pad, `trial${ASIDE}/notes.md`), "mine")
-    await Bun.write(join(pad, `trial${ASIDE}/CACHEDIR.TAG`), TAG)
+    await Bun.write(join(pad, `trial${ASIDE}/node_modules/a.js`), "1")
     await keeps()
   })
 
@@ -472,7 +490,7 @@ rm "${at("worker")}"`,
   test("a work tree, which is not even written down", async () => {
     const path = join(pad, "tree")
     await git("project", "worktree", "add", "-q", "-b", "work", path)
-    await $`${trial} note ${records()} ${path} 0`.env(env()).quiet()
+    await $`${trial} note ${records()} ${path} ${MAKER} 0`.env(env()).quiet()
     // The same for one elsewhere, of a repository that is in a scratch folder.
     await $`git clone -q ${at("remote.git")} ${join(pad, "clone")}`.env(env()).quiet()
     await $`git worktree add -q -b work ${at(TREE)}`.cwd(join(pad, "clone")).env(env()).quiet()
@@ -516,7 +534,6 @@ describe("what goes", () => {
     await write("node_modules/a/index.js", "1")
     await write(".venv/pyvenv.cfg", "1")
     await write("lib/__pycache__/a.pyc", "1")
-    await write("target/CACHEDIR.TAG", TAG)
     await goes(at(TREE), "work tree")
     expect(await git("project", "rev-parse", "work")).toBe(head)
     expect(await git("project", "worktree", "list")).not.toContain(TREE)
@@ -551,7 +568,6 @@ describe("what goes", () => {
     __pycache__: ["a.pyc", "1"],
     ".venv": ["pyvenv.cfg", "1"],
     venv: ["pyvenv.cfg", "1"],
-    target: ["CACHEDIR.TAG", TAG],
   }
   for (const [folder, [file, text]] of Object.entries(REBUILT))
     test(`${folder} in a scratch folder, and not what is beside it`, async () => {
@@ -574,6 +590,20 @@ describe("a run that was stopped", () => {
     expect(await git(TREE, "status", "--porcelain")).toBe("?? notes.md")
     expect(await git("project", "worktree", "list")).toContain(`${at(TREE)} `)
     expect(await removed()).toEqual([])
+  })
+
+  test("is ended by the next session, also in another container and before a day is over", async () => {
+    await tree()
+    await onGit(`if [ -e "${at(TREE + ASIDE)}" ]; then kill -9 $PPID; fi`)
+    await clean().nothrow()
+    await rm(at("bin/git"))
+    await rename(await place(), join(records(), "0123456789abcdef"))
+    await later(join(records(), "last-run"), 3.9)
+    await clean()
+    expect(await git(TREE, "status", "--porcelain")).toBe("")
+    expect(await git("project", "worktree", "list")).toContain(`${at(TREE)} `)
+    expect(await removed()).toEqual([])
+    expect(await exists(join(records(), "started"))).toBe(false)
   })
 
   test("never puts something back over what is new, and does not forget it", async () => {

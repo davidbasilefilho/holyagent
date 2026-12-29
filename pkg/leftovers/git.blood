@@ -1,4 +1,5 @@
-/// Git and `gh`, asked by a program nobody sees: git changes nothing, reaches no network and starts no program.
+/// Git and `gh`, asked by a program nobody sees: git changes nothing, reaches no network and starts no
+/// program but the filter of Git LFS.
 namespace leftovers
 
 /// Variables that would make git work on another repository.

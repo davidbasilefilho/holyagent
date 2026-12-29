@@ -1,17 +1,13 @@
 /// The folders that a tool makes again without anybody's work.
 namespace leftovers
 
-/// The start of a valid `CACHEDIR.TAG` (https://bford.info/cachedir).
-priv const CACHE_TAG: str = "Signature: 8a477f597d28d172789f06886806bc55"
-
+/// Only names count. A `CACHEDIR.TAG` says no more than to leave a folder out of backups: uv writes one in an environment
+/// of any name, which can have scripts beside it, and Cargo in a `target` with results.
 priv fn is_rebuilt(path: str) -> bool needs { std.sys.Fs } {
     if !is_folder(path) { return false }
     let name = std.path.file_name(path) ?? return false
     if name == "node_modules" || name == "__pycache__" { return true }
-    // Python can also make an environment right in a folder of scripts, so the name counts too.
-    if (name == ".venv" || name == "venv") && kind_at(std.path.join(path, "pyvenv.cfg")) is .Some(.File) { return true }
-    let tag = std.path.join(path, "CACHEDIR.TAG")
-    kind_at(tag) is .Some(.File) && (std.sys.Fs.read_text(tag) ?? "").starts_with(CACHE_TAG)
+    (name == ".venv" || name == "venv") && kind_at(std.path.join(path, "pyvenv.cfg")) is .Some(.File)
 }
 
 /// The one at `path` as something to remove, unless a repository is in it or it changed in the last days.

@@ -15,26 +15,35 @@ priv fn collect(folder: str, mut found: Vec<Item>) -> () needs { std.sys.Fs, std
     }
 }
 
-/// A session as its files show it. `open` is the folder where Claude Code has a file for each session that is open.
+/// The folder where Claude Code has a file for each session that is open, from the one with its transcripts.
+priv fn open_sessions(transcripts: str) -> str { std.path.join(std.path.parent(transcripts) ?? "", "sessions") }
+
+/// Whether Claude Code has the session `id` open, as its folder `open` says. One left
+/// open for a weekend changes nothing meanwhile, and its process says nothing of it, but its file does. A folder that
+/// cannot be read counts as open.
+priv fn is_open(open: str, id: str) -> bool needs { std.sys.Fs } {
+    for entry in (try entries_of(open)).ok() ?? return true {
+        // One can end while this reads.
+        let text = std.sys.Fs.read_text(std.path.join(open, entry.name)) ?? continue
+        if text.contains(id) { return true }
+    }
+    false
+}
+
+/// A session as its files show it.
 priv struct Session { id: str, folder: str, transcript: str, open: str }
 
-/// Whether nobody is in the session and nobody was for days. One left open for a weekend changes nothing meanwhile, and
-/// its process says nothing of it, but its file does. What cannot be read counts as somebody.
+/// Whether nobody is in the session and nobody was for days. What cannot be read counts as somebody.
 priv fn is_over(session: Session) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } {
     let said = (try std.sys.Fs.lstat(session.transcript)).ok() ?? return false
-    if !is_quiet(said.modified.ns) { return false }
-    for entry in (try entries_of(session.open)).ok() ?? return false {
-        // One can end while this reads.
-        let text = std.sys.Fs.read_text(std.path.join(session.open, entry.name)) ?? continue
-        if text.contains(session.id) { return false }
-    }
+    if !is_quiet(said.modified.ns) || is_open(session.open, session.id) { return false }
     let users = read_users() catch { Unknown {} => return false }
     !is_in_use(users, session.folder, session.id)
 }
 
 priv fn clean_session(place: str, session: Session) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
     let pad = std.path.join(session.folder, "scratchpad")
-    if !is_folder(pad) || !is_quiet(extent_of(session.folder)?.newest) || !is_over(session) { return }
+    if !is_folder(pad) || !is_over(session) || !is_quiet(extent_of(session.folder)?.newest) { return }
     let found: Vec<Item> = []
     collect(pad, mut found)?
     remove(place, move found, { => is_over(session) })?
@@ -44,7 +53,7 @@ priv fn clean_session(place: str, session: Session) -> () needs { std.sys.Fs, st
 priv fn clean_scratch(
     place: str, scratch: str, transcripts: str,
 ) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
-    let open = std.path.join(std.path.parent(transcripts) ?? "", "sessions")
+    let open = open_sessions(transcripts)
     for project in entries_of(scratch)? {
         if project.kind != .Dir { continue }
         let sessions = std.path.join(scratch, project.name)
