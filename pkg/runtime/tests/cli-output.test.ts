@@ -164,7 +164,7 @@ test("the shipped agent CLI keeps an inherited Codex host and reads any other va
     ])
     return stdout + stderr
   }
-  // The runs start together: one start of the CLI takes seconds on a Windows runner, and seven in a
+  // The runs start together: one start of the CLI takes seconds on a slow runner, and seven in a
   // row came close to the test's limit there.
   const hosts = ["codex", " codex ", "claude", "pi", "Codex", "", undefined]
   const outputs = await Promise.all(hosts.map(integration))

@@ -55,7 +55,7 @@ export const probeAndroidVideo = Effect.fn("probeAndroidVideo")(function* (
   const home = homeDirectory(env)
   const fs = yield* fileSystem
   const shell = yield* Shell
-  const excluded = toolPathExclusions(posix, options.cwd, { includeCheckout: true, home }, fs)
+  const excluded = toolPathExclusions(options.cwd, { includeCheckout: true, home }, fs)
   if (excluded === undefined) return unavailable("checkout and home paths could not be verified")
   const normalize = (path: string) => posix.normalize(path)
   const trusted = (path: string) =>
@@ -75,7 +75,7 @@ export const probeAndroidVideo = Effect.fn("probeAndroidVideo")(function* (
     const searched = yield* shell.which(requested)
     if (Option.isNone(searched)) return unavailable(`FFmpeg was not found via ${source}`)
     const strict = yield* shell.which(requested, {
-      strict: { cwd: options.cwd, platform, excludeCheckout: true },
+      strict: { cwd: options.cwd, excludeCheckout: true },
     })
     // Do not claim that T3 can use a later binary if the first PATH entry would win.
     if (Option.isNone(strict) || normalize(searched.value) !== normalize(strict.value))

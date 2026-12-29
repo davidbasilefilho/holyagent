@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path"
 import { Effect, Schema } from "effect"
 
 import { Usage } from "../api/usage.ts"
-import { pathProblem, toPosix } from "../domain/paths.ts"
+import { pathProblem } from "../domain/paths.ts"
 import { fileSystem } from "../ports/filesystem.ts"
 import { hasCode, io } from "../state/files.ts"
 import { GitFailed, RemoteMismatch } from "./errors.ts"
@@ -42,10 +42,10 @@ const readBodyFile = (root: string, file: string) => {
     })
   return Effect.gen(function* () {
     const fs = yield* fileSystem
-    const problem = pathProblem(toPosix(file))
+    const problem = pathProblem(file)
     if (problem !== undefined) return yield* refuse(`is not a project path (${problem})`)
     if (hasGitSegment(file)) return yield* refuse("is inside .git")
-    const path = join(root, toPosix(file))
+    const path = join(root, file)
     const resolve = io(path, () => fs.realpath(path))
     const real = yield* resolve.pipe(
       Effect.catchIf(
@@ -56,7 +56,7 @@ const readBodyFile = (root: string, file: string) => {
     const base = yield* io(root, () => fs.realpath(root))
     if (real !== base && !real.startsWith(`${base}${sep}`))
       return yield* refuse("resolves to a path outside the project")
-    const inside = toPosix(relative(base, real))
+    const inside = relative(base, real)
     if (hasGitSegment(inside)) return yield* refuse("is inside .git")
     const ignored = yield* Git.use((service) =>
       service.run(["check-ignore", "-q", "--no-index", "--", inside]),

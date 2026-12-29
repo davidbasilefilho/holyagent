@@ -112,8 +112,8 @@ const installedPackage = Effect.fn("installedPiPackage")(function* (path: string
 /** Resolves a Pi local package source relative to the settings file that holds it. */
 export const piLocalSourcePath = (env: Env, file: string, source: string): string | undefined => {
   if (isAbsolute(source)) return resolve(source)
-  if (/^(?:[a-z][a-z0-9+.-]*:|[^/\\]+@[^/\\]+:)/i.test(source)) return undefined
-  if (source === "~" || /^~[/\\]/.test(source)) return resolve(homeDirectory(env), source.slice(2))
+  if (/^(?:[a-z][a-z0-9+.-]*:|[^/]+@[^/]+:)/i.test(source)) return undefined
+  if (source === "~" || source.startsWith("~/")) return resolve(homeDirectory(env), source.slice(2))
   return resolve(dirname(file), source)
 }
 

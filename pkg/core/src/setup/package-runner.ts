@@ -5,7 +5,7 @@ import { type Env, homeDirectory } from "./environment.ts"
 /** Recognized package layouts for the running public CLI. */
 export type PackageRunner = "bunx" | "npm" | "mise" | "unknown"
 
-const portable = (value: string) => value.replaceAll("\\", "/").replace(/\/+$/, "")
+const portable = (value: string) => value.replace(/\/+$/, "")
 
 const bunxRootPattern =
   /(?:^|\/)(?:bunx-\d+-holyagent|\.bunx-\d+\/holyagent)(?:@([^/]+))?\/node_modules\/holyagent$/i
@@ -22,10 +22,7 @@ export const bunxReleaseChannel = (
   env: Env,
   roots: ReadonlyArray<string>,
 ): "dev" | "next" | "latest" | undefined => {
-  if (
-    env.npm_command !== "exec" ||
-    !/(?:^|\/)bunx?(?:\.exe)?$/i.test(portable(env.npm_execpath ?? ""))
-  )
+  if (env.npm_command !== "exec" || !/(?:^|\/)bunx?$/i.test(portable(env.npm_execpath ?? "")))
     return undefined
   const requests = roots.flatMap((root) => {
     const match = bunxRootPattern.exec(portable(root))
@@ -59,7 +56,6 @@ export const packageRunner = (root: string, env: Env): PackageRunner => {
     )
   )
     return "npm"
-  if (/^(?:\/usr(?:\/local)?\/lib|.*\/AppData\/Roaming\/npm)\/node_modules\/holyagent$/i.test(path))
-    return "npm"
+  if (/^\/usr(?:\/local)?\/lib\/node_modules\/holyagent$/i.test(path)) return "npm"
   return "unknown"
 }

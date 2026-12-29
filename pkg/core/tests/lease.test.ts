@@ -49,8 +49,8 @@ test("a heavy command gets what is free less a part for the person, and a measur
       .map((limit) => Number(limit.split("=")[1]) / GIB)
   expect(memory(8)).toEqual([6, 4])
   expect(memory(1)).toEqual([2, 4])
-  expect(memory(15)).toEqual([12, 4])
-  expect(memory(8, true)).toEqual([12, 0])
+  expect(memory(15)).toEqual([8, 4])
+  expect(memory(8, true)).toEqual([8, 0])
 })
 
 describe("heavy-check lease", () => {
@@ -300,6 +300,28 @@ describe("heavy-check lease", () => {
     await run(releaseLease(await second))
   })
 
+  test("a job waits for the memory it used the last time, and never when it is alone", async () => {
+    const GIB = 1024 ** 3
+    const memory = { total: 16 * GIB, free: 12 * GIB }
+    const needs = (gib: number, onWait?: (note: string) => Effect.Effect<void>) =>
+      run(
+        acquireLease(directory, {
+          slots: () => 4,
+          memory,
+          ...(onWait === undefined ? {} : { onWait }),
+          job: { command: `check ${gib}`, folder: "/work/demo", memory: gib * GIB },
+        }),
+      )
+    const notes: Array<string> = []
+    const large = await needs(20)
+    const second = needs(3, (note) => Effect.sync(() => void notes.push(note)))
+    await settled()
+    expect(notes[0]).toStartWith("waiting for memory")
+    await run(releaseLease(large))
+    const beside = [await second, await needs(5)]
+    await Promise.all(beside.map((lease) => run(releaseLease(lease))))
+  })
+
   test("a short job passes a long one, waiting makes up for it, and the person's project goes faster", async () => {
     const log: Array<string> = []
     const theirs = { project: "theirs" }
@@ -506,7 +528,7 @@ describe("machine reading", () => {
   })
 
   test("leaves the sample out where the system gives no CPU times, so the load average stands in", async () => {
-    // Windows without CPU times, a sandbox that hides them, a clock that did not advance.
+    // A system without CPU times, a sandbox that hides them, a clock that did not advance.
     const unavailable = [
       () => undefined,
       samples({ idle: 1, total: 2 }, undefined),

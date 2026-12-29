@@ -90,26 +90,15 @@ export const branchOf = (machine: string, harness: Harness): string =>
   `${BRANCH_PREFIX}${machine}${harness === "claude" ? "" : `-${harness}`}`
 
 /**
- * The variables a git or gh process receives, by upper-cased name (Windows names are not case
- * sensitive): where programs and the person's own git, ssh and gh settings are found, proxies and
- * certificates, and the sign-ins of ssh and gh. Nothing else is passed, so a variable of the
+ * The variables a git or gh process receives, by upper-cased name (the proxy ones are often written
+ * in lower case): where programs and the person's own git, ssh and gh settings are found, proxies
+ * and certificates, and the sign-ins of ssh and gh. Nothing else is passed, so a variable of the
  * caller's cannot redirect git to another repository, change the helper programs it runs or reach a
  * program it starts.
  */
 const PASSED_VARIABLES: ReadonlySet<string> = new Set([
   "PATH",
-  "PATHEXT",
   "HOME",
-  "USERPROFILE",
-  "HOMEDRIVE",
-  "HOMEPATH",
-  "APPDATA",
-  "LOCALAPPDATA",
-  "PROGRAMDATA",
-  "SYSTEMROOT",
-  "SYSTEMDRIVE",
-  "WINDIR",
-  "COMSPEC",
   "TEMP",
   "TMP",
   "TMPDIR",

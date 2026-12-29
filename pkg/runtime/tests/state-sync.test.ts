@@ -2,7 +2,6 @@ import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "
 import { chmod, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { syncState } from "@holyagent/core/state/sync.ts"
 import { Effect, Fiber } from "effect"
 import { TestClock } from "effect/testing"
@@ -77,7 +76,7 @@ const stateTree = async (dir: string) => {
   const block = blocks.find((text) => text.includes(`\nbranch refs/heads/${STATE}`))
   const path = block?.split("\n")[0]?.replace("worktree ", "")
   if (path === undefined) throw new Error(`no worktree has ${STATE} checked out`)
-  return fromGitPath(path)
+  return path
 }
 
 const head = async (dir: string, ref = STATE) => (await sh(dir, ["git", "rev-parse", ref])).trim()

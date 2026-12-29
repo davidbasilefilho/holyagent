@@ -5,8 +5,7 @@ import { projectEntry } from "@holyagent/core/state/settings.ts"
 
 import { cleanup, fakeGitHub, initRepo, put, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
-// Tests that run git processes: see state-mode.test.ts for why Windows gets a longer limit.
-// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+// Git-heavy tests run close to the 5 second default on the macOS runner; slow is not hung.
 setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
@@ -70,7 +69,7 @@ describe("the entry key of a project", () => {
       "ssh://git@GitHub.com/Octo/Project",
     ])
       expect(projectEntry(url)).toBe(ENTRY)
-    expect(projectEntry("C:\\work\\Remote.git")).toBe("c:/work/remote")
+    expect(projectEntry("/work/Remote.git")).toBe("work/remote")
   })
 })
 

@@ -38,7 +38,7 @@ const gitDirectory = (folder: string): string | undefined => {
       // A work tree has its own part of the shared directory, under `worktrees`.
       return target === undefined
         ? undefined
-        : resolve(at, target.trim()).replace(/[\\/]worktrees[\\/][^\\/]+$/, "")
+        : resolve(at, target.trim()).replace(/\/worktrees\/[^/]+$/, "")
     }
     if (dirname(at) === at) return undefined
   }

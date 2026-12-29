@@ -40,8 +40,7 @@ import {
 
 const bun = isBun()
 // A process that is not the superuser, which file permissions bind.
-const restricted = process.platform !== "win32" && process.getuid?.() !== 0
-const posix = process.platform !== "win32"
+const restricted = process.getuid?.() !== 0
 let folder = ""
 
 before(async () => {
@@ -121,19 +120,13 @@ describe("processes", () => {
     assert.ok(child.pid > 0)
   })
 
-  test(
-    "a child a signal ends exits 128 plus the signal's number, with no exit code",
-    {
-      skip: !posix,
-    },
-    async () => {
-      const child = spawnProcess({ cmd: [node, "-e", "setTimeout(() => {}, 60000)"] })
-      child.kill("SIGTERM")
-      assert.equal(await child.exited, 143)
-      assert.equal(child.exitCode, null)
-      assert.equal(child.signalCode, "SIGTERM")
-    },
-  )
+  test("a child a signal ends exits 128 plus the signal's number, with no exit code", async () => {
+    const child = spawnProcess({ cmd: [node, "-e", "setTimeout(() => {}, 60000)"] })
+    child.kill("SIGTERM")
+    assert.equal(await child.exited, 143)
+    assert.equal(child.exitCode, null)
+    assert.equal(child.signalCode, "SIGTERM")
+  })
 
   test("a program that cannot start throws at the start, on both runtimes, with the errno as its code", async () => {
     const code = (expected: string) => (error: unknown) => {
@@ -147,12 +140,10 @@ describe("processes", () => {
       () => spawnProcess({ cmd: [node], cwd: join(folder, "no-such-folder") }),
       code("ENOENT"),
     )
-    if (posix) {
-      const plain = join(folder, "not-executable")
-      await writeFile(plain, "#!/bin/sh\n")
-      await chmod(plain, 0o644)
-      assert.throws(() => spawnProcess({ cmd: [plain] }), code("EACCES"))
-    }
+    const plain = join(folder, "not-executable")
+    await writeFile(plain, "#!/bin/sh\n")
+    await chmod(plain, 0o644)
+    assert.throws(() => spawnProcess({ cmd: [plain] }), code("EACCES"))
   })
 
   test("a command that is not there resolves with exit 1 and Bun's message; a missing working folder rejects", async () => {
@@ -185,7 +176,7 @@ describe("processes", () => {
 
   test("a synchronous run gives its exit code and output, with the given environment only", () => {
     const done = spawnProcessSync([node, "-p", "process.env.ONLY ?? 'none'"], {
-      env: { ONLY: "set", ...(posix ? {} : { SystemRoot: process.env["SystemRoot"] ?? "" }) },
+      env: { ONLY: "set" },
     })
     assert.deepEqual([done.exitCode, done.stdout.toString().trim()], [0, "set"])
   })
@@ -200,16 +191,14 @@ describe("processes", () => {
   })
 
   test("which finds a program by the search path, a relative folder from cwd, and null else", async () => {
-    const name = posix ? "tool" : "tool.exe"
-    await writeFile(join(folder, name), "")
-    if (posix) await (await import("node:fs/promises")).chmod(join(folder, name), 0o755)
-    assert.equal(which("tool", { PATH: folder }), join(folder, name))
-    assert.equal(resolve(which("tool", { PATH: ".", cwd: folder }) ?? ""), join(folder, name))
+    await writeFile(join(folder, "tool"), "")
+    await (await import("node:fs/promises")).chmod(join(folder, "tool"), 0o755)
+    assert.equal(which("tool", { PATH: folder }), join(folder, "tool"))
+    assert.equal(resolve(which("tool", { PATH: ".", cwd: folder }) ?? ""), join(folder, "tool"))
     assert.equal(which("no-such-tool", { PATH: folder }), null)
   })
 
-  test("which takes a command with a path as the file itself, from cwd when relative", async (t) => {
-    if (!posix) return t.skip("POSIX paths")
+  test("which takes a command with a path as the file itself, from cwd when relative", async () => {
     assert.equal(which("/bin/sh", { PATH: "/nowhere" }), "/bin/sh")
     assert.equal(which("/bin/no-such-tool", { PATH: "/bin" }), null)
     assert.equal(which("/etc/passwd", { PATH: "/etc" }), null)

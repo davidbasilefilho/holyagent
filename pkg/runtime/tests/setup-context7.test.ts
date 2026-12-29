@@ -116,10 +116,10 @@ test("nested checkout mise and its aliases are never run, but a user mise is sti
       [userBin, userBinAlias],
       [home, cwdOutside],
     ] as const
-    for (const [target, alias] of links) await symlink(target, alias, "junction")
+    for (const [target, alias] of links) await symlink(target, alias)
 
     const check = async (cwd: string, path: ReadonlyArray<string>) => {
-      const env = { HOME: home, USERPROFILE: home, PATH: path.join(delimiter) }
+      const env = { HOME: home, PATH: path.join(delimiter) }
       const calls: Array<string> = []
       const shell = Shell.of({
         which: (command, options) => Effect.sync(() => findCommand(env, command, options)),

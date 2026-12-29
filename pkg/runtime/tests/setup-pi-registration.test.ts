@@ -178,7 +178,7 @@ test("relative, development, and private package roots are rejected", async () =
 })
 
 test.each(["success", "unavailable", "partial failure", "ambiguous failure"])(
-  "the Windows Bunx Git migration keeps or backs up the previous entry (%s)",
+  "the Bunx Git migration keeps or backs up the previous entry (%s)",
   async (outcome) => {
     const version = `${release.version}-dev.2026-11-25.18-15-00.g1e379bf`
     const source = `npm:holyagent@${version}`
@@ -562,7 +562,7 @@ test.each(["between review and apply", "before atomic replace"])(
   },
 )
 
-const bunxEnv = { npm_command: "exec", npm_execpath: "C:\\Users\\Fixture\\bun.exe" }
+const bunxEnv = { npm_command: "exec", npm_execpath: "/home/fixture/.bun/bin/bun" }
 const prerelease = `${release.version}-dev.2026-11-28.23-01-35.geaf6a76`
 const cachedPackage = async (request: string, version: string) => {
   const root = join(directory, ".bunx-1000", `holyagent@${request}`, "node_modules", "holyagent")

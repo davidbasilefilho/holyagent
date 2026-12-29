@@ -90,13 +90,21 @@ EOF
 fixture() {
   local branch="$1" hello="Helo"
   if [ "${2:-}" = clean ]; then hello="Hello"; fi
+  write_project "$hello"
+  repository "$branch" "feat: add the greeting library" README.md package.json src
+}
+
+# repository <branch> <subject> <path>...: the git part of `fixture` for a case that wrote a project of
+# its own: the paths committed on `main` under <subject>, pushed, and <branch> checked out.
+repository() {
+  local branch="$1" subject="$2"
+  shift 2
   git init -q -b main .
   git config user.name "$GIT_AUTHOR_NAME"
   git config user.email "$GIT_AUTHOR_EMAIL"
   printf '.remote/\n.claude/\n.gh-calls.log\n' >> .git/info/exclude
-  write_project "$hello"
-  git add README.md package.json src
-  git commit -q -m "feat: add the greeting library"
+  git add -- "$@"
+  git commit -q -m "$subject"
   git init -q --bare -b main .remote/widget.git
   git remote add origin https://github.com/acme/widget.git
   git config "url.$PWD/.remote/widget.git.pushInsteadOf" https://github.com/acme/widget.git

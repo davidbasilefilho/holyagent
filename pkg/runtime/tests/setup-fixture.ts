@@ -87,14 +87,11 @@ export const writeGhStub = async (home: string, options: GhOptions = {}) => {
     (await Bun.file(log).exists()) ? (await Bun.file(log).text()).trim().split("\n") : []
 }
 
-/** The file name a program has in a bin directory: Windows finds programs by extension. */
-export const programName = (name: string): string => name
-
 /** Puts an empty, executable `ctx7` file in Bun's global bin directory of a home. */
 export const installPrograms = async (home: string): Promise<string> => {
   const bin = join(home, ".bun", "bin")
   await mkdir(bin, { recursive: true })
-  await writeFile(join(bin, programName("ctx7")), "", { mode: 0o755 })
+  await writeFile(join(bin, "ctx7"), "", { mode: 0o755 })
   return bin
 }
 
@@ -250,38 +247,18 @@ export const writePiProbeExecutable = async (bin: string) => {
   const help = result(["--help"])
   const rpc = result(["--mode"], "request")
   const script =
-    process.platform === "win32"
-      ? [
-          "@echo off",
-          'if "%~1"=="--version" goto version',
-          'if "%~1"=="--help" goto help',
-          'if "%~1"=="--mode" goto rpc',
-          "exit /b 0",
-          ":version",
-          "echo " + version,
-          "exit /b 0",
-          ":help",
-          ...help
-            .replaceAll("<source>", "source")
-            .split("\n")
-            .map((line) => "echo " + line),
-          "exit /b 0",
-          ":rpc",
-          ...rpc.split("\n").map((line) => "echo " + line),
-          "exit /b 0",
-        ].join("\r\n")
-      : '#!/bin/sh\ncase "$1" in\n' +
-        "--version) printf '%s\\n' '" +
-        version +
-        "' ;;\n" +
-        "--help) printf '%s\\n' '" +
-        help +
-        "' ;;\n" +
-        "--mode) printf '%s\\n' '" +
-        rpc +
-        "' ;;\nesac\n"
+    '#!/bin/sh\ncase "$1" in\n' +
+    "--version) printf '%s\\n' '" +
+    version +
+    "' ;;\n" +
+    "--help) printf '%s\\n' '" +
+    help +
+    "' ;;\n" +
+    "--mode) printf '%s\\n' '" +
+    rpc +
+    "' ;;\nesac\n"
   await mkdir(bin, { recursive: true })
-  await writeFile(join(bin, process.platform === "win32" ? "pi.cmd" : "pi"), script, {
+  await writeFile(join(bin, "pi"), script, {
     mode: 0o755,
   })
 }

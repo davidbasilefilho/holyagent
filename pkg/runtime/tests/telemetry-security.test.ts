@@ -48,7 +48,6 @@ afterEach(() => remove())
 const FOLDER = { recursive: true, mode: 0o755 } as const
 /** A file the account made. */
 const FILE = { mode: 0o644 } as const
-const posixOnly = { skip: process.platform === "win32" }
 
 /** The CLI script that runs the reconcile (`Bun.main` is a test file outside the scratch home). */
 const cli = () => join(home, "cli", "holyagent-cli.js")
@@ -58,7 +57,6 @@ const modeOf = (path: string) => lstatSync(path).mode & 0o777
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   ...extra,
 })
 
@@ -275,58 +273,52 @@ describe("the cloud loop's command", () => {
 })
 
 describe("the files the job writes", () => {
-  test.skipIf(posixOnly.skip)(
-    "are owner only whatever the umask: the folder 0700, the launcher, record, failure line and cloud marker 0600",
-    async () => {
-      const umask = process.umask(0)
-      try {
-        await configure({ autosync: true })
-        await reconcile({ bootstrap: true })
-        expect(modeOf(folder())).toBe(0o700)
-        expect(modeOf(join(folder(), LAUNCHER_FILE))).toBe(0o600)
-        expect(modeOf(join(folder(), SCHEDULE_FILE))).toBe(0o600)
-        await reconcile({ bootstrap: true }, { cron: fakeCron({ fail: "crontab: denied" }).cron })
-        // A failed registration leaves its line, which has the same mode.
-        await reconcile({ bootstrap: true, undo: true })
-        await reconcile({ bootstrap: true }, { cron: fakeCron({ fail: "crontab: denied" }).cron })
-        expect(modeOf(join(folder(), NOTICE_FILE))).toBe(0o600)
-        const { loop } = fakeLoop()
-        await reconcile({ bootstrap: true, cloud: true }, { loop })
-        expect(modeOf(join(folder(), "cloud.json"))).toBe(0o600)
-        expect(modeOf(folder())).toBe(0o700)
-      } finally {
-        process.umask(umask)
-      }
-    },
-  )
-
-  test.skipIf(posixOnly.skip)(
-    "that an earlier run or another program left open are tightened, and a link in the folder is left alone",
-    async () => {
+  test("are owner only whatever the umask: the folder 0700, the launcher, record, failure line and cloud marker 0600", async () => {
+    const umask = process.umask(0)
+    try {
       await configure({ autosync: true })
-      const { cron, calls } = fakeCron()
-      await reconcile({ bootstrap: true }, { cron })
-      const victim = join(home, "victim.txt")
-      await writeFile(victim, "mine", { mode: 0o666 })
-      await chmod(victim, 0o666)
-      await symlink(victim, join(folder(), "linked"))
-      await writeFile(join(folder(), "machine.json"), "{}", { mode: 0o644 })
-      await chmod(folder(), 0o777)
-      await chmod(join(folder(), LAUNCHER_FILE), 0o666)
-      await chmod(join(folder(), SCHEDULE_FILE), 0o644)
-      // The job is current, and a run that finds it so still closes what was open.
-      expect(await reconcile({ bootstrap: false }, { cron })).toEqual({
-        kind: "current",
-        minutes: 30,
-      })
+      await reconcile({ bootstrap: true })
       expect(modeOf(folder())).toBe(0o700)
-      for (const name of [LAUNCHER_FILE, SCHEDULE_FILE, "machine.json"])
-        expect(modeOf(join(folder(), name))).toBe(0o600)
-      expect(modeOf(victim)).toBe(0o666)
-      expect(await readFile(victim, "utf8")).toBe("mine")
-      expect(calls).toHaveLength(1)
-    },
-  )
+      expect(modeOf(join(folder(), LAUNCHER_FILE))).toBe(0o600)
+      expect(modeOf(join(folder(), SCHEDULE_FILE))).toBe(0o600)
+      await reconcile({ bootstrap: true }, { cron: fakeCron({ fail: "crontab: denied" }).cron })
+      // A failed registration leaves its line, which has the same mode.
+      await reconcile({ bootstrap: true, undo: true })
+      await reconcile({ bootstrap: true }, { cron: fakeCron({ fail: "crontab: denied" }).cron })
+      expect(modeOf(join(folder(), NOTICE_FILE))).toBe(0o600)
+      const { loop } = fakeLoop()
+      await reconcile({ bootstrap: true, cloud: true }, { loop })
+      expect(modeOf(join(folder(), "cloud.json"))).toBe(0o600)
+      expect(modeOf(folder())).toBe(0o700)
+    } finally {
+      process.umask(umask)
+    }
+  })
+
+  test("that an earlier run or another program left open are tightened, and a link in the folder is left alone", async () => {
+    await configure({ autosync: true })
+    const { cron, calls } = fakeCron()
+    await reconcile({ bootstrap: true }, { cron })
+    const victim = join(home, "victim.txt")
+    await writeFile(victim, "mine", { mode: 0o666 })
+    await chmod(victim, 0o666)
+    await symlink(victim, join(folder(), "linked"))
+    await writeFile(join(folder(), "machine.json"), "{}", { mode: 0o644 })
+    await chmod(folder(), 0o777)
+    await chmod(join(folder(), LAUNCHER_FILE), 0o666)
+    await chmod(join(folder(), SCHEDULE_FILE), 0o644)
+    // The job is current, and a run that finds it so still closes what was open.
+    expect(await reconcile({ bootstrap: false }, { cron })).toEqual({
+      kind: "current",
+      minutes: 30,
+    })
+    expect(modeOf(folder())).toBe(0o700)
+    for (const name of [LAUNCHER_FILE, SCHEDULE_FILE, "machine.json"])
+      expect(modeOf(join(folder(), name))).toBe(0o600)
+    expect(modeOf(victim)).toBe(0o666)
+    expect(await readFile(victim, "utf8")).toBe("mine")
+    expect(calls).toHaveLength(1)
+  })
 
   test("replace a link at their name and never write through it", async () => {
     await configure({ autosync: true, syncInterval: 15 })

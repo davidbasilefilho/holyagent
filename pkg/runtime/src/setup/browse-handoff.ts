@@ -214,7 +214,7 @@ const browserEnvironment = (env: Env) =>
   definedEnv(
     Object.fromEntries(
       Object.entries(env).filter(([name]) =>
-        /^(?:HOME|USERPROFILE|USER|USERNAME|LOGNAME|PATH|SHELL|SYSTEMROOT|WINDIR|PROGRAMFILES(?:\(X86\))?|PROGRAMDATA|LOCALAPPDATA|APPDATA|TMP(?:DIR)?|TEMP|LANG(?:UAGE)?|LC_.*|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_.*|GTK_.*|QT_.*|SESSIONNAME)$/i.test(
+        /^(?:HOME|USER|USERNAME|LOGNAME|PATH|SHELL|TMP(?:DIR)?|TEMP|LANG(?:UAGE)?|LC_.*|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_.*|GTK_.*|QT_.*)$/i.test(
           name,
         ),
       ),

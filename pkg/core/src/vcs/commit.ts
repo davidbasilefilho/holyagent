@@ -1,9 +1,7 @@
-import { sep } from "node:path"
-
 import { Effect } from "effect"
 
 import { Usage } from "../api/usage.ts"
-import { pathProblem, toPosix } from "../domain/paths.ts"
+import { pathProblem } from "../domain/paths.ts"
 import { STATE_DIRECTORY, TRACKED_STATE_PATHSPEC } from "../state/layout.ts"
 import { STATE_BRANCH_KEY, STATE_MODE_KEY, type StateMode } from "../state/mode.ts"
 import { resolveSettings } from "../state/settings.ts"
@@ -96,12 +94,8 @@ const SHORT_NAME = /^[^/~]{1,6}~\d+$/
  * state folder reached through one would pass the checks by name, so a name of this shape is
  * refused unless it is a real entry of the work tree.
  */
-const shortNames = (paths: ReadonlyArray<string>, separator: string) => [
-  ...new Set(
-    paths
-      .map((path) => toPosix(path, separator).split("/")[0] ?? "")
-      .filter((name) => SHORT_NAME.test(name)),
-  ),
+const shortNames = (paths: ReadonlyArray<string>) => [
+  ...new Set(paths.map((path) => path.split("/")[0] ?? "").filter((name) => SHORT_NAME.test(name))),
 ]
 
 /** True when git lists the path in the index or as an untracked entry of the work tree. */
@@ -140,26 +134,23 @@ const ignoresCase = gitMaybe(["config", "--type=bool", "--get", "core.ignorecase
 /**
  * The commit scope for the named paths: each path in git's `/` form without a trailing slash, or a
  * `Usage` failure for one that is not a portable project path or that is Intent state while the
- * state mode keeps it out of work commits (every mode but `work`). A path written with the
- * platform's separator (`src\a.ts` on Windows) names the same file as git's `src/a.ts`, so it is
- * converted before the checks. The separator is a parameter so a test can stand in for Windows.
- * Outside the `work` mode the state folder is refused in any letter case, since a file system that
- * ignores case may not say so in `core.ignorecase`; in the `work` mode a path is matched whatever
- * its case only where the file system ignores case (`ignoreCase`) and comes back in the folder's
- * own case. A first segment shaped like an 8.3 short name (`HOLYAG~1`, a hashed `HOA3F2~1`) is
- * refused in every mode unless `existing` names it as a real entry of the work tree. The project's
- * settings file, `.holyagent/config.json`, is not state and may be named in every mode: it is how a
- * project saves its state settings.
+ * state mode keeps it out of work commits (every mode but `work`). Outside the `work` mode the
+ * state folder is refused in any letter case, since a file system that ignores case may not say so
+ * in `core.ignorecase`; in the `work` mode a path is matched whatever its case only where the file
+ * system ignores case (`ignoreCase`) and comes back in the folder's own case. A first segment
+ * shaped like an 8.3 short name (`HOLYAG~1`, a hashed `HOA3F2~1`) is refused in every mode unless
+ * `existing` names it as a real entry of the work tree. The project's settings file,
+ * `.holyagent/config.json`, is not state and may be named in every mode: it is how a project saves
+ * its state settings.
  */
 export const commitScope = (
   paths: ReadonlyArray<string>,
-  separator: string = sep,
   mode: StateMode = "branch",
   ignoreCase: boolean = false,
   existing: ReadonlySet<string> = new Set(),
 ) =>
   Effect.forEach(paths, (path) => {
-    const clean = toPosix(path, separator).replace(/\/+$/, "")
+    const clean = path.replace(/\/+$/, "")
     const problem = pathProblem(clean)
     if (problem !== undefined)
       return Effect.fail(
@@ -270,8 +261,8 @@ export const commit = (request: CommitRequest) =>
     yield* request.cloud ? requireOwnAuthor : requireOwnIdentity
     const mode = yield* stateMode
     const ignoreCase = yield* ignoresCase
-    const real = yield* realEntries(shortNames(request.paths, sep))
-    const named = yield* commitScope(request.paths, sep, mode, ignoreCase, real)
+    const real = yield* realEntries(shortNames(request.paths))
+    const named = yield* commitScope(request.paths, mode, ignoreCase, real)
     // In the work mode the state rides the work commit: the changed state files join the scope.
     const scope =
       mode === "work" && !named.includes(STATE_DIRECTORY)

@@ -576,12 +576,6 @@ describe("setup with the interface", () => {
     "public local setup previews a fresh Device Simulator host and gives a resumable SDK handoff",
     async () => {
       await machine({ sdk: false })
-      const windows = process.platform === "win32"
-      const localAppData = join(home, "AppData", "Local")
-      if (windows) {
-        await mkdir(localAppData, { recursive: true })
-        androidSdk = join(localAppData, "Android", "Sdk")
-      }
       const pi = join(home, "pi")
       const config = await Effect.runPromise(defaultConfig)
       await Bun.write(

@@ -92,7 +92,6 @@ describe("the first commit on a state branch that tracks nothing yet", () => {
 })
 
 describe("staging the state files of a long history", () => {
-  // The git that counts arguments is a shell script, which Windows does not run as `git`.
   test("the command line of a state commit does not grow with the number of records", async () => {
     const { dir } = await planned.create()
     for (const name of ["b", "c", "d", "e", "f"])

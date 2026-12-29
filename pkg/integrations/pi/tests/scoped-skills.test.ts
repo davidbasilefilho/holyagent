@@ -45,7 +45,7 @@ const load = async (additionalSkillPaths) => {
 };
 console.log(JSON.stringify({ bare: await load([]), selected: await load([${JSON.stringify(family)}]) }));`
     const child = Bun.spawn([process.execPath, "-e", script], {
-      env: { ...process.env, HOME: home, USERPROFILE: home, PI_OFFLINE: "1" },
+      env: { ...process.env, HOME: home, PI_OFFLINE: "1" },
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -92,7 +92,7 @@ test("npm's package whitelist ships every family's skills and the manifest leave
       ],
       {
         cwd: pkg,
-        env: { PATH: process.env.PATH, HOME: root, USERPROFILE: root },
+        env: { PATH: process.env.PATH, HOME: root },
         stdout: "pipe",
         stderr: "pipe",
       },

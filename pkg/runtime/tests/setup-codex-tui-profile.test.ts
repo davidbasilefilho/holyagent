@@ -36,19 +36,15 @@ beforeEach(async () => {
   fixture = await scratch("holyagent-codex-public-tui-")
   await mkdir(bin(), { recursive: true })
   env = {
-    HOME: process.platform === "win32" ? join(fixture.directory, "shell") : dirname(nativeHome()),
-    USERPROFILE: dirname(nativeHome()),
+    HOME: dirname(nativeHome()),
     HOLYAGENT_HOME: dirname(legacy()),
     PATH: [bin(), dirname(process.execPath)].join(delimiter),
-    SystemRoot: process.env["SystemRoot"],
-    WINDIR: process.env["WINDIR"],
     // An interactive terminal can run local profile setup without a local browser/desktop
-    // handoff. Keep these tests independent of registry and PowerShell probes on the runner.
+    // handoff.
     SSH_CONNECTION: "127.0.0.1 60000 127.0.0.1 22",
     TERM: "xterm",
   }
   await mkdir(env.HOME!, { recursive: true })
-  await mkdir(env.USERPROFILE!, { recursive: true })
   const stub = join(bin(), "codex-fixture.js")
   await Bun.write(
     stub,
@@ -77,13 +73,9 @@ beforeEach(async () => {
     } else process.exit(29);
   `,
   )
-  await writeFile(
-    join(bin(), "codex"),
-    process.platform === "win32"
-      ? `@echo off\r\n"${process.execPath}" "${stub}" %*\r\nexit /b %errorlevel%\r\n`
-      : `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`,
-    { mode: 0o755 },
-  )
+  await writeFile(join(bin(), "codex"), `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`, {
+    mode: 0o755,
+  })
   await Bun.write(join(legacy(), "sentinel"), "untouched")
 })
 afterEach(() => fixture.remove())
@@ -228,8 +220,7 @@ test("default-profile TUI lists both conflicts and cancels without writing", asy
 
 test("default-profile TUI keeps user instructions and installs one idempotent managed block", async () => {
   const { config, instructions } = await conflictedProfile()
-  // Keep both review/apply iterations in the same TUI session. Browser discovery on Windows
-  // queries native registries before each launch and is unrelated to these profile assertions.
+  // Keep both review/apply iterations in the same TUI session.
   const output = await tui(["setup", "codex", "--skip-ctx7"], async (input) => {
     const apply = async () => {
       await input.review(input.initial)

@@ -4,8 +4,7 @@ import { join } from "node:path"
 
 import { cleanup, fakeGitHub, initRepo, scratch, seed, sh, toon, vcs } from "./vcs-fixtures.ts"
 
-// Tests that run git processes: see state-mode.test.ts for why Windows gets a longer limit.
-// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+// Git-heavy tests run close to the 5 second default on the macOS runner; slow is not hung.
 setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 

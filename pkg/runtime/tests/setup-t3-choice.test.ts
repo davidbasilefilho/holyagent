@@ -23,7 +23,6 @@ beforeEach(async () => {
   remove = made.remove
   env = {
     HOME: join(directory, "home"),
-    USERPROFILE: join(directory, "home"),
     T3CODE_HOME: join(directory, "t3"),
     ANDROID_HOME: join(directory, "sdk"),
   }

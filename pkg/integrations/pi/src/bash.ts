@@ -39,8 +39,6 @@ export interface BashHost {
   readonly launch: () => ShellLaunch
   /** Pi's own bash operations, used while {@link BashHost.active} is false; Pi's by default. */
   readonly local?: BashOperations
-  /** The system the paths and the process tree are those of; the process's by default. */
-  readonly platform?: NodeJS.Platform
 }
 
 // How long to wait for the output pipes to close after the process exited: a program the command

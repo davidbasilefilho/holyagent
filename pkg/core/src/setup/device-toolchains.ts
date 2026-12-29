@@ -99,7 +99,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const shell = yield* Shell
   const cwd = options.cwd ?? process.cwd()
   const home = homeDirectory(env)
-  const excluded = toolPathExclusions(posix, cwd, { includeCheckout: true, home }, fs)
+  const excluded = toolPathExclusions(cwd, { includeCheckout: true, home }, fs)
   if (excluded === undefined)
     return report([
       hint(
@@ -448,7 +448,6 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                   strict: {
                     cwd,
                     excludeCheckout: true,
-                    platform: mac ? "darwin" : "linux",
                   },
                 })
               : (yield* program(posix.join(javaHome, "bin", "java")))

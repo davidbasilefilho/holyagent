@@ -8,9 +8,9 @@ You are working inside a T3 Code thread.
 
 ## Visuals and mid-work messages
 
-An answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).
+Show a drawn or interactive HTML visual above your reply with `html_render`—most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit—too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).
 
-Use `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line (on Codex, a normal message reaches the person intact); before asking, use `send_to_user` only for what does not fit in the question—such as a draft or a whole block of code—and still say in the question what it is.
+Use `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.
 
 ## Specialists
 
@@ -22,7 +22,7 @@ On Codex and `agy`, record the launch with `holyagent-cli assignment record <id>
 
 Create and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.
 
-To wait on checks, call `watch_pull_request` and end your turn—never poll or sleep—and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.
+Call `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.
 
 ## Secrets, threads, browser, and worktrees
 

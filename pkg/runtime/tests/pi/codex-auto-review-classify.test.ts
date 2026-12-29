@@ -12,8 +12,6 @@ import {
   classify,
   isSafeCommand,
   isStateOnlyTool,
-  type PathHost,
-  writeTrigger,
 } from "../../src/pi/codex/auto-review/classify.ts"
 
 const ROOT = "/work/project"
@@ -138,9 +136,6 @@ describe("shell commands", () => {
 
   test("a command that cannot be read goes to review", () => {
     expect(classify({ toolName: "bash", input: {} }, ROOT)?.kind).toBe("command")
-    expect(
-      classify({ toolName: "powershell", input: { command: "Remove-Item x" } }, ROOT)?.kind,
-    ).toBe("command")
   })
 })
 
@@ -319,87 +314,6 @@ describe("the path of a write, read as Pi reads it", () => {
         root,
       )?.kind,
     ).toBe("protected-path")
-  })
-})
-
-describe("paths on Windows, read as Pi reads them there", () => {
-  const WINDOWS: PathHost = { platform: "win32", home: "C:\\Users\\me" }
-  const WIN_ROOT = "C:\\work\\project"
-  const win = (path: string) => writeTrigger(path, WIN_ROOT, WINDOWS)?.kind
-
-  test("~\\ is the home folder, as ~/ is", () => {
-    expect(win("~\\.ssh\\authorized_keys")).toBe("write-outside-root")
-    expect(win("~/.ssh/authorized_keys")).toBe("write-outside-root")
-    expect(win("@~\\AppData\\Roaming\\Startup\\x.bat")).toBe("write-outside-root")
-    expect(win("~")).toBe("write-outside-root")
-    // Other systems read "~\\x" as a file of the project named so, as Pi does.
-    expect(
-      writeTrigger("~\\x", "/work/project", { platform: "linux", home: "/home/me" }),
-    ).toBeUndefined()
-  })
-
-  test("a Git Bash, MSYS, Cygwin or WSL drive path is the drive path", () => {
-    expect(win("/c/work/project/src/a.ts")).toBeUndefined()
-    expect(win("/c/work/project/.git/config")).toBe("protected-path")
-    expect(win("/mnt/c/work/project/.claude/settings.json")).toBe("protected-path")
-    expect(win("/cygdrive/c/Users/me/.ssh/config")).toBe("write-outside-root")
-    expect(win("/d/other/x")).toBe("write-outside-root")
-    expect(win("/c")).toBe("write-outside-root")
-    // Only a path of Windows is mapped; "//server/share" and a path with a backslash are not.
-    expect(win("//server/share/x")).toBe("write-outside-root")
-    expect(win("src/a.ts")).toBeUndefined()
-    // Another system does not map it: "/c/work/project/x" is its own absolute path.
-    expect(
-      writeTrigger("/c/work/project/x", "/work/project", { platform: "linux", home: "/h" })?.kind,
-    ).toBe("write-outside-root")
-  })
-
-  test("a file:// URL is read as a Windows path", () => {
-    expect(win("file:///C:/work/project/src/a.ts")).toBeUndefined()
-    expect(win("file:///C:/work/project/.git/config")).toBe("protected-path")
-    expect(win("file:///C:/Windows/x")).toBe("write-outside-root")
-  })
-
-  test("the root check ignores case and separators, and a path on another drive is outside", () => {
-    expect(win("c:\\WORK\\Project\\src\\a.ts")).toBeUndefined()
-    expect(win("src/sub\\a.ts")).toBeUndefined()
-    expect(win("D:\\work\\project\\a.ts")).toBe("write-outside-root")
-    expect(win("..\\other\\a.ts")).toBe("write-outside-root")
-  })
-
-  test("a protected folder matches under the names Windows gives it", () => {
-    for (const path of [
-      ".git",
-      ".GIT\\config",
-      ".git.\\config",
-      ".git...\\config",
-      ".git \\config",
-      "GIT~1\\hooks\\pre-commit",
-      "git~2\\config",
-      ".git::$INDEX_ALLOCATION\\config",
-      "HOLYAG~1\\config.json",
-      ".holyagent.\\config.json",
-      "CLAUDE~1\\settings.json",
-      "CODEX~1\\config.toml",
-      "AGENTS~1\\x",
-      "PI~1\\settings.json",
-      ".pi.\\settings.json",
-      "sub\\GIT~1\\x",
-    ])
-      expect([path, win(path)]).toEqual([path, "protected-path"])
-    for (const path of [".gitignore", ".github\\x", "GITHUB~1\\x", "git~\\x", "ABC~1\\x", "pi~x"])
-      expect([path, win(path)]).toEqual([path, undefined])
-  })
-
-  test("a call is judged on the host it is given", () => {
-    const patch = {
-      toolName: "apply_patch",
-      input: { input: "*** Begin Patch\n  *** Add File: GIT~1\\config\n+x\n*** End Patch" },
-    }
-    expect(classify(patch, WIN_ROOT, {}, WINDOWS)?.kind).toBe("protected-path")
-    expect(
-      classify({ toolName: "write", input: { path: "~\\x" } }, WIN_ROOT, {}, WINDOWS)?.kind,
-    ).toBe("write-outside-root")
   })
 })
 

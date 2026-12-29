@@ -206,7 +206,7 @@ describe("the session-start building blocks", () => {
     const directory = join(project, ".holyagent")
     expect(await Effect.runPromise(runtime.hasStateFolder(directory))).toBe(true)
     const { status, reconcile } = await Effect.runPromise(runtime.resumeOf(directory, PI_WORDS))
-    const text = runtime.sessionContext(status, runtime.ROOT_TEXT, reconcile)
+    const text = runtime.sessionContext(status, runtime.ROOT_TAKEOVER, reconcile)
     expect(text).toContain("holyagent status:")
     expect(text).toContain("pi:agent-1")
     expect(JSON.stringify(reconcile)).toContain("(get_subagent_result or transcript;")

@@ -880,7 +880,7 @@ const checkNativeCodex = Effect.fn("validateNativeCodexCapabilities")(function* 
           Effect.gen(function* () {
             const help = yield* run([...path, "--help"], probe)
             const command = `codex ${path.join(" ")}`
-            const usage = new RegExp(`^Usage: codex(?:\\.exe)? ${path.join(" ")}(?:\\s|$)`, "m")
+            const usage = new RegExp(`^Usage: codex ${path.join(" ")}(?:\\s|$)`, "m")
             if (!usage.test(help)) return yield* fail(`${command} is not available.`)
             for (const flag of flags)
               if (!new RegExp(`(?:^|[ \\t,])--${flag}(?:[ \\t=,]|$)`, "m").test(help))

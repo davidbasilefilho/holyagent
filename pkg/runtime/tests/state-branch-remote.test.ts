@@ -2,7 +2,6 @@ import { describe, expect, spyOn, test } from "bun:test"
 import { writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { fetchEnvironment, fetchRemoteBranch, releaseGroup } from "@holyagent/core/state/tree.ts"
 import { $ } from "bun"
 import { Effect, Exit } from "effect"
@@ -70,30 +69,16 @@ describe("the fetch of the remote state branch", () => {
     // Even if ssh lookup fails, the fallback cannot reach an external host.
     await sh(dir, ["git", "remote", "add", "origin", "ssh://git@127.0.0.1:1/octo/project.git"])
     const bin = await scratch("holyagent-bin-")
-    // Git runs the ssh command through a POSIX shell, where a backslash escapes the next character,
-    // so the paths in the command and in the script are written the way git prints them.
-    const log = toPosix(join(bin, "ssh.log"))
-    const script = toPosix(join(bin, "ssh"))
+    const log = join(bin, "ssh.log")
+    const script = join(bin, "ssh")
     await writeFile(
       script,
       `#!/bin/sh\necho "args: $*" >> "${log}"\necho "askpass: [${"$"}{SSH_ASKPASS-unset}] [${"$"}{SSH_ASKPASS_REQUIRE-unset}] [${"$"}{GIT_ASKPASS-unset}]" >> "${log}"\n${behavior}\n`,
       { mode: 0o755 },
     )
     const logged = async () => ((await Bun.file(log).exists()) ? await Bun.file(log).text() : "")
-    const path = `${bin}${delimiter}${process.env["PATH"] ?? process.env["Path"] ?? ""}`
-    // Windows can inherit Path and PATH as separate object keys; Git may read either one.
-    const env = { PATH: path, ...(process.platform === "win32" ? { Path: path } : {}) }
-    return { dir, bin, script, env, logged }
-  }
-
-  /** Git for Windows may resolve its bundled ssh before the fixture's PATH entry. */
-  const fixtureSsh = async (behavior: string) => {
-    const fixture = await overSsh(behavior)
-    if (process.platform === "win32") {
-      // Set the Git config, not GIT_SSH_COMMAND: fetch must still append its own safety options.
-      await sh(fixture.dir, ["git", "config", "core.sshCommand", `"${fixture.script}"`])
-    }
-    return fixture
+    const path = `${bin}${delimiter}${process.env["PATH"] ?? ""}`
+    return { dir, bin, script, env: { PATH: path }, logged }
   }
 
   /** Runs the fetch alone, which "ssh runs in batch mode" runs through a command. */
@@ -122,7 +107,7 @@ describe("the fetch of the remote state branch", () => {
   })
 
   test("ssh runs in batch mode with a connect timeout and no askpass program", async () => {
-    const { dir, env, logged } = await fixtureSsh("exit 255")
+    const { dir, env, logged } = await overSsh("exit 255")
 
     toon(
       await vcs(
@@ -172,8 +157,8 @@ describe("the fetch of the remote state branch", () => {
   test("the credential helpers the user configured still answer an https remote", async () => {
     const { dir } = await seeded.create()
     const bin = await scratch("holyagent-bin-")
-    const log = toPosix(join(bin, "helper.log"))
-    const helper = toPosix(join(bin, "helper.sh"))
+    const log = join(bin, "helper.log")
+    const helper = join(bin, "helper.sh")
     await writeFile(helper, `#!/bin/sh\necho "$1" >> "${log}"\n`, { mode: 0o755 })
     // A server that demands credentials, so git asks its helper for them.
     const server = Bun.serve({
@@ -191,8 +176,8 @@ describe("the fetch of the remote state branch", () => {
       ])
       await sh(dir, ["git", "config", "credential.helper", helper])
 
-      // 127.0.0.1 and a longer timeout than the default: on Windows, `localhost` and a slow git
-      // start can spend the default 8 s before git asks its helper, which is what this checks.
+      // 127.0.0.1 and a longer timeout than the default: a slow git start on a loaded
+      // runner can spend the default 8 s before git asks its helper, which is what this checks.
       const found = await Effect.runPromise(fetchRemoteBranch(dir, GIT_ENV, STATE, 30_000))
 
       expect(found).toBe(false)
@@ -233,7 +218,7 @@ describe("the fetch of the remote state branch", () => {
   })
 
   test("a fetch killed at its timeout leaves no helper process running", async () => {
-    const pidFile = toPosix(join(await scratch("holyagent-pid-"), "helper.pid"))
+    const pidFile = join(await scratch("holyagent-pid-"), "helper.pid")
     // The helper stands for an ssh or credential helper that git started and then hangs on.
     const { dir, script } = await overSsh(`sleep 30 &\necho $! > "${pidFile}"\nwait`)
 
@@ -257,7 +242,7 @@ describe("the fetch of the remote state branch", () => {
   })
 
   test("a hook makes no network call, and the next command fetches", async () => {
-    const { dir, env: pathEnv, logged } = await fixtureSsh("exit 255")
+    const { dir, env: pathEnv, logged } = await overSsh("exit 255")
     const env = {
       ...pathEnv,
       SSH_ASKPASS: "/bin/false",

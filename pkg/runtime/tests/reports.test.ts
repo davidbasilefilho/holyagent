@@ -23,8 +23,8 @@ afterAll(() => setDefaultTimeout(30_000))
 let project: string
 
 beforeEach(async () => {
-  // The real path: on Windows the temporary folder is named by its 8.3 short form (`RUNNER~1`), and
-  // the CLI reports the long form.
+  // The real path: on macOS the temporary folder is reached through a link (`/var`), and
+  // the CLI reports the real one.
   project = await realpath(await mkdtemp(join(tmpdir(), "holyagent-reports-")))
 })
 afterEach(() => rm(project, { recursive: true, force: true }))

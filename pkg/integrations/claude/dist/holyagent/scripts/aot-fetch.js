@@ -6676,18 +6676,18 @@ var pathWithBunBin = (env, options) => {
   return { key: "PATH", value: `${env.PATH ?? ""}${delimiter}${bunBin}`, bunBin };
 };
 var shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value });
-var isInside = (api, parent, path) => {
-  const relative = api.relative(parent, path);
-  return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+var isInside = (parent, path) => {
+  const relative = posix.relative(parent, path);
+  return relative === "" || relative !== ".." && !relative.startsWith(`..${posix.sep}`) && !posix.isAbsolute(relative);
 };
-var checkoutAncestors = (api, cwd, fs) => {
+var checkoutAncestors = (cwd, fs) => {
   const roots = [];
-  for (let dir = cwd;; dir = api.dirname(dir)) {
+  for (let dir = cwd;; dir = posix.dirname(dir)) {
     try {
-      const path = api.join(dir, ".git");
+      const path = posix.join(dir, ".git");
       const marker = fs.lstatSync(path);
       if (marker.isDirectory()) {
-        const head = fs.lstatSync(api.join(path, "HEAD"));
+        const head = fs.lstatSync(posix.join(path, "HEAD"));
         if (head.isFile() || head.isSymbolicLink())
           roots.push(dir);
       } else if (marker.isFile() && marker.size > 0 || marker.isSymbolicLink()) {
@@ -6697,19 +6697,19 @@ var checkoutAncestors = (api, cwd, fs) => {
       if (!(error instanceof Error && ("code" in error) && error.code === "ENOENT"))
         throw error;
     }
-    if (api.dirname(dir) === dir)
+    if (posix.dirname(dir) === dir)
       return roots;
   }
 };
-var isOutsideToolCheckouts = (api, paths) => {
+var isOutsideToolCheckouts = (paths) => {
   try {
-    return paths.every((path) => checkoutAncestors(api, api.dirname(path), nodeFileSystem).length === 0);
+    return paths.every((path) => checkoutAncestors(posix.dirname(path), nodeFileSystem).length === 0);
   } catch {
     return false;
   }
 };
-var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
-  if (!api.isAbsolute(cwd))
+var toolPathExclusions = (cwd, options = {}, fs = nodeFileSystem) => {
+  if (!posix.isAbsolute(cwd))
     return;
   try {
     const lexical = cwd;
@@ -6719,15 +6719,12 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
       const home = options.home;
       const physicalHome = fs.realpathSync(options.home);
       for (const root of roots) {
-        if (api.relative(home, root) === "" || api.relative(physicalHome, root) === "")
+        if (posix.relative(home, root) === "" || posix.relative(physicalHome, root) === "")
           roots.delete(root);
       }
     }
     if (options.includeCheckout) {
-      for (const root of [
-        ...checkoutAncestors(api, lexical, fs),
-        ...checkoutAncestors(api, physical, fs)
-      ]) {
+      for (const root of [...checkoutAncestors(lexical, fs), ...checkoutAncestors(physical, fs)]) {
         roots.add(root);
         roots.add(fs.realpathSync(root));
       }
@@ -6740,10 +6737,10 @@ var toolPathExclusions = (api, cwd, options = {}, fs = nodeFileSystem) => {
 var strictWhich = (command, path, strict, lookup = which) => {
   if (!posix.isAbsolute(strict.cwd))
     return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  const excluded = strict.which === undefined ? toolPathExclusions(strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
   if (excluded === undefined)
     return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(posix, root, candidate));
+  const excludedPath = (candidate) => excluded.some((root) => isInside(root, candidate));
   const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
   if (trusted.length === 0)
     return null;
@@ -6753,7 +6750,7 @@ var strictWhich = (command, path, strict, lookup = which) => {
     if (strict.which === undefined) {
       try {
         const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts([found, physical]))
           return false;
       } catch {
         return false;
@@ -7080,7 +7077,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-08aa4538c541", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-e54d5bd16006", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));

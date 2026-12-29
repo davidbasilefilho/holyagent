@@ -53,18 +53,15 @@ export const FFF_TOOLS: ReadonlyArray<string> = [
 ]
 
 /**
- * The hosts (`<process.platform>-<process.arch>`) that `@ff-labs/fff-node` ships a native library
- * for: its `TRIPLE_TO_NPM_PACKAGE` maps darwin (arm64, x64), linux (arm64, x64, each in a glibc and
- * a musl build, which the package tells apart at run time), win32 (arm64, x64) and android (arm64)
- * to `@ff-labs/fff-bin-*` packages. Anywhere else the package cannot load its library, so the
- * capability is not offered and Pi keeps its own `grep` and `find`.
+ * The hosts (`<process.platform>-<process.arch>`) HolyAgent offers the capability on, among those
+ * `@ff-labs/fff-node` ships a native library for: its `TRIPLE_TO_NPM_PACKAGE` maps darwin (arm64),
+ * linux (arm64, x64, each in a glibc and a musl build, which the package tells apart at run time)
+ * and android (arm64) to `@ff-labs/fff-bin-*` packages. Anywhere else the capability is not offered
+ * and Pi keeps its own `grep` and `find`.
  */
 export const FFF_NATIVE_HOSTS: ReadonlyArray<string> = [
   "darwin-arm64",
-  "darwin-x64",
   "linux-arm64",
   "linux-x64",
-  "win32-arm64",
-  "win32-x64",
   "android-arm64",
 ]

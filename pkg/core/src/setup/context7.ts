@@ -56,7 +56,6 @@ export const findManagedCtx7 = (env: Env) =>
 export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
   env: Env,
   cwd = process.cwd(),
-  platform = process.platform,
 ): Effect.fn.Return<Lookup, never, Shell> {
   const shell = yield* Shell
   const onPath = yield* shell.which("ctx7")
@@ -69,7 +68,7 @@ export const lookupCtx7 = Effect.fn("lookupCtx7")(function* (
 
   // Only a trusted installed mise executable, in the user's home with no mise config loaded.
   const mise = yield* shell.which("mise", {
-    strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true },
+    strict: { cwd, excludeCheckout: true, excludeIndependentCheckouts: true },
   })
   if (Option.isNone(mise))
     return fallback(Option.isSome(yield* shell.which("mise")) ? "unverified" : "missing")

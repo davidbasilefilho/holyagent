@@ -6,7 +6,6 @@ import { generate } from "../../integrations/pi/src/generate.ts"
 import { scratch } from "./setup-fixture.ts"
 
 const node = Bun.which("node", { PATH: process.env.PATH ?? "" }) ?? "node"
-const posix = process.platform !== "win32"
 const distributionFiles = new Set([
   "holyagent-public-bin.js",
   "holyagent-public.js",
@@ -26,7 +25,6 @@ beforeAll(async () => {
   await symlink(
     join(import.meta.dir, "../../../node_modules"),
     join(root.directory, "node_modules"),
-    "junction",
   )
   launcher = join(root.directory, "holyagent-public-bin.js")
 }, 30_000)
@@ -95,23 +93,21 @@ test("piped bare help preserves the legacy bytes and does not import the rendere
   expect(expected.stderr).toBe("")
   expect(await piped(command)).toEqual(expected)
   expect(expected.stdout).not.toContain("\x1b")
-  if (posix) {
-    const destination = join(root.directory, "redirected-help")
-    const redirected = await pty(
-      [
-        "/bin/sh",
-        "-c",
-        'destination=$1; shift; exec "$@" >"$destination"',
-        "redirect",
-        destination,
-        ...command,
-      ],
-      60,
-    )
-    expect(redirected).toEqual({ code: 0, output: "" })
-    expect(await Bun.file(destination).text()).toBe(expected.stdout)
-    // The same staged launcher reaches the probe with both streams on the TTY.
-    const interactive = await pty(command, 60)
-    expect(interactive).toEqual({ code: 0, output: "renderer loadedrendered" })
-  }
+  const destination = join(root.directory, "redirected-help")
+  const redirected = await pty(
+    [
+      "/bin/sh",
+      "-c",
+      'destination=$1; shift; exec "$@" >"$destination"',
+      "redirect",
+      destination,
+      ...command,
+    ],
+    60,
+  )
+  expect(redirected).toEqual({ code: 0, output: "" })
+  expect(await Bun.file(destination).text()).toBe(expected.stdout)
+  // The same staged launcher reaches the probe with both streams on the TTY.
+  const interactive = await pty(command, 60)
+  expect(interactive).toEqual({ code: 0, output: "renderer loadedrendered" })
 }, 15_000)

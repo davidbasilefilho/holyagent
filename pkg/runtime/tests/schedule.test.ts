@@ -49,7 +49,6 @@ const cli = () => join(home, "cli", "holyagent-cli.js")
 /** The environment of a machine whose home is a scratch folder, so it is not the account's own. */
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   ...extra,
 })
@@ -283,11 +282,11 @@ describe("the home guard", () => {
       `import { Effect } from "effect"
 import { ownsHome } from ${JSON.stringify(job)}
 const home = ${JSON.stringify(runHome)}
-console.log(await Effect.runPromise(ownsHome({ HOME: home, USERPROFILE: home, ...${JSON.stringify(extra)} })))
+console.log(await Effect.runPromise(ownsHome({ HOME: home, ...${JSON.stringify(extra)} })))
 `,
     )
     const child = Bun.spawn([process.execPath, "--no-env-file", runner], {
-      env: { PATH: process.env.PATH ?? "", HOME: processHome, USERPROFILE: processHome },
+      env: { PATH: process.env.PATH ?? "", HOME: processHome },
       stdin: "ignore",
       stdout: "pipe",
       stderr: "pipe",

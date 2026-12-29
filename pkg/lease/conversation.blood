@@ -1,0 +1,45 @@
+/// Which conversation a job belongs to.
+namespace lease
+
+/// The part of a git directory that the work trees of the repository share.
+priv fn shared_part(git: str) -> str {
+    let parent = std.path.parent(git) ?? ""
+    let is_work_tree = (std.path.file_name(parent) ?? "") == "worktrees"
+    if is_work_tree { std.path.parent(parent) ?? git.clone() } else { git.clone() }
+}
+
+/// The git directory of the repository `folder` is in, read from its files, as a git process takes longer than the rest.
+priv fn git_directory(folder: str) -> Option<str> needs { std.sys.Fs } {
+    let at = std.path.normalize(folder)
+    loop {
+        let git = std.path.join(at, ".git")
+        let found = (try std.sys.Fs.stat(std.sys.Fs.resolve(git) ?? git.clone())).ok()
+        if found is .Some(entry) && entry.kind == .Dir { return .Some(git) }
+        if found is .Some(entry) && entry.kind == .File {
+            for line in (std.sys.Fs.read_text(git) ?? "").lines() {
+                if line.starts_with("gitdir: ") {
+                    // The target may be relative to the work tree.
+                    let target = line[8..].trim()
+                    return .Some(shared_part(std.path.normalize(if target.starts_with("/") { target } else { std.path.join(at, target) })))
+                }
+            }
+            return .None
+        }
+        let next = std.path.parent(at) ?? ""
+        if next == at || next.is_empty() { return .None }
+        at = next
+    }
+}
+
+/// The conversation of a session that works in `folder`.
+pub fn conversation_of(folder: str, session: Option<str>) -> Conversation needs { std.sys.Fs } {
+    Conversation {
+        project: git_directory(folder).map { move git => sha1_start(git, 12) }
+        session: session.clone().map { move id => sha1_start(id, 12) }
+    }
+}
+
+/// Whether both are of one repository or of one session.
+priv fn is_same(a: Conversation, b: Conversation) -> bool {
+    (a.project.is_some() && a.project == b.project) || (a.session.is_some() && a.session == b.session)
+}

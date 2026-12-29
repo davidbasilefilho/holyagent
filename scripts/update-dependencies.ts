@@ -476,7 +476,7 @@ export const manifestFiles = (root: string) =>
     return ["package.json", ...new Set(found.flat())].toSorted()
   })
 
-/** Removes the npm mise wrapper, whose Windows binary package does not exist; use native mise. */
+/** Removes the npm mise wrapper; use native mise. */
 export const withoutNpmMise = (
   manifest: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> => {

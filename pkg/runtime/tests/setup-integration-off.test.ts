@@ -52,7 +52,6 @@ afterEach(() => remove())
 /** The environment every run below shares: each profile lives in the temporary home. */
 const env = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   HOLYAGENT_HOME: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   CODEX_HOME: join(home, "codex"),

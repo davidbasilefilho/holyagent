@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { existsSync, readFileSync } from "node:fs"
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import { getPriority, tmpdir } from "node:os"
+import { getPriority, tmpdir, totalmem } from "node:os"
 import { join } from "node:path"
+
+import { heavyMemory } from "@holyagent/core/domain/budget.ts"
 
 import { cliBundle } from "./run-cli.ts"
 
@@ -70,24 +72,31 @@ describe("lease run", () => {
   const userSystemd =
     existsSync(join(runtime, "systemd/private")) &&
     /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"))
-  test.skipIf(!userSystemd)("a command that runs away meets a ceiling of its own", async () => {
-    const group = "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
-    const limits = async (...flags: ReadonlyArray<string>) => {
-      const files = ["pids.max", "memory.max", "memory.swap.max"].map((name) => `${group}/${name}`)
-      const { code, stdout } = await lease(
-        [...flags, "--", "sh", "-c", `cat ${files.join(" ")}; exit 7`],
-        { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
-      )
-      expect(code).toBe(7)
-      return stdout.trim().split("\n").map(Number)
-    }
-    const [processes, memory = 0, swap = 0] = await limits()
-    expect(processes).toBe(4096)
-    expect(memory).toBeGreaterThanOrEqual(2 * 1024 ** 3)
-    expect(swap).toBeGreaterThan(0)
-    const [, , measuring] = await limits("--measure")
-    expect(measuring).toBe(0)
-  })
+  test.skipIf(!userSystemd)(
+    "a command that runs away meets a ceiling of its own and one it shares",
+    async () => {
+      const group = "/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)"
+      const limits = async (...flags: ReadonlyArray<string>) => {
+        const files = ["pids.max", "memory.max", "memory.swap.max", "../memory.max"].map(
+          (name) => `${group}/${name}`,
+        )
+        const { code, stdout } = await lease(
+          [...flags, "--", "sh", "-c", `cat ${files.join(" ")}; exit 7`],
+          { PATH: process.env.PATH ?? "", XDG_RUNTIME_DIR: runtime },
+        )
+        expect(code).toBe(7)
+        return stdout.trim().split("\n").map(Number)
+      }
+      const [processes, memory = 0, swap = 0, together] = await limits()
+      expect(processes).toBe(4096)
+      expect(memory).toBeGreaterThanOrEqual(2 * 1024 ** 3)
+      expect(swap).toBeGreaterThan(0)
+      // The kernel keeps limits in whole pages.
+      expect(together).toBe(Math.floor(heavyMemory(totalmem()) / 4096) * 4096)
+      const [, , measuring] = await limits("--measure")
+      expect(measuring).toBe(0)
+    },
+  )
 
   test("waits for a free slot, says why, and runs when it frees", async () => {
     await mkdir(leases, { recursive: true })

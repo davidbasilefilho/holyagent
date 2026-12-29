@@ -30,7 +30,6 @@ const validate = (target: string, roots = [root]) =>
 // The mutation run replaces only Git's worktree discovery output, leaving all CLI paths intact.
 const discoveryEnvironment = async (): Promise<Record<string, string>> => {
   if (process.env.HOLYAGENT_TEST_CWD_ONLY !== "1") return {}
-  if (process.platform === "win32") throw new Error("The discovery mutation fixture requires sh")
   const git = Bun.which("git")
   if (git === null) throw new Error("Git is required")
   const bin = join(home, "shim")
@@ -108,13 +107,11 @@ describe("registered linked worktree", () => {
     expect(rejected.code).not.toBe(0)
     const after = await cli(["assignment", "list", "--all", "--full"])
     expect(after.stdout).toBe(before.stdout)
-    if (process.platform !== "win32") {
-      const alias = join(home, "linked-alias")
-      await symlink(linked, alias)
-      const aliasRejected = await cli(["assignment", "create"], linkedDraft(join(alias, "file")))
-      expect(aliasRejected.stderr).toContain("overlaps a repository worktree")
-      expect((await cli(["assignment", "list", "--all", "--full"])).stdout).toBe(before.stdout)
-    }
+    const alias = join(home, "linked-alias")
+    await symlink(linked, alias)
+    const aliasRejected = await cli(["assignment", "create"], linkedDraft(join(alias, "file")))
+    expect(aliasRejected.stderr).toContain("overlaps a repository worktree")
+    expect((await cli(["assignment", "list", "--all", "--full"])).stdout).toBe(before.stdout)
   }, 60_000)
 
   test("revalidates dispatch after another worktree is registered and leaves it Ready", async () => {
@@ -197,7 +194,7 @@ describe("operational path validation", () => {
   test("a link above a worktree's root, as /var is on macOS, only respells its files, and the state folders stay refused", async () => {
     // Git lists a worktree by its real path, while a target may be written through such a link.
     const above = join(home, "above")
-    await symlink(base, above, "junction")
+    await symlink(base, above)
     expect((await validate(join(above, "repo", "src", "file")))._tag).toBe("Success")
     expect((await validate(join(above, "repo")))._tag).toBe("Success")
     expect((await validate(join(above, "repo", ".holyagent", "x")))._tag).toBe("Failure")

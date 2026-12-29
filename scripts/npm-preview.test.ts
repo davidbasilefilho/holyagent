@@ -271,7 +271,6 @@ describe("controlled exact-Git preview packaging", () => {
       blob("../script") + entries,
       blob("scripts/.npmrc") + entries,
       blob("scripts/alias.") + entries,
-      blob("scripts/CON.txt") + entries,
       blob("node_modules/pkg") + entries,
       blob("scripts/symlink", "120000") + entries,
       blob("scripts/release", "160000") + entries,

@@ -23,7 +23,7 @@ let bundle: string
  */
 export const useHooks = (cliBundle: string) => {
   bundle = cliBundle
-  // Process start on a loaded Windows runner alone can take most of the 5 s default.
+  // Process start on a loaded runner alone can take most of the 5 s default.
   setDefaultTimeout(PROCESS_TIMEOUT_MS)
   afterAll(() => setDefaultTimeout(30_000))
   beforeAll(async () => {
@@ -45,14 +45,13 @@ const environmentOf = (env: Record<string, string>): Record<string, string> => (
   ...TELEMETRY_OFF,
   ...pathEnv([BUN_FOLDER]),
   HOME: home,
-  USERPROFILE: home,
   // The test run's writer budget (scripts/test-setup.ts), so a busy machine does not refuse the
   // writers a test dispatches.
   HOLYAGENT_WRITER_BUDGET: process.env.HOLYAGENT_WRITER_BUDGET ?? "64",
   ...env,
 })
 
-/** The variables that name the temporary folder: `TMPDIR` on POSIX, `TEMP` and `TMP` on Windows. */
+/** The variables that name the temporary folder, the first one set winning. */
 const TEMPORARY = ["TMPDIR", "TEMP", "TMP"] as const
 
 /**
@@ -142,8 +141,7 @@ export const additionalOf = (stdout: string) => String(addedContext(stdout)?.add
 
 /**
  * The environment of a hook whose git fails on every call that reads its configuration, which is
- * every call the hooks make: the global config is a file git cannot parse. A fake `git` program on
- * PATH would not do, since Windows runs no extensionless script as a program.
+ * every call the hooks make: the global config is a file git cannot parse.
  */
 export const brokenGit = async (folder: string): Promise<Record<string, string>> => {
   const config = join(folder, "gitconfig")

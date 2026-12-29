@@ -166,7 +166,6 @@ const environmentOf = async (on: Machine, options: Options): Promise<Record<stri
           ? (process.env.PATH ?? "")
           : `${bin}:${process.env.PATH ?? ""}`,
     HOME: on.home,
-    USERPROFILE: on.home,
     CLAUDE_PLUGIN_DATA: join(on.home, "data"),
     HOLYAGENT_TELEMETRY: "on",
     GIT_CONFIG_NOSYSTEM: "1",

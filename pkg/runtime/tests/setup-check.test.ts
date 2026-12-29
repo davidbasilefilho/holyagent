@@ -262,7 +262,7 @@ describe("hook session-start with the setup check", () => {
     const overlay = join(home, "holyagent user root")
     await answerTelemetry(overlay)
     const bin = join(overlay, ".holyagent", "tools", "ctx7", "bin")
-    const launcher = join(bin, process.platform === "win32" ? "ctx7.cmd" : "ctx7")
+    const launcher = join(bin, "ctx7")
     await writeCompleteSettings(join(home, ".claude"))
     expect(context((await sessionStart({ HOLYAGENT_HOME: overlay })).stdout)).toContain("ctx7")
     await mkdir(bin, { recursive: true })

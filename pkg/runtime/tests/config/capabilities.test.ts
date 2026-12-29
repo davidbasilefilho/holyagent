@@ -64,14 +64,14 @@ const SYNTHETIC: CapabilityDefinition = {
 }
 
 describe("the capability registry", () => {
-  test("does not offer the POSIX-only process package on native Windows", () => {
+  test("does not offer the process package on a system it does not support", () => {
     const capability = CAPABILITIES.find(
       (entry) => entry.feature === "processes",
     ) as CapabilityDefinition
-    expect(unavailableIn(capability, "normal", "win32-x64")).toContain("does not support win32")
+    expect(unavailableIn(capability, "normal", "freebsd-x64")).toContain("does not support freebsd")
     expect(unavailableIn(capability, "headless", "linux-x64")).toBeUndefined()
     expect(
-      capabilityPackages(DEFAULT_CONFIG.pi.features, "normal", CAPABILITIES, "win32-x64"),
+      capabilityPackages(DEFAULT_CONFIG.pi.features, "normal", CAPABILITIES, "freebsd-x64"),
     ).not.toContain("@aliou/pi-processes")
     expect(
       capabilityPackages(DEFAULT_CONFIG.pi.features, "normal", CAPABILITIES, "linux-x64"),
@@ -182,7 +182,7 @@ describe("the fff capability", () => {
   const source = piPackageSource("@ff-labs/pi-fff")
 
   test("is unavailable where the native library has no build, and then loads no package and writes no setting", () => {
-    for (const host of ["freebsd-x64", "linux-ia32", "linux-riscv64", "win32-ia32", "sunos-x64"]) {
+    for (const host of ["freebsd-x64", "linux-ia32", "linux-riscv64", "sunos-x64"]) {
       expect(fff && unavailableIn(fff, "normal", host)).toContain(host)
       expect(capabilityPackages({ fff: true }, "normal", CAPABILITIES, host)).toEqual([])
       expect(piPackages(DEFAULT_CONFIG, undefined, "normal", CAPABILITIES, host)).not.toContain(
@@ -274,7 +274,7 @@ describe("the browser-use capability entry", () => {
       `pi-web-kit@${piPackageSpecifier("pi-web-kit")}`,
       "x",
     ])
-    // A caret is not safe in a command line a `.cmd` launcher reads, so the range is written as
+    // A caret is not safe on a command line, so the range is written as
     // the prefix npx reads as the same interval.
     expect(npxServerArgs("pi-web-kit", [])).not.toContainEqual(expect.stringContaining("^"))
   })

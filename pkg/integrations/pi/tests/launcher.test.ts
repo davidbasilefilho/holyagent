@@ -22,7 +22,7 @@ const withoutBun = async (launcher: string) => {
   const empty = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
   try {
     const child = Bun.spawn([node, join(scripts, launcher), "--version"], {
-      env: { PATH: empty, BUN_INSTALL: empty, SystemRoot: process.env["SystemRoot"] ?? "" },
+      env: { PATH: empty, BUN_INSTALL: empty },
       stdout: "pipe",
       stderr: "pipe",
     })
@@ -76,7 +76,7 @@ const fromSource = async (
       "--version",
     ],
     {
-      env: { SystemRoot: process.env["SystemRoot"] ?? "", ...env },
+      env: env,
       stdout: "pipe",
       stderr: "pipe",
     },
@@ -92,7 +92,6 @@ describe("the launcher's choice of runtime", () => {
   test(
     "a Bun that is not on PATH is found in BUN_INSTALL/bin before the launcher falls back to Node",
     async () => {
-      if (process.platform === "win32") return
       const root = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
       try {
         await mkdir(join(root, "install", "bin"), { recursive: true })

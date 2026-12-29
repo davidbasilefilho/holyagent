@@ -382,14 +382,14 @@ test.skipIf(process.platform !== "linux" || process.arch !== "x64")(
         }
         for (const [sample, cwd, configured, profile] of [
           ["nested cwd", nested, sdk, home],
-          ["cwd junction", join(cwdAlias, "frontend", "src"), sdk, home],
-          ["SDK junction", nested, sdkAlias, home],
+          ["linked cwd", join(cwdAlias, "frontend", "src"), sdk, home],
+          ["linked SDK", nested, sdkAlias, home],
           ["nested cwd, HOME checkout", nested, sdk, checkout],
           ["root cwd, HOME checkout", checkout, sdk, checkout],
         ] as const) {
           const result = await Effect.runPromise(
             deviceToolchains(
-              { HOME: profile, USERPROFILE: profile, ANDROID_HOME: configured, DISPLAY: ":0" },
+              { HOME: profile, ANDROID_HOME: configured, DISPLAY: ":0" },
               { mode: "apply", cwd },
             ).pipe(Effect.provideService(Shell, shell)),
           )

@@ -101,7 +101,7 @@ Claude Code deprecated plugin-declared default `agent`, so setup writes `agent: 
 
 - **Cloud setup & channels:** claude.ai setup script runs from `~` with `|| true` following your user `releaseChannel` (`latest`, `next`, `dev`, or exact version), writing marketplace/plugin entries on non-`latest` channels so the plugin matches the CLI.
 - **Codex Cloud:** offers a one-line `--cloud` route alongside the legacy receipt-producing installer; both remain untested.
-- **Sharded CI and native Windows:** PR suites run in 4 Linux shards and 3 Windows `test:os` shards behind stable `check` and `windows` aggregator checks.
+- **Sharded CI and macOS:** PR suites run in 4 Linux shards behind the stable `check` aggregator, and `test:os` runs in a `macos` job.
 
 ## Skills and instructions
 

@@ -11,7 +11,6 @@ const launcher = join(scripts, "holyagent-public-bin.js")
 const node = Bun.which("node", { PATH: process.env.PATH ?? "" }) ?? "node"
 // eslint-disable-next-line no-control-regex -- Match only the tested terminal style sequences.
 const terminalCodes = /\x1b\[(?:[0-9]+;)*[0-9]+m/g
-const posix = process.platform !== "win32"
 
 let directory: string
 let remove: () => Promise<void>
@@ -26,7 +25,6 @@ beforeEach(async () => {
   env = {
     ...process.env,
     HOME: directory,
-    USERPROFILE: directory,
     HOLYAGENT_HOME: directory,
     CLAUDE_CONFIG_DIR: join(directory, "claude"),
     T3CODE_HOME: join(directory, "t3"),
@@ -90,23 +88,19 @@ const piped = async (cmd: ReadonlyArray<string>) => {
   return { code, stdout, stderr }
 }
 
-test.skipIf(!posix)(
-  "the public entry appends styled help, version and errors without terminal control",
-  async () => {
-    for (const [args, code, expected] of [
-      [["--help"], 0, "Manage your HolyAgent installation."],
-      [["--version"], 0, version],
-      [["bad-command"], 2, "Error: Unknown command bad-command"],
-    ] as const) {
-      const result = await pty([node, launcher, ...args])
-      expect(result.code).toBe(code)
-      expect(result.output).toContain(expected)
-      expect(result.output).toMatch(terminalCodes)
-      expect(result.output.replace(terminalCodes, "")).not.toContain("\x1b")
-    }
-  },
-  15_000,
-)
+test("the public entry appends styled help, version and errors without terminal control", async () => {
+  for (const [args, code, expected] of [
+    [["--help"], 0, "Manage your HolyAgent installation."],
+    [["--version"], 0, version],
+    [["bad-command"], 2, "Error: Unknown command bad-command"],
+  ] as const) {
+    const result = await pty([node, launcher, ...args])
+    expect(result.code).toBe(code)
+    expect(result.output).toContain(expected)
+    expect(result.output).toMatch(terminalCodes)
+    expect(result.output.replace(terminalCodes, "")).not.toContain("\x1b")
+  }
+}, 15_000)
 
 test("the launcher hands a hook the payload its host writes to stdin", async () => {
   const start = async (payload: object) => {
@@ -126,122 +120,110 @@ test("the launcher hands a hook the payload its host writes to stdin", async () 
   expect(await start({ conversationId: "b", rootConversationId: "a" })).toBe("{}\n")
 }, 15_000)
 
-test.skipIf(!posix)(
-  "a public update child cannot inject ANSI into redirected diagnostics",
-  async () => {
-    const bin = join(directory, "bin")
-    await mkdir(bin)
-    await writeFile(
-      join(bin, "npm"),
-      "#!/bin/sh\nprintf '\\033[31mchild error\\033[0m\\n' >&2\nexit 1\n",
-      { mode: 0o700 },
-    )
-    await writeFile(join(bin, "pi"), "#!/bin/sh\nexit 0\n", { mode: 0o700 })
-    env["PATH"] = [bin, env["PATH"]].join(delimiter)
-    const command = [node, launcher, "update", "--dry-run"]
-    const redirected = await piped(command)
-    expect(redirected.code).toBe(1)
-    expect(redirected.stdout).toBe("")
-    expect(redirected.stderr).toContain("child error")
-    expect(redirected.stderr).not.toContain("\x1b")
+test("a public update child cannot inject ANSI into redirected diagnostics", async () => {
+  const bin = join(directory, "bin")
+  await mkdir(bin)
+  await writeFile(
+    join(bin, "npm"),
+    "#!/bin/sh\nprintf '\\033[31mchild error\\033[0m\\n' >&2\nexit 1\n",
+    { mode: 0o700 },
+  )
+  await writeFile(join(bin, "pi"), "#!/bin/sh\nexit 0\n", { mode: 0o700 })
+  env["PATH"] = [bin, env["PATH"]].join(delimiter)
+  const command = [node, launcher, "update", "--dry-run"]
+  const redirected = await piped(command)
+  expect(redirected.code).toBe(1)
+  expect(redirected.stdout).toBe("")
+  expect(redirected.stderr).toContain("child error")
+  expect(redirected.stderr).not.toContain("\x1b")
 
-    const interactive = await pty(command)
-    expect(interactive.code).toBe(1)
-    expect(interactive.output.replace(terminalCodes, "")).toBe(redirected.stderr)
-  },
-  15_000,
-)
+  const interactive = await pty(command)
+  expect(interactive.code).toBe(1)
+  expect(interactive.output.replace(terminalCodes, "")).toBe(redirected.stderr)
+}, 15_000)
 
-test.skipIf(!posix)(
-  "headless flags skip the renderer bundle even in a real terminal",
-  async () => {
-    for (const name of [
-      "holyagent-public-bin.js",
-      "holyagent-public.js",
-      "launcher.js",
-      "empty-bunfig.toml",
-    ])
-      await copyFile(join(scripts, name), join(directory, name))
-    const preload = join(directory, "node_modules", "@opentui", "solid")
-    await mkdir(preload, { recursive: true })
-    await Bun.write(
-      join(preload, "package.json"),
-      JSON.stringify({
-        type: "module",
-        exports: { "./preload": "./preload.js" },
-      }),
-    )
-    await Bun.write(
-      join(preload, "preload.js"),
-      'import { writeFileSync } from "node:fs"; writeFileSync("loaded", "yes");',
-    )
-    await Bun.write(
-      join(directory, "setup-tui.js"),
-      'export function runSetupTui() { throw new Error("unexpected interactive setup"); } export function renderTerminalOutput() { return "PROBE"; }',
-    )
-    const copied = join(directory, "holyagent-public-bin.js")
-    const spy = Bun.file(join(directory, "loaded"))
-    for (const alias of ["--no-tui", "--non-interactive"]) {
-      const args = ["setup", "--dry-run", "--skip-ctx7", alias]
-      const interactive = await pty([node, copied, ...args])
-      const noninteractive = await piped([node, copied, ...args])
-      expect(interactive).toEqual({
-        code: noninteractive.code,
-        output: noninteractive.stdout + noninteractive.stderr,
-      })
-      expect(interactive.output).toContain("scope:")
-      expect(interactive.output).not.toContain("\x1b")
-      expect(await spy.exists()).toBe(false)
-    }
-    expect((await piped([node, copied, "--help"])).stdout).toStartWith("Manage your HolyAgent")
+test("headless flags skip the renderer bundle even in a real terminal", async () => {
+  for (const name of [
+    "holyagent-public-bin.js",
+    "holyagent-public.js",
+    "launcher.js",
+    "empty-bunfig.toml",
+  ])
+    await copyFile(join(scripts, name), join(directory, name))
+  const preload = join(directory, "node_modules", "@opentui", "solid")
+  await mkdir(preload, { recursive: true })
+  await Bun.write(
+    join(preload, "package.json"),
+    JSON.stringify({
+      type: "module",
+      exports: { "./preload": "./preload.js" },
+    }),
+  )
+  await Bun.write(
+    join(preload, "preload.js"),
+    'import { writeFileSync } from "node:fs"; writeFileSync("loaded", "yes");',
+  )
+  await Bun.write(
+    join(directory, "setup-tui.js"),
+    'export function runSetupTui() { throw new Error("unexpected interactive setup"); } export function renderTerminalOutput() { return "PROBE"; }',
+  )
+  const copied = join(directory, "holyagent-public-bin.js")
+  const spy = Bun.file(join(directory, "loaded"))
+  for (const alias of ["--no-tui", "--non-interactive"]) {
+    const args = ["setup", "--dry-run", "--skip-ctx7", alias]
+    const interactive = await pty([node, copied, ...args])
+    const noninteractive = await piped([node, copied, ...args])
+    expect(interactive).toEqual({
+      code: noninteractive.code,
+      output: noninteractive.stdout + noninteractive.stderr,
+    })
+    expect(interactive.output).toContain("scope:")
+    expect(interactive.output).not.toContain("\x1b")
     expect(await spy.exists()).toBe(false)
-    expect(await pty([node, copied, "--help"])).toEqual({ code: 0, output: "PROBE" })
-    expect(await spy.exists()).toBe(true)
-  },
-  15_000,
-)
+  }
+  expect((await piped([node, copied, "--help"])).stdout).toStartWith("Manage your HolyAgent")
+  expect(await spy.exists()).toBe(false)
+  expect(await pty([node, copied, "--help"])).toEqual({ code: 0, output: "PROBE" })
+  expect(await spy.exists()).toBe(true)
+}, 15_000)
 
-test.skipIf(!posix)(
-  "one q closes setup and leaves a colored copyable report link in scrollback",
-  async () => {
-    const steps = [
-      ["change harness", "\x1b[C"],
-      ["Configure Claude Code", "\r\x1b[F\r"],
-      ["❯ Apply", "\r"],
-      ["Close (Enter or q)", "q"],
-      // After the screen closes, setup asks the telemetry questions once; take the recommended answers.
-      ["Record how HolyAgent runs on this machine?", "\r"],
-      ["Where should the records be shared?", "\r"],
-      // The release channel is not asked: this run turns Claude Code off, and sets nothing of it up.
-    ] as const
-    let stage = 0
-    let offset = 0
-    const result = await pty(
-      [node, launcher, "setup", "--scope", "user", "--skip-ctx7"],
-      (out, io) => {
-        const step = steps[stage]
-        if (step === undefined || !out.slice(offset).includes(step[0])) return
-        stage += 1
-        offset = out.length
-        io.write(step[1])
-      },
-      30_000,
-    )
-    expect(stage).toBe(steps.length)
-    expect(result.code).toBe(0)
-    const close = result.output.lastIndexOf("\x1b[?1049l")
-    expect(close).toBeGreaterThan(0)
-    const inline = result.output.slice(close)
-    expect(inline).not.toContain("\x1b[?1049h")
-    expect(inline).toContain("\x1b[38;2;115;218;202mSetup finished.")
-    expect(inline).toContain("\x1b]8;;file://")
-    const reportPath = /Full report: ([^\n]+)/.exec(Bun.stripANSI(inline))?.[1]
-    expect(reportPath).toBeDefined()
-    expect(await Bun.file(reportPath ?? "").text()).toContain("Setup finished.")
-    expect(await readdir(dirname(dirname(reportPath ?? "")))).toHaveLength(1)
-  },
-  40_000,
-)
+test("one q closes setup and leaves a colored copyable report link in scrollback", async () => {
+  const steps = [
+    ["change harness", "\x1b[C"],
+    ["Configure Claude Code", "\r\x1b[F\r"],
+    ["❯ Apply", "\r"],
+    ["Close (Enter or q)", "q"],
+    // After the screen closes, setup asks the telemetry questions once; take the recommended answers.
+    ["Record how HolyAgent runs on this machine?", "\r"],
+    ["Where should the records be shared?", "\r"],
+    // The release channel is not asked: this run turns Claude Code off, and sets nothing of it up.
+  ] as const
+  let stage = 0
+  let offset = 0
+  const result = await pty(
+    [node, launcher, "setup", "--scope", "user", "--skip-ctx7"],
+    (out, io) => {
+      const step = steps[stage]
+      if (step === undefined || !out.slice(offset).includes(step[0])) return
+      stage += 1
+      offset = out.length
+      io.write(step[1])
+    },
+    30_000,
+  )
+  expect(stage).toBe(steps.length)
+  expect(result.code).toBe(0)
+  const close = result.output.lastIndexOf("\x1b[?1049l")
+  expect(close).toBeGreaterThan(0)
+  const inline = result.output.slice(close)
+  expect(inline).not.toContain("\x1b[?1049h")
+  expect(inline).toContain("\x1b[38;2;115;218;202mSetup finished.")
+  expect(inline).toContain("\x1b]8;;file://")
+  const reportPath = /Full report: ([^\n]+)/.exec(Bun.stripANSI(inline))?.[1]
+  expect(reportPath).toBeDefined()
+  expect(await Bun.file(reportPath ?? "").text()).toContain("Setup finished.")
+  expect(await readdir(dirname(dirname(reportPath ?? "")))).toHaveLength(1)
+}, 40_000)
 
 test("typical Pi and Codex outcomes keep configuration and next actions out of warnings", () => {
   const pi = summarizeResult(

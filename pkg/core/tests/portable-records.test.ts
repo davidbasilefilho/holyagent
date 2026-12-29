@@ -17,12 +17,6 @@ describe("the home directory is written as ~ in the free text of a record", () =
     for (const text of ["/home/ada2/x", "/mnt/home/ada/x", "/home/ada.bak/x", "../home/ada/x"])
       expect(swap(text)).toBe(text)
   })
-
-  test("takes USERPROFILE of a Windows home in either separator and any case of the drive", () => {
-    const win = homeSwapper({ USERPROFILE: String.raw`C:\Users\ada` })
-    expect(win(String.raw`C:\Users\ada\x`)).toBe(String.raw`~\x`)
-    expect(win("c:/users/ada/x")).toBe("~/x")
-  })
 })
 
 describe("a path inside the repository is written relative to it", () => {
@@ -37,11 +31,8 @@ describe("a path inside the repository is written relative to it", () => {
     expect(swap(text)).toBe(written)
   })
 
-  test("a root outside the home and a Windows root are taken too, the home as root is not", () => {
+  test("a root outside the home is taken too, the home as root is not", () => {
     expect(recordSwapper({}, "/srv/app")("/srv/app/a.ts")).toBe("a.ts")
-    expect(recordSwapper({}, "C:/dev/app")(String.raw`c:\dev\app\src\a.ts`)).toBe(
-      String.raw`src\a.ts`,
-    )
     expect(recordSwapper({ HOME: "/home/ada" }, "/home/ada")("/home/ada/x")).toBe("~/x")
   })
 

@@ -17,8 +17,8 @@ const sharedParts = ([major = 0, minor = 0]: ReadonlyArray<number>): number =>
 /**
  * The shell-safe form of a zeroed caret that npm, npx, bunx, mise and Pi read as the same interval:
  * `^2.0.0` is `2`, `^0.6.0` is `0.6` and `^0.0.5` is `0.0.5`. A `^` is not safe on a command line:
- * `cmd.exe` takes it as its escape character, so a `.cmd` launcher of npx or Pi cannot be given
- * one. A range that is not a zeroed caret is returned unchanged.
+ * zsh with extended globbing reads it as a pattern. A range that is not a zeroed caret is returned
+ * unchanged.
  */
 export const commandSpecifier = (range: string): string => {
   const version = CARET.exec(range)?.[1]

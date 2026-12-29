@@ -28,8 +28,8 @@ const fixture = async () => {
 }
 
 describe("direct shared application operations", () => {
-  // Node startup plus real Git/state operations exceeded the default on hosted Windows, and a busy
-  // hosted Linux runner needed more than 4 seconds. The limit only stops a hang.
+  // Node startup plus real Git/state operations needed more than 4 seconds on a busy
+  // hosted Linux runner. The limit only stops a hang.
   test("Node executes real lifecycle, brief and handoff without Bun", () => {
     const run = spawnSync(
       "node",
@@ -280,7 +280,7 @@ describe("direct shared application operations", () => {
       await f.close()
     }
   }
-  // Creating a real linked worktree and exercising several Git-backed operations exceeds 5s on Windows.
+  // Creating a real linked worktree and exercising several Git-backed operations is slow on a loaded runner.
   test(
     "direct ownership checks accept a linked worktree's files as a work location and reject its state folder",
     rejectLinkedTarget,

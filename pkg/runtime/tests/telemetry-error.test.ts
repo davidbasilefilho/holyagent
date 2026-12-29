@@ -79,7 +79,6 @@ const cli = async (args: ReadonlyArray<string>, stdin = "") => {
       .env({
         PATH: process.env.PATH ?? "",
         HOME: root,
-        USERPROFILE: root,
         CLAUDE_PLUGIN_DATA: data,
         HOLYAGENT_TELEMETRY: "on",
         GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),

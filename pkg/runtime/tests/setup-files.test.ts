@@ -12,15 +12,15 @@ import {
 import { Effect, Option } from "effect"
 
 import { findCommand } from "../src/setup/shell.ts"
-import { installPrograms, programName, scratch } from "./setup-fixture.ts"
+import { installPrograms, scratch } from "./setup-fixture.ts"
 
 let directory: string
 let remove: () => Promise<void>
 
 beforeEach(async () => {
   const made = await scratch("holyagent-setup-files-")
-  // The real path: on Windows the temporary folder is named by its 8.3 short form (`RUNNER~1`), and
-  // writeJsonObject names the long form in its errors.
+  // The real path: on macOS the temporary folder is reached through a link (`/var`), and
+  // writeJsonObject names the real one in its errors.
   directory = await realpath(made.directory)
   remove = made.remove
 })
@@ -133,7 +133,7 @@ describe("finding commands", () => {
     const env = { HOME: directory, PATH: onPath }
     expect(Option.isNone(findCommand(env, "ctx7"))).toBe(true)
     const found = findCommand(env, "ctx7", { includeBunBin: true })
-    expect(Option.getOrUndefined(found)).toBe(join(directory, ".bun", "bin", programName("ctx7")))
+    expect(Option.getOrUndefined(found)).toBe(join(directory, ".bun", "bin", "ctx7"))
     expect(Option.isNone(findCommand(env, "missing-program", { includeBunBin: true }))).toBe(true)
   })
 })

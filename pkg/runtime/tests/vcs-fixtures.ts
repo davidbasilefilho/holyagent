@@ -48,9 +48,8 @@ export const scratch = async (prefix = "holyagent-vcs-") => {
 }
 
 /**
- * Removes every scratch directory. Windows reports a folder busy or locked while a git process that
- * just ended still holds a handle in it, so each goes through `removeTemporary`, which retries
- * that.
+ * Removes every scratch directory. A folder can be busy while a git process that just ended still
+ * holds a handle in it, so each goes through `removeTemporary`, which retries that.
  */
 export const cleanup = async () => {
   await Promise.all(made.splice(0).map((dir) => removeTemporary(dir)))
@@ -107,11 +106,11 @@ const repointWorktrees = async (dir: string, from: string) => {
 
 /**
  * Hands out copies of a repository that `prepare` builds once, for tests that want the same start:
- * git runs for the first one only, and starting it is what a test pays for on Windows. `prepare`
- * gets an empty folder and returns what each test should know about it, such as the id of a record.
- * Each test receives independent copies of the worktree and Git metadata (including objects, refs,
- * index and a state worktree), never a linked checkout or hardlinks. A worktree outside the folder
- * is not copied. Dispose the template in the calling suite's afterAll.
+ * git runs for the first one only, and starting it is what a test pays for. `prepare` gets an empty
+ * folder and returns what each test should know about it, such as the id of a record. Each test
+ * receives independent copies of the worktree and Git metadata (including objects, refs, index and
+ * a state worktree), never a linked checkout or hardlinks. A worktree outside the folder is not
+ * copied. Dispose the template in the calling suite's afterAll.
  */
 export const preparedRepos = <A>(prepare: (dir: string) => Promise<A>) => {
   let template: Promise<{ readonly root: string; readonly made: A }> | undefined

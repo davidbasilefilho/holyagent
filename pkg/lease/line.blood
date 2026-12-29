@@ -1,0 +1,167 @@
+/// Who runs, who waits and who is served next.
+namespace lease
+
+priv const MINUTE_MS: f64 = 60_000.0
+
+/// How long a job counts as taking when nothing says it.
+priv const USUAL_MINUTES: f64 = 5.0
+
+/// How much more a minute in line counts for the conversation the person wrote to last.
+priv const SPOKEN_WEIGHT: f64 = 4.0
+
+/// A job in line, or a turn kept for one.
+pub struct Place { pub id: str, pub job: Job }
+
+pub struct Line {
+    /// The jobs that hold a slot: none for one whose file does not describe it.
+    pub running: Vec<Option<Job>>
+    /// The jobs in line and the turns kept for one, in the order of service.
+    pub waiting: Vec<Place>
+    /// What the person said of the order, while a job it names still waits.
+    pub order: Option<Order>
+}
+
+/// The job a file describes, below the process id if the file has one.
+priv fn job_in(entry: Entry) -> Option<Job> {
+    let start = if entry.kind is .Slot | .Waiting(_) { (entry.text.find("\n") ?? return .None) + 1 } else { 0 }
+    decoded<Job>(entry.text[start..])
+}
+
+priv fn running_in(files: [Entry]) -> Vec<Option<Job>> { [job_in(file) for file in files if file.kind == .Slot] }
+
+priv fn order_in(files: [Entry]) -> Option<Order> {
+    for file in files {
+        if file.kind == .Order { return decoded<Order>(file.text) }
+    }
+    .None
+}
+
+/// The ids the person put first.
+priv fn ids_in(order: Option<Order>) -> Vec<str> { if order is .Some(given) { given.ids.clone() } else { [] } }
+
+/// The places in line, in no order. A turn whose time is over has none, though its file stays.
+priv fn places_in(files: [Entry], now: f64) -> Vec<Place> {
+    let places: Vec<Place> = []
+    for file in files {
+        let .Some(job) = job_in(file) else { continue }
+        match file.kind {
+            .Waiting(id) => places.push(Place { id: job.turn.clone() ?? id.clone(), job })
+            .Reserved(id) => if (job.until ?? 0.0) > now { places.push(Place { id: id.clone(), job }) }
+            _ => {}
+        }
+    }
+    places
+}
+
+/// How much a job has earned its turn: how long it waited against how long it takes. A short one passes a long one, and
+/// a long one gets there by waiting. Work of the conversation the person wrote to last earns it faster.
+priv fn earned(job: Job, spoken: Option<Conversation>, now: f64) -> f64 {
+    // A turn has no length yet, and the job that takes it over keeps the place the turn had.
+    let is_turn = job.until.is_some() || job.turn.is_some()
+    let minutes = if is_turn { USUAL_MINUTES } else { job.minutes ?? USUAL_MINUTES }
+    let ratio = 1.0 + std.f64.max(0.0, now - job.since) / MINUTE_MS / std.f64.max(minutes, 0.5)
+    let is_spoken_to = job.from is .Some(from) && spoken is .Some(last) && is_same(from, last)
+    if is_spoken_to { ratio * SPOKEN_WEIGHT } else { ratio }
+}
+
+/// The lower first.
+priv fn compare(a: f64, b: f64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+
+/// The name a place is told apart by when all else is equal, which is the same for every session.
+priv fn file_name(place: Place) -> str {
+    if place.job.turn.is_some() || place.job.until.is_some() { "reserved-${place.id}.hold" } else { "waiting-${place.id}.wait" }
+}
+
+/// The place the person gave, behind all of those without one.
+priv fn rank(place: Place, ids: [str]) -> u64 { ids.find_index({ id => id == place.id }) ?? ids.len() }
+
+/// Puts the places in the order of service: as the person ordered them, then `first`, then what each earned.
+priv fn serve(mut places: Vec<Place>, ids: [str], spoken: Option<Conversation>, now: f64) -> () {
+    places.sort_by { a, b =>
+        std.Ord.cmp(rank(a, ids), rank(b, ids))
+            .then(std.Ord.cmp(b.job.first, a.job.first))
+            .then(compare(earned(b.job, spoken, now), earned(a.job, spoken, now)))
+            .then(compare(a.job.since, b.job.since))
+            .then(std.Ord.cmp(file_name(a), file_name(b)))
+    }
+}
+
+/// The conversation the person wrote to last.
+priv fn last_spoken(directory: str) -> Option<Conversation> needs { std.sys.Fs } fails { std.sys.IoError } {
+    decoded<Conversation>(text_of(std.path.join(directory, "spoken.json"))? ?? "")
+}
+
+/// Reads the line of `directory`, which `line_folder` names.
+pub fn read_line(directory: str) -> Line needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let files = entries(directory)?
+    let now = now_ms()
+    let places = places_in(files, now)
+    let order = order_in(files)
+    serve(mut places, ids_in(order), last_spoken(directory)?, now)
+    let is_in_use = places.any { place => ids_in(order).contains(place.id) }
+    Line { running: running_in(files), waiting: places, order: if is_in_use { order } else { .None } }
+}
+
+/// Puts the places with these ids at the head of the line, in this order, with the person's words beside it. Answers the
+/// ids that are not in line, and changes nothing when there is one.
+pub fn order_line(
+    directory: str, ids: Vec<str>, said: str,
+) -> Vec<str> needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let line = read_line(directory)?
+    let unknown = ids.filter { id => !line.waiting.any({ place => place.id == id }) }
+    if unknown.is_empty() { put(directory, "order.json", Order { ids: ids.clone(), said: said.clone(), at: now_ms() })? }
+    unknown
+}
+
+/// The id of the turn a folder can have.
+priv fn turn_id(folder: str) -> str { sha1_start(folder, 8) }
+
+/// The turn kept for `folder` now.
+priv fn kept_turn(files: [Entry], folder: str, now: f64) -> Option<Place> {
+    let id = turn_id(folder)
+    for place in move places_in(files, now) {
+        if place.job.until.is_some() && place.id == id { return .Some(place) }
+    }
+    .None
+}
+
+/// Keeps a turn for the heavy work `folder` prepares, for `minutes` from now, and answers its id: the others in line see
+/// a job that waits, and the next one of the folder takes it. A folder has one, so asking again moves its end and keeps
+/// its place.
+pub fn reserve_turn(
+    directory: str, folder: str, from: Conversation, request: Request, minutes: f64,
+) -> str needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let now = now_ms()
+    let kept = kept_turn(entries(directory)?, folder, now)
+    let turn = Job {
+        command: ""
+        folder: folder.clone()
+        since: if kept is .Some(place) { place.job.since } else { now }
+        first: request.first
+        measure: request.measure
+        card: request.card
+        minutes: .None
+        memory: .None
+        turn: .None
+        until: .Some(now + minutes * MINUTE_MS)
+        from: .Some(from.clone())
+    }
+    let id = turn_id(folder)
+    put(directory, "reserved-$id.hold", turn)?
+    id
+}
+
+/// Gives back the turn kept for `folder`. False when there was none.
+pub fn cancel_turn(directory: str, folder: str) -> bool needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let had_one = kept_turn(entries(directory)?, folder, now_ms()).is_some()
+    remove(std.path.join(directory, "reserved-${turn_id(folder)}.hold"))?
+    had_one
+}
+
+/// The file that keeps what a command took in a folder.
+priv fn took_name(folder: str, command: str) -> str { "took-${sha1_start("$folder\n$command", 8)}.json" }
+
+/// What `command`, as `job_name` gives it, took the last time in `folder`.
+pub fn last_took(directory: str, folder: str, command: str) -> Took needs { std.sys.Fs } fails { std.sys.IoError } {
+    decoded<Took>(text_of(std.path.join(directory, took_name(folder, command)))? ?? "") ?? Took { minutes: .None, memory: .None }
+}

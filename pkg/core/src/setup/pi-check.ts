@@ -181,7 +181,7 @@ const sourceName = (source: string): string | undefined => {
  * (`packages/integrations/pi/dist` in a checkout before 0.5.3).
  */
 export const isHolyagentSource = (source: string): boolean => {
-  const normal = source.replaceAll("\\", "/").replace(/\/+$/, "")
+  const normal = source.replace(/\/+$/, "")
   return (
     sourceName(source) === "holyagent" || /\/(?:pkg|packages)\/integrations\/pi\/dist$/.test(normal)
   )

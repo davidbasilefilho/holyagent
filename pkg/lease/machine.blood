@@ -1,0 +1,94 @@
+/// What the machine has, what of it is in use, and how much heavy work it carries.
+namespace lease
+
+priv const GIB: u64 = 1024 * 1024 * 1024
+
+/// The memory a job needs, where what it held before is not known.
+priv const USUAL_MEMORY: u64 = 2 * GIB
+
+/// In bytes.
+@derive(Copy, Eq, Show)
+pub struct Memory {
+    pub total: u64
+    /// What new work can have.
+    pub free: u64
+}
+
+/// The time of all cores since the machine started, in a unit of the system: what was idle, and all of it.
+@derive(Copy, Eq, Show)
+pub struct CpuTimes { pub idle: u64, pub total: u64 }
+
+/// The calls into the system that this package makes, for `main` to provide beside `std.sys.Host`.
+pub bundle System = { std.os.Libc, std.os.KqueueSys, std.sys.ProcSys, Priorities, LinuxCalls, MacCalls }
+
+/// What the machine says of itself.
+pub service Machine default Machine.Live {
+    fn cores() -> u64
+    fn memory() -> Memory
+    fn cpu_times() -> CpuTimes
+    /// The share of the last ten seconds in which something waited on the disk, in percent. Only Linux says it.
+    fn disk_wait() -> Option<f64>
+}
+
+pub layer Machine.Live: Machine needs { std.sys.Fs, System } {
+    fn cores() -> u64 { std.os.cpu_count() }
+    fn memory() -> Memory { if std.os.target() is .Linux { linux_memory() } else { mac_memory() } }
+    fn cpu_times() -> CpuTimes { if std.os.target() is .Linux { linux_cpu_times() } else { mac_cpu_times() } }
+    fn disk_wait() -> Option<f64> { if std.os.target() is .Linux { linux_disk_wait() } else { .None } }
+}
+
+/// The cores of `cores` that were busy between two readings, or none when no time passed.
+priv fn busy_cores(before: CpuTimes, after: CpuTimes, cores: u64) -> Option<f64> {
+    if after.total <= before.total { return .None }
+    let total = after.total - before.total
+    // The idle time of a core can go back a little on Linux.
+    let idle = std.num.min(total, after.idle.saturating_sub(before.idle))
+    .Some(cores.to_f64() * (1.0 - idle.to_f64() / total.to_f64()))
+}
+
+/// How many jobs may use the processor at once: one for four cores, and as many as the free memory carries.
+priv fn slots(cores: u64, free: u64) -> u64 { std.num.max(1, std.num.min(cores / 4, free / USUAL_MEMORY)) }
+
+/// The memory all heavy work may use together: half of the machine's, and all but 8 GiB of a large one.
+priv fn heavy_memory(total: u64) -> u64 { total - std.num.min(total / 2, 8 * GIB) }
+
+/// The folders for temporary files that live in memory, where they count against every program until they are deleted.
+/// Only Linux has some.
+priv fn memory_folders() -> Vec<MemoryFolder> needs { System } { if std.os.target() is .Linux { linux_memory_folders() } else { [] } }
+
+/// The machine as a whole, now.
+@derive(Show)
+pub struct Reading {
+    pub cores: u64
+    /// The cores that were busy a moment ago. None where the system does not say.
+    pub busy: Option<f64>
+    pub slots: u64
+    pub memory: Memory
+    /// As `Machine.disk_wait`.
+    pub disk_wait: Option<f64>
+    pub memory_folders: Vec<MemoryFolder>
+    pub cards: Vec<Card>
+}
+
+/// How long the cores are watched: some ticks of the system for each of them.
+priv const WATCH_NS: u64 = 100_000_000
+
+/// Reads the machine. The cores are watched while the cards are asked, which takes longest where a program answers.
+pub fn read_machine() -> Reading needs { std.sys.Fs, std.sys.Clock, std.sys.Process, Machine, System } {
+    let start = std.sys.Clock.now()
+    let before = Machine.cpu_times()
+    let found = cards()
+    let left = WATCH_NS.saturating_sub(std.sys.Clock.now() - start)
+    std.sys.Clock.sleep(std.time.nanos(left))
+    let cores = Machine.cores()
+    let memory = Machine.memory()
+    Reading {
+        cores
+        busy: busy_cores(before, Machine.cpu_times(), cores)
+        slots: slots(cores, memory.free)
+        memory
+        disk_wait: Machine.disk_wait()
+        memory_folders: memory_folders()
+        cards: found
+    }
+}

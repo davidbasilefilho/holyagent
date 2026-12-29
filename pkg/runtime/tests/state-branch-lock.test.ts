@@ -14,7 +14,7 @@ import { scratch, seed, sh } from "./vcs-fixtures.ts"
 
 useStateRepos()
 
-describe("a lock file that Windows has not finished deleting", () => {
+describe("a lock file whose folder refuses a new one while it is there", () => {
   /** Makes `open` of `file` for exclusive creation fail with EPERM while `blocked()` holds. */
   const refusing = (file: string, blocked: () => boolean) => {
     const original = filesystem.open
@@ -31,8 +31,6 @@ describe("a lock file that Windows has not finished deleting", () => {
 
   test("a contender waits for it and takes the lock, as it does for a lock file that exists", async () => {
     const file = join(await scratch(), "worktree.lock")
-    // The previous holder removed the lock while a contender still had it open: the file is gone for
-    // good once that handle closes, and until then Windows refuses to create it with EPERM.
     await writeFile(
       file,
       JSON.stringify({ pid: process.pid, token: "held", acquiredAt: Date.now() }),
