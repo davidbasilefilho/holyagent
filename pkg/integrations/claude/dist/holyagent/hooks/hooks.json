@@ -6,12 +6,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bun",
+            "command": "sh",
             "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
+              "hook.js",
               "session-start"
             ],
             "timeout": 10

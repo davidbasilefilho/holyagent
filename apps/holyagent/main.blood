@@ -18,13 +18,14 @@ priv fn hand_over(command: Vec<str>, input: [u8]) -> u8
 
 /// The hooks this program answers.
 @derive(Copy, Eq, Show)
-priv enum Hook { RootRules, PushCheck, StopReminder }
+priv enum Hook { RootRules, PushCheck, StopReminder, SessionStart }
 
 priv fn hook_named(name: str) -> Option<Hook> {
     match name {
         "root-rules" => .Some(.RootRules),
         "push-check" => .Some(.PushCheck),
         "stop-reminder" => .Some(.StopReminder),
+        "session-start" => .Some(.SessionStart),
         _ => .None,
     }
 }
@@ -32,8 +33,9 @@ priv fn hook_named(name: str) -> Option<Hook> {
 /// `holyagent hook <name> -- <command>`: answers the hook, or lets `<command>`, the same hook in
 /// JavaScript, answer where this program cannot yet: before the telemetry is set up, for an input
 /// it cannot read, for the root's rules and the end of a turn in a thread of T3 Code that another one
-/// opened, for the end of a turn in a cloud session, which sends the telemetry, and for records that
-/// have to be changed before they are read.
+/// opened, for the end of a turn in a cloud session, which sends the telemetry, for records that have
+/// to be changed before they are read, and for the start of a session in the cloud or with something
+/// of the setup or the telemetry left to do.
 pub fn main() -> u8 fails { std.sys.IoError } {
     provide { std.sys.Host, std.os.Libc } {
         let start = std.sys.Clock.now()
@@ -46,7 +48,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
         let name = if is_hook { words[1].clone() } else { "" }
         let .Some(hook) = hook_named(name) else {
-            std.sys.Stdio.eprintln("usage: holyagent hook root-rules|push-check|stop-reminder -- <command>")
+            std.sys.Stdio.eprintln("usage: holyagent hook root-rules|push-check|stop-reminder|session-start -- <command>")
             return 2
         }
         let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
@@ -59,12 +61,14 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             .RootRules => !is_t3_child() && is_there(std.path.join(root, "agents/holyagent.md")),
             .PushCheck => true,
             .StopReminder => !is_t3_child() && !(in_cloud() && to is .On { .. }),
+            .SessionStart => !in_cloud() && is_there(std.path.join(root, "agents/holyagent.md")),
         }
         if payload is .Some(read) && version is .Some(running) && to != Recording.Unready && is_ready {
             let answer = match hook {
                 .RootRules => prompt_reply(read, root),
                 .PushCheck => push_reply(read),
                 .StopReminder => stop_reply(read) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
+                .SessionStart => session_start_reply(read, root, running, to, otherwise) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
             }
             if answer is .Some(reply) { std.sys.Stdio.write_out(reply)? }
             record(to, "hook $name", std.sys.Clock.now() - start, running)

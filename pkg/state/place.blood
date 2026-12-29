@@ -22,6 +22,10 @@ pub struct Place {
     /// The git directory that the work trees of the repository share.
     pub git: Option<str>
     pub home: Home
+    /// Whether somebody chose where the records are, which is this clone when nobody did.
+    pub is_chosen: bool
+    /// The branch that keeps the records in the mode `branch`.
+    pub branch: str
 }
 
 /// Why the records cannot be read where they are now.
@@ -194,7 +198,7 @@ pub fn find_place(folder: str) -> Place needs { std.sys.Process, std.sys.Env, st
     if !(located.status is .Code(0)) {
         let said = std.text.lower(located.stderr)
         if !said.contains("not a git repository") && !said.contains("command not found") { fail NoPlace { reason: located.stderr } }
-        return Place { root: folder.clone(), directory: std.path.join(folder, ".holyagent"), git: .None, home: .Folder }
+        return Place { root: folder.clone(), directory: std.path.join(folder, ".holyagent"), git: .None, home: .Folder, is_chosen: false, branch: DEFAULT_BRANCH.clone() }
     }
     let paths = located.stdout.lines()
     if paths.len() != 2 { fail NoPlace { reason: "git gave no two paths" } }
@@ -202,13 +206,14 @@ pub fn find_place(folder: str) -> Place needs { std.sys.Process, std.sys.Env, st
     let common = paths[1].clone()
     let choice = choice_of(root)?
     let in_tree = std.path.join(root, ".holyagent")
+    let is_chosen = choice.state_mode.is_some()
+    let branch = choice.state_branch.clone() ?? DEFAULT_BRANCH.clone()
     match choice.state_mode.clone() ?? "local" {
-        "local" => return Place { root, directory: in_tree, git: .Some(common), home: .Local }
-        "work" => return Place { root, directory: in_tree, git: .Some(common), home: .Work }
+        "local" => return Place { root, directory: in_tree, git: .Some(common), home: .Local, is_chosen, branch }
+        "work" => return Place { root, directory: in_tree, git: .Some(common), home: .Work, is_chosen, branch }
         "branch" => {}
         other => fail NoPlace { reason: "$other is no state mode" }
     }
-    let branch = choice.state_branch.clone() ?? DEFAULT_BRANCH.clone()
     check_branch(root, branch)?
     let own = std.path.join(common, "holyagent/${branch_folder(branch)}")
     if std.sys.Fs.exists(std.path.join(common, "holyagent/migration/journal.json"))? || std.sys.Fs.exists("$own.migration-sweep")? {
@@ -218,12 +223,40 @@ pub fn find_place(folder: str) -> Place needs { std.sys.Process, std.sys.Env, st
     for tree in trees {
         if tree.branch != "refs/heads/$branch" { continue }
         if is_same(tree.path, own) && !std.sys.Fs.exists("$own.ready")? { fail NoPlace { reason: "the work tree of the records is being made" } }
-        return Place { root, directory: std.path.join(tree.path, ".holyagent"), git: .Some(common), home: .Branch(.Some(tree.path.clone())) }
+        return Place { root, directory: std.path.join(tree.path, ".holyagent"), git: .Some(common), home: .Branch(.Some(tree.path.clone())), is_chosen, branch }
     }
     for tree in trees {
         if is_same(tree.path, own) { fail NoPlace { reason: "the work tree of the records is on ${tree.branch}" } }
     }
-    Place { root, directory: std.path.join(own, ".holyagent"), git: .Some(common), home: .Branch(.None) }
+    Place { root, directory: std.path.join(own, ".holyagent"), git: .Some(common), home: .Branch(.None), is_chosen, branch }
+}
+
+/// Whether the records can be read as they are. Else a command that may change the clone has to come first: it hides
+/// the state folder from git in the mode `local`, and in the mode `branch` makes the work tree of the records and
+/// moves into it what this work tree still has.
+pub fn Place.is_prepared(place: Place) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let .Some(common) = place.git else { return true }
+    match place.home {
+        .Folder | .Work => true
+        .Local => {
+            let excluded = std.sys.Fs.read_text(std.path.join(common, "info/exclude")) catch {
+                std.sys.IoError { .. } => return false
+                std.Malformed { .. } => return false
+            }
+            excluded.lines().any { line => line.trim_end() == "/.holyagent/" }
+        }
+        .Branch(.None) => false
+        .Branch(.Some(tree)) => {
+            let own = std.sys.Fs.resolve(place.root)?
+            own == std.sys.Fs.resolve(tree)? || std.sys.Fs.exists(std.path.join(common, "holyagent/migrated/${sha1_start(own, 16)}"))?
+        }
+    }
+}
+
+/// Whether the clone knows the branch of the records on `origin`.
+pub fn Place.is_branch_fetched(place: Place) -> bool needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    check_branch(place.root, place.branch)?
+    answer(place.root, ["show-ref", "--verify", "--quiet", "refs/remotes/origin/${place.branch}"])?.is_some()
 }
 
 /// Whether the clone has records in commits that no branch of `origin` has, as far as it knows. False where there is

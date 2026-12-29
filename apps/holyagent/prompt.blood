@@ -14,6 +14,7 @@ priv struct Payload {
     cwd: Option<str>,
     transcript_path: Option<str>,
     prompt: Option<str>,
+    source: Option<str>,
     tool_input: Option<ToolInput>,
     stop_hook_active: Option<std.json.Value>,
     background_tasks: Option<std.json.Value>,

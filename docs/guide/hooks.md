@@ -85,7 +85,7 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ### How the hooks start
 
-`root-rules`, `push-check` and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the program in Blood when it is ready and the JavaScript otherwise. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. For the others, Claude Code invokes `bun` directly without a shell:
+`session-start`, `root-rules`, `push-check` and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the program in Blood when it is ready and the JavaScript otherwise. The program leaves some cases to the JavaScript; for `session-start` those are cloud sessions, an unfinished setup or telemetry sync, and records that are damaged or have to be moved, renamed or hidden from Git first. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. For the others, Claude Code invokes `bun` directly without a shell:
 
 ```text
 bun --no-env-file --config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml ${CLAUDE_PLUGIN_ROOT}/scripts/<script>.js hook <name>

@@ -1,0 +1,53 @@
+namespace holyagent
+
+/// The keys the setup writes into the user's settings of Claude Code, each with its folders before it. A model may
+/// have an entry without an effort: that is the person's choice. tests/hooks.test.ts fails when the setup has others.
+priv const SETTINGS: [str; 14] = [
+    "attribution/commit", "attribution/pr", "attribution/sessionUrl", "agent", "subagentPromptCacheTtl",
+    "autoCompactWindow", "env/CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", "extraKnownMarketplaces/holyagent",
+    "enabledPlugins/holyagent@holyagent", "modelSettings/claude-opus-5-6", "modelSettings/claude-opus-5-5",
+    "modelSettings/claude-fable-5-2", "modelSettings/claude-sonnet-5-6", "modelSettings/claude-sonnet-5-5",
+]
+
+/// Whether `settings` has something at `path`.
+priv fn has_setting(settings: std.json.DocNode, path: str) -> bool {
+    let end = path.find("/") ?? path.len()
+    let .Some(next) = settings.get(path[..end]) else { return false }
+    end == path.len() || has_setting(next, path[end + 1..])
+}
+
+/// Whether a setting may give a session a longer context than HolyAgent does.
+priv fn has_other_window(settings: std.json.DocNode) -> bool {
+    if settings.get("autoCompactEnabled") is .Some(on) && on.as_bool() == .Some(false) { return true }
+    if has_setting(settings, "env/CLAUDE_CODE_AUTO_COMPACT_WINDOW") { return true }
+    let .Some(models) = settings.get("modelSettings") else { return false }
+    let entries = models.fields()
+    while entries.next(models) is .Some(entry) {
+        if entry.value.get("autoCompactWindow").is_some() { return true }
+    }
+    false
+}
+
+priv fn is_program(path: str) -> bool needs { std.sys.Fs } {
+    followed(path) is .Some(found) && found.kind == .File && found.mode & 0o111 != 0
+}
+
+/// Whether `ctx7` is where the setup looks for it.
+priv fn has_ctx7(home: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    if std.sys.which("ctx7", .AllowScripts).is_some() { return true }
+    let bun = env_text("BUN_INSTALL") ?? std.path.join(home, ".bun")
+    is_program(std.path.join(bun, "bin/ctx7")) || is_program(std.path.join(user_folder() ?? "", "tools/ctx7/bin/ctx7"))
+}
+
+/// Whether nothing of the setup is missing or waits for the person. What it is, the other program says.
+priv fn is_set_up(config: Config) -> bool needs { std.sys.Env, std.sys.Fs } {
+    if config.claude is .Some(claude) && claude.enable is .Some(false) { return false }
+    if !is_opted_out() && !has_telemetry_choice(config) { return false }
+    let home = env_text("HOME") ?? ""
+    if home.is_empty() || !has_ctx7(home) { return false }
+    let folder = env_text("CLAUDE_CONFIG_DIR") ?? std.path.join(home, ".claude")
+    let .Some(text) = text_of(std.path.join(folder, "settings.json")) else { return false }
+    let settings = std.json.Doc.parse(text) catch { std.json.Bad { .. } => return false }
+    let root = settings.root()
+    has_setting(root, "cleanupPeriodDays") && !has_other_window(root) && SETTINGS.all { path => has_setting(root, path) }
+}

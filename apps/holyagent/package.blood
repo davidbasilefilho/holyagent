@@ -4,5 +4,5 @@ Package {
     caps: [.Fs, .Process, .Env, .Stdio, .Clock],
     // Only for the owner of a folder, which std.sys.Stat does not tell.
     ffi: Ffi {},
-    deps: [Dep { name: "state" }],
+    deps: [Dep { name: "state" }, Dep { name: "toon" }],
 }
