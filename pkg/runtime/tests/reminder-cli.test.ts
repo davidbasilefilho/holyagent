@@ -113,18 +113,21 @@ const openAssignment = async (
   )
 
 /**
- * An Assignment of the session that is Running: dispatched to a specialist, under a new Intent
- * unless `withIntent` is false (the session already has one in use).
+ * An Assignment of the session that is Running: dispatched to a specialist, whose agent started
+ * unless `launched` is false, under a new Intent unless `withIntent` is false (the session already
+ * has one in use).
  */
 const runningAssignment = async (
   session: string | undefined,
   objective = "Build the report",
   ownership = "src",
   withIntent = true,
+  launched = true,
 ) => {
   if (withIntent) await openIntent(session)
   const id = await openAssignment(session, objective, ownership)
   data(await holy(session, "assignment", "dispatch", `--id=${id}`))
+  if (launched) data(await holy(session, "assignment", "record", id, "--agent=a1"))
   return id
 }
 
@@ -165,6 +168,11 @@ describe("the Stop hook reminds only when nothing runs", () => {
     await writeFile(transcript, [...nothingNew, ...sent].join("\n"))
     expect(await reminder(payload)).toBeDefined()
     expect(await reminder(payload)).toBeUndefined()
+  })
+
+  test("an Assignment no agent was launched for wakes nobody", async () => {
+    await runningAssignment("session-a", undefined, undefined, true, false)
+    expect(await reminder(idle("session-a"))).toBeUndefined()
   })
 
   test("a background task that still runs keeps the hook silent", async () => {

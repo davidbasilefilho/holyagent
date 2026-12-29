@@ -377,13 +377,19 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
       local: { "reminders/snoozes.json": "{" },
     }),
   },
-  "a stop told a moment ago": {
-    payload: stopping(),
-    prepare: withState({ local: { "reminders/fired/s1.json": told(0) } }),
-  },
-  "a stop told a while ago": {
+  "a stop told a minute ago": {
     payload: stopping(),
     prepare: withState({ local: { "reminders/fired/s1.json": told(MINUTE) } }),
+  },
+  "a stop told an hour ago": {
+    payload: stopping(),
+    prepare: withState({ local: { "reminders/fired/s1.json": told(HOUR) } }),
+  },
+  "a stop with work no agent was launched for": {
+    payload: stopping(),
+    prepare: withState({
+      assignments: { b1: { specialist: { startedAt: "2026-01-02T03:04:05.000Z" } } },
+    }),
   },
   "a stop with a thread of T3 Code at work": {
     payload: stopping(),

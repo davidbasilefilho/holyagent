@@ -9,6 +9,10 @@ import { countStops, firedWithin, markFired, readCounts, readTouched } from "./r
 import { readOpenState } from "./store.ts"
 import type { Environment, StateTree } from "./tree.ts"
 
+/** Whether an Assignment was dispatched and no agent started on it: nothing runs that could be gone. */
+const isUnlaunched = ({ specialist }: Assignment) =>
+  specialist?.agentId === undefined && specialist?.direct !== true
+
 /**
  * Whether an Assignment waits on a T3 Code thread that has saved no report yet: T3 Code wakes this
  * thread when that one ends, so there is nothing to check before.
@@ -26,10 +30,11 @@ const waitsOnThread = (tree: StateTree, env: Environment, { id, specialist }: As
  * caller has already established that nothing runs for the session and that the stop is not the end
  * of a turn a reminder started. It lists the Running Assignments the session opened or used, work
  * that has no live agent now (see {@link remind}); open records that are not Running are left to the
- * session-start status. It counts the stop against each live snooze that kept an item out, and
- * records that the session was reminded, so a second stop within `gapMs` stays silent whatever the
- * host says about continuations. A T3 Code thread that still works keeps its Assignment out (see
- * {@link waitsOnThread}). Any failure reads as nothing to say: the reminder never blocks a stop.
+ * session-start status, and so are those no agent was launched for. It counts the stop against each
+ * live snooze that kept an item out, and records that the session was reminded, so a second stop
+ * within `gapMs` stays silent whatever the host says about continuations. A T3 Code thread that
+ * still works keeps its Assignment out (see {@link waitsOnThread}). Any failure reads as nothing to
+ * say: the reminder never blocks a stop.
  */
 export const idleReminder = (tree: StateTree, env: Environment, sessionId: string, gapMs: number) =>
   Effect.gen(function* () {
@@ -44,7 +49,9 @@ export const idleReminder = (tree: StateTree, env: Environment, sessionId: strin
     const reminder = remind(project, touched, counts)
     yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(Effect.ignore)
     const left = yield* Effect.filter(reminder.assignments, (row) =>
-      waitsOnThread(tree, env, row).pipe(Effect.map((waits) => !waits)),
+      isUnlaunched(row)
+        ? Effect.succeed(false)
+        : waitsOnThread(tree, env, row).pipe(Effect.map((waits) => !waits)),
     )
     if (left.length === 0) return undefined
     // The marker comes before the text goes out, so a crash after it cannot repeat the reminder.

@@ -30864,6 +30864,7 @@ import { dirname as dirname27, join as join47 } from "path";
 
 init_dist();
 init_files2();
+var isUnlaunched = ({ specialist }) => specialist?.agentId === undefined && specialist?.direct !== true;
 var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false);
 var idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
   const { directory } = tree;
@@ -30876,7 +30877,7 @@ var idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
   const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
   const reminder = remind(project, touched, counts);
   yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  const left = yield* filter2(reminder.assignments, (row) => waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
+  const left = yield* filter2(reminder.assignments, (row) => isUnlaunched(row) ? succeed6(false) : waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
   if (left.length === 0)
     return;
   yield* markFired(directory, sessionId).pipe(ignore2);
@@ -31704,7 +31705,7 @@ var commentPrefix = gen2(function* () {
   const configured = (yield* fileSetting("core.commentString")) ?? (yield* fileSetting("core.commentChar"));
   return configured === undefined || configured === "" || configured === "auto" ? "#" : configured;
 });
-var REMINDER_GAP_MS = 30000;
+var REMINDER_GAP_MS = 30 * 60000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var HOOK_COMMANDS = [
@@ -31787,7 +31788,7 @@ var HOOK_COMMANDS = [
     });
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a thread T3 Code's delegate_task opened: on the first prompt of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later prompts, a subagent, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one", (payload, call) => rootRulesReply(payload, call.env, call.cwd).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
+  hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
     const report = payload.last_assistant_message;
     if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
       return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(task.folder ?? call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));

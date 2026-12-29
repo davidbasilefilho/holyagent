@@ -1,9 +1,7 @@
 namespace holyagent
 
-/// How long a session told of its open work is told nothing again, whatever the host says of continuations.
-priv const OPEN_GAP_MS: i64 = 30_000
-
-/// The same for messages without a record and for records only this machine has.
+/// How long a session told of its open work, of messages without a record or of records only this machine has is not
+/// told of the same again: each reminder wakes the agent for a turn of its own.
 priv const TOLD_GAP_MS: i64 = 1_800_000
 
 /// How much of the end of a transcript is read for new messages: hours of work.
@@ -22,6 +20,11 @@ priv fn is_idle(payload: Payload) -> bool {
     let is_new_stop = payload.stop_hook_active is .Some(active) && active is .Bool(false)
     payload.hook_event_name == "Stop" && is_new_stop
         && is_empty_list(payload.background_tasks) && is_empty_list(payload.session_crons) && is_main_thread(payload)
+}
+
+/// Whether an agent was launched for `row`, or the session does it itself: only then can anything be gone.
+priv fn is_launched(row: state.Assignment) -> bool {
+    row.specialist is .Some(who) && (who.agent_id is .Some(_) || (who.direct is .Some(direct) && direct))
 }
 
 /// Whether T3 Code runs the specialist of `row` and has not saved its report: it wakes this thread when it has.
@@ -44,7 +47,7 @@ priv fn session_in_use() -> Option<str> needs { std.sys.Env } {
 priv fn open_work(place: state.Place, session: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, state.Damaged, NotYet } {
     let directory = place.directory
-    if state.was_told(directory, session, OPEN_GAP_MS)? { return .None }
+    if state.was_told(directory, session, TOLD_GAP_MS)? { return .None }
     let touched = state.read_touched(directory, session)?
     if touched.assignments.is_empty() { return .None }
     let project = state.read_project(directory, .Open)?
@@ -61,7 +64,7 @@ priv fn open_work(place: state.Place, session: str) -> Option<str>
     if std.json.encode(next) != std.json.encode(counts) {
         let _ = (try state.write_snooze_counts(directory, move next)).ok()
     }
-    let rows = ["${row.id} (${short_line(row.objective, 200)})" for row in due.assignments if !waits_on_thread(place, row)]
+    let rows = ["${row.id} (${short_line(row.objective, 200)})" for row in due.assignments if is_launched(row) && !waits_on_thread(place, row)]
     if rows.is_empty() { return .None }
     // Before the text, so that a crash after it cannot repeat the reminder.
     let _ = (try state.mark_told(directory, session)).ok()

@@ -162,11 +162,10 @@ const commentPrefix = Effect.gen(function* () {
 })
 
 /**
- * How long after a reminder the same session gets none, whatever the host says about continuations:
- * the second guard behind `stop_hook_active`, so a host that misreports it cannot make the reminder
- * loop.
+ * How long after a reminder the same session gets none: each one wakes the agent for a turn of its
+ * own, so the same open work is not told again at every stop.
  */
-const REMINDER_GAP_MS = 30_000
+const REMINDER_GAP_MS = 30 * 60_000
 
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
 
@@ -348,7 +347,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
     (payload, call) => {
       const report = payload.last_assistant_message
       if (t3ChildThread(call.env) !== undefined && isMainThread(payload))

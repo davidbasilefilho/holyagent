@@ -35198,7 +35198,7 @@ var init_plugin_channel = __esm(() => {
   });
 });
 
-var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false), idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
+var isUnlaunched = ({ specialist }) => specialist?.agentId === undefined && specialist?.direct !== true, waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false), idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
   const { directory } = tree;
   if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs)))
     return;
@@ -35209,7 +35209,7 @@ var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.age
   const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
   const reminder = remind(project, touched, counts);
   yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  const left = yield* filter2(reminder.assignments, (row) => waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
+  const left = yield* filter2(reminder.assignments, (row) => isUnlaunched(row) ? succeed6(false) : waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
   if (left.length === 0)
     return;
   yield* markFired(directory, sessionId).pipe(ignore2);
@@ -36829,7 +36829,7 @@ var NOTHING, pluginNotice = ({ env, cwd }) => {
     return;
   const [origin = "", ...value] = line.split("\t");
   return origin.startsWith("command line:") ? undefined : value.join("\t");
-})), commentPrefix, REMINDER_GAP_MS = 30000, isEmptyList = (value) => Array.isArray(value) && value.length === 0, isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload), HOOK_COMMANDS;
+})), commentPrefix, REMINDER_GAP_MS, isEmptyList = (value) => Array.isArray(value) && value.length === 0, isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload), HOOK_COMMANDS;
 var init_hook = __esm(() => {
   init_context();
   init_intent2();
@@ -36880,6 +36880,7 @@ var init_hook = __esm(() => {
     const configured = (yield* fileSetting("core.commentString")) ?? (yield* fileSetting("core.commentChar"));
     return configured === undefined || configured === "" || configured === "auto" ? "#" : configured;
   });
+  REMINDER_GAP_MS = 30 * 60000;
   HOOK_COMMANDS = [
     hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
@@ -36960,7 +36961,7 @@ var init_hook = __esm(() => {
       });
     }),
     hook("root-rules", "UserPromptSubmit, and PreToolUse in a thread T3 Code's delegate_task opened: on the first prompt of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later prompts, a subagent, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one", (payload, call) => rootRulesReply(payload, call.env, call.cwd).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
-    hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
+    hook("stop-reminder", "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing", (payload, call) => {
       const report = payload.last_assistant_message;
       if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
         return threadTask(call.env).pipe(flatMap2((task) => task === undefined || typeof report !== "string" ? void_3 : saveReport(task.folder ?? call.cwd, call.env, task.assignmentId, report)), as2(NOTHING));
@@ -45630,7 +45631,7 @@ import { join as join80 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join80(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join80(data, "aot"), "1.5.0-cceea0d1f15f", NATIVE);
+  const program = programFile(join80(data, "aot"), "1.5.0-244d989972d6", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

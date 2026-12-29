@@ -21,11 +21,11 @@ When a session starts, resumes, clears, or compacts, `session-start` injects you
 
 ## `stop-reminder`
 
-When the main agent finishes a turn while idle (no active background tasks or session crons), `stop-reminder` reminds the root—at most once per stop and at least 30 seconds apart—about:
+When the main agent finishes a turn while idle (no active background tasks or session crons), `stop-reminder` reminds the root of each of these at most every 30 minutes:
 
-- Running Assignments started or touched by this session (excluding closed or parked Intents).
-- Messages you sent since the session last updated its Intent (at most every 30 minutes).
-- Unpushed `branch`-mode state commits when this session changed records (at most every 30 minutes).
+- Running Assignments started or touched by this session whose specialist was launched (excluding closed or parked Intents).
+- Messages you sent since the session last updated its Intent.
+- Unpushed `branch`-mode state commits when this session changed records.
 
 In a T3 Code specialist thread, `stop-reminder` silently saves the specialist's final message so `assignment close --from-agent` can read it.
 

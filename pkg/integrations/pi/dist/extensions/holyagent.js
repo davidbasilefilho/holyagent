@@ -31617,6 +31617,7 @@ import { readFile as readFile11, stat as stat11, writeFile as writeFile7 } from 
 import { dirname as dirname22, join as join44 } from "node:path";
 
 init_dist();
+var isUnlaunched = ({ specialist }) => specialist?.agentId === undefined && specialist?.direct !== true;
 var waitsOnThread = (tree, env, { id, specialist }) => isT3Child(specialist?.agentId) ? artifactFile(env, tree.root, tree.directory, "reports", id).pipe(flatMap2(exists), map5((saved) => !saved)) : succeed6(false);
 var idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
   const { directory } = tree;
@@ -31629,7 +31630,7 @@ var idleReminder = (tree, env, sessionId, gapMs) => gen2(function* () {
   const counts = yield* readCounts(directory).pipe(orElseSucceed2(() => ({})));
   const reminder = remind(project, touched, counts);
   yield* countStops(directory, counts, reminder.snoozed, snoozeKeys(project)).pipe(ignore2);
-  const left = yield* filter2(reminder.assignments, (row) => waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
+  const left = yield* filter2(reminder.assignments, (row) => isUnlaunched(row) ? succeed6(false) : waitsOnThread(tree, env, row).pipe(map5((waits) => !waits)));
   if (left.length === 0)
     return;
   yield* markFired(directory, sessionId).pipe(ignore2);
@@ -43182,7 +43183,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-cceea0d1f15f", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-244d989972d6", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 
