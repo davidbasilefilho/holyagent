@@ -48,6 +48,7 @@ pkg/runtime/tests/cli-output.test.ts
 
 # File locking, permissions and git worktrees
 pkg/lease/tests/both.test.ts
+pkg/vcs/tests/both.test.ts
 pkg/core/tests/migration-journal.test.ts
 pkg/core/tests/migration-files.test.ts
 pkg/core/tests/migration-files-publish.test.ts

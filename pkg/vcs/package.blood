@@ -1,0 +1,6 @@
+/// The steps of version control that carry a rule of their own: a commit, its author and a pull request.
+Package {
+    name: "vcs"
+    caps: []
+    deps: [Dep { name: "state" }]
+}
