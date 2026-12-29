@@ -51,7 +51,8 @@ const SET_USAGE =
   "settings set <key> <value> [--scope user|project] [--dry-run] --user-answer <the user's words>"
 const UNSET_USAGE = "settings unset <key> [--scope user|project] --user-answer <the user's words>"
 
-const program = (call: Call) => (call.surface === "agent" ? "holyagent-cli" : "holyagent")
+const program = (call: Pick<Call, "surface">) =>
+  call.surface === "agent" ? "holyagent-cli" : "holyagent"
 
 // The user's words that approve a change are shown in its result (`userApproval`). A dry run writes
 // nothing, so it needs none, and the agent can preview before it asks.
@@ -302,12 +303,12 @@ const USAGES: ReadonlyArray<readonly [string, string]> = [
   ["settings help", "explain the commands and list every key"],
 ]
 
-const usageLines = (call: Call): ReadonlyArray<string> => {
+const usageLines = (call: Pick<Call, "surface">): ReadonlyArray<string> => {
   const width = Math.max(...USAGES.map(([text]) => text.length))
   return USAGES.map(([text, what]) => `${program(call)} ${text.padEnd(width)}  ${what}`)
 }
 
-const ruleLines = (call: Call): ReadonlyArray<string> => [
+const ruleLines = (call: Pick<Call, "surface">): ReadonlyArray<string> => [
   "Where a value is read from: the project's .holyagent/config.json wins over the user file (HOLYAGENT_HOME or ~/.holyagent/config.json), and the default fills the rest.",
   "`set` and `unset` write the user file; --project writes the project's. It is refused where the value would be ignored: a setting only the user file decides (telemetry, auto-review) and a setting the user file switched off for good (pi.features.computerUse, pi.features.web=false, pi.t3.deviceAccess, pi.enable).",
   "An integration may override a shared setting in its own section (claude.telemetry.enable, pi.telemetry.enable, codex.telemetry.enable). The override wins for that integration, which is the one named by --integration or by the host the command runs under.",
@@ -358,7 +359,8 @@ const helpLines = (call: Call, settings: Core): ReadonlyArray<Line> => {
   return out
 }
 
-const helpRecord = (call: Call, settings: Core) => ({
+/** What `settings help` gives an agent. */
+export const helpRecord = (call: Pick<Call, "surface">, settings: Core) => ({
   usage: USAGES.map(([text]) => `${program(call)} ${text}`),
   rules: ruleLines(call),
   groups: groupsText(settings),
@@ -374,6 +376,13 @@ const helpRecord = (call: Call, settings: Core) => ({
     keys: settings.settingsUnder(prefix).length,
     list: `${program(call)} settings list ${prefix}`,
   })),
+})
+
+/** What `settings` alone gives an agent. */
+export const menuRecord = (call: Pick<Call, "surface">, settings: Core) => ({
+  groups: groupsText(settings),
+  commands: USAGES.map(([text]) => `${program(call)} ${text}`),
+  ...(call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}),
 })
 
 const detailLines = (
@@ -836,11 +845,7 @@ export const SETTINGS_COMMANDS: ReadonlyArray<Command> = [
               blank,
               ...usageLines(call).map((text) => line(`  ${text}`, "option")),
             ])
-          : {
-              groups,
-              commands: USAGES.map(([text]) => `${program(call)} ${text}`),
-              ...(call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}),
-            }
+          : menuRecord(call, settings)
       }),
   },
 ]

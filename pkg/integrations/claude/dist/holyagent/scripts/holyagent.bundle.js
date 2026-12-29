@@ -44582,6 +44582,10 @@ var SETTINGS_PERMISSION = "A coding agent must have the user's permission before
     keys: settings.settingsUnder(prefix).length,
     list: `${program(call)} settings list ${prefix}`
   }))
+}), menuRecord = (call, settings) => ({
+  groups: groupsText(settings),
+  commands: USAGES2.map(([text]) => `${program(call)} ${text}`),
+  ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
 }), detailLines = (call, row, result, integration) => {
   const { key } = row;
   const overrides = overridesText(row);
@@ -44880,11 +44884,7 @@ var init_settings7 = __esm(() => {
           ...groups.map(({ name, title, keys }) => line2(`  ${name.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument")),
           blank,
           ...usageLines(call).map((text) => line2(`  ${text}`, "option"))
-        ]) : {
-          groups,
-          commands: USAGES2.map(([text]) => `${program(call)} ${text}`),
-          ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
-        };
+        ]) : menuRecord(call, settings);
       })
     }
   ];

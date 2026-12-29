@@ -10889,6 +10889,11 @@ var helpRecord = (call, settings) => ({
     list: `${program(call)} settings list ${prefix}`
   }))
 });
+var menuRecord = (call, settings) => ({
+  groups: groupsText(settings),
+  commands: USAGES.map(([text]) => `${program(call)} ${text}`),
+  ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
+});
 var detailLines = (call, row, result, integration) => {
   const { key } = row;
   const overrides = overridesText(row);
@@ -10928,7 +10933,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./96y3qfr0.js"));
+var setupCommands = () => promise(() => import("./f0tfanga.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11174,11 +11179,7 @@ var SETTINGS_COMMANDS = [
         ...groups.map(({ name, title, keys }) => line(`  ${name.padEnd(10)} ${String(keys).padStart(3)} ${keys === 1 ? "setting " : "settings"}  ${title}`, "argument")),
         blank,
         ...usageLines(call).map((text) => line(`  ${text}`, "option"))
-      ]) : {
-        groups,
-        commands: USAGES.map(([text]) => `${program(call)} ${text}`),
-        ...call.surface === "agent" ? { note: SETTINGS_PERMISSION } : {}
-      };
+      ]) : menuRecord(call, settings);
     })
   }
 ];

@@ -1,0 +1,7 @@
+/// The settings of HolyAgent, and the files of a person that it changes for them.
+Package {
+    name: "setup"
+    caps: []
+    test_caps: [.Fs, .Env]
+    deps: [Dep { name: "state" }, Dep { name: "toon" }]
+}
