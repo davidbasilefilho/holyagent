@@ -1,0 +1,82 @@
+/// What sessions leave on the disk, over the package `leftovers`: when it is cleaned, and which work trees are agents'.
+namespace holyagent
+
+/// The folder of the records of it, or nothing when the person turned it off or the config cannot be read.
+priv fn leftovers_folder() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    let config = user_config() ?? return .None
+    if config.leftovers is .Some(it) && it.enable == .Some(false) { return .None }
+    .Some(std.path.join(user_folder() ?? return .None, "leftovers"))
+}
+
+/// The folder with the scratch folders of all sessions, from the one of this session: `<it>/<project>/<session>/scratchpad`.
+priv fn scratch_root(payload: Payload) -> Option<str> {
+    let pad = payload.scratchpad_dir.clone() ?? return .None
+    let session = above(pad)
+    if pad.starts_with("/") && named(pad) == "scratchpad" && named(session) == payload.session_id { .Some(above(above(session))) } else { .None }
+}
+
+/// Starts the daily cleaning when it is due. Nothing waits for it, and it runs at the lowest priority.
+priv fn start_leftovers(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    let folder = leftovers_folder() ?? return
+    if !leftovers.is_due(folder) { return }
+    let program = std.sys.Env.arg(0) ?? return
+    let scratch = scratch_root(payload) ?? ""
+    // `<transcripts>/<project>/<session>.jsonl`
+    let transcripts = above(above(payload.transcript_path.clone() ?? ""))
+    let command = std.sys.argv_command(["nice", "-n", "19", program, "leftovers", scratch, transcripts])
+    // In the folder of the session it would itself be a program that works there.
+    std.sys.in_dir(mut command, "/")
+    start_apart(command)
+}
+
+/// The daily cleaning.
+priv fn clean_leftovers(scratch: str, transcripts: str) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    let folder = leftovers_folder() ?? return 0
+    if (try leftovers.clean_daily(folder, scratch, transcripts)).is_ok() { 0 } else { 1 }
+}
+
+/// The options of `git worktree add` that take the next word.
+priv const VALUED: [str; 3] = ["-b", "-B", "--reason"]
+
+/// The path in the arguments of `git worktree`, when they add a work tree.
+priv fn added_path(rest: str) -> Option<str> {
+    let is_add = false
+    let at = rest.skip_bytes(0, is_space)
+    while at < rest.len() {
+        let end = word_end(rest, at)
+        let word = rest[at..end].clone()
+        at = rest.skip_bytes(end, is_space)
+        if !is_add {
+            if word != "add" { return .None }
+            is_add = true
+        } else if (VALUED.any { option => option == word }) {
+            at = rest.skip_bytes(word_end(rest, at), is_space)
+        } else if !word.starts_with("-") { return .Some(word) }
+    }
+    .None
+}
+
+/// The folders of the work trees a command adds, as far as they can be read without the shell.
+priv fn added_work_trees(command: str, cwd: str) -> Vec<str> {
+    let found: Vec<str> = []
+    let from: u64 = 0
+    while next_git_call(command, "worktree", from) is .Some(call) {
+        from = call.start + 3
+        let path = added_path(call.rest) ?? continue
+        let folder = call_folder(command, call, cwd) ?? continue
+        if folder_of(path, folder) is .Some(tree) { found.push(tree) }
+    }
+    found
+}
+
+/// Writes down the work trees that the command an agent just ran has made.
+priv fn note_work_trees(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let folder = leftovers_folder() ?? return
+    let tool = payload.tool_input.clone() ?? return
+    let command = tool.command ?? return
+    let cwd = payload.cwd.clone() ?? return
+    // The hook starts right after the command; two seconds are for a busy machine.
+    let ran = std.num.clamp(payload.duration_ms ?? 0.0, 0.0, 86_400_000.0).to_i64()
+    let since = std.time.Timestamp { ns: std.sys.Clock.wall().ns - (ran + 2000) * 1_000_000 }
+    for path in added_work_trees(command, cwd) { let _ = (try leftovers.note_work_tree(folder, path, since)).ok() }
+}

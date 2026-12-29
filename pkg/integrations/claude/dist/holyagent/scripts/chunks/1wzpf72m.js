@@ -7,7 +7,7 @@ import {
   OPENCODE_GO_PROVIDER_ID,
   defaultRootRoute,
   profileRoute
-} from "./htq518dz.js";
+} from "./k689d8bp.js";
 import {
   CODEX_PROVIDER_ID,
   screenRoute

@@ -17,7 +17,11 @@ priv struct Sharing { enable: Option<bool>, autosync: Option<bool>, sync_interva
 @derive(Copy, std.Json)
 priv struct Integration { enable: Option<bool>, telemetry: Option<Sharing> }
 
-/// What the user's config says of the integrations and of the telemetry: for each of them, and for all.
+@derive(Copy, std.Json)
+priv struct Switch { enable: Option<bool> }
+
+/// What the user's config says of the integrations and of the telemetry, for each of them and for all, and of what
+/// sessions leave on the disk.
 @derive(std.Json)
 priv struct Config {
     claude: Option<Integration>,
@@ -25,6 +29,7 @@ priv struct Config {
     codex: Option<Integration>,
     agy: Option<Integration>,
     telemetry: Option<Sharing>,
+    leftovers: Option<Switch>,
 }
 
 /// What a config says of the telemetry, wherever it does.
@@ -83,7 +88,7 @@ priv fn user_folder() -> Option<str> needs { std.sys.Env } {
 /// The person's config, empty when there is none and nothing when it cannot be read.
 priv fn user_config() -> Option<Config> needs { std.sys.Env, std.sys.Fs } {
     let file = std.path.join(user_folder() ?? return .None, "config.json")
-    if !is_there(file) { return .Some(Config { claude: .None, pi: .None, codex: .None, agy: .None, telemetry: .None }) }
+    if !is_there(file) { return .Some(Config { claude: .None, pi: .None, codex: .None, agy: .None, telemetry: .None, leftovers: .None }) }
     json_of<Config>(file)
 }
 

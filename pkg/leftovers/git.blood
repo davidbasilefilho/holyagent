@@ -1,0 +1,51 @@
+/// Git, asked by a program nobody sees: it changes nothing on its own and never asks for a password.
+namespace leftovers
+
+/// Variables that would make git work on another repository.
+priv const REPOSITORY_VARIABLES: [str; 6] = [
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+]
+
+/// `IdentityAgent=none`, because an agent for keys can ask the person to allow each use.
+priv const QUIET_VARIABLES: [str; 7] = [
+    "LC_ALL=C", "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=", "SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never", "GH_PROMPT_DISABLED=1",
+    "GIT_SSH_COMMAND=ssh -oBatchMode=yes -oIdentityAgent=none -oConnectTimeout=10",
+]
+
+/// Long enough to remove a large work tree from a slow disk.
+priv const LIMIT_NS: u64 = 300_000_000_000
+
+/// For what goes over the network.
+priv const REMOTE_NS: u64 = 30_000_000_000
+
+/// What `program` printed in `folder`, or none when it failed.
+priv fn answer(program: str, folder: str, args: Vec<str>, input: str = "", limit_ns: u64 = LIMIT_NS) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let command = std.sys.command(program)
+    command.args = args.clone()
+    std.sys.in_dir(mut command, folder)
+    std.sys.timeout(mut command, limit_ns)
+    let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if !REPOSITORY_VARIABLES.any { name => name == key } && !QUIET_VARIABLES.any { own => own.starts_with("$key=") }]
+    for own in QUIET_VARIABLES { variables.push(own.clone()) }
+    command.env = .Some(variables)
+    let options = std.sys.SpawnOptions { stdin: .Pipe, stdout: .Capture, stderr: .Null, own_group: true, reset_sigpipe: true, detached: true }
+    let ran = try {
+        let child = std.sys.spawn_io(command, options)?
+        // One that ends before it read everything says so with its status.
+        let _ = (try std.sys.IoChild.write_all(mut child, input)).ok()
+        std.sys.IoChild.close(move child)?
+    } catch { std.sys.IoError { .. } => return .None }
+    if ran.status is .Code(0) { .Some(ran.stdout) } else { .None }
+}
+
+/// `--no-optional-locks` keeps `git status` from writing the index, which would count as a change.
+priv fn git(folder: str, args: Vec<str>, input: str = "", limit_ns: u64 = LIMIT_NS) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let all: Vec<str> = ["--no-optional-locks", "-c", "core.fsmonitor=false"]
+    all.append_cloned(args)
+    answer("git", folder, all, input, limit_ns)
+}
+
+/// The one line git answers with.
+priv fn git_line(folder: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let said = git(folder, args) ?? return .None
+    .Some(said.trim().clone())
+}

@@ -10,6 +10,7 @@ In Claude Code, HolyAgent runs small automatic hook programs at key moments in a
 | [`workflow`](#workflow)                | Before an inline `Workflow` runs                              | Auto-approves safe inline specialist scripts without prompting you every time      |
 | [`push-check`](#push-check)            | Before `git push`                                             | Pauses once if the open GitHub PR has labels, auto-merge, or collaborator comments |
 | [`root-rules`](#root-rules)            | When you send a prompt (and before tools in cloud/T3 threads) | Delivers late rules, update notices, pause timestamps, and T3 specialist guards    |
+| [`work-tree`](#work-tree)              | After `git worktree add`                                      | Writes down the work tree, so the daily cleanup knows an agent made it             |
 | [`cloud-child`](#child-cloud-sessions) | After remote Claude cloud session tools run                   | Tracks active child cloud sessions so `stop-reminder` waits for them               |
 
 Only `push-check` (once per unchanged pull request state) and T3 specialist tool guards ever block a tool call. Every hook has a 10-second timeout and exits quietly when nothing applies. A separate Git hook, [`commit-msg`](#commit-msg), checks plain `git commit` messages.
@@ -58,6 +59,10 @@ If a script contains anything outside those bounds—or if the hook itself fails
 
 Before `git push` runs on a branch with an open GitHub pull request, `push-check` checks GitHub via `gh` (with an 8-second timeout). If the pull request has labels, auto-merge enabled, or recent comments from another collaborator (up to the last 3), the hook pauses the push once per session for that PR state so the agent reads them before pushing again. It stays silent on non-GitHub remotes, when `gh` is absent, or on timeouts.
 
+## `work-tree`
+
+After an agent's `git worktree add`, `work-tree` writes the new work tree down in `~/.holyagent/leftovers/`. Once a day, `session-start` starts a cleanup in the background that removes such work trees when nothing in them is only there, and the large files of old scratch folders ([what goes and what stays](../../pkg/leftovers/README.md)). Both need the program in Blood; without it nothing is removed.
+
 ## `root-rules`
 
 - **Late rule delivery:** delivers the root rules once if `session-start` missed or arrived late in cloud sessions.
@@ -85,7 +90,7 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ### How the hooks start
 
-`session-start`, `root-rules`, `push-check` and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the program in Blood when it is ready and the JavaScript otherwise. The program leaves some cases to the JavaScript; for `session-start` those are cloud sessions, an unfinished setup or telemetry sync, and records that are damaged or have to be moved, renamed or hidden from Git first. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. For the others, Claude Code invokes `bun` directly without a shell:
+`session-start`, `root-rules`, `push-check`, `work-tree` and `stop-reminder` start with `sh scripts/start-hook.sh`, which runs the program in Blood when it is ready and the JavaScript otherwise. The program leaves some cases to the JavaScript; for `session-start` those are cloud sessions, an unfinished setup or telemetry sync, and records that are damaged or have to be moved, renamed or hidden from Git first. The check before each tool starts with `sh scripts/rules-gate.sh`, which ends at once outside a cloud session or a specialist's thread. For the others, Claude Code invokes `bun` directly without a shell:
 
 ```text
 bun --no-env-file --config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml ${CLAUDE_PLUGIN_ROOT}/scripts/<script>.js hook <name>

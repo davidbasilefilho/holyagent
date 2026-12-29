@@ -176,7 +176,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./htq518dz.js";
+} from "./k689d8bp.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -191,7 +191,7 @@ import {
   subagentModel,
   profiledRoute,
   enabledPiProviders
-} from "./vfyccvnn.js";
+} from "./1wzpf72m.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -232,7 +232,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./myn6br7k.js";
+} from "./je1q7c7j.js";
 import {
   SetupFailure,
   errorMessage
@@ -257,12 +257,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./g69zxh70.js";
+} from "./8cavpaw6.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./jjybrc76.js";
+} from "./t8q67e98.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -10636,7 +10636,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join34 } from "path";
 
-var loadSettings = () => promise(() => import("./4es1gesc.js"));
+var loadSettings = () => promise(() => import("./52m4dv80.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10892,7 +10892,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./e3egx173.js"));
+var setupCommands = () => promise(() => import("./zdch3xzx.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

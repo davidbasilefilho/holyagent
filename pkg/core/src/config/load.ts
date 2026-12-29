@@ -107,6 +107,8 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["council"],
   // What the person pays for each plan is theirs, and no repository may steer where it is spent.
   ["t3"],
+  // What is removed from the person's disk is for the person to say.
+  ["leftovers"],
 ]
 
 /**

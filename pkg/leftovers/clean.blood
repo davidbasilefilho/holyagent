@@ -1,0 +1,43 @@
+/// The daily run. `folder` below is where it keeps its records: `last-run`, `log.jsonl` and `work-trees/`.
+namespace leftovers
+
+priv const DAY_NS: i64 = 86_400_000_000_000
+
+/// At this size the log starts again, and the one before it is kept.
+priv const LOG_BYTES: u64 = 1_048_576
+
+@derive(std.Json)
+priv struct Removal { at: str, what: str, path: str, bytes: u64 }
+
+/// Adds something that was removed to the log.
+priv fn write_down(log: str, item: Item) -> () needs { std.sys.Fs, std.sys.Clock } {
+    let line = std.json.encode(Removal { at: std.time.format_rfc3339(std.sys.Clock.wall()), what: item.what.clone(), path: item.path.clone(), bytes: item.extent.bytes })
+    if (try std.sys.Fs.lstat(log)).ok() is .Some(now) && now.len > LOG_BYTES { let _ = (try std.sys.Fs.rename(log, "$log.old")).ok() }
+    let fd = std.sys.Fs.open(log, .Append) catch { std.sys.IoError { .. } => return }
+    defer std.sys.Fs.close_quiet(move fd)
+    let _ = (try std.sys.Fs.write_all(fd, "$line\n")).ok()
+}
+
+/// Whether the last run began a day ago or more. Reads the time of one file.
+pub fn is_due(folder: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    let last = (try std.sys.Fs.lstat(std.path.join(folder, "last-run"))).ok() ?? return true
+    std.sys.Clock.wall().ns - last.modified.ns >= DAY_NS
+}
+
+/// Removes what sessions left, once a day however many ask for it. `scratch` is the folder with the scratch folders of
+/// Claude Code and `transcripts` the one with its transcripts; both are empty when the host did not say.
+pub fn clean_daily(
+    folder: str, scratch: str, transcripts: str,
+) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(folder)?
+    // The system gives the lock back when this process ends in any way.
+    let .Some(lock) = std.sys.Fs.try_lock_path(std.path.join(folder, "lock"))? else { return }
+    defer std.sys.Fs.Lock.release(move lock)
+    if !is_due(folder) { return }
+    std.sys.Fs.write_atomic(std.path.join(folder, "last-run"), "")?
+    let log = std.path.join(folder, "log.jsonl")
+    // A link in the place of the folder could lead anywhere.
+    let root = if is_folder(scratch) { std.sys.Fs.resolve(scratch)? } else { "" }
+    clean_trees(folder, root, log)
+    if !root.is_empty() { clean_scratch(root, transcripts, log)? }
+}

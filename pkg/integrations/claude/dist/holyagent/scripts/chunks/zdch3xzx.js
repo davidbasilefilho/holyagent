@@ -60,7 +60,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./htq518dz.js";
+} from "./k689d8bp.js";
 import"./kcjwm43r.js";
 import"./8w9dhenj.js";
 import {
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./fxtbdq9y.js";
+} from "./jdzwwtw7.js";
 import {
   enabledPiProviders
-} from "./vfyccvnn.js";
+} from "./1wzpf72m.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -128,7 +128,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./myn6br7k.js";
+} from "./je1q7c7j.js";
 import {
   SetupFailure,
   errorMessage,
@@ -158,13 +158,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./g69zxh70.js";
+} from "./8cavpaw6.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./jjybrc76.js";
+} from "./t8q67e98.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -205,7 +205,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./601fn1f3.js";
+} from "./70nmjtbb.js";
 import {
   shellLive
 } from "./63r6f3x2.js";

@@ -8099,6 +8099,9 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
+var LeftoversSettings = Struct({
+  enable: defaulted(Boolean3, true)
+});
 var T3Settings = Struct({
   plans: defaulted(Record(String5, Finite.check(isGreaterThan2(0))), {})
 });
@@ -8243,6 +8246,7 @@ var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  leftovers: defaulted(LeftoversSettings, {}),
   council: defaulted(CouncilSettings, {}),
   t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),

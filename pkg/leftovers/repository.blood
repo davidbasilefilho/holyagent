@@ -1,0 +1,128 @@
+/// Whether a clone or a work tree holds something that is nowhere else. What git cannot say counts as a yes.
+namespace leftovers
+
+/// Folders that a tool of a project fills, where the project keeps them out of git.
+priv const BUILT_FOLDERS: [str; 22] = [
+    "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "dist", "build", "out", "target",
+    "coverage", ".next", ".nuxt", ".turbo", ".svelte-kit", ".vite", ".gradle", ".parcel-cache", ".output", ".blood", ".tox",
+]
+
+/// The same for files, by the end of their names.
+priv const BUILT_FILES: [str; 3] = [".tsbuildinfo", ".pyc", ".DS_Store"]
+
+/// What git keeps in its folder while something is under way.
+priv const UNDER_WAY: [str; 8] = [
+    "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG", "rebase-merge", "rebase-apply", "index.lock", "modules",
+]
+
+priv fn is_built(path: str) -> bool {
+    if path.ends_with("/") {
+        let name = std.path.file_name(path[..path.len() - 1]) ?? ""
+        return BUILT_FOLDERS.any { built => built == name }
+    }
+    BUILT_FILES.any { end => path.ends_with(end) }
+}
+
+/// Whether every file is in a commit, but for what a build makes again. An ignored `.env` is not.
+priv fn is_clean(folder: str) -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let own = git_line(folder, ["rev-parse", "--absolute-git-dir"]) ?? return false
+    if (UNDER_WAY.any { name => kind_at(std.path.join(own, name)).is_some() }) { return false }
+    // A lower case letter or an S: git was told not to look at the file.
+    let files = git(folder, ["ls-files", "-v"]) ?? return false
+    if (files.lines().any { line => !line.starts_with("H ") }) { return false }
+    let status = git(folder, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignored=matching", "--ignore-submodules=none"]) ?? return false
+    status.split("\0").all { row => row.is_empty() || (row.starts_with("!! ") && is_built(row[3..].clone())) }
+}
+
+/// Whether an address leads to a folder of this machine that can go like this one, or that cannot be told.
+priv fn is_passing(address: str, scratch: str) -> bool needs { std.sys.Fs } {
+    let path = if address.starts_with("file://") { address[7..].clone() } else { address.clone() }
+    if !path.starts_with("/") { return !path.contains(":") }
+    let real = std.sys.Fs.resolve(path) catch { std.sys.IoError { .. } => return true }
+    !scratch.is_empty() && real.starts_with("$scratch/")
+}
+
+/// The commits that the remotes have now, asked of them, since what the clone remembers can be gone there.
+priv fn remote_commits(folder: str, scratch: str) -> Vec<str> needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let found: Vec<str> = []
+    for remote in (git(folder, ["remote"]) ?? "").lines() {
+        let address = git_line(folder, ["remote", "get-url", remote.clone()]) ?? continue
+        if is_passing(address, scratch) { continue }
+        let refs = git(folder, ["ls-remote", "--heads", "--tags", remote.clone()], "", REMOTE_NS) ?? continue
+        for line in refs.lines() {
+            let end = line.find("\t") ?? continue
+            found.push(line[..end].clone())
+        }
+    }
+    found
+}
+
+/// Whether each of `commits` is one of `saved` or came before one.
+priv fn are_saved(folder: str, commits: Vec<str>, saved: Vec<str>) -> bool needs { std.sys.Process, std.sys.Env } {
+    let input = "${std.text.join(commits, "\n")}\n"
+    for commit in saved { input.push("^$commit\n") }
+    // The remotes have commits that are not here, which say nothing of the ones that are.
+    git(folder, ["rev-list", "--ignore-missing", "--max-count=1", "--stdin"], input) is .Some(left) && left.trim().is_empty()
+}
+
+/// The commits a name led to, as far as its log goes. A detached or reset commit is in no other place.
+priv fn logged(folder: str, name: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } {
+    [line.clone() for line in (git(folder, ["log", "-g", "--format=%H", name.clone(), "--"]) ?? "").lines()]
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Pull { head_ref_oid: str }
+
+/// Whether GitHub merged a pull request of `branch` that ended at `head`: a squash leaves its commits on no branch.
+priv fn is_merged(folder: str, branch: str, head: str) -> bool needs { std.sys.Process, std.sys.Env } {
+    let said = answer("gh", folder, ["pr", "list", "--state", "merged", "--head", branch.clone(), "--limit", "20", "--json", "headRefOid"], "", REMOTE_NS) ?? return false
+    let pulls = std.json.decode<Vec<Pull>>(said) catch { std.json.Bad { .. } => return false }
+    pulls.any { pull => pull.head_ref_oid == head }
+}
+
+/// Whether a clone has nothing of its own: no change, no stash, no other work tree, and no commit that a remote lacks.
+priv fn is_spare_clone(folder: str, scratch: str) -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    let trees = git(folder, ["worktree", "list", "--porcelain"]) ?? return false
+    if trees.lines().filter({ line => line.starts_with("worktree ") }).len() != 1 || !is_clean(folder) { return false }
+    let stashes = git(folder, ["stash", "list"]) ?? return false
+    let head = git_line(folder, ["rev-parse", "--verify", "HEAD"]) ?? return false
+    let named = git(folder, ["for-each-ref", "--format=%(refname) %(objectname)"]) ?? return false
+    if !stashes.is_empty() { return false }
+    let commits = logged(folder, "HEAD")
+    commits.push(head)
+    for line in named.lines() {
+        let space = line.find(" ") ?? return false
+        if !line.starts_with("refs/remotes/") { commits.push(line[space + 1..].clone()) }
+    }
+    are_saved(folder, commits, remote_commits(folder, scratch))
+}
+
+/// The branch a stash was made on, from its line `WIP on main: …` or `On main: …`.
+priv fn stash_branch(line: str) -> Option<str> {
+    let start = if line.starts_with("WIP on ") { 7 } else if line.starts_with("On ") { 3 } else { return .None }
+    let end = line.find_from(": ", start) ?? return .None
+    .Some(line[start..end].clone())
+}
+
+/// Whether a work tree can go: its branch stays, and with it every commit the branch ever had.
+priv fn is_spare_tree(folder: str, scratch: str) -> bool needs { std.sys.Process, std.sys.Env, std.sys.Fs } {
+    if !is_clean(folder) { return false }
+    let head = git_line(folder, ["rev-parse", "--verify", "HEAD"]) ?? return false
+    let branch = git_line(folder, ["symbolic-ref", "--short", "-q", "HEAD"])
+    let stashes = git(folder, ["stash", "list", "--format=%gs"]) ?? return false
+    for line in stashes.lines() {
+        // One with a name of its own can be from anywhere.
+        let from = stash_branch(line) ?? return false
+        if from == (branch ?? "(no branch)") { return false }
+    }
+    let saved = remote_commits(folder, scratch)
+    if !are_saved(folder, [head.clone()], saved) {
+        let .Some(own) = branch else { return false }
+        if !is_merged(folder, own, head) { return false }
+        saved.push(head)
+    }
+    if branch is .Some(own) { saved.append_move(move logged(folder, "refs/heads/$own")) }
+    let all = logged(folder, "HEAD")
+    all.is_empty() || are_saved(folder, all, saved)
+}

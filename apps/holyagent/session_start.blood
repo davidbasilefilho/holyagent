@@ -128,8 +128,13 @@ priv fn start_fetch(hook: Vec<str>, root: str) -> () needs { std.sys.Env, std.sy
     let words = hook.slice(0, script)
     words.push(std.path.join(root, "scripts/aot-fetch.js"))
     words.push(std.path.join(data, "aot"))
+    start_apart(std.sys.argv_command(words))
+}
+
+/// Starts a program that nothing waits for and that outlives this one.
+priv fn start_apart(command: std.sys.Command) -> () needs { std.sys.Process } {
     let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }
-    let child = std.sys.spawn_io(std.sys.argv_command(words), how) catch { std.sys.IoError { .. } => return }
+    let child = std.sys.spawn_io(command, how) catch { std.sys.IoError { .. } => return }
     match move std.sys.IoChild.detach(move child) {
         .Ok(_) => {}
         // Only on Windows; the child is linear, so it has to end somewhere.
@@ -176,6 +181,7 @@ priv fn session_start_reply(payload: Payload, root: str, version: str, to: Recor
     }
 
     start_fetch(hook, root)
+    start_leftovers(payload)
     if is_session_id(session) { let _ = (try mark_started(session, if cache_place(root) is .Some(copy) { copy.folder.clone() } else { version.clone() })).ok() }
     put_on_path(root)
     if choice is .Some(kept) { let _ = (try state.keep_session_intent(place.directory, kept.0, kept.1)).ok() }

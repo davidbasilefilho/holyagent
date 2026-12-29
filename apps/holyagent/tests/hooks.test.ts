@@ -102,7 +102,8 @@ const left = async (root: string) => {
       recursive: true,
       withFileTypes: true,
     }).catch(() => []))
-      if (name.isFile()) {
+      // The daily cleanup, which only the program in Blood starts, writes there at a time of its own.
+      if (name.isFile() && !name.parentPath.includes("/.holyagent/leftovers")) {
         const path = join(name.parentPath, name.name)
         files[path.slice(root.length)] = (await Bun.file(path).text())
           .replaceAll(/"at":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"at"')
