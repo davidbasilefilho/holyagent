@@ -38,12 +38,12 @@ run = "bun scripts/prepare.ts"
 # every task passes --no-script to reach the built-in.
 
 [tasks.check]
-description = "Type-check the repository with bun check (TypeScript 7.1)"
-run = "bun check --no-script"
+description = "Type-check the TypeScript with bun check (TypeScript 7.1), and the types and ownership of the Blood code"
+run = ["bun check --no-script", "blood check"]
 
 [tasks.lint]
-description = "Lint the repository with bun lint and its type-aware rules, without fixing"
-run = "bun lint --no-script"
+description = "Lint the TypeScript with bun lint and its type-aware rules, and the Blood code with blood lint, without fixing"
+run = ["bun lint --no-script", "blood lint"]
 
 [tasks."lint:fix"]
 description = "Lint the repository and write fixes (extra arguments go to bun lint)"
@@ -86,6 +86,10 @@ run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 description = "Run only the tests the change can affect: on a pull request run, or against a base with `-- --base <ref>`; the full suite otherwise"
 run = "{{vars.lease}} bun scripts/test-impact.ts run"
 
+[tasks."test:blood"]
+description = "Run the tests written in Blood (*_tests.blood)"
+run = "blood test"
+
 [tasks."test:node"]
 # The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
 # layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
@@ -117,6 +121,12 @@ run = [
   "bun packages/integrations/pi/build.ts",
 ]
 
+[tasks."build:blood"]
+description = "Build the program written in Blood into dist/holyagent (needs Clang 16 or newer)"
+run = "mkdir -p dist && blood build holyagent.main -o dist/holyagent"
+# Blood builds for processors of 2013 and newer unless told otherwise.
+env = { BLOOD_CPU = "generic" }
+
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
 description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
@@ -133,8 +143,8 @@ depends = ["verify:static", "test"]
 
 [tasks."verify:static"]
 # The `static` job of CI runs this and the `tests` jobs run `test:impact`, side by side.
-description = "Run every read-only gate but the test suite: check, lint, lint:workflows, fmt:check and test:node"
-depends = ["check", "lint", "lint:workflows", "fmt:check", "test:node"]
+description = "Run every read-only gate but the test suite: check, lint, lint:workflows, fmt:check, test:node and test:blood"
+depends = ["check", "lint", "lint:workflows", "fmt:check", "test:node", "test:blood"]
 
 # One version for every package and manifest (ZeroVer, 0.X.Y). A bump edits the root package.json
 # only; the build copies it to the workspace package.json files and bun.lock, then generates the

@@ -1,0 +1,77 @@
+namespace holyagent
+
+const SECOND: i64 = 1_000_000_000
+
+test "a wait is told in its two largest units" {
+    let cases: [(i64, str); 6] = [
+        (300_000, "5 minutes"),
+        (3_600_000, "1 hour"),
+        (7_500_000, "2 hours 5 minutes"),
+        (86_400_000, "1 day"),
+        (90_060_000, "1 day 1 hour"),
+        (86_460_000, "1 day"),
+    ]
+    for item in cases { assert span_text(item.0) == item.1 }
+}
+
+test "a clock says its distance from UTC on both sides" {
+    let at = std.time.Timestamp { ns: 1_766_856_780 * SECOND }
+    assert clock_text(at, -10_800) == "2025-12-27 14:33 (UTC-03:00)"
+    assert clock_text(at, 19_800) == "2025-12-27 23:03 (UTC+05:30)"
+}
+
+test "the last reply is the last line an assistant wrote" {
+    let log = "{\"type\":\"assistant\",\"timestamp\":\"2026-01-01T00:00:00Z\"}\n{\"type\":\"assistant\",\"timestamp\":\"2026-01-01T00:00:01Z\"}\n{\"type\":\"user\",\"text\":\"\\\"assistant\\\"\"}\nnot json \"assistant\"\n"
+    assert last_reply(log) is .Some(at) && at.ns == 1_767_225_601 * SECOND
+    assert last_reply("").is_none()
+}
+
+test "a session id that could leave its folder is refused" {
+    for id in ["", ".", "..", "../x", "a/b", "a b", "é"] { assert !is_session_id(id) }
+    assert is_session_id("01ab-CD_ef.1")
+}
+
+test "a copy's folder is a version or a commit" {
+    for name in ["0.5.1", "28940f2dcd0c", "0.6.0-dev.3"] { assert is_copy_folder(name) }
+    for name in ["", ".hidden", "-x", "a b", "a/b"] { assert !is_copy_folder(name) }
+}
+
+test "what a program or an agent wrote is not the person's" {
+    assert is_from_person("fix it")
+    assert !is_from_person("  <task-notification>x")
+}
+
+test "a work tree has the git directory of its repository" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/r/.git/worktrees/w")?
+        std.sys.Fs.make_dir_all("/w/deep")?
+        std.sys.write_text("/w/.git", "gitdir: /r/.git/worktrees/w\n")?
+        assert git_directory("/r") == .Some("/r/.git")
+        assert git_directory("/w/deep") == .Some("/r/.git")
+        assert git_directory("/").is_none()
+    }
+}
+
+test "the config turns the telemetry off for one integration or for all" {
+    assert is_enabled("{}")
+    assert is_enabled("not json")
+    assert !is_enabled("{\"telemetry\":{\"enable\":false}}")
+    assert is_enabled("{\"telemetry\":{\"enable\":false},\"claude\":{\"telemetry\":{\"enable\":true}}}")
+}
+
+test "a machine id is twelve hexadecimal digits" {
+    assert machine_id("{\"id\":\"0123456789ab\"}") == .Some("0123456789ab")
+    assert machine_id("{\"id\":\"../../../..xx\"}").is_none()
+}
+
+test "a duration keeps one decimal, and none when it is whole" {
+    assert milliseconds(1_250_000) == "1.3"
+    assert milliseconds(2_000_000) == "2"
+    assert milliseconds(40_000) == "0"
+}
+
+test "an input that is no payload is a failure" {
+    assert (try read_payload("{")).is_err()
+    assert (try read_payload("{\"session_id\":1}")).is_err()
+    assert read_payload("{\"session_id\":\"s\",\"agent_id\":\"a\"}")?.is_subagent
+}

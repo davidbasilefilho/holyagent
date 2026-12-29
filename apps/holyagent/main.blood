@@ -1,0 +1,45 @@
+namespace holyagent
+
+/// Runs `command`, the same hook in JavaScript, with the input this program has read already, and
+/// ends as it does.
+fn hand_over(command: Vec<str>, input: [u8]) -> u8
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    let hook = std.sys.argv_command(command)
+    hook.stdout = std.sys.Stream.Inherit
+    hook.stderr = std.sys.Stream.Inherit
+    let child = std.sys.spawn_stdin(hook)?
+    // One that ends before it has read everything answers all the same.
+    let _ = (try child.write_all(input)).ok()
+    match std.sys.PipeChild.close(move child)?.status {
+        .Code(code) => code,
+        _ => 1,
+    }
+}
+
+/// `holyagent hook root-rules -- <command>`: answers the hook, or lets `<command>`, the hook in
+/// JavaScript, answer where this program cannot yet: in a thread of T3 Code that another one
+/// opened, before the telemetry is set up, and for an input it cannot read.
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, std.os.Libc } {
+        let start = std.sys.Clock.now()
+        let words = std.os.args()
+        if words.len() < 4 || words[0] != "hook" || words[1] != "root-rules" || words[2] != "--" {
+            std.sys.Stdio.eprintln("usage: holyagent hook root-rules -- <command>")
+            return 2
+        }
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        let otherwise = words.slice(3, words.len())
+        let root = env_text("CLAUDE_PLUGIN_ROOT") ?? ""
+        let to = recording()
+        let version = plugin_version(root)
+        let payload = (try read_payload(input.to_str() ?? "")).ok()
+        let is_known = !is_t3_child() && to != Recording.Unready && version.is_some()
+        let has_rules = is_there(std.path.join(root, "agents/holyagent.md"))
+        if payload is .Some(read) && is_known && has_rules {
+            std.sys.Stdio.write_out(prompt_reply(read, root))?
+            record(to, "hook root-rules", std.sys.Clock.now() - start, version ?? "")
+            return 0
+        }
+        hand_over(otherwise, input.view_of())?
+    }
+}

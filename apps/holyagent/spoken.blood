@@ -1,0 +1,69 @@
+namespace holyagent
+
+/// How a prompt starts that a program or another agent wrote, which the host gives as the person's.
+const NOT_PERSON: [str; 6] = [
+    "[T3 Code: ",
+    "[SYSTEM NOTIFICATION",
+    "<task-notification>",
+    "<system-reminder>",
+    "Delegated task",
+    "Update on pull request",
+]
+
+/// Whether the person wrote `prompt`.
+pub fn is_from_person(prompt: str) -> bool {
+    let text = prompt.trim()
+    for start in NOT_PERSON {
+        if text.starts_with(start) { return false }
+    }
+    true
+}
+
+/// The part of a git directory that every work tree of the repository shares.
+fn shared_part(git: str) -> str {
+    let parent = std.path.parent(git) ?? ""
+    let is_work_tree = (std.path.file_name(parent) ?? "") == "worktrees"
+    if is_work_tree { std.path.parent(parent) ?? git.clone() } else { git.clone() }
+}
+
+/// The git directory that the work trees of a folder's repository share, read from the files, with
+/// no git process, since every message asks for it. Nothing outside a repository.
+pub fn git_directory(folder: str) -> Option<str> needs { std.sys.Fs } {
+    let at = std.path.normalize(folder)
+    loop {
+        let git = std.path.join(at, ".git")
+        if followed(git) is .Some(found) {
+            if found.kind == std.sys.FileKind.Dir { return .Some(git) }
+            if found.kind == std.sys.FileKind.File {
+                let text = text_of(git).unwrap_or("")
+                for line in text.lines() {
+                    if line.starts_with("gitdir: ") && line.len() > 8 {
+                        let target = line[8..].trim().clone()
+                        let whole = if target.starts_with("/") { target } else { std.path.join(at, target) }
+                        return .Some(shared_part(std.path.normalize(whole)))
+                    }
+                }
+                return .None
+            }
+        }
+        let next = std.path.parent(at) catch { std.NotFound { .. } => return .None }
+        if next == at || next.is_empty() { return .None }
+        at = next
+    }
+}
+
+/// Keeps the conversation the person just wrote to, by keys that show neither the repository nor
+/// the session, so that its heavy work moves up in the line the sessions of the machine share.
+/// Every failure is ignored, since a message must never wait for it.
+pub fn note_spoken(folder: str, session: str) -> () needs { std.sys.Env, std.sys.Fs } {
+    let uid = std.os.current_euid() ?? 0
+    let line = std.path.join(temporary_folder(["TMPDIR", "TEMP", "TMP"]), "holyagent-lease-$uid")
+    let project = match git_directory(folder) {
+        .Some(git) => "\"project\":\"${short_hash(git, 12)}\",",
+        .None => "",
+    }
+    let text = "{$project\"session\":\"${short_hash(session, 12)}\"}"
+    // The folder is there after the first message, and the write tells whether it can be used.
+    let _ = (try std.sys.Fs.create_dir_mode(line, 0o700)).ok()
+    let _ = (try std.sys.Fs.write_atomic(std.path.join(line, "spoken.json"), text)).ok()
+}

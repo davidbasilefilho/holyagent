@@ -1,0 +1,112 @@
+namespace holyagent
+
+/// Whether and where a run is recorded.
+@derive(Eq, Show)
+pub enum Recording {
+    Off,
+    /// In the folder of `machine` inside `folder`.
+    On { folder: str, machine: str },
+    /// Something has to be set up or looked for first, which this program does not do yet.
+    Unready,
+}
+
+/// The value of `key` of a JSON object when it is true or false.
+fn flag(object: std.json.Cursor, key: str) -> Option<bool> {
+    let field = object.opt_field(key) catch { std.json.Bad { .. } => return .None }
+    match field {
+        .Some(value) => (try value.as_bool()).ok(),
+        .None => .None,
+    }
+}
+
+/// Whether the user's config records the runs under Claude Code: its own setting, else the one for
+/// every integration, else yes.
+pub fn is_enabled(config: str) -> bool {
+    let root = std.json.Cursor.new(config)
+    let own = root.opt_field("claude") catch { std.json.Bad { .. } => return true }
+    if own is .Some(claude) {
+        let section = claude.opt_field("telemetry") catch { std.json.Bad { .. } => .None }
+        if section is .Some(telemetry) && flag(telemetry, "enable") is .Some(value) { return value }
+    }
+    let shared = root.opt_field("telemetry") catch { std.json.Bad { .. } => return true }
+    if shared is .Some(telemetry) && flag(telemetry, "enable") is .Some(value) { return value }
+    true
+}
+
+/// The id in a `machine.json`, twelve hexadecimal digits.
+pub fn machine_id(text: str) -> Option<str> {
+    let id = std.json.Cursor.new(text).str_or("id", "") catch { std.json.Bad { .. } => return .None }
+    for c in std.bytes.of_str(id) {
+        if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) { return .None }
+    }
+    if id.len() == 12 { .Some(id) } else { .None }
+}
+
+/// Whether `start` or a folder above it keeps the telemetry of its runs for itself.
+fn is_kept_apart(start: str) -> bool needs { std.sys.Fs } {
+    let at = std.path.normalize(start)
+    loop {
+        let found = (try std.sys.Fs.stat(std.path.join(at, ".holyagent-telemetry"))).ok()
+        if found is .Some(entry) && entry.kind == std.sys.FileKind.Dir { return true }
+        let next = std.path.parent(at) catch { std.NotFound { .. } => return false }
+        if next == at || next.is_empty() { return false }
+        at = next
+    }
+}
+
+/// How this run is recorded, decided before it does anything, so that a run this program cannot
+/// record goes to the one that can as if it had never started here.
+pub fn recording() -> Recording needs { std.sys.Env, std.sys.Fs } {
+    if env_text("HOLYAGENT_TELEMETRY") is .Some(value) && std.text.eq_ignore_ascii_case(value.trim(), "off") { return .Off }
+    let .Some(data) = env_trimmed("CLAUDE_PLUGIN_DATA") else { return .Unready }
+    if !data.starts_with("/") { return .Unready }
+    let folder = std.path.join(data, "telemetry")
+    if is_there(std.path.join(folder, "off")) { return .Off }
+    let home = env_trimmed("HOLYAGENT_HOME") ?? env_text("HOME") ?? ""
+    if home.is_empty() { return .Unready }
+    let settings = std.path.join(home, ".holyagent")
+    if text_of(std.path.join(settings, "config.json")) is .Some(config) && !is_enabled(config) { return .Off }
+    let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => return .Unready }
+    if is_kept_apart(here) { return .Unready }
+    if env_trimmed("CLAUDE_PROJECT_DIR") is .Some(project) && is_kept_apart(project) { return .Unready }
+    let shared = text_of(std.path.join(settings, "telemetry/machine.json")) ?? return .Unready
+    let own = text_of(std.path.join(folder, "machine.json")) ?? return .Unready
+    let .Some(machine) = machine_id(shared) else { return .Unready }
+    if machine_id(own) is .Some(id) && id == machine { return .On { folder, machine } }
+    .Unready
+}
+
+/// Nanoseconds as milliseconds with one decimal at most, as a number of JSON is written.
+pub fn milliseconds(ns: u64) -> str {
+    let tenths = (ns + 50_000) / 100_000
+    if tenths % 10 == 0 { "${tenths / 10}" } else { "${tenths / 10}.${tenths % 10}" }
+}
+
+fn system() -> str {
+    if std.os.target() is .MacOs { "darwin" } else { "linux" }
+}
+
+/// Appends the record of a run that ended well: its name, how long it took, the version, the
+/// system and the machine, and nothing else. Every failure is ignored, because telemetry must
+/// never change the run it records.
+pub fn record(to: Recording, command: str, ns: u64, version: str) -> () needs { std.sys.Fs, std.sys.Clock } {
+    let .On { folder, machine } = to else { return }
+    let ms = std.sys.Clock.wall().ns / 1_000_000
+    let civil = std.time.utc(std.time.Timestamp { ns: ms * 1_000_000 })
+    let part = ms % 1000
+    let zeros = if part < 10 { "00" } else if part < 100 { "0" } else { "" }
+    let at = "${std.time.format_civil(civil, "%Y-%m-%dT%H:%M:%S")}.$zeros${part}Z"
+    let line = "{\"at\":\"$at\",\"command\":\"$command\",\"ms\":${milliseconds(ns)},\"exit\":0,\"version\":\"$version\",\"harness\":\"claude\",\"os\":\"${system()}\",\"machine\":\"$machine\"}\n"
+    let directory = std.path.join(folder, machine)
+    let file = std.path.join(directory, "${at[..10]}.jsonl")
+    if append(file, line) { return }
+    let _ = (try std.sys.Fs.make_dir_all(directory)).ok()
+    let _ = append(file, line)
+}
+
+/// Appends `line` in one write, so the lines of runs that end together do not mix.
+fn append(file: str, line: str) -> bool needs { std.sys.Fs } {
+    let fd = std.sys.Fs.open(file, std.sys.OpenHow.Append) catch { std.sys.IoError { .. } => return false }
+    defer std.sys.Fs.close_quiet(move fd)
+    (try std.sys.Fs.write_all(fd, line)).is_ok()
+}

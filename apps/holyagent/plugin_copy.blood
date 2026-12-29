@@ -1,0 +1,89 @@
+namespace holyagent
+
+/// A copy of the plugin in Claude Code's cache: the name of its folder, a version or a commit, and
+/// the version it says it is.
+@derive(Eq, Show)
+pub struct PluginCopy {
+    folder: str,
+    version: Option<str>,
+}
+
+/// Whether `text` can be the name of a copy's folder; it reaches a line and the name of a file.
+pub fn is_copy_folder(text: str) -> bool {
+    let bytes = std.bytes.of_str(text)
+    for i in 0..bytes.len() {
+        let c = bytes[i]
+        let inner = c == '.' || c == '_' || c == '-'
+        if !(is_word(c) && c != '_') && (i == 0 || !inner) { return false }
+    }
+    bytes.len() > 0 && bytes.len() <= 64
+}
+
+fn named(path: str) -> str { std.path.file_name(path) ?? "" }
+
+fn above(path: str) -> str { std.path.parent(path) ?? "" }
+
+/// The version the plugin in `root` was built as.
+pub fn plugin_version(root: str) -> Option<str> needs { std.sys.Fs } {
+    if text_of(std.path.join(root, "scripts/version.txt")) is .Some(text) && is_version(text.trim()) { return .Some(text.trim().clone()) }
+    .None
+}
+
+/// The copy in `folder` below `parent`. Before 0.5.1 a copy held no version and its folder named it.
+fn copy_in(parent: str, folder: str) -> PluginCopy needs { std.sys.Fs } {
+    let said = plugin_version(std.path.join(parent, folder))
+    let version = if said.is_none() && is_version(folder) { Option.Some(folder.clone()) } else { said }
+    PluginCopy { folder: folder.clone(), version }
+}
+
+/// How a copy is named to a person: its version, with the folder when that is something else.
+pub fn copy_name(copy: PluginCopy) -> str {
+    match copy.version {
+        .Some(version) => if version == copy.folder { version.clone() } else { "$version (${copy.folder})" },
+        .None => copy.folder.clone(),
+    }
+}
+
+/// Whether Claude Code marked the copy in `folder` as replaced.
+fn is_replaced(parent: str, folder: str) -> bool needs { std.sys.Fs } {
+    is_there(std.path.join(std.path.join(parent, folder), ".orphaned_at"))
+}
+
+/// The folder of the copy that is installed now: the running one until Claude Code marks it as
+/// replaced, then the newest beside it that is not. Nothing when every copy is replaced.
+fn installed_folder(parent: str, running: str) -> Option<str> needs { std.sys.Fs } {
+    if !is_replaced(parent, running) { return .Some(running.clone()) }
+    let entries = std.sys.Fs.list(parent) catch { std.sys.IoError { .. } => return .None }
+    let newest: Option<(str, i64)> = .None
+    for entry in entries {
+        if entry.kind != std.sys.FileKind.Dir || !is_copy_folder(entry.name) || is_replaced(parent, entry.name) { continue }
+        let found = std.sys.Fs.stat(std.path.join(parent, entry.name)) catch { std.sys.IoError { .. } => return .None }
+        let later = match newest {
+            .Some(best) => found.modified.ns > best.1,
+            .None => true,
+        }
+        if later { newest = .Some((entry.name.clone(), found.modified.ns)) }
+    }
+    match newest {
+        .Some(best) => .Some(best.0.clone()),
+        .None => .None,
+    }
+}
+
+/// The line that tells a session its plugin was updated since it started, once for each copy. Two
+/// builds of one version are two copies, so the folders compare and not the versions. Nothing for
+/// a plugin outside Claude Code's cache, which has no other copies beside it.
+pub fn update_line(root: str, session: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    let running = named(root)
+    let parent = above(root)
+    if named(above(above(parent))) != "cache" || !is_copy_folder(running) { return .None }
+    let .Some(installed) = installed_folder(parent, running) else { return .None }
+    let started = started_with(session).unwrap_or(running.clone())
+    let began = if is_copy_folder(started) { started } else { running }
+    if installed == began { return .None }
+    let first = claim("$session.update-$installed") catch { NoMarkers {} => return .None }
+    if !first { return .None }
+    let old = copy_name(copy_in(parent, began))
+    let new = copy_name(copy_in(parent, installed))
+    .Some("Installed HolyAgent changed ($old -> $new). Tell the person in one sentence; this session keeps the previous version until restarted.")
+}
