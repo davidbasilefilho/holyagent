@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, utimes } from "node:fs/promises"
+import { chmod, cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, utimes } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { $ } from "bun"
 
-// The hook in Blood against the one in JavaScript: the same input in two equal places has to give
+// Each hook in Blood against the one in JavaScript: the same input in two equal places has to give
 // the same answer and leave the same files.
 const repository = join(import.meta.dir, "../../..")
 const program = join(repository, "dist/holyagent")
@@ -15,6 +15,8 @@ type Env = Record<string, string>
 
 /** What a case changes in its place before the hook runs. */
 interface Case {
+  /** `root-rules` when absent. */
+  readonly hook?: "root-rules" | "push-check"
   readonly payload: unknown
   readonly env?: (root: string) => Env
   readonly prepare?: (root: string) => Promise<unknown>
@@ -47,24 +49,24 @@ const place = async (name: string) => {
   return root
 }
 
-const run = async (root: string, native: boolean, { payload, env }: Case) => {
+const run = async (root: string, native: boolean, { hook = "root-rules", payload, env }: Case) => {
   const scripts = join(copyOf(root), "scripts")
   const script = [
     process.execPath,
     "--no-env-file",
     `--config=${join(scripts, "empty-bunfig.toml")}`,
-    join(scripts, "root-rules.js"),
+    join(scripts, hook === "root-rules" ? "root-rules.js" : "hook.js"),
     "hook",
-    "root-rules",
+    hook,
   ]
-  const command = native ? [program, "hook", "root-rules", "--", ...script] : script
+  const command = native ? [program, "hook", hook, "--", ...script] : script
   const input = new Response(
     typeof payload === "string" ? payload : JSON.stringify(payload).replaceAll("$ROOT", root),
   )
   const ended = await $`${command} < ${input}`
     .cwd(join(root, "project"))
     .env({
-      PATH: process.env["PATH"] ?? "",
+      PATH: `${join(root, "bin")}:${process.env["PATH"] ?? ""}`,
       HOME: join(root, "home"),
       TMPDIR: join(root, "tmp"),
       TZ: "America/Sao_Paulo",
@@ -90,7 +92,7 @@ const left = async (root: string) => {
         const path = join(name.parentPath, name.name)
         files[path.slice(root.length)] = (await Bun.file(path).text())
           .replaceAll(/"at":"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z"/g, '"at"')
-          .replaceAll(/"ms":\d+(?:\.\d)?/g, '"ms"')
+          .replaceAll(/"ms":\d+(?:\.\d)?(?=,)/g, '"ms"')
       }
   return files
 }
@@ -244,8 +246,98 @@ const CASES: Record<string, Case> = {
   },
 }
 
-describe("the prompt hook in Blood does what the one in JavaScript does", () => {
-  for (const [name, item] of Object.entries(CASES))
+const PULL = {
+  number: 7,
+  url: "https://github.com/acme/app/pull/7",
+  state: "OPEN",
+  labels: [] as ReadonlyArray<object>,
+  autoMergeRequest: null as object | null,
+  comments: [] as ReadonlyArray<object>,
+}
+const comment = (authorAssociation: string, body: string, extra: object = {}) => ({
+  author: { login: "sam" },
+  authorAssociation,
+  body,
+  createdAt: "2026-01-02T03:04:05Z",
+  viewerDidAuthor: false,
+  ...extra,
+})
+/** A `gh` that answers with `pull`, or fails, and keeps what it was asked and where. */
+const answering = (pull?: object) => async (root: string) => {
+  const answer = pull === undefined ? "exit 1" : `cat <<'END'\n${JSON.stringify(pull)}\nEND`
+  const gh = join(root, "bin/gh")
+  await Bun.write(gh, `#!/bin/sh\necho "$PWD $1 $2 $3 $NO_COLOR" > "$HOME/asked"\n${answer}\n`)
+  await chmod(gh, 0o755)
+}
+const pushing = (command: unknown = "git push", extra: Record<string, unknown> = {}) => ({
+  hook_event_name: "PreToolUse",
+  session_id: "s1",
+  tool_name: "Bash",
+  tool_input: { command, description: "x" },
+  cwd: "$ROOT/project",
+  ...extra,
+})
+const labelled = { ...PULL, labels: [{ name: "taking over" }, { name: "ação" }] }
+
+const PUSHES: Record<string, Omit<Case, "hook">> = {
+  "a push to a pull request with labels, twice": {
+    payload: pushing(),
+    prepare: answering(labelled),
+    times: 2,
+  },
+  "a push to one others wrote on": {
+    payload: pushing("cd .. && git -C project push -u origin x"),
+    prepare: answering({
+      ...PULL,
+      autoMergeRequest: { enabledBy: { login: "kim" } },
+      comments: [
+        comment("OWNER", "the first of four"),
+        comment("MEMBER", 'I will\n\n  "finish" this \\ </b>'),
+        comment("COLLABORATOR", "é".repeat(300)),
+        comment("NONE", "a bot's report"),
+        comment("OWNER", "mine", { viewerDidAuthor: true }),
+        comment("OWNER", "last", { author: null }),
+      ],
+    }),
+  },
+  "a push to one that merges by itself, set by nobody known": {
+    payload: pushing(),
+    prepare: answering({ ...PULL, autoMergeRequest: { enabledBy: null } }),
+  },
+  "a push to one nobody else has a part in": { payload: pushing(), prepare: answering(PULL) },
+  "a push to a merged one": {
+    payload: pushing(),
+    prepare: answering({ ...labelled, state: "MERGED" }),
+  },
+  "a push with no answer from GitHub": { payload: pushing(), prepare: answering() },
+  "a push with an answer that is no pull request": {
+    payload: pushing(),
+    prepare: answering({ message: "x" }),
+  },
+  "a push from a folder only the shell can tell": {
+    payload: pushing('cd "$DIR" && git push'),
+    prepare: answering(labelled),
+  },
+  "a push that is only tried": {
+    payload: pushing("git push --dry-run"),
+    prepare: answering(labelled),
+  },
+  "a command that pushes nothing": {
+    payload: pushing("git stash push"),
+    prepare: answering(labelled),
+  },
+  "a command that is no text": { payload: pushing(1), prepare: answering(labelled) },
+  "a push with no session": {
+    payload: pushing("git push", { session_id: undefined }),
+    prepare: answering(labelled),
+  },
+}
+
+describe("a hook in Blood does what the one in JavaScript does", () => {
+  const pushes = Object.entries(PUSHES).map(
+    ([name, item]) => [name, { ...item, hook: "push-check" as const }] as const,
+  )
+  for (const [name, item] of [...Object.entries(CASES), ...pushes])
     test(name, async () => {
       const [ours, theirs] = await Promise.all(
         [true, false].map(async (native) => {

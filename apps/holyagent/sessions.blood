@@ -2,11 +2,11 @@ namespace holyagent
 
 /// What a file that says something about a session could not be made for.
 @derive(Copy, Eq, Show)
-pub struct NoMarkers {}
+priv struct NoMarkers {}
 
 /// Whether `id` can be the name of a file: letters, digits, `_`, `.` and `-`, at most 80 and not
 /// dots alone.
-pub fn is_session_id(id: str) -> bool {
+priv fn is_session_id(id: str) -> bool {
     let dots = true
     for c in std.bytes.of_str(id) {
         if !is_word(c) && c != '.' && c != '-' { return false }
@@ -18,7 +18,7 @@ pub fn is_session_id(id: str) -> bool {
 /// The folder of the markers, made private when it is missing. It is in the temporary folder,
 /// which other accounts can write to, so a folder that is a link, is another account's or is open
 /// to others is refused.
-fn markers() -> str needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
+priv fn markers() -> str needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
     let uid = std.os.current_euid() ?? 0
     let folder = std.path.join(temporary_folder(["TMPDIR", "TMP", "TEMP"]), "holyagent-sessions-$uid")
     // One that is there already is checked as a new one is, and one that could not be made is not there.
@@ -33,7 +33,7 @@ fn markers() -> str needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMar
 }
 
 /// Makes the marker `name`: true for the one call that made it, also when several race.
-pub fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
+priv fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
     let file = std.path.join(markers()?, name)
     try {
         let fd = std.sys.Fs.open(file, std.sys.OpenHow.CreateNew)?
@@ -46,7 +46,7 @@ pub fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } f
 }
 
 /// The version or the folder a session started with, as its start wrote it down.
-pub fn started_with(session: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+priv fn started_with(session: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let folder = markers() catch { NoMarkers {} => return .None }
     let longest: u64 = 80
     let file = std.path.join(folder, "$session.started")

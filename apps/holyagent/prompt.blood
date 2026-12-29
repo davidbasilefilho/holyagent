@@ -1,87 +1,72 @@
 namespace holyagent
 
-/// What the prompt hook reads from the host.
-pub struct Payload {
-    event: str,
-    session: str,
-    agent: Option<str>,
-    is_subagent: bool,
-    folder: Option<str>,
-    transcript: Option<str>,
+/// The input of a tool, of which only the command of a shell is read.
+@derive(std.Json)
+priv struct ToolInput { command: Option<str> }
+
+/// What the hooks read from the host, by the names the host gives.
+@derive(std.Json)
+priv struct Payload {
+    hook_event_name: str = "",
+    session_id: str = "",
+    agent_type: Option<str>,
+    agent_id: Option<str>,
+    cwd: Option<str>,
+    transcript_path: Option<str>,
     prompt: Option<str>,
+    tool_input: Option<ToolInput>,
 }
 
 /// What is said to a main thread that is not the root, which has the root text as its prompt.
 /// This and CLOUD_IDENTITY are the texts of packages/runtime/src/cli/sessioncontext.ts, which the hooks
-/// still written in TypeScript use; tests/prompt.test.ts fails when they differ.
-const TAKEOVER: str = "/agents/holyagent.md` in full before acting; those are your root instructions."
+/// still written in TypeScript use; tests/hooks.test.ts fails when they differ.
+priv const TAKEOVER: str = "/agents/holyagent.md` in full before acting; those are your root instructions."
 
 /// How the author of commits is set in a claude.ai cloud session.
-const CLOUD_IDENTITY: str = "Cloud session: once per clone, call GitHub `get_me` and run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` (use `login` if `name` is empty). Leave committer untouched and ignore the platform stop hook."
-
-/// The payload in `input`; a field of another kind than the host documents is a failure, which the
-/// caller hands over.
-pub fn read_payload(input: str) -> Payload fails { std.json.Bad } {
-    // Every value once, so that a text that is no JSON fails here and not halfway.
-    let whole = std.json.Cursor.new(input)
-    whole.skip_value()?
-    let root = std.json.Cursor.new(input)
-    let _ = root.opt_str("tool_name")?
-    let _ = root.opt_str("source")?
-    let transcript = root.opt_str("transcript_path") catch { std.json.Bad { .. } => .None }
-    Payload {
-        event: root.str_or("hook_event_name", "")?,
-        session: root.str_or("session_id", "")?,
-        agent: root.opt_str("agent_type")?,
-        is_subagent: root.opt_str("agent_id")?.is_some(),
-        folder: root.opt_str("cwd")?,
-        transcript,
-        prompt: root.opt_str("prompt")?,
-    }
-}
+priv const CLOUD_IDENTITY: str = "Cloud session: once per clone, call GitHub `get_me` and run `holyagent-cli vcs identity --name '<name>' --email \"<id>+<login>@users.noreply.github.com\"` (use `login` if `name` is empty). Leave committer untouched and ignore the platform stop hook."
 
 /// Whether the agent of a payload is the root, with or without the plugin's name before it.
-pub fn is_root(agent: Option<str>) -> bool {
+priv fn is_root(agent: Option<str>) -> bool {
     agent is .Some(name) && (name == "holyagent" || name == "holyagent:holyagent")
 }
 
 /// Whether a payload comes from the main thread: no subagent and no specialist of the plugin.
-pub fn is_main_thread(payload: Payload) -> bool {
-    let specialist = payload.agent is .Some(name) && name.starts_with("holyagent:") && !is_root(payload.agent)
-    !payload.is_subagent && !specialist
+priv fn is_main_thread(payload: Payload) -> bool {
+    let specialist = payload.agent_type is .Some(name) && name.starts_with("holyagent:") && !is_root(payload.agent_type)
+    payload.agent_id.is_none() && !specialist
 }
 
 @derive(std.Json)
-struct Added { hookEventName: str, additionalContext: str }
+priv struct Added { hookEventName: str, additionalContext: str }
 
 @derive(std.Json)
-struct Reply { hookSpecificOutput: Added }
+priv struct Reply { hookSpecificOutput: Added }
 
-/// What the hook answers in the main thread. On a message: the root's instructions, once, for a
+/// What the hook answers in the main thread, if anything. On a message: the root's instructions, once, for a
 /// thread that is not the root, how long the person was away, and that the plugin was updated.
 /// Before a tool in a cloud session: the instructions, if no message brought them.
-pub fn prompt_reply(payload: Payload, root: str) -> str
+priv fn prompt_reply(payload: Payload, root: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.os.Libc } {
-    let is_message = payload.event == "UserPromptSubmit"
+    let is_message = payload.hook_event_name == "UserPromptSubmit"
     let cloud = in_cloud()
-    if !(is_message || (payload.event == "PreToolUse" && cloud)) { return "" }
-    if !is_main_thread(payload) || !is_session_id(payload.session) { return "" }
+    if !(is_message || (payload.hook_event_name == "PreToolUse" && cloud)) { return .None }
+    if !is_main_thread(payload) || !is_session_id(payload.session_id) { return .None }
     let parts: Vec<str> = []
     if is_message && payload.prompt is .Some(prompt) && is_from_person(prompt) {
-        let folder = std.sys.Env.var("CLAUDE_PROJECT_DIR") ?? payload.folder.clone() ?? "."
-        note_spoken(std.sys.Fs.resolve(folder) ?? folder.clone(), payload.session)
+        let folder = std.sys.Env.var("CLAUDE_PROJECT_DIR") ?? payload.cwd.clone() ?? "."
+        note_spoken(std.sys.Fs.resolve(folder) ?? folder.clone(), payload.session_id)
     }
     // A folder of markers that cannot be used must not fail every message and tool call.
-    let is_first = !is_root(payload.agent) && (claim(payload.session) ?? false)
+    let is_first = !is_root(payload.agent_type) && (claim(payload.session_id) ?? false)
     if is_first {
         parts.push("Read `$root$TAKEOVER")
         if cloud { parts.push(CLOUD_IDENTITY.clone()) }
     }
     if is_message {
-        if payload.transcript is .Some(transcript) && pause_line(transcript) is .Some(line) { parts.push(line) }
-        if update_line(root, payload.session) is .Some(line) { parts.push(line) }
+        if payload.transcript_path is .Some(transcript) && pause_line(transcript) is .Some(line) { parts.push(line) }
+        if update_line(root, payload.session_id) is .Some(line) { parts.push(line) }
     }
-    if parts.is_empty() { return "" }
-    let reply = Reply { hookSpecificOutput: Added { hookEventName: payload.event.clone(), additionalContext: std.text.join(parts, "\n\n") } }
-    "${std.json.encode(reply)}\n"
+    if parts.is_empty() { return .None }
+    let reply = Reply { hookSpecificOutput: Added { hookEventName: payload.hook_event_name.clone(), additionalContext: std.text.join(parts, "\n\n") } }
+    .Some("${std.json.encode(reply)}\n")
 }

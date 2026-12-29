@@ -38,12 +38,31 @@ run = "bun scripts/prepare.ts"
 # every task passes --no-script to reach the built-in.
 
 [tasks.check]
-description = "Type-check the TypeScript with bun check (TypeScript 7.1), and the types and ownership of the Blood code"
-run = ["bun check --no-script", "blood check"]
+description = "Type-check the TypeScript with bun check (TypeScript 7.1), and run check:blood"
+depends = ["check:blood"]
+run = "bun check --no-script"
+
+# Two commands of Blood on the same code at once stop each other ("superseded by a newer owner"), so
+# its three checks take turns, and the build, which a test runs, has a store of its own.
+
+[tasks."check:blood"]
+description = "Check the types and the ownership of the Blood code"
+run = "blood check"
+
+[tasks."lint:blood"]
+wait_for = ["check:blood"]
+description = "Lint the Blood code"
+run = "blood lint"
+
+[tasks."test:blood"]
+wait_for = ["check:blood", "lint:blood"]
+description = "Run the tests written in Blood (*_tests.blood)"
+run = "blood test"
 
 [tasks.lint]
-description = "Lint the TypeScript with bun lint and its type-aware rules, and the Blood code with blood lint, without fixing"
-run = ["bun lint --no-script", "blood lint"]
+description = "Lint the TypeScript with bun lint and its type-aware rules, without fixing, and run lint:blood"
+depends = ["lint:blood"]
+run = "bun lint --no-script"
 
 [tasks."lint:fix"]
 description = "Lint the repository and write fixes (extra arguments go to bun lint)"
@@ -86,10 +105,6 @@ run = "bun test --timeout 30000 --parallel --timings=scripts/test-timings.json"
 description = "Run only the tests the change can affect: on a pull request run, or against a base with `-- --base <ref>`; the full suite otherwise"
 run = "{{vars.lease}} bun scripts/test-impact.ts run"
 
-[tasks."test:blood"]
-description = "Run the tests written in Blood (*_tests.blood)"
-run = "blood test"
-
 [tasks."test:node"]
 # The `node:test` files (`*.node.test.ts`) check the code that must also run on Node: the runtime
 # layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
@@ -125,7 +140,7 @@ run = [
 description = "Build the program written in Blood into dist/holyagent (needs Clang 16 or newer)"
 run = "mkdir -p dist && blood build holyagent.main -o dist/holyagent"
 # Blood builds for processors of 2013 and newer unless told otherwise.
-env = { BLOOD_CPU = "generic" }
+env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{config_root | basename}}" }
 
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.

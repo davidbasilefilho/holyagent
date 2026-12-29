@@ -1,16 +1,16 @@
 namespace holyagent
 
 /// The metadata of what `path` leads to, links followed; nothing when it cannot be told.
-pub fn followed(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
+priv fn followed(path: str) -> Option<std.sys.Stat> needs { std.sys.Fs } {
     let real = (try std.sys.Fs.resolve(path)).ok()
     if real is .Some(at) { (try std.sys.Fs.stat(at)).ok() } else { .None }
 }
 
 /// Whether `path` leads to a file or a folder.
-pub fn is_there(path: str) -> bool needs { std.sys.Fs } { followed(path).is_some() }
+priv fn is_there(path: str) -> bool needs { std.sys.Fs } { followed(path).is_some() }
 
 /// The text of a file, or nothing when it cannot be read or is no text.
-pub fn text_of(path: str) -> Option<str> needs { std.sys.Fs } {
+priv fn text_of(path: str) -> Option<str> needs { std.sys.Fs } {
     try { Option.Some(std.sys.Fs.read_text(path)?) } catch {
         std.sys.IoError { .. } => .None,
         std.Malformed { .. } => .None,
@@ -18,7 +18,7 @@ pub fn text_of(path: str) -> Option<str> needs { std.sys.Fs } {
 }
 
 /// The last `most` bytes of a file as text, a character cut at the start replaced.
-pub fn tail_of(path: str, most: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn tail_of(path: str, most: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let fd = std.sys.Fs.open(path, std.sys.OpenHow.Read)?
     defer std.sys.Fs.close_quiet(move fd)
     let size = std.sys.Fs.size(fd)?

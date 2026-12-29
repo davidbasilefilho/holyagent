@@ -1,12 +1,12 @@
 namespace holyagent
 
 /// Whether `c` is a letter, a digit or an underscore, as `\w` is in a pattern.
-pub fn is_word(c: u8) -> bool {
+priv fn is_word(c: u8) -> bool {
     (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
 }
 
 /// Whether `text` is digits only, one at least.
-pub fn is_digits(text: str) -> bool {
+priv fn is_digits(text: str) -> bool {
     for c in std.bytes.of_str(text) {
         if c < '0' || c > '9' { return false }
     }
@@ -14,7 +14,7 @@ pub fn is_digits(text: str) -> bool {
 }
 
 /// Whether `text` is a version: `major.minor.patch` with an optional prerelease.
-pub fn is_version(text: str) -> bool {
+priv fn is_version(text: str) -> bool {
     let dash = text.find("-") ?? text.len()
     let core = text[..dash].clone()
     let parts = core.split(".")
@@ -30,7 +30,7 @@ pub fn is_version(text: str) -> bool {
 }
 
 /// The start of the hash of `text` as `length` hexadecimal digits.
-pub fn short_hash(text: str, length: u64) -> str {
+priv fn short_hash(text: str, length: u64) -> str {
     let digest = std.crypto.sha1(text)
     let hex = std.bytes.Bytes.new()
     for byte in digest { hex.push_hex(byte.to_u64(), 2, std.enc.Case.Lower) }

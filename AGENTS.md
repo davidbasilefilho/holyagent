@@ -20,6 +20,14 @@ Full setup, commands, hooks, and CI details live in [docs/maintain/development.m
 - Run all tasks through `bunx --no-install mise run <task>`, and never hand-edit generated files, lockfiles, versions, routing CSVs, or API price CSVs. Done means `mise run verify` passes; before pushing, run type-check, lint, and tests for changed code without overloading the machine.
 - Before editing model-facing instruction text, open `instruction-writing` and read [packages/runtime/AGENTS.md](packages/runtime/AGENTS.md). Published skill descriptions live in `packages/runtime/src/instructions/skill-catalog.ts`; compare generated host packages after editing.
 
+## Blood
+
+- HolyAgent is being rewritten in Blood (`github.com/anomalyco/blood`). Before writing Blood code, open the `blood` skill ([.claude/skills/blood/SKILL.md](.claude/skills/blood/SKILL.md)) and follow the guides that ship with the compiler (`blood guide style`, `blood guide naming`, `blood guide traps`).
+- Design each piece from what the existing code does for people and agents, not from its shape, so it reads as Blood rather than a translation of TypeScript.
+- Leave JavaScript data and error habits behind: put `@derive(std.Json)` on a struct instead of building or reading JSON by hand; use `Option` instead of empty text or a flag for a missing value; declare named failures in `fails` instead of swallowing a failure or turning it into a default; and use an `enum` instead of a struct whose fields can contradict each other.
+- Mark items explicitly (`priv` for internal, `pub` for exported) instead of leaving them unmarked, and check `std` and Blood packages instead of writing a helper by hand when one already exists.
+- Both languages share the repository—programs in `apps/` and parts in `pkg/`—and `mise run check` and `mise run lint` cover both. Prove each rewritten part with a test that gives the Blood and JavaScript versions the same input and compares what they do, as [apps/holyagent/tests/hooks.test.ts](apps/holyagent/tests/hooks.test.ts) does.
+
 ## Commits, pull requests, and releases
 
 - Follow this repository's ASCII-shortcode commit and pull request titles (`<emoji> <type>(<scope>): <summary>`, scopes in `scripts/commit-title.ts`, first-person or neutral voice with no agent, session, or user references). Distributed instructions and commits in other repositories follow each target repository's own convention.
