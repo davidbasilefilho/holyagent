@@ -6,7 +6,7 @@ description: "Take a change from a branch through clean commits, pull requests, 
 
 # Delivery
 
-Delivery fails in quiet ways: a stray diff on the wrong checkout, a push that knocks a pull request out of a merge queue, or a green build mistaken for shipped work. Everything below is what keeps a change genuinely mergeable and verified.
+Delivery fails in quiet ways: a stray diff on the wrong checkout, a push that knocks a pull request out of a merge queue, or a green build mistaken for shipped work.
 
 ## Keeping checkouts and branches clean
 
@@ -30,6 +30,6 @@ On GitHub, open and update pull requests through `holyagent-cli vcs pr` so title
 
 Never assume the default branch is the target base, and always check CI against the exact head SHA rather than the latest run on a moving branch. Use `gh stack` for GitHub native stacks; for an unmanaged stack after a squash-merge, reconcile the next branch with `git merge -s ours <base>` when trees already match, or merge `<base>` and resolve conflicts.
 
-Re-read the pull request—reviews, comments, labels, assignees, merge-queue state, and non-agent commits—before every push. Pushing while a human or merge queue holds the pull request knocks it out of the queue, so keep new changes local until it is free.
+Check the forge right before opening, announcing, or pushing a pull request, because other work moves in parallel. In someone else's repository, re-check open issues and pull requests first; if another fix is already up, compare both honestly so the better one stands, and follow the project's guide for supporting an existing pull request rather than opening a second one. On an open pull request, re-read reviews, comments, labels, assignees, merge-queue state, and new commits before pushing, keeping changes local while a person or merge queue holds it so a push does not knock it out of the queue.
 
 Green checks alone never finish delivery: verify reviews, merge conflicts, and the real published output after merge or release. Never claim to keep watching a pull request unless an active wakeup mechanism is running. Force pushes, pushing to an existing base branch, deleting any local or remote branch, and taking over someone else's pull request all require the person's yes.

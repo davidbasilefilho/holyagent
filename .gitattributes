@@ -11,3 +11,4 @@ pkg/runtime/src/setup/agy/instructions/** linguist-generated
 pkg/runtime/src/setup/instructions.generated.json linguist-generated
 .agents/plugins/marketplace.json linguist-generated
 .claude-plugin/marketplace.json linguist-generated
+apps/holyagent/t3_rules.blood linguist-generated

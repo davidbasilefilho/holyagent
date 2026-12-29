@@ -130,6 +130,7 @@ description = "Generate integrations, the Codex and agy payloads and the publish
 # The Codex marketplace reads the payload the first command writes, so it runs after it.
 run = [
   "bun pkg/runtime/scripts/codex-repository-skills.ts",
+  "bun pkg/runtime/scripts/t3-rules.ts",
   "bun pkg/integrations/codex/build.ts",
   "bun pkg/integrations/agy/build.ts",
   "bun pkg/integrations/claude/build.ts",
