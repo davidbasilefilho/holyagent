@@ -1,7 +1,7 @@
 # state
 
-Finds and reads the records HolyAgent keeps of a project: its Intents, Assignments, commits, pull requests and saved
-hillclimbs, and the small files each clone keeps beside them. The names and the formats of the files are the ones every
+Finds, reads and changes the records HolyAgent keeps of a project: its Intents, Assignments, commits, pull requests and
+saved hillclimbs, and the small files each clone keeps beside them. The names and the formats of the files are the ones every
 version of HolyAgent uses.
 
 ```blood
@@ -12,8 +12,9 @@ for row in project.assignments {
 }
 ```
 
-Nothing here makes a state folder or a state work tree, or renames old records: that is still done in TypeScript, and
-`Project.has_old_names` says when it is needed. Intents and Assignments are read only.
+Nothing here makes a state folder or a state work tree, or changes records of an older version: that is done in
+TypeScript, and `Place.is_prepared` and `Project.has_old_names` say when it is needed. A change that needs it first
+fails with `HandOver` and leaves everything as it was.
 
 ## Where
 
@@ -45,6 +46,53 @@ hillclimb has only when it is saved (the lengths of its texts, equal criteria, p
 
 Every type of a record is `std.Json`, with its fields in the order the files have, and says in `Record.fault` what else
 has to hold. A writer checks that and writes the encoded value.
+
+## Changes
+
+```blood
+let w = state.Writer { place, session, home, requires_ship: false }
+let intent = w.create_intent(state.IntentDraft { objective: "Fix it", ship: .None })?
+let row = w.create_assignment(state.AssignmentDraft {
+    intent_id: .None, intent_revision: .None, role_task: .WorkerImplementation, role: .None, objective: "Write the part",
+    criteria: [state.Criterion { text: "It works", blocking: true, dimension: .Behavior }], ownership_paths: ["src"], follow_up_of: .None,
+})?
+```
+
+| Function of `Writer`                           | Does                                                                                |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `create_intent`, `use_intent`, `reopen_intent` | Makes or opens an Intent and puts it in use                                         |
+| `update_intent`, `record_baseline`             | Changes an Intent, and says where the work stood before it                          |
+| `close_intent(reason, cancel)`                 | Closes the Intent in use, and with `cancel` drops the work that is left             |
+| `create_assignment`, `update_assignment`       | Plans work, and changes the plan while it is Ready                                  |
+| `dispatch_assignment`, `start_assignment`      | Starts Ready work for a specialist, or for the root itself                          |
+| `record_launch`, `raise_assignment`            | Says who runs it, that the launch failed, or why it runs above the tier of its role |
+| `close_assignment`, `accept_assignment`        | Ends work and accepts it, also work of an earlier revision with `carry_forward`     |
+| `record_commit`, `record_pull`                 | Adds a commit or a pull request to the Intent in use                                |
+| `snooze_*`, `park_intent`, `resume_intent`     | Keeps the answers of the person about reminders                                     |
+| `add_intent_step`, `add_assignment_step`       | Adds the run of a council member                                                    |
+
+Each function takes the lock of the records, reads them, checks the whole change, writes the files one by one, each
+whole or not at all, and commits them where a branch keeps them. TypeScript takes the same lock, so both can change one
+project at once. A process that ends in the middle leaves a lock that the next one breaks and records that the next
+change commits. The records say the same as those that TypeScript writes, byte for byte.
+
+| Failure    | Means                                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Refused`  | A rule of the records refuses the change: `message()` has the words TypeScript has. Nothing was written                                                                        |
+| `HandOver` | TypeScript has to go first: the state is not ready, records are as an older version left them, or an Assignment has paths outside the repository to check. Nothing was written |
+| `Locked`   | Another process kept the lock for 30 seconds                                                                                                                                   |
+| `Damaged`  | A record cannot be read                                                                                                                                                        |
+| `NoCommit` | The records are written, but git did not commit them. The next change does                                                                                                     |
+
+The caller still does what is about more than the records: the brief and the choice of the agent, how many writers the
+machine has room for, reading a report into an `AcceptanceDraft`, measuring what an agent spent, and the check that a
+session's name can be part of a file's name. Saving hillclimbs and notes, choosing the state mode and sending the state
+branch to a remote are only in TypeScript.
+
+The name of a folder folds letters of the Latin blocks and ligatures to ASCII. Other forms that TypeScript folds, such
+as circled or mathematical letters, count as separators; the record keeps its name, so both versions find it.
+
+`tests/both.test.ts` makes the same changes with both versions and compares the files, runs them at once and kills them.
 
 ## Status
 

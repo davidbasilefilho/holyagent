@@ -1,0 +1,101 @@
+/// The commits that carry the records on the branch of the records.
+namespace state
+
+/// Git did not commit the records, which are written. The next change commits them too.
+@derive(Eq, Show)
+pub struct NoCommit { pub reason: str }
+
+/// How long git may take to put a change into a commit, in nanoseconds: a large repository on a slow disk takes a while.
+priv const COMMIT_NS: u64 = 60_000_000_000
+
+/// Runs git in the work tree of the records and fails unless it does what it is asked.
+priv fn do_git(
+    tree: str, args: Vec<str>, more: Vec<str> = [],
+) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoCommit } {
+    let ran = std.sys.Process.run_status(git_command(tree, args, COMMIT_NS, more))?
+    if !(ran.status is .Code(0)) { fail NoCommit { reason: "git ${args[0]}: ${ran.stderr.trim()}" } }
+}
+
+/// The files of a folder that hold a record, below the state folder.
+priv fn record_files(directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found = ["hillclimbs/$name" for name in json_files(std.path.join(directory, "hillclimbs"))?]
+    if std.sys.Fs.exists(std.path.join(directory, "config.json"))? { found.push("config.json") }
+    for folder in folders(std.path.join(directory, "intents"))? {
+        let within = "intents/$folder"
+        for name in ["intent.json", "resume-notes.md"] {
+            if std.sys.Fs.exists(std.path.join(directory, "$within/$name"))? { found.push("$within/$name") }
+        }
+        for part in ["assignments", "branches", "pulls"] {
+            for name in json_files(std.path.join(directory, "$within/$part"))? { found.push("$within/$part/$name") }
+        }
+        found.append_move(move notes_below(directory, "$within/notes")?)
+    }
+    found
+}
+
+priv fn notes_below(directory: str, folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let found: Vec<str> = []
+    let waiting: Vec<str> = [folder.clone()]
+    let at: u64 = 0
+    while at < waiting.len() {
+        let within = waiting[at].clone()
+        at += 1
+        for entry in entries(std.path.join(directory, within))? {
+            if entry.kind == .Dir { waiting.push("$within/${entry.name}") } else if entry.kind == .File && !entry.name.ends_with(".tmp") { found.push("$within/${entry.name}") }
+        }
+    }
+    found
+}
+
+/// Whether git's own name and email for a commit are those an agent sets, which never made a record.
+priv fn is_agent(name: str, email: str) -> bool {
+    let named = std.text.lower(one_line(name))
+    let address = std.text.lower(email.trim())
+    named == "claude" || named == "claude code" || named == "codex" || address == "noreply@anthropic.com" || address == "noreply@openai.com"
+}
+
+/// The variables that name whoever commits: none where git knows a person.
+priv fn identity(tree: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    if answer(tree, ["var", "GIT_COMMITTER_IDENT"])? is .Some(line) {
+        let start = line.find(" <") ?? line.len()
+        let end = line.find("> ") ?? 0
+        if start + 2 <= end && !is_agent(line[..start], line[start + 2..end]) { return [] }
+    }
+    [
+        "GIT_AUTHOR_NAME=holyagent", "GIT_AUTHOR_EMAIL=holyagent@localhost",
+        "GIT_COMMITTER_NAME=holyagent", "GIT_COMMITTER_EMAIL=holyagent@localhost",
+    ]
+}
+
+/// Puts the record files in the index, though the project may ignore its state folder. Their names go to git on its
+/// input, as a long history does not fit in a command.
+priv fn stage(tree: str, files: Vec<str>) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoCommit } {
+    let args: Vec<str> = ["--literal-pathspecs", "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"]
+    let child = std.sys.spawn_stdin(git_command(tree, args, COMMIT_NS, []))?
+    let names = ""
+    for file in files { names.push(".holyagent/$file\0") }
+    let written = try child.write_all(names)
+    let ran = child.close()?
+    if !(ran.status is .Code(0)) { fail NoCommit { reason: "git add: ${ran.stderr.trim()}" } }
+    let _ = written?
+    do_git(tree, ["add", "-u", "--", ".holyagent", ":(exclude).holyagent/local"])?
+}
+
+/// Commits what changed in the records with `subject`, where a branch keeps them. The lock is held.
+fn Place.commit(place: Place, subject: str) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoCommit } {
+    let .Branch(.Some(tree)) = place.home else { return }
+    let files = record_files(place.directory)?
+    if files.is_empty() { return }
+    // Somebody may have switched the work tree since it was found.
+    if !(answer(tree, ["symbolic-ref", "-q", "HEAD"])? is .Some(head) && head.trim() == "refs/heads/${place.branch}") { return }
+    stage(tree, files)?
+    let who = identity(tree)?
+    let args: Vec<str> = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", subject.clone(), "--", ".holyagent"]
+    try { do_git(tree, args, who)? } catch {
+        NoCommit { reason } => {
+            // The same records again are no change.
+            if answer(tree, ["diff", "--cached", "--quiet", "--", ".holyagent"])?.is_none() { fail NoCommit { reason } }
+        }
+        _ => ?
+    }
+}
