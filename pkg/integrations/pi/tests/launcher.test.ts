@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 
+import { NATIVE, nativeApproval, programFile } from "../../../runtime/src/native/aot.ts"
 import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
 import { manifest } from "../src/generate.ts"
 import { NODE_FLOOR, nodeSupported } from "../src/launcher.js"
+import { PLUGIN_DATA } from "../src/program.ts"
 import { removeTemporary } from "./temp-folder.ts"
 
 const scripts = join(REPOSITORY, DIST_DIRECTORY, "scripts")
@@ -53,6 +55,53 @@ describe("the package launchers without a Bun runtime", () => {
       const run = await withoutBun("holyagent-public-bin.js")
       if (run === undefined) return
       expect(run).toEqual({ stdout: `${packageJson.version}\n`, stderr: "", code: 0 })
+    },
+    PROCESS_TIMEOUT_MS,
+  )
+})
+
+describe("the program in Blood of the build", () => {
+  test(
+    "answers `setup claude` once it is ready, and gets the bundle for the rest",
+    async () => {
+      const found = Bun.which("node")
+      if (found === null) return
+      // The shim of a version manager needs the home folder that this test replaces.
+      const node = Bun.spawnSync([found, "-p", "process.execPath"]).stdout.toString().trim()
+      const root = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
+      const stub = async (path: string, text: string) => {
+        await mkdir(dirname(path), { recursive: true })
+        await writeFile(path, `#!/bin/sh\n${text}\n`)
+        await chmod(path, 0o755)
+      }
+      const run = async (words: ReadonlyArray<string>, env: Record<string, string> = {}) => {
+        const child = Bun.spawn([node, join(scripts, "holyagent-public-bin.js"), ...words], {
+          env: { HOME: root, PATH: join(root, "bin"), ...env },
+          stdout: "pipe",
+          stderr: "pipe",
+        })
+        return (await new Response(child.stdout).text()).trim()
+      }
+      try {
+        const bundled = await readFile(join(scripts, "holyagent.js"), "utf8")
+        const text = await readFile(join(scripts, "launcher.js"), "utf8")
+        const own = /aot\/(.+)\.\{system\}/.exec(text)?.[1] ?? ""
+        expect(bundled).toContain(own)
+        expect(own).not.toBe("")
+        await stub(join(root, "bin/bun"), "echo bun")
+        const program = programFile(join(root, ".claude", PLUGIN_DATA, "aot"), own, NATIVE)
+        await stub(program, 'echo "$@"')
+        expect(await run(["setup", "claude"])).toBe("bun")
+        await writeFile(nativeApproval(program), "")
+        expect(await run(["setup", "claude", "--undo"])).toBe(
+          `public ${join(root, "bin/bun")} --no-env-file --no-install --config=${join(scripts, "empty-bunfig.toml")} ${join(scripts, "holyagent-public.js")} -- setup claude --undo`,
+        )
+        expect(await run(["setup", "claude"], { HOLYAGENT_AOT: " Off " })).toBe("bun")
+        expect(await run(["setup", "pi"])).toBe("bun")
+        expect(await run(["doctor"])).toBe("bun")
+      } finally {
+        await removeTemporary(root)
+      }
     },
     PROCESS_TIMEOUT_MS,
   )

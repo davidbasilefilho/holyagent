@@ -47,6 +47,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             return 0
         }
         if !words.is_empty() && words[0] == "cli" { return run_cli(words, start)? }
+        if !words.is_empty() && words[0] == "public" { return run_public(words)? }
         // `holyagent leftovers <scratch> <transcripts>`, which the start of a session starts.
         if words.len() == 3 && words[0] == "leftovers" { return clean_leftovers(words[1], words[2]) }
         if words.len() == 3 && words[0] == "operation" { return run_operation(words[1], words[2])? }
