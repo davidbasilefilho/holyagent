@@ -1,9 +1,11 @@
-// Compares pkg/toon with @toon-format/toon on Node.js and Bun and prints a Markdown report. Every
-// runtime takes its turn in each round, so a slow moment of the machine falls on all of them.
 import { appendFileSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { arch, cpus, platform, tmpdir } from "node:os"
 import { join } from "node:path"
+
+// Compares pkg/toon with @toon-format/toon on Node.js and Bun and prints a Markdown report. Every
+// runtime takes its turn in each round, so a slow moment of the machine falls on all of them.
+import { $ } from "bun"
 
 const ROUNDS = 5
 const STARTS = 30
@@ -109,15 +111,15 @@ try {
 
   // The times only compare when the work does: the same document has to give the same text.
   for (const path of paths) {
-    const [first, ...others] = runtimes.map((runtime) => run(runtime, "convert", path))
+    const [first, ...others] = await Promise.all(
+      runtimes.map((runtime) => run(runtime, "convert", path)),
+    )
     if (others.some((text) => text !== first)) throw new Error(`the answers for ${path} differ`)
   }
 
   for (let round = 0; round < ROUNDS; round += 1) {
     for (const runtime of runtimes) {
-      for (const line of run(runtime, "time", ...paths)
-        .trim()
-        .split("\n")) {
+      for (const line of (await run(runtime, "time", ...paths)).trim().split("\n")) {
         const timing = JSON.parse(line) as { document: string; work: Work; ns: number }
         add(runtime, timing.work, timing.document, timing.ns)
       }
@@ -127,7 +129,7 @@ try {
     for (const path of paths) {
       for (const runtime of runtimes) {
         const from = Bun.nanoseconds()
-        run(runtime, "convert", path)
+        await run(runtime, "convert", path)
         add(runtime, "process", path, Bun.nanoseconds() - from)
       }
     }
