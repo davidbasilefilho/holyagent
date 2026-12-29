@@ -44,20 +44,26 @@ priv fn targets_of(row: Assignment) -> Vec<str> {
     if row.operational_resources is .Some(resources) { [resource.target.clone() for resource in resources] } else { [] }
 }
 
+/// Whether `running` works in the same work tree as `root`, or in an unknown work tree.
+pub fn is_same_tree(running: Assignment, root: str) -> bool {
+    let there = if running.specialist is .Some(who) && who.work_tree is .Some(value) { Option.Some(tree_of(value)) } else { Option<Tree>.None }
+    there is .None || (there is .Some(tree) && tree.key == tree_key(root))
+}
+
 /// The path that a new writer in the folder `root` and a Running one would both change. Two work trees have their own
 /// files, so ownership counts within one; what is outside the repository counts everywhere.
 priv fn collision(row: Assignment, running: Assignment, root: str) -> Option<str> {
     let there = if running.specialist is .Some(who) && who.work_tree is .Some(value) { Option.Some(tree_of(value)) } else { Option<Tree>.None }
-    let is_same_tree = there is .None || (there is .Some(tree) && tree.key == tree_key(root))
+    let is_same = is_same_tree(running, root)
     let theirs = targets_of(running)
     let shared = overlapping(targets_of(row), theirs)
     if shared.is_some() { return shared }
-    if is_same_tree {
+    if is_same {
         let owned = row.ownership_paths.find { path => running.ownership_paths.any { other => is_overlap(path, other) } }
         if owned.is_some() { return owned }
     }
     let known = if there is .Some(tree) { tree.root.clone() } else { Option<str>.None }
-    let their_root = if known.is_some() { known } else if is_same_tree { Option.Some(root.clone()) } else { Option<str>.None }
+    let their_root = if known.is_some() { known } else if is_same { Option.Some(root.clone()) } else { Option<str>.None }
     either(against(targets_of(row), running.ownership_paths, their_root), against(theirs, row.ownership_paths, .Some(root.clone())))
 }
 

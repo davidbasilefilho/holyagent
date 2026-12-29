@@ -45,7 +45,7 @@ describe("the writers of the worktrees of a clone", () => {
     }
   })
 
-  test("the brief names the work tree and branch the dispatch ran from and gives absolute ownership paths", async () => {
+  test("the brief names the work tree and branch the dispatch ran from, and no paths while nobody else writes there", async () => {
     const { dir, assignment: id } = await planned.create()
     const tree = await linkedTree(dir)
 
@@ -55,11 +55,8 @@ describe("the writers of the worktrees of a clone", () => {
     expect(briefPath).toBeDefined()
     const brief = await readFile(briefPath ?? "", "utf8")
     const root = (await sh(tree, ["git", "rev-parse", "--show-toplevel"])).trim()
-    expect(brief).toContain(
-      `Work tree: ${root} (branch feature). This is the only place to read, edit and run commands`,
-    )
-    expect(brief).toContain(`- ${join(root, "src", "parser.ts")}`)
-    expect(brief).not.toContain("- src/parser.ts")
+    expect(brief).toContain(`Work tree: ${root} (branch feature) — stay in it`)
+    expect(brief).not.toContain("src/parser.ts")
     // The dispatch output names the same checkout, so a dispatch run from the wrong one shows.
     // Its line is decoded alone: the prompt after it is raw text.
     const workTreeLine = started.stdout.split("\n").find((line) => line.startsWith("workTree: "))

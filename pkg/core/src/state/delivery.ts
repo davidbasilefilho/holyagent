@@ -141,20 +141,67 @@ export const readStartedVersion = (sessionId: string): Effect.Effect<string | un
 const threadOf = (threadId: string) =>
   markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`)
 
-/** The longest record {@link readThreadTask} reads: an agent's name, an id and a folder. */
+/**
+ * The longest record {@link readThreadTask} reads: an agent's name, an id, folder, brief path and
+ * work tree.
+ */
 const THREAD_BYTES = 8192
+
+/** Where a dispatched Assignment's records, brief and work tree live on this machine. */
+export interface DispatchNote {
+  readonly folder: string
+  readonly briefPath: string
+  readonly workTree: string
+}
+
+/** The marker that holds where a dispatched Assignment's records, brief and work tree are. */
+const briefOf = (assignmentId: string) => markerOf(`${assignmentId}.brief`)
+
+/** Records where a dispatched Assignment's records, brief and work tree are, for the thread's hooks. */
+export const recordDispatchNote = (assignmentId: string, note: DispatchNote) =>
+  isSessionId(assignmentId)
+    ? writeMarker(briefOf(assignmentId), [note.folder, note.briefPath, note.workTree].join("\n"))
+    : Effect.void
+
+/** The {@link DispatchNote} stored for an Assignment; undefined with none. */
+export const readDispatchNote = (assignmentId: string): Effect.Effect<DispatchNote | undefined> =>
+  isSessionId(assignmentId)
+    ? readMarker(briefOf(assignmentId), THREAD_BYTES).pipe(
+        Effect.map((text) => {
+          const [folder, briefPath, workTree] = text?.split("\n") ?? []
+          return folder && briefPath
+            ? { folder, briefPath, workTree: workTree || folder }
+            : undefined
+        }),
+      )
+    : Effect.succeed(undefined)
 
 /** Records the Assignment a T3 Code thread was opened for, so its later events know the thread. */
 export const recordThreadTask = (threadId: string, task: DispatchedTask) =>
-  writeMarker(threadOf(threadId), [task.agent, task.assignmentId, task.folder ?? ""].join("\n"))
+  writeMarker(
+    threadOf(threadId),
+    [
+      task.agent,
+      task.assignmentId,
+      task.folder ?? "",
+      task.briefPath ?? "",
+      task.workTree ?? "",
+    ].join("\n"),
+  )
 
 /** The Assignment {@link recordThreadTask} stored for a T3 Code thread; undefined with none. */
 export const readThreadTask = (threadId: string): Effect.Effect<DispatchedTask | undefined> =>
   readMarker(threadOf(threadId), THREAD_BYTES).pipe(
     Effect.map((text) => {
-      const [agent, assignmentId, folder] = text?.split("\n") ?? []
+      const [agent, assignmentId, folder, briefPath, workTree] = text?.split("\n") ?? []
       return agent === undefined || assignmentId === undefined
         ? undefined
-        : { agent, assignmentId, ...(folder ? { folder } : {}) }
+        : {
+            agent,
+            assignmentId,
+            ...(folder ? { folder } : {}),
+            ...(briefPath ? { briefPath } : {}),
+            ...(workTree ? { workTree } : {}),
+          }
     }),
   )

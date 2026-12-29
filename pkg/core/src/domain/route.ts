@@ -316,7 +316,10 @@ const EDITING: ReadonlySet<AgentKind> = new Set<AgentKind>(["writer", "visual"])
  * ({@link TIER_EFFORTS}): the light roles and Reviewer.audit (R-ROUTE sends the read-only checks of
  * work against requirements to the light routes) run on light, Reviewer.security on heavy, because
  * a miss there costs the most, and every other role on default. The root picks heavy per launch for
- * other work that repays more thought.
+ * other work that repays more thought. A new Worker.implementation draft dispatched without decides
+ * moves to Worker.mechanical (light); passing decides keeps it on default and appends the text to
+ * its objective. `assignment create`, `plan` and `assignment dispatch --id` keep the role they are
+ * given.
  *
  * The tiers are the maintainer's decision of 2026-12-22, on the Coding Agent Index per effort
  * (estimated below max and for the 5.6 models) and the MyPriors plan cost per task: Sonnet 5.6 at

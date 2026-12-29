@@ -1,14 +1,16 @@
-import { stat } from "node:fs/promises"
-import { dirname } from "node:path"
+import { readFile, stat, writeFile } from "node:fs/promises"
+import { dirname, join } from "node:path"
 
 import { Data, Effect } from "effect"
 
+import { type Fact, factWords, neutralFile } from "../domain/personal-fact.ts"
 import { StateIo } from "./errors.ts"
 import { hasCode, io } from "./files.ts"
 import { idleReminder } from "./idle-reminder.ts"
 import { STATE_DIRECTORY } from "./layout.ts"
 import { withStateLock } from "./lock.ts"
 import type { StateMode } from "./mode.ts"
+import { personHere } from "./person.ts"
 import { firedWithin, markFired, readTouched } from "./reminders.ts"
 import {
   BOOKKEEPING,
@@ -19,6 +21,7 @@ import {
   fetchRemoteBranch,
   git,
   type Ran,
+  type Resolved,
   resolveState,
   type StateTree,
 } from "./tree.ts"
@@ -229,6 +232,64 @@ const summary = (pulled: number, pushed: number, how: string | undefined) => {
 }
 
 /**
+ * Takes the facts about the person out of the commits that the remote lacks, which are those of
+ * `HEAD` without `known`, and gives which there were. A command refuses such a fact, but another
+ * version or a hand may have written one, and each commit would publish it: so those with one
+ * become a single commit on `base`, or on what the oldest of them stands on.
+ */
+const makeImpersonal = (
+  worktree: string,
+  directory: string,
+  env: Environment,
+  resolved: Resolved & { readonly branch: string },
+  known: ReadonlyArray<string>,
+  base: string | undefined,
+) =>
+  Effect.gen(function* () {
+    const none: ReadonlyArray<Fact> = []
+    const person = yield* personHere(directory, env, resolved)
+    if (person === undefined) return none
+    const within = ["HEAD", ...known, "--", STATE_DIRECTORY]
+    const patch = ["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", ...within]
+    const added = (yield* gitOut(worktree, env, patch))
+      .split("\n")
+      .filter((line) => line.startsWith("+") && !line.startsWith("+++ "))
+    const { facts } = neutralFile(person, added.join("\n"))
+    if (facts.length === 0) return none
+    const names = yield* gitOut(worktree, env, ["log", "--name-only", "--format=", ...within])
+    const changed: string[] = []
+    for (const name of new Set(names.split("\n").filter((each) => each !== ""))) {
+      const path = join(worktree, name)
+      const text = yield* io(path, () => readFile(path, "utf8")).pipe(
+        Effect.catch((error) =>
+          hasCode(error.cause, "ENOENT") ? Effect.succeed("") : Effect.fail(error),
+        ),
+      )
+      const said = neutralFile(person, text)
+      if (said.facts.length === 0) continue
+      yield* io(path, () => writeFile(path, said.text))
+      changed.push(name)
+    }
+    if (changed.length > 0) yield* gitOut(worktree, env, ["add", "-f", "--", ...changed])
+    const lacking = yield* gitOut(worktree, env, ["rev-list", "--topo-order", "HEAD", ...known])
+    const before = yield* git(worktree, env, [
+      "rev-parse",
+      "--verify",
+      "-q",
+      base ?? `${lacking.split("\n").at(-1)}^`,
+    ])
+    const commit = yield* gitOut(worktree, yield* committing(worktree, env), [
+      "commit-tree",
+      yield* gitOut(worktree, env, ["write-tree"]),
+      "-m",
+      "chore(state): record changes without personal facts",
+      ...(before.code === 0 ? ["-p", before.stdout.trim()] : []),
+    ])
+    yield* gitOut(worktree, env, ["update-ref", `refs/heads/${resolved.branch}`, commit])
+    return facts
+  })
+
+/**
  * Carries the state branch to and from its remote: fetches it, brings the remote's commits in (a
  * fast-forward, else a merge) and pushes what the remote lacks. The state worktree is the only
  * place that is touched, under the state lock, and nothing is ever forced: a rejected push, a merge
@@ -362,15 +423,23 @@ export const syncState = (cwd: string, env: Environment) =>
             how = "merge"
           }
         }
-        const pushed = Number(
-          yield* gitOut(
-            where,
-            env,
-            remoteHas
-              ? ["rev-list", "--count", `${tracking}..HEAD`]
-              : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`],
-          ),
+        const known = ["--not", remoteHas ? tracking : `--remotes=${REMOTE}`]
+        const lacking = gitOut(where, env, ["rev-list", "--count", "HEAD", ...known]).pipe(
+          Effect.map(Number),
         )
+        let pushed = yield* lacking
+        const facts =
+          pushed === 0
+            ? []
+            : yield* makeImpersonal(
+                where,
+                tree.directory,
+                env,
+                { ...resolved, branch },
+                known,
+                remoteHas ? tracking : undefined,
+              )
+        if (facts.length > 0) pushed = yield* lacking
         if (pushed > 0) {
           const pushedRef = yield* overNetwork(
             where,
@@ -402,7 +471,7 @@ export const syncState = (cwd: string, env: Environment) =>
           pushed,
           ...(how === undefined ? {} : { how }),
           head,
-          note: summary(pulled, pushed, how),
+          note: `${summary(pulled, pushed, how)}${facts.length === 0 ? "" : `; the records named ${factWords(facts)}, and a neutral word is there now`}`,
         } satisfies StateSyncResult
       }),
     )

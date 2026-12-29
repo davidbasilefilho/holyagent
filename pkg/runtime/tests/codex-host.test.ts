@@ -69,6 +69,7 @@ const data = (result: Result): Record<string, unknown> => {
 
 const writer = {
   roleTask: "Worker.implementation",
+  decides: "how to structure the parser",
   objective: "Build the parser",
   criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
   evidence: ["tests"],

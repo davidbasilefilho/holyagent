@@ -362,17 +362,12 @@ export interface BriefWorkTree {
 
 /**
  * The Assignment as the specialist reads it, in a fixed order: the role line (the marker
- * {@link dispatchedAssignment} reads back), objective, scope, constraints, ownership paths, the
- * screen capability when it carries one, the standing CI rule ({@link CI_RULE_LINE}), acceptance
- * criteria, required evidence and the closing line that asks for the `evidence:` block
- * {@link acceptanceFrom} reads. The goal criteria the Assignment serves (`goal`) are listed after
- * the evidence labels, each to be supported by its id. With `workTree`, the work tree line follows
- * the objective and the ownership paths are absolute under it, so a specialist whose session starts
- * elsewhere still works in the right checkout. With `methods`, the folder of the host's method
- * references, the line of {@link methodLine} names the ones the role reads. A reviewer also gets
- * the Intent's requirements (`requested`), so it judges the request and not only the root's
- * summary. It is the text of the brief file, which the root never reads or re-emits: it sends
- * {@link dispatchPrompt}.
+ * {@link dispatchedAssignment} reads back), the Intent id, objective, work tree (shortened),
+ * optional T3 Code worktree exception (shortened), reviewer requirements, scope, constraints,
+ * ownership paths (only when `sharedTree` is true, i.e., another writer runs in the same work
+ * tree), the screen capability when it carries one, acceptance criteria, required evidence and the
+ * goal criteria the Assignment serves (`goal`). The standing CI rule and closing `evidence:` block
+ * instructions live in the specialist agent file, so the brief omits them.
  */
 export const renderPrompt = (
   assignment: Assignment,
@@ -382,9 +377,11 @@ export const renderPrompt = (
   methods?: string,
   requested: ReadonlyArray<string> = [],
   systemScreen?: SystemScreen,
+  sharedTree = true,
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
+    `Intent: ${assignment.intentId}`,
     `Objective: ${assignment.objective}`,
     ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter(
       (line) => line !== undefined,
@@ -392,24 +389,26 @@ export const renderPrompt = (
     ...(workTree === undefined
       ? []
       : [
-          `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`}. This is the only place to read, edit and run commands, whatever folder your session starts in. Another checkout of the repository must stay untouched; use absolute paths under this one.`,
+          `Work tree: ${workTree.root}${workTree.branch === undefined ? "" : ` (branch ${workTree.branch})`} — stay in it and use absolute paths.`,
           ...(workTree.known === undefined
             ? []
             : [
-                `One exception: run \`git rev-parse --show-toplevel\` in the folder your session starts in. If that is a work tree of this repository that is not in the list below, T3 Code made it for this Assignment: work only there, and read ${workTree.root} as that folder in the rest of this brief, the ownership paths included. The work trees that were there before: ${workTree.known.join(", ")}.`,
+                `If \`git rev-parse --show-toplevel\` is a work tree not listed here, T3 Code made it for you: use it instead of ${workTree.root}. Existing: ${workTree.known.join(", ")}.`,
               ]),
         ]),
     ...(assignment.roleTask.startsWith("Reviewer.") ? section(REQUESTED, requested) : []),
     ...section("Scope", assignment.scope),
     ...section("Constraints", assignment.constraints),
-    ...section(
-      "Ownership paths (write only here)",
-      workTree === undefined
-        ? assignment.ownershipPaths
-        : assignment.ownershipPaths.map((path) =>
-            path === WHOLE_TREE ? workTree.root : join(workTree.root, path),
-          ),
-    ),
+    ...(sharedTree
+      ? section(
+          "Ownership paths (write only here)",
+          workTree === undefined
+            ? assignment.ownershipPaths
+            : assignment.ownershipPaths.map((path) =>
+                path === WHOLE_TREE ? workTree.root : join(workTree.root, path),
+              ),
+        )
+      : []),
     ...(assignment.screen === true
       ? [
           systemScreen !== undefined
@@ -419,7 +418,6 @@ export const renderPrompt = (
               : SCREEN_LINE,
         ]
       : []),
-    CI_RULE_LINE,
     ...(assignment.criteria.length === 0
       ? []
       : [
@@ -442,7 +440,6 @@ export const renderPrompt = (
       : [
           "Also give one `<criterion id>: <support>` line in the `evidence:` block for each goal criterion above.",
         ]),
-    "End your report with an `evidence:` line followed by one `<criterion number or evidence label>: <support>` line for each blocking criterion and each required evidence label above, keying each criterion by its number from the list (`1: <support>`). The criterion's text before its first colon works too.",
   ].join("\n")
 
 /**
@@ -475,9 +472,10 @@ export const briefText = (
   methods?: string,
   requested: ReadonlyArray<string> = [],
   systemScreen?: SystemScreen,
+  sharedTree = true,
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested, systemScreen)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested, systemScreen, sharedTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

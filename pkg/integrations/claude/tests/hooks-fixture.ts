@@ -181,6 +181,7 @@ export const WRITER = {
   objective: "Build the parser",
   criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
   ownershipPaths: ["src/parser.ts"],
+  decides: "how tokens are split",
 }
 
 /** A project holding an Intent and one dispatched (Running, not yet recorded) Assignment. */

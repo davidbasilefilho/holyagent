@@ -134,7 +134,9 @@ describe("lifecycle", () => {
   test("an Assignment runs from draft to accepted in three calls after the Intent exists", async () => {
     const intentId = await createIntent()
 
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     expect(dispatched).toMatchObject({
       state: "Running",
       agent: "holyagent:default-writer",
@@ -405,7 +407,9 @@ describe("report and prompt", () => {
 
   test("the prompt's first line names its Assignment, and nothing else is taken for a dispatch", async () => {
     await createIntent()
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     const prompt = String(dispatched.prompt)
     expect(dispatchedAssignment(prompt)).toBe(String(dispatched.id))
     expect(dispatchedAssignment(`${prompt}\nExtra`)).toBe(String(dispatched.id))
@@ -421,7 +425,11 @@ describe("report and prompt", () => {
 
   test("dispatch writes the Assignment to a brief file and prints a short prompt that names it", async () => {
     await createIntent()
-    const draft = writer({ scope: ["the parser"], constraints: ["no deps"] })
+    const draft = writer({
+      scope: ["the parser"],
+      constraints: ["no deps"],
+      decides: "how to structure the parser",
+    })
     const raw = await cli(["assignment", "dispatch"], draft)
     const spawn = data(raw)
     const prompt = String(spawn.prompt)
@@ -447,22 +455,27 @@ describe("report and prompt", () => {
     const brief = await Bun.file(path).text()
     const order = [
       "Role: Worker.implementation",
-      "Objective: Build the parser",
+      "Intent: intent-",
+      "Objective: Build the parser\n\nLeft to you to decide: how to structure the parser",
       `Work tree: ${project}`,
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
-      `Ownership paths (write only here):\n- ${join(project, "src", "parser.ts")}`,
-      "Standing rule: ",
       "Acceptance criteria:\n1. [blocking] parses (behavior)",
       "Required evidence:\n- tests",
-      "End your report with an `evidence:` line",
     ].map((part) => brief.indexOf(part))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect(order).toEqual(order.toSorted((a, b) => a - b))
+    expect(brief).not.toContain("Ownership paths (write only here):")
+    expect(brief).not.toContain("Standing rule:")
+    expect(brief).not.toContain("End your report with an `evidence:` line")
 
     const first = String(spawn.id)
     await closeWith(first, FULL_REPORT, "--accept", "ok")
-    const followUp = writer({ objective: "Fix the parser", followUpOf: first })
+    const followUp = writer({
+      objective: "Fix the parser",
+      followUpOf: first,
+      decides: "how to fix the parser",
+    })
     const nextRaw = await cli(["assignment", "dispatch"], followUp)
     expect(nextRaw.stdout.indexOf("agent: ")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
@@ -472,7 +485,7 @@ describe("report and prompt", () => {
     expect(String(next.prompt)).toContain("Read tool")
     const nextBrief = await Bun.file(briefPathOf(String(next.prompt))).text()
     expect(nextBrief).toContain("Objective: Fix the parser")
-    expect(nextBrief).toContain("End your report with an `evidence:` line")
+    expect(nextBrief).not.toContain("End your report with an `evidence:` line")
   })
 
   test("a brief that cannot be written leaves the Assignment Ready, and a later dispatch works", async () => {
@@ -502,7 +515,9 @@ describe("report and prompt", () => {
       .cwd(project)
       .quiet()
     await createIntent()
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     const path = briefPathOf(String(dispatched.prompt))
     expect(path).toBe(join(project, ".git", "holyagent", "briefs", `${String(dispatched.id)}.md`))
     expect(await Bun.file(path).text()).toContain("Objective: Build the parser")

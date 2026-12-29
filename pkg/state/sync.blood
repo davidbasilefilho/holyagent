@@ -99,6 +99,50 @@ priv fn merge(
     let _ = asked(tree, bookkeeping(["merge", "--ff-only", "-q", commit]))?
 }
 
+/// Takes the facts about the person out of the commits that `origin` lacks, which are those of `HEAD` without `known`,
+/// and gives which there were. A command refuses such a fact, but another version or a hand may have written one, and
+/// each commit would publish it: so those with one become a single commit on what `origin` has.
+priv fn make_impersonal(
+    place: Place, tree: str, known: Vec<str>,
+) -> Vec<Fact> needs { Disk } fails { std.sys.IoError, NoCommit, Obstacle } {
+    let person = place.person(std.sys.Env.var("HOME") ?? "")? ?? return []
+    let within = known.clone()
+    within.append_cloned(["--", ".holyagent"])
+    let changes: Vec<str> = ["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", "HEAD"]
+    changes.append_cloned(within)
+    let added = [line.clone() for line in asked(tree, changes)?.split("\n") if line.starts_with("+") && !line.starts_with("+++ ")]
+    let (_, facts) = person.neutral_file(std.text.join(added, "\n"))
+    if facts.is_empty() { return [] }
+    let names: Vec<str> = ["log", "--name-only", "--format=", "HEAD"]
+    names.append_cloned(within)
+    let changed: Vec<str> = []
+    for name in asked(tree, names)?.split("\n") {
+        let path = std.path.join(tree, name)
+        if name.is_empty() || changed.contains(name[..]) || !std.sys.Fs.exists(path)? { continue }
+        // A file that is no text holds no fact that could be read in it.
+        let was = try { std.sys.Fs.read_text(path)? } catch { std.Malformed { .. } => continue, _ => ? }
+        let (text, found) = person.neutral_file(was)
+        if found.is_empty() { continue }
+        std.sys.Fs.write_atomic(path, text)?
+        changed.push(name.clone())
+    }
+    if !changed.is_empty() {
+        let add: Vec<str> = ["add", "-f", "--"]
+        add.append_cloned(changed)
+        do_git(tree, add)?
+    }
+    let list: Vec<str> = ["rev-list", "--topo-order", "HEAD"]
+    list.append_cloned(known)
+    let lacking = asked(tree, list)?.split("\n")
+    let oldest = lacking[lacking.len() - 1].clone()
+    let make: Vec<str> = ["commit-tree", asked(tree, ["write-tree"])?, "-m", "chore(state): record changes without personal facts"]
+    let tracking = "refs/remotes/origin/${place.branch}"
+    let base = if has_ref(tree, tracking)? { Option.Some(tracking) } else { answer(tree, ["rev-parse", "--verify", "-q", "$oldest^"])? }
+    if base is .Some(parent) { make.append_cloned(["-p", parent.trim().clone()]) }
+    let _ = asked(tree, ["update-ref", "refs/heads/${place.branch}", asked(tree, make, COMMIT_NS, identity(tree)?)?])?
+    facts
+}
+
 /// Takes what the remote has and sends what it lacks. The lock of the records is held.
 priv fn exchange(
     place: Place, tree: str, is_new: bool,
@@ -136,8 +180,15 @@ priv fn exchange(
             how = .Some(if ahead == 0 { .FastForward } else { .Merge })
         }
     }
-    let missing: Vec<str> = if is_there { ["rev-list", "--count", "$tracking..HEAD"] } else { ["rev-list", "--count", "HEAD", "--not", "--remotes=origin"] }
+    let known: Vec<str> = if is_there { ["--not", tracking.clone()] } else { ["--not", "--remotes=origin"] }
+    let missing: Vec<str> = ["rev-list", "--count", "HEAD"]
+    missing.append_cloned(known)
     let pushed = count_of(asked(tree, missing)?)
+    let facts: Vec<Fact> = []
+    if pushed > 0 {
+        facts = make_impersonal(place, tree, known)?
+        if !facts.is_empty() { pushed = count_of(asked(tree, missing)?) }
+    }
     if pushed > 0 {
         let sent = carry(tree, ["push", "-q", "origin", "refs/heads/$branch:refs/heads/$branch"], PUSH_NS)?
         if !(sent.status is .Code(0)) {
@@ -150,7 +201,9 @@ priv fn exchange(
         }
     }
     let head = asked(tree, ["rev-parse", "--short", "HEAD"])?
-    Synced { mode: .Branch, branch: .Some(branch), remote: .Some("origin"), pulled, pushed, how, head: .Some(head), note: note_of(pulled, pushed, how) }
+    let note = note_of(pulled, pushed, how)
+    if !facts.is_empty() { note.push("; the records named ${words_of(facts)}, and a neutral word is there now") }
+    Synced { mode: .Branch, branch: .Some(branch), remote: .Some("origin"), pulled, pushed, how, head: .Some(head), note }
 }
 
 priv fn why_not(command: str, ran: std.sys.Output) -> str {

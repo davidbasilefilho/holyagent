@@ -8,10 +8,10 @@ import {
   homeDirectory2,
   findCommand,
   Shell
-} from "./chunks/80sf84ea.js";
+} from "./chunks/x1yqm7fq.js";
 import {
   SetupFailure
-} from "./chunks/nd5jh2bb.js";
+} from "./chunks/ny4ws8mq.js";
 import {
   StateIo,
   CorruptRecord,
@@ -21,27 +21,34 @@ import {
   readJson2,
   encodeJson,
   commitFile
-} from "./chunks/ggddp1rp.js";
+} from "./chunks/61a5w9jk.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
   roleTaskReading,
   AgentKind,
-  LaunchEffort
-} from "./chunks/6fdd43hc.js";
+  LaunchEffort,
+  routeFor,
+  agentsFor,
+  isAgentFor
+} from "./chunks/b54zfvdx.js";
 import {
+  STATE_DIRECTORY,
   TRACKED_STATE_PATHSPEC,
   stateDirectory,
   hillclimbsFolder,
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/kfdzf92j.js";
+} from "./chunks/0y1c0pt0.js";
 import {
   inCloudSession,
+  neutralFile,
+  factWords,
   compareShip,
   UnknownRecord,
   InvalidDraft,
+  InvalidTransition,
   problemsOf,
   decodeInput,
   Text,
@@ -55,7 +62,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/xaqfp60z.js";
+} from "./chunks/dhr77tes.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -67,7 +74,11 @@ import {
   goalsToSet,
   IntentId,
   AssignmentId,
+  agentTypeName,
+  launchedModel,
   ranOn,
+  launchProfile,
+  unexplainedRaise,
   pathProblem,
   MAX_SNOOZE_STOPS,
   snoozeIntent,
@@ -85,6 +96,7 @@ import {
   IMMUTABLE_ASSIGNMENT_FIELDS,
   heavyMemory,
   heavySlots,
+  record,
   raiseTier,
   conversationOf,
   isLiveLease,
@@ -127,9 +139,11 @@ import {
   readStateMode,
   readStateBranch,
   saveReport,
-  lastAgyAnswer,
+  readDispatchNote,
   recordThreadTask,
   readThreadTask,
+  writeLaunchNote,
+  lastAgyAnswer,
   sessionOf,
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
@@ -144,13 +158,15 @@ import {
   intentInUse,
   resolveIntent,
   memberLaunch,
+  hostRoute,
+  dispatchedAssignment,
   renderPrompt,
   schemas,
   create,
   update,
   dispatch,
   start,
-  record,
+  record2,
   close,
   accept,
   show,
@@ -188,6 +204,9 @@ import {
   executionConfig,
   makeContext,
   StdinMissing,
+  AgentIdMissing,
+  StateFolderMissing,
+  AgentMismatch,
   plainText,
   describeFailure,
   INPUT_FLAG,
@@ -211,14 +230,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/z2e0st8x.js";
+} from "./chunks/vhcq16tv.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/1wzvxaey.js";
-import {
-  screenExecution
-} from "./chunks/a0dxjme8.js";
+} from "./chunks/0116s4gp.js";
 import {
   fileExists,
   readStdin,
@@ -226,10 +242,13 @@ import {
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/qc2ngxf5.js";
+} from "./chunks/cf7whss7.js";
+import {
+  screenExecution
+} from "./chunks/rr0kkcwv.js";
 import {
   Usage
-} from "./chunks/4dfckb06.js";
+} from "./chunks/50z7ngqw.js";
 import {
   defaultRoles,
   launchProblem,
@@ -241,49 +260,50 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/4fehj0zh.js";
-import"./chunks/nwh872tn.js";
+} from "./chunks/hd47fz0w.js";
+import"./chunks/pnpvassm.js";
 import {
   oneLine,
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/e3pvafwk.js";
+} from "./chunks/z6wf0h2w.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/s57b2zvk.js";
-import"./chunks/q20c0r5w.js";
+} from "./chunks/anfye6h6.js";
+import"./chunks/b0103m1r.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/ezs4qryt.js";
-import"./chunks/wvzb1s3f.js";
-import"./chunks/egcpddad.js";
+} from "./chunks/41dh5e78.js";
+import"./chunks/zgf5gqcc.js";
+import"./chunks/0vmwh0k5.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/ntb6tmnd.js";
+} from "./chunks/htby5ntc.js";
 import {
   shellLive
-} from "./chunks/se18sp6s.js";
+} from "./chunks/b6kgavgf.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
   t3ChildThread,
+  stripWorkTreeLine,
   t3DispatchedTask,
   specialistDenial,
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/q45n3ay5.js";
-import"./chunks/n8gt5m2b.js";
+} from "./chunks/3709mykd.js";
+import"./chunks/sf5839ep.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/5q2by66f.js";
+} from "./chunks/1vjp7q43.js";
 import {
   is,
   decodeUnknownEffect,
@@ -308,10 +328,10 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/v5ab6qhg.js";
+} from "./chunks/fmeq8k8z.js";
 import {
   TaggedError
-} from "./chunks/v90m20sb.js";
+} from "./chunks/y1j28c45.js";
 import {
   some,
   isNone,
@@ -333,6 +353,7 @@ import {
   die2,
   try_,
   flatMap,
+  tap,
   result,
   map3,
   as,
@@ -357,7 +378,7 @@ import {
   ensuring,
   uninterruptible,
   runPromise
-} from "./chunks/4v7v3p63.js";
+} from "./chunks/txsk0qf7.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
@@ -867,10 +888,11 @@ var usages = {
     ]
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS} [--decides <text>]) [--work-tree <path>] [--provider <name>]`,
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
-      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `decides`, `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      "--decides <text> names what the specialist has to judge for itself on a new draft. A new Worker.implementation draft without --decides is created and started as Worker.mechanical (light tier), with `why` saying so; with --decides, it stays Worker.implementation and appends `Left to you to decide: <text>` as the last paragraph of its objective. On any other role, --decides is only appended to the objective. --id keeps the existing Assignment's role.",
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
       "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
       ...DRAFT_NOTES
@@ -1109,7 +1131,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const dispatching = command === "assignment dispatch";
   const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
-    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one } : { "id-only": toggle }
+    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one, decides: one } : { "id-only": toggle }
   });
   const problems = [
     ...misread,
@@ -1146,6 +1168,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const roleTask = value(args, "role-task");
   const objective = value(args, "objective");
   const role = value(args, "role");
+  const decides = dispatching ? value(args, "decides") : undefined;
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
     problems.push("Missing --role-task");
@@ -1190,9 +1213,10 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...args.values["serves"] === undefined ? {} : { serves },
     ...intentId === undefined ? {} : { intentId },
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
-    ...args.switches.has("screen") ? { screen: true } : {}
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...decides === undefined ? {} : { decides }
   };
-  const input = yield* decode2(schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
+  const input = yield* decode2(dispatching ? schemas.dispatch.members[1] : schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
   if (problems.length > 0)
     return yield* invalid(usage, problems.join("; "));
   const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
@@ -1411,16 +1435,127 @@ var ifGiven = (read) => read.pipe(timeout("2 seconds"), orElseSucceed(() => {
   return;
 }));
 
-import { join } from "path";
+import { realpath } from "fs/promises";
+import { join, resolve } from "path";
+
+import { stat } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat(directory)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+
+var launchTransition = (snapshot, id, agentId, launchedAs) => gen(function* () {
+  const assignment = yield* findAssignment(snapshot.project, id);
+  const route = routeFor(assignment.roleTask);
+  const launched = launchedAs?.type === undefined ? undefined : agentTypeName(launchedAs.type, launchedAs.host);
+  if (launchedAs !== undefined && (launched === undefined || !isAgentFor(route, assignment.screen, launched)))
+    return yield* new AgentMismatch({
+      expected: agentsFor(route, assignment.screen).join(" or "),
+      launched: launchedAs.type
+    });
+  const profile = launchProfile(route, launchedAs ?? {});
+  return yield* record(snapshot.project, snapshot.specialists, id, agentId === undefined ? { launched: false } : { launched: true, agentId, ...profile });
+});
+var recordedLaunch = (launch) => {
+  const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined;
+  if (id === undefined)
+    return succeed3(undefined);
+  const { agentId } = launch;
+  const attempt = gen(function* () {
+    if (agentId === undefined)
+      return yield* new AgentIdMissing;
+    const { root, directory } = yield* resolveState(launch.cwd, launch.env, "peek", false);
+    if (!(yield* hasStateFolder(directory)))
+      return yield* new StateFolderMissing;
+    const type = launch.type;
+    const { assignment } = yield* readOpenState(directory).pipe(flatMap((snapshot) => gen(function* () {
+      const found = yield* findAssignment(snapshot.project, id);
+      const host = launch.host ?? found.specialist?.host;
+      return yield* launchTransition(snapshot, id, agentId, {
+        type: typeof type === "string" ? type : undefined,
+        effort: launch.effort,
+        model: launch.model,
+        host,
+        route: yield* hostRoute(host, found, root, launch.env, typeof type === "string" ? type : undefined)
+      });
+    })));
+    const { specialist } = assignment;
+    if (specialist === undefined)
+      return yield* new InvalidTransition({
+        id: assignment.id,
+        state: assignment.state,
+        action: "record the launch of"
+      });
+    yield* writeLaunchNote(directory, {
+      assignmentId: assignment.id,
+      agentId,
+      ...launchedModel(specialist),
+      ...specialist.tier === undefined ? {} : { tier: specialist.tier },
+      ...specialist.kind === undefined ? {} : { kind: specialist.kind }
+    });
+    return unexplainedRaise(specialist) === undefined ? undefined : `\`${id}\` launched above its dispatched tier. Record why with \`holyagent-cli assignment raise ${id} --reason "<why>"\`.`;
+  });
+  return (launch.waitMs === undefined ? attempt : attempt.pipe(timeout(launch.waitMs))).pipe(catch_((error) => {
+    const record = `holyagent-cli assignment record ${id}`;
+    const failure = describeFailure(error);
+    const step = failure.tag === "AgentMismatch" ? `Run \`${record} --failed\`.` : `Run \`${record} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` (or \`--failed\`).`;
+    return succeed3(`Could not record \`${id}\` (${failure.message}). ${step}`);
+  }));
+};
+
+var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed3(task) : readDispatchNote(task.assignmentId).pipe(map3((note) => {
+  if (note === undefined)
+    return task;
+  const folder = task.folder ?? note.folder;
+  const briefPath = task.briefPath ?? note.briefPath;
+  const workTree = task.workTree ?? note.workTree;
+  return {
+    ...task,
+    folder,
+    briefPath,
+    workTree
+  };
+}));
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
-  return thread === undefined ? succeed3(undefined) : readThreadTask(thread);
+  return thread === undefined ? succeed3(undefined) : readThreadTask(thread).pipe(flatMap((task) => task === undefined ? succeed3(undefined) : enrichTask(task)));
 };
-var takeThreadTask = (env, message) => {
+var recordThreadLaunch = (thread, task, env, cwd, host) => gen(function* () {
+  const folder = task.folder ?? cwd;
+  const { directory } = yield* resolveState(folder, env, "peek", false);
+  if (!(yield* hasStateFolder(directory)))
+    return;
+  const snapshot = yield* readOpenState(directory);
+  const found = yield* findAssignment(snapshot.project, task.assignmentId);
+  if (found.specialist?.agentId === thread)
+    return;
+  yield* recordedLaunch({
+    prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
+    type: task.agent,
+    agentId: thread,
+    host,
+    cwd: folder,
+    env
+  });
+}).pipe(ignore);
+var takeThreadTask = (env, message, host, cwd) => {
   const thread = t3ChildThread(env);
   const task = message === undefined ? undefined : t3DispatchedTask(message);
-  return thread === undefined || task === undefined ? succeed3(undefined) : recordThreadTask(thread, task).pipe(ignore, as(task));
+  if (thread === undefined || task === undefined)
+    return succeed3(undefined);
+  return enrichTask(task).pipe(tap((full) => recordThreadTask(thread, full).pipe(ignore)), tap((full) => host !== undefined && cwd !== undefined ? recordThreadLaunch(thread, full, env, cwd, host) : void_));
 };
+var realOf = (path) => tryPromise(() => realpath(path)).pipe(orElseSucceed(() => resolve(path)));
+var sameFolder = (a, b) => all([realOf(a), realOf(b)]).pipe(map3(([x, y]) => x === y));
+var readThreadBrief = (task, cwd) => gen(function* () {
+  const full = yield* enrichTask(task);
+  if (full.briefPath === undefined)
+    return;
+  const text = yield* readText2(full.briefPath).pipe(orElseSucceed(() => {
+    return;
+  }));
+  if (text === undefined)
+    return;
+  const brief = text.trimEnd();
+  return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
+});
 var agentFile = (folder, { agent }) => join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
 var threadDenial = (env, tool) => tool === undefined ? succeed3(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
@@ -1446,16 +1581,16 @@ var messages = (text) => text.split(/\n+(?=## )/).reduce((parts, section) => {
 `);
   return Buffer.byteLength(joined) > AGY_MESSAGE_BYTES ? [...parts, section] : [...parts.slice(0, -1), joined];
 }, []);
-var agySessionContext = (env, payload = {}, rules, task) => {
+var agySessionContext = (env, payload = {}, rules, task, brief) => {
   if (isSubagent(payload))
     return [];
   const folder = env["PLUGIN_ROOT"] || undefined;
   if (!inT3Thread("agy", env))
     return folder === undefined ? [] : [takeover(folder)];
   if (task !== undefined && folder !== undefined && rules !== undefined)
-    return messages(`${specialistLead(task, folder)}
+    return messages([specialistLead(task, folder), rules, brief].filter((part) => part !== undefined).join(`
 
-${rules}`);
+`));
   if (rules !== undefined)
     return messages(`${rules}
 
@@ -1476,13 +1611,15 @@ var AGY_SESSION_START = {
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) => gen(function* () {
+  run: ({ env, cwd }) => gen(function* () {
     const payload = yield* readPayload;
     const folder = env["PLUGIN_ROOT"] || undefined;
+    const here = payload.cwd ?? cwd;
     const inThread = inT3Thread("agy", env) && folder !== undefined && !isSubagent(payload);
-    const task = inThread ? (yield* takeThreadTask(env, payload.lastUserInput)) ?? (yield* threadTask(env)) : undefined;
+    const task = inThread ? (yield* takeThreadTask(env, payload.lastUserInput, "agy", here)) ?? (yield* threadTask(env)) : undefined;
     const rules = inThread ? yield* readRules(task === undefined ? rootFile(folder) : agentFile(folder, task)) : undefined;
-    const context = agySessionContext(env, payload, rules, task);
+    const brief = inThread && task !== undefined ? yield* readThreadBrief(task, here) : undefined;
+    const context = agySessionContext(env, payload, rules, task, brief);
     return new Bare(JSON.stringify(context.length === 0 ? {} : {
       injectSteps: context.map((message) => ({
         systemMessage: { systemMessage: message }
@@ -1921,11 +2058,13 @@ var coreCommand = (name) => (call) => gen(function* () {
         };
         const started = yield* dispatch(context, input);
         const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`;
+        const why = started.why === undefined ? started.room?.reason : started.room === undefined ? started.why : `${started.why}; ${started.room.reason}`;
         const directive = present({
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
           target: started.target,
           ...roomOutput(started.room),
+          why,
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
@@ -2000,7 +2139,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         if (known.state === "Running" && known.specialist?.agentId === agent && !(yield* launchPending(context, id)))
           return present({ id, state: known.state, agent, alreadyRecorded: true });
       }
-      const found = yield* record(context, agent === undefined ? { id, failed: true } : {
+      const found = yield* record2(context, agent === undefined ? { id, failed: true } : {
         id,
         agent,
         ...type === undefined ? {} : { type },
@@ -2184,8 +2323,8 @@ var coreCommand = (name) => (call) => gen(function* () {
   }
 });
 
-import { readFile as readFile2, stat } from "fs/promises";
-import { resolve } from "path";
+import { readFile as readFile2, stat as stat2 } from "fs/promises";
+import { resolve as resolve2 } from "path";
 
 var Line = String2.check(isPattern(/\S/));
 var StepsOf50 = Int.check(isBetween({ minimum: 0, maximum: 1000 }), isMultipleOf(50));
@@ -2263,7 +2402,7 @@ var reviewPrompt = (assignment, goal, change) => {
 };
 var delegatePrompt = (assignment, goal, workTree) => [
   PREFACE,
-  `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. The brief asks for a report at its end: give it as your answer.`,
+  `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. Your answer is the report: what you changed, the checks you ran and what they showed, then an \`evidence:\` line followed by one \`<criterion number or evidence label>: <support>\` line for each blocking criterion and required evidence label.`,
   "",
   renderPrompt(assignment, "council member", goal, { root: workTree })
 ].join(`
@@ -2464,7 +2603,7 @@ var secondsOf = (args, usage) => {
 var UNIFIED_DIFF_HEADER = /^\s*(?:diff --git |--- )/;
 var readDiff = (path) => {
   const refuse = (reason) => new CouncilRefused({ reason: `the diff file ${reason}` });
-  return tryPromise({ try: () => stat(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
+  return tryPromise({ try: () => stat2(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
     try: () => readFile2(path, "utf8"),
     catch: () => refuse("cannot be read")
   })), flatMap((text) => text.trim() === "" ? fail3(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail3(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail3(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed3(text)));
@@ -2521,7 +2660,7 @@ var runAssignmentMember = (call) => gen(function* () {
       member,
       target: { role, roleTask: assignment.roleTask, screen: assignment.screen }
     });
-    const diff = diffFile === undefined ? undefined : yield* readDiff(resolve(call.cwd, diffFile));
+    const diff = diffFile === undefined ? undefined : yield* readDiff(resolve2(call.cwd, diffFile));
     const delegates = role === "delegate";
     return yield* withWorkTree({
       repo: call.root,
@@ -2596,6 +2735,7 @@ var EDIT_NOTES = [
 ];
 var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
+  "a new draft with roleTask Worker.implementation and no decides is created and started as Worker.mechanical (light tier), with `why` saying so; pass `decides` (text) to keep Worker.implementation and append `Left to you to decide: <text>` as the last paragraph of its objective. On any other role `decides` is only appended to the objective. An existing Assignment dispatched with `id` keeps its role",
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
@@ -2669,7 +2809,7 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with optional decides: text, workTree and provider; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
@@ -2876,7 +3016,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/5j8rvc1m.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/9n1eq718.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2899,7 +3039,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/y99rhfvp.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/fvn2ff6t.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3366,7 +3506,7 @@ var skillFileState = (text, rendered) => {
   return claimed !== undefined && sha256(text.replace(HASH_LINE, `  hash: "${NO_HASH}"`)) === claimed ? "outdated" : "edited";
 };
 
-import { lstat, realpath, rm as rm3, rmdir } from "fs/promises";
+import { lstat, realpath as realpath2, rm as rm3, rmdir } from "fs/promises";
 import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join6, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
@@ -3376,7 +3516,7 @@ var EXCLUDE_MARK = "# added by holyagent (generated hillclimb skills)";
 var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName("*")}/`);
 var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
-var realPathOf = (path) => io(path, () => realpath(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
+var realPathOf = (path) => io(path, () => realpath2(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname2(path);
   return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join6(real, basename(path))));
 }))));
@@ -3387,7 +3527,7 @@ var under = (base, real) => {
   return path !== "" && !path.startsWith("..") && !isAbsolute2(path);
 };
 var staysInside = (root, path) => gen(function* () {
-  const realRoot = yield* io(root, () => realpath(root));
+  const realRoot = yield* io(root, () => realpath2(root));
   const real = yield* realPathOf(join6(root, path));
   return SKILL_TARGETS.some(({ folder }) => under(join6(realRoot, folder), real));
 });
@@ -4131,7 +4271,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { availableParallelism, tmpdir as tmpdir2 } from "os";
-import { dirname as dirname3, resolve as resolve2 } from "path";
+import { dirname as dirname3, resolve as resolve3 } from "path";
 
 import { existsSync, readFileSync } from "fs";
 import { freemem, totalmem } from "os";
@@ -4531,14 +4671,14 @@ var leaseRun = {
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
       const started = (child) => {
         if (!first && !switches.has("measure"))
-          giveWay(child.pid);
+          giveWay(child);
         onStart?.(child);
       };
       return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map3((code) => new Passed(code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    const inside = held !== "" && dirname3(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
+    const inside = held !== "" && dirname3(resolve3(held)) === resolve3(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
     const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
     const took = inside ? {} : yield* lastTook(directory, named);
@@ -4717,7 +4857,7 @@ var MIGRATE_COMMANDS = [
   }
 ];
 
-import { resolve as resolve3 } from "path";
+import { resolve as resolve4 } from "path";
 var row = ({ id, text, path, project, intent, at }) => ({
   id,
   text,
@@ -4752,7 +4892,7 @@ var NOTE_COMMANDS = [
       return row(yield* addNote(call.env, {
         text,
         project: call.root,
-        ...path === undefined ? {} : { path: resolve3(call.cwd, path) },
+        ...path === undefined ? {} : { path: resolve4(call.cwd, path) },
         ...intent === undefined ? {} : { intent }
       }));
     })
@@ -4837,7 +4977,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/fg8s2nr3.js"));
+var detectModule = () => promise(() => import("./chunks/42j87vss.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4876,7 +5016,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/zt8jyqfv.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/h1w00ydd.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5084,8 +5224,8 @@ var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
   };
 });
 
-import { stat as stat2 } from "fs/promises";
-import { dirname as dirname4 } from "path";
+import { readFile as readFile4, stat as stat3, writeFile } from "fs/promises";
+import { dirname as dirname4, join as join12 } from "path";
 
 var TOLD_GAP_MS = 30 * 60000;
 var TAIL_BYTES = 8 * 1024 * 1024;
@@ -5126,7 +5266,7 @@ var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config"
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
   const worktree = dirname4(tree.directory);
-  const present = yield* io(worktree, () => stat2(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+  const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
   if (!present)
     return;
   const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -5149,6 +5289,51 @@ var summary = (pulled, pushed, how) => {
   const sent = pushed > 0 ? `pushed ${commits(pushed)}` : "";
   return taken === "" && sent === "" ? "already in sync with the remote" : [taken, sent].filter((part) => part !== "").join(", ");
 };
+var makeImpersonal = (worktree, directory, env, resolved, known, base) => gen(function* () {
+  const none = [];
+  const person = yield* personHere(directory, env, resolved);
+  if (person === undefined)
+    return none;
+  const within = ["HEAD", ...known, "--", STATE_DIRECTORY];
+  const patch = ["log", "-p", "-U0", "--no-color", "--no-ext-diff", "--format=", ...within];
+  const added = (yield* gitOut(worktree, env, patch)).split(`
+`).filter((line) => line.startsWith("+") && !line.startsWith("+++ "));
+  const { facts } = neutralFile(person, added.join(`
+`));
+  if (facts.length === 0)
+    return none;
+  const names = yield* gitOut(worktree, env, ["log", "--name-only", "--format=", ...within]);
+  const changed = [];
+  for (const name of new Set(names.split(`
+`).filter((each) => each !== ""))) {
+    const path = join12(worktree, name);
+    const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed3("") : fail3(error)));
+    const said = neutralFile(person, text);
+    if (said.facts.length === 0)
+      continue;
+    yield* io(path, () => writeFile(path, said.text));
+    changed.push(name);
+  }
+  if (changed.length > 0)
+    yield* gitOut(worktree, env, ["add", "-f", "--", ...changed]);
+  const lacking = yield* gitOut(worktree, env, ["rev-list", "--topo-order", "HEAD", ...known]);
+  const before = yield* git(worktree, env, [
+    "rev-parse",
+    "--verify",
+    "-q",
+    base ?? `${lacking.split(`
+`).at(-1)}^`
+  ]);
+  const commit = yield* gitOut(worktree, yield* committing(worktree, env), [
+    "commit-tree",
+    yield* gitOut(worktree, env, ["write-tree"]),
+    "-m",
+    "chore(state): record changes without personal facts",
+    ...before.code === 0 ? ["-p", before.stdout.trim()] : []
+  ]);
+  yield* gitOut(worktree, env, ["update-ref", `refs/heads/${resolved.branch}`, commit]);
+  return facts;
+});
 var syncState = (cwd, env) => gen(function* () {
   const found = yield* resolveState(cwd, env, "ifPresent");
   const resolved = found.resolved;
@@ -5239,7 +5424,12 @@ Commit or discard them there, then run state sync again`);
         how = "merge";
       }
     }
-    const pushed = Number(yield* gitOut(where, env, remoteHas ? ["rev-list", "--count", `${tracking}..HEAD`] : ["rev-list", "--count", "HEAD", "--not", `--remotes=${REMOTE}`]));
+    const known = ["--not", remoteHas ? tracking : `--remotes=${REMOTE}`];
+    const lacking = gitOut(where, env, ["rev-list", "--count", "HEAD", ...known]).pipe(map3(Number));
+    let pushed = yield* lacking;
+    const facts = pushed === 0 ? [] : yield* makeImpersonal(where, tree.directory, env, { ...resolved, branch }, known, remoteHas ? tracking : undefined);
+    if (facts.length > 0)
+      pushed = yield* lacking;
     if (pushed > 0) {
       const pushedRef = yield* overNetwork(where, env, ["push", "-q", REMOTE, `refs/heads/${branch}:refs/heads/${branch}`], PUSH_TIMEOUT_MS);
       if (pushedRef.code !== 0) {
@@ -5261,7 +5451,7 @@ Nothing was forced and the remote is unchanged; fix what it names or run state s
       pushed,
       ...how === undefined ? {} : { how },
       head,
-      note: summary(pulled, pushed, how)
+      note: `${summary(pulled, pushed, how)}${facts.length === 0 ? "" : `; the records named ${factWords(facts)}, and a neutral word is there now`}`
     };
   }));
 });
@@ -5351,13 +5541,13 @@ var STATE_COMMANDS = [
 ];
 
 import { existsSync as existsSync2 } from "fs";
-import { resolve as resolve4 } from "path";
-var repository = () => promise(() => import("./chunks/9t0ndb91.js"));
-var scheduler = () => promise(() => import("./chunks/ngaetrhg.js"));
+import { resolve as resolve5 } from "path";
+var repository = () => promise(() => import("./chunks/tc1xqw9f.js"));
+var scheduler = () => promise(() => import("./chunks/014aqx8p.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/5h5z5cjy.js")),
-  promise(() => import("./chunks/easv5em9.js"))
+  promise(() => import("./chunks/bw3eeh70.js")),
+  promise(() => import("./chunks/vnw8ha82.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5424,8 +5614,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/je0mcv2s.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/4ax7d25e.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/r5t617qn.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/6vwkh3av.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5547,9 +5737,9 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/50zphyy3.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/kenb4dzd.js"));
       if (from !== undefined && to !== undefined) {
-        const [source, target] = [resolve4(call.cwd, from), resolve4(call.cwd, to)];
+        const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
           return yield* new Usage({
             message: `There is no folder ${source}`,
@@ -5604,7 +5794,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/zkkq91xt.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/aeafk6qa.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5636,10 +5826,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/z12f361p.js")),
+  promise(() => import("./chunks/ksbz93fj.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/9h6ykwt0.js"));
+var meterModule = () => promise(() => import("./chunks/h0tqst1s.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -5723,8 +5913,8 @@ var AGENT_PROFILE = {
 };
 
 import { constants, fstatSync } from "fs";
-import { open, stat as stat3 } from "fs/promises";
-import { resolve as resolve5 } from "path";
+import { open, stat as stat4 } from "fs/promises";
+import { resolve as resolve6 } from "path";
 
 var PI_PROJECT_FLAG = "--project";
 var projectOf = (args) => args[0] === PI_PROJECT_FLAG && args[1] !== undefined ? { directory: args[1], rest: args.slice(2) } : { directory: undefined, rest: args };
@@ -5918,7 +6108,7 @@ var aliasesStdin = (file) => try_({ try: () => fstatSync(0), catch: () => {
 } }).pipe(map3((stdin) => stdin.isFile() && stdin.dev === file.dev && stdin.ino === file.ino), orElseSucceed(() => false));
 var readAgentReport = (path, flag) => gen(function* () {
   const fail = () => agentReportError(path, flag);
-  const file = yield* tryPromise({ try: () => stat3(path), catch: fail });
+  const file = yield* tryPromise({ try: () => stat4(path), catch: fail });
   if (!file.isFile() || (yield* aliasesStdin(file)))
     return yield* fail();
   return yield* acquireUseRelease(tryPromise({
@@ -5996,9 +6186,9 @@ var projectContext = (given, host, surface) => gen(function* () {
       message: "Missing project directory",
       hint: `Give a directory after ${PI_PROJECT_FLAG}.`
     });
-  const cwd = resolve5(host.cwd, directory);
+  const cwd = resolve6(host.cwd, directory);
   const location = yield* tryPromise({
-    try: () => stat3(cwd),
+    try: () => stat4(cwd),
     catch: (cause) => new StateIo({ path: cwd, cause })
   });
   if (!location.isDirectory())
@@ -6100,10 +6290,10 @@ var execute = (given, initialHost, surface, profile) => gen(function* () {
   const capture = (text) => sync3(() => void emitted.push(text));
   const write = surface === "agent" ? capture : host.emit ?? capture;
   const emit = (text) => write(plainText(text));
-  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve5(host.cwd, adapted.reportFile), adapted.fileFlag);
+  const report = adapted?.reportFile === undefined ? undefined : yield* readAgentReport(resolve6(host.cwd, adapted.reportFile), adapted.fileFlag);
   if (surface === "agent" && command.path.join(" ") === "assignment reports") {
-    const path = resolve5(host.cwd, args.positionals[0] ?? "");
-    const source = yield* tryPromise(() => stat3(path)).pipe(orElseSucceed(() => {
+    const path = resolve6(host.cwd, args.positionals[0] ?? "");
+    const source = yield* tryPromise(() => stat4(path)).pipe(orElseSucceed(() => {
       return;
     }));
     if (source !== undefined && (yield* aliasesStdin(source)))

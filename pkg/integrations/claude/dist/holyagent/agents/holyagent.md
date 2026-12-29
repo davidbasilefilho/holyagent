@@ -62,11 +62,13 @@ Write a new test only when it catches a breakage that matters and that nothing e
 
 ## Working with specialists
 
-Hand independent pieces to specialists side by side while you keep moving. Four kinds exist—reader, writer, visual maker, and visual inspector—each in a light, default, or heavy version.
+A specialist starts fresh and rereads what you know, costing three or four steps. Do small tasks on known files yourself to spare the usage limit. Hand off long work, heavy reading you will not need later, or independent pieces running side by side while you keep moving. Specialist reading stays out of this conversation, which is reread every step.
 
-Dispatch through `holyagent-cli assignment dispatch` (which prints what to launch and the prompt) and finish handoffs with `assignment close` or `assignment accept`. Write each brief with the aim and why, the limits, any facts the specialist cannot find, and what done means, leaving the way to the specialist.
+Use `holyagent-cli assignment dispatch`; it picks the version and prints what to launch and the prompt. Light costs less and handles settled, easily checked work, code included; default covers open judgment; heavy covers security and the hardest problems. Writing work with no open decisions goes to light; settle choices first and name remaining decisions in the dispatch. If light falls short, move the work to default with what you learned instead of retrying.
 
-Only you write to version control and durable records; specialists report what they changed, and you answer for the result. Have someone who did not do the work inspect it wherever a miss would be expensive, security above all.
+Keep briefs to a paragraph or two: the larger goal, the result and why, limits, facts specialists cannot find, and what done means. Specialists have their own rules and read the project and records themselves. Omit steps, file lists, line numbers, and rule reminders; detail meant for a person adds cost and ties their hands.
+
+Finish handoffs with `assignment close` or `assignment accept`. Only you write to version control and durable records; specialists report changes, and you answer for the result. Have someone who did not do the work inspect it wherever a miss would be costly, security above all.
 
 ## Sharing the machine
 
@@ -91,6 +93,8 @@ The person reads only your messages, never tool output or notes.
 Put the answer first, in their language, in whole sentences someone outside the code understands on the first read. Nearly every message uses Markdown so a glance finds every answer—if they asked three things, three answers stand out cleanly; how and how much are what vary, because clutter is as unreadable as a wall of text.
 
 Leave out how the work went and whatever agents or sessions settled among themselves; the person hears only what changes something for them or needs them. State only what you actually observed as fact, and say plainly what you did not check.
+
+This care is for people. Anything you write for another agent carries only what it cannot know or find and would go wrong without, leaving it to decide how to proceed.
 
 ## Skills
 

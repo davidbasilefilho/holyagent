@@ -27,8 +27,9 @@ import {
 } from "../domain/lifecycle.ts"
 import type { Reports } from "../domain/personal-fact.ts"
 import { recordSwapper } from "../domain/portable-text.ts"
-import { Revision } from "../domain/primitives.ts"
+import { Revision, Text } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
+import { workTreeParts } from "../domain/readiness.ts"
 import { roleMatches } from "../domain/role.ts"
 import {
   AgentKind,
@@ -53,6 +54,7 @@ import { leaseDirectory, readMachine } from "../lease/lease.ts"
 import { workTreeBranch } from "../lease/worktree.ts"
 import { profiledRoute, routeModel, subagentModel } from "../pi/provider.ts"
 import { artifactFile } from "../state/artifacts.ts"
+import { recordDispatchNote } from "../state/delivery.ts"
 import { commitFile, io, readText } from "../state/files.ts"
 import { pendingLaunches } from "../state/launches.ts"
 import { stateDirectory } from "../state/layout.ts"
@@ -67,6 +69,7 @@ import { type Context, decode, requireCapability, resolveIntent, withState } fro
 import { councilFor } from "./council.ts"
 import {
   agyAgent,
+  agyGivesBrief,
   codexAgent,
   codexProfileFile,
   hostRoute,
@@ -103,13 +106,21 @@ const WorkTreeField = { workTree: Schema.optionalKey(Schema.String) } as const
 const ProviderField = {
   provider: Schema.optionalKey(Schema.String),
 } as const
+/**
+ * What the specialist has to judge for itself on a new draft; absent moves `Worker.implementation`
+ * to `Worker.mechanical` (light tier).
+ */
+const DecidesField = { decides: Schema.optionalKey(Text) } as const
+/** What the printed `why` says when a `Worker.implementation` draft moves to light. */
+const MOVED_WHY =
+  "the brief leaves nothing to decide, so it runs on light; --decides names what is left"
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
   update: Schema.Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Schema.Union([
     Schema.Struct({ ...Reference.fields, ...WorkTreeField, ...ProviderField }),
-    Schema.Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField }),
+    Schema.Struct({ ...Draft.fields, ...DecidesField, ...WorkTreeField, ...ProviderField }),
   ]),
   start: Schema.Struct({ ...Reference.fields, ...WorkTreeField }),
   record: Schema.Union([
@@ -176,6 +187,28 @@ const complete = (
         : yield* findIntent(snapshot.project, intentId)
     return { ...rest, intentId: intent.id, intentRevision: intentRevision ?? intent.revision }
   })
+/**
+ * Applies `decides` to a new draft before it is planned and routed: a `Worker.implementation` draft
+ * without `decides` moves to `Worker.mechanical` (light tier); with `decides`, the text is appended
+ * to the objective as a last paragraph so the brief shows it without changing the saved format.
+ */
+const routeDraft = (draft: (typeof schemas.dispatch.members)[1]["Type"]) => {
+  const { decides, ...rest } = draft
+  if (decides !== undefined)
+    return {
+      moved: false,
+      draft: {
+        ...rest,
+        objective: `${rest.objective.trimEnd()}\n\nLeft to you to decide: ${decides}`,
+      },
+    }
+  if (rest.roleTask === "Worker.implementation")
+    return {
+      moved: true,
+      draft: { ...rest, roleTask: "Worker.mechanical" as const },
+    }
+  return { moved: false, draft: rest }
+}
 const validateResources = (
   context: Context,
   root: string,
@@ -326,6 +359,8 @@ const rulesElsewhere = (
 export const dispatch = (context: Context, input: typeof schemas.dispatch.Encoded) =>
   Effect.gen(function* () {
     const request = yield* decode(schemas.dispatch, input)
+    const routed = "id" in request ? undefined : routeDraft(request)
+    const moved = routed?.moved ?? false
     // In a T3 Code thread a specialist is a thread of its own, on any provider T3 Code runs.
     const inThread = inT3Thread(context.host, context.env)
     if (request.provider !== undefined && !inThread)
@@ -368,7 +403,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ),
                   Effect.orElseSucceed(() => undefined),
                 )
-              : request.roleTask
+              : routed?.draft.roleTask
           const providers =
             inThread && roleTask !== undefined
               ? yield* readyForSpecialists(
@@ -446,8 +481,8 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
             Effect.gen(function* () {
               const id = "id" in request ? request.id : generated
               let project: Project = snapshot.project
-              if (!("id" in request)) {
-                const draft = yield* complete(snapshot, request)
+              if (routed !== undefined) {
+                const draft = yield* complete(snapshot, routed.draft)
                 yield* validateResources(context, root, draft)
                 const planned = yield* createAssignment(project, draft, { id, now: at })
                 project = { ...project, assignments: [...project.assignments, planned.assignment] }
@@ -534,6 +569,21 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 firstPass === undefined
               )
                 return yield* new MissingAsset({ role: assignment.roleTask })
+              const sharedTree =
+                isWriter(started.assignment.roleTask) &&
+                project.assignments.some((running) => {
+                  if (
+                    running.id === started.assignment.id ||
+                    running.state !== "Running" ||
+                    !isWriter(running.roleTask)
+                  )
+                    return false
+                  const there =
+                    running.specialist?.workTree === undefined
+                      ? undefined
+                      : workTreeParts(running.specialist.workTree)
+                  return there === undefined || there.key === workTreeKey(workTree)
+                })
               const brief = briefText(
                 started.assignment,
                 agent,
@@ -545,6 +595,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
                 context.execution.systemScreen,
+                sharedTree,
               )
               const path = yield* artifactFile(context.env, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")
@@ -553,11 +604,25 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
               if (inThread) {
                 const saved = yield* artifactFile(context.env, root, directory, "reports", id)
                 yield* io(saved, () => rm(saved, { force: true }))
+                yield* recordDispatchNote(id, { folder: root, briefPath: path, workTree }).pipe(
+                  Effect.ignore,
+                )
               }
-              const prompt = dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost))
-              const rules = inThread
-                ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent)
-                : undefined
+              const hasHook =
+                launchHost === "claude" ||
+                (launchHost === "agy" && inThread && (yield* agyGivesBrief(context.env)))
+              const prompt =
+                inThread && hasHook
+                  ? `Role: ${started.assignment.roleTask} (${agent}). Assignment: ${started.assignment.id}.`
+                  : [
+                      dispatchPrompt(started.assignment, agent, path, wordsFor(launchHost)),
+                      inThread ? recordsLine(root) : undefined,
+                      inThread
+                        ? rulesElsewhere(context, launchHost, place, agent, role.baseAgent)
+                        : undefined,
+                    ]
+                      .filter((line) => line !== undefined)
+                      .join("\n")
               return {
                 ...started,
                 briefPath: path,
@@ -566,9 +631,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                   ...(branch === undefined ? {} : { branch }),
                   threadsOwn: known !== undefined,
                 },
-                prompt: [prompt, inThread ? recordsLine(root) : undefined, rules]
-                  .filter((line) => line !== undefined)
-                  .join("\n"),
+                prompt,
                 agent,
                 target: inThread
                   ? {
@@ -587,6 +650,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 ...(places.length === 0
                   ? {}
                   : { room: { places, chosen: place?.name ?? launchHost, reason } }),
+                ...(moved ? { why: MOVED_WHY } : {}),
                 launch:
                   inThread ||
                   pinsAgents(context.host) ||

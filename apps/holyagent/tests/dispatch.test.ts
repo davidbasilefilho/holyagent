@@ -38,7 +38,10 @@ const setUp = (): NonNullable<Call["files"]> => ({
       ]),
     ),
   ),
+  [AGY_PLUGIN]: '{"version":"0.6.5"}',
 })
+
+const AGY_PLUGIN = `../home/.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/plugin.json`
 
 const plugin = () => ({ CLAUDE_PLUGIN_ROOT: `${root}/plugin` })
 
@@ -81,6 +84,13 @@ test("starts a specialist of every role, by a draft and by its id", async () => 
     [
       { ...FIRST, files: setUp() },
       ...RoleTask.literals.map((role) => call(`assignment dispatch ${draft(role)}`, { env })),
+      call(
+        `assignment dispatch ${draft("Worker.implementation", "--decides 'which layout'").replace("src/Worker.implementation", "src/Worker.implementation-decides")}`,
+        { env },
+      ),
+      call(`assignment dispatch ${draft("Reviewer.code", "--decides 'what to focus on'")}`, {
+        env,
+      }),
       call(`assignment create ${draft("Reviewer.code")}`, { as: "one" }),
       call("plan", { env }),
       call("assignment dispatch --id $one", { env }),
@@ -129,7 +139,7 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
   const env = { ...plugin(), ...AMPLE, ...THREAD }
   const dispatch = (role: string, more = "") =>
     call(`assignment dispatch ${draft(role, more)}`, { env })
-  await both(
+  const { told } = await both(
     [
       {
         ...FIRST,
@@ -167,9 +177,45 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
           }),
         },
       },
+      // The hook of an earlier plugin gives no brief; a prerelease of the first one that does counts.
+      {
+        ...dispatch("Explorer.map", "--provider agy"),
+        files: { [AGY_PLUGIN]: '{"version":"0.6.4"}' },
+      },
+      {
+        ...dispatch("Explorer.lookup", "--provider agy"),
+        files: { [AGY_PLUGIN]: '{"version":"0.6.5-dev.1"}' },
+      },
     ],
     "local",
   )
+  const promptOf = (index: number) => {
+    const out = told[index]?.stdout ?? ""
+    const line = /^prompt: (.+)$/m.exec(out)?.[1] ?? ""
+    return line.startsWith('"') ? (JSON.parse(line) as string) : line
+  }
+  // agy (with plugin) and claude get the one-line prompt; codex and unknown providers keep the longer one.
+  expect(promptOf(1)).toMatch(
+    /^Role: Worker\.mechanical \(holyagent-light-writer\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(1).split("\n")).toHaveLength(1)
+  expect(promptOf(4)).toMatch(
+    /^Role: Reviewer\.security \(holyagent-heavy-reader\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(4).split("\n")).toHaveLength(1)
+  expect(promptOf(5)).toMatch(
+    /^Role: Worker\.visual \(holyagent:default-visual\)\. Assignment: assignment-/,
+  )
+  expect(promptOf(5).split("\n")).toHaveLength(1)
+  expect(promptOf(3).split("\n").length).toBeGreaterThan(1)
+  expect(promptOf(3)).toContain("developer_instructions")
+  // Index 11 has stale readings so Claude wins (one line); index 12 picks grok (no HolyAgent hook).
+  expect(promptOf(11).split("\n")).toHaveLength(1)
+  expect(promptOf(12).split("\n").length).toBeGreaterThan(1)
+  expect(promptOf(12)).toContain("The records of this Assignment are in")
+  expect(promptOf(12)).toContain("Unless a hook already gave you")
+  expect(promptOf(14)).toContain("holyagent-cli assignment brief")
+  expect(promptOf(15).split("\n")).toHaveLength(1)
 })
 
 test("the brief has all that the Assignment and its Intent say", async () => {
