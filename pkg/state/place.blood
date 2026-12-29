@@ -236,6 +236,22 @@ priv fn work_trees(root: str) -> Vec<WorkTree> needs { std.sys.Process, std.sys.
     found
 }
 
+/// The folders of all work trees of the repository but the one of the records, or none when git does not tell.
+pub fn Place.work_folders(place: Place) -> Option<Vec<str>> needs { std.sys.Process, std.sys.Env } {
+    if place.git.is_none() { return .Some([place.root.clone()]) }
+    let list = (try answer(place.root, ["worktree", "list", "--porcelain", "-z"])).ok() ?? .None
+    let said = list ?? return .None
+    let own = std.path.parent(place.directory) ?? ""
+    .Some([line[9..].clone() for line in said.split("\0") if line.starts_with("worktree ") && (line[9..] == place.root || line[9..] != own)])
+}
+
+/// The branch that is checked out in the folder `root`.
+pub fn branch_in(root: str) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let said = (try answer(root, ["symbolic-ref", "--short", "-q", "HEAD"])).ok() ?? .None
+    let branch = (said ?? return .None).trim()
+    if branch.is_empty() { .None } else { .Some(branch.clone()) }
+}
+
 priv fn is_folder(path: str) -> bool needs { std.sys.Fs } {
     let real = std.sys.Fs.resolve(path) catch { std.sys.IoError { .. } => return false }
     (try std.sys.Fs.stat(real)).ok() is .Some(found) && found.kind == .Dir

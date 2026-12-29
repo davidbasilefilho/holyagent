@@ -1,0 +1,73 @@
+/// What the config files say that a launch depends on.
+namespace core
+
+@derive(Copy, std.Json)
+priv struct CouncilSection { enable: Option<bool> }
+
+/// What the person pays for each plan, by the name of the place in T3 Code.
+@derive(std.Json)
+priv struct T3Section { plans: Option<Map<str, f64>> }
+
+@derive(std.Json)
+priv struct PiSection {
+    enable: Option<bool>
+    provider: Option<route.PiProvider>
+    providers: Option<Vec<route.PiProvider>>
+    profile: Option<state.Profile>
+    routes: Option<Map<str, std.json.Value>>
+}
+
+@derive(std.Json)
+priv struct ConfigFile { council: Option<CouncilSection>, t3: Option<T3Section>, pi: Option<PiSection> }
+
+/// The person's file is asked alone for what is theirs to say: the plans, and the council.
+struct Config { plans: Map<str, f64>, pi: route.PiSettings }
+
+/// The config in `folder`, empty when it has none. One that this version does not read right is for the TypeScript to
+/// check.
+priv fn file_in(folder: str) -> ConfigFile needs { std.sys.Fs } fails { NotHere } {
+    try {
+        std.json.decode<ConfigFile>(std.sys.Fs.read_text(std.path.join(folder, ".holyagent/config.json"))?)?
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => ConfigFile { council: .None, t3: .None, pi: .None }
+        _ => fail NotHere {}
+    }
+}
+
+/// The profile that the environment asks for.
+priv fn asked_profile() -> Option<state.Profile> needs { std.sys.Env } fails { NotHere } {
+    let word = (variable("HOLYAGENT_ROUTING_PROFILE") ?? "").trim()
+    if word.is_empty() { return .None }
+    .Some(std.json.decode<state.Profile>(std.json.encode(word)) ?? fail NotHere {})
+}
+
+/// The settings of Pi with those of the project over the person's, but that a project cannot turn Pi on again.
+priv fn pi_settings(own: Option<PiSection>, project: Option<PiSection>) -> route.PiSettings fails { NotHere } {
+    let settings = route.PiSettings { profile: .None }
+    let is_off = own is .Some(section) && section.enable == .Some(false)
+    for part in [own.clone(), project.clone()] {
+        let .Some(section) = part else { continue }
+        if section.routes is .Some(routes) && routes.len() > 0 { fail NotHere {} }
+        if section.enable is .Some(is_on) { settings.is_on = is_on }
+        if section.provider is .Some(provider) { settings.provider = provider }
+        if section.providers is .Some(providers) { settings.providers = providers.clone() }
+        if section.profile.is_some() { settings.profile = section.profile }
+    }
+    if is_off { settings.is_on = false }
+    settings
+}
+
+/// What is set for a launch from the project at `root`. The council, whose members only the TypeScript asks, and an own
+/// route for a role are left to it.
+fn Context.config(context: Context, root: str) -> Config needs { std.sys.Fs, std.sys.Env } fails { NotHere } {
+    let own = file_in(home_folder() ?? "")?
+    let project = file_in(root)?
+    if own.council is .Some(council) && council.enable == .Some(true) { fail NotHere {} }
+    let plans = if own.t3 is .Some(section) { section.plans.clone() ?? Map.new() } else { Map.new() }
+    for price in plans.values_view() { if price <= 0.0 { fail NotHere {} } }
+    let asked = asked_profile()?
+    if context.host != .Pi { return Config { plans, pi: route.PiSettings { profile: .None } } }
+    let pi = pi_settings(own.pi, project.pi)?
+    if asked.is_some() { pi.profile = asked }
+    Config { plans, pi }
+}

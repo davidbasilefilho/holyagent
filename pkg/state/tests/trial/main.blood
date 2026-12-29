@@ -39,6 +39,18 @@ struct Step { id: Option<str>, step: state.CouncilStep }
 @derive(std.Json)
 struct Role { role: state.RoleTask, kind: state.AgentKind, tier: state.Tier, model: str, effort: str }
 
+/// What a machine offers, or the number of writers somebody set, and those that run.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+struct Busy { cores: u64, free: u64, load: f64, heavy_checks: u64, busy: f64, pinned: Option<u64>, writers: Vec<state.Assignment> }
+
+/// Why no more writers start on such a machine, or nothing when one does.
+priv fn budget_answer(it: Busy) -> str needs { std.sys.Clock } {
+    let offer = state.Offer { cores: it.cores, free: it.free, load: it.load, heavy_checks: it.heavy_checks, busy: it.busy }
+    let budget: state.Budget = if it.pinned is .Some(count) { .Pinned(count) } else { .Offered(offer) }
+    try { state.check_budget("assignment-a1", it.writers, budget)?; "" } catch { why => why.message() }
+}
+
 /// Makes one change and answers the id of what it changed.
 priv fn change(
     w: state.Writer, name: str, input: str,
@@ -70,7 +82,10 @@ priv fn change(
         }
         "assignment.create" => w.create_assignment(std.json.decode<state.AssignmentDraft>(input)?)?.id
         "assignment.update" => w.update_assignment(std.json.decode<state.AssignmentUpdate>(input)?)?.id
-        "assignment.dispatch" => w.dispatch_assignment(std.json.decode<state.Start>(input)?)?.id
+        "assignment.dispatch" => {
+            let asked = std.json.decode<Direct>(input)?
+            w.dispatch_assignment<state.Refused>(.Planned(asked.id.clone()), asked.work_tree, { _, _, _ => state.Answer.Go(state.Start { host: .None, intended_launch: .None }) })?.id
+        }
         "assignment.start" => {
             let asked = std.json.decode<Direct>(input)?
             w.start_assignment(asked.id, asked.work_tree)?.id
@@ -118,7 +133,7 @@ priv fn answer(w: state.Writer, name: str, input: str) -> str needs { Host } {
     }
 }
 
-/// `<change> <input> [times]` with a line for each answer, `#` being the number of each, or `roles <names>`, or
+/// `<change> <input> [times]` with a line for each answer, `#` being the number of each, or `roles <names>`, or `budget <machines>`, or
 /// `place <change> <input>`.
 pub fn main() -> u8 needs { Host } fails { std.sys.IoError, state.NoPlace } {
     let words = std.os.args()
@@ -130,6 +145,10 @@ pub fn main() -> u8 needs { Host } fails { std.sys.IoError, state.NoPlace } {
     }
     if words[0] == "place" {
         std.sys.Stdio.write_out("${place_answer(std.sys.Env.var("PWD") ?? "", std.sys.Env.var("HOME") ?? "", words[1], words[2])}\n")?
+        return 0
+    }
+    if words[0] == "budget" {
+        for each in std.json.decode<Vec<Busy>>(words[1]) ?? [] { std.sys.Stdio.write_out("${budget_answer(each)}\n")? }
         return 0
     }
     let place = state.find_place(std.sys.Env.var("PWD") ?? "")?

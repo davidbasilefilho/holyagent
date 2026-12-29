@@ -74,31 +74,38 @@ priv fn become_script(script: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, s
 }
 
 /// Whether the command `name` is one word long.
-priv fn is_alone(name: str) -> bool { name == "status" || name == "reconcile" }
+priv fn is_alone(name: str) -> bool { name is "status" | "reconcile" | "plan" }
 
-/// Answers a call, or fails with `NotHere` before it did anything.
-priv fn answer_to(arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
+/// The folder of the plugin that `script` is in, where it is one.
+priv fn plugin_folder(script: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if env_trimmed("CLAUDE_PLUGIN_ROOT") is .Some(folder) { return .Some(folder) }
+    let folder = above(above(script))
+    if std.sys.Fs.exists(std.path.join(folder, "agents/holyagent.md")) ?? false { .Some(folder) } else { .None }
+}
+
+/// Answers a call, or fails with `NotHere` before it did anything. `script` is the same program in JavaScript.
+priv fn answer_to(arguments: Vec<str>, script: str) -> Answer needs { CommandHost } fails { core.NotHere } {
     if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
     let group = arguments[0]
     if group == "lease" { return lease_answer(arguments)? }
     let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }
-    records_answer(.Claude, group, arguments)?
+    records_answer(.Claude, plugin_folder(script), group, arguments)?
 }
 
 /// Answers a call about the records or version control for the agent of `host`. What is wrong with a request that was not
 /// carried out is for the JavaScript to say, as it reads the same request with its own words for each fault.
-priv fn records_answer(host: core.AgentHost, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
+priv fn records_answer(host: route.AgentHost, plugin: Option<str>, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
     // What git and its hooks run must ask nothing of an agent.
     let patch = std.sys.EnvPatch.new()
     for (key, value) in quiet_variables() { patch = std.sys.EnvPatch.set(move patch, key, value) catch { std.Malformed { .. } => fail core.NotHere {} } }
-    provide { std.sys.Env.Overlay(move patch) } { answer_in(host, group, arguments)? }
+    provide { std.sys.Env.Overlay(move patch) } { answer_in(host, plugin, group, arguments)? }
 }
 
-priv fn answer_in(host: core.AgentHost, group: str, arguments: Vec<str>) -> Answer needs { RecordHost } fails { core.NotHere } {
+priv fn answer_in(host: route.AgentHost, plugin: Option<str>, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
     let words = arguments.slice(if is_alone(group) { 1 } else { 2 }, arguments.len())
     let folder = std.sys.Fs.resolve(".") ?? fail core.NotHere {}
-    let context = core.Context { folder, session: session_in_use(), host }
+    let context = core.Context { folder, session: session_in_use(), host, plugin: plugin.clone() }
     try {
         match group {
             "intent" => intent_answer(context, arguments[1], words)?,
@@ -121,6 +128,9 @@ priv fn answer_in(host: core.AgentHost, group: str, arguments: Vec<str>) -> Answ
             if tag == "Usage" { fail core.NotHere {} }
             .Failed(core.Failure { tag, message, hint, code })
         },
+        // The machine may have room a moment later, so the one that found none says so.
+        state.Refused.OverBudget { id, running, writers, limit, detail, wait_for } =>
+            .Failed(core.Failure.from_refusal(state.Refused.OverBudget { id, running, writers, limit, detail, wait_for }, host)),
         // The JavaScript looks at the whole request before the records, so it may refuse it for another reason.
         _ => fail core.NotHere {},
     }
@@ -138,14 +148,15 @@ priv fn run_cli(words: Vec<str>, start: u64) -> u8
     }
     let data = words[1].clone()
     let script = words.slice(2, end)
+    let program = script[script.len() - 1].clone()
     let arguments = words.slice(end + 1, words.len())
-    let version = plugin_version(above(above(script[script.len() - 1])))
+    let version = plugin_version(above(above(program)))
     let to = recording(.Some(data.clone()))
     // Runs outside the plugin's cache keep the folder of this name, and start the work of it too.
     let is_recordable = to == Recording.Off || (to != Recording.Unready && version.is_some() && named(data) != "holyagent")
     for word in arguments { script.push(word.clone()) }
     if !is_recordable { return become_script(script) }
-    let answer = answer_to(arguments) catch { core.NotHere {} => return become_script(script) }
+    let answer = answer_to(arguments, program) catch { core.NotHere {} => return become_script(script) }
     let code = match answer {
         .Stopped(code) => return code,
         .Ended(code) => code,

@@ -13,6 +13,8 @@ import { $ } from "bun"
 import { type Mode, stateFolder } from "../../../../apps/holyagent/tests/state.ts"
 import { CLIMB, filesIn, steady } from "../../../../apps/holyagent/tests/steady.ts"
 import { bloodProgram } from "../../../../scripts/blood-program.ts"
+import { PiProvider } from "../../../core/src/config/schema.ts"
+import { isWriter, RoleTask } from "../../../core/src/domain/route.ts"
 import { NATIVE, nativeApproval, programFile } from "../../claude/src/aot.ts"
 import { bundleExtension } from "../src/generate.ts"
 import { NATIVE_ROOT_FLAG, registerNativeTools } from "../src/native-tools.ts"
@@ -39,6 +41,8 @@ const environment = () => ({
   HOME: join(root, "home"),
   TMPDIR: root,
   HOLYAGENT_TELEMETRY: "off",
+  // As many writers as a case needs, whatever the machine has room for.
+  HOLYAGENT_WRITER_BUDGET: "99",
   PI_SESSION_ID: "s1",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_AUTHOR_DATE: DATE,
@@ -131,6 +135,8 @@ interface Call {
   readonly as?: string
   /** Whether the program leaves it to the TypeScript; `either` where the mode decides. */
   readonly left?: boolean | "either"
+  /** What the person's config says of Pi from this call on. */
+  readonly config?: unknown
 }
 const call = (command: string, input: unknown = {}, more: Partial<Call> = {}): Call => ({
   command,
@@ -154,6 +160,11 @@ const play = async (calls: ReadonlyArray<Call>, mode: Mode, withProgram: boolean
   const ids: Array<string> = []
   const told: Array<unknown> = []
   for (const each of calls) {
+    if (each.config !== undefined)
+      await Bun.write(
+        join(root, "home/.holyagent/config.json"),
+        JSON.stringify({ pi: each.config }),
+      )
     const input: unknown = JSON.parse(
       JSON.stringify(each.input).replaceAll(
         /\$([a-z]\w*)/g,
@@ -161,7 +172,11 @@ const play = async (calls: ReadonlyArray<Call>, mode: Mode, withProgram: boolean
       ),
     )
     const { text, details, isError } = await tools.run(each.command, input)
-    const id = (details.data as { readonly id?: string } | undefined)?.id
+    const data = details.data as
+      | { readonly id?: string; readonly assignment?: { readonly id: string } }
+      | undefined
+    const id = data?.id ?? data?.assignment?.id
+    if (data?.assignment !== undefined && each.as === undefined) ids.push(data.assignment.id)
     if (each.as !== undefined && id !== undefined) {
       names.set(each.as, id)
       ids.push(id)
@@ -185,6 +200,7 @@ const play = async (calls: ReadonlyArray<Call>, mode: Mode, withProgram: boolean
       {
         told,
         records: await filesIn(stateFolder(root, mode)),
+        briefs: await filesIn(join(project(), ".git/holyagent/briefs")),
         skills: await filesIn(join(project(), ".agents")),
         approvals: await filesIn(join(project(), ".git/holyagent")).then(
           (files) => files["hillclimb-approvals.json"],
@@ -270,7 +286,7 @@ describe.each(MODES)("in the mode %s", (mode) => {
         call("state branch"),
         call("intent close", { reason: "done here" }),
         call("intent reopen", { id: "$first" }),
-        left("plan"),
+        call("plan"),
       ],
       mode,
     ))
@@ -360,6 +376,53 @@ describe.each(MODES)("in the mode %s", (mode) => {
       ],
       mode,
     ))
+})
+
+test("the tools that plan and dispatch say and write the same for every role", () => {
+  const draft = (roleTask: RoleTask, more: object = {}) => ({
+    roleTask,
+    objective: "Do it",
+    criteria: ["blocking:behavior:works", "advisory:tests:is tested"],
+    evidence: ["log"],
+    ...(isWriter(roleTask) ? { ownershipPaths: [`src/${roleTask}`] } : {}),
+    ...more,
+  })
+  return both(
+    [
+      FIRST,
+      call("assignment create", draft("Explorer.map"), { as: "one" }),
+      call("assignment create", draft("Worker.visual", { serves: ["c1"] }), { as: "two" }),
+      call("plan"),
+      call("assignment dispatch", { id: "$one" }),
+      call("assignment dispatch", { id: "$two", workTree: "." }),
+      call("plan"),
+      ...PiProvider.literals.flatMap((provider) =>
+        [undefined, "fast"].flatMap((profile) =>
+          RoleTask.literals.map((role, i) =>
+            call(
+              "assignment dispatch",
+              draft(
+                role,
+                isWriter(role) ? { ownershipPaths: [`${provider}/${profile}/${role}`] } : {},
+              ),
+              i === 0 ? { config: { providers: [provider], profile } } : {},
+            ),
+          ),
+        ),
+      ),
+      call("assignment dispatch", draft("Reviewer.code"), { config: { enable: false } }),
+      call("assignment dispatch", draft("Reviewer.audit"), {
+        config: { providers: ["zai", "minimax"] },
+      }),
+      left("assignment dispatch", draft("Explorer.map"), {
+        config: { routes: { "Explorer.map": { thinking: "high" } } },
+      }),
+      left("assignment dispatch", { id: "$one" }, { config: {} }),
+      left("assignment dispatch", draft("Explorer.map", { provider: "codex" })),
+      call("reconcile"),
+    ],
+    "local",
+  )
 })
 
 /** Asks for an Intent once by a tool, and tells the answer and the Intents that are there then. */

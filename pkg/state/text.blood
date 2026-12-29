@@ -61,7 +61,7 @@ priv fn is_words(text: str) -> bool {
 priv fn is_slug(text: str) -> bool { text.is_empty() || is_words(text) }
 
 /// Whether `id` is `kind`, a hyphen and words: `intent-0mg8k2x1a-7f3q`.
-priv fn is_id(kind: str, id: str) -> bool {
+pub fn is_id(kind: str, id: str) -> bool {
     id.starts_with(kind) && id.len() > kind.len() + 1 && id.byte(kind.len()) == '-' && is_words(id[kind.len() + 1..])
 }
 

@@ -1,0 +1,93 @@
+/// The agents that setup installed for a host, whose files say what each runs on.
+namespace route
+
+/// An agent by the name a launch gives it. `note` says what to do about files that an earlier version left.
+@derive(Eq, Show)
+pub struct Agent { pub name: str, pub note: Option<str> }
+
+/// The agent that does the work of `role`: its tier and its kind, as `default-writer`.
+pub fn agent_for(role: state.RoleTask) -> str { "${state.word_of(role.tier())}-${state.word_of(role.kind())}" }
+
+/// The agent that earlier versions had for `role`.
+priv fn earlier_agent(role: state.RoleTask) -> str { std.text.lower(state.word_of(role).replace(".", "-")) }
+
+priv fn is_there(path: str) -> bool needs { std.sys.Fs } { std.sys.Fs.exists(path) ?? false }
+
+priv fn home() -> str needs { std.sys.Env } { variable("HOME") ?? "" }
+
+/// The file with the profile that Codex has under the name of a launch.
+pub fn codex_profile(name: str) -> str needs { std.sys.Env } {
+    std.path.join(variable("CODEX_HOME") ?? std.path.join(home(), ".codex"), "agents/$name.toml")
+}
+
+/// The home folder of T3 Code.
+priv fn t3_home() -> str needs { std.sys.Env } { variable("T3CODE_HOME") ?? std.path.join(home(), ".t3") }
+
+/// Whether `name` is one T3 Code gives the folder of an account, which is a digest of it.
+priv fn is_digest(name: str) -> bool { name.len() == 64 && name.skip_bytes(0, { c => std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'f') }) == 64 }
+
+/// The folders with the agents of `agy` for the accounts it has in T3 Code.
+priv fn agy_accounts() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    let root = std.path.join(t3_home(), "userdata/providers/antigravity")
+    let found = std.sys.Fs.list(root) ?? []
+    [std.path.join(root, "${entry.name}/config/plugins/holyagent/agents") for entry in found if is_digest(entry.name)]
+}
+
+/// Whether `host`, whose files name the models, has the agent `name`.
+priv fn has_agent(host: AgentHost, name: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    if host == .Codex { return is_there(codex_profile(name)) }
+    let folders = agy_accounts()
+    folders.push(std.path.join(home(), ".gemini/config/plugins/holyagent/agents"))
+    folders.any { folder => is_there(std.path.join(folder, "$name.md")) }
+}
+
+/// The agent that `host` launches for `role`. One set up by an earlier version may only have the agent of the role.
+pub fn installed_agent(host: AgentHost, role: state.RoleTask) -> Agent needs { std.sys.Fs, std.sys.Env } {
+    let name = host.agent_name(agent_for(role))
+    if !host.names_models() || has_agent(host, name) { return Agent { name, note: .None } }
+    let earlier = host.agent_name(earlier_agent(role))
+    if !has_agent(host, earlier) { return Agent { name, note: .None } }
+    let note = if host == .Codex {
+        "This Codex home still has the profiles of an earlier HolyAgent version, one per role. $name replaced $earlier: run `holyagent setup codex` and start a new Codex session to get it."
+    } else {
+        "This Antigravity plugin still has the agents of an earlier HolyAgent version, one per role. $name replaced $earlier: run `holyagent setup agy` and start a new conversation to get it."
+    }
+    Agent { name: earlier, note: .Some(note) }
+}
+
+/// Whether a specialist of `role` finds its rules on a provider of T3 Code. `agy` reads nothing outside its project and
+/// Codex runs on the text of its profile; any other reads the files of the session that opened it.
+priv fn is_ready(driver: str, role: state.RoleTask) -> bool needs { std.sys.Fs, std.sys.Env } {
+    if driver == AgentHost.Codex.driver() { return has_agent(.Codex, AgentHost.Codex.agent_name(agent_for(role))) }
+    if driver != AgentHost.Agy.driver() { return true }
+    let file = "${AgentHost.Agy.agent_name(agent_for(role))}.md"
+    agy_accounts().any { folder => is_there(std.path.join(folder, file)) }
+}
+
+/// The text of `key` in the first table of a TOML file, where it stands on a line of its own without an escape, as
+/// setup writes it.
+priv fn toml_text(toml: str, key: str) -> Option<str> {
+    // The quotes that end a text of several lines, while one is open.
+    let quotes = ""
+    for line in toml.split("\n") {
+        if !quotes.is_empty() {
+            if line.contains(quotes) { quotes = "" }
+            continue
+        }
+        if line.starts_with("[") { return .None }
+        let at = line.find("=") ?? continue
+        let value = line[at + 1..].trim()
+        for mark in ["\"\"\"", "'''"] { if value.starts_with(mark) && !value[3..].contains(mark) { quotes = mark.clone() } }
+        if line[..at].trim() != key || !(value.starts_with("\"") || value.starts_with("'")) { continue }
+        let end = value[1..].find(value[..1]) ?? continue
+        let text = value[1..end + 1]
+        return if text.is_empty() || text.contains("\\") { .None } else { .Some(text.clone()) }
+    }
+    .None
+}
+
+/// What the profile `name` of Codex runs on, as far as it says it.
+priv fn codex_choice(name: str) -> (Option<str>, Option<str>) needs { std.sys.Fs, std.sys.Env } {
+    let toml = std.sys.Fs.read_text(codex_profile(name)) catch { std.sys.IoError { .. } => return (.None, .None), std.Malformed { .. } => return (.None, .None) }
+    (toml_text(toml, "model"), toml_text(toml, "model_reasoning_effort"))
+}

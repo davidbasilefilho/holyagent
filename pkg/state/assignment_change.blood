@@ -90,13 +90,9 @@ fn Project.check_plan(project: Project, intent: Intent, row: Assignment) -> () f
 
 priv fn some_of(list: Vec<str>) -> Option<Vec<str>> { if list.is_empty() { .None } else { .Some(list.clone()) } }
 
-/// Plans an Assignment, which is Ready then.
-pub fn Writer.create_assignment(
-    w: Writer, draft: AssignmentDraft,
-) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
-    let opened = w.open()?
-    defer w.close(opened)
-    let intent = opened.chosen(draft.intent_id)?
+/// The Ready Assignment that `draft` says, which is not in the records yet.
+fn Opened.planned(it: Opened, draft: AssignmentDraft) -> Assignment needs { std.sys.Clock, std.sys.Random } fails { std.sys.IoError, Refused } {
+    let intent = it.chosen(draft.intent_id)?
     let revision = draft.intent_revision ?? intent.revision
     require_open(intent)?
     if revision != intent.revision { fail Refused.StaleRevision { given: revision, live: intent.revision } }
@@ -109,7 +105,17 @@ pub fn Writer.create_assignment(
         serves: some_of(draft.serves), screen: if draft.screen { .Some(true) } else { .None }, specialist: .None, result: .None,
         acceptance: .None, usage: .None, snooze: .None, council: .None, created_at: now_text(),
     }
-    opened.project.check_plan(intent, row)?
+    it.project.check_plan(intent, row)?
+    row
+}
+
+/// Plans an Assignment, which is Ready then.
+pub fn Writer.create_assignment(
+    w: Writer, draft: AssignmentDraft,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.planned(draft)?
     w.save(opened, Change { assignments: [row.clone()] })?
     row
 }

@@ -75,6 +75,8 @@ interface Work {
   readonly command: ReadonlyArray<string>
   readonly input: string
   readonly isHook: boolean
+  /** What takes the change of the work back, which is not timed. */
+  readonly undo?: ReadonlyArray<string>
 }
 
 const hookWorks = Object.entries(hooks).flatMap(([event, groups]) =>
@@ -92,14 +94,21 @@ const hookWorks = Object.entries(hooks).flatMap(([event, groups]) =>
     }),
   ),
 )
-const commandWorks = ["status", "intent list", "hillclimb list", "lease status"].map(
-  (args): Work => ({
-    name: `holyagent-cli ${args}`,
-    command: [join(scripts, "holyagent-cli"), ...args.split(" ")],
-    input: "",
-    isHook: false,
-  }),
-)
+const cli = (args: string) => [join(scripts, "holyagent-cli"), ...args.split(" ")]
+const commandWorks = [
+  "status",
+  "intent list",
+  "hillclimb list",
+  "lease status",
+  "plan",
+  "assignment dispatch --id assignment-b2",
+].map((args): Work => ({
+  name: `holyagent-cli ${args}`,
+  command: cli(args),
+  input: "",
+  isHook: false,
+  ...(args.includes("dispatch") && { undo: cli("assignment record assignment-b2 --failed") }),
+}))
 const works = [
   ...new Map([...hookWorks, ...commandWorks].map((work) => [work.name, work])).values(),
 ]
@@ -112,7 +121,9 @@ const time = async (work: Work) => {
     // as this one. With options for Bun that a build cannot take, it leaves them alone.
     .env({ ...env, ...(work.name.startsWith("SessionStart") && { BUN_OPTIONS: "--no-install" }) })
     .quiet()
-  return (Bun.nanoseconds() - start) / 1e6
+  const taken = (Bun.nanoseconds() - start) / 1e6
+  if (work.undo !== undefined) await $`${work.undo}`.cwd(project).env(env).quiet()
+  return taken
 }
 
 /** Every work takes its turn in each round, so a slow moment of the machine falls on all of them. */
@@ -137,7 +148,12 @@ const withEveryCoreBusy = async <A>(run: () => Promise<A>) => {
 }
 
 try {
-  await start()(place)
+  await start({
+    assignments: {
+      b1: {},
+      b2: { state: "Ready", specialist: undefined, ownershipPaths: ["docs"] },
+    },
+  })(place)
   await installProgram()
   const quiet = await measure()
   const busy = await withEveryCoreBusy(measure)

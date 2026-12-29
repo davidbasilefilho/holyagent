@@ -6,6 +6,7 @@ import { join } from "node:path"
 import { $ } from "bun"
 
 import { withState } from "../../../apps/holyagent/tests/state.ts"
+import { budgetBlock, pinnedBudget, writerBudget } from "../../core/src/domain/budget.ts"
 import { RoleTask, routeFor, TIER_EFFORTS, TIER_MODELS } from "../../core/src/domain/route.ts"
 import { slugOf } from "../../core/src/domain/slug.ts"
 import { spawnProcess } from "../../core/src/platform/process.ts"
@@ -708,4 +709,58 @@ test("the same criteria count as equal in both versions", async () => {
     const [js, blood] = said.map((answer) => (answer.startsWith("done") ? "done" : answer))
     expect(`${one}: ${blood}`).toBe(`${one}: ${js}`)
   }
+})
+
+test("a machine has room for as many writers, and says the same when it has none", async () => {
+  const machine = { cores: 8, free: 32 * 1024 ** 3, load: 3.25, heavyChecks: 1, busy: 2.04 }
+  const writer = (ago: number) => ({
+    id: "assignment-b1",
+    intentId: "intent-a1",
+    intentRevision: 1,
+    roleTask: "Worker.implementation" as const,
+    slug: "",
+    objective: "x",
+    state: "Running" as const,
+    scope: [],
+    constraints: [],
+    criteria: [{ text: "works", blocking: true, dimension: "behavior" as const }] as const,
+    evidence: [],
+    ownershipPaths: [],
+    dependencies: [],
+    independentFrom: [],
+    createdAt: "2026-01-01T00:00:00.000Z",
+    specialist: { startedAt: new Date(Date.now() - ago).toISOString(), workTree: "key" },
+  })
+  const long = Array.from({ length: 16 }, () => writer(3_600_000))
+  const cases = [
+    { ...machine, writers: [] },
+    { ...machine, writers: long.slice(1) },
+    { ...machine, writers: long },
+    { ...machine, heavyChecks: 0, writers: long },
+    { ...machine, free: 4.4 * 1024 ** 3, writers: long.slice(14) },
+    { ...machine, free: 1024, writers: long.slice(15) },
+    { ...machine, busy: 7.1, writers: long.slice(15) },
+    { ...machine, busy: 6.1, writers: [writer(1000)] },
+    { ...machine, busy: 6.6, heavyChecks: 2, writers: [writer(1000)] },
+    { ...machine, busy: 6.1, writers: [writer(1000), writer(1000)] },
+    { ...machine, pinned: 2, writers: long.slice(15) },
+    { ...machine, pinned: 2, writers: long.slice(14) },
+  ].map((each) => ({ ...each, free: Math.floor(each.free) }))
+  const blood = (await $`${trial} budget ${JSON.stringify(cases)}`.text()).split("\n").slice(0, -1)
+  const javascript = cases.map(({ free, load, busy, writers, ...rest }) => {
+    const pinned = "pinned" in rest ? pinnedBudget(String(rest.pinned)) : undefined
+    const reading = {
+      freeMemoryBytes: free,
+      loadAverage: load,
+      busyCores: busy,
+      takenAt: Date.now(),
+    }
+    const project = { intents: [], assignments: writers }
+    const asked = { ...writer(0), id: "assignment-a1" }
+    return (
+      budgetBlock(project, asked, pinned ?? writerBudget({ ...rest, ...reading }))?.message ?? ""
+    )
+  })
+  expect(blood).toEqual(javascript)
+  expect(blood.filter((text) => text === "").length).toBe(4)
 })

@@ -17,6 +17,8 @@ pub enum Refused {
     DirectStartRefused { id: str, reason: str }
     OwnershipConflict { id: str, running_id: str, path: str }
     DependencyNotAccepted { id: str, dependency: str, reason: str }
+    /// The machine has no room for one more writer. `detail` says what it offers.
+    OverBudget { id: str, running: u64, writers: u64, limit: str, detail: str, wait_for: str }
     InsufficientAcceptance { id: str, detail: str }
     SpecialistMismatch { agent_id: str, detail: str }
     SpecialistNotRecorded { id: str }
@@ -64,6 +66,8 @@ pub fn Refused.message(it: Refused) -> str {
         .DirectStartRefused { id, reason } => "$id cannot be started as direct work: $reason"
         .OwnershipConflict { id, running_id, path } => "$id cannot start: $running_id is Running and owns an overlapping path ($path)"
         .DependencyNotAccepted { id, dependency, reason } => "$id cannot start: dependency $dependency $reason"
+        .OverBudget { id, running, writers, limit, detail, wait_for } =>
+            "$id stays Ready: $running writers are already Running on this machine and its budget is $writers, limited by $limit ($detail). Wait for $wait_for, then dispatch it again by id"
         .InsufficientAcceptance { id, detail } => "Acceptance of $id rejected: $detail"
         .SpecialistMismatch { agent_id, detail } => "Specialist $agent_id: $detail"
         .SpecialistNotRecorded { id } => "$id has no recorded specialist, so it cannot be closed as Succeeded"

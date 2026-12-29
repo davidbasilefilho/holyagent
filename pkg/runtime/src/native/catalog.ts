@@ -357,7 +357,14 @@ const askedOf = (
             program,
             host: context.host,
             cwd: context.cwd,
-            env: context.env,
+            env:
+              command === "plan"
+                ? // Only the host sees which tools the session has.
+                  {
+                    ...context.env,
+                    HOLYAGENT_WORKFLOWS: context.execution.workflowsAvailable ? "1" : "0",
+                  }
+                : context.env,
             command,
             input: request,
           }),

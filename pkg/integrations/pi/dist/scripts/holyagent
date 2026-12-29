@@ -41,7 +41,7 @@ fi
 # memory, and is given the command of the script for what it cannot answer. That command is the one at
 # the end of this file.
 case ${self##*/}/${1-} in
-  holyagent-cli/lease | holyagent-cli/status | holyagent-cli/reconcile | holyagent-cli/intent | holyagent-cli/assignment | holyagent-cli/state | holyagent-cli/note | holyagent-cli/vcs | holyagent-cli/hillclimb)
+  holyagent-cli/lease | holyagent-cli/status | holyagent-cli/reconcile | holyagent-cli/plan | holyagent-cli/intent | holyagent-cli/assignment | holyagent-cli/state | holyagent-cli/note | holyagent-cli/vcs | holyagent-cli/hillclimb)
     ha_data=${CLAUDE_PLUGIN_DATA-}
     # The shell of a session has no such variable. The copy in Claude Code's cache is at
     # <claude>/plugins/cache/<marketplace>/<plugin>/<version>/scripts (plugin-data.ts).

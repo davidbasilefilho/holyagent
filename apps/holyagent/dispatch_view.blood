@@ -1,0 +1,117 @@
+/// How the plan of the next work and the launch of a specialist are printed.
+namespace holyagent
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct FallbackView {
+    action: str,
+    when: str,
+    assignments: Vec<str>,
+    @std.Json(omit_empty)
+    parallel: Option<bool>,
+    @std.Json(omit_empty)
+    afterwards: Vec<str>,
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct PlanView {
+    action: str,
+    @std.Json(omit_empty)
+    assignments: Vec<str>,
+    /// Whether they start together.
+    @std.Json(omit_empty)
+    parallel: Option<bool>,
+    @std.Json(omit_empty)
+    fallback: Option<FallbackView>,
+    reason: str,
+}
+
+priv fn together(ids: Vec<str>) -> Option<bool> { if ids.len() > 1 { .Some(true) } else { .None } }
+
+priv fn plan_view(it: core.Plan, host: route.AgentHost) -> PlanView needs { std.sys.Env } {
+    let fallback: Option<FallbackView> = .None
+    if it.fallback is .Some(other) {
+        fallback = .Some(FallbackView {
+            action: "subagent", when: "only if ${host.no_workflows()}", assignments: other.assignment_ids.clone(),
+            parallel: together(other.assignment_ids), afterwards: other.afterwards.clone(),
+        })
+    }
+    PlanView { action: it.action.clone(), assignments: it.assignment_ids.clone(), parallel: together(it.assignment_ids), fallback, reason: it.reason.clone() }
+}
+
+/// A place that a specialist can run in, with what is left of its plan.
+@derive(std.Json)
+priv struct PlaceRow { name: str, left: str, pace: str, takes: str, limits: str }
+
+priv fn pace_words(pace: Option<i64>) -> str {
+    let .Some(points) = pace else { return "unknown" }
+    if points == 0 { "on pace" } else if points > 0 { "$points% spare" } else { "${-points}% ahead" }
+}
+
+priv fn limit_words(it: route.Left) -> str {
+    let gone = if it.gone is .Some(share) { " ($share% gone)" } else { "" }
+    let resets = if it.resets_at is .Some(moment) { ", resets ${moment[..std.num.min(16, moment.len())]}Z" } else { "" }
+    "${it.label} ${it.left}% left$gone$resets"
+}
+
+priv fn place_row(it: route.Place) -> PlaceRow {
+    let takes = match it.room.takes {
+        .Any => "any work",
+        .Small => "small work only",
+        .Nothing => "nothing until it resets",
+    }
+    PlaceRow {
+        name: it.name.clone(), left: if it.room.left is .Some(left) { "$left%" } else { "unknown" }, pace: pace_words(it.room.pace),
+        takes: takes.clone(), limits: std.text.join([limit_words(limit) for limit in it.room.limits], "; "),
+    }
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct DispatchView {
+    id: str,
+    state: state.AssignmentState,
+    /// The tool to launch with in a thread of T3 Code.
+    @std.Json(omit_empty)
+    tool: Option<str>,
+    agent: str,
+    @std.Json(omit_empty)
+    target: Option<route.Target>,
+    @std.Json(omit_empty)
+    provider: Option<str>,
+    @std.Json(omit_empty)
+    why: Option<str>,
+    @std.Json(omit_empty)
+    providers: Option<Vec<PlaceRow>>,
+    @std.Json(omit_empty)
+    model: Option<str>,
+    @std.Json(omit_empty)
+    effort: Option<str>,
+    work_tree: str,
+    @std.Json(omit_empty)
+    note: Option<str>,
+    prompt: str,
+}
+
+priv fn dispatch_view(it: core.Dispatched) -> DispatchView {
+    let launch = it.launch
+    let branch = if launch.where.branch is .Some(name) { " (branch $name)" } else { "" }
+    let own = if launch.where.known.is_some() { ", or the one T3 Code makes for the thread" } else { "" }
+    let view = DispatchView {
+        id: it.assignment.id.clone(), state: it.assignment.state, tool: .None, agent: launch.agent.clone(), target: launch.target.clone(),
+        provider: .None, why: .None, providers: .None, model: .None, effort: .None, work_tree: "${launch.where.root}$branch$own",
+        note: launch.note.clone(), prompt: launch.prompt.clone(),
+    }
+    if launch.target.is_some() { view.tool = .Some("delegate_task") }
+    if launch.offered is .Some(offered) {
+        view.provider = .Some(offered.taken.clone())
+        view.why = .Some(offered.reason.clone())
+        view.providers = .Some([place_row(place) for place in offered.places])
+    }
+    if launch.model is .Some(choice) {
+        view.model = .Some(choice.model.clone())
+        view.effort = .Some(choice.effort.clone())
+    }
+    view
+}
