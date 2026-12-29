@@ -98,6 +98,15 @@ describe("lease run", () => {
     },
   )
 
+  test.skipIf(!userSystemd)("a command keeps its variables under the ceiling", async () => {
+    const script = 'word=kept; test "$(cut -d" " -f4 /proc/$$/stat)" -gt 0 && echo "$word ${word}"'
+    const result = await lease(["--", "sh", "-c", script], {
+      PATH: process.env.PATH ?? "",
+      XDG_RUNTIME_DIR: runtime,
+    })
+    expect(result).toMatchObject({ code: 0, stdout: "kept kept\n" })
+  })
+
   test("waits for a free slot, says why, and runs when it frees", async () => {
     await mkdir(leases, { recursive: true })
     // Hold every slot any machine can derive, as a live process would.
