@@ -44901,6 +44901,11 @@ var GIB2, KEPT_BYTES, swapOf = (total) => Math.floor(total / 4), limitsOf = ({ t
   const limits = [`MemoryMax=${heavyMemory(total)}`, `MemorySwapMax=${swapOf(total)}`];
   const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
   return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
+}, literalWords = (systemd, argv) => {
+  if (!argv.some((word) => word.includes("$")))
+    return [];
+  const said = new TextDecoder().decode(spawnProcessSync([systemd, "--version"]).stdout);
+  return Number(/^systemd (\d+)/.exec(said)?.[1]) >= 254 ? ["--expand-environment=no"] : [];
 }, withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
@@ -44928,6 +44933,7 @@ var GIB2, KEPT_BYTES, swapOf = (total) => Math.floor(total / 4), limitsOf = ({ t
       "-p",
       limit
     ]),
+    ...literalWords(systemd, argv),
     "--",
     ...argv
   ];

@@ -59359,6 +59359,12 @@ var setSliceCeiling = (systemctl, env) => {
   const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
   return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
 };
+var literalWords = (systemd, argv) => {
+  if (!argv.some((word) => word.includes("$")))
+    return [];
+  const said = new TextDecoder().decode(spawnProcessSync([systemd, "--version"]).stdout);
+  return Number(/^systemd (\d+)/.exec(said)?.[1]) >= 254 ? ["--expand-environment=no"] : [];
+};
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
@@ -59386,6 +59392,7 @@ var withCeiling = (argv, call) => {
       "-p",
       limit
     ]),
+    ...literalWords(systemd, argv),
     "--",
     ...argv
   ];
