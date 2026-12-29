@@ -13,8 +13,8 @@ import {
   symlink,
   utimes,
 } from "node:fs/promises"
-import { homedir, tmpdir } from "node:os"
-import { basename, join } from "node:path"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 
 import { $ } from "bun"
 
@@ -45,13 +45,10 @@ beforeAll(async () => {
     'Workspace { members: ["leftovers", "trial"] }\n',
   )
   const blood = (await $`bunx --no-install mise which blood`.cwd(root).text()).trim()
-  // What the compiler keeps is large, so every run uses the same folder for it.
-  const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), ".cache")
-  const store = join(cache, "holyagent-blood", `${basename(join(root, "../.."))}-leftovers-trial`)
   trial = join(built, "trial")
   await $`${blood} build leftovers_trial.main -o ${trial}`
     .cwd(join(built, "work"))
-    .env({ ...process.env, BLOOD_CPU: "generic", BLOOD_DB: store })
+    .env({ ...process.env, BLOOD_CPU: "generic", BLOOD_DB: join(built, "store") })
     .quiet()
 }, 300_000)
 afterAll(() => rm(built, { recursive: true, force: true }))
