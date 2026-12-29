@@ -1,0 +1,8 @@
+/// A program that lets a test change records with this package beside the JavaScript version.
+Package {
+    name: "state_trial"
+    entry: "state_trial.main"
+    caps: [.Fs, .Clock, .Env, .Process, .Random, .Stdio]
+    ffi: Ffi {}
+    deps: [Dep { name: "state", allow_ffi: true }]
+}

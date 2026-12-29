@@ -1,0 +1,299 @@
+/// The life of an Assignment after it is planned.
+namespace state
+
+/// Where the work starts, and on what.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Start {
+    pub id: str
+    /// The program that runs it, which is Claude Code when absent.
+    pub host: Option<Host>
+    pub intended_launch: Option<IntendedLaunch>
+    /// The top folder of the work tree to work in: the one an earlier start of this Assignment asked for when absent,
+    /// else the one of the command.
+    pub work_tree: Option<str>
+}
+
+/// How the work ended.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Outcome { Success, Failure, Errored, Interrupted, Stopped }
+
+/// What the root found for each criterion and label. `carry_forward` accepts work of an earlier revision.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct AcceptanceDraft {
+    pub rationale: str
+    pub criteria: Vec<CriterionSupport> = []
+    pub evidence: Vec<EvidenceSupport> = []
+    /// What holds of the goal criteria that the Assignment serves, by their ids.
+    pub goal: Vec<CriterionSupport> = []
+    pub carry_forward: bool = false
+}
+
+/// The end of an Assignment. A success has a report.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Closing {
+    pub id: str
+    pub outcome: Outcome
+    pub report: str = ""
+    pub accept: Option<AcceptanceDraft>
+    pub usage: Option<Usage>
+}
+
+/// An Assignment and the specialists after a launch.
+struct Bound { assignment: Assignment, registry: Vec<KnownSpecialist> }
+
+/// `row` at its end. Its specialist has finished then.
+priv fn settle(row: Assignment, state: AssignmentState, result: str, now: str, usage: Option<Usage>) -> Assignment {
+    let next = row.clone()
+    next.state = state
+    next.result = .Some(result.clone())
+    if usage.is_some() { next.usage = usage.clone() }
+    if row.specialist is .Some(who) { next.specialist = .Some(Specialist { finished_at: .Some(now.clone()), ..who.clone() }) }
+    next
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct AskedTree { work_tree: str }
+
+priv fn asked_path(directory: str, id: str) -> str { local_path(directory, "asked-work-trees/$id.json") }
+
+/// The top folder of the work tree to work in. One that is named has to be there and be a top folder, of this
+/// repository or of another.
+fn Writer.work_tree(
+    w: Writer, id: str, given: Option<str>,
+) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Damaged, Refused } {
+    let kept = if read_json<AskedTree>(asked_path(w.place.directory, id))? is .Some(asked) { Option.Some(asked.work_tree.clone()) } else { Option<str>.None }
+    let .Some(named) = either(given, kept) else { return w.place.root.clone() }
+    let real = std.sys.Fs.resolve(named) catch { std.sys.IoError { .. } => fail Refused.InvalidDraft("Work tree $named does not exist") }
+    if real == (std.sys.Fs.resolve(w.place.root) ?? w.place.root.clone()) { return w.place.root.clone() }
+    if !std.sys.Fs.exists(real)? { fail Refused.InvalidDraft("Work tree $named does not exist") }
+    let top = answer(real, ["rev-parse", "--path-format=absolute", "--show-toplevel"])?
+    if top is .Some(path) && (std.sys.Fs.resolve(path.trim_end()) ?? "") == real { return path.trim_end() }
+    fail Refused.InvalidDraft("Work tree $named is not the top folder of a git work tree")
+}
+
+/// Checks that `row` can start in the folder `tree`.
+priv fn check_startable(opened: Opened, row: Assignment, tree: str) -> () fails { Refused, HandOver } {
+    if !targets_of(row).is_empty() { fail HandOver { path: row.id.clone(), reason: "paths outside the repository are checked there" } }
+    opened.project.check_start(row, tree)?
+}
+
+/// Starts a Ready Assignment for a specialist, who is launched after. How many writers the machine has room for is
+/// the caller's to say.
+pub fn Writer.dispatch_assignment(
+    w: Writer, start: Start,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(start.id)?
+    let tree = w.work_tree(start.id, start.work_tree)?
+    // Kept also when it cannot start now, as the next start by its id has to go to the same place.
+    if start.work_tree.is_some() { write_json(asked_path(w.place.directory, start.id), AskedTree { work_tree: tree.clone() })? }
+    check_startable(opened, row, tree)?
+    let tier = row.role_task.tier()
+    row.state = .Running
+    row.specialist = .Some(Specialist {
+        agent_id: .None, direct: .None, host: start.host,
+        model: if start.host.is_none() { .Some(tier.model()) } else { .None }, effort: if start.host.is_none() { .Some(tier.effort()) } else { .None },
+        tier: .None, kind: .None, dispatched_tier: .Some(tier), raise_reason: .None, intended_launch: start.intended_launch.clone(),
+        started_at: now_text(), finished_at: .None, work_tree: .Some("${tree_key(tree)}@$tree"),
+    })
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}
+
+/// Starts a Ready Assignment that the root does itself. A review has to come from somebody else.
+pub fn Writer.start_assignment(
+    w: Writer, id: str, work_tree: Option<str>,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(id)?
+    let tree = w.work_tree(id, work_tree)?
+    if row.role_task.is_reviewer() {
+        fail Refused.DirectStartRefused { id: id.clone(), reason: "${word_of(row.role_task)} is a review, which an independent specialist gives" }
+    }
+    if !row.independent_from.is_empty() {
+        fail Refused.DirectStartRefused { id: id.clone(), reason: "it names independentFrom, which an independent specialist must judge" }
+    }
+    check_startable(opened, row, tree)?
+    let tier = row.role_task.tier()
+    row.state = .Running
+    row.specialist = .Some(Specialist {
+        agent_id: .None, direct: .Some(true), host: .None, model: .Some(tier.model()), effort: .Some(tier.effort()), tier: .None, kind: .None,
+        dispatched_tier: .None, raise_reason: .None, intended_launch: .None, started_at: now_text(), finished_at: .None,
+        work_tree: .Some("${tree_key(tree)}@$tree"),
+    })
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}
+
+/// The specialist of a Running Assignment that has one to launch, else a refusal to `action` it.
+priv fn launchable(row: Assignment, action: str) -> Specialist fails { Refused } {
+    let is_direct = row.specialist is .Some(who) && who.direct == .Some(true)
+    if row.state == .Running && !is_direct && row.specialist is .Some(who) { return who.clone() }
+    let state = if is_direct && row.state == .Running { "Running as direct work" } else { word_of(row.state) }
+    fail Refused.InvalidTransition { id: row.id.clone(), state, action: action.clone() }
+}
+
+/// A Running Assignment after its launch. An agent that takes the place of another frees that one.
+priv fn launched(project: Project, registry: Vec<KnownSpecialist>, id: str, launch: Launch) -> Bound fails { Refused } {
+    if is_blank(launch.agent_id) { fail Refused.InvalidDraft("a launch has an agent") }
+    if !is_launched_on(launch.host, launch.model, launch.effort) {
+        fail Refused.InvalidDraft("a launch without a host has a Claude model alias and an effort level")
+    }
+    let row = project.assignment(id)?
+    let who = launchable(row, "record the launch of")?
+    let free = if who.agent_id is .Some(taken) && taken != launch.agent_id { released(registry, taken, id) } else { registry.clone() }
+    let next = bound_to(free, row, launch)?
+    row.specialist = .Some(Specialist {
+        agent_id: .Some(launch.agent_id.clone()), host: launch.host, model: launch.model.clone(), effort: launch.effort.clone(),
+        tier: launch.tier, kind: launch.kind, ..who
+    })
+    Bound { assignment: row, registry: next }
+}
+
+/// Records who was launched for a Running Assignment. Without a launch it is Ready again.
+pub fn Writer.record_launch(
+    w: Writer, id: str, launch: Option<Launch>,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let known = opened.local.specialists
+    let bound = if launch is .Some(it) { launched(opened.project, known, id, it)? } else {
+        let row = opened.project.assignment(id)?
+        let who = launchable(row, "record the launch of")?
+        row.state = .Ready
+        row.specialist = .None
+        Bound { assignment: row, registry: if who.agent_id is .Some(agent) { released(known, agent, id) } else { known.clone() } }
+    }
+    w.save(opened, Change { assignments: [bound.assignment.clone()], registry: .Some(bound.registry.clone()) })?
+    bound.assignment.clone()
+}
+
+/// Records why a specialist is launched above the tier of its role.
+pub fn Writer.raise_assignment(
+    w: Writer, id: str, reason: str,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(id)?
+    let who = launchable(row, "record a tier reason for")?
+    row.specialist = .Some(Specialist { raise_reason: .Some(reason.clone()), ..who })
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}
+
+/// What the supports leave open, or name without being asked.
+priv fn gap_in(what: str, declared: Vec<str>, required: Vec<str>, given: Vec<str>) -> Option<str> {
+    for key in given {
+        if !declared.contains(key) { return .Some("$key is not a declared $what") }
+    }
+    for key in required {
+        if !given.contains(key) { return .Some("$what \"$key\" has no support") }
+    }
+    .None
+}
+
+/// `row` with its acceptance at the live revision of `intent`, where every blocking criterion, label and goal
+/// criterion it serves has a support.
+priv fn accepted(row: Assignment, intent: Intent, draft: AcceptanceDraft, folders: Folders) -> Assignment fails { Refused } {
+    if row.state != .Succeeded { fail Refused.InvalidTransition { id: row.id.clone(), state: word_of(row.state), action: "accept" } }
+    require_open(intent)?
+    let from = if row.acceptance is .Some(before) { before.revision } else { row.intent_revision }
+    // A carried acceptance still says at which revision the work was done.
+    let worked_at = if row.acceptance is .Some(before) { before.carried_from ?? from } else { from }
+    if from == intent.revision && row.acceptance.is_some() {
+        fail Refused.InvalidTransition { id: row.id.clone(), state: "accepted at the live revision", action: "accept" }
+    }
+    if from != intent.revision && !draft.carry_forward { fail Refused.StaleRevision { given: from, live: intent.revision } }
+    let held = criterion_ids(intent.goal)
+    let served = [id.clone() for id in row.serves.clone() ?? [] if held.contains(id)]
+    let texts = [criterion.text.clone() for criterion in row.criteria]
+    let blocking = [criterion.text.clone() for criterion in row.criteria if criterion.blocking]
+    for gap in [
+        gap_in("goal criterion", served, served, [it.criterion.clone() for it in draft.goal]),
+        gap_in("criterion", texts, blocking, [it.criterion.clone() for it in draft.criteria]),
+        gap_in("evidence label", row.evidence, row.evidence, [it.label.clone() for it in draft.evidence]),
+    ] {
+        if gap is .Some(detail) { fail Refused.InsufficientAcceptance { id: row.id.clone(), detail: detail.clone() } }
+    }
+    let goal = [CriterionSupport { criterion: it.criterion.clone(), support: folders.portable(it.support) } for it in draft.goal]
+    let next = row.clone()
+    next.acceptance = .Some(Acceptance {
+        revision: intent.revision, carried_from: if from == intent.revision { .None } else { .Some(worked_at) },
+        rationale: folders.portable(draft.rationale),
+        criteria: [CriterionSupport { criterion: it.criterion.clone(), support: folders.portable(it.support) } for it in draft.criteria],
+        evidence: [EvidenceSupport { label: it.label.clone(), support: folders.portable(it.support) } for it in draft.evidence],
+        goal: if goal.is_empty() { .None } else { .Some(goal) },
+    })
+    next
+}
+
+/// The state and the result that a closing gives.
+priv fn ending(closing: Closing, folders: Folders) -> (AssignmentState, str) fails { Refused } {
+    let has_report = !is_blank(closing.report)
+    if closing.accept.is_some() && closing.outcome != .Success {
+        fail Refused.InvalidDraft("--accept needs a report with status done, but the report says ${word_of(closing.outcome)}")
+    }
+    if closing.outcome == .Success && !has_report { fail Refused.InvalidDraft("Successful work needs a report") }
+    let report = folders.portable(closing.report)
+    let state = match closing.outcome {
+        .Success => return (AssignmentState.Succeeded, report)
+        .Interrupted | .Stopped => AssignmentState.Cancelled
+        .Failure | .Errored => AssignmentState.Failed
+    }
+    (state, if has_report { "${word_of(closing.outcome)}: $report" } else { word_of(closing.outcome) })
+}
+
+/// Ends an Assignment and frees its specialist, and accepts it in the same step when asked. A Ready one can only be
+/// dropped. A success that nobody accepted yet can be closed again with a better report.
+pub fn Writer.close_assignment(
+    w: Writer, closing: Closing,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let (state, result) = ending(closing, w.folders())?
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(closing.id)?
+    let is_corrected = row.state == .Succeeded && row.acceptance.is_none() && state == .Succeeded
+    if !is_corrected && row.state != .Running && !(row.state == .Ready && state == .Cancelled) {
+        fail Refused.InvalidTransition { id: row.id.clone(), state: word_of(row.state), action: "close as ${word_of(state)}" }
+    }
+    let change = Change {}
+    let next = row.clone()
+    if is_corrected {
+        next.result = .Some(result)
+        if row.usage.is_none() { next.usage = closing.usage.clone() }
+    } else {
+        let agent = if row.specialist is .Some(who) { who.agent_id.clone() } else { Option<str>.None }
+        let is_direct = row.specialist is .Some(who) && who.direct == .Some(true)
+        let registry = opened.local.specialists.clone()
+        let is_known = registry.any { known => agent == .Some(known.agent_id.clone()) && known.assignments.contains(row.id) }
+        if state == .Succeeded && !is_known && !is_direct { fail Refused.SpecialistNotRecorded { id: row.id.clone() } }
+        next = settle(row, state, result, now_text(), closing.usage)
+        if agent is .Some(id) {
+            registry.retain { known => known.agent_id != id }
+            change.registry = .Some(registry)
+        }
+    }
+    if closing.accept is .Some(draft) { next = accepted(next, opened.project.intent(row.intent_id)?, draft, w.folders())? }
+    change.assignments.push(next.clone())
+    w.save(opened, change)?
+    next
+}
+
+/// Accepts work that succeeded. Work of an earlier revision is accepted with `carry_forward`.
+pub fn Writer.accept_assignment(
+    w: Writer, id: str, draft: AcceptanceDraft,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(id)?
+    let next = accepted(row, opened.project.intent(row.intent_id)?, draft, w.folders())?
+    w.save(opened, Change { assignments: [next.clone()] })?
+    next
+}
