@@ -34,7 +34,7 @@ On desktop machines, OpenCode Browse connects a local CLI to a Chromium browser 
 ## Asking for a screen (`screen: true`)
 
 - Dispatches with `screen: true` launch `<agent>-screen` on desktop machines, or `<agent>-headless-screen` on headless machines. Launching a screen Assignment with a non-screen agent (or vice versa) is refused.
-- Under Codex on Pi, screen Assignments run on `gpt-6.1-terra` at `medium` or higher effort. Under Kimi, the role keeps its normal route.
+- Under Codex on Pi, screen Assignments run on `gpt-6.3-astra` at `medium` or higher effort. Under Kimi, the role keeps its normal route.
 - Screen Assignments work on Pi only; Claude Code refuses `screen: true`.
 
 ## Desktop vs. headless machines

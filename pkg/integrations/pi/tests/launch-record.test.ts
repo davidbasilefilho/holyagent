@@ -119,7 +119,7 @@ describe("the launch record", () => {
     const event = launched(prompt, agent)
     const ran = async () => (await Effect.runPromise(assignment.show(context, { id }))).specialist
     await emit(event)
-    expect(await ran()).toMatchObject({ host: "pi", model: "kimi-coding/kimi-for-coding" })
+    expect(await ran()).toMatchObject({ host: "pi", model: "kimi-coding/k3.2-flash" })
     // Another launch of the Assignment replaces the first.
     const second = launched(prompt, agent, { status: "background", agentId: "def456" })
     await emit({ ...second, input: { ...second.input, model: "zai/glm-5.4", thinking: "max" } })

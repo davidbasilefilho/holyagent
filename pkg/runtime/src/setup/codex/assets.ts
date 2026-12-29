@@ -6,7 +6,7 @@ import {
   BASE_AGENTS,
   type RoleTask,
 } from "@holyagent/core/domain/route.ts"
-import { CODEX_ROUTES, SOL } from "@holyagent/core/pi/codex/routes.ts"
+import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
 
 import { license, version } from "../../../../../package.json" with { type: "json" }
 import { SKILL_CATEGORIES } from "../../instructions/skills.ts"
@@ -57,12 +57,12 @@ export const CODEX_PUBLIC_PATHS: ReadonlyArray<string> = [
 ]
 
 /**
- * The model of the audited root-only V1 mode, the only profile that writes a root model. It is
- * GPT-6.2 Sol, which the verified Codex 0.172.0 catalog lists; the root route is GPT-6.3 Astra
- * (`CODEX_ROUTES.root`), which that catalog lacks, so the mode stays on Sol until its catalog is
- * re-audited on Codex 0.177.0 or later.
+ * The model of the root-only V1 mode, the only profile that writes a root model. It is GPT-6.1 Sol,
+ * which the verified Codex 0.172.0 catalog lists; the root route is GPT-6.3 Astra
+ * (`CODEX_ROUTES.root`), which that catalog lacks, so the mode moves to it only once a later Codex
+ * is audited.
  */
-export const CODEX_ROOT_ONLY_MODEL = SOL
+export const CODEX_ROOT_ONLY_MODEL = "gpt-6.1-sol"
 
 /** The root reasoning effort of the audited root-only V1 mode. */
 export const CODEX_ROOT_ONLY_EFFORT: Thinking = "xhigh"
@@ -76,11 +76,11 @@ export interface CodexAsset {
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 const plugin = "plugins/holyagent"
 
-/** The shared GPT-6.2 skills and support files embedded for offline setup and export. */
+/** The shared GPT-6.3 skills and support files embedded for offline setup and export. */
 export const codexSkillFiles: ReadonlyArray<CodexAsset> = catalog
 
 /**
- * The standalone skills of GPT-6.2, one plugin folder per category of {@link SKILL_CATEGORIES}:
+ * The standalone skills of GPT-6.3, one plugin folder per category of {@link SKILL_CATEGORIES}:
  * each path is `<category>/skills/<name>/SKILL.md`, below the marketplace's `plugins/` folder.
  */
 export const codexStandaloneFiles: ReadonlyArray<CodexAsset> = standaloneCatalog

@@ -11309,6 +11309,93 @@ var init_errors2 = __esm(() => {
   };
 });
 
+var THINKING_RANK, stepDown = (thinking, levels) => {
+  const below = levels.filter((level) => THINKING_RANK[level] < THINKING_RANK[thinking]);
+  return below.at(-1) ?? levels[0] ?? thinking;
+};
+var init_thinking = __esm(() => {
+  THINKING_RANK = {
+    off: 0,
+    minimal: 1,
+    low: 2,
+    medium: 3,
+    high: 4,
+    xhigh: 5,
+    max: 6
+  };
+});
+
+var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
+  const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
+  return choice(ASTRA, higher);
+};
+var init_routes = __esm(() => {
+  init_thinking();
+  CODEX_ROUTES = {
+    root: choice(ASTRA, "xhigh"),
+    "Explorer.map": choice(ASTRA, "medium"),
+    "Explorer.lookup": choice(ASTRA, "medium"),
+    "Explorer.trace": choice(ASTRA, "xhigh"),
+    "Librarian.lookup": choice(ASTRA, "medium"),
+    "Librarian.research": choice(ASTRA, "xhigh"),
+    "Worker.mechanical": choice(ASTRA, "medium"),
+    "Worker.implementation": choice(ASTRA, "xhigh"),
+    "Worker.integration": choice(ASTRA, "xhigh"),
+    "Worker.operations": choice(ASTRA, "medium"),
+    "Worker.validation": choice(ASTRA, "medium"),
+    "Worker.debugging": choice(ASTRA, "xhigh"),
+    "Worker.visual": choice(ASTRA, "xhigh"),
+    "Reviewer.visual": choice(ASTRA, "xhigh"),
+    "Reviewer.code": choice(ASTRA, "xhigh"),
+    "Reviewer.testing": choice(ASTRA, "xhigh"),
+    "Reviewer.audit": choice(ASTRA, "xhigh"),
+    "Reviewer.security": choice(ASTRA, "xhigh"),
+    "Reviewer.artifact": choice(ASTRA, "xhigh")
+  };
+});
+
+var KIMI_STRONG = "k3.1-pro", KIMI_FLASH = "k3.2-flash", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES;
+var init_routes2 = __esm(() => {
+  KIMI_ROUTES = {
+    root: kimi(KIMI_STRONG, "high"),
+    "Explorer.map": kimi(KIMI_FLASH, "high"),
+    "Explorer.lookup": kimi(KIMI_FLASH, "high"),
+    "Explorer.trace": kimi(KIMI_FLASH, "high"),
+    "Librarian.lookup": kimi(KIMI_FLASH, "high"),
+    "Librarian.research": kimi(KIMI_STRONG, "high"),
+    "Worker.mechanical": kimi(KIMI_FLASH, "high"),
+    "Worker.implementation": kimi(KIMI_FLASH, "high"),
+    "Worker.integration": kimi(KIMI_FLASH, "high"),
+    "Worker.operations": kimi(KIMI_FLASH, "high"),
+    "Worker.validation": kimi(KIMI_FLASH, "high"),
+    "Worker.debugging": kimi(KIMI_FLASH, "high"),
+    "Worker.visual": kimi(KIMI_STRONG, "high"),
+    "Reviewer.visual": kimi(KIMI_STRONG, "high"),
+    "Reviewer.code": kimi(KIMI_FLASH, "high"),
+    "Reviewer.testing": kimi(KIMI_FLASH, "high"),
+    "Reviewer.audit": kimi(KIMI_FLASH, "high"),
+    "Reviewer.security": kimi(KIMI_FLASH, "high"),
+    "Reviewer.artifact": kimi(KIMI_STRONG, "high")
+  };
+});
+
+var SUCCESSORS, currentModel = (id) => {
+  for (const [retired, successor] of SUCCESSORS) {
+    const found = retired.exec(id);
+    if (found !== null)
+      return `${found[1] ?? ""}${successor}`;
+  }
+  return id;
+};
+var init_retired_models = __esm(() => {
+  init_routes();
+  init_routes2();
+  SUCCESSORS = [
+    [/^(openai-codex\/)?gpt-6\.2(?:-(?:sol|astra))?$/, ASTRA],
+    [/^(kimi-coding\/)?kimi-for-coding$/, KIMI_FLASH]
+  ];
+});
+
 var SHIP_WORDS, RELEASE, SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)", isShip = (value) => RELEASE.test(value) || SHIP_WORDS.includes(value), Ship, parts2 = (release) => release.split(".").map(Number), compareShip = (a, b) => {
   const rank = (value) => value === undefined ? 3 : value === "whenever" ? 2 : value === "future" ? 1 : 0;
   if (rank(a) !== rank(b))
@@ -11521,51 +11608,6 @@ var init_council = __esm(() => {
   }));
 });
 
-var THINKING_RANK, stepDown = (thinking, levels) => {
-  const below = levels.filter((level) => THINKING_RANK[level] < THINKING_RANK[thinking]);
-  return below.at(-1) ?? levels[0] ?? thinking;
-};
-var init_thinking = __esm(() => {
-  THINKING_RANK = {
-    off: 0,
-    minimal: 1,
-    low: 2,
-    medium: 3,
-    high: 4,
-    xhigh: 5,
-    max: 6
-  };
-});
-
-var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", SOL = "gpt-6.2-sol", TERRA = "gpt-6.1-terra", LUNA = "gpt-6-luna", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
-  const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
-  return choice(TERRA, higher);
-};
-var init_routes = __esm(() => {
-  init_thinking();
-  CODEX_ROUTES = {
-    root: choice(ASTRA, "xhigh"),
-    "Explorer.map": choice(SOL, "medium"),
-    "Explorer.lookup": choice(SOL, "medium"),
-    "Explorer.trace": choice(ASTRA, "xhigh"),
-    "Librarian.lookup": choice(SOL, "medium"),
-    "Librarian.research": choice(TERRA, "xhigh"),
-    "Worker.mechanical": choice(SOL, "medium"),
-    "Worker.implementation": choice(ASTRA, "xhigh"),
-    "Worker.integration": choice(ASTRA, "xhigh"),
-    "Worker.operations": choice(SOL, "medium"),
-    "Worker.validation": choice(SOL, "medium"),
-    "Worker.debugging": choice(ASTRA, "xhigh"),
-    "Worker.visual": choice(SOL, "xhigh"),
-    "Reviewer.visual": choice(SOL, "xhigh"),
-    "Reviewer.code": choice(ASTRA, "xhigh"),
-    "Reviewer.testing": choice(ASTRA, "xhigh"),
-    "Reviewer.audit": choice(ASTRA, "xhigh"),
-    "Reviewer.security": choice(ASTRA, "xhigh"),
-    "Reviewer.artifact": choice(TERRA, "xhigh")
-  };
-});
-
 var ROLE_DOMAIN, maintainer = (point, evidence) => evidence === undefined ? { kind: "maintainer", point } : { kind: "maintainer", point, evidence }, evidence = (row) => ({ kind: "evidence", row }), GLM_OVER_KIMI, GO_LAST, DOMAIN_ORDER, orchestrationOrder = (written) => {
   const named = DOMAIN_ORDER.orchestration.map((entry) => entry.provider);
   const present = new Set(written);
@@ -11595,17 +11637,17 @@ var init_domains = __esm(() => {
     "Reviewer.security": "engineering",
     "Reviewer.artifact": "writing"
   };
-  GLM_OVER_KIMI = evidence("E7, E8: arena Agent Task Outcome GLM-5.4 1170 over Kimi K3.1 Pro 1153 and Agent Steering 1153 over 1132; E5, E6: WebDev 1691 over 1681, WebDev 3D 1731 over 1706");
+  GLM_OVER_KIMI = evidence("E8, E6: arena Agent Steering GLM-5.4 1153 over Kimi K3.1 Pro 1132 and WebDev 3D 1731 over 1706; E7, E5: level, with overlapping intervals, on Task Outcome (1151 against 1169) and WebDev (1694 against 1683)");
   GO_LAST = evidence("E3: MyPriors plan value, OpenCode Go 1.8x against Token Plan Plus 5.6x and Kimi Pro 7.8x, with the same models behind it");
   DOMAIN_ORDER = {
     orchestration: [
       {
         provider: "openai-codex",
-        basis: maintainer("(1) the root uses gpt-6.3-astra when Codex is enabled", "E7 and E8 hold no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14) and E1 has no index for it (no SWE-Atlas-QnA row), so the data neither supports nor contradicts the choice; the root boards put GPT-6.1 Sol max 1282 above Sol 1244 and Terra level with Sol")
+        basis: maintainer("(1) the root uses gpt-6.3-astra when Codex is enabled", "E7: Agent Task Outcome Astra max 1503 leads every routed model, ahead of Claude Opus 5.6 high 1469 with overlapping intervals; no Astra row in E8, and no E1 index for it (no SWE-Atlas-QnA row)")
       },
       {
         provider: "minimax",
-        basis: maintainer("(1) MiniMax M4 leads orchestration; (3) above GLM-5.4; (2) above Kimi", "E7, E8: Agent Task Outcome M4 1226 over GLM-5.4 1170 and Kimi 1153; Agent Steering 1207 over 1153 and 1132")
+        basis: maintainer("(1) MiniMax M4 leads orchestration; (3) above GLM-5.4; (2) above Kimi", "E7, E8: Agent Task Outcome M4 1264 over Kimi 1169 and GLM-5.4 1151; Agent Steering 1207 over GLM-5.4 1153 and Kimi 1132")
       },
       { provider: "zai", basis: GLM_OVER_KIMI },
       { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
@@ -11614,11 +11656,11 @@ var init_domains = __esm(() => {
     visual: [
       {
         provider: "minimax",
-        basis: maintainer("(2) visual work goes to MiniMax M4 first; (3) M4 beats GLM-5.4 in visual", "E5: WebDev M4 1731 over GLM-5.4 1691 and Kimi 1681 (AutoEval, unranked, 697 votes); no M4 row in E6 or E9")
+        basis: maintainer("(2) visual work goes to MiniMax M4 first; (3) M4 beats GLM-5.4 in visual", "E5: WebDev M4 1735 over GLM-5.4 1694 and Kimi 1683; E9: Vision M4 1253 below GLM-5.4 1275, a conflict; no M4 row in E6")
       },
       {
         provider: "openai-codex",
-        basis: maintainer("(2) MiniMax does not beat Codex in everything; the visual rows run on gpt-6.2-sol, so GLM-5.4 stays above gpt-6.1-terra and below Sol on visual work", "E5, E6: WebDev Sol 1752 over M4 1731 and 3D Sol 1865 over GLM-5.4 1731; WebDev GLM-5.4 and Terra tie at 1691")
+        basis: maintainer("(2) visual work goes to MiniMax M4 first, then Codex; (3) gpt-6.3-astra above GLM-5.4", "E5, E9: WebDev Astra 1936 over M4 1735 and GLM-5.4 1694, Vision 1361 over 1253 and 1275: a conflict with MiniMax first; no Astra row in E6")
       },
       { provider: "zai", basis: GLM_OVER_KIMI },
       { provider: "kimi-coding-global", basis: GLM_OVER_KIMI },
@@ -11627,34 +11669,34 @@ var init_domains = __esm(() => {
     light: [
       {
         provider: "minimax",
-        basis: maintainer("(2) cheap work goes to MiniMax M3.1 Flash first", "E5, E7, E8: M3.1 Flash is below GLM-5.3-Flash on WebDev (1584 against 1613) and Task Outcome (1038 against 1078) and above it on Steering (1056 against 1030): mixed")
+        basis: maintainer("(2) cheap work goes to MiniMax M3.1 Flash first", "E5, E7, E8: M3.1 Flash is below GLM-5.3-Flash on WebDev (1582 against 1612) and Task Outcome (1048 against 1077) and above it on Steering (1056 against 1030): mixed")
       },
       {
         provider: "openai-codex",
-        basis: evidence("E1, E12, E2, E4: GPT-6.2 Sol medium FrontierCode 38.29 (1 of 3 components) / $0.0211445 = 1,811 points per dollar, the best level of a routed model whose index at max reaches the floor of 30; GPT-6 Luna's index at max is 29.57 on Codex, below it, and none on Pi")
+        basis: evidence("E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
       },
       {
         provider: "zai",
-        basis: evidence("E2: MyPriors GLM-5.3-Flash $0.13 per task; Kimi has one tier and no published task cost")
+        basis: evidence("E2: MyPriors GLM-5.3-Flash $0.21 per task at max against Kimi K3.2 Flash $1.09")
       },
       {
         provider: "kimi-coding-global",
-        basis: evidence("E2: no flash tier and no published per-task cost, so after the providers that have one")
+        basis: evidence("E2: MyPriors Kimi K3.2 Flash $0.53 per task at high, the level its rows run at, the dearest flash model with a published cost")
       },
       { provider: "opencode-go", basis: GO_LAST }
     ],
     writing: [
       {
         provider: "kimi-coding-global",
-        basis: maintainer("(2) writing goes to Kimi K3.1 Pro first", "E10: Creative Writing Kimi 1451 over GPT-6.2 Sol 1436 and level with GPT-6.1 Sol 1452 and Terra 1450; MiniMax and GLM-5.4 are absent")
+        basis: maintainer("(2) writing goes to Kimi K3.1 Pro first", "E10: Creative Writing Kimi K3.1 Pro 1453 over MiniMax M4 1419, but below GPT-6.3 Astra 1547: a conflict with Kimi first; GLM-5.4 is absent")
       },
       {
         provider: "openai-codex",
-        basis: maintainer("(2) everything but visual, light and writing goes to Codex first", "E10: Terra 1450 and GPT-6.1 Sol 1452 level with Kimi")
+        basis: maintainer("(2) everything but visual, light and writing goes to Codex first", "E10: Creative Writing Astra 1547 is the best of the routed models")
       },
       {
         provider: "minimax",
-        basis: maintainer("(3) M4 beats GLM-5.4 in orchestration and visual; no writing data for either")
+        basis: maintainer("(3) M4 beats GLM-5.4 in orchestration and visual", "E10: Creative Writing M4 1419; GLM-5.4 is absent")
       },
       {
         provider: "zai",
@@ -11665,11 +11707,11 @@ var init_domains = __esm(() => {
     engineering: [
       {
         provider: "openai-codex",
-        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4", "E11 holds no GPT-6.3 Astra row (arena.ai answered 403 on 2026-12-14); Text Coding GPT-6.1 Sol 1544 and Terra 1541 are above GPT-6.2 Sol 1514, which the light roles still run: a conflict with Codex first")
+        basis: maintainer("(2) everything else goes to Codex first; (3) gpt-6.3-astra above GLM-5.4", "E11: Text Coding Astra 1584 over Kimi K3.1 Pro 1542 and M4 1511; GLM-5.4 is absent")
       },
       {
         provider: "zai",
-        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra; gpt-6.1-terra may rank above it outside visual work", "E6 to E8: Terra max is at or above GLM-5.4 max on 3D (1742 over 1731), Task Outcome (1240 over 1170) and Steering (1219 over 1153), which agrees")
+        basis: maintainer("(3) GLM-5.4 serves debugging, reviewing and implementation, below gpt-6.3-astra", "E5, E7, E9: Astra max is above GLM-5.4 max on WebDev (1936 over 1694), Task Outcome (1503 over 1151) and Vision (1361 over 1275), which agrees")
       },
       {
         provider: "minimax",
@@ -11677,7 +11719,7 @@ var init_domains = __esm(() => {
       },
       {
         provider: "kimi-coding-global",
-        basis: maintainer("(2) below M4 outside writing", "E7, E8: Kimi 1153 and 1132 are below M4 1226 and 1207")
+        basis: maintainer("(2) below M4 outside writing", "E7, E11: Kimi K3.2 Flash, which runs these roles, is level with M4 on Task Outcome (1273 against 1264) and Text Coding (1507 against 1511), so the data does not separate them")
       },
       { provider: "opencode-go", basis: GO_LAST }
     ]
@@ -11685,7 +11727,7 @@ var init_domains = __esm(() => {
 });
 
 var MINIMAX_PROVIDER_ID = "minimax", MINIMAX_STRONG = "MiniMax-M4", MINIMAX_FLASH = "MiniMax-M3.1-Flash", MINIMAX_THINKING, choice2 = (model, thinking) => ({ model, thinking }), MINIMAX_ROUTES;
-var init_routes2 = __esm(() => {
+var init_routes3 = __esm(() => {
   MINIMAX_THINKING = ["medium", "high", "xhigh", "max"];
   MINIMAX_ROUTES = {
     root: choice2(MINIMAX_STRONG, "high"),
@@ -11711,7 +11753,7 @@ var init_routes2 = __esm(() => {
 });
 
 var ZAI_PROVIDER_ID = "zai", ZAI_STRONG = "glm-5.4", ZAI_FLASH = "glm-5.3-flash", ZAI_THINKING, choice3 = (model, thinking) => ({ model, thinking }), ZAI_ROUTES;
-var init_routes3 = __esm(() => {
+var init_routes4 = __esm(() => {
   ZAI_THINKING = ["high", "max"];
   ZAI_ROUTES = {
     root: choice3(ZAI_STRONG, "high"),
@@ -11737,9 +11779,9 @@ var init_routes3 = __esm(() => {
 });
 
 var OPENCODE_GO_PROVIDER_ID = "opencode-go", GO_MINIMAX_STRONG = "minimax-m4", GO_MINIMAX_FLASH = "minimax-m3.1-flash", GO_GLM_STRONG = "glm-5.4", openCodeGoThinking = (model) => model.startsWith("glm-") ? ZAI_THINKING : MINIMAX_THINKING, choice4 = (model, thinking) => ({ model, thinking }), OPENCODE_GO_ROUTES;
-var init_routes4 = __esm(() => {
-  init_routes2();
+var init_routes5 = __esm(() => {
   init_routes3();
+  init_routes4();
   OPENCODE_GO_ROUTES = {
     root: choice4(GO_MINIMAX_STRONG, "high"),
     "Explorer.map": choice4(GO_MINIMAX_FLASH, "medium"),
@@ -11782,18 +11824,15 @@ var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THI
 };
 var init_fast = __esm(() => {
   init_route();
-  init_routes();
   init_routes2();
-  init_routes4();
+  init_routes3();
+  init_routes5();
   init_role_class();
   init_thinking();
-  init_routes3();
+  init_routes4();
   FAST_PROFILES = {
-    "kimi-coding-global": { levels: () => ["high", "max"] },
-    "openai-codex": {
-      flash: LUNA,
-      levels: (model) => model === LUNA ? ["medium", "high"] : ["medium", "high", "xhigh"]
-    },
+    "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
+    "openai-codex": { levels: () => ["medium", "high", "xhigh"] },
     minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
     zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
     "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
@@ -12375,7 +12414,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -12403,8 +12442,9 @@ var init_schema = __esm(() => {
   init_domains();
   init_fast();
   init_routes2();
-  init_routes4();
   init_routes3();
+  init_routes5();
+  init_routes4();
   init_mode();
   init_capabilities();
   init_integrations();
@@ -12443,27 +12483,6 @@ var init_schema = __esm(() => {
   ]);
   Thinking = Literals(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
   ModelId = String6.check(isPattern2(/^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$/));
-  KIMI_ROUTES = {
-    root: kimi(KIMI_ROOT, "high"),
-    "Explorer.map": kimi(KIMI_SPECIALIST, "high"),
-    "Explorer.lookup": kimi(KIMI_SPECIALIST, "high"),
-    "Explorer.trace": kimi(KIMI_SPECIALIST, "high"),
-    "Librarian.lookup": kimi(KIMI_SPECIALIST, "high"),
-    "Librarian.research": kimi(KIMI_ROOT, "high"),
-    "Worker.mechanical": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.implementation": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.integration": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.operations": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.validation": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.debugging": kimi(KIMI_SPECIALIST, "high"),
-    "Worker.visual": kimi(KIMI_ROOT, "high"),
-    "Reviewer.visual": kimi(KIMI_ROOT, "high"),
-    "Reviewer.code": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.testing": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.audit": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.security": kimi(KIMI_SPECIALIST, "high"),
-    "Reviewer.artifact": kimi(KIMI_ROOT, "high")
-  };
   PROVIDER_ROUTES = {
     "kimi-coding-global": KIMI_ROUTES,
     "openai-codex": CODEX_ROUTES,
@@ -12576,7 +12595,16 @@ var isRecord = (value) => typeof value === "object" && value !== null && !Array.
     return value;
   const entries = Object.entries(value);
   return Object.fromEntries(rest.length === 0 ? entries.filter(([name]) => name !== key) : entries.map(([name, item]) => [name, name === key ? withoutAt(item, rest) : item]));
-}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, withoutRemovedSettings = (value) => isRecord(value) && Object.hasOwn(value, "routing") ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "routing")) : value, withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value, current = (value) => withLegacyWords(withoutNullVcs(withoutRemovedSettings(value))), readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
+}, withoutUserOnly = (project) => USER_ONLY.reduce((kept, path) => withoutAt(kept, path), project), mergeFiles = (user, project) => FINAL_OFF.reduce((merged, { path, off }) => valueAt(user, path) === off ? setAt(merged, path, off) : merged, merge3(user, withoutUserOnly(project))), JsonValue, withoutNullVcs = (value) => isRecord(value) && value["vcs"] === null ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "vcs")) : value, withoutRemovedSettings = (value) => isRecord(value) && Object.hasOwn(value, "routing") ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "routing")) : value, withLegacyWords = (value) => valueAt(value, ["pi", "features", "web"]) === "off" ? setAt(value, ["pi", "features", "web"], false) : value, withCurrentModels = (value) => {
+  const routes = valueAt(value, ["pi", "routes"]);
+  if (!isRecord(routes))
+    return value;
+  const read = Object.entries(routes).map(([key, route]) => {
+    const model = valueAt(route, ["model"]);
+    return [key, typeof model === "string" ? setAt(route, ["model"], currentModel(model)) : route];
+  });
+  return setAt(value, ["pi", "routes"], Object.fromEntries(read));
+}, current = (value) => withCurrentModels(withLegacyWords(withoutNullVcs(withoutRemovedSettings(value)))), readConfigFile = (path) => readText2(path).pipe(flatMap2((text) => text === undefined ? succeed6(undefined) : decodeUnknownEffect2(JsonValue)(text).pipe(map5(current), flatMap2(decodeUnknownEffect2(ConfigFile, { onExcessProperty: "error" })), mapError2((error) => new ConfigInvalid({ path, reason: error.message }))))), readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(function* () {
   const userPath = userConfigFile(env);
   const user = yield* readConfigFile(userPath);
   let project;
@@ -12601,6 +12629,7 @@ var init_load = __esm(() => {
   init_files();
   init_layout();
   init_errors2();
+  init_retired_models();
   init_schema();
   init_user_file();
   init_user_file();
@@ -14268,9 +14297,9 @@ var init_provider = __esm(() => {
   init_schema();
   init_routes();
   init_domains();
-  init_routes2();
-  init_routes4();
   init_routes3();
+  init_routes5();
+  init_routes4();
   PROVIDERS = {
     "kimi-coding-global": {
       id: "kimi-coding",
@@ -19988,639 +20017,731 @@ var init_agy_folders = __esm(() => {
 
 // pkg/core/src/routing/data/aa-components.csv
 var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
-Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
-Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
-Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
-Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
-Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
-Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
-Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
-Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
-Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
-Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
-Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
-Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
-Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
-Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
-Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
-Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
-Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
-Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
-Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
-Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
-Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
-DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
-GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
-Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
-mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
-Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
-Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
-OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
-Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
-ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
-Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
-OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
-Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
-Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
+Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
+Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
+Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
+Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
+Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
+Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
+Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
+Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
+Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
+Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
+Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
+Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
+Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
+Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
+Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
+Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
+Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
+Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
+Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
+Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
+Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
+DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
+GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
+Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
+mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
+Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
+Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
+OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
+Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
+ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
+Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
+OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
+Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
+Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-29,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
 `;
 var init_aa_components = () => {};
 
+// pkg/core/src/routing/data/arena.csv
+var arena_default = `board,model,effort,score,lower,upper,published,source_url,retrieved
+E5,GPT-6.3 Astra,max,1936,1918,1954,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Opus 5.6,high,1861,1844,1879,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Kimi K3.2 Flash,max,1773,1760,1787,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Sonnet 5.5,xhigh,1770,1762,1778,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6.1 Sol,max,1750,1742,1758,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,MiniMax-M4,default,1735,1723,1746,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Sonnet 5.5,high,1710,1703,1717,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GLM-5.4,max,1694,1684,1704,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6.1 Terra,max,1694,1686,1702,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Kimi K3.1 Pro,max,1683,1675,1690,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GLM-5.3-Flash,default,1612,1607,1618,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,Claude Haiku 5.5,high,1593,1587,1600,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,MiniMax-M3.1-Flash,default,1582,1574,1589,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E5,GPT-6 Luna,max,1581,1576,1586,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.3 Astra,max,1503,1461,1545,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Opus 5.6,high,1469,1441,1497,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.6,max,1395,1357,1433,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.3 Astra,medium,1365,1326,1405,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.5,max,1350,1278,1421,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Sol,max,1277,1253,1301,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Kimi K3.2 Flash,max,1273,1228,1317,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,MiniMax-M4,default,1264,1236,1292,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Terra,max,1257,1239,1274,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Sonnet 5.5,high,1225,1176,1273,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Sol,medium,1208,1189,1228,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Kimi K3.1 Pro,max,1169,1150,1187,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GLM-5.4,max,1151,1121,1182,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6.1 Terra,medium,1143,1133,1153,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,Claude Haiku 5.5,high,1090,1070,1110,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,max,1084,1077,1091,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GLM-5.3-Flash,default,1077,1060,1093,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,MiniMax-M3.1-Flash,default,1048,1023,1073,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,medium,1024,1018,1030,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E7,GPT-6 Luna,low,973,965,981,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.3 Astra,max,1361,1341,1381,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.1 Sol,max,1290,1281,1298,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GLM-5.3-Flash,default,1275,1271,1280,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GLM-5.4,max,1275,1264,1286,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6.1 Terra,max,1273,1263,1282,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,Claude Sonnet 5.5,xhigh,1264,1256,1272,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,Kimi K3.2 Flash,max,1258,1243,1273,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,MiniMax-M4,default,1253,1239,1267,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E9,GPT-6 Luna,max,1238,1231,1245,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.3 Astra,max,1547,1527,1567,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Opus 5.6,medium,1505,1487,1524,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Sonnet 5.6,medium,1499,1482,1517,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Sonnet 5.5,xhigh,1462,1453,1471,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Kimi K3.1 Pro,max,1453,1442,1464,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.1 Terra,max,1453,1441,1464,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6.1 Sol,max,1448,1438,1459,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GLM-5.3-Flash,default,1436,1430,1442,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Kimi K3.2 Flash,max,1426,1401,1452,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,MiniMax-M4,default,1419,1403,1436,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,GPT-6 Luna,max,1406,1400,1411,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E10,Claude Haiku 5.5,high,1364,1356,1373,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.3 Astra,max,1584,1562,1606,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.1 Sol,max,1546,1536,1556,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Kimi K3.1 Pro,max,1542,1531,1553,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6.1 Terra,max,1537,1525,1549,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Opus 5.6,medium,1535,1512,1557,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Sonnet 5.6,medium,1533,1511,1555,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GLM-5.3-Flash,default,1528,1522,1534,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Sonnet 5.5,xhigh,1516,1507,1525,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,MiniMax-M4,default,1511,1492,1531,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Kimi K3.2 Flash,max,1507,1478,1535,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,GPT-6 Luna,max,1501,1495,1506,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+E11,Claude Haiku 5.5,high,1488,1480,1497,2026-12-28,https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset,2026-12-29
+`;
+var init_arena = () => {};
+
 // pkg/core/src/routing/data/components.csv
 var components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 3, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
-Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
-Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
-Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
-Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 3, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
-Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
-Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
-Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 6, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
-Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
-Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
-Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
-Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 38, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
-Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 2, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 7, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
-Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 8, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
-Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
-Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
-Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
-Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
-Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 10, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
-Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 24, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
-Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
-Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
-Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
-Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
-Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 60, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
-Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 37, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
-Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
-Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
-Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
-Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
-OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 43, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 44, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 14, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
-Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
-none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 5, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
+Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1,70.3,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 0c9ef603-73a4-49b1-9e93-4d7a3e290c56, rank 2, ""Opus 5.6"" / Claude Code / max: metrics.accuracy=70.3 \xB12.34 (n_trials 330)"
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,69.39,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id a57f3d6c-8701-4315-ab63-8869ce2e2caa, rank 3, ""Sonnet 5.6"" / Claude Code / max: metrics.accuracy=69.39 \xB12.66 (n_trials 330)"
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
+Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
+Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
+Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 5, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
+Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
+Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
+Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 8, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
+Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
+Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
+Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
+Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 40, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
+Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 4, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 9, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
+Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 10, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
+Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
+Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
+Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
+Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
+Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 12, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
+Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 26, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
+Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
+Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
+Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
+Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
+Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 62, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
+Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 39, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
+Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
+Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
+Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
+Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
+OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 45, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 46, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-29,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 16, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
+Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-29,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
+none found,Kimi K3.2 Flash,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,Kimi K3.2 Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-29,no entry for this model at this effort on this harness; the source has this model at: none
 `;
 var init_components = () => {};
 
 // pkg/core/src/routing/data/cost.csv
 var cost_default = `model,effort,subscription_cost_usd,source_url,retrieved
-Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-29
+Fable 5.2,medium,0.092987,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-29
+Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-29
+Fable 5.2,xhigh,0.370382,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-29
+Fable 5.2,max,0.664039,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-29
+Opus 5.6,low,0.0123537,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-29
+Opus 5.6,medium,0.0138883,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-29
+Opus 5.6,high,0.0188191,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-29
+Opus 5.6,xhigh,0.0297595,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-29
+Opus 5.6,max,0.0987475,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-29
+Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-29
+Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-29
+Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-29
+Sonnet 5.6,xhigh,0.0337495,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-29
+Sonnet 5.6,max,0.0945586,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-29
+Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-29
+Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-29
+Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-29
+Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-29
+Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-29
+Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-29
+Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-29
+Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-29
+Sonnet 5.5,xhigh,0.0586832,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-29
+Sonnet 5.5,max,0.145414,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-29
+Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-29
+Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-29
+Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-29
+Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-29
+Haiku 5.5,max,0.0243587,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,high,0.045675,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,xhigh,0.0644184,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,max,0.166128,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.3 Astra,persistent,0.582603,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-29
+GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-29
+GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-29
+GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-29
+GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-29
+GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,max,0.0480819,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-29
+GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GPT-6 Luna,max,0.0202531,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GPT-6 Luna,none,0.0116558,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-29
+GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-29
+GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-29
+GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-29
+GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-29
+GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-29
+GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-29
+GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-29
+GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-29
+GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-29
+GLM-5.3-Flash,max,0.209207,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-29
+Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-29
+Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-29
+Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-29
+Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-29
+Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-29
+Kimi K3.2 Flash,low,0.231712,https://www.mypriors.com/models/kimi-k3.2-flash?r=general&tab=effort,2026-12-29
+Kimi K3.2 Flash,medium,0.390027,https://www.mypriors.com/models/kimi-k3.2-flash?r=general&tab=effort,2026-12-29
+Kimi K3.2 Flash,high,0.533263,https://www.mypriors.com/models/kimi-k3.2-flash?r=general&tab=effort,2026-12-29
+Kimi K3.2 Flash,xhigh,0.642663,https://www.mypriors.com/models/kimi-k3.2-flash?r=general&tab=effort,2026-12-29
+Kimi K3.2 Flash,max,1.09257,https://www.mypriors.com/models/kimi-k3.2-flash?r=general&tab=effort,2026-12-29
+MiniMax M4,low,0.796443,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-29
+MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-29
+MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-29
+MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-29
+MiniMax M4,max,1.19878,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-29
 `;
 var init_cost = () => {};
 
@@ -20635,12 +20756,12 @@ Claude Code,Opus 5.6,low,none,57.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas
 Claude Code,Opus 5.6,medium,none,57.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Opus 5.6,high,none,58.71,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Opus 5.6,xhigh,none,59.75,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,max,none,59.8,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,max,none,59.8,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Sonnet 5.6,low,none,48.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Sonnet 5.6,medium,none,50.23,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Sonnet 5.6,high,none,53.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Sonnet 5.6,xhigh,none,57.17,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,max,none,57.29,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,max,none,57.29,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Opus 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Opus 5.5,medium,none,46.84,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Claude Code,Opus 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
@@ -20731,6 +20852,11 @@ Devin CLI,Kimi K3.1 Pro,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-Qn
 Devin CLI,Kimi K3.1 Pro,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Kimi Code CLI,Kimi K3.1 Pro,high,none,39.07,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 Kimi Code CLI,Kimi K3.1 Pro,max,none,48.64,FrontierCode 2.0; Terminal-Bench 4.1
+none found,Kimi K3.2 Flash,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,Kimi K3.2 Flash,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,Kimi K3.2 Flash,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,Kimi K3.2 Flash,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,Kimi K3.2 Flash,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 none found,MiniMax M4,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 none found,MiniMax M4,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
 none found,MiniMax M4,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
@@ -20742,20 +20868,20 @@ var init_data = () => {};
 // pkg/core/src/routing/data/joined.csv
 var joined_default = `harness,model,effort,index,cost,points_per_dollar
 Claude Code,Fable 5.2,low,none,0.0760177,none
-Claude Code,Fable 5.2,medium,none,0.0937319,none
+Claude Code,Fable 5.2,medium,none,0.092987,none
 Claude Code,Fable 5.2,high,none,0.223639,none
-Claude Code,Fable 5.2,xhigh,none,0.371137,none
-Claude Code,Fable 5.2,max,65.95,0.663203,99
-Claude Code,Opus 5.6,low,none,0.012593,none
-Claude Code,Opus 5.6,medium,none,0.0141574,none
-Claude Code,Opus 5.6,high,none,0.0191837,none
-Claude Code,Opus 5.6,xhigh,none,0.0303408,none
-Claude Code,Opus 5.6,max,none,0.100854,none
+Claude Code,Fable 5.2,xhigh,none,0.370382,none
+Claude Code,Fable 5.2,max,65.95,0.664039,99
+Claude Code,Opus 5.6,low,none,0.0123537,none
+Claude Code,Opus 5.6,medium,none,0.0138883,none
+Claude Code,Opus 5.6,high,none,0.0188191,none
+Claude Code,Opus 5.6,xhigh,none,0.0297595,none
+Claude Code,Opus 5.6,max,none,0.0987475,none
 Claude Code,Sonnet 5.6,low,none,0.00660548,none
 Claude Code,Sonnet 5.6,medium,none,0.00880005,none
 Claude Code,Sonnet 5.6,high,none,0.0169188,none
-Claude Code,Sonnet 5.6,xhigh,none,0.0335988,none
-Claude Code,Sonnet 5.6,max,none,0.0936603,none
+Claude Code,Sonnet 5.6,xhigh,none,0.0337495,none
+Claude Code,Sonnet 5.6,max,none,0.0945586,none
 Claude Code,Opus 5.5,low,none,0.0101598,none
 Claude Code,Opus 5.5,medium,none,0.0254075,none
 Claude Code,Opus 5.5,high,none,0.036358,none
@@ -20764,18 +20890,18 @@ Claude Code,Opus 5.5,max,63.51,0.10665,595
 Claude Code,Sonnet 5.5,low,none,0.00746325,none
 Claude Code,Sonnet 5.5,medium,none,0.0111784,none
 Claude Code,Sonnet 5.5,high,none,0.0235106,none
-Claude Code,Sonnet 5.5,xhigh,none,0.0589502,none
-Claude Code,Sonnet 5.5,max,60.12,0.145465,413
+Claude Code,Sonnet 5.5,xhigh,none,0.0586832,none
+Claude Code,Sonnet 5.5,max,60.12,0.145414,413
 Claude Code,Haiku 5.5,low,none,0.00197456,none
 Claude Code,Haiku 5.5,medium,none,0.00495257,none
 Claude Code,Haiku 5.5,high,none,0.00895561,none
 Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
-Claude Code,Haiku 5.5,max,43.68,0.0244179,1789
+Claude Code,Haiku 5.5,max,43.68,0.0243587,1793
 Codex,GPT-6.3 Astra,low,none,0.00778082,none
 Codex,GPT-6.3 Astra,medium,none,0.0229892,none
-Codex,GPT-6.3 Astra,high,none,0.0456417,none
-Codex,GPT-6.3 Astra,xhigh,none,0.0642494,none
-Codex,GPT-6.3 Astra,max,none,0.153907,none
+Codex,GPT-6.3 Astra,high,none,0.045675,none
+Codex,GPT-6.3 Astra,xhigh,none,0.0644184,none
+Codex,GPT-6.3 Astra,max,none,0.166128,none
 Codex,GPT-6.2 Astra,low,none,0.0373842,none
 Codex,GPT-6.2 Astra,medium,none,0.0913955,none
 Codex,GPT-6.2 Astra,high,none,0.117169,none
@@ -20795,66 +20921,71 @@ Codex,GPT-6.1 Terra,low,none,0.00349424,none
 Codex,GPT-6.1 Terra,medium,none,0.00909235,none
 Codex,GPT-6.1 Terra,high,none,0.0139315,none
 Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
-Codex,GPT-6.1 Terra,max,none,0.0483197,none
-Bob Shell,GPT-6 Luna,max,none,0.0199263,none
-Claude Code,GPT-6 Luna,max,none,0.0199263,none
+Codex,GPT-6.1 Terra,max,none,0.0480819,none
+Bob Shell,GPT-6 Luna,max,none,0.0202531,none
+Claude Code,GPT-6 Luna,max,none,0.0202531,none
 Codex,GPT-6 Luna,low,none,0.000357324,none
 Codex,GPT-6 Luna,medium,none,0.00387097,none
 Codex,GPT-6 Luna,high,none,0.0078298,none
 Codex,GPT-6 Luna,xhigh,none,0.0118287,none
-Codex,GPT-6 Luna,max,29.57,0.0199263,1484
-Devin CLI,GPT-6 Luna,max,none,0.0199263,none
-DSH,GPT-6 Luna,max,none,0.0199263,none
-GitHub Copilot,GPT-6 Luna,max,none,0.0199263,none
-Grok Build,GPT-6 Luna,max,none,0.0199263,none
-Kimi Code CLI,GPT-6 Luna,max,none,0.0199263,none
-mini-swe-agent,GPT-6 Luna,max,none,0.0199263,none
-Mistral Vibe,GPT-6 Luna,max,none,0.0199263,none
-Muse Code,GPT-6 Luna,max,none,0.0199263,none
-OpenCode,GPT-6 Luna,max,none,0.0199263,none
-Pi,GPT-6 Luna,max,none,0.0199263,none
-Qwen Code,GPT-6 Luna,max,none,0.0199263,none
-ZCode,GPT-6 Luna,max,none,0.0199263,none
+Codex,GPT-6 Luna,max,29.57,0.0202531,1460
+Devin CLI,GPT-6 Luna,max,none,0.0202531,none
+DSH,GPT-6 Luna,max,none,0.0202531,none
+GitHub Copilot,GPT-6 Luna,max,none,0.0202531,none
+Grok Build,GPT-6 Luna,max,none,0.0202531,none
+Kimi Code CLI,GPT-6 Luna,max,none,0.0202531,none
+mini-swe-agent,GPT-6 Luna,max,none,0.0202531,none
+Mistral Vibe,GPT-6 Luna,max,none,0.0202531,none
+Muse Code,GPT-6 Luna,max,none,0.0202531,none
+OpenCode,GPT-6 Luna,max,none,0.0202531,none
+Pi,GPT-6 Luna,max,none,0.0202531,none
+Qwen Code,GPT-6 Luna,max,none,0.0202531,none
+ZCode,GPT-6 Luna,max,none,0.0202531,none
 Claude Code,GLM-5.3,max,none,missing,none
 Devin CLI,GLM-5.3,low,none,missing,none
 Devin CLI,GLM-5.3,high,none,missing,none
 Devin CLI,GLM-5.3,max,none,missing,none
 mini-swe-agent,GLM-5.3,max,none,missing,none
 OpenCode,GLM-5.3,max,none,missing,none
-Bob Shell,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,GLM-5.3-Flash,max,none,0.134677,none
+Bob Shell,GLM-5.3-Flash,max,none,0.209207,none
+Claude Code,GLM-5.3-Flash,max,none,0.209207,none
 Claude Code,GLM-5.3-Flash,none,none,missing,none
-Codex,GLM-5.3-Flash,max,none,0.134677,none
+Codex,GLM-5.3-Flash,max,none,0.209207,none
 Devin CLI,GLM-5.3-Flash,low,none,missing,none
 Devin CLI,GLM-5.3-Flash,high,none,missing,none
-Devin CLI,GLM-5.3-Flash,max,none,0.134677,none
+Devin CLI,GLM-5.3-Flash,max,none,0.209207,none
 Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
-DSH,GLM-5.3-Flash,max,none,0.134677,none
-GitHub Copilot,GLM-5.3-Flash,max,none,0.134677,none
-Grok Build,GLM-5.3-Flash,max,none,0.134677,none
-Kimi Code CLI,GLM-5.3-Flash,max,none,0.134677,none
-mini-swe-agent,GLM-5.3-Flash,max,none,0.134677,none
-Mistral Vibe,GLM-5.3-Flash,max,none,0.134677,none
-Muse Code,GLM-5.3-Flash,max,none,0.134677,none
-OpenCode,GLM-5.3-Flash,max,none,0.134677,none
-Pi,GLM-5.3-Flash,max,none,0.134677,none
-Qwen Code,GLM-5.3-Flash,max,none,0.134677,none
-ZCode,GLM-5.3-Flash,max,none,0.134677,none
+DSH,GLM-5.3-Flash,max,none,0.209207,none
+GitHub Copilot,GLM-5.3-Flash,max,none,0.209207,none
+Grok Build,GLM-5.3-Flash,max,none,0.209207,none
+Kimi Code CLI,GLM-5.3-Flash,max,none,0.209207,none
+mini-swe-agent,GLM-5.3-Flash,max,none,0.209207,none
+Mistral Vibe,GLM-5.3-Flash,max,none,0.209207,none
+Muse Code,GLM-5.3-Flash,max,none,0.209207,none
+OpenCode,GLM-5.3-Flash,max,none,0.209207,none
+Pi,GLM-5.3-Flash,max,none,0.209207,none
+Qwen Code,GLM-5.3-Flash,max,none,0.209207,none
+ZCode,GLM-5.3-Flash,max,none,0.209207,none
 Claude Code,Kimi K3.1 Pro,max,none,missing,none
 Devin CLI,Kimi K3.1 Pro,low,none,missing,none
 Devin CLI,Kimi K3.1 Pro,high,none,missing,none
 Devin CLI,Kimi K3.1 Pro,max,none,missing,none
 Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
 Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
-none found,MiniMax M4,low,none,0.995236,none
+none found,Kimi K3.2 Flash,low,none,0.231712,none
+none found,Kimi K3.2 Flash,medium,none,0.390027,none
+none found,Kimi K3.2 Flash,high,none,0.533263,none
+none found,Kimi K3.2 Flash,xhigh,none,0.642663,none
+none found,Kimi K3.2 Flash,max,none,1.09257,none
+none found,MiniMax M4,low,none,0.796443,none
 none found,MiniMax M4,medium,none,missing,none
 none found,MiniMax M4,high,none,missing,none
 none found,MiniMax M4,xhigh,none,missing,none
-none found,MiniMax M4,max,none,1.27133,none
+none found,MiniMax M4,max,none,1.19878,none
 `;
 var init_joined = () => {};
 
-var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, JoinedRow, parseCsv = (text) => {
+var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, ArenaBoard, ArenaCsvRow, JoinedRow, parseCsv = (text) => {
   const rows = [];
   let row = [];
   let field = "";
@@ -20906,10 +21037,11 @@ var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, v
   sourceUrl: row.source_url,
   retrieved: row.retrieved,
   note: row.note
-})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
+})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, ARENA_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
 var init_primary_data = __esm(() => {
   init_dist();
   init_aa_components();
+  init_arena();
   init_components();
   init_cost();
   init_data();
@@ -20960,6 +21092,18 @@ var init_primary_data = __esm(() => {
     source_url: String6,
     retrieved: String6
   });
+  ArenaBoard = Literals(["E5", "E7", "E9", "E10", "E11"]);
+  ArenaCsvRow = Struct({
+    board: ArenaBoard,
+    model: NonEmptyString,
+    effort: NonEmptyString,
+    score: NumberCell,
+    lower: NumberCell,
+    upper: NumberCell,
+    published: NonEmptyString,
+    source_url: NonEmptyString,
+    retrieved: NonEmptyString
+  });
   JoinedRow = Struct({
     harness: String6,
     model: String6,
@@ -21002,6 +21146,7 @@ var init_primary_data = __esm(() => {
     cost: row.cost,
     pointsPerDollar: row.points_per_dollar
   }));
+  ARENA_ROWS = decode3(ArenaCsvRow, arena_default);
   componentIndex = new Map(COMPONENT_ROWS.map((row) => [key(row.harness, row.model, row.effort, row.benchmark), row]));
   indexIndex = new Map(INDEX_ROWS.map((row) => [key(row.harness, row.model, row.effort), row]));
   costIndex = new Map(COST_ROWS.map((row) => [key(row.model, row.effort), row]));
@@ -21009,82 +21154,83 @@ var init_primary_data = __esm(() => {
 
 // pkg/core/src/pricing/data/api-prices.csv
 var api_prices_default = `provider,model,tier,above_prompt_tokens,input,cache_write_5m,cache_write_1h,cache_write_30m,cache_write_12h,cache_read,output,fast_input,fast_output,us_multiplier,web_search_per_1k,source_url,retrieved,note
-anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
-openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
-openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
-openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
-openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
-openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
-openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
-openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
-openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
-openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
-openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
-openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
-openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
-openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
-openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
-openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
-openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
-openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
-openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
-openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
-openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
-openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
-openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
-openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
-openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
-openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
-openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
-openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
-openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
-openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
-openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
-openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
-zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
-minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
-minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
+anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-29,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
+openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
+openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
+openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
+openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
+openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
+openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
+openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
+openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
+openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
+openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
+openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
+openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
+openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
+openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
+openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
+openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
+openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
+openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
+openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
+openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
+openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
+openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
+openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
+openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
+openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
+openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
+openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
+openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
+openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
+openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
+openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-29,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
+zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-29,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-29,"Official Models row ""MiniMax-M4"""
+minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-29,"Official Models row ""MiniMax-M4-Highspeed"""
+minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-29,"Official Models row ""MiniMax-M3.1-Flash"""
+moonshot,k3.2-flash,standard,none,0.3,missing,missing,missing,missing,0.006,1.2,missing,missing,missing,missing,https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart,2026-12-29,"Performance and cost efficiency, the price sentence of ""kimi-k3.2-flash""; it gives no cache write price"
 `;
 var init_api_prices = () => {};
 
@@ -21102,7 +21248,7 @@ __export(exports_prices, {
 });
 var PROVIDERS2, PRICE_PAGES, isPrimarySource = (provider, url) => PRICE_PAGES[provider] === url, MISSING2 = "missing", NONE2 = "none", DATE, NumberCell2, valueOr2 = (absent) => Union2([absent, NumberCell2]), PriceCell, PriceRowSchema, PriceTable, canonicalModel = (id) => {
   const base = id.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
-  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "");
+  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "").replace(/^kimi-(?=k3)/, "");
 }, decodePriceRows = (text) => gen2(function* () {
   const records = yield* try_2({
     try: () => parseCsv(text),
@@ -21248,12 +21394,13 @@ var init_prices = __esm(() => {
   init_dist();
   init_primary_data();
   init_api_prices();
-  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax"];
+  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax", "moonshot"];
   PRICE_PAGES = {
     anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
     openai: "https://developers.openai.com/api/docs/pricing",
     zai: "https://docs.z.ai/guides/overview/pricing",
-    minimax: "https://platform.minimax.io/docs/pricing/overview"
+    minimax: "https://platform.minimax.io/docs/pricing/overview",
+    moonshot: "https://platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart"
   };
   DATE = /^\d{4}-\d{2}-\d{2}$/;
   NumberCell2 = NonEmptyString.pipe(decodeTo2(Finite.check(isGreaterThanOrEqualTo2(0)), numberFromString));
@@ -34467,7 +34614,7 @@ Inspect both text frames (with and without ANSI escapes) and rendered images at 
   ];
 });
 
-var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_ROOT_ONLY_MODEL, CODEX_ROOT_ONLY_EFFORT = "xhigh", json = (value) => `${JSON.stringify(value, null, 2)}
+var CODEX_ASSET_VERSION, CODEX_MARKETPLACE = "holyagent-local", CODEX_PLUGIN, CODEX_ROOT_ONLY_MODEL = "gpt-6.1-sol", CODEX_ROOT_ONLY_EFFORT = "xhigh", json = (value) => `${JSON.stringify(value, null, 2)}
 `, plugin = "plugins/holyagent", codexSkillFiles, codexStandaloneFiles, entry = (name, source, category) => ({
   name,
   source: { source: "local", path: `./${source}` },
@@ -34573,7 +34720,6 @@ var init_assets = __esm(() => {
   init_instructions2();
   CODEX_ASSET_VERSION = version;
   CODEX_PLUGIN = `holyagent@${CODEX_MARKETPLACE}`;
-  CODEX_ROOT_ONLY_MODEL = SOL;
   codexSkillFiles = catalog_generated_default;
   codexStandaloneFiles = standalone_generated_default;
   CODEX_SETUP_SKILL = {
@@ -40417,7 +40563,7 @@ var init_session2 = __esm(() => {
   MACHINE_ID2 = /^[0-9a-f]{12}$/;
   VERSION3 = /^\d{1,6}\.\d{1,6}\.\d{1,9}(?:-(?:(?:alpha|beta|rc|dev|next|canary|nightly|preview)(?:\.\d{1,9})?|dev\.\d{4}-\d{2}-\d{2}\.\d{2}-\d{2}-\d{2}\.g[0-9a-f]{7,12}))?$/;
   Version = String6.check(makeFilter2((value) => isVersion(value) || "not a version"));
-  KNOWN_MODEL = /^(?=[^\d]*\d)(?:(?:claude|gpt|gemini|kimi|glm|minimax)-|o(?=\d))[a-z0-9]{1,12}(?:[.-][a-z0-9]{1,12}){0,5}(?:@(?:\d{3,8}|latest|default))?$/;
+  KNOWN_MODEL = /^(?=[^\d]*\d)(?:(?:claude|gpt|gemini|kimi|glm|minimax)-|[ok](?=\d))[a-z0-9]{1,12}(?:[.-][a-z0-9]{1,12}){0,5}(?:@(?:\d{3,8}|latest|default))?$/;
   ModelId2 = String6.check(makeFilter2((value) => modelId(value) === value || "not a model id"));
   MachineLabel = String6.check(makeFilter2((value) => isMachineName(value) || "not a machine name"));
   Usage2 = Struct({
@@ -45507,7 +45653,7 @@ Leave out how the work went and whatever agents or sessions settled among themse
 ## Skills
 
 The host lists the available skills and what each covers. Detailed procedures live there rather than here, so open a skill through the host's skill tool as soon as your work enters its area.`,
-    "gpt-6.2": `# Root agent
+    "gpt-6.3": `# Root agent
 
 When aims pull against each other, mergeability wins, then ergonomics (people first), then efficiency, then quality. Naturalness is how all of them are done: doing the right thing without ceremony\u2014no ritual step, no record or question that brings nothing.
 
@@ -45815,7 +45961,7 @@ var STATUS_HEADROOM = 1000, CLAUDE_ROOT_PLACEHOLDER = "${CLAUDE_PLUGIN_ROOT}", S
         ["cloud identity", CLOUD_IDENTITY]
       ]),
       ...PI_FAMILIES.map((family) => row2(family, "pi", [["root text", piRootText(piRoot, family)]])),
-      row2("gpt-6.2", "codex", [["root text", CODEX_ROOT_TEXT]], 0, {
+      row2("gpt-6.3", "codex", [["root text", CODEX_ROOT_TEXT]], 0, {
         budget: CODEX_PROJECT_DOC_BYTES,
         unit: "bytes"
       }),
@@ -46627,7 +46773,7 @@ class ListingNotRecognised extends TaggedError2("ListingNotRecognised") {
     return `pi --list-models printed no model table (a header line starting "provider model" and one row per model), so its listing format was not recognised: ${this.detail}`;
   }
 }
-var MODELS_FIX = "Change the model in pi.routes of config.json or log in to a plan that has it.";
+var MODELS_FIX = "Update Pi, change the model in pi.routes of config.json, or log in to a plan that has it.";
 
 class ModelsNotInCatalog extends TaggedError2("ModelsNotInCatalog") {
   get message() {
@@ -47655,7 +47801,7 @@ var DRAFT_NOTES = [
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
-  "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.1 Terra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
+  "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
   `ownershipPaths: relative portable paths, or "." for the whole work tree, that must not overlap a Running writer's in the same work tree; dependencies must be accepted at the live revision; a review names the work it must be independent from in independentFrom; a repair or follow-up sets followUpOf`,
   "a writer needs ownershipPaths or operationalResources; an operational target is an absolute local path outside known worktrees, or a worktree's root or files (a linked worktree of the repository; the root itself is allowed, never .git, which holds the state worktree, or .holyagent), and an operational writer waits only for a Running writer whose operational targets or owned files, in any work tree, overlap its targets"
 ];

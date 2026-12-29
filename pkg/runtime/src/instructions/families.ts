@@ -11,7 +11,7 @@ export const FAMILIES = [
   "claude-5.6",
   "kimi-k3.1",
   "gpt-6",
-  "gpt-6.2",
+  "gpt-6.3",
   "minimax-m4",
   "glm-5.4",
   "gemini-4",
@@ -25,7 +25,7 @@ export type Family = (typeof FAMILIES)[number]
  * `kimi-k3.1`, Codex selects the GPT instruction family for the active model, and MiniMax and GLM
  * models (direct or through OpenCode Go) select `minimax-m4` and `glm-5.4`.
  */
-export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.2" | "minimax-m4" | "glm-5.4">
+export type PiFamily = Extract<Family, "kimi-k3.1" | "gpt-6" | "gpt-6.3" | "minimax-m4" | "glm-5.4">
 
 /** The folder that holds the shared text and every family folder, as an absolute path. */
 export const INSTRUCTIONS_ROOT = import.meta.dirname

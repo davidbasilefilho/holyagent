@@ -26,7 +26,7 @@ const table = (rows: ReadonlyArray<readonly [string, string]>): string => {
 const FULL = table([
   ["anthropic", "claude-sonnet-5"],
   ["kimi-coding", "k3.1-pro"],
-  ["kimi-coding", "kimi-for-coding"],
+  ["kimi-coding", "k3.2-flash"],
 ])
 
 const runner =
@@ -39,7 +39,7 @@ describe("parseModelCatalog", () => {
     expect(parseModelCatalog(FULL)).toEqual([
       { provider: "anthropic", model: "claude-sonnet-5" },
       { provider: "kimi-coding", model: "k3.1-pro" },
-      { provider: "kimi-coding", model: "kimi-for-coding" },
+      { provider: "kimi-coding", model: "k3.2-flash" },
     ])
   })
 
@@ -56,7 +56,7 @@ describe("parseModelCatalog", () => {
 
 describe("checkModelCatalog", () => {
   test("blocks on an id the catalog lacks, naming the rows that use it", async () => {
-    const catalog = parseModelCatalog(table([["kimi-coding", "kimi-for-coding"]]))
+    const catalog = parseModelCatalog(table([["kimi-coding", "k3.2-flash"]]))
     const error = await Effect.runPromise(Effect.flip(checkModelCatalog(DEFAULT_CONFIG, catalog)))
     expect(error).toBeInstanceOf(ModelsNotInCatalog)
     expect(error.provider).toBe("kimi-coding")
@@ -79,7 +79,7 @@ describe("checkModelCatalog", () => {
     const catalog = parseModelCatalog(
       table([
         ["other", "k3.1-pro"],
-        ["kimi-coding", "kimi-for-coding"],
+        ["kimi-coding", "k3.2-flash"],
       ]),
     )
     const error = await Effect.runPromise(Effect.flip(checkModelCatalog(DEFAULT_CONFIG, catalog)))

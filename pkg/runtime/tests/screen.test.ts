@@ -97,7 +97,7 @@ const configure = async (config: unknown) => {
 const createIntent = () => cli(["intent", "create"], { objective: "See the screen" }, PI)
 
 describe("dispatching a screen Assignment under the pi host", () => {
-  test("under Codex it runs on GPT-6.1 Terra at medium or higher, whatever the role", async () => {
+  test("under Codex it runs on GPT-6.3 Astra at medium or higher, whatever the role", async () => {
     await configure({ pi: { provider: "openai-codex" } })
     await createIntent()
     for (const roleTask of RoleTask.literals) {
@@ -118,10 +118,10 @@ describe("dispatching a screen Assignment under the pi host", () => {
       )
       expect(plain["model"], roleTask).toBe(`openai-codex/${row.model}`)
       expect(plain["effort"], roleTask).toBe(row.thinking)
-      expect(screen["model"], roleTask).toBe("openai-codex/gpt-6.1-terra")
+      expect(screen["model"], roleTask).toBe("openai-codex/gpt-6.3-astra")
       expect(["medium", "high", "xhigh", "max"], roleTask).toContain(String(screen["effort"]))
     }
-    // The light specialists of Luna move to Terra at medium; an effort above medium stays.
+    // The light specialists stay at medium; an effort above medium stays.
     const lookup = data(
       await cli(
         ["assignment", "dispatch"],
@@ -129,7 +129,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         PI,
       ),
     )
-    expect(lookup).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "medium" })
+    expect(lookup).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "medium" })
     const visual = data(
       await cli(
         ["assignment", "dispatch"],
@@ -137,7 +137,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         PI,
       ),
     )
-    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.1-terra", effort: "xhigh" })
+    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "xhigh" })
   })
 
   test("the brief file holds the screen line and the screen agent in its role line", async () => {

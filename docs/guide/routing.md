@@ -24,7 +24,7 @@ Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist
 ### How tiers map on Pi, Codex, and `agy`
 
 - **Pi:** the Assignment's role selects the model and thinking level from [`pi.routes`](settings.md#provider-and-models) or the [provider's default table](pi-providers.md#routing). Escalating to `heavy` steps thinking up one level.
-- **Codex:** each `agents/holyagent-<agent>.toml` file fixes its model and effort (`light`: GPT-6.2 Sol at `medium`; `visual` and `inspector`: GPT-6.2 Sol at `xhigh`; `default` and `heavy` readers and writers: GPT-6.3 Astra at `xhigh`). Because Codex cannot strip edit tools from subagents, readers and inspectors are read-only by instruction, and inspectors keep a shell.
+- **Codex:** each `agents/holyagent-<agent>.toml` file fixes its model and effort (GPT-6.3 Astra, at `medium` for `light` and at `xhigh` for every other agent). Because Codex cannot strip edit tools from subagents, readers and inspectors are read-only by instruction, and inspectors keep a shell.
 - **`agy`:** `light` and `default` run Gemini Helium (`model: pro`), while `heavy` inherits your main conversation's model (`model: inherit`, typically Gemini Neon or Carbon; [details](../../pkg/integrations/agy/README.md#models)). Inspectors keep a shell so they can read their brief.
 
 ### Stepping up to `heavy`

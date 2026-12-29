@@ -60,8 +60,8 @@ describe("dispatchedCalls", () => {
       packageKey([prompt, "assignment-a", model, AGENT, effort, null, null, null])
     const keyOf = (launch: { readonly model?: string; readonly effort?: string }) =>
       dispatchedCalls(first, BRIEF, launch)[0]?.key
-    expect(keyOf({ model: "kimi-coding/kimi-for-coding", effort: "max" })).toBe(
-      keyFor("kimi-coding/kimi-for-coding", "max"),
+    expect(keyOf({ model: "kimi-coding/k3.2-flash", effort: "max" })).toBe(
+      keyFor("kimi-coding/k3.2-flash", "max"),
     )
     expect(keyOf({})).toBe(keyFor(null, null))
   })

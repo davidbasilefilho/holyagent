@@ -1,6 +1,6 @@
 import type { PiProvider, RouteChoice, Thinking } from "../config/schema.ts"
 import { type RoleTask, isReviewer } from "../domain/route.ts"
-import { LUNA } from "./codex/routes.ts"
+import { KIMI_FLASH } from "./kimi/routes.ts"
 import { MINIMAX_FLASH, MINIMAX_THINKING } from "./minimax/routes.ts"
 import { GO_MINIMAX_FLASH, openCodeGoThinking } from "./opencode-go/routes.ts"
 import { ROLE_CLASS } from "./role-class.ts"
@@ -9,7 +9,7 @@ import { ZAI_FLASH, ZAI_THINKING } from "./zai/routes.ts"
 
 /** What the `fast` profile knows about one provider's models. */
 interface FastProfile {
-  /** The provider's flash model; absent when it has one tier only (Kimi for Coding). */
+  /** The provider's flash model; absent when every route runs one model (Codex) */
   readonly flash?: string
   /** The reasoning levels one of its models takes, from the least to the most. */
   readonly levels: (model: string) => ReadonlyArray<Thinking>
@@ -20,16 +20,12 @@ interface FastProfile {
  * provider added to `PiProvider` fails the type-check here until it has one: its flash model and
  * the levels each of its models may run at, under every profile. No Pi route runs at `low`: the
  * floor is `medium`, and `high` for a model without a `medium` level (both Kimi models and GLM,
- * which Pi maps at low, high and max only). Luna never runs at `xhigh`. No route runs above `xhigh`
- * either: the profile only keeps or lowers a table row, so it keeps that ceiling, and a Kimi row,
- * already at `high`, has no level below it to step down to.
+ * which Pi maps at low, high and max only). No route runs above `xhigh` either: the profile only
+ * keeps or lowers a table row, so it keeps that ceiling.
  */
 export const FAST_PROFILES: Readonly<Record<PiProvider, FastProfile>> = {
-  "kimi-coding-global": { levels: () => ["high", "max"] },
-  "openai-codex": {
-    flash: LUNA,
-    levels: (model) => (model === LUNA ? ["medium", "high"] : ["medium", "high", "xhigh"]),
-  },
+  "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
+  "openai-codex": { levels: () => ["medium", "high", "xhigh"] },
   minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
   zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
   "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking },
