@@ -31,10 +31,6 @@ Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist
 
 Only security reviews (`Reviewer.security`) start at `heavy` by default. If the root wants to escalate another Assignment above its recommended tier, it records why first with `holyagent-cli assignment raise <id> --reason "<why>"`. Launching without recording a reason still works, but adds a reminder; both the recommended tier and launched tier are saved on the Assignment ([Who did the work](state.md#who-did-the-work)).
 
-### Upgrading from older per-role agent names
-
-Older versions of HolyAgent shipped a separate agent file for every role (such as `worker-implementation`). Existing state records still load, and `assignment dispatch` now outputs the ten-agent names. Calls using the old names are refused—re-run `holyagent setup codex` or `holyagent setup agy` to replace unchanged legacy profiles.
-
 ## Changing models and profiles
 
 - **Root model:** in Claude Code, use `/model` for one session or set [`ANTHROPIC_DEFAULT_OPUS_MODEL`](usage.md#run-the-root-on-sonnet) in your settings. On Pi and T3 Code, setup fills the startup model once from `pi.routes.root` when unset, and keeps whatever you pick afterward.

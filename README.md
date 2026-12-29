@@ -34,7 +34,9 @@ It asks which integrations to set up and which options I decide.
 Report what you verified and what remains.
 ```
 
-HolyAgent officially supports [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md), and [native Codex](docs/install/codex-native.md), with an initial integration for the [Antigravity CLI](docs/install/antigravity.md). If you prefer to install by hand, follow the guide for your host or read [INSTALL.md](INSTALL.md).
+HolyAgent officially supports [Claude Code](docs/install/claude-code.md), [T3 Code with Pi](docs/install/t3-pi.md), and [native Codex](docs/install/codex-native.md), with an initial integration for the [Antigravity CLI](docs/install/antigravity.md). It runs on Linux and on macOS with Apple silicon. To install by hand, follow the guide for your host or read [INSTALL.md](INSTALL.md).
+
+Coming from 0.5.2, or using Windows or an Intel Mac? Read [Upgrading to 0.6.0](docs/install/upgrade.md) first.
 
 ## 💡 Why HolyAgent?
 
@@ -61,7 +63,7 @@ bunx --no-install mise run verify
 - [HolyClaude](docs/reference/decisions.md), [HolyCodex](https://github.com/davidbasilefilho/holycodex), and [HolyPi](https://github.com/davidbasilefilho/holypi), the projects that shaped HolyAgent.
 - [t3dotgg/tstack](https://github.com/t3dotgg/tstack), for the inspiration.
 - Anthropic's [frontend-design](docs/reference/attributions.md#design-skill-sources) skill, for the design skill foundations.
-- [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev), and [acorn](https://github.com/acornjs/acorn).
+- [Context7](https://context7.com), [Effect](https://effect.website), [Bun](https://bun.sh), [Blood](https://github.com/anomalyco/blood), [mise](https://mise.jdx.dev), [hk](https://hk.jdx.dev), [TOON](https://toonformat.dev), and [acorn](https://github.com/acornjs/acorn).
 
 Full credits and licenses are in [docs/reference/attributions.md](docs/reference/attributions.md).
 

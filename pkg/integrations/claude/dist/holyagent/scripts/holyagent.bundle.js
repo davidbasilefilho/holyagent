@@ -18192,7 +18192,7 @@ var init_json_file = __esm(() => {
   empty4 = {};
 });
 
-var version = "0.5.3", package_default;
+var version = "0.6.0", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -59719,7 +59719,7 @@ init_shell2();
 init_args();
 import { isAbsolute as isAbsolute28, join as join90, relative as relative12 } from "path";
 var RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
-var VERSION_RESPONSE = fromJsonString2(RELEASE3);
+var VERSION_RESPONSE = fromJsonString2(Union2([RELEASE3, Tuple([RELEASE3])]));
 var REGISTRY = "https://registry.npmjs.org/";
 var USAGE2 = "update [--version <0.x.y>] [--dry-run]";
 var failure3 = (message, result) => {
@@ -59771,9 +59771,9 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
   if (selected.exitCode !== 0)
     return failure3("Could not resolve the HolyAgent release on npm.", selected);
   const decoded = yield* decodeUnknownEffect2(VERSION_RESPONSE)(selected.stdout).pipe(option2);
-  if (isNone2(decoded) || target !== undefined && decoded.value !== target)
+  const version2 = isSome2(decoded) ? [decoded.value].flat()[0] : undefined;
+  if (version2 === undefined || target !== undefined && version2 !== target)
     return failure3("npm did not return the requested stable HolyAgent version.");
-  const version2 = decoded.value;
   if (semverOrder(version2, version) < 0)
     return failure3(`HolyAgent ${version2} is older than the running version ${version}.`);
   if (dryRun)

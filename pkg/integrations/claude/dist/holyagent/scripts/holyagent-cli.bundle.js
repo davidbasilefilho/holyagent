@@ -205,11 +205,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/cj3ay1yw.js";
+} from "./chunks/wphajhtz.js";
 import"./chunks/ty38sgsr.js";
 import {
   detectForm
-} from "./chunks/v6bbwt45.js";
+} from "./chunks/0vndf21q.js";
 import {
   fileExists,
   readStdin,
@@ -241,14 +241,14 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/2g559nkg.js";
+} from "./chunks/pq9bmrzz.js";
 import"./chunks/9xenhq6m.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/netkkyyh.js";
+} from "./chunks/zgn6rm15.js";
 import"./chunks/cyfbafda.js";
 import"./chunks/ekda8zkv.js";
 import {
@@ -268,7 +268,7 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/e25gsn98.js";
-import"./chunks/4andpjxc.js";
+import"./chunks/npfne0nt.js";
 import {
   harnessOf,
   telemetryFolder
@@ -2831,7 +2831,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/2pp6kk2s.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/h7r132wp.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2854,7 +2854,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/b0fxrkp7.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/x9rbn1n6.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4717,7 +4717,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/6c2dpp6m.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/wgp4y9r9.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5193,11 +5193,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve4 } from "path";
-var repository = () => promise(() => import("./chunks/w354y20y.js"));
-var scheduler = () => promise(() => import("./chunks/k80b6j2x.js"));
+var repository = () => promise(() => import("./chunks/cc7xw73m.js"));
+var scheduler = () => promise(() => import("./chunks/a2fhm646.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/ewecs2xw.js")),
+  promise(() => import("./chunks/zmycbza0.js")),
   promise(() => import("./chunks/dtxv8qpf.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5388,7 +5388,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/742a56ex.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/a5s2rw86.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve4(call.cwd, from), resolve4(call.cwd, to)];
         if (!existsSync2(source))
@@ -5445,7 +5445,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/7sd8p60t.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/g9gyb3pg.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5477,10 +5477,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/nnbtgcjt.js")),
+  promise(() => import("./chunks/7mhjsfhj.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/4whh5sxa.js"));
+var meterModule = () => promise(() => import("./chunks/4v1jdywj.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

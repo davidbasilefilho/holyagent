@@ -10,12 +10,13 @@ Software, references, and design skill inspirations used by HolyAgent, with thei
 | [Effect](https://effect.website)                | Effects, tagged errors, and schemas                                                                       | MIT                                |
 | [acorn](https://github.com/acornjs/acorn)       | JavaScript AST parser for workflow script validation (`workflow-check.ts`)                                | MIT                                |
 | [Bun](https://bun.sh)                           | Runtime, package manager, test runner, bundler, `bun check`, `bun lint`, `bun fmt`                        | MIT (links JavaScriptCore, LGPL-2) |
+| [Blood](https://github.com/anomalyco/blood)     | Language, compiler, and standard library of the native program                                            | MIT                                |
 | [Oxc](https://oxc.rs)                           | Lint and format config formats (`.oxlintrc.json`, `.oxfmtrc.json`)                                        | MIT                                |
 | [TypeScript](https://www.typescriptlang.org)    | Type system followed by `bun check` (TypeScript 7.1)                                                      | Apache-2.0                         |
 | [hk](https://hk.jdx.dev)                        | Git hook manager                                                                                          | MIT                                |
 | [mise](https://mise.jdx.dev)                    | Toolchain pinning and task runner                                                                         | MIT                                |
 | [arbitre](https://github.com/jdx/arbitre)       | GitHub Actions workflow linter (`lint:workflows`)                                                         | MIT                                |
-| [TOON](https://toonformat.dev)                  | Compact agent CLI output format (`@toon-format/toon`)                                                     | MIT                                |
+| [TOON](https://toonformat.dev)                  | Compact agent CLI output format (`@toon-format/toon`, and `pkg/toon`, which follows it)                   | MIT                                |
 | `@types/bun`                                    | Bun type definitions (devDependency)                                                                      | MIT                                |
 | `eslint-plugin-jsdoc`                           | JSDoc lint rules (devDependency)                                                                          | BSD-3-Clause                       |
 | [openai/codex](https://github.com/openai/codex) | Codex auto-review policy template/default (`pkg/runtime/src/pi/codex/auto-review/`), refusal/timeout text | Apache-2.0                         |

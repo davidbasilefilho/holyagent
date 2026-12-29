@@ -30,7 +30,7 @@ Remove `--dry-run` to apply the changes, or pass `--undo` to remove only the unc
 
 ### Update
 
-Update the plugin at the same scope you installed it (or use `/plugin` inside Claude Code), then start a new session:
+Coming from 0.5.2, read [what breaks in 0.6.0](upgrade.md#what-breaks) first. Update the plugin at the same scope you installed it (or use `/plugin` inside Claude Code), then start a new session:
 
 ```sh
 claude plugin update holyagent@holyagent --scope user
@@ -38,7 +38,7 @@ claude plugin update holyagent@holyagent --scope user
 
 You can also enable automatic marketplace updates in `/plugin` ([Anthropic's plugin guide](https://code.claude.com/docs/en/plugins/install)). Updating the npm `holyagent` CLI does not update the Claude Code plugin.
 
-Because Claude Code tracks the plugin by Git commit, every push to the tracked branch is an update. Running `holyagent --version` prints both the version and commit hash (for example, `0.5.2 (0d1f1bfd2)`). Inside a session, `holyagent doctor` checks whether your install is behind, and session start warns you if Claude Code's marketplace cache is newer than your installed copy.
+Because Claude Code tracks the plugin by Git commit, every push to the tracked branch is an update. Running `holyagent --version` prints both the version and commit hash (for example, `0.6.0 (<commit>)`). Inside a session, `holyagent doctor` checks whether your install is behind, and session start warns you if Claude Code's marketplace cache is newer than your installed copy.
 
 ### Track `next` or `dev`
 
@@ -115,7 +115,7 @@ You can choose which HolyAgent release channel your cloud setup line runs on eac
 | `latest` | `holyagent@latest`                    | Newest stable release (recommended default)      |
 | `next`   | `holyagent@next`                      | Release currently being finalized                |
 | `dev`    | `holyagent@dev`                       | Development branch for the following release     |
-| `0.5.2`  | `holyagent@0.5.2 ... --channel 0.5.2` | Pinned exact release until you update the script |
+| `0.6.0`  | `holyagent@0.6.0 ... --channel 0.6.0` | Pinned exact release until you update the script |
 
 Following `latest`, `next`, or `dev` runs new releases on that channel automatically without per-release review. Pin an exact version if you prefer a fixed build.
 

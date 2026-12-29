@@ -6,7 +6,7 @@ For contributors and maintainers building, testing, publishing, and measuring Ho
 | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | [development.md](development.md)                   | Toolchain, `mise` commands, layout, hooks, CI, branch protection, reconcile           |
 | [pi-integration.md](pi-integration.md)             | Pi package build, capability registry, extension safety, `just-bash`, screen launcher |
-| [aot-builds.md](aot-builds.md)                     | Ahead-of-time Bun builds for Claude Code hooks and CLI                                |
+| [aot-builds.md](aot-builds.md)                     | The program in Blood and the compiled scripts: startup, fallback, publishing          |
 | [npm-publishing.md](npm-publishing.md)             | Automated OIDC npm releases (`latest`, `next`, `dev`, and PR previews)                |
 | [owned-skills.md](owned-skills.md)                 | Skill inventory, host distribution, and standalone variant markers                    |
 | [core-api.md](core-api.md)                         | `@holyagent/core` Effect API, trust boundaries, and package ownership                 |

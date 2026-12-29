@@ -87,7 +87,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./cj3ay1yw.js";
+} from "./wphajhtz.js";
 import {
   enabledPiProviders
 } from "./ty38sgsr.js";
@@ -127,7 +127,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./v6bbwt45.js";
+} from "./0vndf21q.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -175,7 +175,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./6gesgmqq.js";
+} from "./9qcneca0.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
@@ -187,11 +187,11 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./netkkyyh.js";
+} from "./zgn6rm15.js";
 import"./qy8t81rg.js";
 import {
   reconcileSchedule2
-} from "./ed5dp250.js";
+} from "./hknak4a4.js";
 import"./9xenhq6m.js";
 import {
   telemetryDecided,
@@ -200,7 +200,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./pr8jdfk5.js";
+} from "./jn5f5sdy.js";
 import {
   shellLive
 } from "./9xf2ve1p.js";
@@ -214,7 +214,7 @@ import {
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./4andpjxc.js";
+} from "./npfne0nt.js";
 import {
   HARNESSES,
   harnessOf,
@@ -223,7 +223,7 @@ import {
 } from "./zpjn4dhb.js";
 import {
   version
-} from "./yj4j2j7z.js";
+} from "./xzkq80ek.js";
 import {
   is,
   decodeUnknownEffect,
@@ -5214,7 +5214,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./w354y20y.js"));
+var repository = () => promise(() => import("./cc7xw73m.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

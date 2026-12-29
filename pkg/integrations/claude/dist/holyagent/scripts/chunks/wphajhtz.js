@@ -244,7 +244,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./v6bbwt45.js";
+} from "./0vndf21q.js";
 import {
   parseToml,
   readTextPrefix,
@@ -303,7 +303,7 @@ import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./4andpjxc.js";
+} from "./npfne0nt.js";
 import {
   HARNESSES,
   harnessOf,
@@ -311,7 +311,7 @@ import {
 } from "./zpjn4dhb.js";
 import {
   package_default
-} from "./yj4j2j7z.js";
+} from "./xzkq80ek.js";
 import {
   passthrough,
   transform,
@@ -10888,7 +10888,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./b0fxrkp7.js"));
+var setupCommands = () => promise(() => import("./x9rbn1n6.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
