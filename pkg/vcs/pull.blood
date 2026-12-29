@@ -1,0 +1,214 @@
+/// A pull request on GitHub, through GitHub's own program `gh`, which has the credential.
+namespace vcs
+
+/// A pull request to open or to change, with the values as the command line has them.
+pub struct PullRequest {
+    /// The top folder of the work tree.
+    pub root: str
+    /// The number of the one to change. Without it a new one is opened from the current branch.
+    pub update: Option<str> = .None
+    pub base: Option<str> = .None
+    pub title: Option<str> = .None
+    pub body: Option<str> = .None
+    /// A file of the project that holds the body.
+    pub body_file: Option<str> = .None
+    /// The `owner/name` it goes to when `origin` is a fork of that.
+    pub repo: Option<str> = .None
+}
+
+/// The pull request as it is on GitHub now: what an Intent records of it, and what the caller tells.
+@derive(Eq, Show)
+pub struct Pulled {
+    pub number: u64
+    pub url: str
+    /// Its branch, as GitHub says.
+    pub branch: str
+    /// The base the request named.
+    pub base: Option<str>
+    pub is_created: bool
+    /// What has to be decided: the branch changes where the records are kept.
+    pub notice: Option<str>
+}
+
+priv const PULL_HINT: str = "Usage: holyagent vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>] [--repo <owner/name>]"
+priv const BODY_HINT: str = "Usage: holyagent vcs pr --base <b> --title <t> [--body-file <f>] [--update <n>] [--repo <owner/name>]"
+
+/// The most a file with a body may hold.
+priv const MAX_BODY: u64 = 262_144
+
+/// The most digits of a number that every version reads as the same.
+priv const MAX_DIGITS: u64 = 15
+
+/// What GitHub is asked. What is missing stays as it is there.
+@derive(std.Json)
+priv struct Fields {
+    @std.Json(omit_empty)
+    title: Option<str>
+    @std.Json(omit_empty)
+    body: Option<str>
+    @std.Json(omit_empty)
+    base: Option<str>
+    @std.Json(omit_empty)
+    head: Option<str>
+}
+
+priv fn is_in_git(path: str) -> bool { path.replace("\\", "/").split("/").any { part => std.text.lower(part) == ".git" } }
+
+priv fn refused(file: str, why: str) -> Error {
+    .Usage {
+        message: "--body-file $file $why"
+        hint: "Pass the text itself with --body, or name a small, unignored file inside the project, relative to its root."
+    }
+}
+
+/// The text of a file that gets published: a small file inside the project that git does not ignore, so nothing private
+/// goes out. The path is resolved first and what is opened is no link, so it cannot be swapped for another file.
+priv fn read_body(root: str, file: str) -> str needs { std.sys.Process, std.sys.Fs } fails { Error, HandOver } {
+    if path_problem(file) is .Some(problem) { fail refused(file, "is not a project path ($problem)") }
+    if is_in_git(file) { fail refused(file, "is inside .git") }
+    try {
+        let path = std.path.join(root, file)
+        let real = std.sys.Fs.resolve(path)?
+        // Resolving a path says nothing of a missing end.
+        std.sys.Fs.lstat(real)?
+        let base = std.sys.Fs.resolve(root)?
+        if !is_under(real, base) { fail refused(file, "resolves to a path outside the project") }
+        let inside = if real == base { "" } else { real[base.len() + 1..].clone() }
+        if is_in_git(inside) { fail refused(file, "is inside .git") }
+        let ignored = run_git(root, ["check-ignore", "-q", "--no-index", "--", inside.clone()])
+        if ignored.code == 0 { fail refused(file, "is ignored by git") }
+        if ignored.code != 1 { fail Error.GitFailed { args: ["check-ignore", inside], code: ignored.code, output: trimmed(ignored.stderr) } }
+
+        let fd = std.sys.Fs.open(real, std.sys.OpenHow.ReadNonBlockNoFollow)?
+        defer std.sys.Fs.close_quiet(move fd)
+        if std.sys.Fs.stat_fd(fd)?.kind != .File { fail refused(file, "is not a regular file") }
+        let bytes = std.bytes.Bytes.new()
+        let _ = std.sys.Fs.read_at(fd, 0, MAX_BODY + 1, mut bytes)?
+        if bytes.len() > MAX_BODY { fail refused(file, "is larger than ${MAX_BODY / 1024} KiB") }
+        if std.sys.Fs.resolve(path)? != real { fail refused(file, "changed while it was read") }
+        std.text.from_utf8_lossy(bytes.view_of())
+    } catch {
+        std.sys.IoError { kind: .NotFound, .. } => fail refused(file, "does not exist")
+        std.sys.IoError { kind, .. } => fail HandOver { reason: "$file cannot be read: ${kind.message()}" }
+        _ => ?
+    }
+}
+
+/// The number after the first `HTTP ` that three digits follow, as `gh` ends its errors.
+priv fn status_in(text: str) -> Option<u64> {
+    let parts = text.split("HTTP ")
+    for i in 1..parts.len() {
+        let part = parts[i].clone()
+        if part.len() >= 3 && part.is_char_boundary(3) && is_digits(part[..3]) { return (try std.num.parse_u64(part[..3])).ok() }
+    }
+    .None
+}
+
+/// Sends one call to GitHub and gives the text of its answer.
+priv fn call_github(root: str, method: str, path: str, fields: Fields) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let command = std.sys.command("gh")
+    command.args = ["api", "-X", method.clone(), path.clone(), "--input", "-"]
+    std.sys.in_dir(mut command, root)
+    let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if key != "GH_PROMPT_DISABLED" && key != "NO_COLOR"]
+    variables.push("GH_PROMPT_DISABLED=1")
+    variables.push("NO_COLOR=1")
+    command.env = .Some(variables)
+    let ran = run(command, std.json.encode(fields))
+    if ran.code == 0 { return ran.stdout }
+    let said = trimmed(ran.stderr)
+    if said.is_empty() { said = trimmed(ran.stdout) }
+    if said.is_empty() { said = "gh exited ${ran.code}" }
+    if (try std.json.Value.parse(ran.stdout)).ok() is .Some(answer) && answer.get_view("message") is .Some(message) && message.as_str() is .Some(reason) { said = reason }
+    fail .GitHubFailed { what: "$method $path", status: status_in(ran.stderr), reason: said }
+}
+
+/// What a wrong answer lacks. The pull request is there all the same.
+priv fn unexpected(problem: str) -> Error { .GitHubFailed { what: "pull request", status: .None, reason: "unexpected answer: $problem" } }
+
+/// The value at `path` in an answer.
+priv fn part_of(answer: std.json.Value, path: Vec<str>) -> std.json.Value fails { Error } {
+    let value = answer.clone()
+    let at = ""
+    for key in path {
+        if !value.is_object() { fail unexpected("Expected object$at") }
+        at = if at.is_empty() { "\n  at [\"$key\"]" } else { "$at[\"$key\"]" }
+        let .Some(next) = value.get_view(key) else { fail unexpected("Missing key$at") }
+        value = next.to_owned()
+    }
+    value
+}
+
+priv fn text_at(answer: std.json.Value, path: Vec<str>) -> str fails { Error } {
+    let keys = ["[\"$key\"]" for key in path]
+    part_of(answer, path)?.as_str() ?? fail unexpected("Expected string\n  at ${std.text.join(keys, "")}")
+}
+
+priv fn number_at(answer: std.json.Value) -> u64 fails { Error } {
+    let .Some(number) = part_of(answer, ["number"])?.as_f64() else { fail unexpected("Expected number\n  at [\"number\"]") }
+    if number < 0.0 || number > 9_007_199_254_740_991.0 || std.f64.floor(number) != number { fail unexpected("Expected an integer\n  at [\"number\"]") }
+    number.to_u64()
+}
+
+/// Opens a pull request from the current branch, or changes one, with a title and a body that are cleaned and checked as
+/// the message of a commit is.
+pub fn send_pull(
+    request: PullRequest,
+) -> Pulled needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { Error, HandOver } {
+    let root = request.root.clone()
+    if request.update is .Some(number) {
+        if !is_digits(number) || number.starts_with("0") {
+            fail .Usage { message: "--update needs a pull request number, not \"$number\"", hint: PULL_HINT.clone() }
+        }
+        if number.len() > MAX_DIGITS { fail HandOver { reason: "$number is a very long number" } }
+    } else {
+        if request.base.is_none() { fail .Usage { message: "Missing --base", hint: PULL_HINT.clone() } }
+        if request.title.is_none() { fail .Usage { message: "Missing --title", hint: PULL_HINT.clone() } }
+    }
+    if request.body.is_some() && request.body_file.is_some() {
+        fail .Usage { message: "--body and --body-file both give the body", hint: BODY_HINT.clone() }
+    }
+    let allowed = allowed_words(root)?
+
+    // The address may have a password in it, so no message shows it.
+    let .Some(origin) = slug_of(answer(root, ["remote", "get-url", "origin"]) ?? "") else {
+        fail .RemoteMismatch { reason: "origin does not name a GitHub repository" }
+    }
+    let repo = request.repo.clone() ?? origin.clone()
+    if repo.contains(":") || slug_of("/$repo") != .Some(repo.clone()) {
+        fail .Usage { message: "--repo $repo is not a repository", hint: "Name it as <owner>/<name>, such as octo/project." }
+    }
+    let fields = Fields { title: .None, body: .None, base: request.base.clone(), head: .None }
+    if request.title is .Some(title) {
+        let line = checked(title, allowed)?
+        if line.contains("\n") { fail .Usage { message: "The title must be one line", hint: "Put the detail in --body." } }
+        fields.title = .Some(line)
+    }
+    if request.body is .Some(body) { fields.body = .Some(checked(body, allowed)?) }
+    if request.body_file is .Some(file) { fields.body = .Some(checked(read_body(root, file)?, allowed)?) }
+
+    let notice: Option<str> = .None
+    let answered = ""
+    let method = if request.update.is_some() { "PATCH" } else { "POST" }
+    let path = "repos/$repo/pulls"
+    if request.update is .Some(number) { path = "$path/$number" } else {
+        let branch = current_branch(root)?
+        let changed = answer(root, ["diff", "--name-only", "$DEFAULT_BRANCH...HEAD", "--", CONFIG.clone()]) ?? ""
+        if !changed.is_empty() { notice = settings_notice(root, .Head)? }
+        // GitHub finds the branch of a fork by its owner.
+        fields.head = .Some(if repo == origin { branch } else { "${origin.split("/")[0]}:$branch" })
+    }
+    answered = call_github(root, method, path, fields)?
+    let pull = if is_blank(answered) { std.json.Value.Null } else {
+        std.json.Value.parse(answered) catch {
+            std.json.Bad { .. } => fail .GitHubFailed { what: "$method $path", status: .None, reason: "the answer is not JSON" }
+        }
+    }
+    Pulled {
+        number: number_at(pull)?
+        url: text_at(pull, ["html_url"])?
+        branch: text_at(pull, ["head", "ref"])?
+        base: request.base.clone()
+        is_created: request.update.is_none()
+        notice
+    }
+}

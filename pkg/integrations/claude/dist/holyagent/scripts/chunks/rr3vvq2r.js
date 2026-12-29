@@ -7463,7 +7463,7 @@ var DEFAULT_PHRASES = [
   "Claude Fable"
 ];
 var cleanMessage = (text) => text.split(`
-`).filter((line) => !isAttribution(line)).flatMap((line) => {
+`).filter((line) => !isAttribution(line.trimEnd())).flatMap((line) => {
   const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "");
   return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()];
 }).join(`
@@ -10888,7 +10888,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./7m6mafn2.js"));
+var setupCommands = () => promise(() => import("./9kyp7tca.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
