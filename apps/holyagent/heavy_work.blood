@@ -1,0 +1,255 @@
+/// The commands of `holyagent-cli lease`, over the package `lease`. They answer the calls that are
+/// right; the JavaScript has the words for the others, and their help.
+namespace holyagent
+
+/// What the arguments of `lease run` and `lease reserve` say.
+priv struct LeaseCall {
+    request: lease.Request,
+    is_cancel: bool,
+    /// The command, for `lease run`.
+    command: Vec<str>,
+}
+
+/// The most minutes JavaScript counts exactly.
+priv const MOST_MINUTES: f64 = 9_007_199_254_740_991.0
+
+/// How long a turn is kept when the caller names no time, and at most.
+priv const TURN_MINUTES: f64 = 10.0
+priv const MOST_TURN_MINUTES: f64 = 120.0
+
+/// Minutes in plain digits. JavaScript also reads other forms of a number.
+priv fn minutes_in(text: str) -> f64 fails { NotHere } {
+    let whole = text.skip_bytes(0, std.text.is_ascii_digit)
+    let is_whole = whole == text.len()
+    let has_part = !is_whole && text.byte(whole) == '.' && whole + 1 < text.len() && text.skip_bytes(whole + 1, std.text.is_ascii_digit) == text.len()
+    if whole == 0 || !(is_whole || has_part) { fail NotHere {} }
+    let minutes = std.num.parse_f64(text) catch { _ => fail NotHere {} }
+    if minutes <= 0.0 || minutes > MOST_MINUTES { fail NotHere {} }
+    minutes
+}
+
+/// The value of `flag` when it is the word at `at`, with the number of words both take.
+priv fn value_at(words: Vec<str>, at: u64, flag: str) -> Option<(str, u64)> {
+    let word = words[at]
+    if word == flag { return .Some((words.get_cloned(at + 1)?, 2)) }
+    if word.starts_with("$flag=") { .Some((word[flag.len() + 1..].clone(), 1)) } else { .None }
+}
+
+/// Reads the flags of `lease run`, which end where its command begins, or of `lease reserve`.
+priv fn lease_call(words: Vec<str>, is_run: bool) -> LeaseCall fails { NotHere } {
+    let request = lease.Request { minutes: .None }
+    let is_cancel = false
+    let at: u64 = 0
+    while at < words.len() && words[at].starts_with("--") && words[at] != "--" {
+        if value_at(words, at, "--minutes") is .Some(given) {
+            if request.minutes.is_some() { fail NotHere {} }
+            request.minutes = .Some(minutes_in(given.0)?)
+            at += given.1
+            continue
+        }
+        match words[at] {
+            "--first" => request.first = true,
+            "--measure" => request.measure = true,
+            "--card" => request.card = true,
+            "--disk" if is_run => request.disk = true,
+            "--cancel" if !is_run => is_cancel = true,
+            _ => fail NotHere {},
+        }
+        at += 1
+    }
+    if is_run && at < words.len() && words[at] == "--" { at += 1 }
+    let command: Vec<str> = words.slice(at, words.len())
+    // A run needs a command, and a turn takes none.
+    if command.is_empty() == is_run { fail NotHere {} }
+    LeaseCall { request, is_cancel, command }
+}
+
+/// The ids and the person's words of `lease order`.
+priv fn order_call(words: Vec<str>) -> (Vec<str>, str) fails { NotHere } {
+    let ids: Vec<str> = []
+    let said: Option<str> = .None
+    let at: u64 = 0
+    while at < words.len() {
+        if value_at(words, at, "--said") is .Some(given) {
+            // A flag in the place of the words is a forgotten value.
+            if said.is_some() || (given.1 == 2 && given.0.starts_with("--")) { fail NotHere {} }
+            said = .Some(given.0.clone())
+            at += given.1
+            continue
+        }
+        if words[at].starts_with("-") { fail NotHere {} }
+        ids.push(words[at].clone())
+        at += 1
+    }
+    let words_said = said ?? fail NotHere {}
+    for c in words_said.chars() {
+        // `trim` leaves the space beyond ASCII, which JavaScript takes away.
+        if c == 0xfeff || (c > 127 && std.text.is_whitespace(c)) { fail NotHere {} }
+    }
+    if ids.is_empty() || words_said.trim().is_empty() { fail NotHere {} }
+    (ids, words_said.trim().clone())
+}
+
+priv fn number(x: u64) -> toon.Value { .Number(x.to_f64()) }
+
+/// `x` to one decimal.
+priv fn tenths(x: f64) -> toon.Value { .Number(std.num.parse_f64(std.text.fmt_f64_fixed(x, 1)) ?? x) }
+
+priv fn gib(bytes: u64) -> toon.Value { tenths(bytes.to_f64() / 1_073_741_824.0) }
+
+/// What a job says of itself beyond its command: a measurement, the card, the disk, its length.
+priv fn add_traits(mut row: Vec<(str, toon.Value)>, job: lease.Job) {
+    if job.first { row.push(("first", .Bool(true))) }
+    if job.measure { row.push(("measuring", .Bool(true))) }
+    if job.card { row.push(("graphicsCard", .Bool(true))) }
+    if job.disk { row.push(("disk", .Bool(true))) }
+    if job.minutes is .Some(minutes) {
+        let whose = if job.as_last_time { "what it took the last time" } else { "as its session said" }
+        row.push(("expected", .Text("${toon.Value.Number(minutes).to_json()} min, $whose")))
+    }
+    if job.memory is .Some(bytes) { row.push(("memoryLastTimeGiB", gib(bytes))) }
+}
+
+priv fn running_row(job: Option<lease.Job>) -> toon.Value needs { std.sys.Clock } {
+    let .Some(known) = job else { return record_of([("command", .Text("(not described)"))]) }
+    let row: Vec<(str, toon.Value)> = [
+        ("command", .Text(known.command.clone())), ("folder", .Text(known.folder.clone())),
+        ("minutes", number(lease.minutes_since(known.since))),
+    ]
+    add_traits(mut row, known)
+    record_of(move row)
+}
+
+priv fn waiting_row(place: lease.Place) -> toon.Value needs { std.sys.Clock } {
+    let job = place.job
+    let command = if job.until.is_some() { "(a turn kept while its work is prepared)" } else { job.command }
+    let row: Vec<(str, toon.Value)> = [
+        ("id", .Text(place.id.clone())), ("command", .Text(command.clone())), ("folder", .Text(job.folder.clone())),
+        ("minutes", number(lease.minutes_since(job.since))),
+    ]
+    add_traits(mut row, job)
+    if job.until is .Some(end) {
+        let now = (std.sys.Clock.wall().ns / 1_000_000).to_f64()
+        row.push(("keptForMinutes", .Number(std.f64.ceil((end - now) / 60_000.0))))
+    }
+    record_of(move row)
+}
+
+priv fn running_rows(line: lease.Line) -> toon.Value needs { std.sys.Clock } { .Array([running_row(job) for job in line.running]) }
+
+priv fn waiting_rows(line: lease.Line) -> toon.Value needs { std.sys.Clock } { .Array([waiting_row(place) for place in line.waiting]) }
+
+priv fn card_row(card: lease.Card) -> toon.Value {
+    let row: Vec<(str, toon.Value)> = [("name", .Text(card.name.clone()))]
+    if card.used is .Some(bytes) { row.push(("usedMemoryGiB", gib(bytes))) }
+    if card.total is .Some(bytes) { row.push(("totalMemoryGiB", gib(bytes))) }
+    if card.busy is .Some(percent) { row.push(("busyPercent", number(percent))) }
+    record_of(move row)
+}
+
+/// The line, and the machine as a whole.
+priv fn status_of(line: lease.Line, machine: lease.Reading) -> toon.Value needs { std.sys.Clock } fails { NotHere } {
+    // Without the time of the cores JavaScript shows the load.
+    let busy = machine.busy ?? fail NotHere {}
+    let all: Vec<(str, toon.Value)> = [("running", running_rows(line)), ("waiting", waiting_rows(line))]
+    if line.order is .Some(order) {
+        all.push(("order", record_of([("said", .Text(order.said.clone())), ("minutesAgo", number(lease.minutes_since(order.at)))])))
+    }
+    all.push(("slots", number(machine.slots)))
+    all.push(("cores", number(machine.cores)))
+    all.push(("busyCores", tenths(busy)))
+    all.push(("freeMemoryGiB", gib(machine.memory.free)))
+    if !machine.memory_folders.is_empty() {
+        let rows = [record_of([("folder", .Text(it.path.clone())), ("usedGiB", gib(it.used))]) for it in machine.memory_folders]
+        all.push(("temporaryFilesInMemory", .Array(rows)))
+    }
+    if machine.disk_wait is .Some(percent) { all.push(("diskWaitPercent", .Number(percent))) }
+    if !machine.cards.is_empty() { all.push(("graphicsCards", .Array([card_row(card) for card in machine.cards]))) }
+    record_of(move all)
+}
+
+/// Keeps a turn for `folder`, or gives it back.
+priv fn reserve(words: Vec<str>, directory: str, folder: str, from: lease.Conversation) -> toon.Value
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { NotHere, std.sys.IoError } {
+    let LeaseCall { request, is_cancel, command: _ } = lease_call(words, false)?
+    if is_cancel { return record_of([("cancelled", .Bool(lease.cancel_turn(directory, folder)?))]) }
+    let minutes = request.minutes ?? TURN_MINUTES
+    if minutes > MOST_TURN_MINUTES { fail NotHere {} }
+    let id = lease.reserve_turn(directory, folder, from, request, minutes)?
+    let line = lease.read_line(directory)?
+    let ahead = line.waiting.find_index({ place => place.id == id }) ?? 0
+    record_of([
+        ("id", .Text(id.clone())), ("keptForMinutes", .Number(minutes)), ("running", running_rows(line)), ("ahead", number(ahead)),
+    ])
+}
+
+/// The variables that keep a command from asking its agent something or coloring what it prints.
+priv fn quiet_variables() -> Vec<(str, str)> {
+    [
+        ("HOLYAGENT_HOST", "claude"), ("NO_COLOR", "1"), ("FORCE_COLOR", "0"), ("CLICOLOR_FORCE", "0"),
+        ("GIT_TERMINAL_PROMPT", "0"), ("GIT_ASKPASS", ""), ("GIT_EDITOR", "false"), ("GCM_INTERACTIVE", "never"),
+        ("GH_PROMPT_DISABLED", "1"), ("SSH_ASKPASS_REQUIRE", "never"),
+    ]
+}
+
+/// Runs a command under the line. A program that is not there is JavaScript's to name.
+priv fn run_heavy(words: Vec<str>, directory: str, folder: str, from: lease.Conversation) -> Answer
+    needs { CommandHost } fails { NotHere } {
+    let LeaseCall { request, command, .. } = lease_call(words, true)?
+    // Without a search path each language looks in places of its own.
+    if (env_text("PATH").is_none() && !command[0].contains("/")) || std.sys.which(command[0], .BinaryOnly).is_none() { fail NotHere {} }
+    let call = lease.Call { command, folder: folder.clone(), request, from: from.clone(), has_input: false, variables: quiet_variables() }
+    let has_spoken = false
+    try {
+        match lease.run(call, { why =>
+            has_spoken = true
+            note(why)
+        })? { .Ended(code) => .Ended(code), .Stopped(code) => .Stopped(code) }
+    } catch {
+        lease.NoStart { program, reason } => {
+            note("cannot run $program: $reason")
+            .Ended(lease.NO_START)
+        },
+        lease.Lost { reason } => .Failed {
+            tag: "LeaseIo", message: "The command was stopped, as the system does not say how it goes: $reason",
+            hint: "Run it again.",
+        },
+        std.sys.IoError { kind, path } => {
+            // The JavaScript would say again why it waits.
+            if !has_spoken { fail NotHere {} }
+            .Failed {
+                tag: "LeaseIo", message: "Cannot use the heavy-check lease at ${if path.is_empty() { directory } else { path }}: ${kind.message()}",
+                hint: "Run `holyagent-cli --help` for the commands.",
+            }
+        },
+    }
+}
+
+/// Answers a call of `holyagent-cli lease`. A failure before a command started is JavaScript's to
+/// tell, which does the same again: a turn or an order that is written twice is the same one.
+priv fn lease_answer(arguments: Vec<str>) -> Answer needs { CommandHost } fails { NotHere } {
+    if arguments.len() < 2 || arguments[0] != "lease" { fail NotHere {} }
+    let words = arguments.slice(2, arguments.len())
+    for word in words {
+        if word == "--" { break }
+        if word == "--help" || word == "-h" { fail NotHere {} }
+    }
+    let directory = lease.line_folder()
+    let folder = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => fail NotHere {} }
+    try {
+        match arguments[1] {
+            "run" => run_heavy(words, directory, folder, lease.conversation_of(folder, env_text("CLAUDE_CODE_SESSION_ID")))?,
+            "status" if words.is_empty() => .Printed(status_of(lease.read_line(directory)?, lease.read_machine())?),
+            "reserve" => .Printed(reserve(words, directory, folder, lease.conversation_of(folder, env_text("CLAUDE_CODE_SESSION_ID")))?),
+            "order" => {
+                let (ids, said) = order_call(words)?
+                if !lease.order_line(directory, ids, said)?.is_empty() { fail NotHere {} }
+                .Printed(record_of([("waiting", waiting_rows(lease.read_line(directory)?))]))
+            },
+            _ => fail NotHere {},
+        }
+    } catch {
+        std.sys.IoError { .. } => fail NotHere {},
+        _ => ?,
+    }
+}

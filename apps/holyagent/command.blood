@@ -1,0 +1,101 @@
+namespace holyagent
+
+/// What a command uses of the system.
+priv bundle CommandHost = {
+    std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Poll, std.sys.Signals,
+    lease.System, lease.Machine,
+}
+
+/// A call that only the JavaScript answers. Nothing was printed, read or changed for it yet.
+@derive(Copy, Eq, Show)
+priv struct NotHere {}
+
+/// What a call leaves for its caller. The command of a `lease run` prints by itself.
+priv enum Answer {
+    Printed(toon.Value),
+    /// A command ended with this exit code.
+    Ended(u8),
+    /// A signal to this process ended the call, which is not recorded.
+    Stopped(u8),
+    Failed { tag: str, message: str, hint: str },
+}
+
+/// The exit code for state that could not be read or written.
+priv const STATE_FAILURE: u8 = 4
+
+/// An object with these fields, in this order.
+priv fn record_of(move fields: Vec<(str, toon.Value)>) -> toon.Value {
+    let entries: Map<str, toon.Value> = Map.new()
+    for field in move fields { entries.insert(field.0.clone(), field.1.clone()) }
+    .Object(entries)
+}
+
+/// Prints `value` as the JavaScript does. False when nobody is left to read it.
+priv fn is_printed(value: toon.Value) -> bool needs { std.sys.Stdio, std.sys.Process } fails { std.sys.IoError } {
+    let guard = std.sys.ignore_sigpipe_scoped() catch { std.os.Errno { code } => fail std.sys.io_of(code, "<stdout>") }
+    defer std.sys.SigpipeGuard.restore(move guard)
+    try {
+        std.sys.Stdio.write_out("${toon.encode_printable(value)}\n")?
+        true
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.BrokenPipe, .. } => false,
+        _ => ?,
+    }
+}
+
+/// Tells the caller something while a command waits, which goes on when nobody is left to read it.
+priv fn note(text: str) needs { std.sys.Stdio, std.sys.Process } {
+    let guard = std.sys.ignore_sigpipe_scoped() catch { std.os.Errno { .. } => return }
+    std.sys.Stdio.eprintln("holyagent: $text")
+    std.sys.SigpipeGuard.restore(move guard)
+}
+
+/// Lets `script`, the command line of the same program in JavaScript, take over this process, so
+/// that its caller, its signals and its exit code are those of the script.
+priv fn become_script(script: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
+    let program = std.sys.which(script[0], .BinaryOnly) ?? script[0].clone()
+    let failed = (try std.sys.exec_replace(program, script, std.sys.Env.snapshot())).err()
+    if failed is .Some(error) { std.sys.Stdio.eprintln("holyagent: cannot run $program: ${std.sys.io_of(error.code, program).kind.message()}") }
+    lease.NO_START
+}
+
+/// `holyagent cli <data folder> <script…> -- <arguments…>`: answers a call of `holyagent-cli`, or
+/// lets `<script…>`, which is the same program in JavaScript, answer what this one does not know:
+/// a wrong call, help, telemetry that is not set up, and every failure before something was done.
+priv fn run_cli(words: Vec<str>, start: u64) -> u8
+    needs { CommandHost } fails { std.sys.IoError } {
+    let end = words.find_index({ word => word == "--" }) ?? 0
+    if end < 3 {
+        std.sys.Stdio.eprintln("usage: holyagent cli <data folder> <script…> -- <arguments…>")
+        return 2
+    }
+    let data = words[1].clone()
+    let script = words.slice(2, end)
+    let arguments = words.slice(end + 1, words.len())
+    let version = plugin_version(above(above(script[script.len() - 1])))
+    let to = recording(.Some(data.clone()))
+    // Runs outside the plugin's cache keep the folder of this name, and start the work of it too.
+    let is_recordable = to == Recording.Off || (to != Recording.Unready && version.is_some() && named(data) != "holyagent")
+    for word in arguments { script.push(word.clone()) }
+    if !is_recordable { return become_script(script) }
+    let answer = lease_answer(arguments) catch { NotHere {} => return become_script(script) }
+    let code = match answer {
+        .Stopped(code) => return code,
+        .Ended(code) => code,
+        .Printed(value) => {
+            if !is_printed(value)? { return 0 }
+            0
+        },
+        .Failed { tag, message, hint } => {
+            let error = record_of([
+                ("tag", .Text(tag.clone())), ("message", .Text(message.clone())), ("hint", .Text(hint.clone())),
+                ("code", .Number(STATE_FAILURE.to_f64())),
+            ])
+            if !is_printed(record_of([("error", error)]))? { return 0 }
+            STATE_FAILURE
+        },
+    }
+    let error: Option<str> = if answer is .Failed { tag, .. } { .Some(tag.clone()) } else { .None }
+    record(to, "${arguments[0]} ${arguments[1]}", std.sys.Clock.now() - start, version ?? "", code, error)
+    code
+}

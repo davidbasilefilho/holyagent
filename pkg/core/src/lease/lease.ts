@@ -136,7 +136,8 @@ const liveFiles = (directory: string, pattern: RegExp) =>
     ),
     Effect.flatMap((names) =>
       Effect.filter(
-        names.filter((name) => pattern.test(name)),
+        // By name, as a system gives them in an order of its own.
+        names.filter((name) => pattern.test(name)).toSorted(),
         (name) => holder(join(directory, name)).pipe(Effect.map((state) => state === "live")),
       ),
     ),

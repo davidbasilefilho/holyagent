@@ -2036,7 +2036,7 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
 }).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3("free")));
 var isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map3((state) => state === "live"), orElseSucceed(() => false)) : succeed3(false);
 var leaseDirectory = (env, temp) => join2(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? "user"}`);
-var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => filter(names.filter((name) => pattern.test(name)), (name) => holder(join2(directory, name)).pipe(map3((state) => state === "live")))));
+var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])), flatMap((names) => filter(names.filter((name) => pattern.test(name)).toSorted(), (name) => holder(join2(directory, name)).pipe(map3((state) => state === "live")))));
 var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map3((names) => names.length));
 var HeavyJob = Struct({
   command: String2,
@@ -10888,7 +10888,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./9kyp7tca.js"));
+var setupCommands = () => promise(() => import("./rg1mk1pz.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

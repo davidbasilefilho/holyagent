@@ -37,7 +37,7 @@ priv fn hook_named(name: str) -> Option<Hook> {
 /// to be changed before they are read, and for the start of a session in the cloud or with something
 /// of the setup or the telemetry left to do.
 pub fn main() -> u8 fails { std.sys.IoError } {
-    provide { std.sys.Host, std.os.Libc } {
+    provide { std.sys.Host, lease.System, lease.Machine.Live } {
         let start = std.sys.Clock.now()
         let words = std.os.args()
         // The plugin tries a build with this before it uses it (scripts/aot.ts, aot-fetch.ts).
@@ -45,6 +45,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             std.sys.Stdio.write_out("probe")?
             return 0
         }
+        if !words.is_empty() && words[0] == "cli" { return run_cli(words, start)? }
         let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
         let name = if is_hook { words[1].clone() } else { "" }
         let .Some(hook) = hook_named(name) else {
@@ -54,7 +55,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
         let otherwise = words.slice(3, words.len())
         let root = env_text("CLAUDE_PLUGIN_ROOT") ?? ""
-        let to = recording()
+        let to = recording(env_trimmed("CLAUDE_PLUGIN_DATA"))
         let version = plugin_version(root)
         let payload = (try std.json.decode<Payload>(input.to_str() ?? "")).ok()
         let is_ready = match hook {
@@ -71,7 +72,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
                 .SessionStart => session_start_reply(read, root, running, to, otherwise) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
             }
             if answer is .Some(reply) { std.sys.Stdio.write_out(reply)? }
-            record(to, "hook $name", std.sys.Clock.now() - start, running)
+            record(to, "hook $name", std.sys.Clock.now() - start, running, 0, .None)
             return 0
         }
         hand_over(otherwise, input.view_of())?

@@ -20,7 +20,7 @@ export const fitsBun = (id: string): boolean => id.startsWith(`${Bun.version}-`)
 
 /**
  * Where a program of the build named `id` is kept below `folder`, which two systems can share.
- * `start-hook.sh` spells out the place of the one in Blood.
+ * `native.sh` spells out the place of the one in Blood.
  */
 export const programFile = (folder: string, id: string, program = SYSTEM): string =>
   join(folder, `${id}.${program}.aot`)

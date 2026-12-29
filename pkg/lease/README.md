@@ -7,9 +7,9 @@ the ones every version of HolyAgent uses, so jobs of this package and of the Typ
 let folder = std.sys.Env.var("PWD") ?? "/"
 let call = lease.Call {
     command: ["cargo", "test"], folder, request: lease.Request { minutes: .Some(4.0) },
-    from: lease.conversation_of(folder, session), has_input: true,
+    from: lease.conversation_of(folder, session), has_input: true, variables: [("NO_COLOR", "1")],
 }
-let code = lease.run(call, { why => std.sys.Stdio.eprintln("holyagent: $why") })?   // waits, runs, gives the slot back
+let outcome = lease.run(call, { why => std.sys.Stdio.eprintln("holyagent: $why") })?   // waits, runs, gives the slot back
 ```
 
 A `main` provides `lease.System` beside `std.sys.Host`, and its package has `ffi: Ffi {}` and
@@ -17,14 +17,16 @@ A `main` provides `lease.System` beside `std.sys.Host`, and its package has `ffi
 
 ## Running
 
-| Function                  | Does                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `run(call, on_wait)`      | Waits for a slot, runs the command under the ceiling and answers its exit code |
-| `job_name(command)`       | The command as the others in line see it                                       |
-| `last_took(directory, …)` | What a command took in a folder the last time                                  |
+| Function                  | Does                                                                          |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `run(call, on_wait)`      | Waits for a slot, runs the command under the ceiling and answers how it ended |
+| `job_name(command)`       | The command as the others in line see it                                      |
+| `last_took(directory, …)` | What a command took in a folder the last time                                 |
 
-`run` fails with `NoStart` when the program cannot start, which a shell calls `NO_START`. SIGINT, SIGTERM and SIGHUP end
-the command with all it started. A command that starts in another one's slot runs under that slot.
+`run` fails with `NoStart` when the program cannot start, which a shell calls `NO_START`, with `Lost` when the system does
+not say how a started one goes, and with `IoError` only while nothing has started and no slot is held. SIGINT, SIGTERM
+and SIGHUP end the command with all it started, which is the outcome `Stopped`; `outcome.code()` is the exit code of
+either. A command that starts in another one's slot runs under that slot.
 
 A job that waits sleeps until a file of the folder comes or goes. Every 5 seconds it shows that it is alive, and looks
 whether another died, which nothing announces.

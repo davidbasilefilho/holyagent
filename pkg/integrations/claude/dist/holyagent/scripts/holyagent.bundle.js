@@ -14549,7 +14549,7 @@ var LeaseIo, HEARTBEAT_MS = 5000, STALE_MS = 30000, FALLBACK_MS = 1e4, FILE, WAI
   if (!Number.isNaN(pid) && !alive(pid))
     return "stale";
   return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
-}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map5((state) => state === "live"), orElseSucceed2(() => false)) : succeed6(false), leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? "user"}`), liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live"))))), liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length)), HeavyJob, decodeJob, Order, decodeOrder, liveJobs = (directory, pattern) => liveFiles(directory, pattern).pipe(flatMap2((names) => forEach2(names, (name) => io2(join5(directory, name), () => readFile4(join5(directory, name), "utf8")).pipe(orElseSucceed2(() => ""), map5((text) => ({
+}).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free"))), isLiveLease = (path) => FILE.test(basename(path)) ? holder(path).pipe(map5((state) => state === "live"), orElseSucceed2(() => false)) : succeed6(false), leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? "user"}`), liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)).toSorted(), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live"))))), liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length)), HeavyJob, decodeJob, Order, decodeOrder, liveJobs = (directory, pattern) => liveFiles(directory, pattern).pipe(flatMap2((names) => forEach2(names, (name) => io2(join5(directory, name), () => readFile4(join5(directory, name), "utf8")).pipe(orElseSucceed2(() => ""), map5((text) => ({
   name,
   job: getOrUndefined(decodeJob(text.slice(text.indexOf(`
 `) + 1)))
@@ -57350,6 +57350,12 @@ var setSliceCeiling = (systemctl, env) => {
   const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
   return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
 };
+var literalWords = (systemd, argv) => {
+  if (!argv.some((word) => word.includes("$")))
+    return [];
+  const said = new TextDecoder().decode(spawnProcessSync([systemd, "--version"]).stdout);
+  return Number(/^systemd (\d+)/.exec(said)?.[1]) >= 254 ? ["--expand-environment=no"] : [];
+};
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
@@ -57377,6 +57383,7 @@ var withCeiling = (argv, call) => {
       "-p",
       limit
     ]),
+    ...literalWords(systemd, argv),
     "--",
     ...argv
   ];

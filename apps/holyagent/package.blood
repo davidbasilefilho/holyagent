@@ -2,7 +2,7 @@ Package {
     name: "holyagent",
     entry: "holyagent.main",
     caps: [.Fs, .Process, .Env, .Stdio, .Clock],
-    // Only for the owner of a folder, which std.sys.Stat does not tell.
+    // For the owner of a folder, which std.sys.Stat does not tell, and for the calls of the package lease.
     ffi: Ffi {},
-    deps: [Dep { name: "state" }, Dep { name: "toon" }],
+    deps: [Dep { name: "state" }, Dep { name: "lease", allow_ffi: true }, Dep { name: "toon" }],
 }

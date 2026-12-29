@@ -357,8 +357,8 @@ const shellScript = async (name: string): Promise<string> => {
 /**
  * The scripts that start and fetch the ahead-of-time build named `id`: one launcher under the name
  * of each script in {@link LAUNCHED}, whose JavaScript is `<name>.bundle.js`, the start of the
- * hooks the program in Blood answers, and the download. They carry the id and the site, so no
- * setting can point them at another build.
+ * hooks the program in Blood answers, what finds that program, and the download. They carry the id
+ * and the site, so no setting can point them at another build.
  */
 export const aotScripts = async (
   id: string,
@@ -368,9 +368,10 @@ export const aotScripts = async (
   const launcher = await bundle(`${SOURCES}/launch.ts`, define)
   return [
     ...LAUNCHED.map((name) => ({ path: inPlugin(`scripts/${name}.js`), content: launcher })),
+    { path: inPlugin("scripts/start-hook.sh"), content: await shellScript("start-hook.sh") },
     {
-      path: inPlugin("scripts/start-hook.sh"),
-      content: (await shellScript("start-hook.sh")).replace("{{AOT_ID}}", id),
+      path: inPlugin("scripts/native.sh"),
+      content: `# ${generatedNote(`${SOURCES}/native.sh`)}\n${(await readSource(`${SOURCES}/native.sh`)).replace("{{AOT_ID}}", id)}`,
     },
     {
       path: inPlugin("scripts/aot-fetch.js"),

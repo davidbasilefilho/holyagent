@@ -70,8 +70,9 @@ pub struct Reading {
     pub cards: Vec<Card>
 }
 
-/// How long the cores are watched: some ticks of the system for each of them.
-priv const WATCH_NS: u64 = 100_000_000
+/// How long the cores are watched: two ticks of the system for each of them. The caller waits for it, and what other
+/// programs do changes more between two readings than a longer watch would make this one exact.
+priv const WATCH_NS: u64 = 20_000_000
 
 /// Reads the machine. The cores are watched while the cards are asked, which takes longest where a program answers.
 pub fn read_machine() -> Reading needs { std.sys.Fs, std.sys.Clock, std.sys.Process, Machine, System } {
