@@ -190,7 +190,7 @@ Merged into `dev` first, the new version would make `next` skip one.
 - **A new version:** when the root `package.json` changes only its version, the copies of that version elsewhere run only the tests that read it.
 - **`mise.toml`:** a changed task runs the tests that use it.
 - **Always run:** the tests that list the whole repository.
-- **Full suite:** pushes, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
+- **Full suite:** pushes of a tree no pull request run tested, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
 
 A test must name what it reads in a way the map can follow: an import, a path, or a folder written in the code. One that builds a path from outside data is not found.
 
@@ -198,7 +198,7 @@ With `--reuse`, a later push of the same pull request repeats the results of the
 
 ### Reusing a validated tree
 
-Green pull request runs that ran the full suite on both Linux and macOS, with no saved results, upload a `validated-tree-<tree>` artifact; every green one uploads `validated-merge-<base>-<head>`, for title or body edits. Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
+Every green pull request run uploads a `tested-tree-<tree>` artifact, and one that ran the full suite on both Linux and macOS, with no saved results, also uploads `validated-tree-<tree>`. A later push, release pull request, or title edit with an identical Git tree skips re-running `check`, `macos`, and `installers`. Into `main` only `validated-tree` counts, so each release runs the full suite once; into `dev` and `next` either does. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
 
 ### Branch protection
 

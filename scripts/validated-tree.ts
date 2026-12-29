@@ -42,18 +42,12 @@ const MAX_RUNS = 10
  */
 export const artifactName = (tree: string) => `validated-tree-${tree}`
 
-/** The two commits a pull request run tested merged, in the order GitHub's merge commit has them. */
-export interface Merge {
-  readonly base: string
-  readonly head: string
-}
-
 /**
- * The name of the artifact a pull request run uploads for the merge it tested, whichever tests it
- * chose. It says less than {@link artifactName}, since the choice depends on the base, so only an
- * edit of the same pull request's text looks for it: that run would choose the same tests again.
+ * The name of the artifact every green pull request run uploads for the tree it tested, whichever
+ * tests it chose. It proves that the change broke nothing its base passed, which is enough for
+ * `dev` and `next` but not for a release (see {@link decideReuse}).
  */
-export const mergeArtifactName = ({ base, head }: Merge) => `validated-merge-${base}-${head}`
+export const testedArtifactName = (tree: string) => `tested-tree-${tree}`
 
 const open = <Fields extends Schema.Struct.Fields>(fields: Fields) =>
   Schema.StructWithRest(Schema.Struct(fields), [Schema.Record(Schema.String, Schema.Unknown)])
@@ -197,12 +191,12 @@ const jobsRejection = (id: number, { total_count, jobs }: Jobs): string | undefi
   return undefined
 }
 
-/** Looks for a run that recorded `name`; `what` says in the reason what that name stands for. */
+/** Looks for a run that recorded `tree` under `name`. */
 const lookup = (
   api: ValidationRuns,
   repositoryId: number,
   name: string,
-  what: string,
+  tree: string,
 ): Effect.Effect<Decision, LookupError> =>
   Effect.gen(function* () {
     const artifacts = yield* api.artifacts(name)
@@ -217,15 +211,15 @@ const lookup = (
       let rejected = runRejection(run, id, repositoryId)
       if (rejected === undefined) rejected = jobsRejection(id, yield* api.jobs(id))
       if (rejected === undefined)
-        return { reuse: true, reason: `run ${id} validated ${what}`, run: id }
+        return { reuse: true, reason: `run ${id} validated tree ${tree}`, run: id }
       reasons.push(rejected)
     }
     return {
       reuse: false,
       reason:
         reasons.length === 0
-          ? `no run recorded ${what}`
-          : `no run can vouch for ${what}: ${reasons.join("; ")}`,
+          ? `no run recorded tree ${tree}`
+          : `no run can vouch for tree ${tree}: ${reasons.join("; ")}`,
     }
   })
 
@@ -238,28 +232,17 @@ const lookup = (
  * artifact for the tree, an expired or cancelled run, a fork, a missing or failed job, a malformed
  * tree and any GitHub error. A failed lookup never fails.
  *
- * `merge` is given for an edit of a pull request's text only. A run that validated the same merge
- * of the same two commits then vouches too, even when it chose its tests.
+ * Going into `main` (`release`) only a run of the full suite vouches. Anywhere else a run that
+ * chose its tests does too, so a merge does not test again what its pull request just tested.
  */
 export const decideReuse = (
   api: ValidationRuns,
   repositoryId: number,
   tree: string,
-  merge?: Merge,
+  release: boolean,
 ): Effect.Effect<Decision> =>
   (TREE.test(tree)
-    ? lookup(api, repositoryId, artifactName(tree), `tree ${tree}`).pipe(
-        Effect.flatMap((decision) =>
-          decision.reuse || merge === undefined
-            ? Effect.succeed(decision)
-            : lookup(
-                api,
-                repositoryId,
-                mergeArtifactName(merge),
-                `the merge of ${merge.head} into ${merge.base}`,
-              ),
-        ),
-      )
+    ? lookup(api, repositoryId, (release ? artifactName : testedArtifactName)(tree), tree)
     : Effect.succeed<Decision>({ reuse: false, reason: `"${tree}" is not a tree id` })
   ).pipe(
     Effect.catch((error: LookupError) =>
@@ -282,24 +265,6 @@ export const readTree = (cwd: string = process.cwd()) =>
     catch: () => new LookupError({ detail: "Cannot read the tree of the checked out commit" }),
   })
 
-/**
- * The merge checked out in `cwd`, or undefined when the commit has not two parents. It reads the
- * commit itself, because a checkout of one commit hides its parents from `git rev-parse`.
- */
-export const readMerge = (cwd: string = process.cwd()) =>
-  Effect.tryPromise({
-    try: async (): Promise<Merge | undefined> => {
-      const commit = await $`git cat-file commit HEAD`.cwd(cwd).quiet().text()
-      const [headers = ""] = commit.split("\n\n")
-      const parents = [...headers.matchAll(/^parent ([a-f0-9]{40})$/gm)].map(([, id]) => id)
-      const [base, head] = parents
-      return parents.length === 2 && base !== undefined && head !== undefined
-        ? { base, head }
-        : undefined
-    },
-    catch: () => new LookupError({ detail: "Cannot read the checked out commit" }),
-  })
-
 /** Appends lines to the step's output file; without one (a run outside Actions) it does nothing. */
 const appendOutput = (output: string | undefined, lines: ReadonlyArray<string>) =>
   output === undefined || output === ""
@@ -318,8 +283,8 @@ export interface ReuseConfig {
   readonly output: string | undefined
   /** Reads the tree of the commit under test. */
   readonly tree: Effect.Effect<string, LookupError>
-  /** Reads the merge under test; given only when the run is of an edit of a pull request's text. */
-  readonly merge?: Effect.Effect<Merge | undefined, LookupError>
+  /** Whether the commit under test is going into `main`. */
+  readonly release: boolean
 }
 
 /**
@@ -327,9 +292,9 @@ export interface ReuseConfig {
  * `reuse=true` or `reuse=false`. An unreadable tree is `false` too; only a failure to write the
  * output fails the step, and the workflow then validates in full as well.
  */
-export const reuseStep = ({ repositoryId, api, output, tree, merge }: ReuseConfig) =>
-  Effect.all([tree, merge ?? Effect.succeed(undefined)]).pipe(
-    Effect.flatMap(([id, tested]) => decideReuse(api, repositoryId, id, tested)),
+export const reuseStep = ({ repositoryId, api, output, tree, release }: ReuseConfig) =>
+  tree.pipe(
+    Effect.flatMap((id) => decideReuse(api, repositoryId, id, release)),
     Effect.catch((error: LookupError) =>
       Effect.succeed<Decision>({ reuse: false, reason: `the lookup failed (${error.message})` }),
     ),
@@ -344,31 +309,26 @@ export const reuseStep = ({ repositoryId, api, output, tree, merge }: ReuseConfi
   )
 
 /**
- * Writes the tree under test to `file` and records the artifact name for it as the step output
- * `name`, so the upload step and every later lookup derive the name from one place. A commit that
- * is a merge also gives the output `merge`, the name for that merge. The workflow uploads the first
- * only after a full-suite run: this command records whatever tree it is given.
+ * Writes the tree under test to `file` and its artifact names as the step outputs `validated` and
+ * `tested`, so the upload steps and every later lookup derive them from one place. The workflow
+ * uploads the first only after a full-suite run: this command records whatever tree it is given.
  */
 export const recordStep = (
   file: string,
   output: string | undefined,
   tree: Effect.Effect<string, LookupError>,
-  merge: Effect.Effect<Merge | undefined, LookupError>,
 ) =>
-  Effect.all([tree, merge]).pipe(
-    Effect.tap(([id]) =>
+  tree.pipe(
+    Effect.tap((id) =>
       Effect.tryPromise({
         try: () => Bun.write(file, `${id}\n`),
         catch: () => new LookupError({ detail: `Cannot write ${file}` }),
       }),
     ),
-    Effect.tap(([id, tested]) =>
-      appendOutput(output, [
-        `name=${artifactName(id)}`,
-        ...(tested === undefined ? [] : [`merge=${mergeArtifactName(tested)}`]),
-      ]),
+    Effect.tap((id) =>
+      appendOutput(output, [`validated=${artifactName(id)}`, `tested=${testedArtifactName(id)}`]),
     ),
-    Effect.tap(([id]) => Console.log(`Recording the tested tree ${id}`)),
+    Effect.tap((id) => Console.log(`Recording the tested tree ${id}`)),
   )
 
 const repositoryOf = (value: string | undefined) =>
@@ -376,7 +336,7 @@ const repositoryOf = (value: string | undefined) =>
 
 /**
  * Runs `reuse` (the lookup, configured by `GITHUB_REPOSITORY`, `REPOSITORY_ID`, `GH_TOKEN`,
- * `EVENT_ACTION` and `GITHUB_OUTPUT`) or `record <file>`, prints a failure and sets a failing exit
+ * `TARGET_BRANCH` and `GITHUB_OUTPUT`) or `record <file>`, prints a failure and sets a failing exit
  * code.
  */
 export const main = (args: ReadonlyArray<string>, env: Record<string, string | undefined>) =>
@@ -396,11 +356,11 @@ export const main = (args: ReadonlyArray<string>, env: Record<string, string | u
         api: makeValidationRuns({ repository, token }),
         output: env["GITHUB_OUTPUT"],
         tree: readTree(),
-        // The workflow looks up no edit that changed the base, so this one changed the text.
-        ...(env["EVENT_ACTION"] === "edited" ? { merge: readMerge() } : {}),
+        // Only the two branches of prereleases take less than the full suite.
+        release: !["dev", "next"].includes(env["TARGET_BRANCH"] ?? ""),
       })
     } else if (command === "record" && file !== undefined && args.length === 2)
-      yield* recordStep(file, env["GITHUB_OUTPUT"], readTree(), readMerge())
+      yield* recordStep(file, env["GITHUB_OUTPUT"], readTree())
     else return yield* new Usage({ args })
   }).pipe(
     Effect.catch((error: LookupError | Usage) =>

@@ -6,20 +6,20 @@ name: Validation
 #
 # Three rules decide which jobs and tests run (see "Validation" in docs/maintain/development.md):
 # - The `reuse` job lets check, macos and installers be skipped when a pull request run of this
-#   repository already validated the same tree: on a push to dev or main, on the release pull
-#   request into main, and on an edit that did not change the base, which also accepts a run of the
-#   same merge that chose its tests. Skipped jobs report as passed, so the required check names keep
+#   repository already validated the same tree: on a push to dev, next or main, on the release pull
+#   request into main, and on an edit that did not change the base. Into main only a run of the full
+#   suite counts; into dev and next one that chose its tests does too. Skipped jobs report as passed, so the required check names keep
 #   reporting. Whenever the lookup finds nothing, or anything but a
 #   green run, those jobs run in full.
 # - An edit that changed the base branch validates in full, with no lookup.
 # - A pull request not into main runs only the tests a change can affect (scripts/test-impact.ts),
-#   and every other run runs the full suite: every push to dev and main, a pull request into main
+#   and every other run runs the full suite: a push whose tree no run tested, a pull request into main
 #   (the release), and any change the graph of what each file uses cannot judge. The type check, lint and format
 #   check always run in full. Each job that runs tests computes the choice from its own checkout,
 #   which needs the parent commits of the merge commit GitHub checks out for a pull request, hence
 #   fetch-depth 2. The process that runs the tests writes the mode of the choice, and only a run of
-#   the full suite for a plain reason (`full`), on Linux and on macOS, records the tree it tested, so
-#   a push or a release never reuses a run that chose tests, or one that fell back to the full suite
+#   the full suite for a plain reason (`full`), on Linux and on macOS, records the tree as
+#   validated, so a release never reuses a run that chose tests, or one that fell back to the full suite
 #   because something failed.
 #
 # The work runs in parallel parts, and two jobs wait for them: `check` for `static` and the shards of
@@ -87,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.repository_id }}
-          EVENT_ACTION: ${{ github.event.action }}
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
         run: bun scripts/validated-tree.ts reuse
 
   # Checks the release branch model. This PR workflow is defense in depth, not an independent
@@ -414,9 +414,8 @@ jobs:
   # Records what a pull request run tested, once Linux and macOS both passed. The tree is read from
   # the commit GitHub checked out, which is the merge with the base, not the head; the other jobs
   # check out the same commit. A later push, or the release pull request, finds this run by the
-  # artifact name (scripts/validated-tree.ts). A run that chose tests proves less than its tree, and
-  # recording it would let the lookup skip the full suite a push to dev or main must run. A push
-  # records nothing, since the lookup accepts only pull request runs.
+  # artifact name (scripts/validated-tree.ts). A run that chose tests proves less than a full one, so
+  # it records the tree as tested only, which is never enough for main. A push records nothing, since the lookup accepts only pull request runs.
   record:
     needs: [reuse, check, macos]
     if: >-
@@ -440,20 +439,20 @@ jobs:
         id: tree
         run: bun scripts/validated-tree.ts record "$RUNNER_TEMP/tested-tree.txt"
 
-      - name: Upload the tested tree
+      - name: Upload the tree the full suite tested
         if: needs.check.outputs.mode == 'full' && needs.macos.outputs.mode == 'full'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.tree.outputs.name }}
+          name: ${{ steps.tree.outputs.validated }}
           path: ${{ runner.temp }}/tested-tree.txt
           if-no-files-found: error
           overwrite: true
 
-      # What a pull request tested, whichever tests it chose. Only an edit of its text looks for it.
-      - name: Upload the tested merge
+      # Whichever tests the run chose.
+      - name: Upload the tested tree
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.tree.outputs.merge }}
+          name: ${{ steps.tree.outputs.tested }}
           path: ${{ runner.temp }}/tested-tree.txt
           if-no-files-found: error
           overwrite: true
