@@ -1,9 +1,7 @@
-import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
 import { link, lstat, mkdir, open, readdir, realpath, rename, rm } from "node:fs/promises"
 import { basename, dirname, isAbsolute, join, resolve } from "node:path"
-import { promisify } from "node:util"
 
 import { Data, Effect, Schema } from "effect"
 
@@ -167,153 +165,16 @@ const owner = (info: { uid: bigint; mode: bigint }) =>
   (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) &&
   (info.mode & 0o022n) === 0n
 
-const runWindowsAcl = promisify(execFile)
-const windowsAclCheck = `
-$ErrorActionPreference = 'Stop'
-$step = 'identify'
-try {
-  $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  $allowed = @($identity.Value, 'S-1-5-18', 'S-1-5-32-544')
-  $parent = $env:HOLYAGENT_JOURNAL_ACL_PARENT
-  if ($env:HOLYAGENT_JOURNAL_ACL_CREATE -eq '1') {
-    # Only the final, new private directory may be created here; leave existing ACLs alone.
-    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($parent))) {
-      'missing-ancestor'; exit 0
-    }
-    $step = 'build-directory-dacl'
-    $security = [Security.AccessControl.DirectorySecurity]::new()
-    $security.SetAccessRuleProtection($true, $false)
-    $security.SetOwner($identity)
-    foreach ($sid in $allowed) {
-      $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-        [Security.Principal.SecurityIdentifier]::new($sid),
-        [Security.AccessControl.FileSystemRights]::FullControl,
-        ([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor
-         [Security.AccessControl.InheritanceFlags]::ObjectInherit),
-        [Security.AccessControl.PropagationFlags]::None,
-        [Security.AccessControl.AccessControlType]::Allow)
-      $security.AddAccessRule($rule)
-    }
-    $step = 'create-directory'
-    [void][IO.Directory]::CreateDirectory($parent, $security)
-    'ok'; exit 0
-  }
-  $sidType = [Security.Principal.SecurityIdentifier]
-  $paths = @($parent, $env:HOLYAGENT_JOURNAL_ACL_FILE)
-  foreach ($path in $paths) {
-    if ([string]::IsNullOrEmpty($path)) { continue }
-    if ([IO.Directory]::Exists($path)) {
-      $step = 'get-directory-acl'
-      $acl = [IO.Directory]::GetAccessControl($path)
-    } else {
-      $step = 'get-file-acl'
-      $acl = [IO.File]::GetAccessControl($path)
-    }
-    $step = 'get-owner'
-    $owner = $acl.GetOwner($sidType)
-    if ($null -eq $owner -or $allowed -notcontains $owner.Value) { 'untrusted-owner'; exit 0 }
-    # A NULL DACL permits everyone; only an explicit discretionary ACL qualifies.
-    $step = 'encode-descriptor'
-    $bytes = $acl.GetSecurityDescriptorBinaryForm()
-    $step = 'decode-descriptor'
-    $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
-    if ($null -eq $raw.DiscretionaryAcl) { 'missing-dacl'; exit 0 }
-    $dacl = $raw.DiscretionaryAcl
-    $step = 'count-aces'
-    $count = $dacl.Count
-    for ($index = 0; $index -lt $count; $index++) {
-      # Use the typed indexer; avoid Windows PowerShell's non-generic collection adapter.
-      $step = 'index-ace'
-      $ace = $dacl.get_Item($index)
-      if ($ace -isnot [Security.AccessControl.CommonAce]) { 'unsupported-ace'; exit 0 }
-      $step = 'inspect-ace-flags'
-      $qualifier = [int]$ace.AceQualifier
-      $flags = [int]$ace.AceFlags
-      $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
-      $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
-      if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0) {
-        $step = 'inspect-ace-sid'
-        if ($allowed -notcontains $ace.SecurityIdentifier.Value) { 'untrusted-grant'; exit 0 }
-      }
-    }
-  }
-  'ok'
-} catch {
-  $exception = $_.Exception
-  while ($null -ne $exception.InnerException) { $exception = $exception.InnerException }
-  'acl-operation-failed:{0}:{1}:{2:X8}' -f $step, $exception.GetType().Name, $exception.HResult
-}
-exit 0
-`
-
-// Windows stat permission bits are synthesized. Check the native DACL rather than
-// treating writable NTFS entries as world-writable or trusting them without checking.
-const windowsAclProblem = async (
-  parent: string,
-  options: { file?: string; create?: true } = {},
-) => {
-  const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"] ?? process.env["windir"]
-  if (system === undefined || !isAbsolute(system)) return "missing Windows system directory"
-  try {
-    const { stdout } = await runWindowsAcl(
-      join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-      [
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-EncodedCommand",
-        Buffer.from(windowsAclCheck, "utf16le").toString("base64"),
-      ],
-      {
-        env: {
-          SystemRoot: system,
-          HOLYAGENT_JOURNAL_ACL_PARENT: parent,
-          ...(options.file === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_FILE: options.file }),
-          ...(options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }),
-        },
-        windowsHide: true,
-        // Only a hung PowerShell should stop here: on a loaded host its cold start alone has passed
-        // 15 seconds, and stopping it fails a command that had nothing wrong.
-        timeout: 60_000,
-      },
-    )
-    const result = stdout.trim()
-    if (result === "ok") return undefined
-    if (/^acl-operation-failed:[a-z-]+:[a-zA-Z]{1,60}:[0-9A-F]{8}$/.test(result)) return result
-    return [
-      "untrusted-owner",
-      "missing-dacl",
-      "unsupported-ace",
-      "untrusted-grant",
-      "missing-ancestor",
-    ].includes(result)
-      ? result
-      : "invalid ACL check response"
-  } catch (cause) {
-    if (typeof cause === "object" && cause !== null && "killed" in cause && cause.killed === true)
-      return "Windows ACL check timed out or was terminated"
-    return "cannot run Windows ACL check"
-  }
-}
-
 /** Create only the journal's new private directory; do not alter existing permissions. */
 export const ensureMigrationJournalDirectory = async (directory: string) => {
-  if (process.platform !== "win32") {
-    try {
-      await mkdir(directory, { mode: 0o700 })
-    } catch (cause) {
-      if (
-        !(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "EEXIST")
-      )
-        throw cause
-    }
-    return
+  try {
+    await mkdir(directory, { mode: 0o700 })
+  } catch (cause) {
+    if (
+      !(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "EEXIST")
+    )
+      throw cause
   }
-  const ancestor = dirname(directory)
-  if (!canonicalAbsolute(directory) || (await realpath(ancestor)) !== ancestor)
-    throw new Error("journal directory ancestor is not a canonical directory")
-  const problem = await windowsAclProblem(directory, { create: true })
-  if (problem !== undefined) throw new Error(`cannot create private journal directory: ${problem}`)
 }
 
 /** A crash after the exclusive link may leave our synced temporary name as a second link. */
@@ -368,7 +229,7 @@ const checkLocation = async (location: MigrationJournalLocation) => {
       !targetInfo.isDirectory() ||
       source !== location.sourceRoot ||
       target !== location.targetRoot ||
-      (process.platform !== "win32" && !owner(directory))
+      !owner(directory)
     )
       throw invalid(
         location,
@@ -398,7 +259,8 @@ const read = async (location: MigrationJournalLocation): Promise<MigrationJourna
       !info.isFile() ||
       !pathInfo.isFile() ||
       pathInfo.isSymbolicLink() ||
-      (process.platform !== "win32" && (!owner(info) || (info.mode & 0o077n) !== 0n)) ||
+      !owner(info) ||
+      (info.mode & 0o077n) !== 0n ||
       !sameMigrationIdentity(info, pathInfo) ||
       info.size > MAX_BYTES
     )
@@ -408,17 +270,6 @@ const read = async (location: MigrationJournalLocation): Promise<MigrationJourna
       !(info.nlink === 2n && (await temporaryAlias(location, info)).length === 1)
     )
       throw invalid(location, "journal has an unexpected hard link")
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname(location.path), { file: location.path })
-      if (problem !== undefined)
-        throw invalid(
-          location,
-          `journal or its parent does not have a private access list: ${problem}`,
-        )
-      const checkedPath = await lstat(location.path, { bigint: true })
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid(location, "journal changed while verifying its access list")
-    }
     const text = await handle.readFile("utf8")
     if (Buffer.byteLength(text) > MAX_BYTES) throw invalid(location, "journal exceeds size limit")
     let value: unknown
@@ -434,8 +285,6 @@ const read = async (location: MigrationJournalLocation): Promise<MigrationJourna
 }
 
 const syncDirectory = async (location: MigrationJournalLocation) => {
-  // Windows does not support opening directories for fsync. File replacement remains atomic there.
-  if (process.platform === "win32") return
   const directory = await open(dirname(location.path), "r")
   try {
     await directory.sync()
@@ -460,19 +309,7 @@ const write = async (
   const temporary = `${location.path}.${crypto.randomUUID()}.tmp`
   let handle
   try {
-    if (process.platform === "win32") await checkLocation(location)
     handle = await open(temporary, "wx", 0o600)
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname(location.path), { file: temporary })
-      if (problem !== undefined)
-        throw invalid(location, `cannot create a private journal in this directory: ${problem}`)
-      const [info, checkedPath] = await Promise.all([
-        handle.stat({ bigint: true }),
-        lstat(temporary, { bigint: true }),
-      ])
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid(location, "temporary journal changed while verifying its access list")
-    }
     await handle.writeFile(contents, "utf8")
     await handle.sync()
     await handle.close()

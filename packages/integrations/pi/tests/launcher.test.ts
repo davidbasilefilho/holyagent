@@ -7,7 +7,7 @@ import { PROCESS_TIMEOUT_MS } from "../../../runtime/tests/fixtures.ts"
 import packageJson from "../package.json" with { type: "json" }
 import { DIST_DIRECTORY, REPOSITORY } from "../src/files.ts"
 import { manifest } from "../src/generate.ts"
-import { findBunShim, NODE_FLOOR, nodeSupported } from "../src/launcher.js"
+import { NODE_FLOOR, nodeSupported } from "../src/launcher.js"
 import { removeTemporary } from "./temp-folder.ts"
 
 const scripts = join(REPOSITORY, DIST_DIRECTORY, "scripts")
@@ -183,18 +183,4 @@ describe("the launcher's choice of runtime", () => {
     },
     PROCESS_TIMEOUT_MS,
   )
-
-  test("a bun.cmd shim on a Windows PATH is found as the extension finds it: the first absolute folder that holds one", () => {
-    const has =
-      (...files: ReadonlyArray<string>) =>
-      (path: string) =>
-        files.includes(path)
-    const env = { Path: 'relative;"C:\\npm global";D:\\tools' }
-    expect(findBunShim(env, "win32", has(join("C:\\npm global", "bun.cmd")))).toBe(
-      join("C:\\npm global", "bun.cmd"),
-    )
-    expect(findBunShim(env, "win32", has(join("relative", "bun.cmd")))).toBeUndefined()
-    expect(findBunShim(env, "win32", has())).toBeUndefined()
-    expect(findBunShim(env, "linux", has(join("C:\\npm global", "bun.cmd")))).toBeUndefined()
-  })
 })

@@ -342,12 +342,11 @@ describe("holyagent setup on browse", () => {
     )
   })
 
-  test("macOS and Windows have a graphical session without DISPLAY, so none is a need there", async () => {
+  test("macOS has a graphical session without DISPLAY, so none is a need there", async () => {
     await writeBrowsePairing(home)
-    for (const platform of ["darwin", "win32"])
-      expect(await report("normal", {}, undefined, undefined, platform)).not.toContain(
-        "~ browser-use: needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)",
-      )
+    expect(await report("normal", {}, undefined, undefined, "darwin")).not.toContain(
+      "~ browser-use: needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)",
+    )
   })
 
   test("the capability off, or pi.enable false, has no line", async () => {

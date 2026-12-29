@@ -52,7 +52,7 @@ Rather than rebuilding everything from scratch, HolyAgent installs maintained Pi
 
 Each specialist kind gets only the tools its job needs (on top of file reading, search, and `codemode`):
 
-- **`reader`:** shell (`bash`, plus `powershell` on Windows) and web tools.
+- **`reader`:** shell (`bash`) and web tools.
 - **`writer`:** file writing and editing, shell, and `apply_patch` when running Codex.
 - **`visual`:** writer tools plus T3 visual and device tools (`preview_*`, `html_render`, `html_preview`, `device_*`) and Cua Driver desktop control.
 - **`inspector`:** T3 visual and device tools and Cua Driver desktop control, with no file editing and no shell.
@@ -69,20 +69,20 @@ Each specialist kind gets only the tools its job needs (on top of file reading, 
 
 ## Shell with just-bash
 
-By default (`pi.features.justBash: true`), Pi's `bash` tool runs through [just-bash](https://github.com/vercel-labs/just-bash) so Linux, macOS, and Windows behave the same way without requiring Git Bash on Windows. Toggle it anytime with `holyagent setup pi --just-bash true|false`.
+By default (`pi.features.justBash: true`), Pi's `bash` tool runs through [just-bash](https://github.com/vercel-labs/just-bash) so Linux and macOS behave the same way. Toggle it anytime with `holyagent setup pi --just-bash true|false`.
 
-- **Built-in vs. host commands:** common Unix utilities (`rg`, `grep`, `sed`, `awk`, `jq`, `find`, `ls`, `xargs`, `tar`, `diff`) run inside `just-bash` (prefix with `host-`, such as `host-cat`, to run your system's binary instead). `node`, `sqlite3`, explicit paths, and all other commands (`git`, `bun`, `gh`, `mise`) run real host binaries, searching `PATH` plus Bun, `~/.local/bin`, mise shims, cargo, Homebrew, and Git for Windows.
+- **Built-in vs. host commands:** common Unix utilities (`rg`, `grep`, `sed`, `awk`, `jq`, `find`, `ls`, `xargs`, `tar`, `diff`) run inside `just-bash` (prefix with `host-`, such as `host-cat`, to run your system's binary instead). `node`, `sqlite3`, explicit paths, and all other commands (`git`, `bun`, `gh`, `mise`) run real host binaries, searching `PATH` plus Bun, `~/.local/bin`, mise shims, cargo, and Homebrew.
 - **TypeScript execution:** `js-exec` runs inline or piped code as TypeScript first and falls back to JavaScript.
 - **Persistent working directory and variables:** `cd` and shell variables (other than function-local variables) persist across calls, even after `exit`. Overlapping calls merge cleanly.
 - **Clean cancellation:** cancelling or timing out a command kills its whole process tree.
 - **Billion Context compatibility:** while `just-bash` is enabled, HolyAgent turns off Billion Context's 60-second bash timeout, 50 KB output cap, and repetition breaker unless you configured your own values.
-- **Known limits:** `/dev/null` is handled safely on all platforms; Windows drives map to `/c/...` inside the shell and convert back for host programs; `.cmd` and `.bat` scripts reject unsafe metacharacters; `xz`/`zstd` archives and built-in shell networking are not supported.
+- **Known limits:** `/dev/null` is handled safely on all platforms; `xz`/`zstd` archives and built-in shell networking are not supported.
 
 ## Fast search with fff
 
 By default (`pi.features.fff: true`), HolyAgent replaces Pi's built-in `find` and `grep` with [fff](https://github.com/dmtrKovalenko/fff) (`@ff-labs/pi-fff`), providing `grep`, `find`, and `multi_grep`. Toggle it anytime with `holyagent setup pi --fff true|false`.
 
-- **Supported platforms:** macOS, Linux (glibc and musl), and Windows on `x64` and `arm64`, plus Android `arm64`. On unsupported platforms, `fff` is skipped automatically and Pi's built-in `find` and `grep` stay active.
+- **Supported platforms:** Linux (`x64` and `arm64`, glibc and musl) and macOS on Apple silicon. On unsupported platforms, `fff` is skipped automatically and Pi's built-in `find` and `grep` stay active.
 - **Home directory safety:** setup writes `enableHomeDirScanning: false` to `~/.pi/agent/pi-fff.json` so opening Pi directly in your home directory does not index everything in `$HOME` (projects inside `$HOME` still index normally; set `FFF_ENABLE_HOME_SCAN=1` to opt in).
 - **Symlinks:** `fff` follows symlinks by default. Set `followSymlinks: false` in `pi-fff.json` if you want indexing strictly inside the project tree.
 

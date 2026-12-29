@@ -388,20 +388,12 @@ const terminateGroup = (child: Pick<Subprocess, "pid">) =>
  * is left alone there, because Windows reuses the pid of a reaped process. `platform` is a
  * parameter so a test can stand in for either system.
  */
-export const stopGroup = (
-  child: Pick<Subprocess, "pid" | "kill" | "exited" | "exitCode">,
-  platform: string = process.platform,
-) =>
+export const stopGroup = (child: Pick<Subprocess, "pid" | "kill" | "exited" | "exitCode">) =>
   Effect.gen(function* () {
     const exit = Effect.promise(() => child.exited).pipe(Effect.timeoutOption(STOP_GRACE_MS))
-    if (platform === "win32") {
-      if (child.exitCode === null) yield* killGroup(child, platform)
-      yield* exit
-      return
-    }
     yield* terminateGroup(child)
     yield* exit
-    yield* killGroup(child, platform)
+    yield* killGroup(child)
   })
 
 /**

@@ -85,7 +85,7 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ### How the hooks start
 
-Claude Code invokes `bun` directly without a shell, so hooks work natively on Windows as well as macOS and Linux:
+Claude Code invokes `bun` directly without a shell:
 
 ```text
 bun --no-env-file --config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml ${CLAUDE_PLUGIN_ROOT}/scripts/<script>.js hook <name>

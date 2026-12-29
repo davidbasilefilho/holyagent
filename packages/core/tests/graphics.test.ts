@@ -10,7 +10,6 @@ import {
   kernelCards,
   parseMacCards,
   parseNvidiaCards,
-  parseWindowsCards,
 } from "../src/lease/graphics.ts"
 
 test("an NVIDIA card keeps the figures it has", () => {
@@ -70,34 +69,6 @@ test("a Mac gives an Apple chip without a total and a separate card with one", (
       memoryTotalMiB: 8192,
       busyPercent: 40,
     },
-  ])
-})
-
-test("Windows gives each card its busiest engine and leaves out what is no card", async () => {
-  const adapter = (name: string, luid: number, vendor: string) => ({
-    name,
-    luid: String(luid),
-    total: String(16 * 1024 ** 3),
-    vendor,
-  })
-  const engine = (pid: number, number: number, value: string) => ({
-    name: `pid_${pid}_luid_0x00000000_0x0000D1C2_phys_0_eng_${number}_engtype_3D`,
-    value,
-  })
-  const text = JSON.stringify({
-    adapters: [
-      adapter("Radeon", 0xd1c2, "4098"),
-      adapter("Removed card", 0xaaaa, "4318"),
-      adapter("Microsoft Basic Render Driver", 0xbbbb, "5140"),
-    ],
-    memory: [
-      { name: "luid_0x00000000_0x0000D1C2_phys_0", value: String(3 * 1024 ** 3) },
-      { name: "luid_0x00000000_0x0000BBBB_phys_0", value: "0" },
-    ],
-    engines: [engine(1, 0, "20"), engine(2, 0, "15"), engine(1, 1, "30")],
-  })
-  expect(await Effect.runPromise(parseWindowsCards(text))).toEqual([
-    { name: "Radeon", memoryUsedMiB: 3072, memoryTotalMiB: 16_384, busyPercent: 35 },
   ])
 })
 

@@ -127,7 +127,6 @@
       "files": [
         "packages/core/src/platform/process.ts",
         "packages/core/tests/migration-files-publish.test.ts",
-        "packages/core/src/state/migration-journal.ts",
         "packages/core/tests/migration-names.test.ts",
         "packages/core/tests/migration-worktrees.test.ts",
         "packages/core/src/state/process.ts",

@@ -8,7 +8,6 @@ import { defaultConfig } from "@holyagent/core/config/schema.ts"
 import { Effect } from "effect"
 
 import { PiProbeTransport } from "../../core/src/setup/pi-host.ts"
-import { normalizePiProfilePath } from "../../core/src/setup/pi-profile.ts"
 import { StdinMissing } from "../src/cli/errors.ts"
 import { run } from "../src/cli/program.ts"
 import { fixturePiProbe, programName, scratch, writePiProbeExecutable } from "./setup-fixture.ts"
@@ -113,13 +112,6 @@ const packagedCli = async (
 }
 
 describe("public setup harnesses", () => {
-  test("Pi's native Windows drive spellings select the same profile", () => {
-    const native = "D:\\Pi Settings"
-    for (const value of ["/d/Pi Settings", "/mnt/d/Pi Settings", "/cygdrive/d/Pi Settings"])
-      expect(normalizePiProfilePath(value, "C:\\Profile", "win32")).toBe(native)
-    expect(normalizePiProfilePath("/d/Pi Settings", "/home/pi", "linux")).toBe("/d/Pi Settings")
-  })
-
   test("packaged Codex preview resolves explicit home, ambient home and the native default without writes", async () => {
     const canonicalHome = await realpath(home)
     const nativeHome = join(canonicalHome, "native-home")

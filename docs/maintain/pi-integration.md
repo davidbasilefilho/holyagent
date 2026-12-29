@@ -11,7 +11,7 @@ Running `mise run build` executes `packages/integrations/pi/build.ts` and genera
 
 Pi host packages (`@earendil-works/pi-*` and `typebox`) are declared in `peerDependencies` with `"*"` and exempted from caret checks in `scripts/dependency-ranges.test.ts`. Tracked paths stay at or below 120 characters (`scripts/repo-paths.test.ts`), and `packages/integrations/pi/tests/pi.test.ts` fails on any drift between source and generated files.
 
-**Launching the runtime:** Pi executes extensions on Node. The extension looks for Bun on `PATH`, `$BUN_INSTALL/bin`, and `~/.bun/bin`, launching scripts from the package directory with `--no-env-file --config=<pkg>/scripts/empty-bunfig.toml` (never from the project directory, preventing `.env` or `bunfig.toml` hijacking and Windows working-directory binary lookup) and passing `--project` or `git -C`. When Bun is absent on a Node Pi host, the launchers fall back to Node ([Code that runs on Node](development.md#code-that-runs-on-node)).
+**Launching the runtime:** Pi executes extensions on Node. The extension looks for Bun on `PATH`, `$BUN_INSTALL/bin`, and `~/.bun/bin`, launching scripts from the package directory with `--no-env-file --config=<pkg>/scripts/empty-bunfig.toml` (never from the project directory, preventing `.env` or `bunfig.toml` hijacking) and passing `--project` or `git -C`. When Bun is absent on a Node Pi host, the launchers fall back to Node ([Code that runs on Node](development.md#code-that-runs-on-node)).
 
 ## Capabilities registry
 
@@ -32,11 +32,11 @@ Every Pi capability is declared once in `CAPABILITIES` (`packages/core/src/confi
 - **Route tables:** defined in `packages/core/src/pi/{codex,minimax,zai,opencode-go}/routes.ts` and `KIMI_ROUTES` (`schema.ts`). Domain orders and reviewer-writer independence live in `packages/core/src/pi/domains.ts` (`DOMAIN_ORDER`, `REVIEWS`), and flash models in `fast.ts`. `packages/runtime/tests/routing-quality.test.ts` enforces the thinking floor (`medium`+) and ceiling (`xhigh`).
 - **Startup provider checks:** run asynchronously through `pi auth check --provider <id> --json` and `pi --list-models` so startup never blocks.
 - **Quota reset headers:** parsed from `x-codex-*-reset-at`, `-reset-after-seconds`, `x-ratelimit-reset*`, `ratelimit-reset`, and `anthropic-ratelimit-*-reset` via `after_provider_response`.
-- **Codex auto-review:** `packages/integrations/pi/src/auto-review.ts` wraps `packages/runtime/src/pi/codex/auto-review/` (`classify.ts` runs first so read-only calls skip auth and history reads). It strips unsafe flags on `find`, `rg`, and `git`, resolves symlinks and Windows short names or alternate streams for protected paths (`.git`, `.holyagent`, `.pi`, `.codex`, `.claude`, `.agents`), wraps untrusted transcript and action blocks with anti-forgery delimiters, validates strict JSON verdicts (`risk_level`, `user_authorization`, `outcome`, `rationale`), and resets consecutive denial counts on allow, timeout, or a new run.
+- **Codex auto-review:** `packages/integrations/pi/src/auto-review.ts` wraps `packages/runtime/src/pi/codex/auto-review/` (`classify.ts` runs first so read-only calls skip auth and history reads). It strips unsafe flags on `find`, `rg`, and `git`, resolves symlinks for protected paths (`.git`, `.holyagent`, `.pi`, `.codex`, `.claude`, `.agents`), wraps untrusted transcript and action blocks with anti-forgery delimiters, validates strict JSON verdicts (`risk_level`, `user_authorization`, `outcome`, `rationale`), and resets consecutive denial counts on allow, timeout, or a new run.
 
 ## Shell (`just-bash`) and `fff`
 
-- **`just-bash` (`packages/runtime/src/pi/bash/`, `packages/integrations/pi/src/bash.ts`):** bundled standalone into `scripts/just-bash.js` (excluding `sql.js`, `undici`, `node-liblzma`, and `@mongodb-js/zstd`). Each `bash` call spawns a subprocess exchanging line-delimited JSON (base64 output chunks, exit code, and persisted cwd/env state), killing process groups on POSIX or running `taskkill /T` on Windows. Scripts containing `exit` inject a state-capture hook while skipping subshells via `$$` vs `$BASHPID`. `/dev/null` is virtualized by resolved realpath, and `atomics.ts` guards against spurious `Atomics.notify` wakeups in just-bash's runtime.
+- **`just-bash` (`packages/runtime/src/pi/bash/`, `packages/integrations/pi/src/bash.ts`):** bundled standalone into `scripts/just-bash.js` (excluding `sql.js`, `undici`, `node-liblzma`, and `@mongodb-js/zstd`). Each `bash` call spawns a subprocess exchanging line-delimited JSON (base64 output chunks, exit code, and persisted cwd/env state), killing process groups on POSIX. Scripts containing `exit` inject a state-capture hook while skipping subshells via `$$` vs `$BASHPID`. `/dev/null` is virtualized by resolved realpath, and `atomics.ts` guards against spurious `Atomics.notify` wakeups in just-bash's runtime.
 - **`fff`:** setup writes `mode: "override"` and `enableHomeDirScanning: false` to `~/.pi/agent/pi-fff.json`; `FFF_RETIRED_SETTINGS` cleans up legacy unchanged `followSymlinks: false` keys written by 0.3.1.
 
 ## Screen servers and headless launcher
@@ -45,7 +45,7 @@ Every Pi capability is declared once in `CAPABILITIES` (`packages/core/src/confi
 - Registry pinning prevents project `.npmrc` or `uv.toml` hijacking: npm servers run from `$HOME` with `--registry=https://registry.npmjs.org/ --@<scope>:registry=https://registry.npmjs.org/`, and `browser-use` runs via `uvx --no-config --default-index https://pypi.org/simple`.
 - **`holyagent browser-server`** (`packages/runtime/src/cli/browser-server.ts`, `pi/browser-launch.ts`): spawns headless Chromium on `127.0.0.1` port `0` (`DevToolsActivePort`, adding `--no-sandbox` only when running as root), waits up to 20 seconds for `/json/version`, launches `uvx browser-use --cli-mcp` with `SERVER_ENVIRONMENT_ALLOWLIST` (stripping API keys, `UV_INDEX`, `PIP_*`, and `PYTHONPATH`) plus temporary config and profile directories, and tears down the server, Chromium, and temporary directory on exit or signal (with a 3-second grace period before kill).
 
-## Reports, outcome mapping, CI, and Windows
+## Reports, outcome mapping, and tests
 
 ### Journal matching and Assignment outcomes
 
@@ -63,8 +63,7 @@ Each Pi child outcome (`PiOutcome`) maps to an Assignment status and `assignment
 | `aborted`                | Package `aborted` status (`agent_settled` with `aborted: true`, e.g. turn-limit abort)  | `failed`          | `errored`                    |
 | `stopped`                | Stopped explicitly by the root                                                          | `interrupted`     | `stopped`                    |
 
-### Tests and Windows notes
+### Tests
 
 - **Tests:** `packages/integrations/pi/tests/` runs extension handlers in-process without starting real Pi, browsers, or T3 Code. TypeScript validates event shapes against the devDependency Pi types.
-- **Windows:** `.cmd` binaries launch through `cmd.exe /d /s /c call` with strict metacharacter rejection (`"`, `%`, `^`, `!`, control characters, and unspaced `& | < > ( )`); exit code `9009` indicates a missing command.
-- **Unverified live paths:** live Pi on native Windows, real `npx` and `uvx` screen-server startup, cloud Chromium flags with `browser-use`, `pi.setActiveTools` vs CLI flag equivalence, `@juicesharp/rpiv-*` on Pi 1.5+, and whether specialists share or duplicate `fff` indices.
+- **Unverified live paths:** real `npx` and `uvx` screen-server startup, cloud Chromium flags with `browser-use`, `pi.setActiveTools` vs CLI flag equivalence, `@juicesharp/rpiv-*` on Pi 1.5+, and whether specialists share or duplicate `fff` indices.

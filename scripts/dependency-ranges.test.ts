@@ -282,8 +282,8 @@ describe("mise.toml", () => {
 })
 
 describe("mise.lock", () => {
-  // The runners of the validation workflow: ubuntu-latest, macos-latest and windows-latest.
-  const CI_PLATFORMS = ["linux-x64", "macos-arm64", "windows-x64"]
+  // The runners of the validation workflow: ubuntu-latest and macos-latest (Apple silicon).
+  const CI_PLATFORMS = ["linux-x64", "macos-arm64"]
   const read = async (file: string) => Bun.TOML.parse(await Bun.file(join(repository, file)).text())
 
   test("is enabled for exactly the platforms CI runs on, so no machine adds its own", async () => {

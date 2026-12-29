@@ -1,6 +1,6 @@
 import { lstat, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from "node:fs/promises"
 import { userInfo } from "node:os"
-import { basename, dirname, join, posix, win32 } from "node:path"
+import { basename, dirname, join, posix } from "node:path"
 import { pathToFileURL } from "node:url"
 
 import {
@@ -36,31 +36,20 @@ export class TuiUnavailable extends Data.TaggedError("TuiUnavailable")<{
 // offered and setup and help answer in plain lines.
 const NEEDS_BUN = "the setup interface runs on Bun; this CLI runs on Node"
 
-// The path module whose separator `platform` uses, so a path built for another platform than the
-// host's is still written the way that platform writes it.
-const pathModule = (platform: string) => (platform === "win32" ? win32 : posix)
-
 /**
- * HolyAgent's per-user cache folder: `LOCALAPPDATA` on Windows (else `AppData/Local` of the home
- * directory), `XDG_CACHE_HOME` elsewhere when it is an absolute path, else `.cache` of the home
- * directory.
+ * HolyAgent's per-user cache folder: `XDG_CACHE_HOME` when it is an absolute path, else `.cache` of
+ * the home directory.
  */
-export const cacheHome = (env: Env, platform: string = process.platform): string => {
+export const cacheHome = (env: Env, _platform: string = process.platform): string => {
   const home = homeDirectory(env)
-  const { join } = pathModule(platform)
-  if (platform === "win32")
-    return firstNonEmpty(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local")
   const xdg = firstNonEmpty(env["XDG_CACHE_HOME"])
-  return xdg !== undefined && (xdg.startsWith("/") || xdg.startsWith("\\"))
-    ? xdg
-    : join(home, ".cache")
+  return xdg !== undefined && xdg.startsWith("/") ? xdg : posix.join(home, ".cache")
 }
 
 /** The folders below the cache home that hold HolyAgent's setup interface, outermost first. */
 const guardedFolders = (env: Env, platform: string): ReadonlyArray<string> => {
-  const { join } = pathModule(platform)
-  const holyagent = join(cacheHome(env, platform), "holyagent")
-  return [holyagent, join(holyagent, "setup-tui")]
+  const holyagent = posix.join(cacheHome(env, platform), "holyagent")
+  return [holyagent, posix.join(holyagent, "setup-tui")]
 }
 
 /** A short hash of a lockfile's text, which names an install folder and binds its marker. */
@@ -77,7 +66,7 @@ export const tuiDirectory = (
   platform: string = process.platform,
   lock: string = TUI_LOCK,
 ): string =>
-  pathModule(platform).join(
+  posix.join(
     guardedFolders(env, platform)[1] ?? "",
     [
       ...Object.entries(packages)
@@ -125,10 +114,7 @@ export interface LoaderOptions extends Partial<LoaderSteps> {
   readonly bundle?: string
   /** The folder to install into; {@link tuiDirectory} when absent. */
   readonly directory?: string
-  /**
-   * The user id that must own the cache folders. The id of the process when absent, and none on a
-   * platform without user ids (Windows), where ownership and permissions are not checked.
-   */
+  /** The user id that must own the cache folders; the id of the process when absent. */
   readonly uid?: number
   /**
    * The group id of the process, which a group-writable cache home must belong to. The id of the

@@ -1,12 +1,12 @@
 name: Validation
 
 # Runs on pull requests, and stable.yml and dev.yml call it for main and dev pushes so nothing is
-# tagged unvalidated. The job names below (check, windows, installers, branch-model, version) are the
-# status check contexts of pull requests; the rulesets in docs/maintain/development.md require them by name.
+# tagged unvalidated. The job names below (check, installers, branch-model, version) are the status
+# check contexts of pull requests; the rulesets in docs/maintain/development.md require them by name.
 #
 # Three rules decide which jobs and tests run (see "Validation" in docs/maintain/development.md):
-# - The `reuse` job lets check, windows, macos and installers be skipped when a pull request run of
-#   this repository already validated the same tree: on a push to dev or main, on the release pull
+# - The `reuse` job lets check, macos and installers be skipped when a pull request run of this
+#   repository already validated the same tree: on a push to dev or main, on the release pull
 #   request into main, and on an edit that did not change the base, which also accepts a run of the
 #   same merge that chose its tests. Skipped jobs report as passed, so the required check names keep
 #   reporting. Whenever the lookup finds nothing, or anything but a
@@ -22,9 +22,9 @@ name: Validation
 #   never reuses a run that chose tests, or one that fell back to the full suite because something
 #   failed.
 #
-# The work runs in parallel parts, and `check` and `windows` are the jobs that wait for them: `check`
-# for `static` and the shards of `tests`, `windows` for the shards of `windows-tests`. Each passes
-# only when all of its parts did, so the required names keep one meaning whatever the split.
+# The work runs in parallel parts, and `check` is the job that waits for them: `static` and the
+# shards of `tests`. It passes only when all of its parts did, so the required name keeps one meaning
+# whatever the split.
 # branch-model and version run on every pull request event.
 on:
   # `edited` also covers a changed base branch, which the branch-model job must see again.
@@ -377,80 +377,8 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # Runs the OS-sensitive tests on native Windows with the same toolchain as `tests`, so a
-  # Windows-only break shows up on every pull request. The list is scripts/os-sensitive-tests.txt,
-  # which a pull request limits to the files the change can affect (see
-  # docs/maintain/development.md).
-  windows-tests:
-    needs: reuse
-    # The same gate as `static`.
-    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
-    runs-on: windows-latest
-    # Real Git worktree fixtures are slower here; leave time for the tests and dependency setup.
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
-    steps:
-      # Depth 2, as in `tests`: the script that limits the list reads the merge commit's parents.
-      - name: Check out
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-
-      - name: Set up tools
-        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-
-      # Use the native mise supplied above; exercise trusted lifecycle scripts on Windows too. Bun's
-      # package cache sits on the drive of the checkout: from another drive it copies every file,
-      # where on the same one it links them.
-      - name: Install dependencies
-        env:
-          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
-        run: bun install --frozen-lockfile
-
-      # As in `tests`.
-      - name: Restore the test results
-        id: results
-        if: github.event_name == 'pull_request' && github.base_ref != 'main'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.vite/task-cache
-          key: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: windows-tests-${{ matrix.shard }}-${{ github.event.pull_request.number }}-
-
-      - name: Test the OS-sensitive files
-        env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        # The runner's default shell here is PowerShell, which does not read $SHARD.
-        shell: bash
-        run: mise run test:os -- --shard "$SHARD" --reuse
-
-      # As in `tests`.
-      - name: Save the test results
-        if: ${{ !cancelled() && steps.results.outcome == 'success' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: node_modules/.vite/task-cache
-          key: ${{ steps.results.outputs.cache-primary-key }}
-
-  # The check the rulesets require. It passes only when every shard of `windows-tests` did.
-  windows:
-    needs: [reuse, windows-tests]
-    # As in `check`.
-    if: ${{ !cancelled() && needs.reuse.outputs.reuse != 'true' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Require every part to have passed
-        env:
-          RESULT: ${{ needs.windows-tests.result }}
-        run: test "$RESULT" = success
-
   # The type check, lint, format check and generated files do not depend on the OS and run in
-  # `static`, so macOS runs only the OS-sensitive tests, limited as in `windows`.
+  # `static`, so macOS runs only the OS-sensitive tests.
   macos:
     needs: reuse
     # The same gate as `static`.

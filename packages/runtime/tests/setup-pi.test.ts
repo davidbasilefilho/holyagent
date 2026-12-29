@@ -77,9 +77,7 @@ const CAPABILITY_LINES_OK = [
   "ok   pi capability context-compression: normal form, both, 1 package listed at its pin",
   "ok   pi capability todo: normal form, root, 1 package listed at its pin",
   "ok   pi capability ask: normal form, root, 1 package listed at its pin",
-  process.platform === "win32"
-    ? "~ pi capability processes: not offered in the normal form (its package does not support win32, only darwin, linux); nothing is expected of it"
-    : "ok   pi capability processes: normal form, root, 1 package listed at its pin",
+  "ok   pi capability processes: normal form, root, 1 package listed at its pin",
   "ok   pi capability mcp: normal form, both, nothing to install",
   "ok   pi capability computer-use: normal form, specialists, nothing to install",
   "ok   pi capability browser-use: normal form, specialists, nothing to install",

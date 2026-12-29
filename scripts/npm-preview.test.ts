@@ -510,7 +510,6 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
       const names = [
         "branch-model",
         "check",
-        "windows",
         "installers",
         "macos",
         ...(receipt === "missing" ? [] : [receiptName]),

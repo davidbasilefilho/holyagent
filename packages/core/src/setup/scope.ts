@@ -231,10 +231,10 @@ const enablement = Effect.fn("enablement")(function* (folder: string, file: stri
  * while `git ls-files` for the file prints nothing) and, on a case-insensitive file system, a
  * tracked `Settings.Local.json` is read as the file though the literal name misses it. The names
  * are compared without case. Folding beyond letter case (Unicode equivalents, ignorable code
- * points, a trailing dot or space, a Windows 8.3 short name) is caught by identity: a tracked entry
- * that exists on disk with the device and inode of the file is the file, and a tracked top-level
- * entry with the device and inode of the `.claude` folder is the folder, so the repository controls
- * the file. Each distinct top-level name is inspected once, stopping at a match.
+ * points) is caught by identity: a tracked entry that exists on disk with the device and inode of
+ * the file is the file, and a tracked top-level entry with the device and inode of the `.claude`
+ * folder is the folder, so the repository controls the file. Each distinct top-level name is
+ * inspected once, stopping at a match.
  *
  * Known limit: an archive that ships its own `.git` with an index that omits the file still counts
  * as untracked, since the index is all git has to say. Pass `--scope` to choose a scope then.

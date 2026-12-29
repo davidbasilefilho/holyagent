@@ -6,7 +6,7 @@ Most Assignments edit files inside the current repository using `ownershipPaths`
 [{ "kind": "local-path", "target": "/absolute/path" }]
 ```
 
-Every writing Assignment must declare at least one `ownershipPaths` entry (repository-relative paths, or `.` for the whole work tree) or at least one `operationalResources` entry (an absolute path, in native format on Windows).
+Every writing Assignment must declare at least one `ownershipPaths` entry (repository-relative paths, or `.` for the whole work tree) or at least one `operationalResources` entry (an absolute path).
 
 ## Accepted and refused targets
 

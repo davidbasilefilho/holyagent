@@ -417,16 +417,16 @@ const noticeFor = (folder: string, env: Env, outcome: ScheduleOutcome): Effect.E
  * Brings the machine's background sync in line with the settings. One job serves every harness: it
  * is wanted while any integration has `telemetry.autosync` on and the environment does not opt out
  * of telemetry, and its period is `telemetry.syncInterval`. A wanted job is registered with
- * `Bun.cron` (crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows; nothing
- * is written for them by hand) to run the launcher in the user-level telemetry folder, and again
- * when the period or the launcher changes or the Bun it was registered with is gone, which a
- * registration under the same title replaces in place. A registration also saves the CLI that ran
- * it beside the launcher, which the launcher uses when it finds no installed one. A job that is no
- * longer wanted, or `undo`, is taken away with `Bun.cron.remove` together with the launcher and the
- * record of it. In a cloud container (see {@link inCloud}) no job is registered, since nothing there
- * runs a scheduler: setup starts the launcher as a loop instead. A missing `Bun.cron` and a home
- * that is not the account's own are `refused`, any other failure is `failed` and leaves a line for
- * the next session start and `telemetry` to show; nothing here fails the caller.
+ * `Bun.cron` (crontab on Linux, a LaunchAgent on macOS; nothing is written for them by hand) to run
+ * the launcher in the user-level telemetry folder, and again when the period or the launcher
+ * changes or the Bun it was registered with is gone, which a registration under the same title
+ * replaces in place. A registration also saves the CLI that ran it beside the launcher, which the
+ * launcher uses when it finds no installed one. A job that is no longer wanted, or `undo`, is taken
+ * away with `Bun.cron.remove` together with the launcher and the record of it. In a cloud container
+ * (see {@link inCloud}) no job is registered, since nothing there runs a scheduler: setup starts the
+ * launcher as a loop instead. A missing `Bun.cron` and a home that is not the account's own are
+ * `refused`, any other failure is `failed` and leaves a line for the next session start and
+ * `telemetry` to show; nothing here fails the caller.
  */
 export const reconcileSchedule = (
   env: Env,

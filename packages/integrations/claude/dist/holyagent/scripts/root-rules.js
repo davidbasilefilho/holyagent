@@ -39,16 +39,15 @@ var start = () => {
   if (!["", "--smol"].includes(process.env["BUN_OPTIONS"] ?? ""))
     return;
   const data = pluginData(process.env, Bun.main);
-  if (!fitsBun("1.5.0-12fbf9240f7e") || data === undefined)
+  if (!fitsBun("1.5.0-5a8174c4ae4c") || data === undefined)
     return;
   const folder = join3(data, "aot");
-  const program = programFile(folder, "1.5.0-12fbf9240f7e");
+  const program = programFile(folder, "1.5.0-5a8174c4ae4c");
   if (args[0] === "hook" && args[1] === "session-start")
     Bun.spawn({
       cmd: [process.execPath, ...process.execArgv, join3(dirname(here), "aot-fetch.js"), folder],
       stdio: ["ignore", "ignore", "ignore"],
-      detached: true,
-      windowsHide: true
+      detached: true
     }).unref();
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
@@ -63,12 +62,6 @@ var start = () => {
     ...flags,
     ...args
   ];
-  if (process.platform === "win32")
-    process.exit(Bun.spawnSync({
-      cmd: [process.execPath, ...command],
-      stdio: ["inherit", "inherit", "inherit"],
-      windowsHide: true
-    }).exitCode);
   process.execve?.(process.execPath, [process.argv0, ...command], process.env);
 };
 try {

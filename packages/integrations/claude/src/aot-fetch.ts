@@ -89,7 +89,6 @@ const tryOut = (program: string) =>
     const child = spawnProcess({
       cmd: [process.execPath, "--aot-program-file", program, PROBE],
       stderr: "ignore",
-      windowsHide: true,
     })
     const late = setTimeout(() => child.kill(), TRIAL_MS)
     const [code, answer] = await Promise.all([child.exited, new Response(child.stdout).text()])

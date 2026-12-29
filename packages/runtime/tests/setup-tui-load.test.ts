@@ -96,14 +96,14 @@ describe("where the interface is installed", () => {
     expect(cacheHome({ HOME: "/Users/a" }, "darwin")).toBe("/Users/a/.cache")
   })
 
-  test("joins with the separator of the platform it is asked about, not the host's", () => {
+  test("builds the install folder below the cache home", () => {
     const at = (platform: string, env: Record<string, string>) =>
       tuiDirectory(env, { "solid-js": "1.9.16" }, platform, "lock")
-    expect(at("win32", { LOCALAPPDATA: "C:\\L" })).toMatch(
-      /^C:\\L\\holyagent\\setup-tui\\solid-js-1\.9\.16_[0-9a-f]{8}$/,
-    )
     expect(at("linux", { XDG_CACHE_HOME: "/c" })).toMatch(
       /^\/c\/holyagent\/setup-tui\/solid-js-1\.9\.16_[0-9a-f]{8}$/,
+    )
+    expect(at("darwin", { HOME: "/Users/a" })).toMatch(
+      /^\/Users\/a\/\.cache\/holyagent\/setup-tui\/solid-js-1\.9\.16_[0-9a-f]{8}$/,
     )
   })
 })

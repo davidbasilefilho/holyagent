@@ -2,7 +2,7 @@ import { expect, test } from "bun:test"
 import { constants, type Stats } from "node:fs"
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, posix, win32 } from "node:path"
+import { join, posix } from "node:path"
 
 import type { Env } from "@holyagent/core/setup/environment.ts"
 import { Effect, Layer, Option } from "effect"
@@ -12,14 +12,13 @@ import {
   deviceToolchains,
   type DeviceToolchainOptions,
 } from "../../core/src/setup/device-toolchains.ts"
-import { WindowsSystemDirectory } from "../../core/src/setup/windows-system.ts"
 import { Shell, type ShellResult, shellLive } from "../src/setup/shell.ts"
 
 const ok = (stdout = ""): ShellResult => ({ exitCode: 0, stdout, stderr: "" })
 const bad = (stderr = ""): ShellResult => ({ exitCode: 1, stdout: "", stderr })
 
 type Options = {
-  readonly platform?: "linux" | "win32" | "darwin"
+  readonly platform?: "linux" | "darwin"
   readonly arch?: string
   readonly pathAndroid?: string
   readonly respond?: (binary: string, args: ReadonlyArray<string>) => ShellResult | undefined
@@ -27,39 +26,20 @@ type Options = {
 
 const fixture = (options: Options = {}) => {
   const platform = options.platform ?? "linux"
-  const windows = platform === "win32"
-  const path = windows ? win32 : posix
-  const home = windows ? "C:\\Users\\Test Person" : "/test-home"
-  const project = windows ? "D:\\Project" : "/example-project"
+  const path = posix
+  const home = "/test-home"
+  const project = "/example-project"
   const root =
     platform === "darwin"
       ? path.join(home, "Library", "Android", "sdk")
-      : windows
-        ? path.join(home, "AppData", "Local", "Android", "Sdk")
-        : path.join(home, "Android", "Sdk")
+      : path.join(home, "Android", "Sdk")
   const javaHome = path.join(home, "test-jdk")
-  const executable = (name: string) => (windows ? `${name}.exe` : name)
-  const adb = path.join(root, "platform-tools", executable("adb"))
-  const emulator = path.join(root, "emulator", executable("emulator"))
-  const tool = path.join(
-    root,
-    "cmdline-tools",
-    "latest",
-    "bin",
-    windows ? "sdkmanager.bat" : "sdkmanager",
-  )
-  const cli = windows
-    ? path.join(home, "AppData", "AndroidCLI", "android.exe")
-    : path.join(home, ".local", "bin", "android")
-  const ffmpeg = path.join(home, "tools", executable("ffmpeg"))
-  const avdmanager = path.join(
-    root,
-    "cmdline-tools",
-    "latest",
-    "bin",
-    windows ? "avdmanager.bat" : "avdmanager",
-  )
-  const cmd = "C:\\Windows\\System32\\cmd.exe"
+  const adb = path.join(root, "platform-tools", "adb")
+  const emulator = path.join(root, "emulator", "emulator")
+  const tool = path.join(root, "cmdline-tools", "latest", "bin", "sdkmanager")
+  const cli = path.join(home, ".local", "bin", "android")
+  const ffmpeg = path.join(home, "tools", "ffmpeg")
+  const avdmanager = path.join(root, "cmdline-tools", "latest", "bin", "avdmanager")
   const avds = path.join(home, ".android", "avd")
   const pixel = path.join(avds, "Pixel.avd")
   const image = path.join(
@@ -145,8 +125,7 @@ const fixture = (options: Options = {}) => {
       "Pkg.Desc=Android SDK Command-line Tools\nPkg.Revision=18.0\n",
     )
     write(path.join(path.dirname(path.dirname(tool)), "lib", "sdkmanager-classpath.jar"))
-    write(path.join(javaHome, "bin", executable("java")))
-    if (windows) write(cmd)
+    write(path.join(javaHome, "bin", "java"))
   }
   const shell = Layer.succeed(
     Shell,
@@ -185,11 +164,11 @@ const fixture = (options: Options = {}) => {
         }),
     }),
   )
-  const run = (mode: DeviceToolchainOptions["mode"], env: Env = {}, androidSdkArchive?: string) =>
+  const run = (mode: DeviceToolchainOptions["mode"], env: Env = {}) =>
     Effect.runPromise(
       deviceToolchains(
         {
-          ...(windows ? { USERPROFILE: home } : { HOME: home }),
+          HOME: home,
           DISPLAY: ":0",
           JAVA_HOME: javaHome,
           ...env,
@@ -199,12 +178,8 @@ const fixture = (options: Options = {}) => {
           platform,
           cwd: project,
           arch: options.arch ?? "x64",
-          ...(androidSdkArchive === undefined ? {} : { androidSdkArchive }),
         },
-      ).pipe(
-        Effect.provide(Layer.merge(shell, fs)),
-        Effect.provideService(WindowsSystemDirectory, "C:\\Windows\\System32"),
-      ),
+      ).pipe(Effect.provide(Layer.merge(shell, fs))),
     )
   return {
     home,
@@ -214,7 +189,6 @@ const fixture = (options: Options = {}) => {
     avdmanager,
     tool,
     cli,
-    cmd,
     image,
     files,
     denied,
@@ -229,7 +203,7 @@ const fixture = (options: Options = {}) => {
 }
 
 test("unsupported hosts and new machines do not start any installer or request elevation", async () => {
-  const unsupported = fixture({ platform: "win32", arch: "arm64" })
+  const unsupported = fixture({ platform: "linux", arch: "arm64" })
   expect((await unsupported.run("apply")).lines.join(" ")).toContain("no supported toolchain")
   expect(unsupported.calls).toEqual([])
   const fresh = fixture()
@@ -300,57 +274,6 @@ test("the public CLI adapter gives toolchain subprocesses EOF and preserves lite
   expect(result.exitCode).toBe(0)
   expect(JSON.parse(result.stdout)).toEqual(["sdk with spaces", "--install"])
 })
-
-test("Windows license review is a human handoff and setup resumes SDK installation without needing an AVD", async () => {
-  const local = fixture({
-    platform: "win32",
-    respond: (program, args) => {
-      if (program === "C:\\Windows\\System32\\cmd.exe" && args.includes("--install")) {
-        local.write(local.adb)
-        local.write(local.emulator)
-        local.write(local.avdmanager)
-        return ok()
-      }
-    },
-  })
-  local.sdkmanager()
-  local.write(local.cli)
-  const pending = await local.run("apply")
-  const handoff = pending.lines.join("\n")
-  expect(handoff).toContain("review and answer Google's prompts yourself")
-  expect(handoff).toContain(`& '${local.tool}' '--sdk_root=${local.root}' --licenses`)
-  expect(handoff).toContain("rerun holyagent setup pi --device-access true")
-  expect(local.calls).toEqual([])
-
-  local.license() // Synthetic marker models a human's acceptance outside HolyAgent.
-  const resumed = await local.run("apply")
-  expect(resumed.lines.join("\n")).toContain(
-    "Platform-Tools, Emulator and current Command-line Tools verified",
-  )
-  expect(resumed.lines.join("\n")).toContain("no Android Virtual Device verified")
-  expect(resumed.ready).toBeUndefined()
-  expect(local.calls.filter(({ args }) => args.includes("--install"))).toHaveLength(1)
-  expect(local.calls[0]?.program).toBe(local.cmd)
-  expect(local.calls[0]?.stdin).toBe("closed")
-  expect(local.calls[0]?.args).toContain(`--sdk_root=${local.root}`)
-  expect(local.calls[0]?.args.slice(-3)).toEqual(["--install", "platform-tools", "emulator"])
-  expect(local.calls.some(({ args }) => args.includes("--licenses"))).toBe(false)
-  await local.run("apply")
-  expect(local.calls.filter(({ args }) => args.includes("--install"))).toHaveLength(1)
-})
-
-test.each(["D:\\Project\\tools\\android.exe", "C:\\Users\\Test Person\\Tools\\android.exe"])(
-  "Windows does not use arbitrary executables from PATH as Android CLI (%s)",
-  async (pathAndroid) => {
-    const local = fixture({ platform: "win32", pathAndroid })
-    local.license()
-    local.write(pathAndroid)
-    const result = await local.run("apply")
-    expect(result.ready).toBeUndefined()
-    expect(result.lines.join(" ")).toContain("install Google's SDK Command-line Tools")
-    expect(local.calls).toEqual([])
-  },
-)
 
 test("license and SDK permissions prevent starts; a Java prerequisite is actionable", async () => {
   const local = fixture()
@@ -426,8 +349,8 @@ test("an incomplete existing SDK package is not sent to the installer for an upd
   expect(local.calls).toEqual([])
 })
 
-test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "x64")(
-  "a project's SDK is not trusted from subdirectories, junctions or aliases",
+test.skipIf(process.platform !== "linux" || process.arch !== "x64")(
+  "a project's SDK is not trusted from subdirectories, symlinks or aliases",
   async () => {
     const root = await mkdtemp(join(tmpdir(), "holyagent-device-checkout-"))
     try {
@@ -441,8 +364,8 @@ test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "
       await writeFile(join(gitDir, "HEAD"), "ref: refs/heads/dev\n")
       const cwdAlias = join(root, "checkout-link")
       const sdkAlias = join(root, "sdk-link")
-      await symlink(checkout, cwdAlias, "junction")
-      await symlink(sdk, sdkAlias, "junction")
+      await symlink(checkout, cwdAlias, "dir")
+      await symlink(sdk, sdkAlias, "dir")
       const calls: Array<string> = []
       const shell = Shell.of({
         which: () => Effect.succeed(Option.none()),
@@ -485,7 +408,7 @@ test.skipIf(!["linux", "win32"].includes(process.platform) || process.arch !== "
 
 test("Android SDK and acceleration never imply video readiness without libx264", async () => {
   const local = fixture({
-    platform: "win32",
+    platform: "linux",
     respond: (_, args) =>
       args.includes("-encoders") ? ok(" V....D libx264rgb H.264 RGB") : undefined,
   })

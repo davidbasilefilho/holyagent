@@ -3,11 +3,10 @@ import { spawn, spawnSync } from "node:child_process"
 import { once } from "node:events"
 import { existsSync, realpathSync, statSync } from "node:fs"
 import { constants } from "node:os"
-import { basename, dirname, resolve, win32 } from "node:path"
+import { basename, dirname, resolve } from "node:path"
 import { Readable } from "node:stream"
 import { fileURLToPath } from "node:url"
 
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { nodeFileSystem } from "../ports/filesystem.ts"
 import { whichWith } from "../setup/shell.ts"
 import { bunRuntime, startedScript } from "./bun.ts"
@@ -31,8 +30,6 @@ export interface SpawnOptions {
   readonly stderr?: StdioMode
   /** Whether the child leads a process group of its own (a session on POSIX). */
   readonly detached?: boolean
-  /** Whether Windows shows no console window for the child. */
-  readonly windowsHide?: boolean
 }
 
 /** A started child, the part of `Bun.Subprocess` the runtime uses, on either runtime. */
@@ -68,31 +65,6 @@ const signalCode = (signal: NodeJS.Signals | null): number =>
   signal === null ? -1 : 128 + (constants.signals[signal] ?? 0)
 
 /**
- * What Node starts for a program and its arguments. On Windows a `.cmd` or `.bat` file (the shims
- * npm installs, such as `bun.cmd`) cannot be started directly, so it runs through `cmd.exe` the way
- * the Pi extension and the setup code start theirs (see {@link cmdExeArguments}); the system folder
- * comes from the environment's `SystemRoot`, never from a search that could find a planted
- * `cmd.exe`. Throws when `cmd.exe` would read part of an argument as syntax. Elsewhere, and for any
- * other program, the program and arguments are as given.
- */
-export const nodeLaunch = (
-  platform: NodeJS.Platform,
-  program: string,
-  args: ReadonlyArray<string>,
-  env: Readonly<Record<string, string | undefined>>,
-): { readonly program: string; readonly args: ReadonlyArray<string> } => {
-  if (platform !== "win32" || !isBatchFile(program)) return { program, args }
-  const launch = cmdExeArguments(program, args)
-  if (!launch.ok) throw new Error(`cannot start ${program}: ${launch.reason}`)
-  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1]
-  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
-    throw new Error(
-      `cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`,
-    )
-  return { program: win32.join(root, "System32", "cmd.exe"), args: launch.args }
-}
-
-/**
  * The error for a program Node could not start. Node gives the cause only in a later `error` event,
  * so the errno is worked out from the same facts the system used: a working folder that is not
  * there, a path with nothing at it, or something there that cannot be run (`EACCES`). A bare name
@@ -101,7 +73,7 @@ export const nodeLaunch = (
 const startFailure = (program: string, cwd: string | undefined): NodeJS.ErrnoException => {
   const code = ((): string => {
     if (cwd !== undefined && !existsSync(cwd)) return "ENOENT"
-    if (!/[\\/]/.test(program)) return "ENOENT"
+    if (!program.includes("/")) return "ENOENT"
     try {
       statSync(resolve(cwd ?? ".", program))
       return "EACCES"
@@ -113,10 +85,10 @@ const startFailure = (program: string, cwd: string | undefined): NodeJS.ErrnoExc
 }
 
 /**
- * Starts a program without a shell: `Bun.spawn` on Bun, `child_process.spawn` on Node (a Windows
- * `.cmd` or `.bat` file through `cmd.exe`, see {@link nodeLaunch}). A program that cannot start
- * throws here, on both runtimes, as `Bun.spawn` does, with the errno as the error's `code`
- * (`ENOENT` for a program or working folder that is not there, `EACCES` for one that cannot run).
+ * Starts a program without a shell: `Bun.spawn` on Bun, `child_process.spawn` on Node. A program
+ * that cannot start throws here, on both runtimes, as `Bun.spawn` does, with the errno as the
+ * error's `code` (`ENOENT` for a program or working folder that is not there, `EACCES` for one that
+ * cannot run).
  */
 export const spawnProcess = (options: SpawnOptions): Subprocess => {
   const [program = "", ...args] = options.cmd
@@ -141,7 +113,6 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
       stdout,
       stderr,
       ...(options.detached === undefined ? {} : { detached: options.detached }),
-      ...(options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }),
     })
     return {
       pid: child.pid,
@@ -158,13 +129,11 @@ export const spawnProcess = (options: SpawnOptions): Subprocess => {
       unref: () => child.unref(),
     }
   }
-  const launch = nodeLaunch(process.platform, program, args, env ?? process.env)
-  const child = spawn(launch.program, [...launch.args], {
+  const child = spawn(program, [...args], {
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(env === undefined ? {} : { env }),
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
     detached: options.detached === true,
-    windowsHide: options.windowsHide === true,
   })
   // Node reports a program that cannot start as a later `error` event and leaves the pid unset.
   child.on("error", () => {})
@@ -222,8 +191,7 @@ export const spawnProcessSync = (
     })
     return { exitCode: done.exitCode ?? -1, stdout: done.stdout }
   }
-  const launch = nodeLaunch(process.platform, program, args, options.env ?? process.env)
-  const done = spawnSync(launch.program, [...launch.args], {
+  const done = spawnSync(program, [...args], {
     stdio: ["ignore", "pipe", "ignore"],
     ...(options.env === undefined ? {} : { env: { ...options.env } }),
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
@@ -305,17 +273,16 @@ export const which = (
 ): string | null => {
   const bun = bunRuntime()
   if (bun !== undefined) return bun.which(command, options)
-  if ((process.platform === "win32" ? /[\\/]/ : /\//).test(command)) {
+  if (command.includes("/")) {
     const file = resolve(options.cwd ?? process.cwd(), command)
     return whichWith(nodeFileSystem, basename(file), { PATH: dirname(file) })
   }
-  const separator = process.platform === "win32" ? ";" : ":"
   const PATH =
     options.cwd === undefined
       ? options.PATH
-      : options.PATH.split(separator)
+      : options.PATH.split(":")
           .map((folder) => (folder === "" ? folder : resolve(options.cwd ?? "", folder)))
-          .join(separator)
+          .join(":")
   return whichWith(nodeFileSystem, command, { PATH })
 }
 

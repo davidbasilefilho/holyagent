@@ -89,7 +89,6 @@ const waitForExit = (
  * {@link BashHost.active}, the calls go to Pi's own operations.
  */
 export const createJustBashOperations = (host: BashHost): BashOperations => {
-  const platform = host.platform ?? process.platform
   const local = host.local ?? createLocalBashOperations()
   let state: ShellState = NO_STATE
   return {
@@ -105,17 +104,16 @@ export const createJustBashOperations = (host: BashHost): BashOperations => {
 
       const child = spawn(launch.program, [...launch.args], {
         cwd: launch.cwd,
-        detached: platform !== "win32",
+        detached: true,
         env: process.env,
         stdio: ["pipe", "pipe", "pipe"],
-        windowsHide: true,
       })
       let timedOut = false
       let ended: Extract<ShellFrame, { type: "end" }> | undefined
       let failure: string | undefined
       const diagnostics: Array<Buffer> = []
       // The shell process leads a group on POSIX, so everything it started ends with it.
-      const kill = () => void Effect.runPromise(killGroup(child, platform))
+      const kill = () => void Effect.runPromise(killGroup(child))
       const timer =
         timeout === undefined
           ? undefined

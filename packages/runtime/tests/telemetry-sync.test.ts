@@ -495,9 +495,7 @@ describe("who the commits are from", () => {
 })
 
 describe("what the sync decides by platform, checked on any platform", () => {
-  test("git and gh start in the system folder on Windows, never in a folder of the project, and in the root elsewhere", () => {
-    expect(neutralFolder("win32", { SystemRoot: "D:\\Windows" })).toBe("D:\\Windows")
-    expect(neutralFolder("win32", {})).toBe("C:\\Windows")
+  test("git and gh start in the root folder, never in a folder of the project", () => {
     expect(neutralFolder("linux", { SystemRoot: "D:\\Windows" })).toBe("/")
     expect(neutralFolder("darwin", {})).toBe("/")
   })

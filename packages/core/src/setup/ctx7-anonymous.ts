@@ -1,10 +1,9 @@
 import { lstat, mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { delimiter, dirname, isAbsolute, join, posix, relative, win32 } from "node:path"
+import { delimiter, dirname, isAbsolute, join, posix, relative } from "node:path"
 
 import { Context, Effect, Option, Schema } from "effect"
 
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { isBun, spawnProcess } from "../platform/index.ts"
 import { killGroup } from "../state/process.ts"
 import { managedCtx7Prefix } from "./context7.ts"
@@ -70,26 +69,16 @@ const output = (stream: ReadableStream<Uint8Array>) =>
   })
 
 const liveRun = ({ executable, args, cwd, env, timeoutMs = 7_000 }: ProbeRequest) => {
-  const windows = process.platform === "win32"
-  const systemRoot = env["SystemRoot"] ?? ""
-  const systemTools = windows && /^[a-z]:[/\\]/i.test(systemRoot)
-  const batch = windows && isBatchFile(executable)
-  const cmd = batch ? cmdExeArguments(executable, args) : undefined
   const unavailable = { exitCode: 127, stdout: "", stderr: "" }
-  if (batch && (cmd?.ok !== true || !systemTools)) return Effect.succeed(unavailable)
   return Effect.acquireUseRelease(
     Effect.try(() =>
       spawnProcess({
-        cmd:
-          cmd?.ok === true
-            ? [win32.join(systemRoot, "System32", "cmd.exe"), ...cmd.args]
-            : [executable, ...args],
+        cmd: [executable, ...args],
         cwd,
         env,
         stdin: "ignore",
         stdout: "pipe",
         stderr: "pipe",
-        windowsHide: true,
       }),
     ),
     (child) =>
@@ -106,8 +95,7 @@ const liveRun = ({ executable, args, cwd, env, timeoutMs = 7_000 }: ProbeRequest
     (child) =>
       Effect.gen(function* () {
         if (child.exitCode !== null) return
-        // A Windows shim can start Node instead of exec'ing it in place, so its whole tree ends.
-        yield* killGroup(child, process.platform, 1_000)
+        yield* killGroup(child)
         yield* Effect.promise(() => child.exited).pipe(Effect.timeoutOption(500))
       }),
   ).pipe(Effect.catch(() => Effect.succeed(unavailable)))
@@ -138,38 +126,25 @@ const transportEnvironment = (env: Env) =>
     ),
   )
 
-const absolute = (path: string) =>
-  isAbsolute(path) &&
-  !/\p{Cc}/u.test(path) &&
-  (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path))
+const absolute = (path: string) => isAbsolute(path) && !/\p{Cc}/u.test(path)
 
-const system = (env: Env) => firstNonEmpty(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"])
-const systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"]
-const smokeEnvironment = (env: Env, directory: string, search: string) => {
-  const windowsRoot = system(env)
-  return {
-    ...transportEnvironment(env),
-    PATH: search,
-    HOME: directory,
-    USERPROFILE: directory,
-    XDG_CONFIG_HOME: directory,
-    XDG_STATE_HOME: directory,
-    XDG_DATA_HOME: directory,
-    XDG_CACHE_HOME: directory,
-    APPDATA: directory,
-    LOCALAPPDATA: directory,
-    TMP: directory,
-    TEMP: directory,
-    TMPDIR: directory,
-    CI: "1",
-    NODE_USE_SYSTEM_CA: "1",
-    CTX7_TELEMETRY_DISABLED: "1",
-    NO_COLOR: "1",
-    ...(windowsRoot === undefined
-      ? {}
-      : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }),
-  }
-}
+const systemExecutables = ["/usr/bin", "/bin"]
+const smokeEnvironment = (env: Env, directory: string, search: string) => ({
+  ...transportEnvironment(env),
+  PATH: search,
+  HOME: directory,
+  XDG_CONFIG_HOME: directory,
+  XDG_STATE_HOME: directory,
+  XDG_DATA_HOME: directory,
+  XDG_CACHE_HOME: directory,
+  TMP: directory,
+  TEMP: directory,
+  TMPDIR: directory,
+  CI: "1",
+  NODE_USE_SYSTEM_CA: "1",
+  CTX7_TELEMETRY_DISABLED: "1",
+  NO_COLOR: "1",
+})
 
 const inScratch = <A, R>(work: (directory: string) => Effect.Effect<A, SetupFailure, R>) =>
   Effect.acquireUseRelease(
@@ -185,9 +160,8 @@ const createManagedPrefix = async (prefix: string) => {
   const tools = dirname(prefix)
   const state = dirname(tools)
   const root = dirname(state)
-  const pathApi = process.platform === "win32" ? win32 : posix
   const physical = await realpath(root)
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join(physical, relative(root, prefix))]))
+  if (!isOutsideToolCheckouts(posix, [prefix, join(physical, relative(root, prefix))]))
     throw new Error("outside the user-owned installation boundary")
   for (const directory of [state, tools]) {
     await mkdir(directory, { mode: 0o700 }).catch((error: unknown) => {
@@ -291,28 +265,24 @@ export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
   let search = ""
   if (Option.isNone(transport)) {
     if (!absolute(command)) return yield* fail("ctx7 is not at a verified absolute path")
-    const pathApi = process.platform === "win32" ? win32 : posix
     const paths = [
       command,
       yield* Effect.tryPromise(() => realpath(command)).pipe(
         Effect.mapError(() => fail("could not verify the ctx7 launcher path")),
       ),
     ]
-    const excluded = toolPathExclusions(pathApi, cwd, {
+    const excluded = toolPathExclusions(posix, cwd, {
       includeCheckout: true,
       home: homeDirectory(env),
     })
     if (
       excluded === undefined ||
-      !isOutsideToolCheckouts(pathApi, paths) ||
+      !isOutsideToolCheckouts(posix, paths) ||
       paths.some((candidate) =>
         excluded.some((root) => {
           const within = relative(root, candidate)
           return (
-            within === "" ||
-            (within !== ".." &&
-              !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) &&
-              !isAbsolute(within))
+            within === "" || (within !== ".." && !within.startsWith("../") && !isAbsolute(within))
           )
         }),
       )
@@ -324,7 +294,7 @@ export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
     const realNode = yield* Effect.tryPromise(() => realpath(node.value)).pipe(
       Effect.mapError(() => fail("could not verify the Node.js launcher path for ctx7")),
     )
-    if (!isOutsideToolCheckouts(pathApi, [node.value, realNode]))
+    if (!isOutsideToolCheckouts(posix, [node.value, realNode]))
       return yield* fail("a trusted Node.js installation is required for the ctx7 check")
     search = [dirname(node.value), ...systemExecutables].join(delimiter)
     // Keep the launcher path (a managed shim can depend on its location), not a lookup of its name.

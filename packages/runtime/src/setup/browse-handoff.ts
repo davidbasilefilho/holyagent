@@ -1,8 +1,7 @@
 import { realpath, stat } from "node:fs/promises"
 import { release } from "node:os"
-import { isAbsolute, win32 } from "node:path"
+import { isAbsolute } from "node:path"
 
-import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
 import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import {
   BROWSE_EXTENSION_IDS,
@@ -230,26 +229,11 @@ const livePair: BrowsePair = (command, args, { cwd, env }) =>
       const resolved = Option.getOrUndefined(findCommand(env, command, { includeBunBin: true }))
       if (resolved === undefined || !isAbsolute(resolved)) return 127
       const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)]
-      const batch =
-        process.platform === "win32" && isBatchFile(resolved)
-          ? cmdExeArguments(resolved, pairArgs)
-          : undefined
-      if (batch?.ok === false) return 127
-      const windowsRoot = Object.entries(env).find(
-        ([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined,
-      )?.[1]
-      const application =
-        batch?.ok !== true
-          ? resolved
-          : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot)
-            ? win32.join(windowsRoot, "System32", "cmd.exe")
-            : undefined
-      if (application === undefined) return 127
       const child = yield* Effect.acquireRelease(
         Effect.try({
           try: () =>
             spawnProcess({
-              cmd: [application, ...(batch?.ok === true ? batch.args : pairArgs)],
+              cmd: [resolved, ...pairArgs],
               cwd,
               env: definedEnv({ ...env, [path.key]: path.value }),
               stdin: "ignore",

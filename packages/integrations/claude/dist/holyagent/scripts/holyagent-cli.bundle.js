@@ -8,7 +8,7 @@ import {
   homeDirectory,
   findCommand,
   Shell
-} from "./chunks/nf2mydy2.js";
+} from "./chunks/axhg2ay3.js";
 import"./chunks/y72j2gte.js";
 import {
   StateIo,
@@ -48,13 +48,13 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/670z0je0.js";
+} from "./chunks/0a0arabf.js";
 import {
   Text,
   Revision,
   Timestamp
 } from "./chunks/942gnmxw.js";
-import"./chunks/qyx90ddz.js";
+import"./chunks/sew2jzs3.js";
 import {
   currentTimeMillis,
   nextIntBetween,
@@ -202,7 +202,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/zg9dc7a3.js";
+} from "./chunks/ea0rf1ta.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -217,7 +217,11 @@ import {
 } from "./chunks/1yshqd8x.js";
 import {
   providerEnv
-} from "./chunks/4mvbspe3.js";
+} from "./chunks/cjv1vhhv.js";
+import {
+  detectForm
+} from "./chunks/knjc9m7y.js";
+import"./chunks/efj2xzqa.js";
 import {
   isSemver,
   readJson2,
@@ -226,11 +230,7 @@ import {
   spawnProcess,
   which,
   mainScript
-} from "./chunks/5zrpadf7.js";
-import {
-  detectForm
-} from "./chunks/6ta4h76e.js";
-import"./chunks/efj2xzqa.js";
+} from "./chunks/mbapwgxk.js";
 import {
   Usage
 } from "./chunks/qyz0xxhf.js";
@@ -245,8 +245,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/035753hh.js";
-import"./chunks/8fcw7scf.js";
+} from "./chunks/n14z9grm.js";
+import"./chunks/exyg8cq4.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
@@ -257,16 +257,16 @@ import {
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/hejcqd01.js";
-import"./chunks/vtbjmtr1.js";
-import"./chunks/0ztr2vts.js";
+} from "./chunks/5gf3k89b.js";
+import"./chunks/hjbd4hty.js";
+import"./chunks/df21n9qa.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
 } from "./chunks/ph307mk3.js";
 import {
   shellLive
-} from "./chunks/g86eyxd6.js";
+} from "./chunks/gxtxy3ht.js";
 import {
   inCloudSession
 } from "./chunks/t89eyzan.js";
@@ -2817,7 +2817,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/dkpb7jyb.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/8eyy2a5s.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2840,7 +2840,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/ejq0k3de.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/hnw3me7p.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4094,7 +4094,7 @@ var withCeiling = (argv, call) => {
 };
 
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join10, win32 } from "path";
+import { join as join10 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4154,68 +4154,7 @@ var parseMacCards = (text) => text.split(/^\+-o /m).slice(1).map((entry) => {
   return card(/"model"\s*=\s*<?"([^"]+)"/.exec(entry)?.[1] ?? /^[^\s<]+/.exec(entry)?.[0] ?? "Graphics", figure("vramUsedBytes") ?? figure("In use system memory"), total === undefined ? undefined : total * MIB, figure("Device Utilization %"));
 });
 var macCards = (env) => output("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], env).pipe(map3((text) => text === undefined ? undefined : parseMacCards(text)));
-var WINDOWS_PROBE = `
-$ProgressPreference = 'SilentlyContinue'
-$ErrorActionPreference = 'SilentlyContinue'
-$counters = 'Win32_PerfFormattedData_GPUPerformanceCounters_'
-$adapters = @(Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.Description -and $null -ne $_.AdapterLuid } |
-  ForEach-Object { @{ name = "$($_.Description)"; luid = "$($_.AdapterLuid)"; total = "$($_.DedicatedVideoMemory)"; vendor = "$($_.VendorId)" } })
-$memory = @(Get-CimInstance ($counters + 'GPUAdapterMemory') |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.DedicatedUsage)" } })
-$engines = @(Get-CimInstance ($counters + 'GPUEngine') | Where-Object { $_.UtilizationPercentage -gt 0 } |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.UtilizationPercentage)" } })
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-ConvertTo-Json -Compress -Depth 3 @{ adapters = $adapters; memory = $memory; engines = $engines }
-exit 0
-`;
-var Counter = Struct({ name: String2, value: String2 });
-var WindowsProbe = fromJsonString(Struct({
-  adapters: ArraySchema(Struct({
-    name: String2,
-    luid: String2,
-    total: String2,
-    vendor: String2
-  })),
-  memory: ArraySchema(Counter),
-  engines: ArraySchema(Counter)
-}));
-var SOFTWARE_VENDOR = "5140";
-var luidOf = (value) => {
-  const luid = BigInt.asUintN(64, BigInt(/^-?\d+$/.test(value) ? value : 0));
-  const part = (half) => half.toString(16).padStart(8, "0");
-  return `luid_0x${part(luid >> 32n)}_0x${part(luid & 0xffffffffn)}_`;
-};
-var parseWindowsCards = (text) => decodeUnknownEffect(WindowsProbe)(text, { onExcessProperty: "error" }).pipe(map3(({ adapters, memory, engines }) => adapters.filter(({ vendor }) => vendor !== SOFTWARE_VENDOR).flatMap(({ name, luid, total }) => {
-  const id = luidOf(luid);
-  const own = (rows) => rows.filter((row) => row.name.toLowerCase().includes(id));
-  const used = own(memory);
-  if (memory.length > 0 && used.length === 0)
-    return [];
-  const busy = new Map;
-  for (const row of own(engines)) {
-    const engine = row.name.toLowerCase().split(id)[1] ?? "";
-    busy.set(engine, (busy.get(engine) ?? 0) + Number(row.value));
-  }
-  return [
-    card(name, used.length === 0 ? undefined : used.reduce((sum, row) => sum + Number(row.value), 0), Number(total) > 0 ? Number(total) : undefined, memory.length === 0 ? undefined : Math.min(100, Math.max(0, ...busy.values())))
-  ];
-})));
-var windowsCards = (env) => gen(function* () {
-  const system = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
-  const text = !win32.isAbsolute(system) ? undefined : yield* output(win32.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-EncodedCommand",
-    Buffer.from(WINDOWS_PROBE, "utf16le").toString("base64")
-  ], env, system);
-  const cards = text === undefined ? undefined : yield* parseWindowsCards(text).pipe(orElseSucceed(() => {
-    return;
-  }));
-  return cards === undefined || cards.length === 0 ? (yield* nvidiaCards(env)) ?? cards : cards;
-});
-var graphicsCards = (env, platform = process.platform) => platform === "win32" ? windowsCards(env) : platform === "darwin" ? macCards(env) : linuxCards(env);
+var graphicsCards = (env, platform = process.platform) => platform === "darwin" ? macCards(env) : linuxCards(env);
 
 var SIGNALS2 = [
   ["SIGINT", 130],
@@ -4240,7 +4179,6 @@ var endingOnSignals2 = (directory, use) => acquireUseRelease(sync3(() => {
 }));
 var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
 var inherited = (argv, call, group) => callback((resume) => {
-  const grouped = process.platform !== "win32";
   const child = spawnProcess({
     cmd: argv,
     cwd: call.cwd,
@@ -4248,10 +4186,10 @@ var inherited = (argv, call, group) => callback((resume) => {
     stdin: call.stdin,
     stdout: "inherit",
     stderr: "inherit",
-    detached: grouped
+    detached: true
   });
   call.onStart?.(child.pid);
-  const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
+  const stop = () => signalGroup(child.pid, "SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed3(code)));
   return sync3(() => {
@@ -4300,7 +4238,7 @@ var leaseStatus = {
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
     "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
-    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
+    "graphicsCards lists the cards of any maker, on Linux and macOS, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
   flags: {},
   stateless: true,
@@ -4655,7 +4593,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/v11058pq.js"));
+var detectModule = () => promise(() => import("./chunks/yaf59c62.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4694,7 +4632,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/w7mhptgm.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/j9npqndk.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5168,12 +5106,12 @@ var STATE_COMMANDS = [
   }
 ];
 
-var repository = () => promise(() => import("./chunks/30hy2732.js"));
-var scheduler = () => promise(() => import("./chunks/04bqag0p.js"));
+var repository = () => promise(() => import("./chunks/x03zdhbe.js"));
+var scheduler = () => promise(() => import("./chunks/7nn5ma6p.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/dmnq36dx.js")),
-  promise(() => import("./chunks/04naph2a.js"))
+  promise(() => import("./chunks/6fz6h0f7.js")),
+  promise(() => import("./chunks/f96mc3zp.js"))
 ]);
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
 var topOf = (call) => gen(function* () {
@@ -5239,8 +5177,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/0khbdj8s.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/pawqnsky.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/c0k6mdjt.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/8nhsp3a5.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5379,7 +5317,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/xgbtahpt.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/fqcb33n1.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5410,10 +5348,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/31d297mw.js")),
+  promise(() => import("./chunks/bpzet1vr.js")),
   promise(() => import("./chunks/b9jt7czg.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/wn9axe6a.js"));
+var meterModule = () => promise(() => import("./chunks/cq07ym65.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

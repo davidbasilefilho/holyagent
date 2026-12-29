@@ -45,7 +45,7 @@ const fixture = (respond?: Parameters<typeof fakeShell>[0]["respond"], launcherE
   const env = {
     ...launcherEnv,
     HOLYAGENT_HOME: directory,
-    USERPROFILE: directory,
+    HOME: directory,
     PI_CODING_AGENT_DIR: agent,
   }
   const global = join(agent, "settings.json")
@@ -327,10 +327,6 @@ test.each(["user", "project"] as const)(
     const target = scope === "user" ? p.global : p.project
     const other = scope === "user" ? p.project : p.global
     const persisted = relative(dirname(target), p.installedPackageRoot)
-    if (process.platform === "win32" && scope === "user")
-      expect(persisted).toBe(
-        "..\\..\\AppData\\Local\\mise\\installs\\npm-holyagent\\dev\\node_modules\\holyagent",
-      )
     await p.seed(target, [originalEntry, "npm:unrelated@1.0.0"])
     await p.seed(other, ["npm:leave-alone@1.0.0"])
     const original = await Bun.file(target).json()

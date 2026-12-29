@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process"
-import { existsSync } from "node:fs"
 import { constants, homedir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -18,39 +17,16 @@ export const nodeSupported = (version = process.versions.node) => {
   return major > wantMajor || (major === wantMajor && minor >= wantMinor)
 }
 
-// The signals passed on to the bundle. Windows has none: its console tells every process itself, and
-// a signal sent from here would end the bundle before it can clean up.
-const SIGNALS = process.platform === "win32" ? [] : ["SIGINT", "SIGTERM", "SIGHUP"]
-
-// Characters that no quoting makes safe for `cmd.exe` (it expands `%`, `^` and `!` inside quotes
-// and ends a line at a control character), or that it reads as syntax in an unquoted word.
-const CMD_UNSAFE = /["%^!&|<>()]|\p{Cc}/u
-
-/**
- * The `bun.cmd` shim an npm global install of Bun leaves on a Windows `PATH`, which Node's `spawn`
- * does not find by the name `bun`; looked for as the Pi extension does: the first absolute folder
- * of `PATH` that holds one. Undefined elsewhere and when there is none.
- */
-export const findBunShim = (
-  env = process.env,
-  platform = process.platform,
-  exists = existsSync,
-) => {
-  if (platform !== "win32") return undefined
-  const folders = (env.PATH ?? env.Path ?? "")
-    .split(";")
-    .map((folder) => folder.replace(/^"(.*)"$/, "$1"))
-    .filter((folder) => /^(?:[a-zA-Z]:[\\/]|[\\/]{2})/.test(folder))
-  return folders.map((folder) => join(folder, "bun.cmd")).find((candidate) => exists(candidate))
-}
+// The signals passed on to the bundle.
+const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"]
 
 /**
  * Starts the CLI bundle with Bun, with package-owned configuration before Bun can load a project's
- * bunfig or .env: Bun on PATH (a `bun.cmd` shim included on Windows), else in its install folder.
- * With no Bun at all the bundle runs on the Node that runs this launcher, which reads no .env file
- * unless told to, with Node's notice of an experimental API it uses kept off the output; a Node
- * older than {@link NODE_FLOOR} is refused with a message instead of failing inside the bundle. A
- * signal that would end the launcher ends the bundle, which would otherwise run on without it.
+ * bunfig or .env: Bun on PATH, else in its install folder. With no Bun at all the bundle runs on
+ * the Node that runs this launcher, which reads no .env file unless told to, with Node's notice of
+ * an experimental API it uses kept off the output; a Node older than {@link NODE_FLOOR} is refused
+ * with a message instead of failing inside the bundle. A signal that would end the launcher ends
+ * the bundle, which would otherwise run on without it.
  */
 export const launch = (surface) => {
   const agent = surface === "agent"
@@ -66,21 +42,11 @@ export const launch = (surface) => {
     ...process.argv.slice(2),
   ]
   const nodeArgs = ["--disable-warning=ExperimentalWarning", script, ...process.argv.slice(2)]
-  const name = process.platform === "win32" ? "bun.exe" : "bun"
-  const fallback = join(process.env.BUN_INSTALL || join(homedir(), ".bun"), "bin", name)
-  const shim = findBunShim()
-  const shimLaunch =
-    shim === undefined || [shim, ...args].some((word) => CMD_UNSAFE.test(word))
-      ? undefined
-      : {
-          program: join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"),
-          argv: ["/d", "/s", "/c", "call", shim, ...args],
-        }
+  const fallback = join(process.env.BUN_INSTALL || join(homedir(), ".bun"), "bin", "bun")
 
   // Each way to run the bundle, in order; one that is not there (ENOENT) gives way to the next.
   const attempts = [
-    { program: name, argv: args },
-    ...(shimLaunch === undefined ? [] : [shimLaunch]),
+    { program: "bun", argv: args },
     { program: fallback, argv: args },
     { program: process.execPath, argv: nodeArgs, node: true },
   ]
@@ -114,7 +80,6 @@ export const launch = (surface) => {
     for (const signal of SIGNALS) process.on(signal, stop)
     const child = spawn(attempt.program, attempt.argv, {
       stdio: agent ? [hook ? "inherit" : "ignore", "pipe", "ignore"] : "inherit",
-      windowsHide: agent,
     })
     let failed = false
     let wrote = false

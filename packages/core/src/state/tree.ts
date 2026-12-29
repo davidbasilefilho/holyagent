@@ -136,7 +136,7 @@ export interface Ran {
  * reaches it without a command line that can outgrow the system's limit.
  */
 export const git = (cwd: string, env: Environment, args: ReadonlyArray<string>, input?: string) =>
-  spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
+  spawn("git", args, {
     cwd,
     // The messages the state commands match (a branch the remote does not have) are English
     // whatever the person's language is.
@@ -671,8 +671,7 @@ export const releaseGroup = (
     readonly exitCode: number | null
   },
   exit: Exit.Exit<unknown, unknown>,
-  platform: string = process.platform,
-) => (exit._tag === "Failure" && child.exitCode === null ? killGroup(child, platform) : Effect.void)
+) => (exit._tag === "Failure" && child.exitCode === null ? killGroup(child) : Effect.void)
 
 /**
  * Runs git for its exit code only and, after `timeout` milliseconds, kills it and every helper it
@@ -747,16 +746,14 @@ const checkSweepFile = (
     !info.isFile() ||
     info.isSymbolicLink() ||
     info.nlink !== 1 ||
-    (process.platform !== "win32" &&
-      ((info.mode & 0o077) !== 0 ||
-        (typeof process.getuid === "function" && info.uid !== process.getuid())))
+    (info.mode & 0o077) !== 0 ||
+    (typeof process.getuid === "function" && info.uid !== process.getuid())
   )
     throw new Error(`unsafe migration sweep marker: ${path}`)
 }
 
 /** Syncing the marker and its directory makes the initial enumeration survive interruption. */
 const syncSweepDirectory = async (path: string) => {
-  if (process.platform === "win32") return
   const dir = await open(dirname(path), "r")
   try {
     await dir.sync()
@@ -1476,9 +1473,7 @@ const locate = (cwd: string, env: Environment) =>
       "--git-common-dir",
     ])
     if (both.code !== 0) return yield* locateByParts(cwd, env)
-    const [top = "", common = "", rest, ...more] = both.stdout.split(
-      process.platform === "win32" ? /\r?\n/ : "\n",
-    )
+    const [top = "", common = "", rest, ...more] = both.stdout.split("\n")
     if (rest !== "" || more.length > 0 || top === "" || common === "")
       return yield* locateByParts(cwd, env)
     return { top: fromGitPath(top), common: fromGitPath(common) }
@@ -1502,8 +1497,7 @@ const locateByParts = (cwd: string, env: Environment) =>
     // Each command emits one path followed by a newline; embedded and trailing whitespace in
     // worktree names is part of that path, not a separator between multiple results.
     const gitPath = (text: string) => {
-      const ending =
-        process.platform === "win32" && text.endsWith("\r\n") ? 2 : text.endsWith("\n") ? 1 : 0
+      const ending = text.endsWith("\n") ? 1 : 0
       return fromGitPath(ending === 0 ? text : text.slice(0, -ending))
     }
     const top = gitPath(located.stdout)

@@ -174,14 +174,6 @@ describe("what a member is started with", () => {
     expect(memberEnvironment("codex", env, ["/repo", "/tmp/council-x"], "linux").PATH).toBe(
       "/usr/bin:/opt/node/bin",
     )
-    expect(
-      memberEnvironment(
-        "codex",
-        { Path: "C:\\repo\\bin;C:\\Windows;.\\tools" },
-        ["C:\\repo"],
-        "win32",
-      ).Path,
-    ).toBe("C:\\Windows")
   })
 })
 

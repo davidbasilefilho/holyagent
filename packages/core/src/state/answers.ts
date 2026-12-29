@@ -16,9 +16,9 @@ export interface Answers {
 
 /**
  * The answers of the command that is running. A command finds its state more than once, and each
- * git process it starts to ask again costs a few milliseconds, about 45 on Windows. The CLI gives
- * every command a new set; without one nothing is kept. Only the search for the state reads it: a
- * check that must see a change made meanwhile asks git.
+ * git process it starts to ask again costs a few milliseconds. The CLI gives every command a new
+ * set; without one nothing is kept. Only the search for the state reads it: a check that must see a
+ * change made meanwhile asks git.
  */
 export const GitAnswers = Context.Reference<Answers | undefined>("holyagent/state/GitAnswers", {
   defaultValue: () => undefined,

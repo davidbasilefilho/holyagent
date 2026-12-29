@@ -1,21 +1,15 @@
 import { constants } from "node:fs"
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
-import { cmdExeArguments } from "../pi/bash/cmd.ts"
 import { fileSystem } from "../ports/filesystem.ts"
-import {
-  importWindowsAndroidSdkArchive,
-  WINDOWS_ANDROID_SDK_ARCHIVE,
-} from "./android-sdk-archive.ts"
 import { probeAndroidVideo } from "./android-video.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import { localGraphicalHostUnavailable } from "./form.ts"
 import { reportSetupActivity } from "./progress.ts"
 import { added, hint, present } from "./report.ts"
-import { comparableToolPath, Shell, toolPathExclusions } from "./shell.ts"
-import { windowsSystem32 } from "./windows-system.ts"
+import { Shell, toolPathExclusions } from "./shell.ts"
 
 /** The caller chooses preview before consent, inspect for doctor, or apply for opted-in setup. */
 export interface DeviceToolchainOptions {
@@ -23,8 +17,6 @@ export interface DeviceToolchainOptions {
   readonly cwd?: string
   readonly platform?: string
   readonly arch?: string
-  /** A Windows command-line tools archive explicitly downloaded and supplied by the user. */
-  readonly androidSdkArchive?: string
 }
 
 /** An actionable report, with readiness only when an available simulator has been verified. */
@@ -36,7 +28,6 @@ export interface DeviceToolchainReport {
 const STUDIO = "https://developer.android.com/studio"
 const ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download"
 const SDK_TOOLS = "https://developer.android.com/tools/sdkmanager"
-const TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools"
 const DEVICES = "https://developer.android.com/studio/run/managing-avds"
 const ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration"
 const XCODE = "https://developer.apple.com/xcode/resources/"
@@ -57,46 +48,25 @@ const report = (lines: ReadonlyArray<string>, ready?: string): DeviceToolchainRe
   lines,
 })
 
-const inside = (path: typeof posix, parent: string, full: string): boolean => {
-  const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full))
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+const inside = (parent: string, full: string): boolean => {
+  const relative = posix.relative(parent, full)
+  return relative !== ".." && !relative.startsWith("../") && !posix.isAbsolute(relative)
 }
 
 const request = ["platform-tools", "emulator"] as const
 
-const windowsArchiveHandoff = () =>
-  hint(
-    `For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`,
-  )
-const psLiteral = (text: string) => `'${text.replaceAll("'", "''")}'`
-const licenseCommand = (root: string, sdkmanager: string) =>
-  `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`
-const licenseHandoff = (root: string, manager: string) =>
-  hint(
-    `Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`,
-  )
-
 /** Whether the current host has a supported Android Emulator or iOS Simulator toolchain. */
 export const deviceToolchainSupported = (platform: string, arch: string): boolean =>
-  platform === "darwin"
-    ? arch === "arm64" || arch === "x64"
-    : (platform === "linux" || platform === "win32") && arch === "x64"
+  platform === "darwin" ? arch === "arm64" : platform === "linux" && arch === "x64"
 
 /** One authoritative SDK selection, shared by setup preview and application. */
 export const androidSdkLocation = (env: Env, platform: string): string => {
-  const path = platform === "win32" ? win32 : posix
   const home = homeDirectory(env)
   return (
     firstNonEmpty(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ??
     (platform === "darwin"
-      ? path.join(home, "Library", "Android", "sdk")
-      : platform === "win32"
-        ? path.join(
-            firstNonEmpty(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"),
-            "Android",
-            "Sdk",
-          )
-        : path.join(home, "Android", "Sdk"))
+      ? posix.join(home, "Library", "Android", "sdk")
+      : posix.join(home, "Android", "Sdk"))
   )
 }
 
@@ -111,9 +81,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const { mode } = options
   const platform = options.platform ?? process.platform
   const arch = options.arch ?? process.arch
-  const windows = platform === "win32"
   const mac = platform === "darwin"
-  const path = windows ? win32 : posix
   const supported = deviceToolchainSupported(platform, arch)
   const appleSupported = mac && supported
   if (!supported)
@@ -131,24 +99,21 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const shell = yield* Shell
   const cwd = options.cwd ?? process.cwd()
   const home = homeDirectory(env)
-  const excluded = toolPathExclusions(path, cwd, { includeCheckout: true, home }, fs)
+  const excluded = toolPathExclusions(posix, cwd, { includeCheckout: true, home }, fs)
   if (excluded === undefined)
     return report([
       hint(
         "Device Simulator: could not verify checkout and home paths; no toolchain commands were started",
       ),
     ])
-  const absolute = (candidate: string) =>
-    path.isAbsolute(comparableToolPath(path, candidate)) &&
-    !/\p{Cc}/u.test(candidate) &&
-    (!windows || /^[a-z]:[\\/]/i.test(comparableToolPath(path, candidate)))
+  const absolute = (candidate: string) => posix.isAbsolute(candidate) && !/\p{Cc}/u.test(candidate)
   const trusted = (candidate: string) =>
-    absolute(candidate) && excluded.every((root) => !inside(path, root, candidate))
+    absolute(candidate) && excluded.every((root) => !inside(root, candidate))
   const verifiedPath = (candidate: string, root?: string) =>
     trusted(candidate)
       ? Effect.try(() => fs.realpathSync(candidate)).pipe(
           Effect.map((resolved) =>
-            trusted(resolved) && (root === undefined || inside(path, root, resolved))
+            trusted(resolved) && (root === undefined || inside(root, resolved))
               ? resolved
               : undefined,
           ),
@@ -179,9 +144,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const program = (candidate: string, root?: string) =>
     Effect.gen(function* () {
       if (!(yield* secure(candidate, root)) || !(yield* regular(candidate))) return false
-      return yield* Effect.try(() =>
-        fs.accessSync(candidate, windows ? constants.F_OK : constants.X_OK),
-      ).pipe(
+      return yield* Effect.try(() => fs.accessSync(candidate, constants.X_OK)).pipe(
         Effect.as(true),
         Effect.orElseSucceed(() => false),
       )
@@ -202,7 +165,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const standardRepositories = (directory: string) =>
     Effect.gen(function* () {
       if (!trusted(directory)) return false
-      const config = path.join(directory, "repositories.cfg")
+      const config = posix.join(directory, "repositories.cfg")
       return yield* Effect.tryPromise(() => fs.lstat(config)).pipe(
         Effect.matchEffect({
           onFailure: ({ cause }) =>
@@ -255,9 +218,9 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         ? active.value.stdout.trim()
         : undefined)
     const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer"
-    const developer = chosen.endsWith(".app") ? path.join(chosen, "Contents", "Developer") : chosen
-    const platformDirectory = path.join(developer, "Platforms", "iPhoneSimulator.platform")
-    const xcodebuild = path.join(developer, "usr", "bin", "xcodebuild")
+    const developer = chosen.endsWith(".app") ? posix.join(chosen, "Contents", "Developer") : chosen
+    const platformDirectory = posix.join(developer, "Platforms", "iPhoneSimulator.platform")
+    const xcodebuild = posix.join(developer, "usr", "bin", "xcodebuild")
     if (
       (mode !== "preview" && choice === undefined) ||
       !(yield* secure(developer)) ||
@@ -265,7 +228,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
       !(yield* isDirectory(platformDirectory))
     ) {
       const clt =
-        path.basename(developer) === "CommandLineTools"
+        posix.basename(developer) === "CommandLineTools"
           ? " (Command Line Tools are not full Xcode)"
           : ""
       lines.push(
@@ -338,56 +301,21 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   // An explicit SDK location is authoritative even when it is invalid.
   const selected = androidSdkLocation(env, platform)
   const root = yield* verifiedPath(selected)
-  const oldManager = win32.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat")
-  if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
-    if (!trusted(selected))
-      return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"])
-    if (root === undefined || !(yield* program(oldManager, root))) {
-      const imported = yield* importWindowsAndroidSdkArchive(env, {
-        cwd,
-        sdk: selected,
-        archive: options.androidSdkArchive,
-        mode,
-      })
-      if (imported.status === "unavailable")
-        return resultWith([
-          `! Android SDK command-line tools were not imported: ${imported.reason}`,
-        ])
-      if (imported.status === "preview")
-        return resultWith([
-          hint(
-            `Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`,
-          ),
-        ])
-      return resultWith([
-        added(
-          `Android SDK: verified and installed Google's command-line tools at ${imported.path}`,
-        ),
-        licenseHandoff(selected, oldManager),
-      ])
-    }
-    return resultWith([
-      present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
-      licenseHandoff(selected, oldManager),
-    ])
-  }
   if (root === undefined || !(yield* isDirectory(root))) {
     return resultWith([
       failure(
         `Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`,
       ),
-      ...(windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []),
     ])
   }
-  const executable = (name: string) => (windows ? `${name}.exe` : name)
-  const adb = path.join(root, "platform-tools", executable("adb"))
-  const emulator = path.join(root, "emulator", executable("emulator"))
+  const adb = posix.join(root, "platform-tools", "adb")
+  const emulator = posix.join(root, "emulator", "emulator")
   const installed = Effect.all([program(adb, root), program(emulator, root)])
   const have = yield* installed
   const missing: Array<(typeof request)[number]> = []
   const existing: Array<(typeof request)[number]> = []
   for (const [index, name] of request.entries()) {
-    if (!have[index]) ((yield* absent(path.join(root, name))) ? missing : existing).push(name)
+    if (!have[index]) ((yield* absent(posix.join(root, name))) ? missing : existing).push(name)
   }
   if (existing.length > 0)
     lines.push(
@@ -398,7 +326,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined }
 
   if (missing.length > 0 && mode !== "inspect") {
-    const toolRoot = path.join(root, "cmdline-tools")
+    const toolRoot = posix.join(root, "cmdline-tools")
     const versions = yield* Effect.try(() => fs.readdirSync(toolRoot)).pipe(
       Effect.orElseSucceed((): ReadonlyArray<string> => []),
     )
@@ -410,11 +338,11 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     ]
     let sdkmanager: string | undefined
     for (const version of candidates) {
-      const folder = path.join(toolRoot, version)
-      const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager")
+      const folder = posix.join(toolRoot, version)
+      const script = posix.join(folder, "bin", "sdkmanager")
       if (!(yield* program(script, root))) continue
-      const metadata = yield* textFile(path.join(folder, "source.properties"), root)
-      const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar")
+      const metadata = yield* textFile(posix.join(folder, "source.properties"), root)
+      const classpath = posix.join(folder, "lib", "sdkmanager-classpath.jar")
       if (
         /^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) &&
         /^Pkg\.Revision\s*=\s*\d/m.test(metadata) &&
@@ -425,7 +353,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         break
       }
     }
-    const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root)
+    const licensed = yield* textFile(posix.join(root, "licenses", "android-sdk-license"), root)
     const writable = yield* Effect.try(() => fs.accessSync(root, constants.W_OK)).pipe(
       Effect.as(true),
       Effect.orElseSucceed(() => false),
@@ -433,19 +361,16 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     const userPrefs = firstNonEmpty(env["ANDROID_USER_HOME"])
     const legacyPrefs = firstNonEmpty(env["ANDROID_SDK_HOME"])
     const prefs = new Set([
-      path.join(home, ".android"),
+      posix.join(home, ".android"),
       ...(userPrefs === undefined ? [] : [userPrefs]),
-      ...(legacyPrefs === undefined ? [] : [path.join(legacyPrefs, ".android")]),
+      ...(legacyPrefs === undefined ? [] : [posix.join(legacyPrefs, ".android")]),
     ])
     if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
       lines.push(
-        windows && sdkmanager !== undefined
-          ? licenseHandoff(root, sdkmanager)
-          : failure(
-              "Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses",
-            ),
+        failure(
+          "Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses",
+        ),
       )
-      if (windows && sdkmanager === undefined) lines.push(windowsArchiveHandoff())
     } else if (!writable) {
       lines.push(
         failure(
@@ -459,13 +384,10 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         ),
       )
     } else {
-      const localAndroid = path.join(home, ".local", "bin", "android")
-      // The Windows Android CLI is a launcher for a second payload and does not document a
-      // human-only license gate. On Windows resume only through the documented SDK Manager.
+      const localAndroid = posix.join(home, ".local", "bin", "android")
       const officialCli =
-        !windows &&
-        (yield* absent(path.join(home, ".androidrc"))) &&
-        (yield* program(localAndroid, path.dirname(localAndroid)))
+        (yield* absent(posix.join(home, ".androidrc"))) &&
+        (yield* program(localAndroid, posix.dirname(localAndroid)))
           ? localAndroid
           : undefined
       if (mode === "preview") {
@@ -475,7 +397,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                 `Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`,
               )
             : failure(
-                `Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
+                `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
               ),
         )
       } else {
@@ -487,7 +409,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
         const install = (command: string, args: ReadonlyArray<string>, childEnv: Env) =>
           Effect.gen(function* () {
             if (
-              !(yield* Effect.forEach(missing, (name) => absent(path.join(root, name)))).every(
+              !(yield* Effect.forEach(missing, (name) => absent(posix.join(root, name)))).every(
                 Boolean,
               )
             ) {
@@ -526,11 +448,11 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
                   strict: {
                     cwd,
                     excludeCheckout: true,
-                    platform: windows ? "win32" : mac ? "darwin" : "linux",
+                    platform: mac ? "darwin" : "linux",
                   },
                 })
-              : (yield* program(path.join(javaHome, "bin", executable("java"))))
-                ? Option.some(path.join(javaHome, "bin", executable("java")))
+              : (yield* program(posix.join(javaHome, "bin", "java")))
+                ? Option.some(posix.join(javaHome, "bin", "java"))
                 : Option.none()
           const resolvedJava =
             Option.isSome(java) &&
@@ -540,7 +462,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
               : undefined
           if (
             resolvedJava === undefined ||
-            path.basename(path.dirname(resolvedJava)).toLowerCase() !== "bin"
+            posix.basename(posix.dirname(resolvedJava)).toLowerCase() !== "bin"
           ) {
             lines.push(
               failure(
@@ -551,43 +473,18 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
             const args = [`--sdk_root=${root}`, "--install", ...missing]
             const javaEnv = {
               ...androidEnv,
-              JAVA_HOME: path.dirname(path.dirname(resolvedJava)),
+              JAVA_HOME: posix.dirname(posix.dirname(resolvedJava)),
               JAVA_TOOL_OPTIONS: undefined,
               _JAVA_OPTIONS: undefined,
               JDK_JAVA_OPTIONS: undefined,
               CLASSPATH: undefined,
             }
-            if (windows) {
-              const sys = yield* windowsSystem32()
-              const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe")
-              const invocation = cmdExeArguments(sdkmanager, args)
-              if (
-                cmd !== undefined &&
-                sys !== undefined &&
-                invocation.ok &&
-                (yield* program(cmd))
-              ) {
-                const system = path.dirname(sys)
-                result = yield* install(cmd, invocation.args, {
-                  ...javaEnv,
-                  SystemRoot: system,
-                  WINDIR: system,
-                  ComSpec: cmd,
-                })
-              } else
-                lines.push(
-                  failure(
-                    "Android: the sdkmanager batch command could not be started safely; use Android Studio's SDK Manager",
-                  ),
-                )
-            } else {
-              result = yield* install(sdkmanager, args, javaEnv)
-            }
+            result = yield* install(sdkmanager, args, javaEnv)
           }
         } else {
           lines.push(
             failure(
-              `Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
+              `Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`,
             ),
           )
         }
@@ -632,13 +529,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     ])
   // T3's device hub requires the latest-layout avdmanager for its AVD discovery, even when
   // an existing AVD can already be listed by the emulator.
-  const avdmanager = path.join(
-    root,
-    "cmdline-tools",
-    "latest",
-    "bin",
-    windows ? "avdmanager.bat" : "avdmanager",
-  )
+  const avdmanager = posix.join(root, "cmdline-tools", "latest", "bin", "avdmanager")
   if (!(yield* program(avdmanager, root)))
     return resultWith([
       present(`Android: Platform-Tools and Emulator verified at ${root}`),
@@ -661,9 +552,9 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   const avdRoots = [
     firstNonEmpty(env["ANDROID_AVD_HOME"]),
     ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) =>
-      env[key] === undefined ? [] : [path.join(env[key], "avd")],
+      env[key] === undefined ? [] : [posix.join(env[key], "avd")],
     ),
-    path.join(home, ".android", "avd"),
+    posix.join(home, ".android", "avd"),
   ].filter((entry): entry is string => entry !== undefined)
   let avdReady = false
   const names = avds.value.stdout
@@ -672,17 +563,17 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
     .filter((line) => /^[\w][\w.-]*$/.test(line))
   for (const name of names) {
     for (const directory of avdRoots) {
-      const pointerFile = path.join(directory, `${name}.ini`)
+      const pointerFile = posix.join(directory, `${name}.ini`)
       if (yield* absent(pointerFile)) continue
       const pointer = yield* textFile(pointerFile, directory)
       const avd = /^path\s*=\s*([^\r\n]+)$/m.exec(pointer)?.[1]?.trim()
       if (avd === undefined) break
       const avdPath = yield* verifiedPath(avd)
       if (avdPath === undefined) break
-      const config = yield* textFile(path.join(avdPath, "config.ini"), avdPath)
+      const config = yield* textFile(posix.join(avdPath, "config.ini"), avdPath)
       const imagePath = /^image\.sysdir\.1\s*=\s*([^\r\n]+)$/m.exec(config)?.[1]?.trim()
       if (imagePath === undefined) break
-      const image = path.resolve(root, imagePath, "system.img")
+      const image = posix.resolve(root, imagePath, "system.img")
       if ((yield* secure(image, root)) && (yield* regular(image))) {
         avdReady = true
       }
@@ -704,7 +595,7 @@ export const deviceToolchains = Effect.fn("deviceToolchains")(function* (
   )
     return resultWith([
       failure(
-        `Android: AVD configured, but hardware acceleration not verified; check ${windows ? "WHPX" : mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`,
+        `Android: AVD configured, but hardware acceleration not verified; check ${mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`,
       ),
     ])
   const video = yield* probeAndroidVideo(env, { cwd, platform })

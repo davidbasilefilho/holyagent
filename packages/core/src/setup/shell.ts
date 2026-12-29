@@ -1,10 +1,9 @@
 import { constants, realpathSync } from "node:fs"
-import { delimiter, dirname, isAbsolute, join, posix, win32 } from "node:path"
+import { delimiter, dirname, isAbsolute, join, posix } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { Context, Effect, Layer, Option } from "effect"
 
-import { cmdExeArguments, isBatchFile } from "../pi/bash/cmd.ts"
 import { startedScript } from "../platform/bun.ts"
 import { nodeFileSystem } from "../ports/filesystem.ts"
 import { spawn } from "../state/process.ts"
@@ -15,18 +14,12 @@ const whichInDirectory = (
   command: string,
   directory: string,
 ): string | null => {
-  const names =
-    process.platform === "win32" && !/\.[^\\/]+$/.test(command)
-      ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`)
-      : [command]
-  for (const name of names) {
-    const candidate = join(directory || ".", name)
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants.F_OK : constants.X_OK)
-      if (fs.statSync(candidate).isFile()) return candidate
-    } catch {
-      /* try the next candidate */
-    }
+  const candidate = join(directory || ".", command)
+  try {
+    fs.accessSync(candidate, constants.X_OK)
+    if (fs.statSync(candidate).isFile()) return candidate
+  } catch {
+    /* not found or not executable */
   }
   return null
 }
@@ -57,21 +50,12 @@ export interface ShellResult {
   readonly truncated?: true
 }
 
-/**
- * The name the search path has in an environment. Windows keeps it as `Path` and matches names
- * without regard to case, so `insensitive` finds it however it is spelled (an exact `PATH` wins);
- * elsewhere names are exact. A missing variable is `PATH`.
- */
-export const pathKey = (env: Env, insensitive: boolean = process.platform === "win32"): string => {
-  if (!insensitive || env.PATH !== undefined) return "PATH"
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH"
-}
+/** The name the search path has in an environment (`PATH`). */
+export const pathKey = (_env: Env, _insensitive = false): string => "PATH"
 
 /**
- * The search path with Bun's global bin directory appended: the variable's name, so a Windows
- * `Path` is extended in place instead of gaining a second `PATH`, and its value. The directory is
- * `$BUN_INSTALL/bin`, else `bin` in `.bun` of the home directory, joined with the platform's
- * separator, and the entries are joined with its list delimiter (`;` on Windows).
+ * The search path with Bun's global bin directory appended: `$BUN_INSTALL/bin`, else `bin` in
+ * `.bun` of the home directory.
  */
 export const pathWithBunBin = (
   env: Env,
@@ -88,26 +72,18 @@ export const pathWithBunBin = (
   return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin }
 }
 
-/** Prepare a child environment, giving the verified search path precedence over all PATH aliases. */
+/** Prepare a child environment, giving the verified search path precedence. */
 export const shellRunEnvironment = (
   env: Env,
   child: Env | undefined,
   path: { readonly key: string; readonly value: string },
   searchPath: string | undefined,
-) => {
-  const merged = { ...env, ...child }
-  const omit =
-    searchPath !== undefined && process.platform === "win32"
-      ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH"))
-      : undefined
-  return { ...definedEnv(merged, omit), [path.key]: searchPath ?? path.value }
-}
+) => ({ ...definedEnv({ ...env, ...child }), [path.key]: searchPath ?? path.value })
 
 /**
  * How a lookup trusts PATH for a program that runs with arguments the model controls: only absolute
  * entries count, so a relative or empty entry (`.`, `bin`, `::`) cannot make a repository's own
- * program the answer; nothing inside the working directory is found; and on Windows only an `.exe`
- * is, since a `.cmd` or `.bat` shim would hand those arguments to `cmd.exe`.
+ * program the answer, and nothing inside the working directory is found.
  */
 export interface StrictLookup {
   /** The working directory of the call. */
@@ -132,14 +108,8 @@ export interface WhichOptions {
   readonly strict?: StrictLookup
 }
 
-/** Compare Win32 filesystem aliases without treating a device namespace as an ordinary drive. */
-export const comparableToolPath = (api: typeof posix, path: string): string => {
-  if (api !== win32) return path
-  if (/^\\\\\?\\[a-z]:\\/i.test(path)) return win32.normalize(path.slice(4))
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win32.normalize(`\\\\${path.slice(8)}`)
-  return win32.normalize(path)
-}
+/** Normalize a tool path for comparison. */
+export const comparableToolPath = (_api: typeof posix, path: string): string => path
 
 /** Whether `path` is `parent` or below it, by the path rules of `api`. */
 const isInside = (api: typeof posix, parent: string, path: string): boolean => {
@@ -230,30 +200,25 @@ const strictWhich = (
   strict: StrictLookup,
   lookup = which,
 ): string | null => {
-  const windows = (strict.platform ?? process.platform) === "win32"
-  const api = windows ? win32 : posix
-  if (!api.isAbsolute(strict.cwd)) return null
+  if (!posix.isAbsolute(strict.cwd)) return null
   // Injected lookups model non-native paths. Real lookups also exclude resolved locations.
   const excluded =
     strict.which === undefined
-      ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true })
+      ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true })
       : [strict.cwd]
   if (excluded === undefined) return null
   const excludedPath = (candidate: string) =>
-    excluded.some((root) => isInside(api, root, candidate))
-  const trusted = path
-    .split(windows ? ";" : ":")
-    .filter((entry) => api.isAbsolute(entry) && !excludedPath(entry))
+    excluded.some((root) => isInside(posix, root, candidate))
+  const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry))
   if (trusted.length === 0) return null
   const acceptable = (found: string | null): found is string => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found)) return false
-    if (windows && !found.toLowerCase().endsWith(".exe")) return false
+    if (found === null || !posix.isAbsolute(found) || excludedPath(found)) return false
     if (strict.which === undefined) {
       try {
         const physical = realpathSync(found)
         if (
           excludedPath(physical) ||
-          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+          (strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
         )
           return false
       } catch {
@@ -263,7 +228,7 @@ const strictWhich = (
     return true
   }
   if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") })
+    const found = strict.which(command, { PATH: trusted.join(":") })
     return acceptable(found) ? found : null
   }
   for (const directory of trusted) {
@@ -362,8 +327,6 @@ export class Shell extends Context.Service<
 >()("holyagent/Shell") {
   /** The real implementation, backed by the Bun Shell, for the environment of the process. */
   static readonly live = (env: Env) => {
-    // A plain copy of the names and values, because Windows hands out `process.env` with
-    // case-insensitive names that a spread flattens to the real one (`Path`).
     const bunBin = pathWithBunBin(
       { ...env },
       { home: homeDirectory(env), bunInstall: env.BUN_INSTALL },
@@ -377,25 +340,14 @@ export class Shell extends Context.Service<
             options.replaceEnv === true
               ? definedEnv(options.env ?? {})
               : shellRunEnvironment(env, options.env, bunBin, options.searchPath)
-          const found =
-            process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null
-          const batch =
-            found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined
-          if (batch !== undefined && !batch.ok)
-            return Effect.succeed({ exitCode: 127, stdout: "", stderr: batch.reason })
-          return spawn(
-            batch?.ok === true ? "cmd.exe" : command,
-            batch?.ok === true ? batch.args : args,
-            {
-              cwd: options.cwd,
-              env: runEnv,
-              stdin: options.input,
-              ...(options.replaceEnv === true ? { singleProcess: true as const } : {}),
-              ...(options.maxOutputBytes === undefined
-                ? {}
-                : { maxOutputBytes: options.maxOutputBytes }),
-            },
-          ).pipe(
+          return spawn(command, args, {
+            cwd: options.cwd,
+            env: runEnv,
+            stdin: options.input,
+            ...(options.maxOutputBytes === undefined
+              ? {}
+              : { maxOutputBytes: options.maxOutputBytes }),
+          }).pipe(
             Effect.map((result) => ({
               exitCode: result.code,
               stdout: new TextDecoder().decode(result.stdout),

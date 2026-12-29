@@ -45,8 +45,7 @@ const noteFile = (directory: string, assignmentId: string) =>
 export const writeLaunchNote = (directory: string, note: LaunchNote) =>
   ensureLocalDirectory(directory).pipe(
     Effect.andThen(encodeJson(LaunchNote, note)),
-    // The rename that replaces an earlier note of the Assignment can be refused for a moment on
-    // Windows while another process reads that note.
+    // Retry briefly if replacing an earlier note races with another reader.
     Effect.flatMap((text) =>
       commitFile(noteFile(directory, note.assignmentId), text).pipe(
         Effect.retry({ schedule: Schedule.spaced("25 millis"), times: 3 }),
@@ -78,8 +77,8 @@ export const pendingLaunches = (directory: string) =>
     )
     const read: Array<PendingLaunch> = []
     for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-      // A note being replaced by its Assignment's next launch can be refused to a reader for a
-      // moment on Windows; it is read by the next call, so it is skipped here, not a failure.
+      // A note being replaced by its Assignment's next launch can be refused to a reader briefly;
+      // it is read by the next call, so it is skipped here, not a failure.
       const text = yield* readText(join(folder, name)).pipe(
         Effect.orElseSucceed((): string | undefined => undefined),
       )

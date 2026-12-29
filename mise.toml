@@ -12,10 +12,10 @@ arbitre = "3"
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
 # updater refreshes it (`mise run deps:update`) and `deps:check` fails when it is stale.
 lockfile = true
-# The platforms CI runs on: ubuntu-latest, macos-latest and windows-latest. The updater passes this
+# The platforms CI runs on: ubuntu-latest and macos-latest (Apple silicon). The updater passes this
 # list to `mise lock`, because mise adds the current platform otherwise and the result would depend
 # on the machine that ran it.
-lockfile_platforms = ["linux-x64", "macos-arm64", "windows-x64"]
+lockfile_platforms = ["linux-x64", "macos-arm64"]
 
 # Package scripts and hk delegate to these tasks. Tools resolve from the frozen lockfile.
 
@@ -95,7 +95,7 @@ description = "Run the test suite and rewrite scripts/test-timings.json with the
 run = "{{vars.lease}} bun test --timeout 30000 --parallel --timings=scripts/test-timings.json --update-timings"
 
 [tasks."test:os"]
-# The macOS and Windows jobs run this instead of `test`; the Linux `tests` jobs run the full suite or
+# The macOS job runs this instead of `test`; the Linux `tests` jobs run the full suite or
 # the impacted tests. The script passes the listed files to `bun test` as arguments, so no shell
 # globs or quotes them. On a pull request run not into main (or with `-- --base <ref>`) it runs only
 # the listed files the change can affect, as `test:impact` chooses them; every other run covers the

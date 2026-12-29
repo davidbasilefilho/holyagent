@@ -8134,7 +8134,7 @@ var syncCron = (minutes) => {
 };
 var SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
 var isSyncInterval = (value) => typeof value === "number" && syncCron(value) !== undefined;
-var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+var SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed5(value)));
 var VcsSettings = Struct({
@@ -8986,7 +8986,7 @@ var hintOf = (row, offer) => {
   if (providerOf(row, offer) !== undefined)
     return "Enable each provider you want HolyAgent to use. This does not choose a default model.";
   if (row === "deviceAccess")
-    return offer.deviceSetup === true ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow permitted Android downloads. A fresh Windows SDK needs the official tools ZIP you download from Google and your own license review; setup shows how to resume. Setup does not accept licenses or change system settings.` : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
+    return offer.deviceSetup === true ? `Prepare the simulator and verify readiness before enabling device access. ${offer.device === undefined ? "No installed SDK or Xcode was found." : `Found ${offer.device}, not yet verified.`} Select to allow permitted Android downloads. Setup does not accept licenses or change system settings.` : `Lets agents use the iOS simulator or an Android emulator. Found: ${offer.device ?? "no device host"}.`;
   if (row === "worktrees")
     return "New T3 Code threads start in their own git worktree instead of the local checkout.";
   const capability = capabilityOf(row, offer);

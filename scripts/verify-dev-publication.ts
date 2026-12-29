@@ -353,15 +353,11 @@ const auditPackage = (
               // An allowlist keeps npm auth, NODE_OPTIONS and CI credentials out of the child.
               PATH: process.env["PATH"] ?? "",
               HOME: home,
-              USERPROFILE: home,
               TMPDIR: cwd,
               TMP: cwd,
               TEMP: cwd,
               NODE_USE_SYSTEM_CA: "1",
               ...proxyEnvironment(),
-              ...(process.platform === "win32" && process.env["SYSTEMROOT"]
-                ? { SYSTEMROOT: process.env["SYSTEMROOT"] }
-                : {}),
             },
           )
         // A nonzero exit right after publication has passed on a rerun of the same bytes, so the

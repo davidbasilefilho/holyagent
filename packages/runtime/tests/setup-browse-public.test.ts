@@ -256,38 +256,6 @@ const choiceSession = async (options: {
 }
 
 describe("public setup's OpenCode Browse choice", () => {
-  test.skipIf(process.platform !== "win32")(
-    "selected Helium Default pairs only when opening a new pairing cannot replace an existing record",
-    async () => {
-      const browser = browserDirectories(env(), "win32").find(({ name }) => name === "Helium")
-      if (browser === undefined) throw new Error("missing synthetic Helium browser")
-      const executable = join(env().LOCALAPPDATA, "imput", "Helium", "Application", "chrome.exe")
-      await mkdir(dirname(executable), { recursive: true })
-      await writeFile(executable, "synthetic executable; never run")
-      await json(join(browser.directory, "Local State"), {
-        profile: { info_cache: { Default: {} } },
-      })
-      await json(join(browser.directory, "Default", "Preferences"), {
-        extensions: { settings: { [BROWSE_EXTENSION_IDS[0]!]: {} } },
-      })
-      await paired(1)
-      const before = await readFile(browsePairingFile(env()), "utf8")
-      const pending = await choiceSession({ select: true, browserIds: ["helium"], combined: true })
-      expect(pending.offeredBrowserIds).toContain("helium")
-      expect(pending.calls).toEqual([])
-      expect(JSON.stringify(pending.result)).toContain("Helium, Default: pending")
-      expect(JSON.stringify(pending.result)).toContain("connection not verified for this profile")
-      expect(await readFile(browsePairingFile(env()), "utf8")).toBe(before)
-
-      await rm(browsePairingFile(env()))
-      await rm(receipt(), { force: true })
-      const fresh = await choiceSession({ select: true, browserIds: ["helium"], combined: true })
-      expect(fresh.calls).toEqual([`bunx --package ${PIN} browse pair`])
-      expect(JSON.stringify(fresh.result)).toContain("a new connection was seen")
-      expect(JSON.stringify(fresh.result)).toContain("did not verify the local profile identity")
-    },
-  )
-
   test.skipIf(process.platform !== "linux")(
     "named Codex opens the official store if needed only after reviewed apply and terminal restore",
     async () => {

@@ -47,12 +47,13 @@ describe("the Chromium a machine provides for the headless browser", () => {
     expect(
       find(
         {},
-        [`${PREINSTALLED_BROWSERS}/chromium-1/chrome-mac/Chromium.app/Contents/MacOS/Chromium`],
+        [
+          `${PREINSTALLED_BROWSERS}/chromium-1/chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium`,
+        ],
         "darwin",
       ),
-    ).toBe(`${PREINSTALLED_BROWSERS}/chromium-1/chrome-mac/Chromium.app/Contents/MacOS/Chromium`)
-    expect(find({}, [`${PREINSTALLED_BROWSERS}/chromium-1/chrome-win/chrome.exe`], "win32")).toBe(
-      "\\opt\\pw-browsers\\chromium-1\\chrome-win\\chrome.exe",
+    ).toBe(
+      `${PREINSTALLED_BROWSERS}/chromium-1/chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium`,
     )
   })
 
@@ -73,8 +74,7 @@ describe("the Chromium a machine provides for the headless browser", () => {
   test("the PATH lookup reads the environment it is given", () => {
     const folder = mkdtempSync(join(tmpdir(), "holyagent-chromium-"))
     try {
-      const name = process.platform === "win32" ? "fake-chromium.cmd" : "fake-chromium"
-      const file = join(folder, name)
+      const file = join(folder, "fake-chromium")
       writeFileSync(file, "")
       chmodSync(file, 0o755)
       const env = { HOLYAGENT_CHROMIUM_PATH: "fake-chromium", PATH: folder }

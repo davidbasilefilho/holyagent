@@ -1,5 +1,5 @@
 import { get } from "node:http"
-import { posix, win32 } from "node:path"
+import { posix } from "node:path"
 
 import { fileSystem } from "@holyagent/core/ports/filesystem.ts"
 import { type Env, firstNonEmpty } from "@holyagent/core/setup/environment.ts"
@@ -53,32 +53,16 @@ export const browseRelaySafe: BrowseRelayProbe = (port) =>
 export const checkLocalBrowseRelay = Effect.fn("checkBrowseDesktopRelay")(function* (
   env: Env,
   probe: BrowseRelayProbe,
-  platform: NodeJS.Platform = process.platform,
+  _platform: NodeJS.Platform = process.platform,
 ) {
   const refuse = (message: string) => new SetupFailure({ message })
-  const windows = platform === "win32"
-  const path = windows ? win32 : posix
-  const absolute = (candidate: string) => {
-    if (!path.isAbsolute(candidate)) return false
-    if (!windows || /^[a-z]:[\\/]/i.test(candidate)) return true
-    if (candidate.startsWith("\\\\?\\"))
-      return /^(?:[a-z]:\\|unc\\[^\\]+\\[^\\]+(?:\\|$))/i.test(candidate.slice(4))
-    return /^[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+(?:[\\/]|$)/.test(candidate)
-  }
+  const path = posix
+  const absolute = (candidate: string) => path.isAbsolute(candidate)
   const custom = firstNonEmpty(env.OPENCODE_BROWSER_HOME)
   if (custom !== undefined && !absolute(custom))
     return yield* refuse("OPENCODE_BROWSER_HOME must be fully qualified for automatic pairing")
-  // Match the npm package's native relay path resolution, not a Windows/Unix shell fallback.
-  const home = env.HOME ?? env.USERPROFILE
-  const xdgDirectories = [env.XDG_CONFIG_HOME, env.XDG_STATE_HOME, env.XDG_DATA_HOME]
-  if (
-    custom === undefined &&
-    windows &&
-    xdgDirectories.some((dir) => dir !== undefined && path.isAbsolute(dir) && !absolute(dir))
-  )
-    return yield* refuse(
-      "Browse cannot verify a Windows XDG path without a complete drive or UNC share",
-    )
+  // Match the npm package's native relay path resolution, not a shell fallback.
+  const home = env.HOME
   const root = (xdg: string | undefined, folder: string) =>
     custom ??
     (xdg !== undefined && absolute(xdg)

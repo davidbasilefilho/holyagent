@@ -173,8 +173,7 @@ const initialTerminal = (path: string, authorize: unknown, supplied: boolean, gu
         : fail(path, "terminal migration authority is unavailable or revoked"),
   })
 
-const matchesMode = (mode: bigint, expected: number) =>
-  process.platform === "win32" || (mode & 0o111n) === BigInt(expected & 0o111)
+const matchesMode = (mode: bigint, expected: number) => (mode & 0o111n) === BigInt(expected & 0o111)
 
 /**
  * Publish absent postimages with an exclusive hard link; existing matching files are unchanged.
@@ -245,7 +244,7 @@ export const publishMigrationFiles = <E, R>(options: {
               const info = await handle.stat({ bigint: true })
               identity = { dev: info.dev, ino: info.ino }
               await handle.writeFile(Buffer.from(file.content, "base64"))
-              if (process.platform !== "win32") await handle.chmod(file.mode & 0o777)
+              await handle.chmod(file.mode & 0o777)
               await handle.sync()
             } finally {
               await handle.close()
@@ -425,6 +424,6 @@ export const readMigrationSource = (options: { readonly root: string; readonly p
     await recheck(checked, options.path)
     return {
       bytes: value.bytes,
-      mode: process.platform !== "win32" && (value.info.mode & 0o111n) !== 0n ? 0o100755 : 0o100644,
+      mode: (value.info.mode & 0o111n) !== 0n ? 0o100755 : 0o100644,
     }
   })

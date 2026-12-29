@@ -46,8 +46,8 @@ const underUserSystemd = (): boolean =>
 /**
  * The command line that runs `argv` under a ceiling of its own on processes and memory, so that a
  * heavy command that runs away stops alone and leaves the machine and the session usable. It is
- * `argv` itself where the system has no such ceiling (macOS, Windows, a process that the user's
- * systemd did not start) and for a program that does not exist, whose error stays its own.
+ * `argv` itself where the system has no such ceiling (macOS, a process that the user's systemd did
+ * not start) and for a program that does not exist, whose error stays its own.
  *
  * `systemd-run --scope` becomes the command, so its process id, signals and exit code are the
  * command's, and the limits that already hold for the caller go on holding.

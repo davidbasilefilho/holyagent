@@ -3,12 +3,7 @@ import { writeFile } from "node:fs/promises"
 import { delimiter, join } from "node:path"
 
 import { toPosix } from "@holyagent/core/domain/paths.ts"
-import {
-  fetchEnvironment,
-  fetchRemoteBranch,
-  killGroup,
-  releaseGroup,
-} from "@holyagent/core/state/tree.ts"
+import { fetchEnvironment, fetchRemoteBranch, releaseGroup } from "@holyagent/core/state/tree.ts"
 import { $ } from "bun"
 import { Effect, Exit } from "effect"
 
@@ -227,36 +222,14 @@ describe("the fetch of the remote state branch", () => {
 
     test("a failed use kills the group of a running child but not of one that already exited", async () => {
       const calls = await recording(async () => {
-        await Effect.runPromise(releaseGroup({ pid: 4242, kill, exitCode: null }, failed, "linux"))
-        await Effect.runPromise(releaseGroup({ pid: 4343, kill, exitCode: 0 }, failed, "linux"))
-        await Effect.runPromise(releaseGroup({ pid: 4444, kill, exitCode: 128 }, failed, "linux"))
-        await Effect.runPromise(
-          releaseGroup({ pid: 4545, kill, exitCode: null }, Exit.succeed(0), "linux"),
-        )
+        await Effect.runPromise(releaseGroup({ pid: 4242, kill, exitCode: null }, failed))
+        await Effect.runPromise(releaseGroup({ pid: 4343, kill, exitCode: 0 }, failed))
+        await Effect.runPromise(releaseGroup({ pid: 4444, kill, exitCode: 128 }, failed))
+        await Effect.runPromise(releaseGroup({ pid: 4545, kill, exitCode: null }, Exit.succeed(0)))
       })
 
       expect(calls).toEqual([[-4242, "SIGKILL"]])
     })
-
-    test.skipIf(process.platform === "win32")(
-      "on Windows the tree kill runs the system taskkill.exe, never a taskkill found by name",
-      async () => {
-        const dir = await scratch("holyagent-taskkill-")
-        const marker = join(dir, "ran")
-        const planted = join(dir, "taskkill")
-        await Bun.write(planted, `#!/bin/sh\ntouch "${marker}"\n`)
-        await $`chmod +x ${planted}`
-        const saved = process.env["PATH"]
-        process.env["PATH"] = `${dir}:${saved ?? ""}`
-        try {
-          await Effect.runPromise(killGroup({ pid: 2_000_000_000, kill: () => undefined }, "win32"))
-        } finally {
-          process.env["PATH"] = saved
-        }
-
-        expect(await Bun.file(marker).exists()).toBe(false)
-      },
-    )
   })
 
   test("a fetch killed at its timeout leaves no helper process running", async () => {

@@ -12517,7 +12517,7 @@ var DEFAULT_SYNC_INTERVAL = 30, MINUTES_PER_DAY, syncCron = (minutes) => {
 var init_sync_interval = __esm(() => {
   MINUTES_PER_DAY = 24 * 60;
   SYNC_INTERVALS = Array.from({ length: MINUTES_PER_DAY }, (_, index) => index + 1).filter((minutes) => syncCron(minutes) !== undefined);
-  SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux, macOS and Windows: ${SYNC_INTERVALS.join(", ")}`;
+  SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 });
 
 var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, KIMI_ROOT = "k3.1-pro", KIMI_SPECIALIST = "kimi-for-coding", kimi = (model, thinking) => ({ model, thinking }), KIMI_ROUTES, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
@@ -15014,42 +15014,17 @@ var init_lease = __esm(() => {
 });
 
 import { spawn as spawnChild } from "child_process";
-import { win32 } from "path";
-var taskkillCommand = (pid, env = process.env) => {
-  const named = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
-  const root = /^[a-z]:[/\\]/i.test(named) ? named : "C:\\Windows";
-  return {
-    program: win32.join(root, "System32", "taskkill.exe"),
-    args: ["/pid", String(pid), "/T", "/F"],
-    cwd: root
-  };
-}, killGroup = (child, platform = process.platform, timeout = 0) => {
+var killGroup = (child) => {
   const pid = child.pid ?? 0;
   const real = Number.isInteger(pid) && pid > 1;
   const alone = try_2(() => child.kill("SIGKILL")).pipe(ignore2);
-  if (platform !== "win32")
-    return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
-  if (!real)
-    return alone;
-  const { program, args, cwd } = taskkillCommand(pid);
-  return callback2((done) => {
-    const killer = spawnChild(program, args, {
-      cwd,
-      timeout,
-      killSignal: "SIGKILL",
-      stdio: "ignore",
-      windowsHide: true
-    });
-    killer.once("error", () => done(void_3));
-    killer.once("close", () => done(void_3));
-  }).pipe(catchDefect2(() => void_3), andThen2(alone));
+  return real ? try_2(() => void process.kill(-pid, "SIGKILL")).pipe(catch_2(() => alone)) : void_3;
 }, spawn = (program, args, options) => callback2((resume) => {
   const child = spawnChild(program, args, {
     cwd: options.cwd,
     env: options.env,
-    detached: process.platform !== "win32",
-    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"],
-    windowsHide: true
+    detached: true,
+    stdio: options.discard === true ? ["ignore", "ignore", "ignore"] : ["pipe", "pipe", "pipe"]
   });
   if (child.pid !== undefined)
     options.onStart?.(child.pid);
@@ -15085,9 +15060,7 @@ var taskkillCommand = (pid, env = process.env) => {
   return suspend2(() => {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined)
       return void_3;
-    const killed = process.platform === "win32" && options.singleProcess === true ? sync2(() => {
-      child.kill("SIGKILL");
-    }) : killGroup(child);
+    const killed = killGroup(child);
     const exited = callback2((done) => {
       const finish = () => done(void_3);
       child.once("exit", finish);
@@ -15283,12 +15256,10 @@ var init_lock = __esm(() => {
 
 var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
 
-import { execFile } from "child_process";
 import { createHash as createHash4 } from "crypto";
 import { constants } from "fs";
 import { link as link4, lstat as lstat5, mkdir as mkdir5, open as open3, readdir as readdir2, realpath as realpath2, rename as rename4, rm as rm3 } from "fs/promises";
 import { basename as basename2, dirname as dirname5, isAbsolute as isAbsolute2, join as join6, resolve as resolve4 } from "path";
-import { promisify } from "util";
 var MigrationJournalFile, MigrationJournalSource, MigrationJournalPhase, MigrationJournal, MigrationJournalError, MAX_BYTES, OID, FINGERPRINT, PHASES, decode2, invalid3 = (location, reason) => new MigrationJournalError({ path: location.path, reason }), canonicalAbsolute = (path) => isAbsolute2(path) && resolve4(path) === path, isMissing = (cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT", validate2 = (location, value) => {
   let record;
   try {
@@ -15308,136 +15279,13 @@ var MigrationJournalFile, MigrationJournalSource, MigrationJournalPhase, Migrati
   if (!canonicalAbsolute(record.sourceRoot) || !canonicalAbsolute(record.targetRoot) || record.sourceRoot !== location.sourceRoot || record.targetRoot !== location.targetRoot || !/^[A-Za-z0-9_-]{1,128}$/.test(record.transaction) || !validBranch || ![record.parent, record.commit, record.tree].every((oid) => OID.test(oid)) || ![record.indexBefore, record.indexAfter].every((hash) => FINGERPRINT.test(hash)) || !unique(filePaths) || !unique(sourcePaths) || !record.files.every((file) => (file.before === null || OID.test(file.before)) && OID.test(file.after) && (file.mode === 33188 || file.mode === 33261) && validContent(file.content) && matchesBlob(file)) || !record.source.every((file) => OID.test(file.digest)))
     throw invalid3(location, "invalid journal fields or root binding; inspect it before retrying");
   return record;
-}, owner = (info) => (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) && (info.mode & 0o022n) === 0n, runWindowsAcl, windowsAclCheck = `
-$ErrorActionPreference = 'Stop'
-$step = 'identify'
-try {
-  $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  $allowed = @($identity.Value, 'S-1-5-18', 'S-1-5-32-544')
-  $parent = $env:HOLYAGENT_JOURNAL_ACL_PARENT
-  if ($env:HOLYAGENT_JOURNAL_ACL_CREATE -eq '1') {
-    # Only the final, new private directory may be created here; leave existing ACLs alone.
-    if (-not [IO.Directory]::Exists([IO.Path]::GetDirectoryName($parent))) {
-      'missing-ancestor'; exit 0
-    }
-    $step = 'build-directory-dacl'
-    $security = [Security.AccessControl.DirectorySecurity]::new()
-    $security.SetAccessRuleProtection($true, $false)
-    $security.SetOwner($identity)
-    foreach ($sid in $allowed) {
-      $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-        [Security.Principal.SecurityIdentifier]::new($sid),
-        [Security.AccessControl.FileSystemRights]::FullControl,
-        ([Security.AccessControl.InheritanceFlags]::ContainerInherit -bor
-         [Security.AccessControl.InheritanceFlags]::ObjectInherit),
-        [Security.AccessControl.PropagationFlags]::None,
-        [Security.AccessControl.AccessControlType]::Allow)
-      $security.AddAccessRule($rule)
-    }
-    $step = 'create-directory'
-    [void][IO.Directory]::CreateDirectory($parent, $security)
-    'ok'; exit 0
-  }
-  $sidType = [Security.Principal.SecurityIdentifier]
-  $paths = @($parent, $env:HOLYAGENT_JOURNAL_ACL_FILE)
-  foreach ($path in $paths) {
-    if ([string]::IsNullOrEmpty($path)) { continue }
-    if ([IO.Directory]::Exists($path)) {
-      $step = 'get-directory-acl'
-      $acl = [IO.Directory]::GetAccessControl($path)
-    } else {
-      $step = 'get-file-acl'
-      $acl = [IO.File]::GetAccessControl($path)
-    }
-    $step = 'get-owner'
-    $owner = $acl.GetOwner($sidType)
-    if ($null -eq $owner -or $allowed -notcontains $owner.Value) { 'untrusted-owner'; exit 0 }
-    # A NULL DACL permits everyone; only an explicit discretionary ACL qualifies.
-    $step = 'encode-descriptor'
-    $bytes = $acl.GetSecurityDescriptorBinaryForm()
-    $step = 'decode-descriptor'
-    $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
-    if ($null -eq $raw.DiscretionaryAcl) { 'missing-dacl'; exit 0 }
-    $dacl = $raw.DiscretionaryAcl
-    $step = 'count-aces'
-    $count = $dacl.Count
-    for ($index = 0; $index -lt $count; $index++) {
-      # Use the typed indexer; avoid Windows PowerShell's non-generic collection adapter.
-      $step = 'index-ace'
-      $ace = $dacl.get_Item($index)
-      if ($ace -isnot [Security.AccessControl.CommonAce]) { 'unsupported-ace'; exit 0 }
-      $step = 'inspect-ace-flags'
-      $qualifier = [int]$ace.AceQualifier
-      $flags = [int]$ace.AceFlags
-      $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
-      $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
-      if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0) {
-        $step = 'inspect-ace-sid'
-        if ($allowed -notcontains $ace.SecurityIdentifier.Value) { 'untrusted-grant'; exit 0 }
-      }
-    }
-  }
-  'ok'
-} catch {
-  $exception = $_.Exception
-  while ($null -ne $exception.InnerException) { $exception = $exception.InnerException }
-  'acl-operation-failed:{0}:{1}:{2:X8}' -f $step, $exception.GetType().Name, $exception.HResult
-}
-exit 0
-`, windowsAclProblem = async (parent, options = {}) => {
-  const system = process.env["SystemRoot"] ?? process.env["SYSTEMROOT"] ?? process.env["windir"];
-  if (system === undefined || !isAbsolute2(system))
-    return "missing Windows system directory";
+}, owner = (info) => (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) && (info.mode & 0o022n) === 0n, ensureMigrationJournalDirectory = async (directory) => {
   try {
-    const { stdout } = await runWindowsAcl(join6(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      Buffer.from(windowsAclCheck, "utf16le").toString("base64")
-    ], {
-      env: {
-        SystemRoot: system,
-        HOLYAGENT_JOURNAL_ACL_PARENT: parent,
-        ...options.file === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_FILE: options.file },
-        ...options.create === undefined ? {} : { HOLYAGENT_JOURNAL_ACL_CREATE: "1" }
-      },
-      windowsHide: true,
-      timeout: 60000
-    });
-    const result = stdout.trim();
-    if (result === "ok")
-      return;
-    if (/^acl-operation-failed:[a-z-]+:[a-zA-Z]{1,60}:[0-9A-F]{8}$/.test(result))
-      return result;
-    return [
-      "untrusted-owner",
-      "missing-dacl",
-      "unsupported-ace",
-      "untrusted-grant",
-      "missing-ancestor"
-    ].includes(result) ? result : "invalid ACL check response";
+    await mkdir5(directory, { mode: 448 });
   } catch (cause) {
-    if (typeof cause === "object" && cause !== null && "killed" in cause && cause.killed === true)
-      return "Windows ACL check timed out or was terminated";
-    return "cannot run Windows ACL check";
+    if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
+      throw cause;
   }
-}, ensureMigrationJournalDirectory = async (directory) => {
-  if (process.platform !== "win32") {
-    try {
-      await mkdir5(directory, { mode: 448 });
-    } catch (cause) {
-      if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
-        throw cause;
-    }
-    return;
-  }
-  const ancestor = dirname5(directory);
-  if (!canonicalAbsolute(directory) || await realpath2(ancestor) !== ancestor)
-    throw new Error("journal directory ancestor is not a canonical directory");
-  const problem = await windowsAclProblem(directory, { create: true });
-  if (problem !== undefined)
-    throw new Error(`cannot create private journal directory: ${problem}`);
 }, temporaryAlias = async (location, info) => {
   const prefix = `${basename2(location.path)}.`;
   const names = await readdir2(dirname5(location.path));
@@ -15476,7 +15324,7 @@ exit 0
       lstat5(location.sourceRoot, { bigint: true }),
       lstat5(location.targetRoot, { bigint: true })
     ]);
-    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || process.platform !== "win32" && !owner(directory))
+    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || !owner(directory))
       throw invalid3(location, "journal parent or trusted roots are not private canonical directories");
   } catch (cause) {
     if (cause instanceof MigrationJournalError)
@@ -15498,18 +15346,10 @@ exit 0
       handle.stat({ bigint: true }),
       lstat5(location.path, { bigint: true })
     ]);
-    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || process.platform !== "win32" && (!owner(info) || (info.mode & 0o077n) !== 0n) || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
+    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || !owner(info) || (info.mode & 0o077n) !== 0n || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
       throw invalid3(location, "journal is not an owned private regular file");
     if (info.nlink !== 1n && !(info.nlink === 2n && (await temporaryAlias(location, info)).length === 1))
       throw invalid3(location, "journal has an unexpected hard link");
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname5(location.path), { file: location.path });
-      if (problem !== undefined)
-        throw invalid3(location, `journal or its parent does not have a private access list: ${problem}`);
-      const checkedPath = await lstat5(location.path, { bigint: true });
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid3(location, "journal changed while verifying its access list");
-    }
     const text = await handle.readFile("utf8");
     if (Buffer.byteLength(text) > MAX_BYTES)
       throw invalid3(location, "journal exceeds size limit");
@@ -15524,8 +15364,6 @@ exit 0
     await handle.close();
   }
 }, syncDirectory = async (location) => {
-  if (process.platform === "win32")
-    return;
   const directory = await open3(dirname5(location.path), "r");
   try {
     await directory.sync();
@@ -15544,20 +15382,7 @@ exit 0
   const temporary = `${location.path}.${crypto.randomUUID()}.tmp`;
   let handle;
   try {
-    if (process.platform === "win32")
-      await checkLocation(location);
     handle = await open3(temporary, "wx", 384);
-    if (process.platform === "win32") {
-      const problem = await windowsAclProblem(dirname5(location.path), { file: temporary });
-      if (problem !== undefined)
-        throw invalid3(location, `cannot create a private journal in this directory: ${problem}`);
-      const [info, checkedPath] = await Promise.all([
-        handle.stat({ bigint: true }),
-        lstat5(temporary, { bigint: true })
-      ]);
-      if (checkedPath.isSymbolicLink() || !sameMigrationIdentity(checkedPath, info))
-        throw invalid3(location, "temporary journal changed while verifying its access list");
-    }
     await handle.writeFile(contents, "utf8");
     await handle.sync();
     await handle.close();
@@ -15666,7 +15491,6 @@ var init_migration_journal = __esm(() => {
     "source-cleaned"
   ];
   decode2 = decodeUnknownSync(MigrationJournal, { onExcessProperty: "error" });
-  runWindowsAcl = promisify(execFile);
 });
 
 import { createHash as createHash5, randomUUID } from "crypto";
@@ -15768,7 +15592,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
     terminal(path, authorize, guard);
   },
   catch: (cause) => cause instanceof MigrationFilesError ? cause : fail6(path, "terminal migration authority is unavailable or revoked")
-}), matchesMode = (mode, expected) => process.platform === "win32" || (mode & 0o111n) === BigInt(expected & 73), publishMigrationFiles = (options) => gen2(function* () {
+}), matchesMode = (mode, expected) => (mode & 0o111n) === BigInt(expected & 73), publishMigrationFiles = (options) => gen2(function* () {
   yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
   const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
   for (const file of files) {
@@ -15812,8 +15636,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
           const info = await handle.stat({ bigint: true });
           identity = { dev: info.dev, ino: info.ino };
           await handle.writeFile(Buffer.from(file.content, "base64"));
-          if (process.platform !== "win32")
-            await handle.chmod(file.mode & 511);
+          await handle.chmod(file.mode & 511);
           await handle.sync();
         } finally {
           await handle.close();
@@ -15921,7 +15744,7 @@ var MigrationFilesError, fail6 = (path, reason) => new MigrationFilesError({ pat
   await recheck(checked, options.path);
   return {
     bytes: value.bytes,
-    mode: process.platform !== "win32" && (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
+    mode: (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
   };
 });
 var init_migration_files = __esm(() => {
@@ -16588,7 +16411,7 @@ function resolveState(cwd, env, ensure, online = true, patience, authorize = voi
     return { root: top, directory, resolved };
   });
 }
-var DEFAULT_STATE_BRANCH = "holyagent/state", REPOSITORY_VARIABLES, gitEnvironment = (env) => definedEnv({ ...process.env, ...env }, REPOSITORY_VARIABLES), git2 = (cwd, env, args, input) => spawn("git", process.platform === "win32" ? ["-c", "core.longpaths=true", ...args] : args, {
+var DEFAULT_STATE_BRANCH = "holyagent/state", REPOSITORY_VARIABLES, gitEnvironment = (env) => definedEnv({ ...process.env, ...env }, REPOSITORY_VARIABLES), git2 = (cwd, env, args, input) => spawn("git", args, {
   cwd,
   env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
   stdin: input
@@ -16753,11 +16576,9 @@ ${ran.stdout}`.trim().split(`
   "origin",
   `+refs/heads/${branch}:refs/remotes/origin/${branch}`
 ], timeout)))), flatMap2((code) => code === 0 ? refExists(top, env, `refs/remotes/origin/${branch}`) : succeed6(false))), migrationSweepPath = (common, branch) => join10(common, "holyagent", `${worktreeFolder(branch)}.migration-sweep`), checkSweepFile = (path, info) => {
-  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || process.platform !== "win32" && ((info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid()))
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || (info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid())
     throw new Error(`unsafe migration sweep marker: ${path}`);
 }, syncSweepDirectory = async (path) => {
-  if (process.platform === "win32")
-    return;
   const dir = await open6(dirname7(path), "r");
   try {
     await dir.sync();
@@ -17156,7 +16977,7 @@ ${ran.stdout}`.trim().split(`
   ]);
   if (both.code !== 0)
     return yield* locateByParts(cwd, env);
-  const [top = "", common = "", rest, ...more] = both.stdout.split(process.platform === "win32" ? /\r?\n/ : `
+  const [top = "", common = "", rest, ...more] = both.stdout.split(`
 `);
   if (rest !== "" || more.length > 0 || top === "" || common === "")
     return yield* locateByParts(cwd, env);
@@ -17177,8 +16998,7 @@ ${ran.stdout}`.trim().split(`
   if (commonResult.code !== 0)
     return yield* failed(cwd, ["rev-parse"], commonResult);
   const gitPath = (text) => {
-    const ending = process.platform === "win32" && text.endsWith(`\r
-`) ? 2 : text.endsWith(`
+    const ending = text.endsWith(`
 `) ? 1 : 0;
     return fromGitPath(ending === 0 ? text : text.slice(0, -ending));
   };
@@ -17958,29 +17778,9 @@ var init_quota = __esm(() => {
   ]);
 });
 
-var UNQUOTABLE, BARE_SYNTAX, cmdExeArguments = (command, args) => {
-  for (const word of [command, ...args]) {
-    if (UNQUOTABLE.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as syntax (a quote, %, ^, ! or control character)`
-      };
-    if (BARE_SYNTAX.test(word) && !/[ \t]/.test(word))
-      return {
-        ok: false,
-        reason: `cmd.exe would read part of ${JSON.stringify(word)} as an operator (& | < > or a parenthesis), since it holds no space to be quoted for`
-      };
-  }
-  return { ok: true, args: ["/d", "/s", "/c", "call", command, ...args] };
-}, isBatchFile = (path) => /\.(?:cmd|bat)$/i.test(path);
-var init_cmd = __esm(() => {
-  UNQUOTABLE = /["%^!]|\p{Cc}/u;
-  BARE_SYNTAX = /[&|<>()]/;
-});
-
 import { homedir as homedir2 } from "os";
 import { join as join17 } from "path";
-var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== ""), nativeEnvValue = (env, key, platform = process.platform) => env[key] ?? (platform === "win32" ? Object.entries(env).find(([name]) => name.toUpperCase() === key.toUpperCase())?.[1] : undefined), definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0]))), homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME, env.USERPROFILE) ?? fallback(), nativeUserHome = (env, fallback = homedir2) => (process.platform === "win32" ? firstNonEmpty2(nativeEnvValue(env, "USERPROFILE"), nativeEnvValue(env, "HOME")) : firstNonEmpty2(env.HOME)) ?? fallback(), claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude"), userFiles = (env) => {
+var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined && value !== ""), nativeEnvValue = (env, key) => env[key], definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0]))), homeDirectory2 = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback(), nativeUserHome = (env, fallback = homedir2) => firstNonEmpty2(env.HOME) ?? fallback(), claudeConfigDirectory = (env, home = homedir2) => firstNonEmpty2(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ?? join17(nativeUserHome(env, home), ".claude"), userFiles = (env) => {
   const home = homeDirectory2(env);
   const claudeDir = claudeConfigDirectory(env);
   return {
@@ -17991,60 +17791,24 @@ var firstNonEmpty2 = (...values) => values.find((value) => value !== undefined &
 };
 var init_environment2 = () => {};
 
-import { release as release2 } from "os";
-var FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay = (env, platform = process.platform) => platform === "darwin" || platform === "win32" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== ""), inCi = (env) => {
-  const value = env["CI"]?.trim().toLowerCase();
-  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
-}, localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
-  const remote = [
-    "SSH_CLIENT",
-    "SSH_CONNECTION",
-    "SSH_TTY",
-    "WSL_DISTRO_NAME",
-    "WSL_INTEROP",
-    "CODEX_CAAS_SESSION_ID"
-  ];
-  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
-    return "remote";
-  if (!["darwin", "linux", "win32"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? "") || platform === "win32" && env.SESSIONNAME?.toLowerCase() === "services")
-    return "no-display";
-  return;
-}, detectForm = (env, platform = process.platform) => {
-  if (inCloudSession(env))
-    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
-  if (inCi(env))
-    return { form: "headless", source: "detected", reason: "CI is set" };
-  if (!hasDisplay(env, platform))
-    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
-  return { form: "normal", source: "detected", reason: "a graphical session is available" };
-}, chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` }, describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
-var init_form = __esm(() => {
-  init_capabilities();
-  init_identity();
-  init_environment2();
-  FORM_CHOICES = CAPABILITY_FORMS;
-  DEFAULT_FORM_CHOICE = {
-    form: "normal",
-    source: "default",
-    reason: "no form was asked for"
-  };
-});
+var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (text) => `- ${text}`, hint = (text) => `~ ${text}`, failed2 = (what, result) => {
+  const detail = (result.stderr || result.stdout).trim().split(`
+`)[0] ?? "";
+  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
+}, show = (value) => JSON.stringify(value) ?? String(value), pass = (name, detail) => `ok   ${name}: ${detail}`, fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
 
 var bunRuntime = () => globalThis.Bun, isBun = () => bunRuntime() !== undefined, script, startedScript = () => script;
 
 import { constants as constants4, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname as dirname9, isAbsolute as isAbsolute7, join as join18, posix, win32 as win322 } from "path";
+import { delimiter, dirname as dirname9, isAbsolute as isAbsolute7, join as join18, posix } from "path";
 import { fileURLToPath } from "url";
 var whichInDirectory = (fs, command, directory) => {
-  const names = process.platform === "win32" && !/\.[^\\/]+$/.test(command) ? [".exe", ".cmd", ".bat", ""].map((suffix) => `${command}${suffix}`) : [command];
-  for (const name of names) {
-    const candidate = join18(directory || ".", name);
-    try {
-      fs.accessSync(candidate, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
-      if (fs.statSync(candidate).isFile())
-        return candidate;
-    } catch {}
-  }
+  const candidate = join18(directory || ".", command);
+  try {
+    fs.accessSync(candidate, constants4.X_OK);
+    if (fs.statSync(candidate).isFile())
+      return candidate;
+  } catch {}
   return null;
 }, whichWith = (fs, command, options) => {
   for (const directory of options.PATH.split(delimiter)) {
@@ -18053,28 +17817,12 @@ var whichInDirectory = (fs, command, directory) => {
       return found;
   }
   return null;
-}, which = (command, options) => whichWith(nodeFileSystem, command, options), pathKey = (env, insensitive = process.platform === "win32") => {
-  if (!insensitive || env.PATH !== undefined)
-    return "PATH";
-  return Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-}, pathWithBunBin = (env, options) => {
+}, which = (command, options) => whichWith(nodeFileSystem, command, options), pathKey = (_env, _insensitive = false) => "PATH", pathWithBunBin = (env, options) => {
   const key = pathKey(env, options.insensitive);
   const root = options.bunInstall ? options.bunInstall : join18(options.home, ".bun");
   const bunBin = join18(root, "bin");
   return { key, value: `${env[key] ?? ""}${options.delimiter ?? delimiter}${bunBin}`, bunBin };
-}, shellRunEnvironment = (env, child, path, searchPath) => {
-  const merged = { ...env, ...child };
-  const omit = searchPath !== undefined && process.platform === "win32" ? new Set(Object.keys(merged).filter((name) => name.toUpperCase() === "PATH")) : undefined;
-  return { ...definedEnv2(merged, omit), [path.key]: searchPath ?? path.value };
-}, comparableToolPath = (api, path) => {
-  if (api !== win322)
-    return path;
-  if (/^\\\\\?\\[a-z]:\\/i.test(path))
-    return win322.normalize(path.slice(4));
-  if (/^\\\\\?\\UNC\\[^\\]+\\[^\\]+(?:\\|$)/i.test(path))
-    return win322.normalize(`\\\\${path.slice(8)}`);
-  return win322.normalize(path);
-}, isInside = (api, parent, path) => {
+}, shellRunEnvironment = (env, child, path, searchPath) => ({ ...definedEnv2({ ...env, ...child }), [path.key]: searchPath ?? path.value }), comparableToolPath = (_api, path) => path, isInside = (api, parent, path) => {
   const relative = api.relative(comparableToolPath(api, parent), comparableToolPath(api, path));
   return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
 }, checkoutAncestors = (api, cwd, fs) => {
@@ -18132,26 +17880,22 @@ var whichInDirectory = (fs, command, directory) => {
     return;
   }
 }, strictWhich = (command, path, strict, lookup = which) => {
-  const windows = (strict.platform ?? process.platform) === "win32";
-  const api = windows ? win322 : posix;
-  if (!api.isAbsolute(strict.cwd))
+  if (!posix.isAbsolute(strict.cwd))
     return null;
-  const excluded = strict.which === undefined ? toolPathExclusions(api, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
+  const excluded = strict.which === undefined ? toolPathExclusions(posix, strict.cwd, { includeCheckout: strict.excludeCheckout === true }) : [strict.cwd];
   if (excluded === undefined)
     return null;
-  const excludedPath = (candidate) => excluded.some((root) => isInside(api, root, candidate));
-  const trusted = path.split(windows ? ";" : ":").filter((entry) => api.isAbsolute(entry) && !excludedPath(entry));
+  const excludedPath = (candidate) => excluded.some((root) => isInside(posix, root, candidate));
+  const trusted = path.split(":").filter((entry) => posix.isAbsolute(entry) && !excludedPath(entry));
   if (trusted.length === 0)
     return null;
   const acceptable = (found) => {
-    if (found === null || !api.isAbsolute(found) || excludedPath(found))
-      return false;
-    if (windows && !found.toLowerCase().endsWith(".exe"))
+    if (found === null || !posix.isAbsolute(found) || excludedPath(found))
       return false;
     if (strict.which === undefined) {
       try {
         const physical = realpathSync2(found);
-        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(api, [found, physical]))
+        if (excludedPath(physical) || strict.excludeIndependentCheckouts && !isOutsideToolCheckouts(posix, [found, physical]))
           return false;
       } catch {
         return false;
@@ -18160,7 +17904,7 @@ var whichInDirectory = (fs, command, directory) => {
     return true;
   };
   if (strict.which !== undefined) {
-    const found = strict.which(command, { PATH: trusted.join(windows ? ";" : ":") });
+    const found = strict.which(command, { PATH: trusted.join(":") });
     return acceptable(found) ? found : null;
   }
   for (const directory of trusted) {
@@ -18176,7 +17920,6 @@ var whichInDirectory = (fs, command, directory) => {
 }, EMPTY_BUNFIG, Shell;
 var init_shell = __esm(() => {
   init_dist();
-  init_cmd();
   init_filesystem();
   init_process();
   init_environment2();
@@ -18188,15 +17931,10 @@ var init_shell = __esm(() => {
         which: (command, options) => sync2(() => findCommand(env, command, options)),
         run: (command, args, options) => {
           const runEnv = options.replaceEnv === true ? definedEnv2(options.env ?? {}) : shellRunEnvironment(env, options.env, bunBin, options.searchPath);
-          const found = process.platform === "win32" ? which(command, { PATH: runEnv[bunBin.key] ?? "" }) : null;
-          const batch = found !== null && isBatchFile(found) ? cmdExeArguments(found, args) : undefined;
-          if (batch !== undefined && !batch.ok)
-            return succeed6({ exitCode: 127, stdout: "", stderr: batch.reason });
-          return spawn(batch?.ok === true ? "cmd.exe" : command, batch?.ok === true ? batch.args : args, {
+          return spawn(command, args, {
             cwd: options.cwd,
             env: runEnv,
             stdin: options.input,
-            ...options.replaceEnv === true ? { singleProcess: true } : {},
             ...options.maxOutputBytes === undefined ? {} : { maxOutputBytes: options.maxOutputBytes }
           }).pipe(map5((result) => ({
             exitCode: result.code,
@@ -18209,6 +17947,4172 @@ var init_shell = __esm(() => {
       }));
     };
   };
+});
+
+import { constants as constants5 } from "fs";
+import { posix as posix2 } from "path";
+var unavailable = (reason) => ({
+  ready: false,
+  lines: [
+    hint(`Android emulator video: ${reason}. This check covers only the setup process. Use a trusted FFmpeg build with libx264 on the local T3 environment server's PATH or set SERVE_EMU_FFMPEG there. After a change, restart the T3 environment server and reopen the emulator in Device; setup did not inspect the server environment or verify streaming.`)
+  ]
+}), encoderArgs, libx264, commandName, outputLimit, probeAndroidVideo;
+var init_android_video = __esm(() => {
+  init_dist();
+  init_filesystem();
+  init_environment2();
+  init_shell();
+  encoderArgs = ["-hide_banner", "-encoders"];
+  libx264 = /^[ \t]*V[A-Z.]*[ \t]+libx264(?:[ \t]|\r?$)/m;
+  commandName = /^[a-z\d_][a-z\d_.-]*$/i;
+  outputLimit = 128 * 1024;
+  probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
+    const platform = options.platform ?? process.platform;
+    if (platform !== "linux" && platform !== "darwin")
+      return unavailable("FFmpeg verification is unavailable on this platform");
+    const envValue = (name) => firstNonEmpty2(env[name]);
+    const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
+    const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
+    const requested = override || "ffmpeg";
+    const home = homeDirectory2(env);
+    const fs = yield* fileSystem;
+    const shell = yield* Shell;
+    const excluded = toolPathExclusions(posix2, options.cwd, { includeCheckout: true, home }, fs);
+    if (excluded === undefined)
+      return unavailable("checkout and home paths could not be verified");
+    const normalize = (path) => posix2.normalize(path);
+    const trusted = (path) => !/\p{Cc}/u.test(path) && posix2.isAbsolute(path) && excluded.every((root) => {
+      const relative = posix2.relative(normalize(root), normalize(path));
+      return relative === ".." || relative.startsWith("../") || posix2.isAbsolute(relative);
+    });
+    const absolute = posix2.isAbsolute(requested);
+    let candidate = requested;
+    if (!absolute) {
+      if (!commandName.test(requested))
+        return unavailable("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
+      const searched = yield* shell.which(requested);
+      if (isNone2(searched))
+        return unavailable(`FFmpeg was not found via ${source}`);
+      const strict = yield* shell.which(requested, {
+        strict: { cwd: options.cwd, platform, excludeCheckout: true }
+      });
+      if (isNone2(strict) || normalize(searched.value) !== normalize(strict.value))
+        return unavailable(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
+      candidate = searched.value;
+    }
+    if (!trusted(candidate))
+      return unavailable(`the executable selected by ${source} is not a trusted local executable`);
+    const verified = yield* try_2(() => {
+      const binary = fs.realpathSync(candidate);
+      if (!trusted(binary) || !fs.statSync(binary).isFile())
+        return;
+      fs.accessSync(binary, constants5.X_OK);
+      return binary;
+    }).pipe(option2);
+    const binary = getOrUndefined(verified);
+    if (binary === undefined)
+      return unavailable(`the executable selected by ${source} could not be verified`);
+    const encoders = yield* shell.run(binary, encoderArgs, {
+      cwd: posix2.dirname(binary),
+      env: {},
+      replaceEnv: true,
+      stdin: "closed"
+    }).pipe(timeoutOption2("5 seconds"));
+    if (isNone2(encoders))
+      return unavailable("the FFmpeg encoder check timed out");
+    const { exitCode, stdout, stderr } = encoders.value;
+    if (exitCode !== 0 || stdout.length + stderr.length > outputLimit)
+      return unavailable("FFmpeg could not report its encoders");
+    if (!libx264.test(`${stdout}
+${stderr}`))
+      return unavailable("FFmpeg did not report the libx264 video encoder");
+    return {
+      ready: true,
+      lines: [
+        present(`Android emulator video: FFmpeg at ${binary} (via ${source}) reports libx264 in this setup process. This does not verify the T3 environment server or streaming.`),
+        hint("After changing PATH or SERVE_EMU_FFMPEG, restart the local T3 environment server and reopen the emulator in Device.")
+      ]
+    };
+  });
+});
+
+import { release as release2 } from "os";
+var FORM_CHOICES, DEFAULT_FORM_CHOICE, hasDisplay = (env, platform = process.platform) => platform === "darwin" || [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== ""), inCi = (env) => {
+  const value = env["CI"]?.trim().toLowerCase();
+  return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
+}, localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
+  const remote = [
+    "SSH_CLIENT",
+    "SSH_CONNECTION",
+    "SSH_TTY",
+    "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
+    "CODEX_CAAS_SESSION_ID"
+  ];
+  if (inCi(env) || inCloudSession(env) || remote.some((name) => firstNonEmpty2(env[name]) !== undefined) || platform === "linux" && /microsoft|wsl/i.test(kernel))
+    return "remote";
+  if (!["darwin", "linux"].includes(platform) || !hasDisplay(env, platform) || platform === "linux" && !firstNonEmpty2(env.WAYLAND_DISPLAY) && !/^(?:unix)?:\d+(?:\.\d+)?$/.test(env.DISPLAY ?? ""))
+    return "no-display";
+  return;
+}, detectForm = (env, platform = process.platform) => {
+  if (inCloudSession(env))
+    return { form: "headless", source: "detected", reason: "a claude.ai cloud session" };
+  if (inCi(env))
+    return { form: "headless", source: "detected", reason: "CI is set" };
+  if (!hasDisplay(env, platform))
+    return { form: "headless", source: "detected", reason: "no DISPLAY or WAYLAND_DISPLAY is set" };
+  return { form: "normal", source: "detected", reason: "a graphical session is available" };
+}, chooseForm = (env, flag, platform = process.platform) => flag === undefined ? detectForm(env, platform) : { form: flag, source: "flag", reason: `--form ${flag}` }, describeForm = (choice) => choice.source === "flag" ? `${choice.form} (set by ${choice.reason})` : choice.source === "detected" ? `${choice.form} (detected: ${choice.reason})` : choice.form;
+var init_form = __esm(() => {
+  init_capabilities();
+  init_identity();
+  init_environment2();
+  FORM_CHOICES = CAPABILITY_FORMS;
+  DEFAULT_FORM_CHOICE = {
+    form: "normal",
+    source: "default",
+    reason: "no form was asked for"
+  };
+});
+
+var SetupProgress, SetupActivity, withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report === undefined ? run : sync2(() => report(phase)).pipe(andThen2(provideService2(run, SetupActivity, (activity) => report({ ...phase, activity }))))), reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
+var init_progress = __esm(() => {
+  init_dist();
+  SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
+    return;
+  } });
+  SetupActivity = Reference("holyagent/setup/SetupActivity", { defaultValue: () => {
+    return;
+  } });
+});
+
+import { constants as constants6 } from "fs";
+import { posix as posix3 } from "path";
+var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download", SDK_TOOLS = "https://developer.android.com/tools/sdkmanager", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
+  ready,
+  lines
+}), inside = (parent, full) => {
+  const relative = posix3.relative(parent, full);
+  return relative !== ".." && !relative.startsWith("../") && !posix3.isAbsolute(relative);
+}, request, deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" : platform === "linux" && arch === "x64", androidSdkLocation = (env, platform) => {
+  const home = homeDirectory2(env);
+  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? posix3.join(home, "Library", "Android", "sdk") : posix3.join(home, "Android", "Sdk"));
+}, deviceToolchains;
+var init_device_toolchains = __esm(() => {
+  init_dist();
+  init_filesystem();
+  init_android_video();
+  init_environment2();
+  init_form();
+  init_progress();
+  init_shell();
+  RuntimeList = fromJsonString2(Struct({
+    runtimes: ArraySchema(Record(String6, Unknown2)),
+    devices: Record(String6, ArraySchema(Record(String6, Unknown2)))
+  }));
+  request = ["platform-tools", "emulator"];
+  deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
+    const { mode } = options;
+    const platform = options.platform ?? process.platform;
+    const arch = options.arch ?? process.arch;
+    const mac = platform === "darwin";
+    const supported = deviceToolchainSupported(platform, arch);
+    const appleSupported = mac && supported;
+    if (!supported)
+      return report([
+        hint(`device simulator: no supported toolchain for ${platform}-${arch}; check ${STUDIO}`)
+      ]);
+    if (mode === "apply" && localGraphicalHostUnavailable(env, platform) !== undefined)
+      return report([
+        hint("Device Simulator: installation requires a local graphical session outside CI, SSH, WSL and cloud")
+      ]);
+    const fs = yield* fileSystem;
+    const shell = yield* Shell;
+    const cwd = options.cwd ?? process.cwd();
+    const home = homeDirectory2(env);
+    const excluded = toolPathExclusions(posix3, cwd, { includeCheckout: true, home }, fs);
+    if (excluded === undefined)
+      return report([
+        hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
+      ]);
+    const absolute = (candidate) => posix3.isAbsolute(candidate) && !/\p{Cc}/u.test(candidate);
+    const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside(root, candidate));
+    const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside(root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
+      return;
+    })) : succeed6(undefined);
+    const secure = (candidate, root) => map5(verifiedPath(candidate, root), (resolved) => resolved !== undefined);
+    const isDirectory = (candidate) => tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isDirectory()), orElseSucceed2(() => false));
+    const absent = (candidate) => tryPromise2(() => fs.lstat(candidate)).pipe(match4({
+      onFailure: ({ cause }) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT",
+      onSuccess: () => false
+    }));
+    const regular = (candidate) => tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isFile() && entry.size > 0), orElseSucceed2(() => false));
+    const program = (candidate, root) => gen2(function* () {
+      if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
+        return false;
+      return yield* try_2(() => fs.accessSync(candidate, constants6.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    });
+    const textFile = (candidate, root) => gen2(function* () {
+      if (!(yield* secure(candidate, root)))
+        return "";
+      const size = yield* tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isFile() ? entry.size : 0), orElseSucceed2(() => 0));
+      return size <= 0 || size > 65536 ? "" : yield* tryPromise2(() => fs.readFile(candidate, "utf8")).pipe(orElseSucceed2(() => ""));
+    });
+    const standardRepositories = (directory) => gen2(function* () {
+      if (!trusted(directory))
+        return false;
+      const config = posix3.join(directory, "repositories.cfg");
+      return yield* tryPromise2(() => fs.lstat(config)).pipe(matchEffect3({
+        onFailure: ({ cause }) => succeed6(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"),
+        onSuccess: (entry) => !entry.isFile() || entry.size > 65536 ? succeed6(false) : gen2(function* () {
+          if (!(yield* secure(config, directory)))
+            return false;
+          return yield* tryPromise2(() => fs.readFile(config, "utf8")).pipe(map5((body) => body.split(/\r?\n/u).every((line) => /^(?:\s*|\s*#.*|\s*count\s*=\s*0\s*)$/u.test(line))), orElseSucceed2(() => false));
+        })
+      }));
+    });
+    const run = (binary, args, childEnv, timeout = 1e4) => shell.run(binary, args, {
+      cwd: home,
+      stdin: "closed",
+      ...childEnv === undefined ? {} : { env: childEnv }
+    }).pipe(timeoutOption2(timeout));
+    const failure = (line) => hint(line);
+    const lines = [];
+    let iosReady;
+    const resultWith = (more = [], androidReady) => report([...lines, ...more], androidReady ?? iosReady);
+    if (appleSupported) {
+      const selected = firstNonEmpty2(env["DEVELOPER_DIR"]);
+      const active = selected === undefined && mode !== "preview" ? yield* run("/usr/bin/xcode-select", ["-p"]) : none2();
+      const choice = selected ?? (isSome2(active) && active.value.exitCode === 0 ? active.value.stdout.trim() : undefined);
+      const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer";
+      const developer = chosen.endsWith(".app") ? posix3.join(chosen, "Contents", "Developer") : chosen;
+      const platformDirectory = posix3.join(developer, "Platforms", "iPhoneSimulator.platform");
+      const xcodebuild = posix3.join(developer, "usr", "bin", "xcodebuild");
+      if (mode !== "preview" && choice === undefined || !(yield* secure(developer)) || !(yield* program(xcodebuild, developer)) || !(yield* isDirectory(platformDirectory))) {
+        const clt = posix3.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
+        lines.push(failure(`iOS: select full Xcode${clt} in Xcode > Settings > Locations; install it from ${XCODE}`));
+      } else if (mode === "preview") {
+        lines.push(present(`iOS: Xcode found at ${developer}; no runtime probe or download in preview`));
+      } else {
+        const xcodeEnv = { DEVELOPER_DIR: developer };
+        const version = yield* run(xcodebuild, ["-version"], xcodeEnv);
+        const firstLaunch = isSome2(version) && version.value.exitCode === 0 && /^Xcode \d/m.test(version.value.stdout) ? yield* run(xcodebuild, ["-checkFirstLaunchStatus"], xcodeEnv) : none2();
+        if (isNone2(firstLaunch) || firstLaunch.value.exitCode !== 0) {
+          lines.push(failure("iOS: open full Xcode, review its license and complete first launch with any requested admin access"));
+        } else {
+          const runtimes = yield* run("/usr/bin/xcrun", ["simctl", "list", "--json"], xcodeEnv);
+          const available = isSome2(runtimes) && runtimes.value.exitCode === 0 ? decodeUnknownOption2(RuntimeList)(runtimes.value.stdout) : none2();
+          const ios = isSome2(available) ? available.value.runtimes.flatMap((runtime) => {
+            const id = runtime["identifier"];
+            return typeof id === "string" && id.startsWith("com.apple.CoreSimulator.SimRuntime.iOS-") && runtime["isAvailable"] === true ? [id] : [];
+          }) : [];
+          if (isSome2(available) && ios.some((id) => available.value.devices[id]?.some((device) => device["isAvailable"] === true && typeof device["udid"] === "string"))) {
+            iosReady = `Xcode (${developer}) with an available iOS Simulator device and runtime`;
+            lines.push(present(`device simulator: ${iosReady}`));
+          } else if (ios.length > 0) {
+            lines.push(failure("iOS: runtime installed but no available iOS Simulator device found; add one in Xcode > Window > Devices and Simulators"));
+          } else {
+            lines.push(failure(`iOS: no available runtime verified; complete Xcode first launch, then install an iOS runtime in Xcode > Settings > Components (${RUNTIMES})`));
+          }
+        }
+      }
+    }
+    const selected = androidSdkLocation(env, platform);
+    const root = yield* verifiedPath(selected);
+    if (root === undefined || !(yield* isDirectory(root))) {
+      return resultWith([
+        failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`)
+      ]);
+    }
+    const adb = posix3.join(root, "platform-tools", "adb");
+    const emulator = posix3.join(root, "emulator", "emulator");
+    const installed = all2([program(adb, root), program(emulator, root)]);
+    const have = yield* installed;
+    const missing = [];
+    const existing = [];
+    for (const [index, name] of request.entries()) {
+      if (!have[index])
+        ((yield* absent(posix3.join(root, name))) ? missing : existing).push(name);
+    }
+    if (existing.length > 0)
+      lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
+    const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
+    if (missing.length > 0 && mode !== "inspect") {
+      const toolRoot = posix3.join(root, "cmdline-tools");
+      const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
+      const candidates = [
+        "latest",
+        ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
+      ];
+      let sdkmanager;
+      for (const version of candidates) {
+        const folder = posix3.join(toolRoot, version);
+        const script = posix3.join(folder, "bin", "sdkmanager");
+        if (!(yield* program(script, root)))
+          continue;
+        const metadata = yield* textFile(posix3.join(folder, "source.properties"), root);
+        const classpath = posix3.join(folder, "lib", "sdkmanager-classpath.jar");
+        if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
+          sdkmanager = script;
+          break;
+        }
+      }
+      const licensed = yield* textFile(posix3.join(root, "licenses", "android-sdk-license"), root);
+      const writable = yield* try_2(() => fs.accessSync(root, constants6.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+      const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
+      const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
+      const prefs = new Set([
+        posix3.join(home, ".android"),
+        ...userPrefs === undefined ? [] : [userPrefs],
+        ...legacyPrefs === undefined ? [] : [posix3.join(legacyPrefs, ".android")]
+      ]);
+      if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
+        lines.push(failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
+      } else if (!writable) {
+        lines.push(failure("Android: this SDK is not writable; choose a user-writable SDK or ask its administrator to install the missing packages"));
+      } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
+        lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
+      } else {
+        const localAndroid = posix3.join(home, ".local", "bin", "android");
+        const officialCli = (yield* absent(posix3.join(home, ".androidrc"))) && (yield* program(localAndroid, posix3.dirname(localAndroid))) ? localAndroid : undefined;
+        if (mode === "preview") {
+          lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+        } else {
+          const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
+          let installing = false;
+          const install = (command, args, childEnv) => gen2(function* () {
+            if (!(yield* forEach2(missing, (name) => absent(posix3.join(root, name)))).every(Boolean)) {
+              lines.push(failure("Android: SDK packages changed during setup; kept them unchanged, rerun setup to verify them"));
+              return none2();
+            }
+            installing = true;
+            yield* reportSetupActivity(`Installing Android SDK packages ${missing.join(", ")}`);
+            return yield* run(command, args, childEnv, 600000);
+          });
+          let result = none2();
+          if (officialCli !== undefined && isSome2(verified) && verified.value.exitCode === 0 && /\bandroid cli\b/i.test(verified.value.stdout + verified.value.stderr)) {
+            result = yield* install(officialCli, ["--no-metrics", `--sdk=${root}`, "sdk", "install", ...missing], androidEnv);
+          } else if (sdkmanager !== undefined) {
+            const javaHome = firstNonEmpty2(env["JAVA_HOME"]);
+            const java = javaHome === undefined ? yield* shell.which("java", {
+              strict: {
+                cwd,
+                excludeCheckout: true,
+                platform: mac ? "darwin" : "linux"
+              }
+            }) : (yield* program(posix3.join(javaHome, "bin", "java"))) ? some2(posix3.join(javaHome, "bin", "java")) : none2();
+            const resolvedJava = isSome2(java) && (yield* program(java.value)) && !(mac && java.value === "/usr/bin/java") ? yield* verifiedPath(java.value) : undefined;
+            if (resolvedJava === undefined || posix3.basename(posix3.dirname(resolvedJava)).toLowerCase() !== "bin") {
+              lines.push(failure("Android: sdkmanager needs a compatible JDK; set JAVA_HOME to your JDK or Android Studio JBR"));
+            } else {
+              const args = [`--sdk_root=${root}`, "--install", ...missing];
+              const javaEnv = {
+                ...androidEnv,
+                JAVA_HOME: posix3.dirname(posix3.dirname(resolvedJava)),
+                JAVA_TOOL_OPTIONS: undefined,
+                _JAVA_OPTIONS: undefined,
+                JDK_JAVA_OPTIONS: undefined,
+                CLASSPATH: undefined
+              };
+              result = yield* install(sdkmanager, args, javaEnv);
+            }
+          } else {
+            lines.push(failure(`Android: install Google's Android CLI (${ANDROID_CLI}) or SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
+          }
+          if (installing && isNone2(result))
+            lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
+          if (isSome2(result)) {
+            if (result.value.exitCode === 0 && (yield* installed).every(Boolean))
+              lines.push(added(`Android: installed ${missing.join(", ")} into ${root}`));
+            else {
+              const output = result.value.stdout + result.value.stderr;
+              lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure(`Android: SDK packages were not verified after installation (package manager exit ${result.value.exitCode}); check SDK Manager, disk space, network and permissions`));
+            }
+          }
+        }
+      }
+    }
+    const verified = yield* installed;
+    if (!verified.every(Boolean))
+      return resultWith([
+        failure(`Android: SDK at ${root} is missing verified platform-tools or Emulator binaries`)
+      ]);
+    if (mode === "preview")
+      return resultWith([
+        present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
+      ]);
+    const avdmanager = posix3.join(root, "cmdline-tools", "latest", "bin", "avdmanager");
+    if (!(yield* program(avdmanager, root)))
+      return resultWith([
+        present(`Android: Platform-Tools and Emulator verified at ${root}`),
+        failure(`Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`)
+      ]);
+    lines.push(present(`Android SDK: Platform-Tools, Emulator and current Command-line Tools verified at ${root}; checking AVD readiness separately`));
+    const avds = yield* run(emulator, ["-list-avds"], androidEnv);
+    if (isNone2(avds) || avds.value.exitCode !== 0)
+      return resultWith([
+        failure(`Android: Emulator could not list Android Virtual Devices for ${root}; check the selected SDK and Android Studio's Device Manager (${DEVICES})`)
+      ]);
+    const avdRoots = [
+      firstNonEmpty2(env["ANDROID_AVD_HOME"]),
+      ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [posix3.join(env[key], "avd")]),
+      posix3.join(home, ".android", "avd")
+    ].filter((entry) => entry !== undefined);
+    let avdReady = false;
+    const names = avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line));
+    for (const name of names) {
+      for (const directory of avdRoots) {
+        const pointerFile = posix3.join(directory, `${name}.ini`);
+        if (yield* absent(pointerFile))
+          continue;
+        const pointer = yield* textFile(pointerFile, directory);
+        const avd = /^path\s*=\s*([^\r\n]+)$/m.exec(pointer)?.[1]?.trim();
+        if (avd === undefined)
+          break;
+        const avdPath = yield* verifiedPath(avd);
+        if (avdPath === undefined)
+          break;
+        const config = yield* textFile(posix3.join(avdPath, "config.ini"), avdPath);
+        const imagePath = /^image\.sysdir\.1\s*=\s*([^\r\n]+)$/m.exec(config)?.[1]?.trim();
+        if (imagePath === undefined)
+          break;
+        const image = posix3.resolve(root, imagePath, "system.img");
+        if ((yield* secure(image, root)) && (yield* regular(image))) {
+          avdReady = true;
+        }
+        break;
+      }
+      if (avdReady)
+        break;
+    }
+    if (!avdReady)
+      return resultWith([
+        failure(`Android: SDK available at ${root}, but no Android Virtual Device verified; create an AVD with a system image in Android Studio's Device Manager (${DEVICES})`)
+      ]);
+    const acceleration = yield* run(emulator, ["-accel-check"], androidEnv);
+    if (isNone2(acceleration) || acceleration.value.exitCode !== 0 || !/^accel:\s*\n0(?:\s|$)/m.test(acceleration.value.stdout + `
+` + acceleration.value.stderr))
+      return resultWith([
+        failure(`Android: AVD configured, but hardware acceleration not verified; check ${mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`)
+      ]);
+    const video = yield* probeAndroidVideo(env, { cwd, platform });
+    if (!video.ready)
+      return resultWith([
+        present(`Android: SDK at ${root}, configured AVD and hardware acceleration verified; live video prerequisites pending`),
+        ...video.lines
+      ]);
+    const ready = `the Android SDK (${root}) with a configured AVD, hardware acceleration and libx264 in the setup process environment`;
+    return resultWith([...video.lines, present(`device simulator: ${ready}`)], ready);
+  });
+});
+
+var SetupFailure, errorMessage = (error) => error instanceof Error ? error.message : String(error), errorDetail = (error) => typeof error === "object" && error !== null && "detail" in error ? String(error.detail) : errorMessage(error);
+var init_errors4 = __esm(() => {
+  init_dist();
+  SetupFailure = class SetupFailure extends TaggedError2("SetupFailure") {
+  };
+});
+
+import { basename as basename5, dirname as dirname10, join as join19 } from "path";
+var JsonObjectText, strict2, empty4, fileOperation = (path, what, run) => tryPromise2({
+  try: run,
+  catch: (cause) => new SetupFailure({
+    message: `cannot ${what} ${path}: ${cause instanceof Error ? cause.message : String(cause)}`
+  })
+}), isJsonObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), fileExists2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))), orElseSucceed2(() => false)), readJsonObject = (path) => readJsonObjectSnapshot(path).pipe(map5((snapshot) => snapshot.value)), readJsonObjectSnapshot = (path) => gen2(function* () {
+  const text = yield* readJsonText(path);
+  if (text === undefined)
+    return { value: empty4, text };
+  return { value: yield* decodeJsonObject(path, text), text };
+}), readJsonText = (path) => gen2(function* () {
+  const fs = yield* fileSystem;
+  if (!(yield* fileOperation(path, "read", () => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))))
+    return;
+  return yield* fileOperation(path, "read", () => fs.readFile(path, "utf8"));
+}), decodeJsonObject = (path, text) => text.trim() === "" ? succeed6(empty4) : decodeUnknownEffect2(JsonObjectText)(text, strict2).pipe(mapError2((error) => new SetupFailure({ message: `${path} is not a JSON object: ${error.message}` }))), removeFileIfUnchanged = (path, unchangedSince) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const text = yield* readJsonText(path);
+  if (text === undefined)
+    return unchangedSince === undefined;
+  if (text !== unchangedSince)
+    return false;
+  yield* fileOperation(path, "remove", () => fs.rm(path, { force: true }));
+  return true;
+}), writeJsonObject = (path, value, options) => replaceJsonObject(path, value, options).pipe(asVoid2), writeJsonObjectIfUnchanged = (path, value, unchangedSince, options) => replaceJsonObject(path, value, options, { text: unchangedSince }), replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const exists = yield* fileOperation(path, "write", () => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
+  const target = exists ? yield* fileOperation(path, "write", () => fs.realpath(path)) : path;
+  const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
+  const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
+`;
+  const temporary = join19(dirname10(target), `.${basename5(target)}.${process.pid}.tmp`);
+  yield* fileOperation(dirname10(target), "write", () => fs.mkdir(dirname10(target), { recursive: true }));
+  yield* tryPromise2({
+    try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
+    catch: (cause) => cause
+  }).pipe(catch_2((error) => (error.code === "EEXIST" ? void_3 : ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))).pipe(andThen2(fail5(new SetupFailure({
+    message: `cannot write ${temporary}: ${error instanceof Error ? error.message : String(error)}`
+  }))))));
+  return yield* gen2(function* () {
+    if (mode !== undefined)
+      yield* fileOperation(temporary, "write", () => fs.chmod(temporary, mode));
+    if (snapshot !== undefined && (yield* readJsonText(target)) !== snapshot.text) {
+      yield* fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true }));
+      return false;
+    }
+    yield* fileOperation(target, "write", () => fs.rename(temporary, target));
+    return true;
+  }).pipe(onError2(() => ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))));
+}), place = (node, path, depth, wanted, overwrite) => {
+  const key = path[depth];
+  const reported = path.slice(0, depth + 1).join(".");
+  const current = node[key];
+  if (depth === path.length - 1) {
+    if (current === undefined) {
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "added", value: wanted, wanted }
+      ];
+    }
+    if (equals(current, wanted))
+      return [node, { path: reported, status: "present", value: current, wanted }];
+    if (overwrite)
+      return [
+        { ...node, [key]: wanted },
+        { path: reported, status: "replaced", value: wanted, wanted, previous: current }
+      ];
+    return [node, { path: reported, status: "kept", value: current, wanted }];
+  }
+  if (current !== undefined && !isJsonObject(current)) {
+    return [node, { path: reported, status: "kept", value: current, wanted }];
+  }
+  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite);
+  return [child === current ? node : { ...node, [key]: child }, entry];
+}, applyDefaults = (existing, defaults) => {
+  let merged = existing;
+  const entries = new Map;
+  for (const { path, value, overwrite } of defaults) {
+    const [next, entry] = place(merged, path, 0, value, overwrite === true);
+    merged = next;
+    if (!entries.has(entry.path))
+      entries.set(entry.path, entry);
+  }
+  return { merged, entries: [...entries.values()] };
+};
+var init_json_file = __esm(() => {
+  init_dist();
+  init_filesystem();
+  init_errors4();
+  JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
+    space: 2
+  });
+  strict2 = { onExcessProperty: "error" };
+  empty4 = {};
+});
+
+var version = "0.5.3", package_default;
+var init_package = __esm(() => {
+  package_default = {
+    name: "holyagent",
+    version,
+    private: true,
+    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
+    license: "Apache-2.0",
+    bin: {
+      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
+      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
+    },
+    workspaces: [
+      "packages/*",
+      "packages/integrations/*"
+    ],
+    type: "module",
+    scripts: {
+      "bump:minor": "mise run bump:minor",
+      "bump:patch": "mise run bump:patch",
+      prepare: "bun scripts/prepare-dev.ts",
+      build: "mise run build",
+      check: "mise run check",
+      fmt: "mise run fmt",
+      "fmt:check": "mise run fmt:check",
+      lint: "mise run lint",
+      "lint:fix": "mise run lint:fix",
+      test: "mise run test",
+      verify: "mise run verify"
+    },
+    devDependencies: {
+      "@anthropic-ai/claude-code": "^2.0.0",
+      "@axe-core/playwright": "^4.0.0",
+      "@fontsource-variable/geist-mono": "^5.0.0",
+      "@opentui/core": "^0.9.0",
+      "@opentui/solid": "^0.9.0",
+      "@types/bun": "^1.0.0",
+      effect: "^4.0.0",
+      "eslint-plugin-jsdoc": "^65.0.0",
+      playwright: "^1.0.0",
+      "solid-js": "^1.0.0",
+      "vite-plus": "^1.0.0"
+    },
+    pi: {
+      extensions: [
+        "./packages/integrations/pi/dist/extensions"
+      ],
+      prompts: [
+        "./packages/integrations/pi/dist/prompts"
+      ],
+      subagents: {
+        agents: [
+          "./packages/integrations/pi/dist/agents"
+        ]
+      }
+    },
+    trustedDependencies: [
+      "@anthropic-ai/claude-code"
+    ]
+  };
+});
+
+var WEB_KIT_PACKAGE = "pi-web-kit", piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
+  const { enable, features } = config.pi;
+  if (!enable)
+    return [];
+  const names = [
+    ...new Set([
+      config.pi.providers === undefined ? profile.package : undefined,
+      ...enabledPiProviders(config).map((provider) => PROVIDERS[provider].package)
+    ].filter((name) => name !== undefined)),
+    ...capabilityPackages(features, form, definitions, platform),
+    ...webChoice(profile, features.web).source === "pi-web-kit" ? [WEB_KIT_PACKAGE] : []
+  ];
+  return names.map((name) => piPackageSource(name));
+};
+var init_packages = __esm(() => {
+  init_provider();
+  init_capabilities();
+  init_pi_packages2();
+});
+
+import { isAbsolute as isAbsolute8, join as join20 } from "path";
+var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange(version, BROWSE_RANGE), BROWSE_COMMAND, browseRunnerCommand = (runner, operation) => {
+  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
+  switch (runner) {
+    case "bunx":
+      return ["bunx", "--package", spec, "browse", operation];
+    case "npm":
+      return ["npm", "exec", "--yes", `--package=${spec}`, "--", "browse", operation];
+    case "mise":
+      return ["mise", "exec", `npm:${spec}`, "--", "browse", operation];
+    case "unknown":
+      return;
+  }
+}, browsePairCommand = (runner) => browseRunnerCommand(runner, "pair"), browsePairFix = (runner) => {
+  const command = browsePairCommand(runner);
+  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
+}, BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg", BROWSE_PAIR_FIX, BROWSE_INSTALL_FIX, browseDataDirectory = (env) => {
+  const home = firstNonEmpty2(env["OPENCODE_BROWSER_HOME"]);
+  if (home !== undefined)
+    return home;
+  const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
+  return join20(data !== undefined && isAbsolute8(data) ? data : join20(homeDirectory2(env), ".local", "share"), "browse");
+}, browsePairingFile = (env) => join20(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, validPairingTimes = ({
+  pairedAt,
+  lastSeen
+}) => {
+  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
+  return {
+    ...valid(pairedAt) ? { pairedAt } : {},
+    ...valid(lastSeen) ? { lastSeen } : {}
+  };
+}, readBrowsePairing = (env) => gen2(function* () {
+  const text = yield* readJsonText(browsePairingFile(env));
+  if (text === undefined || text.trim() === "")
+    return { state: "unpaired" };
+  const entries = yield* decodeUnknownEffect2(PairingFile)(text, {
+    onExcessProperty: "error"
+  }).pipe(orElseSucceed2(() => ({})));
+  const browsers = Object.entries(entries).flatMap(([key, value]) => {
+    const entry = decodeUnknownOption2(Pairing)(value, { onExcessProperty: "error" });
+    return entry._tag === "None" ? [] : [
+      {
+        key,
+        ...validPairingTimes(entry.value),
+        ...entry.value.id === undefined ? {} : { id: entry.value.id },
+        ...entry.value.name === undefined ? {} : { name: entry.value.name }
+      }
+    ];
+  });
+  return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
+}), seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`, describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`, BROWSE_EXTENSION_IDS, browserDirectories = (env, platform = process.platform) => {
+  const home = homeDirectory2(env);
+  if (platform === "darwin") {
+    const support = join20(home, "Library", "Application Support");
+    return [
+      ["Google Chrome", "Google/Chrome"],
+      ["Google Chrome Beta", "Google/Chrome Beta"],
+      ["Google Chrome Canary", "Google/Chrome Canary"],
+      ["Chromium", "Chromium"],
+      ["Microsoft Edge", "Microsoft Edge"],
+      ["Brave", "BraveSoftware/Brave-Browser"],
+      ["Opera", "com.operasoftware.Opera"],
+      ["Vivaldi", "Vivaldi"],
+      ["Helium", "net.imput.helium"],
+      ["Arc", "Arc/User Data"]
+    ].map(([name = "", folder = ""]) => ({ name, directory: join20(support, folder) }));
+  }
+  const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
+  const config = configured !== undefined && isAbsolute8(configured) ? configured : join20(home, ".config");
+  return [
+    ["Google Chrome", "google-chrome"],
+    ["Google Chrome Beta", "google-chrome-beta"],
+    ["Google Chrome Unstable", "google-chrome-unstable"],
+    ["Chromium", "chromium"],
+    ["Microsoft Edge", "microsoft-edge"],
+    ["Brave", "BraveSoftware/Brave-Browser"],
+    ["Opera", "opera"],
+    ["Vivaldi", "vivaldi"],
+    ["Helium", "net.imput.helium"]
+  ].map(([name = "", folder = ""]) => ({ name, directory: join20(config, folder) }));
+}, LocalState, Preferences, readOptional = (file) => readJsonText(file).pipe(orElseSucceed2(() => {
+  return;
+})), isDisabled = (setting) => {
+  const reasons = setting["disable_reasons"];
+  return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
+}, findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
+  const state = yield* readOptional(join20(directory, "Local State"));
+  const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
+  const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
+  const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
+  const found = yield* forEach2(profiles, (profile) => gen2(function* () {
+    if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
+      return [];
+    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join20(directory, profile, file)).pipe(map5((text) => {
+      if (text === undefined)
+        return;
+      const parsed = decodeUnknownOption2(Preferences)(text, {
+        onExcessProperty: "error"
+      });
+      return parsed._tag === "Some" ? parsed.value.extensions?.settings ?? {} : {};
+    })));
+    if (state === undefined && settings.every((value) => value === undefined))
+      return [];
+    const entry = settings.flatMap((entries = {}) => BROWSE_EXTENSION_IDS.flatMap((id) => entries[id] === undefined ? [] : [{ id, value: entries[id] }]))[0];
+    return [
+      {
+        browser: name,
+        profile,
+        extension: entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
+        ...includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}
+      }
+    ];
+  }));
+  return found.flat();
+})).pipe(map5((installs) => installs.flat())), findBrowseExtension = (env, platform = process.platform) => findBrowseProfiles(env, platform).pipe(map5((profiles) => profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }]))), readBrowseState = (env, platform = process.platform) => gen2(function* () {
+  const pairing = yield* readBrowsePairing(env);
+  if (pairing.state === "paired")
+    return pairing;
+  const installs = yield* findBrowseExtension(env, platform);
+  return installs.length > 0 ? { state: "installed", installs } : {
+    state: "missing",
+    scanned: browserDirectories(env, platform).map(({ name }) => name)
+  };
+}), describeBrowseState = (state, runner = "npm") => {
+  if (state.state === "paired")
+    return { text: describePairing(state) };
+  if (state.state === "installed")
+    return {
+      text: `the browse extension is installed (${state.installs.map(({ browser, profile, enabled }) => `${browser}, profile ${profile}${enabled ? "" : ", disabled"}`).join("; ")}) but no browser is paired with browse`,
+      fix: browsePairFix(runner)
+    };
+  return {
+    text: `the browse extension is not installed in any browser this check scans (${state.scanned.join(", ")}) and no browser is paired with browse`,
+    fix: `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${browsePairFix(runner)}`
+  };
+};
+var init_browse = __esm(() => {
+  init_dist();
+  init_capabilities();
+  init_pi_packages2();
+  init_version_range();
+  init_environment2();
+  init_json_file();
+  BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
+  BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
+  BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
+  BROWSE_PAIR_FIX = browsePairFix("npm");
+  BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
+  Open = Record(String6, Unknown2);
+  Pairing = StructWithRest(Struct({
+    token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
+    pairedAt: optionalKey2(Number6),
+    lastSeen: optionalKey2(Number6),
+    id: optionalKey2(String6),
+    name: optionalKey2(String6)
+  }), [Open]);
+  PairingFile = fromJsonString2(Record(String6, Unknown2));
+  BROWSE_EXTENSION_IDS = [
+    "mfnicocicmmlkpjnaffgihfjhdgjkdjg",
+    "afeafocngkodbmaipcngoamamfmekgfo"
+  ];
+  LocalState = fromJsonString2(StructWithRest(Struct({
+    profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
+  }), [Open]));
+  Preferences = fromJsonString2(StructWithRest(Struct({
+    extensions: optionalKey2(StructWithRest(Struct({ settings: optionalKey2(Record(String6, Open)) }), [Open]))
+  }), [Open]));
+});
+
+import { existsSync as existsSync2, readdirSync as readdirSync3 } from "fs";
+import { posix as posix4 } from "path";
+var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH", LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH", PREINSTALLED_BROWSERS = "/opt/pw-browsers", BUILD_EXECUTABLES, revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN), inFolder = (folder, platform, exists, list) => {
+  const entry = posix4.join(folder, "chromium");
+  if (exists(entry))
+    return entry;
+  const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
+  for (const build of builds)
+    for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
+      const path = posix4.join(folder, build, ...executable.split("/"));
+      if (exists(path))
+        return path;
+    }
+  return;
+}, safeList = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => []))), configuredChromium = (env) => {
+  for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
+    const path = firstNonEmpty2(env[variable]);
+    if (path !== undefined)
+      return { variable, path };
+  }
+  return;
+}, onPath = (command, env) => getOrUndefined(findCommand(env, command)), resolveConfigured = (given, env, exists, which) => given.includes("/") ? exists(given) ? given : undefined : which(given, env), findChromium = (env, platform = process.platform, exists = existsSync2, list = safeList, which = onPath) => {
+  const given = configuredChromium(env);
+  if (given !== undefined)
+    return resolveConfigured(given.path, env, exists, which);
+  const configured = firstNonEmpty2(env["PLAYWRIGHT_BROWSERS_PATH"]);
+  return inFolder(configured === undefined || configured === "0" ? PREINSTALLED_BROWSERS : configured, platform, exists, list);
+}, findChromiumWith = (fs, env, platform) => {
+  const list = (folder) => runSync2(try_2(() => fs.readdirSync(folder)).pipe(orElseSucceed2(() => [])));
+  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
+  return findChromium(env, platform, fs.existsSync, list, lookup);
+}, chromiumFixWith = (fs, env, fix) => {
+  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
+  return chromiumFixFor(env, fix, fs.existsSync, lookup);
+}, chromiumFixFor = (env, fix, exists = existsSync2, which = onPath) => {
+  const given = configuredChromium(env);
+  return given === undefined || resolveConfigured(given.path, env, exists, which) !== undefined ? fix : `${given.variable} is set to ${given.path}, which does not exist; ${fix}`;
+};
+var init_chromium = __esm(() => {
+  init_dist();
+  init_environment2();
+  init_shell();
+  BUILD_EXECUTABLES = {
+    linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
+    darwin: ["chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium"]
+  };
+});
+
+import { posix as posix5 } from "path";
+import { fileURLToPath as fileURLToPath2 } from "url";
+var normalizePiProfilePath = (input, home) => {
+  if (input === "~")
+    return home;
+  if (input.startsWith("~/"))
+    return posix5.join(home, input.slice(2));
+  if (input.startsWith("file://"))
+    return fileURLToPath2(input, { windows: false });
+  return input;
+};
+var init_pi_profile = () => {};
+
+import { constants as constants7 } from "fs";
+import { mkdtemp as mkdtemp2, rm as rm10, writeFile as writeFile5 } from "fs/promises";
+import { tmpdir as tmpdir2 } from "os";
+import { join as join21, posix as posix6 } from "path";
+var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION, RPC_INPUT = `{"id":"ha-state","type":"get_state"}
+{"id":"ha-commands","type":"get_commands"}
+`, SAFE_FLAGS, VERSION, TIMEOUT_MS = 7000, MAX_AUTOMATIC_PROBES = 6, fail9 = (message) => new SetupFailure({ message }), PiProbeTransport, runVerifiedPi = (shell, _env, launcher, args, options) => shell.run(launcher.path, args, {
+  ...options,
+  ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath }
+}), liveRun = ({ executable, args, cwd, env, stdin }) => gen2(function* () {
+  const result = yield* spawn(executable, args, { cwd, env, stdin });
+  return {
+    exitCode: result.code,
+    stdout: new TextDecoder().decode(result.stdout),
+    stderr: result.stderr
+  };
+}).pipe(catchDefect2(() => succeed6({ exitCode: 127, stdout: "", stderr: "" }))), pathEntries = (env) => (env[pathKey(env)] ?? "").split(":"), T3_PI_SETTINGS_UNREADABLE = "could not read T3 Code\u2019s Pi provider settings", t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJsonObjectSnapshot(file).pipe(map5(({ value }) => {
+  const instances = value["providerInstances"];
+  if (!isJsonObject(instances))
+    return;
+  const instance = instances["pi"];
+  if (!isJsonObject(instance) || instance["driver"] !== undefined && instance["driver"] !== "pi" || instance["enabled"] === false)
+    return;
+  const config = isJsonObject(instance["config"]) ? instance["config"] : undefined;
+  return config?.["enabled"] === false ? undefined : { instance, config };
+}), mapError2(() => fail9(T3_PI_SETTINGS_UNREADABLE))), configuredLauncher = (file) => t3PiInstance(file).pipe(map5((provider) => {
+  const config = provider?.config;
+  if (config === undefined || !Object.hasOwn(config, "binaryPath"))
+    return;
+  const override = config["binaryPath"];
+  if (typeof override !== "string" || override.trim() === "")
+    return false;
+  const command = override.trim();
+  return command === "pi" ? undefined : command;
+})), t3Tokens = (input) => {
+  const tokens = [];
+  let token = "";
+  let quote;
+  let started = false;
+  for (let i = 0;i < input.length; i++) {
+    const character = input[i];
+    if (character === quote) {
+      quote = undefined;
+    } else if (quote === undefined && (character === "'" || character === '"')) {
+      quote = character;
+      started = true;
+    } else if (quote === undefined && /[ \t\n\r\f\v]/u.test(character)) {
+      if (started)
+        tokens.push(token);
+      token = "";
+      started = false;
+    } else {
+      const next = input[i + 1];
+      if (character === "\\" && next !== undefined && (quote === '"' ? ['"', "\\", "$", "`"].includes(next) : quote === undefined && /[\s'"]/u.test(next))) {
+        token += next;
+        i++;
+      } else
+        token += character;
+      started = true;
+    }
+  }
+  if (quote !== undefined)
+    return;
+  if (started)
+    tokens.push(token);
+  return tokens;
+}, profileFlag = "--agent-dir", profileVariable = "PI_CODING_AGENT_DIR", profileGuidance = 'Set an absolute directory in T3 Code\u2019s Pi provider using --agent-dir "<absolute-path>" or PI_CODING_AGENT_DIR.', resolveT3PiProfile, withT3PiProfile = (env, profile) => profile === undefined ? env : { ...env, [profileVariable]: profile.directory }, temporaryLauncher = (file) => /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(file), discoverLaunchers, hasPiLauncher = (env, options = {}) => discoverLaunchers(env, options).pipe(map5(({ candidates, notes }) => candidates.length > 0 || options.t3Settings !== undefined && notes.length > 0), orElseSucceed2(() => options.t3Settings !== undefined)), isolatedEnv = (env, directory, path) => definedEnv2({
+  [pathKey(env)]: path,
+  HOME: directory,
+  XDG_CONFIG_HOME: directory,
+  XDG_STATE_HOME: directory,
+  XDG_DATA_HOME: directory,
+  XDG_CACHE_HOME: directory,
+  PI_CODING_AGENT_DIR: directory,
+  PI_OFFLINE: "1",
+  PI_TELEMETRY: "0",
+  NODE_DISABLE_COMPILE_CACHE: "1",
+  TEMP: directory,
+  TMP: directory,
+  TMPDIR: directory,
+  TERM: "dumb",
+  NO_COLOR: "1"
+}), RecordValue, Response2, State, Command, Commands, hasState, hasCommands, parseResponse, hasRpc = (text) => {
+  const replies = text.split(/\r?\n/).flatMap((line) => toArray(parseResponse(line)));
+  const state = replies.find(({ id, command }) => id === "ha-state" && command === "get_state");
+  const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
+  return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
+}, probeLauncher = (path, env, searchPath, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
+  try: () => mkdtemp2(join21(tmpdir2(), "holyagent-pi-probe-")),
+  catch: () => fail9("could not create a disposable Pi probe profile")
+}), (directory) => gen2(function* () {
+  const childEnv = isolatedEnv(env, directory, searchPath);
+  const invoke = (args, stdin) => run({
+    executable: path,
+    args,
+    cwd: directory,
+    env: childEnv,
+    ...stdin === undefined ? {} : { stdin }
+  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail9(`isolated Pi ${args[0] ?? "probe"} timed out`))));
+  const versionResult = yield* invoke(["--version"]);
+  const version = versionResult.stdout.trim();
+  if (versionResult.exitCode !== 0 || version.length > 96 || !VERSION.test(version))
+    return yield* fail9(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
+  const helpResult = yield* invoke(["--help"]);
+  const help = helpResult.stdout;
+  if (helpResult.exitCode !== 0 || !/\bpi install\b[^\r\n]*\[-l\]/.test(help) || !/\bpi remove\b[^\r\n]*\[-l\]/.test(help))
+    return yield* fail9(`${version} at ${path} does not advertise local package install and remove`);
+  const options = new Set(help.match(/--[a-z][a-z0-9-]*/g));
+  if (![...SAFE_FLAGS, "--mode", "--extension"].every((flag) => options.has(flag)))
+    return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
+  if (requireAgentDir && !options.has("--agent-dir"))
+    return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
+  const extension = join21(directory, "probe.mjs");
+  yield* tryPromise2({
+    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
+    catch: () => fail9("could not stage the disposable Pi probe extension")
+  });
+  const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
+  if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
+    return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
+  return version;
+}), (directory) => tryPromise2(() => rm10(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
+var init_pi_host = __esm(() => {
+  init_dist();
+  init_filesystem();
+  init_process();
+  init_environment2();
+  init_errors4();
+  init_json_file();
+  init_pi_profile();
+  init_shell();
+  PROBE_APIS = [
+    "on",
+    "registerCommand",
+    "registerTool",
+    "registerToolRenderer",
+    "registerFlag",
+    "getFlag",
+    "getAllTools",
+    "getActiveTools",
+    "setActiveTools",
+    "getSessionName",
+    "exec",
+    "registerMcpServer"
+  ];
+  PROBE_EXTENSION = `
+export default function (pi) {
+  if (${JSON.stringify(PROBE_APIS)}.every((name) => typeof pi[name] === "function")) {
+    pi.registerCommand(${JSON.stringify(PROBE_COMMAND)}, {
+      description: "Temporary offline capability probe",
+      handler: () => {}
+    });
+  }
+}
+`;
+  SAFE_FLAGS = ["--offline", "--no-session", "--no-extensions", "--no-approve", "--no-skills"];
+  VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+  PiProbeTransport = class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
+  };
+  resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
+    const provider = yield* t3PiInstance(file);
+    if (provider === undefined)
+      return;
+    const launch = provider.config?.["launchArgs"];
+    const home = nativeUserHome(env);
+    const fullyQualified = (directory) => posix6.isAbsolute(directory) && !/\p{Cc}/u.test(directory);
+    const environment = provider.instance["environment"];
+    const variable = (expected) => {
+      if (!Array.isArray(environment))
+        return;
+      const entry = environment.findLast((item) => {
+        if (!isJsonObject(item) || typeof item["name"] !== "string")
+          return false;
+        return item["name"].trim() === expected;
+      });
+      return isJsonObject(entry) ? entry : undefined;
+    };
+    const opaque = (entry) => entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret");
+    const homeVariable = "HOME";
+    const homeEntry = variable(homeVariable);
+    const providerHome = gen2(function* () {
+      if (homeEntry === undefined)
+        return home;
+      const override = opaque(homeEntry) ? undefined : homeEntry["value"];
+      if (typeof override !== "string" || !fullyQualified(override))
+        return yield* fail9(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
+      return posix6.normalize(override);
+    });
+    const usesHome = (value) => value === "~" || value.startsWith("~/");
+    const selected = fnUntraced2(function* (value, source) {
+      const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
+      const directory = yield* try_2({
+        try: () => value === "" ? posix6.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
+        catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
+      });
+      if (!fullyQualified(directory))
+        return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
+      return { directory: posix6.normalize(directory), source };
+    });
+    if (typeof launch === "string" && launch.includes(profileFlag)) {
+      const args = t3Tokens(launch);
+      if (args === undefined)
+        return yield* fail9(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
+      let argument;
+      for (let index = 0;index < args.length; index++) {
+        const flag = args[index];
+        if (flag === "--")
+          break;
+        if (flag.startsWith(`${profileFlag}=`))
+          return yield* fail9(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
+        if (flag !== profileFlag)
+          continue;
+        argument = args[++index];
+        if (argument === undefined || argument === "" || argument.startsWith("-"))
+          return yield* fail9(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
+      }
+      if (argument !== undefined)
+        return yield* selected(argument, "T3 Pi launch arguments");
+    }
+    const entry = variable(profileVariable);
+    if (entry === undefined) {
+      if (homeEntry === undefined)
+        return;
+      const ambient = firstNonEmpty2(nativeEnvValue(env, profileVariable)) ?? "";
+      const profile = yield* selected(ambient, "T3 Pi provider environment");
+      return ambient !== "" && !usesHome(ambient) ? undefined : profile;
+    }
+    if (opaque(entry))
+      return yield* fail9(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
+    const value = entry["value"] === undefined ? "" : entry["value"];
+    if (typeof value !== "string")
+      return yield* fail9(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
+    return yield* selected(value, "T3 Pi provider environment");
+  });
+  discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
+    const override = yield* configuredLauncher(options.t3Settings);
+    if (override === false)
+      return yield* fail9("the configured T3 Pi Binary path is invalid; no fallback was used");
+    const transport = yield* serviceOption2(PiProbeTransport);
+    const fixture = isSome2(transport) ? transport.value.fixturePath : undefined;
+    if (override === undefined && fixture !== undefined) {
+      const path = fixture();
+      return {
+        candidates: path === undefined ? [] : [{ path, source: "PATH" }],
+        notes: [],
+        explicit: false,
+        path: env[pathKey(env)]
+      };
+    }
+    const f = yield* fileSystem;
+    const home = nativeUserHome(env);
+    const localAbsolute = (path) => posix6.isAbsolute(path) && !/[\p{Cc}]/u.test(path);
+    const identity = (path) => posix6.normalize(path);
+    const inside = (parent, child) => {
+      const relative = posix6.relative(parent, child);
+      return relative !== ".." && !relative.startsWith("../") && !posix6.isAbsolute(relative);
+    };
+    const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
+    const excluded = toolPathExclusions(posix6, options.cwd ?? process.cwd(), {
+      includeCheckout: true,
+      ...isSome2(knownHome) ? { home } : {}
+    }, f);
+    if (excluded === undefined)
+      return yield* fail9("could not verify the launcher search against this checkout");
+    const notes = [];
+    const note = (message) => {
+      if (!notes.includes(message))
+        notes.push(message);
+    };
+    const ignored = (path) => excluded.some((parent) => inside(parent, path));
+    const pathDirs = pathEntries(env);
+    const cleanPath = pathDirs.flatMap((path) => {
+      if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path))
+        return [];
+      try {
+        const physical = f.realpathSync(path);
+        if (!localAbsolute(physical) || temporaryLauncher(physical) || ignored(physical) || !f.statSync(physical).isDirectory())
+          return [];
+        return [physical];
+      } catch {
+        return [];
+      }
+    }).join(":");
+    const verified = (candidate) => {
+      if (!localAbsolute(candidate) || ignored(candidate))
+        return;
+      try {
+        f.accessSync(candidate, constants7.X_OK);
+        if (!f.statSync(candidate).isFile())
+          return;
+        const path = f.realpathSync(candidate);
+        if (!localAbsolute(path) || ignored(path) || temporaryLauncher(path)) {
+          note("skipped a launcher that resolves to a temporary, project-local or unverified location");
+          return;
+        }
+        return path;
+      } catch {
+        return;
+      }
+    };
+    if (override !== undefined && localAbsolute(override)) {
+      const path = temporaryLauncher(override) ? undefined : verified(override);
+      if (path === undefined)
+        return yield* fail9("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
+      return {
+        candidates: [{ path, source: "T3 Binary path" }],
+        notes,
+        explicit: true,
+        path: cleanPath
+      };
+    }
+    if (override !== undefined && !/^[a-z0-9][a-z0-9._+-]*$/i.test(override))
+      return yield* fail9("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
+    const directories = [];
+    const addDir = (path, source) => {
+      if (path === undefined || !localAbsolute(path))
+        return;
+      if (temporaryLauncher(path)) {
+        if (f.existsSync(posix6.join(path, override ?? "pi")))
+          note("skipped a temporary package-runner or project dependency entry on PATH");
+      } else if (ignored(path)) {
+        note("skipped a checkout-local launcher directory");
+      } else if (!directories.some((entry) => identity(entry.path) === identity(path))) {
+        directories.push({ path, source });
+      }
+    };
+    for (const path of pathDirs)
+      addDir(path, "PATH");
+    if (override === undefined) {
+      addDir(env["BUN_INSTALL_BIN"], "Bun global bin");
+      const bun = env["BUN_INSTALL"];
+      if (bun !== undefined && localAbsolute(bun))
+        addDir(posix6.join(bun, "bin"), "Bun global bin");
+      addDir(posix6.join(home, ".bun", "bin"), "Bun global bin");
+      const profile = env["PI_CODING_AGENT_DIR"];
+      if (profile !== undefined && localAbsolute(profile))
+        addDir(posix6.join(profile, "bin"), "Pi managed install");
+      addDir(posix6.join(home, ".pi", "agent", "bin"), "Pi managed install");
+    }
+    const resolved = [];
+    for (const directory of directories) {
+      const path = verified(posix6.join(directory.path, override ?? "pi"));
+      if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
+        resolved.push({
+          path,
+          source: override === undefined ? directory.source : "T3 Binary path"
+        });
+        if (override !== undefined)
+          return { candidates: resolved, notes, explicit: true, path: cleanPath };
+      }
+    }
+    if (override !== undefined)
+      return yield* fail9("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
+    return { candidates: resolved, notes, explicit: false, path: cleanPath };
+  });
+  RecordValue = Record(String6, Unknown2);
+  Response2 = fromJsonString2(StructWithRest(Struct({
+    id: String6,
+    type: Literal2("response"),
+    command: String6,
+    success: Literal2(true),
+    data: RecordValue
+  }), [RecordValue]));
+  State = StructWithRest(Struct({ sessionId: NonEmptyString, isStreaming: Boolean3 }), [RecordValue]);
+  Command = StructWithRest(Struct({ name: String6 }), [RecordValue]);
+  Commands = StructWithRest(Struct({ commands: ArraySchema(Command) }), [
+    RecordValue
+  ]);
+  hasState = is2(State);
+  hasCommands = is2(Commands);
+  parseResponse = decodeUnknownOption2(Response2, { onExcessProperty: "error" });
+  probePiHost = fn2("probePiHost")(function* (env, options = {}) {
+    const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
+    const rejected = [...notes];
+    const transport = yield* serviceOption2(PiProbeTransport);
+    const run = isSome2(transport) ? transport.value.run : liveRun;
+    for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
+      const result = yield* result2(probeLauncher(candidate.path, env, searchPath, options.requireAgentDir === true, run));
+      if (result._tag === "Success") {
+        const fallback = rejected.length > 0 || candidate.source !== "PATH" && !explicit;
+        return {
+          path: candidate.path,
+          searchPath,
+          version: result.success,
+          notes: fallback ? [
+            ...rejected,
+            `selected ${candidate.path} (${candidate.source}; CLI and RPC compatible) for setup only`
+          ] : []
+        };
+      }
+      if (explicit)
+        return yield* fail9(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
+      rejected.push(result.failure.message);
+    }
+    if (candidates.length > MAX_AUTOMATIC_PROBES)
+      rejected.push("additional installed launchers were not probed; set T3 Code\u2019s Binary path explicitly");
+    return yield* fail9(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
+  });
+});
+
+import { join as join22, resolve as resolve9 } from "path";
+var PI_MINIMUM_NODE = "22.19.0", PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest", PI_LATEST = "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org", NODE_FIX, PI_HOST_GUIDANCE, PACKAGE_COMMAND, packageFix = (scope) => scope === "user" ? `install it with \`${PACKAGE_COMMAND}\`` : `install it with \`${PACKAGE_COMMAND}\` (add -l for this project only)`, VERSION2, releaseIn = (text) => {
+  const [, major, minor, patch] = VERSION2.exec(text) ?? [];
+  return major === undefined || minor === undefined || patch === undefined ? undefined : [Number(major), Number(minor), Number(patch)];
+}, compareReleases = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], MINIMUM_NODE, checkVersioned = (env, name, command, texts) => gen2(function* () {
+  const shell = yield* Shell;
+  const found = yield* shell.which(command);
+  if (isNone2(found))
+    return fail8(name, `not found on PATH; ${texts.fix}`);
+  const result = yield* shell.run(command, ["--version"], { cwd: homeDirectory2(env) });
+  const output = `${result.stdout}
+${result.stderr}`;
+  const release = result.exitCode === 0 ? releaseIn(output) : undefined;
+  if (release === undefined)
+    return fail8(name, `${found.value} did not report a version for --version (exit ${result.exitCode}); ${texts.fix}`);
+  const shown = release.join(".");
+  const verdict = texts.judge(release, shown, found.value);
+  return verdict.ok ? pass(name, verdict.detail) : fail8(name, verdict.detail);
+}), checkPi = (env, cwd, surface) => probePiHost(env, { cwd, ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {} }).pipe(match4({
+  onSuccess: ({ version, path, notes }) => [
+    pass("pi", `${version} (${path}; CLI and RPC compatible)`),
+    ...notes.map((note) => hint(`pi: ${note}`))
+  ],
+  onFailure: ({ message }) => [fail8("pi", `${message}; ${PI_HOST_GUIDANCE}`)]
+})), checkNode = (env) => checkVersioned(env, "node", "node", {
+  fix: NODE_FIX,
+  judge: (release, shown, path) => compareReleases(release, MINIMUM_NODE) < 0 ? {
+    ok: false,
+    detail: `${shown} at ${path} is older than ${PI_MINIMUM_NODE}, which Pi needs; ${NODE_FIX}`
+  } : { ok: true, detail: `${shown} (${path})` }
+}), Open2, PackageEntry, PiSettings, GIT_LEAD, sourceName = (source) => {
+  const bare = source.startsWith("npm:") ? source.slice("npm:".length) : source;
+  if (source.startsWith("npm:") && bare.startsWith("@"))
+    return;
+  const path = GIT_LEAD.test(bare) ? bare.replace(GIT_LEAD, "").split("@")[0] ?? "" : bare;
+  const last = path.split(/[/\\:]/).filter(Boolean).at(-1) ?? "";
+  return (last.split("@")[0] ?? "").replace(/\.git$/, "");
+}, isHolyagentSource = (source) => {
+  const normal = source.replaceAll("\\", "/").replace(/\/+$/, "");
+  return sourceName(source) === "holyagent" || normal.endsWith("/packages/integrations/pi/dist");
+}, piAgentDirectory = (env, cwd = process.cwd()) => {
+  const home = nativeUserHome(env);
+  const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
+  if (set === undefined)
+    return join22(home, ".pi", "agent");
+  return resolve9(cwd, normalizePiProfilePath(set, home));
+}, verifyPiAgentDirectory = (env, cwd) => try_2({
+  try: () => {
+    const path = piAgentDirectory(env, cwd);
+    if (path.includes("\x00"))
+      throw new Error("Invalid path");
+    return path;
+  },
+  catch: () => new SetupFailure({
+    message: "PI_CODING_AGENT_DIR is not a valid local Pi profile path; no Pi settings were changed"
+  })
+}), piSettingsSources = (file) => gen2(function* () {
+  const fs = yield* fileSystem;
+  const exists = yield* fileOperation(file, "read", () => fs.stat(file).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
+  if (!exists)
+    return [];
+  const text = yield* fileOperation(file, "read", () => fs.readFile(file, "utf8"));
+  if (text.trim() === "")
+    return [];
+  const settings = yield* decodeUnknownEffect2(fromJsonString2(PiSettings))(text, {
+    onExcessProperty: "error"
+  }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
+  return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
+}), piSettingsFiles = (env, cwd) => [join22(piAgentDirectory(env, cwd), "settings.json"), join22(cwd, ".pi", "settings.json")], piPresenceFiles = (env, cwd, scope) => {
+  const [globalFile, projectFile] = piSettingsFiles(env, cwd);
+  return scope === "user" ? [globalFile] : [globalFile, projectFile];
+}, parseNpmSource = (source) => {
+  if (!source.startsWith("npm:"))
+    return;
+  const spec = source.slice("npm:".length);
+  const at = spec.indexOf("@", 1);
+  return at < 0 ? { name: spec, version: undefined } : { name: spec.slice(0, at), version: spec.slice(at + 1) };
+}, listsAtPin = (listed, wanted) => {
+  const want = parseNpmSource(wanted);
+  return listed.some((source) => {
+    const found = parseNpmSource(source);
+    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
+  });
+}, piInUse = (env, options = {}) => gen2(function* () {
+  if (firstNonEmpty2(env["HOLYAGENT_HOST"]) === "pi")
+    return true;
+  return yield* hasPiLauncher(env, options);
+}), piExecutionSurface = (env, selected) => selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined), headlessBrowserRoute = (config, surface) => {
+  const { browserUse, mcp } = config.pi.features;
+  if (surface === "t3") {
+    const detail = mcp ? "T3 Code provides the headless browser through the Preview tools in its Pi threads" : "enable Pi MCP to make the Preview tools available in T3 Code";
+    return { probe: false, lines: [hint(`T3 Preview: ${detail}`)] };
+  }
+  if (!browserUse)
+    return { probe: false, lines: [] };
+  if (!mcp)
+    return {
+      probe: false,
+      lines: [hint("browser-use: Pi MCP is off, so the headless browser server is not started")]
+    };
+  if (surface === undefined)
+    return {
+      probe: false,
+      lines: [
+        hint("headless browser: T3-hosted Pi uses T3 Preview; only standalone Pi launches browser-use and needs uvx and Chromium")
+      ]
+    };
+  return { probe: true, lines: [] };
+}, loadPiConfigSource = (env, cwd, scope) => loadConfigWithSource({ projectDirectories: scope === "user" ? [] : [stateDirectory(cwd)], env }), loadPiConfig = (env, cwd, scope, choices = {}, providers) => {
+  if (providers?.providers.length === 0)
+    return fail5(new SetupFailure({ message: "Select at least one Pi model provider" }));
+  const config = loadPiConfigSource(env, cwd, scope).pipe(flatMap2(({ config, written }) => providers === undefined ? succeed6(config) : decodeUnknownEffect2(Config)({
+    ...written,
+    pi: { ...written.pi, ...providers }
+  })));
+  return config.pipe(map5((config) => ({
+    ...config,
+    pi: { ...config.pi, features: { ...config.pi.features, ...choices } }
+  })), mapError2((error) => new SetupFailure({ message: error.message })));
+}, checkPackage = (env, cwd, scope) => gen2(function* () {
+  const files = piPresenceFiles(env, cwd, scope);
+  const outcomes = yield* forEach2(files, (file) => piSettingsSources(file).pipe(map5((sources) => ({
+    file,
+    listed: sources.some(isHolyagentSource),
+    problem: undefined
+  })), catchTag2("SetupFailure", (error) => succeed6({ file, listed: false, problem: error.message }))));
+  const found = outcomes.find((outcome) => outcome.listed);
+  if (found !== undefined)
+    return pass("pi package", `listed in ${found.file}`);
+  const problems = outcomes.flatMap((outcome) => outcome.problem === undefined ? [] : [outcome.problem]);
+  return fail8("pi package", problems.length > 0 ? `${problems.join("; ")}; fix the file, or ${packageFix(scope)}` : `not in the packages of ${files.join(" or ")}; ${packageFix(scope)}`);
+}), listedSources = (files) => forEach2(files, (file) => piSettingsSources(file).pipe(orElseSucceed2(() => []))).pipe(map5((lists) => lists.flat())), installFix = (source, scope) => `install it with \`pi install ${source}\`${scope === "user" ? "" : " (add -l for this project only)"}, or re-run \`holyagent setup\``, checkBasePackages = (files, scope, config, listed) => {
+  const wanted = piPackages(config, undefined, "normal", []);
+  const missing = wanted.filter((source) => !listsAtPin(listed, source));
+  if (missing.length === 0)
+    return [pass("pi base packages", `${wanted.length} packages listed at their pins`)];
+  return missing.map((source) => fail8(`pi base package ${parseNpmSource(source)?.name ?? source}`, `not listed at ${source} in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`));
+}, conversionRegistration = (sources) => sources.some((source) => parseNpmSource(source.trim())?.name === "@howaboua/pi-codex-conversion") ? [
+  hint("pi-codex-conversion: a separate registration is listed; HolyAgent does not install or configure it. It can replace the Codex provider and change Pi's tool loadout. Check its scope in Pi before using it alongside HolyAgent.")
+] : [], unmetNeed = (env, need, platform = process.platform) => gen2(function* () {
+  if (need.kind === "display")
+    return hasDisplay(env, platform) ? undefined : "needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)";
+  if (need.kind === "chromium") {
+    const fs = yield* fileSystem;
+    return findChromiumWith(fs, env, platform) === undefined ? `needs a Chromium; ${chromiumFixWith(fs, env, need.fix)}` : undefined;
+  }
+  if (need.kind === "node")
+    return yield* unmetNode(env, need);
+  if (need.kind === "env")
+    return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined;
+  const found = yield* (yield* Shell).which(need.command);
+  return isSome2(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`;
+}), unmetNode = (env, need) => gen2(function* () {
+  const shell = yield* Shell;
+  const found = yield* shell.which("node");
+  const minimum = need.minimum.join(".");
+  if (isNone2(found))
+    return `needs Node.js ${minimum} or newer on PATH; ${need.fix}`;
+  const result = yield* shell.run("node", ["--version"], { cwd: homeDirectory2(env) });
+  const release = result.exitCode === 0 ? releaseIn(`${result.stdout}
+${result.stderr}`) : undefined;
+  if (release === undefined)
+    return `needs Node.js ${minimum} or newer, and ${found.value} did not report a version for --version (exit ${result.exitCode}); ${need.fix}`;
+  return compareReleases(release, need.minimum) < 0 ? `needs Node.js ${minimum} or newer, but ${found.value} is ${release.join(".")}; ${need.fix}` : undefined;
+}), checkCapability = (env, scope, capability, form, listed, files, platform) => gen2(function* () {
+  const name = `pi capability ${capability.name}`;
+  const reason = unavailableIn(capability, form, platform);
+  if (reason !== undefined)
+    return hint(`${name}: not offered in the ${form} form (${reason}); nothing is expected of it`);
+  const content = formContent(capability, form);
+  const problems = [];
+  if (capability.health.includes("needs")) {
+    const system = platform?.split("-", 1)[0];
+    for (const need of formNeeds(capability, form)) {
+      const unmet = yield* unmetNeed(env, need, system);
+      if (unmet !== undefined)
+        problems.push(unmet);
+    }
+  }
+  const sources = (content?.packages ?? []).map((package_) => piPackageSource(package_));
+  if (capability.health.includes("packages")) {
+    for (const source of sources.filter((wanted) => !listsAtPin(listed, wanted)))
+      problems.push(`${source} is not listed in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`);
+  }
+  if (problems.length > 0)
+    return fail8(name, problems.join("; "));
+  const count = sources.length === 1 ? "1 package" : `${sources.length} packages`;
+  const what = sources.length === 0 ? "nothing to install" : capability.health.includes("packages") ? `${count} listed at ${sources.length === 1 ? "its pin" : "their pins"}` : `${count}, not checked`;
+  return pass(name, `${form} form, ${capability.applicability}, ${what}`);
+}), checkPairing = (env, capability, form, platform) => gen2(function* () {
+  if (unavailableIn(capability, form, platform) !== undefined)
+    return [];
+  if (formContent(capability, form)?.pairing !== true)
+    return [];
+  const name = `pi capability ${capability.name} pairing`;
+  const found = yield* readBrowseState(env, platform).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
+  if (found instanceof SetupFailure)
+    return [fail8(name, found.message)];
+  const { text, fix } = describeBrowseState(found);
+  return found.state === "paired" ? [pass(name, text)] : [hint(`${name}: ${text}${fix === undefined ? "" : `; ${fix}`}`)];
+}), checkServers = (capability, form, config) => {
+  const reason = unavailableIn(capability, form) === undefined ? serversWithheld(capability, form, config.pi.features) : undefined;
+  return reason === undefined ? [] : [hint(`pi capability ${capability.name}: ${reason}`)];
+}, checkCapabilities = (env, cwd, scope, config, choice, listed, surface) => gen2(function* () {
+  const files = piPresenceFiles(env, cwd, scope);
+  const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined;
+  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
+    return [
+      yield* checkCapability(env, scope, capability, choice.form, listed, files),
+      ...yield* checkPairing(env, capability, choice.form),
+      ...checkServers(capability, choice.form, config)
+    ];
+  }));
+  return [pass("pi form", describeForm(choice)), ...headless?.lines ?? [], ...lines.flat()];
+}), piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecutionSurface(env)) => gen2(function* () {
+  if (!(yield* piInUse(env, {
+    cwd,
+    ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
+  })))
+    return [
+      hint("pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped")
+    ];
+  return yield* loadPiConfig(env, cwd, scope).pipe(matchEffect3({
+    onFailure: (error) => succeed6([fail8("pi config", error.message)]),
+    onSuccess: (config) => config.pi.enable ? gen2(function* () {
+      const files = piPresenceFiles(env, cwd, scope);
+      const listed = yield* listedSources(files);
+      const [pi, node, pkg] = yield* all2([
+        checkPi(env, cwd, surface),
+        checkNode(env),
+        checkPackage(env, cwd, scope)
+      ]);
+      return [
+        ...pi,
+        node,
+        pkg,
+        ...checkBasePackages(files, scope, config, listed),
+        ...conversionRegistration(listed),
+        ...yield* checkCapabilities(env, cwd, scope, config, choice, listed, surface)
+      ];
+    }) : succeed6([])
+  }));
+});
+var init_pi_check = __esm(() => {
+  init_dist();
+  init_package();
+  init_capabilities();
+  init_load();
+  init_packages();
+  init_pi_packages2();
+  init_schema();
+  init_version_range();
+  init_provider();
+  init_filesystem();
+  init_layout();
+  init_browse();
+  init_chromium();
+  init_environment2();
+  init_errors4();
+  init_form();
+  init_json_file();
+  init_pi_host();
+  init_pi_profile();
+  init_shell();
+  init_t3_settings();
+  NODE_FIX = `install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`;
+  PI_HOST_GUIDANCE = `use a compatible Pi on PATH. If Pi is missing, install with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer; https://pi.dev). For an existing install, run \`${PI_LATEST}\` and update through your original manager only if the compatible stable release is newer`;
+  PACKAGE_COMMAND = `pi install npm:holyagent@${package_default.version}`;
+  VERSION2 = /(\d+)\.(\d+)\.(\d+)/;
+  MINIMUM_NODE = releaseIn(PI_MINIMUM_NODE) ?? [0, 0, 0];
+  Open2 = Record(String6, Unknown2);
+  PackageEntry = Union2([
+    String6,
+    StructWithRest(Struct({ source: String6 }), [Open2])
+  ]);
+  PiSettings = StructWithRest(Struct({ packages: optionalKey2(ArraySchema(PackageEntry)) }), [Open2]);
+  GIT_LEAD = /^(?:git:|[a-z][a-z0-9+.-]*:\/\/)(?:[^/@]*@)?|^[^/@:\s]+@[^/@:\s]+:/i;
+});
+
+import { isAbsolute as isAbsolute9, join as join23, resolve as resolve10 } from "path";
+var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute9(source)), PackageSource, RecordFile, recordPath = (env) => join23(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf3 = (file) => resolve10(file), load = (env) => gen2(function* () {
+  const path = recordPath(env);
+  const raw = yield* readJsonObject(path);
+  if (Object.keys(raw).length === 0)
+    return {};
+  const decoded = yield* decodeUnknownEffect2(RecordFile)(raw, {
+    onExcessProperty: "error"
+  }).pipe(mapError2((error) => new SetupFailure({
+    message: `${path} is not a setup record: ${error.message}; fix or delete it`
+  })));
+  return decoded.files;
+}), save = (env, files) => {
+  const body = {
+    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction, packages }]) => [
+      file,
+      {
+        keys: keys.map((key) => ({ ...key })),
+        ...gitInstructions === undefined ? {} : { gitInstructions },
+        ...compaction === undefined ? {} : { compaction },
+        ...packages === undefined ? {} : { packages: [...packages] }
+      }
+    ]))
+  };
+  return writeJsonObject(recordPath(env), body, { mode: 384 });
+}, readRecorded, readCompactionAnswer, recordGitAnswer, recordCompactionAnswer, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded;
+var init_record = __esm(() => {
+  init_dist();
+  init_environment2();
+  init_errors4();
+  init_json_file();
+  GIT_ANSWERS = ["apply", "keep"];
+  COMPACTION_ANSWERS = ["apply", "keep"];
+  RecordedKey = Struct({
+    path: NonEmptyArray(String6),
+    value: Unknown2
+  });
+  NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
+  PackageSource = String6.check(makeFilter2((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
+  RecordFile = Struct({
+    files: Record(String6, Struct({
+      keys: ArraySchema(RecordedKey),
+      gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
+      compaction: optionalKey2(Literals(COMPACTION_ANSWERS)),
+      packages: optionalKey2(ArraySchema(PackageSource))
+    }))
+  });
+  readRecorded = fn2("readRecorded")(function* (env, file) {
+    return (yield* load(env))[keyOf3(file)]?.keys ?? [];
+  });
+  readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
+    return (yield* load(env))[keyOf3(file)]?.compaction;
+  });
+  recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    yield* save(env, {
+      ...files,
+      [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
+    });
+  });
+  recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    yield* save(env, {
+      ...files,
+      [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
+    });
+  });
+  addRecorded = fn2("addRecorded")(function* (env, file, added) {
+    if (added.length === 0)
+      return;
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    const names = new Set(added.map((item) => item.path.join("\x00")));
+    const earlier = (files[key]?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+    yield* save(env, { ...files, [key]: { ...files[key], keys: [...earlier, ...added] } });
+  });
+  clearRecorded = fn2("clearRecorded")(function* (env, file) {
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    if (!(key in files))
+      return;
+    const packages = files[key]?.packages ?? [];
+    const others = Object.entries(files).filter(([name]) => name !== key);
+    yield* save(env, Object.fromEntries(packages.length === 0 ? others : [...others, [key, { keys: [], packages }]]));
+  });
+  listRecordedPackages = fn2("listRecordedPackages")(function* (env) {
+    return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
+  });
+  addRecordedPackage = fn2("addRecordedPackage")(function* (env, file, source) {
+    if (!isPackageSource(source))
+      return yield* new SetupFailure({
+        message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
+      });
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    const earlier = files[key]?.packages ?? [];
+    if (earlier.includes(source))
+      return;
+    yield* save(env, {
+      ...files,
+      [key]: { ...files[key], keys: files[key]?.keys ?? [], packages: [...earlier, source] }
+    });
+  });
+  removeRecordedPackages = fn2("removeRecordedPackages")(function* (env, file, removed) {
+    if (removed.length === 0)
+      return;
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    const current = files[key];
+    const left = (current?.packages ?? []).filter((source) => !removed.includes(source));
+    if (current === undefined || left.length === (current.packages ?? []).length)
+      return;
+    const { packages: _gone, ...rest } = current;
+    const others = Object.entries(files).filter(([name]) => name !== key);
+    const emptied = left.length === 0 && current.keys.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
+    yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, left.length === 0 ? rest : { ...rest, packages: left }]]));
+  });
+  removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
+    if (removed.length === 0)
+      return;
+    const files = yield* load(env);
+    const key = keyOf3(file);
+    const names = new Set(removed.map((path) => path.join("\x00")));
+    const current = files[key];
+    const left = (current?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
+    if (current === undefined || left.length === current.keys.length)
+      return;
+    const others = Object.entries(files).filter(([name]) => name !== key);
+    const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined && (current.packages ?? []).length === 0;
+    yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
+  });
+});
+
+import { readFileSync as readFileSync3 } from "fs";
+var decodeConfig, savedChannel = (env) => try_2(() => readFileSync3(userConfigFile(env), "utf8")).pipe(map5((text) => {
+  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
+  return value !== undefined && isReleaseChannel(value) ? value : undefined;
+}), orElseSucceed2(() => {
+  return;
+})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
+var init_channel = __esm(() => {
+  init_dist();
+  init_release_channel();
+  init_user_file();
+  decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
+});
+
+var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? [] : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo, ref } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true },
+    { path: ["enabledPlugins", SYNCED_PLUGIN_ID], value: false }
+  ];
+}, cloudPluginNote = (channel) => {
+  const ref = pluginRef(channel);
+  return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
+}, CLOUD_PLUGIN_PATHS, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "1h", CACHE_TTL_PATH, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
+  const models = settings["modelSettings"];
+  return defaults.filter(({ path }) => {
+    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
+      return true;
+    return isJsonObject(models) && models[path[1] ?? ""] === undefined;
+  });
+}, HISTORY_KEY = "cleanupPeriodDays", HISTORY_DAYS = 180, COMPACTION_DEFAULTS, CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT", userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
+  { path: ["attribution", "commit"], value: "" },
+  { path: ["attribution", "pr"], value: "" },
+  { path: ["attribution", "sessionUrl"], value: false },
+  { path: ["agent"], value: ROOT_AGENT },
+  ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
+  ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
+  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
+  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
+  ...shared ? [] : [
+    { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" },
+    ...ROOT_EFFORT_DEFAULTS
+  ],
+  ...cloud ? cloudPluginDefaults(channel) : [
+    {
+      path: ["extraKnownMarketplaces", MARKETPLACE.name],
+      value: { source: { source: "github", repo: MARKETPLACE.repo } }
+    },
+    { path: ["enabledPlugins", PLUGIN_ID], value: true }
+  ]
+], compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), describe2 = ({ path, status, value, wanted, previous }) => {
+  switch (status) {
+    case "added":
+      return `+ ${path}: added ${show(value)}`;
+    case "present":
+      return `= ${path}: already ${show(value)}`;
+    case "kept":
+      return `~ ${path}: kept ${show(value)} (recommended ${show(wanted)})`;
+    case "replaced":
+      return `~ ${path}: replaced ${show(previous)} with ${show(value)}`;
+  }
+}, RETIRED_WINDOW, writtenBySetup = (entry, settings, record) => {
+  const name = entry.path.join(".");
+  const current = valueAt2(settings, entry.path);
+  return current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
+}, replaceable = (entry, settings, record) => (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) && writtenBySetup(entry, settings, record), retireWindow = (existing, record) => {
+  const { path, value } = RETIRED_WINDOW;
+  const name = path.join(".");
+  const current = valueAt2(existing, path);
+  const stays = (line, forget = false) => ({
+    settings: existing,
+    line,
+    removed: false,
+    forget
+  });
+  const recorded = record.some((item) => item.path.join(".") === name && equals(item.value, value));
+  if (!recorded)
+    return stays();
+  if (current === undefined)
+    return stays(undefined, true);
+  if (!equals(current, value))
+    return stays(`~ ${name}: kept ${show(current)} (setup added ${show(value)} earlier and no longer writes it)`, true);
+  const [settings] = take3(existing, path, 0, value);
+  return {
+    settings,
+    line: `- ${name}: removed ${show(current)} (the top-level autoCompactWindow applies)`,
+    removed: true,
+    forget: true
+  };
+}, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
+  let current = node;
+  for (const key of path) {
+    if (!isJsonObject(current))
+      return;
+    current = current[key];
+  }
+  return current;
+}, take3 = (node, path, depth, wanted) => {
+  const key = path[depth];
+  const full = path.join(".");
+  const current = node[key];
+  const absent = { path: full, status: "absent", value: undefined, wanted };
+  if (current === undefined)
+    return [node, absent];
+  if (depth < path.length - 1) {
+    if (!isJsonObject(current))
+      return [node, absent];
+    const [child, removal] = take3(current, path, depth + 1, wanted);
+    if (removal.status !== "removed")
+      return [node, removal];
+    return [
+      Object.keys(child).length === 0 ? without(node, key) : { ...node, [key]: child },
+      removal
+    ];
+  }
+  if (Array.isArray(wanted)) {
+    if (!Array.isArray(current))
+      return [node, { ...absent, status: "kept", value: current }];
+    const named = (item) => wanted.some((entry) => equals(item, entry));
+    const gone = current.filter(named);
+    if (gone.length === 0)
+      return [node, absent];
+    const left = current.filter((item) => !named(item));
+    return [
+      left.length === 0 ? without(node, key) : { ...node, [key]: left },
+      { path: full, status: "removed", value: gone, wanted }
+    ];
+  }
+  if (!equals(current, wanted))
+    return [node, { ...absent, status: "kept", value: current }];
+  return [without(node, key), { path: full, status: "removed", value: current, wanted }];
+}, describeRemoval = ({ path, status, value, wanted }) => {
+  switch (status) {
+    case "removed":
+      return `- ${path}: removed ${show(value)}`;
+    case "absent":
+      return `= ${path}: nothing to remove`;
+    case "kept":
+      return `~ ${path}: kept ${show(value)} (setup writes ${show(wanted)})`;
+    case "unrecorded":
+      return `~ ${path}: kept ${show(value)} (setup did not record adding it; remove it by hand if you want it gone)`;
+  }
+}, undoUserSettings, missingSettingKeys, outdatedSettings, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, namesWindow = (settings) => {
+  const models = valueAt2(settings, ["modelSettings"]);
+  return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject(models) && Object.values(models).some((entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
+}, compactionWindowDefaulted;
+var init_settings3 = __esm(() => {
+  init_dist();
+  init_release_channel();
+  init_route();
+  init_channel();
+  init_json_file();
+  init_record();
+  MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
+  PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
+  SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`;
+  CLOUD_PLUGIN_PATHS = new Set([
+    `extraKnownMarketplaces.${MARKETPLACE.name}`,
+    `enabledPlugins.${PLUGIN_ID}`,
+    `enabledPlugins.${SYNCED_PLUGIN_ID}`
+  ]);
+  CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
+  CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
+  CACHE_TTLS = ["1h", "5m"];
+  CACHE_TTL_PATH = ["subagentPromptCacheTtl"];
+  ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))].map((level) => {
+    const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) => effort === level ? [model] : []);
+    return `${level} for ${models.join(" and ")}`;
+  }).join(", ");
+  ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
+    path: ["modelSettings", model, "effortLevel"],
+    value: effort,
+    overwrite: true
+  }));
+  COMPACTION_DEFAULTS = [
+    { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
+    { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
+  ];
+  compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
+    return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
+  });
+  COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
+  compactionAnswered = fn2("compactionAnswered")(function* (env, file) {
+    return (yield* readCompactionAnswer(env, file)) !== undefined;
+  });
+  compactionKept = fn2("compactionKept")(function* (env, file) {
+    return (yield* readCompactionAnswer(env, file)) === "keep";
+  });
+  RETIRED_WINDOW = {
+    path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
+    value: 450000
+  };
+  mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
+    const { file, env } = options;
+    const read = yield* readJsonObject(file);
+    const record = yield* readRecorded(env, file);
+    const retirement = retireWindow(read, record);
+    const choice = options.choices?.gitInstructions;
+    const shared = options.shared === true;
+    const answer = options.choices?.compaction;
+    const compaction = shared || answer === "keep" ? answer : undefined;
+    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
+    const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
+    const defaults = required.map((entry) => replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
+    const { merged, entries } = applyDefaults(retirement.settings, defaults);
+    const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
+    const added = entries.filter((entry) => entry.status === "added").length;
+    const replaced = names.size - added;
+    const removed = retirement.removed ? 1 : 0;
+    if (added + replaced + removed > 0 && !options.dryRun) {
+      yield* writeJsonObject(file, merged);
+      yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
+    }
+    const forgotten = [
+      ...retirement.forget ? [RETIRED_WINDOW.path] : [],
+      ...options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]
+    ];
+    if (forgotten.length > 0 && !options.dryRun)
+      yield* removeRecorded(env, file, forgotten);
+    if (choice !== undefined && !options.dryRun)
+      yield* recordGitAnswer(env, file, choice);
+    if (compaction !== undefined && !options.dryRun)
+      yield* recordCompactionAnswer(env, file, compaction);
+    const git = choice === "keep" ? [
+      options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
+    ] : [];
+    const compactionLines = compaction === "keep" ? [
+      shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
+    ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
+    const historyLines = shared && options.choices?.historyDays !== undefined ? [
+      hint(`${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`)
+    ] : [];
+    const changes = [
+      ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
+      ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
+      ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
+    ].join(", ");
+    const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
+    return [
+      file,
+      ...entries.map(describe2),
+      ...retirement.line === undefined ? [] : [retirement.line],
+      ...git,
+      ...compactionLines,
+      ...historyLines,
+      summary
+    ];
+  });
+  undoUserSettings = fn2("undoUserSettings")(function* (options) {
+    const { file, env } = options;
+    let result = yield* readJsonObject(file);
+    const recorded = yield* readRecorded(env, file);
+    const plan = [
+      ...recorded,
+      ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
+    ];
+    const removals = [];
+    for (const { path, value } of plan) {
+      if (value === undefined) {
+        const existing = valueAt2(result, path);
+        removals.push(existing === undefined ? { path: path.join("."), status: "absent", value: undefined, wanted: undefined } : { path: path.join("."), status: "unrecorded", value: existing, wanted: undefined });
+        continue;
+      }
+      const [next, removal] = take3(result, path, 0, value);
+      result = next;
+      removals.push(removal);
+    }
+    const removed = removals.filter((removal) => removal.status === "removed").length;
+    if (!options.dryRun) {
+      if (removed > 0)
+        yield* writeJsonObject(file, result);
+      yield* clearRecorded(env, file);
+    }
+    const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
+    return [file, ...removals.map(describeRemoval), summary];
+  });
+  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
+    const existing = yield* readJsonObject(file);
+    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path).filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`);
+  });
+  outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
+    const settings = yield* readJsonObject(file);
+    const record = yield* readRecorded(env, file);
+    return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap((entry) => {
+      const current = valueAt2(settings, entry.path);
+      return writtenBySetup(entry, settings, record) && !equals(current, entry.value) ? [`${entry.path.join(".")} is still ${show(current)}, now ${show(entry.value)}`] : [];
+    });
+  });
+  compactionOverride = fn2("compactionOverride")(function* (file) {
+    const settings = yield* readJsonObject(file);
+    const models = valueAt2(settings, ["modelSettings"]);
+    const perModel = isJsonObject(models) ? Object.entries(models).flatMap(([model, entry]) => {
+      const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
+      return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
+    }) : [];
+    const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
+    const reasons = [
+      ...perModel,
+      ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
+      ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
+    ];
+    if (reasons.length === 0)
+      return;
+    const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
+    return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
+  });
+  compactionWindowDefaulted = fn2("compactionWindowDefaulted")(function* (env, file, others = []) {
+    if (tokens(env[COMPACT_WINDOW_VARIABLE]) !== undefined || namesWindow(yield* readJsonObject(file)))
+      return false;
+    const named = yield* all2(others.map((other) => readJsonObject(other).pipe(map5(namesWindow), orElseSucceed2(() => false))));
+    return !named.some(Boolean);
+  });
+});
+
+import { join as join24 } from "path";
+var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETTING_GROUPS, PI_KEYS, label = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), ModelChoice, validModelChoice = (value) => {
+  if (value === null)
+    return true;
+  if (!isJsonObject(value))
+    return false;
+  const id = value["instanceId"] === undefined ? value["provider"] : value["instanceId"];
+  return is2(ModelChoice)({
+    instanceId: typeof id === "string" ? id.trim() : id,
+    model: value["model"],
+    ...value["options"] === undefined ? {} : { options: value["options"] }
+  });
+}, invalidRetainedPreference = (entry) => {
+  if (entry.path === "defaultModelSelection")
+    return !validModelChoice(entry.value);
+  if (entry.path === "defaultThreadEnvMode")
+    return entry.value !== null && entry.value !== "local" && entry.value !== "worktree";
+  if (entry.path === "branchNamingMode")
+    return entry.value !== "custom" && entry.value !== "semantic" && entry.value !== "static";
+  if (typeof entry.wanted === "number" && entry.path.startsWith("storageCleanup."))
+    return entry.value !== null && !Number.isInteger(entry.value);
+  return typeof entry.value !== typeof entry.wanted;
+}, restoreSettings = (path, previous, unchangedSince) => previous === undefined ? removeFileIfUnchanged(path, unchangedSince) : unchangedSince === undefined ? succeed6(false) : writeSettings(path, previous, unchangedSince).pipe(as2(true), orElseSucceed2(() => false)), writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
+  message: `${path} changed while setup was working on it, so nothing was written. Close T3 Code and run setup again`
+})))), checkT3Prerequisites = (env, piUsed) => gen2(function* () {
+  const home = t3Home(env);
+  return [
+    ...(yield* isDirectory2(home)) ? [] : [`t3: open T3 Code once to initialize ${home}, then run holyagent setup pi`],
+    ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
+  ];
+}), t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join24(nativeUserHome(env), ".t3"), t3SettingsFile = (env) => join24(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
+  for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
+    if (settings[key] !== undefined && settings[key] !== true)
+      return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
+  }
+  return;
+}, devicePreparationRefusal, isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map5((info) => info.isDirectory()), orElseSucceed2(() => false)), initializedT3Home, deviceHost, BALANCED, startupModelRefusal = (existing, recorded) => {
+  const instances = existing["providerInstances"];
+  if (instances !== undefined && !isJsonObject(instances))
+    return "providerInstances is not an object";
+  const instance = instances?.["pi"];
+  if (instance !== undefined) {
+    if (!isJsonObject(instance))
+      return "providerInstances.pi is not an object";
+    if (instance["driver"] !== undefined && instance["driver"] !== "pi")
+      return "providerInstances.pi is another driver's instance";
+    const config = instance["config"];
+    if (instance["enabled"] === false || isJsonObject(config) && config["enabled"] === false)
+      return "the Pi provider instance is disabled";
+  }
+  if (existing["defaultModelSelection"] === undefined && recorded.some(({ path }) => path[0] === "defaultModelSelection"))
+    return "kept the startup model reset";
+  return;
+}, units = (devices, worktrees, root) => [
+  {
+    name: "Pi provider",
+    choice: "pi",
+    keys: [
+      { path: ["providerInstances", "pi", "driver"], value: "pi", default: undefined },
+      { path: ["providerInstances", "pi", "enabled"], value: true, default: undefined }
+    ],
+    refuse: (existing) => {
+      const instance = isJsonObject(existing["providerInstances"]) ? existing["providerInstances"]["pi"] : undefined;
+      if (!isJsonObject(instance))
+        return;
+      if (instance["driver"] !== undefined && instance["driver"] !== "pi")
+        return "providerInstances.pi is another driver's instance";
+      const config = instance["config"];
+      return isJsonObject(config) && config["enabled"] === false ? "providerInstances.pi.config.enabled is false" : undefined;
+    }
+  },
+  ...root === undefined ? [] : [
+    {
+      name: "default model for new threads",
+      keys: [
+        {
+          path: ["defaultModelSelection"],
+          value: {
+            instanceId: "pi",
+            model: `${root.defaultProvider}/${root.defaultModel}`,
+            options: [{ id: "thinking", value: root.defaultThinkingLevel }]
+          },
+          default: null
+        }
+      ],
+      refuse: startupModelRefusal
+    }
+  ],
+  ...devices ? [
+    {
+      name: "device access",
+      group: "devices",
+      choice: "deviceAccess",
+      keys: [
+        { path: ["enableDeviceSupport"], value: true, default: false },
+        { path: ["enableAgentDeviceAccess"], value: true, default: false }
+      ]
+    }
+  ] : [],
+  ...worktrees ? [
+    {
+      name: "worktrees",
+      group: "worktrees",
+      choice: "worktrees",
+      keys: [{ path: ["defaultThreadEnvMode"], value: "worktree", default: null }]
+    }
+  ] : [],
+  {
+    name: "background activity",
+    group: "background",
+    whole: "backgroundActivity",
+    keys: [
+      { path: ["backgroundActivity", "schemaVersion"], value: 1, default: undefined },
+      { path: ["backgroundActivity", "profile"], value: "custom", default: "balanced" },
+      { path: ["backgroundActivity", "baseProfile"], value: "balanced", default: undefined },
+      ...[
+        "pauseWhenHostLocked",
+        "pauseWhenHostLowPower",
+        "pauseWhenClientLowPower",
+        "pauseWhenOnBattery"
+      ].map((name) => ({
+        path: ["backgroundActivity", "overrides", name],
+        value: false,
+        default: BALANCED[name]
+      }))
+    ]
+  },
+  {
+    name: "source control writing",
+    group: "writing",
+    whole: "sourceControlWritingStyle",
+    keys: [
+      {
+        path: ["sourceControlWritingStyle", "mode"],
+        value: "conventional_commits",
+        default: "repo_conventions"
+      },
+      {
+        path: ["sourceControlWritingStyle", "customInstructions"],
+        value: T3_WRITING_INSTRUCTIONS,
+        default: ""
+      }
+    ]
+  },
+  {
+    name: "threads and git",
+    group: "threads",
+    keys: [
+      { path: ["removeAgentCreditsOnMerge"], value: true, default: false },
+      { path: ["autoResumeLimitedThreads"], value: true, default: false },
+      { path: ["snoozeLimitedThreads"], value: true, default: false },
+      { path: ["defaultAutoPull"], value: true, default: false }
+    ]
+  },
+  {
+    name: "branch naming",
+    group: "branches",
+    keys: [
+      { path: ["branchNamingMode"], value: "custom", default: "static" },
+      { path: ["branchNameInstructions"], value: T3_BRANCH_INSTRUCTIONS, default: "" }
+    ]
+  },
+  {
+    name: "storage cleanup",
+    group: "cleanup",
+    keys: [
+      { path: ["storageCleanup", "worktreeOnMerge"], value: true, default: false },
+      ...Object.entries(T3_STORAGE_CLEANUP).map(([name, days]) => ({
+        path: ["storageCleanup", name],
+        value: days,
+        default: null
+      }))
+    ]
+  }
+], unitOutcome = (existing, unit, recorded) => {
+  if (unit.whole !== undefined && existing[unit.whole] !== undefined && recorded.some(({ path }) => path[0] === unit.whole))
+    return { status: "own" };
+  const reason = unit.whole !== undefined && existing[unit.whole] !== undefined ? `${unit.whole} is set` : unit.refuse?.(existing, recorded);
+  return reason !== undefined ? { status: "left", reason } : { status: "keys", keys: unit.keys.filter((key) => !equals(key.value, key.default)) };
+}, wantedKeys = (existing, all, recorded = []) => {
+  const keys = [];
+  const left = [];
+  const own = [];
+  for (const unit of all) {
+    const outcome = unitOutcome(existing, unit, recorded);
+    if (outcome.status === "own")
+      own.push(unit.name);
+    else if (outcome.status === "left")
+      left.push(`${unit.name} (${outcome.reason})`);
+    else
+      keys.push(...outcome.keys);
+  }
+  return { keys, left, own };
+}, decide, writeVerified, names = (paths) => paths.map((entry) => entry.path).join(", "), installT3Settings, writeTarget, groupLines, installChosenT3Settings, chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0])))), describeT3Settings = (env) => [
+  `${label} ${t3SettingsFile(env)}: choose any of these with --settings <name>,<name>, or --settings none; nothing written`,
+  ...groupLines
+], offerT3Settings, checkChosenT3Settings, previewT3Settings, undoT3Settings = (env, options) => undoRecorded(env, options, []), undoChosenT3Settings = (env, options) => undoRecorded(env, options, PI_KEYS), undoRecorded, checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
+  if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })))
+    return [];
+  return yield* gen2(function* () {
+    const decided = yield* decide(env, cwd, options);
+    if (decided === undefined || "line" in decided)
+      return options.required === true ? [
+        fail8(label, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
+      ] : [];
+    const { file, units: wanted } = decided.target;
+    const { value } = yield* readJsonObjectSnapshot(file);
+    if (options.required === true) {
+      const instances = value["providerInstances"];
+      const instance = isJsonObject(instances) ? instances["pi"] : undefined;
+      const config = isJsonObject(instance) ? instance["config"] : undefined;
+      if (!isJsonObject(instance) || instance["driver"] !== "pi" || instance["enabled"] !== true || isJsonObject(config) && config["enabled"] === false)
+        return [
+          fail8(label, "Pi provider is not enabled; run holyagent setup, and check the provider in T3 Code Settings")
+        ];
+    }
+    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
+    const { keys } = wantedKeys(value, wanted, recorded);
+    const missing = applyDefaults(value, keys).entries.filter((entry) => entry.status === "added");
+    return [
+      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names(missing)}; run \`holyagent setup\``)
+    ];
+  }).pipe(catchTag2("SetupFailure", (error) => succeed6([
+    options.required === true ? fail8(label, `${error.message}; fix the file, then run holyagent setup`) : hint(`${label}: ${error.message}; fix the file, then run \`holyagent setup\``)
+  ])));
+});
+var init_t3_settings = __esm(() => {
+  init_dist();
+  init_provider();
+  init_filesystem();
+  init_files();
+  init_device_toolchains();
+  init_environment2();
+  init_errors4();
+  init_json_file();
+  init_pi_check();
+  init_record();
+  init_settings3();
+  T3_STORAGE_CLEANUP = {
+    logsAfterDays: 30,
+    browserArtifactsAfterDays: 14,
+    worktreeSettledAfterDays: 14
+  };
+  T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neutral voice, about what the change does and why. " + "Keep AI agents, assistants, sessions and tools out of commit messages and pull request text, and " + "add no attribution trailers (no Co-authored-by or Generated-by lines).";
+  T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
+  T3_SETTING_GROUPS = {
+    worktrees: "New threads start in a Git worktree of their own",
+    devices: "Agents may use iOS simulators and Android emulators, where Xcode or an Android SDK is",
+    background: "Work goes on while the computer is locked or saving power",
+    writing: "T3 Code writes commits and pull requests as Conventional Commits, in your voice",
+    threads: "Threads stopped by a usage limit wait and resume, branches pull by themselves, and agent credits are removed on merge",
+    branches: "Branch names follow the repository's own convention",
+    cleanup: "Deletes a thread's worktree when its pull request merges or two weeks after it settled, logs after 30 days and browser captures after 14. A worktree with uncommitted changes stays"
+  };
+  PI_KEYS = ["providerInstances", "defaultModelSelection"];
+  ModelChoice = NullOr(Struct({
+    instanceId: String6.check(isPattern2(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/)),
+    model: String6.check(isPattern2(/\S/)),
+    options: optionalKey2(NullOr(Union2([
+      ArraySchema(Struct({
+        id: String6.check(isPattern2(/\S/)),
+        value: Union2([String6.check(isPattern2(/\S/)), Boolean3])
+      })),
+      Record(String6, Unknown2)
+    ])))
+  }));
+  devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env) {
+    if (!(yield* initializedT3Home(t3Home(env))))
+      return "open T3 Code once before preparing its Device Simulator";
+    const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
+    return refusedDeviceSettings(snapshot.value);
+  });
+  initializedT3Home = fn2("initializedT3Home")(function* (path) {
+    const fs = yield* fileSystem;
+    const status = yield* tryPromise2({
+      try: () => fs.stat(path),
+      catch: (cause) => cause
+    }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(new SetupFailure({
+      message: `Could not read T3 Code home ${path}; check the path and permissions, then rerun holyagent setup pi`
+    }))));
+    if (status === undefined)
+      return false;
+    if (!status.isDirectory())
+      return yield* new SetupFailure({
+        message: `T3 Code home ${path} is not a directory; check T3CODE_HOME, then rerun holyagent setup pi`
+      });
+    return true;
+  });
+  deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
+    if (platform === "darwin") {
+      const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
+      const simulator = join24(developer, "Platforms", "iPhoneSimulator.platform");
+      if (yield* isDirectory2(simulator))
+        return `Xcode (${developer})`;
+    }
+    const folder = androidSdkLocation(env, platform);
+    return (yield* isDirectory2(folder)) ? `the Android SDK (${folder})` : undefined;
+  });
+  BALANCED = {
+    pauseWhenHostLocked: true,
+    pauseWhenHostLowPower: true,
+    pauseWhenClientLowPower: true,
+    pauseWhenOnBattery: false
+  };
+  decide = fn2("t3SettingsDecide")(function* (env, cwd, options) {
+    const config = options.config ?? (yield* loadPiConfig(env, cwd, "user", undefined, options.providers).pipe(orElseSucceed2(() => {
+      return;
+    })));
+    if (config === undefined || !config.pi.enable)
+      return;
+    const home = t3Home(env);
+    if (!(yield* initializedT3Home(home)))
+      return {
+        line: skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`)
+      };
+    if (config.pi.t3.scope === "project")
+      return {
+        line: skipped(`${label}: pi.t3.scope is "project", whose per-project overrides setup does not write yet; nothing written`)
+      };
+    const platform = options.platform ?? process.platform;
+    const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, platform) : options.deviceReadiness ?? undefined : undefined;
+    const wantsDevices = (options.deviceAccess ?? true) && config.pi.t3.deviceAccess;
+    const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified; resolve the Device Simulator readiness check and rerun holyagent setup pi" : `device access left out: no Xcode or Android SDK found; ${platform === "darwin" ? "set up Xcode or an Android SDK" : "install the Android SDK or set ANDROID_HOME to its installed directory"} and rerun holyagent setup pi to enable it` : undefined;
+    return {
+      target: {
+        file: t3SettingsFile(env),
+        units: units(wantsDevices && host !== undefined, (options.worktrees ?? true) && config.pi.t3.worktrees, rootModelSettings(config)),
+        deviceNote,
+        device: host,
+        devicesAllowed: config.pi.t3.deviceAccess,
+        worktreesAllowed: config.pi.t3.worktrees
+      }
+    };
+  });
+  writeVerified = fn2("t3SettingsWriteVerified")(function* (file, value, before, options) {
+    const write = options.write ?? writeSettings;
+    const restore = options.restore ?? restoreSettings;
+    yield* write(file, value, before.text);
+    const back = yield* readJsonText(file).pipe(flatMap2((text) => decodeJsonObject(file, text ?? "").pipe(match4({
+      onFailure: (error) => ({ text, error: error.message }),
+      onSuccess: (decoded) => ({ text, decoded })
+    }))), catch_2((error) => succeed6({ text: undefined, error: error.message })));
+    if ("decoded" in back && JSON.stringify(back.decoded) === JSON.stringify(value))
+      return;
+    const problem = "error" in back ? `does not decode afterwards: ${back.error}` : "differs from what was written";
+    const restored = yield* restore(file, before.text === undefined ? undefined : before.value, back.text).pipe(orElseSucceed2(() => false));
+    return yield* new SetupFailure({
+      message: `${file} ${problem}; ${restored ? "its previous content was put back" : "it changed again, so it was left as it is"}. Close T3 Code and run setup again`
+    });
+  });
+  installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
+    const decided = yield* decide(env, cwd, options);
+    if (decided === undefined)
+      return [];
+    if ("line" in decided)
+      return [decided.line];
+    return yield* writeTarget(env, decided.target, options);
+  });
+  writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wanted, deviceNote }, options) {
+    const before = yield* readJsonObjectSnapshot(file);
+    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
+    const { keys, left, own } = wantedKeys(before.value, wanted, recorded);
+    const { merged, entries } = applyDefaults(before.value, keys);
+    const added = entries.filter((entry) => entry.status === "added");
+    const present = entries.filter((entry) => entry.status === "present");
+    const kept = entries.filter(needsNotice);
+    const invalid = kept.filter(invalidRetainedPreference);
+    const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
+    const notices = [
+      ...invalid.length === 0 ? [] : [
+        `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
+      ],
+      ...provider === undefined ? [] : [
+        `${provider}; to use Pi, review T3 Code Settings \u2192 Providers and rerun holyagent setup pi`
+      ]
+    ];
+    if (added.length > 0 && !options.dryRun) {
+      const written = new Set(added.map((entry) => entry.path));
+      yield* readRecorded(env, file);
+      yield* writeVerified(file, merged, before, options);
+      yield* addRecorded(env, file, keys.filter(({ path }) => written.has(path.join("."))).map(({ path, value }) => ({ path, value }))).pipe(mapError2((error) => new SetupFailure({
+        message: `${file} was written, but its keys could not be recorded, so --undo will not remove them: ${error.message}`
+      })));
+    }
+    const parts = [
+      ...added.length === 0 ? [] : [
+        `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show(entry.value)}`).join(", ")}`
+      ],
+      ...present.length === 0 ? [] : [`already set: ${names(present)}`],
+      ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`),
+      ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
+      ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
+      ...added.length === 0 ? notices : []
+    ];
+    const mark = added.length > 0 ? "+" : notices.length > 0 ? "~" : "=";
+    return [
+      `${mark} ${label} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`,
+      ...added.length === 0 ? [] : notices.map((notice) => hint(`${label} ${file}: ${notice}`)),
+      ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
+    ];
+  });
+  groupLines = Object.entries(T3_SETTING_GROUPS).map(([name, says]) => `  ${name}: ${says}`);
+  installChosenT3Settings = fn2("installChosenT3Settings")(function* (env, chosen, options) {
+    const home = t3Home(env);
+    if (!(yield* initializedT3Home(home)))
+      return [
+        skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its data directory, then run this again; nothing written`)
+      ];
+    if (chosen.length === 0)
+      return [skipped(`${label}: none chosen; nothing written`)];
+    const devices = chosen.includes("devices") && (yield* deviceHost(env, options.platform ?? process.platform)) !== undefined;
+    const target = {
+      file: t3SettingsFile(env),
+      units: units(devices, true, undefined).filter(({ group }) => group !== undefined && chosen.includes(group)),
+      deviceNote: chosen.includes("devices") && !devices ? "device access left out: no Xcode or Android SDK found; install one and run this again" : undefined
+    };
+    return yield* writeTarget(env, target, options);
+  });
+  offerT3Settings = fn2("offerT3Settings")(function* (env) {
+    if (!(yield* isDirectory2(t3Home(env))))
+      return [];
+    if ((yield* chosenRecord(env)).length > 0)
+      return [];
+    return [
+      hint(`${label}: T3 Code is here and HolyAgent changed none of its settings; \`holyagent setup t3-code\` lists what you can choose`)
+    ];
+  });
+  checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
+    if (!(yield* isDirectory2(t3Home(env))))
+      return [];
+    const recorded = yield* chosenRecord(env);
+    if (recorded.length === 0)
+      return [];
+    const file = t3SettingsFile(env);
+    const { value } = yield* readJsonObjectSnapshot(file);
+    const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
+    return [
+      gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
+    ];
+  }, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
+  previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
+    const decided = yield* decide(env, cwd, options);
+    if (decided === undefined)
+      return;
+    if ("line" in decided)
+      return { line: decided.line };
+    const { file, units: wanted, device, devicesAllowed, worktreesAllowed } = decided.target;
+    const before = yield* readJsonObjectSnapshot(file);
+    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
+    const units = wanted.map((unit) => {
+      const outcome = unitOutcome(before.value, unit, recorded);
+      const base = { name: unit.name, ...unit.choice === undefined ? {} : { choice: unit.choice } };
+      if (outcome.status === "own")
+        return { ...base, added: [], present: [], kept: [], own: true };
+      if (outcome.status === "left")
+        return { ...base, added: [], present: [], kept: [], left: outcome.reason };
+      const { entries } = applyDefaults(before.value, outcome.keys);
+      return {
+        ...base,
+        added: entries.filter((entry) => entry.status === "added").map((entry) => `${entry.path} ${show(entry.value)}`),
+        present: entries.filter((entry) => entry.status === "present").map((entry) => entry.path),
+        kept: entries.filter(needsNotice).map((entry) => `${entry.path} ${show(entry.value)}`)
+      };
+    });
+    return {
+      file,
+      device,
+      deviceSetupAllowed: devicesAllowed && refusedDeviceSettings(before.value) === undefined,
+      worktreesAllowed,
+      units
+    };
+  });
+  undoRecorded = fn2("undoRecordedT3Settings")(function* (env, options, except) {
+    const file = t3SettingsFile(env);
+    const all = yield* readRecorded(env, file);
+    const recorded = all.filter(({ path }) => !except.includes(path[0]));
+    if (recorded.length === 0)
+      return [];
+    const before = yield* readJsonObjectSnapshot(file);
+    let result = before.value;
+    const removed = [];
+    const kept = [];
+    for (const { path, value } of recorded) {
+      const [next, removal] = take3(result, path, 0, value);
+      result = next;
+      if (removal.status === "removed")
+        removed.push(`${removal.path} ${show(removal.value)}`);
+      if (removal.status === "kept")
+        kept.push(`${removal.path} ${show(removal.value)} (setup wrote ${show(removal.wanted)})`);
+    }
+    if (!options.dryRun) {
+      if (removed.length > 0)
+        yield* writeVerified(file, result, before, options);
+      yield* clearRecorded(env, file);
+      yield* addRecorded(env, file, all.filter(({ path }) => except.includes(path[0])));
+    }
+    const parts = [
+      ...removed.length === 0 ? [] : [`${options.dryRun ? "would remove" : "removed"} ${removed.join(", ")}`],
+      ...kept.length === 0 ? [] : [`kept ${kept.join(", ")}`]
+    ];
+    const mark = removed.length > 0 ? "-" : kept.length > 0 ? "~" : "=";
+    return [
+      `${mark} ${label} ${file}: ${parts.length === 0 ? "nothing of setup's left to remove" : parts.join("; ")}${removed.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`
+    ];
+  });
+});
+
+import { join as join25 } from "path";
+var Instance, Settings, Cached, ON_BY_DEFAULT, turnedOn = (env) => readText(t3SettingsFile(env)).pipe(flatMap2((text) => decodeUnknownEffect2(Settings)(text ?? "{}")), map5(({ providerInstances = {} }) => {
+  const untouched = Object.fromEntries(ON_BY_DEFAULT.map((driver) => [driver, { driver }]));
+  return Object.entries({ ...untouched, ...providerInstances }).flatMap(([instanceId, raw]) => {
+    const instance = getOrUndefined(decodeUnknownOption2(Instance)(raw));
+    if (instance === undefined)
+      return [];
+    const { driver, enabled, config } = instance;
+    const off = enabled === false || config?.enabled === false;
+    const on = enabled ?? config?.enabled ?? ON_BY_DEFAULT.includes(driver);
+    return !off && on ? [{ instanceId, driver }] : [];
+  });
+}), orElseSucceed2(() => [])), t3Providers = (env) => turnedOn(env).pipe(flatMap2((providers) => forEach2(providers, (provider) => readText(join25(t3Home(env), "caches", `${provider.instanceId}.json`)).pipe(flatMap2(decodeUnknownEffect2(Cached)), map5(({ usageLimits }) => ({ ...provider, limits: usageLimits })), orElseSucceed2(() => provider)))));
+var init_t3_providers = __esm(() => {
+  init_dist();
+  init_t3();
+  init_t3_settings();
+  init_files();
+  Instance = Struct({
+    driver: String6,
+    enabled: optionalKey2(Boolean3),
+    config: optionalKey2(Struct({ enabled: optionalKey2(Boolean3) }))
+  });
+  Settings = fromJsonString2(Struct({
+    providerInstances: optionalKey2(Record(String6, Unknown2))
+  }));
+  Cached = fromJsonString2(Struct({
+    usageLimits: Struct({
+      checkedAt: String6,
+      windows: ArraySchema(Struct({
+        id: optionalKey2(String6),
+        label: String6,
+        usedPercent: Finite,
+        resetsAt: optionalKey2(String6),
+        kind: optionalKey2(String6),
+        windowDurationMins: optionalKey2(Finite),
+        modelIds: optionalKey2(ArraySchema(String6)),
+        providerIds: optionalKey2(ArraySchema(String6))
+      }))
+    })
+  }));
+  ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
+});
+
+import { readdir as readdir8 } from "fs/promises";
+import { basename as basename6, dirname as dirname11, join as join26 } from "path";
+var AGY_PLUGIN = "holyagent", agyUserTarget = (env) => ({
+  label: "Antigravity plugin",
+  folder: join26(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
+}), agyT3Profiles = (env) => {
+  const root = join26(dirname11(t3SettingsFile(env)), "providers", "antigravity");
+  return io(root, () => readdir8(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => join26(root, name)).toSorted((a, b) => a.localeCompare(b))));
+}, agyT3Targets = (env) => agyT3Profiles(env).pipe(map5((profiles) => profiles.map((profile) => ({
+  label: `Antigravity plugin in T3 Code (${basename6(profile).slice(0, 8)})`,
+  folder: join26(profile, "config", "plugins", AGY_PLUGIN)
+}))));
+var init_agy_folders = __esm(() => {
+  init_dist();
+  init_files();
+  init_environment2();
+  init_t3_settings();
+});
+
+// packages/core/src/routing/data/aa-components.csv
+var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
+Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
+Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
+Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
+Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
+Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
+Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
+Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
+Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
+Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
+Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
+Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
+Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
+Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
+Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
+Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
+Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
+Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
+Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
+Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
+Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
+Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
+Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
+Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
+Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
+Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
+Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
+Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
+Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
+DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
+GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
+Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
+mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
+Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
+Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
+OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
+Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
+Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
+ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
+OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
+Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
+Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
+Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
+OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
+Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
+Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
+`;
+var init_aa_components = () => {};
+
+// packages/core/src/routing/data/components.csv
+var components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
+Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
+Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
+Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
+Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
+Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
+Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 3, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
+Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
+Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
+Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
+Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
+Claude Code,Opus 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
+Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
+Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
+Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
+Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
+Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
+Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
+Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
+Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
+Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
+Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 3, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
+Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
+Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
+Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
+Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
+Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
+Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 6, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
+Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
+Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
+Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
+Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
+Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
+Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
+Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 38, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
+Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
+Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
+Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
+Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
+Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
+Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
+Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 2, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
+Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
+Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
+Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
+Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 7, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
+Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
+Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
+Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
+Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
+Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
+Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 8, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
+Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
+Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
+Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
+Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
+Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
+Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
+Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 10, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
+Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
+Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 24, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
+Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
+Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
+Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
+Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
+Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
+Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
+Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 60, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
+Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
+Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
+ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
+Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 37, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
+Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
+Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
+Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
+Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
+OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 43, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 44, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
+Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
+Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
+Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
+ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
+Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 14, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
+Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
+Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
+Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
+Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
+Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
+none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
+`;
+var init_components = () => {};
+
+// packages/core/src/routing/data/cost.csv
+var cost_default = `model,effort,subscription_cost_usd,source_url,retrieved
+Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
+Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
+Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
+GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
+GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
+MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
+`;
+var init_cost = () => {};
+
+// packages/core/src/routing/data/index.csv
+var data_default = `harness,model,effort,computed_index,aa_published,components_missing
+Claude Code,Fable 5.2,low,none,47.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,medium,none,53.04,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,high,none,58.24,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,xhigh,none,58.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Fable 5.2,max,65.95,55.74,
+Claude Code,Opus 5.6,low,none,57.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,medium,none,57.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,high,none,58.71,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,xhigh,none,59.75,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.6,max,none,59.8,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,low,none,48.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,medium,none,50.23,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,high,none,53.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,xhigh,none,57.17,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.6,max,none,57.29,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,medium,none,46.84,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Opus 5.5,max,63.51,58.16,
+Claude Code,Sonnet 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,medium,none,29.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Sonnet 5.5,max,60.12,56.33,
+Claude Code,Haiku 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Haiku 5.5,max,43.68,29.59,
+Codex,GPT-6.3 Astra,low,none,34.36,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,medium,none,49.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,high,none,53.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,xhigh,none,53.62,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.3 Astra,max,none,55.29,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,low,none,35.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,medium,none,49.06,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,high,none,52.28,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,xhigh,none,53.12,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Astra,max,58.02,53.47,
+Codex,GPT-6.2 Sol,low,none,37.16,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,medium,none,45.35,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,high,none,47.46,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,xhigh,none,49.79,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.2 Sol,max,55.52,48.62,
+Codex,GPT-6.1 Sol,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Sol,max,57.18,52.16,
+Codex,GPT-6.1 Terra,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6.1 Terra,max,none,48.65,FrontierCode 2.0
+Bob Shell,GPT-6 Luna,max,none,21.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GPT-6 Luna,max,none,22.22,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GPT-6 Luna,max,29.57,25.89,
+Devin CLI,GPT-6 Luna,max,none,17.99,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+DSH,GPT-6 Luna,max,none,21.91,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+GitHub Copilot,GPT-6 Luna,max,none,21.11,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Grok Build,GPT-6 Luna,max,none,24.76,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,GPT-6 Luna,max,none,20.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GPT-6 Luna,max,none,25.05,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Mistral Vibe,GPT-6 Luna,max,none,21.35,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Muse Code,GPT-6 Luna,max,none,23.2,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+OpenCode,GPT-6 Luna,max,none,22.87,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Pi,GPT-6 Luna,max,none,21.21,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Qwen Code,GPT-6 Luna,max,none,17.15,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+ZCode,GPT-6 Luna,max,none,21.1,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GLM-5.3,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1
+OpenCode,GLM-5.3,max,none,40.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Bob Shell,GLM-5.3-Flash,max,none,37.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3-Flash,max,none,38.95,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,GLM-5.3-Flash,none,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Codex,GLM-5.3-Flash,max,none,27.78,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,GLM-5.3-Flash,unstated,none,36.36,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+DSH,GLM-5.3-Flash,max,none,37.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+GitHub Copilot,GLM-5.3-Flash,max,none,35.19,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Grok Build,GLM-5.3-Flash,max,none,35.43,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,GLM-5.3-Flash,max,none,37.46,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+mini-swe-agent,GLM-5.3-Flash,max,none,37.89,FrontierCode 2.0; Terminal-Bench 4.1
+Mistral Vibe,GLM-5.3-Flash,max,none,36.8,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Muse Code,GLM-5.3-Flash,max,none,32.44,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+OpenCode,GLM-5.3-Flash,max,none,38.53,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Pi,GLM-5.3-Flash,max,none,29.84,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Qwen Code,GLM-5.3-Flash,max,none,34.75,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+ZCode,GLM-5.3-Flash,max,none,36.82,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Claude Code,Kimi K3.1 Pro,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Devin CLI,Kimi K3.1 Pro,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,Kimi K3.1 Pro,high,none,39.07,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+Kimi Code CLI,Kimi K3.1 Pro,max,none,48.64,FrontierCode 2.0; Terminal-Bench 4.1
+none found,MiniMax M4,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+none found,MiniMax M4,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
+`;
+var init_data = () => {};
+
+// packages/core/src/routing/data/joined.csv
+var joined_default = `harness,model,effort,index,cost,points_per_dollar
+Claude Code,Fable 5.2,low,none,0.0760177,none
+Claude Code,Fable 5.2,medium,none,0.0937319,none
+Claude Code,Fable 5.2,high,none,0.223639,none
+Claude Code,Fable 5.2,xhigh,none,0.371137,none
+Claude Code,Fable 5.2,max,65.95,0.663203,99
+Claude Code,Opus 5.6,low,none,0.012593,none
+Claude Code,Opus 5.6,medium,none,0.0141574,none
+Claude Code,Opus 5.6,high,none,0.0191837,none
+Claude Code,Opus 5.6,xhigh,none,0.0303408,none
+Claude Code,Opus 5.6,max,none,0.100854,none
+Claude Code,Sonnet 5.6,low,none,0.00660548,none
+Claude Code,Sonnet 5.6,medium,none,0.00880005,none
+Claude Code,Sonnet 5.6,high,none,0.0169188,none
+Claude Code,Sonnet 5.6,xhigh,none,0.0335988,none
+Claude Code,Sonnet 5.6,max,none,0.0936603,none
+Claude Code,Opus 5.5,low,none,0.0101598,none
+Claude Code,Opus 5.5,medium,none,0.0254075,none
+Claude Code,Opus 5.5,high,none,0.036358,none
+Claude Code,Opus 5.5,xhigh,none,0.0645552,none
+Claude Code,Opus 5.5,max,63.51,0.10665,595
+Claude Code,Sonnet 5.5,low,none,0.00746325,none
+Claude Code,Sonnet 5.5,medium,none,0.0111784,none
+Claude Code,Sonnet 5.5,high,none,0.0235106,none
+Claude Code,Sonnet 5.5,xhigh,none,0.0589502,none
+Claude Code,Sonnet 5.5,max,60.12,0.145465,413
+Claude Code,Haiku 5.5,low,none,0.00197456,none
+Claude Code,Haiku 5.5,medium,none,0.00495257,none
+Claude Code,Haiku 5.5,high,none,0.00895561,none
+Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
+Claude Code,Haiku 5.5,max,43.68,0.0244179,1789
+Codex,GPT-6.3 Astra,low,none,0.00778082,none
+Codex,GPT-6.3 Astra,medium,none,0.0229892,none
+Codex,GPT-6.3 Astra,high,none,0.0456417,none
+Codex,GPT-6.3 Astra,xhigh,none,0.0642494,none
+Codex,GPT-6.3 Astra,max,none,0.153907,none
+Codex,GPT-6.2 Astra,low,none,0.0373842,none
+Codex,GPT-6.2 Astra,medium,none,0.0913955,none
+Codex,GPT-6.2 Astra,high,none,0.117169,none
+Codex,GPT-6.2 Astra,xhigh,none,0.142435,none
+Codex,GPT-6.2 Astra,max,58.02,0.22587,257
+Codex,GPT-6.2 Sol,low,none,0.00982668,none
+Codex,GPT-6.2 Sol,medium,none,0.0211445,none
+Codex,GPT-6.2 Sol,high,none,0.0289432,none
+Codex,GPT-6.2 Sol,xhigh,none,0.0327062,none
+Codex,GPT-6.2 Sol,max,55.52,0.0509864,1089
+Codex,GPT-6.1 Sol,low,none,missing,none
+Codex,GPT-6.1 Sol,medium,none,missing,none
+Codex,GPT-6.1 Sol,high,none,missing,none
+Codex,GPT-6.1 Sol,xhigh,none,missing,none
+Codex,GPT-6.1 Sol,max,57.18,missing,none
+Codex,GPT-6.1 Terra,low,none,0.00349424,none
+Codex,GPT-6.1 Terra,medium,none,0.00909235,none
+Codex,GPT-6.1 Terra,high,none,0.0139315,none
+Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
+Codex,GPT-6.1 Terra,max,none,0.0483197,none
+Bob Shell,GPT-6 Luna,max,none,0.0199263,none
+Claude Code,GPT-6 Luna,max,none,0.0199263,none
+Codex,GPT-6 Luna,low,none,0.000357324,none
+Codex,GPT-6 Luna,medium,none,0.00387097,none
+Codex,GPT-6 Luna,high,none,0.0078298,none
+Codex,GPT-6 Luna,xhigh,none,0.0118287,none
+Codex,GPT-6 Luna,max,29.57,0.0199263,1484
+Devin CLI,GPT-6 Luna,max,none,0.0199263,none
+DSH,GPT-6 Luna,max,none,0.0199263,none
+GitHub Copilot,GPT-6 Luna,max,none,0.0199263,none
+Grok Build,GPT-6 Luna,max,none,0.0199263,none
+Kimi Code CLI,GPT-6 Luna,max,none,0.0199263,none
+mini-swe-agent,GPT-6 Luna,max,none,0.0199263,none
+Mistral Vibe,GPT-6 Luna,max,none,0.0199263,none
+Muse Code,GPT-6 Luna,max,none,0.0199263,none
+OpenCode,GPT-6 Luna,max,none,0.0199263,none
+Pi,GPT-6 Luna,max,none,0.0199263,none
+Qwen Code,GPT-6 Luna,max,none,0.0199263,none
+ZCode,GPT-6 Luna,max,none,0.0199263,none
+Claude Code,GLM-5.3,max,none,missing,none
+Devin CLI,GLM-5.3,low,none,missing,none
+Devin CLI,GLM-5.3,high,none,missing,none
+Devin CLI,GLM-5.3,max,none,missing,none
+mini-swe-agent,GLM-5.3,max,none,missing,none
+OpenCode,GLM-5.3,max,none,missing,none
+Bob Shell,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,GLM-5.3-Flash,none,none,missing,none
+Codex,GLM-5.3-Flash,max,none,0.134677,none
+Devin CLI,GLM-5.3-Flash,low,none,missing,none
+Devin CLI,GLM-5.3-Flash,high,none,missing,none
+Devin CLI,GLM-5.3-Flash,max,none,0.134677,none
+Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
+DSH,GLM-5.3-Flash,max,none,0.134677,none
+GitHub Copilot,GLM-5.3-Flash,max,none,0.134677,none
+Grok Build,GLM-5.3-Flash,max,none,0.134677,none
+Kimi Code CLI,GLM-5.3-Flash,max,none,0.134677,none
+mini-swe-agent,GLM-5.3-Flash,max,none,0.134677,none
+Mistral Vibe,GLM-5.3-Flash,max,none,0.134677,none
+Muse Code,GLM-5.3-Flash,max,none,0.134677,none
+OpenCode,GLM-5.3-Flash,max,none,0.134677,none
+Pi,GLM-5.3-Flash,max,none,0.134677,none
+Qwen Code,GLM-5.3-Flash,max,none,0.134677,none
+ZCode,GLM-5.3-Flash,max,none,0.134677,none
+Claude Code,Kimi K3.1 Pro,max,none,missing,none
+Devin CLI,Kimi K3.1 Pro,low,none,missing,none
+Devin CLI,Kimi K3.1 Pro,high,none,missing,none
+Devin CLI,Kimi K3.1 Pro,max,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
+Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
+none found,MiniMax M4,low,none,0.995236,none
+none found,MiniMax M4,medium,none,missing,none
+none found,MiniMax M4,high,none,missing,none
+none found,MiniMax M4,xhigh,none,missing,none
+none found,MiniMax M4,max,none,1.27133,none
+`;
+var init_joined = () => {};
+
+var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, JoinedRow, parseCsv = (text) => {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+  for (let at = 0;at < text.length; at++) {
+    const char = text[at];
+    if (quoted) {
+      if (char !== '"')
+        field += char;
+      else if (text[at + 1] === '"') {
+        field += '"';
+        at++;
+      } else
+        quoted = false;
+    } else if (char === '"')
+      quoted = true;
+    else if (char === ",") {
+      row.push(field);
+      field = "";
+    } else if (char === `
+`) {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = "";
+    } else if (char !== "\r")
+      field += char;
+  }
+  if (quoted)
+    throw new Error("CSV ends inside a quoted field");
+  if (field !== "" || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  const [header, ...body] = rows;
+  if (header === undefined)
+    return [];
+  return body.map((fields, line) => {
+    if (fields.length !== header.length)
+      throw new Error(`CSV row ${line + 2} has ${fields.length} fields, the header ${header.length}`);
+    return Object.fromEntries(header.map((name, at) => [name, fields[at] ?? ""]));
+  });
+}, decode3 = (schema, text) => decodeUnknownSync(ArraySchema(schema), { onExcessProperty: "error" })(parseCsv(text)), decodeComponentRows = (text) => decode3(ComponentRow, text).map((row) => ({
+  harness: row.harness,
+  model: row.model,
+  effort: row.effort,
+  benchmark: row.benchmark,
+  score: row.score,
+  sourceUrl: row.source_url,
+  retrieved: row.retrieved,
+  note: row.note
+})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
+var init_primary_data = __esm(() => {
+  init_dist();
+  init_aa_components();
+  init_components();
+  init_cost();
+  init_data();
+  init_joined();
+  BENCHMARKS = {
+    frontierCode: "FrontierCode 2.0",
+    terminalBench: "Terminal-Bench 4.1",
+    sweAtlasQna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)"
+  };
+  AA_BENCHMARKS = {
+    frontierCode: "FrontierCode-AA 2.0",
+    terminalBench: "Terminal-Bench 4.1 (AA run)",
+    sweAtlasQna: "SWE-Atlas-QnA-AA"
+  };
+  NumberCell = NonEmptyString.pipe(decodeTo2(Finite, numberFromString));
+  ComponentRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    benchmark: Literals(Object.values(BENCHMARKS)),
+    score: valueOr(Literal2(MISSING)),
+    source_url: String6,
+    retrieved: String6,
+    note: String6
+  });
+  AaComponentRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    benchmark: Literals(Object.values(AA_BENCHMARKS)),
+    score: NumberCell,
+    source_url: String6,
+    retrieved: String6,
+    note: String6
+  });
+  IndexRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    computed_index: valueOr(Literal2(NONE)),
+    aa_published: valueOr(Literal2("not published")),
+    components_missing: String6
+  });
+  CostRow = Struct({
+    model: String6,
+    effort: String6,
+    subscription_cost_usd: valueOr(Literal2(MISSING)),
+    source_url: String6,
+    retrieved: String6
+  });
+  JoinedRow = Struct({
+    harness: String6,
+    model: String6,
+    effort: String6,
+    index: valueOr(Literal2(NONE)),
+    cost: valueOr(Literal2(MISSING)),
+    points_per_dollar: valueOr(Literal2(NONE))
+  });
+  COMPONENT_ROWS = decodeComponentRows(components_default);
+  AA_COMPONENT_ROWS = decode3(AaComponentRow, aa_components_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    benchmark: row.benchmark,
+    score: row.score,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved,
+    note: row.note
+  }));
+  INDEX_ROWS = decode3(IndexRow, data_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    computed: row.computed_index,
+    aaPublished: row.aa_published,
+    missing: row.components_missing
+  }));
+  COST_ROWS = decode3(CostRow, cost_default).map((row) => ({
+    model: row.model,
+    effort: row.effort,
+    usd: row.subscription_cost_usd,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved
+  }));
+  JOINED_ROWS = decode3(JoinedRow, joined_default).map((row) => ({
+    harness: row.harness,
+    model: row.model,
+    effort: row.effort,
+    index: row.index,
+    cost: row.cost,
+    pointsPerDollar: row.points_per_dollar
+  }));
+  componentIndex = new Map(COMPONENT_ROWS.map((row) => [key(row.harness, row.model, row.effort, row.benchmark), row]));
+  indexIndex = new Map(INDEX_ROWS.map((row) => [key(row.harness, row.model, row.effort), row]));
+  costIndex = new Map(COST_ROWS.map((row) => [key(row.model, row.effort), row]));
+});
+
+// packages/core/src/pricing/data/api-prices.csv
+var api_prices_default = `provider,model,tier,above_prompt_tokens,input,cache_write_5m,cache_write_1h,cache_write_30m,cache_write_12h,cache_read,output,fast_input,fast_output,us_multiplier,web_search_per_1k,source_url,retrieved,note
+anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
+anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
+anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
+anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
+anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
+anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
+openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
+openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
+openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
+openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
+openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
+openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
+openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
+openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
+openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
+openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
+openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
+openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
+openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
+openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
+openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
+openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
+openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
+openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
+openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
+openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
+openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
+openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
+openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
+openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
+openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
+openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
+openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
+openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
+openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
+openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
+openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
+openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
+openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
+zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
+minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
+minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
+minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
+`;
+var init_api_prices = () => {};
+
+var exports_prices = {};
+__export(exports_prices, {
+  PRICE_PAGES: () => PRICE_PAGES,
+  PRICE_ROWS: () => PRICE_ROWS,
+  PROVIDERS: () => PROVIDERS2,
+  canonicalModel: () => canonicalModel,
+  decodePriceRows: () => decodePriceRows,
+  encodePriceRows: () => encodePriceRows,
+  isPrimarySource: () => isPrimarySource,
+  pricesOf: () => pricesOf,
+  requestCost: () => requestCost
+});
+var PROVIDERS2, PRICE_PAGES, isPrimarySource = (provider, url) => PRICE_PAGES[provider] === url, MISSING2 = "missing", NONE2 = "none", DATE, NumberCell2, valueOr2 = (absent) => Union2([absent, NumberCell2]), PriceCell, PriceRowSchema, PriceTable, canonicalModel = (id) => {
+  const base = id.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
+  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "");
+}, decodePriceRows = (text) => gen2(function* () {
+  const records = yield* try_2({
+    try: () => parseCsv(text),
+    catch: (cause) => new SchemaError(new InvalidValue({
+      message: cause instanceof Error ? cause.message : String(cause)
+    }))
+  });
+  const decoded = yield* decodeUnknownEffect2(PriceTable, { onExcessProperty: "error" })(records);
+  const rows = decoded.map((row) => ({
+    provider: row.provider,
+    model: row.model,
+    tier: row.tier,
+    abovePromptTokens: row.above_prompt_tokens === NONE2 ? null : row.above_prompt_tokens,
+    input: row.input,
+    cacheWrite5m: row.cache_write_5m,
+    cacheWrite1h: row.cache_write_1h,
+    cacheWrite30m: row.cache_write_30m,
+    cacheWrite12h: row.cache_write_12h,
+    cacheRead: row.cache_read,
+    output: row.output,
+    fastInput: row.fast_input,
+    fastOutput: row.fast_output,
+    usMultiplier: row.us_multiplier,
+    webSearchPer1k: row.web_search_per_1k,
+    sourceUrl: row.source_url,
+    retrieved: row.retrieved,
+    note: row.note
+  }));
+  return rows;
+}), HEADER, csvCell = (value) => {
+  const text = String(value);
+  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}, encodePriceRows = (rows) => `${[
+  HEADER.join(","),
+  ...rows.map((row) => [
+    row.provider,
+    row.model,
+    row.tier,
+    row.abovePromptTokens ?? NONE2,
+    row.input,
+    row.cacheWrite5m,
+    row.cacheWrite1h,
+    row.cacheWrite30m,
+    row.cacheWrite12h,
+    row.cacheRead,
+    row.output,
+    row.fastInput,
+    row.fastOutput,
+    row.usMultiplier,
+    row.webSearchPer1k,
+    row.sourceUrl,
+    row.retrieved,
+    row.note
+  ].map(csvCell).join(","))
+].join(`
+`)}
+`, PRICE_ROWS, pricesOf = (model, rows = PRICE_ROWS) => {
+  const id = canonicalModel(model);
+  const standard = rows.find((row) => row.model === id && row.tier === "standard");
+  if (standard === undefined)
+    return;
+  return {
+    standard,
+    long: rows.find((row) => row.model === id && row.provider === standard.provider && row.tier === "long")
+  };
+}, PER_TOKENS = 1e6, unpriced = (reason) => ({ status: "unpriced", reason }), requestCost = (model, usage, options = {}, rows = PRICE_ROWS) => {
+  const counts = [
+    usage.input,
+    usage.cacheRead,
+    usage.cacheWrite,
+    usage.cacheWrite1h ?? 0,
+    usage.output,
+    usage.webSearches ?? 0
+  ];
+  if (!counts.every((count) => Number.isInteger(count) && count >= 0))
+    return unpriced("the usage holds a negative or non-integer count");
+  const prices = pricesOf(model, rows);
+  if (prices === undefined)
+    return unpriced(`no price row for ${model}`);
+  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
+  const threshold = prices.long?.abovePromptTokens ?? null;
+  const row = prices.long !== undefined && threshold !== null && prompt > threshold ? prices.long : prices.standard;
+  let input = row.input;
+  let output = row.output;
+  let cacheRead = row.cacheRead;
+  let cacheWrite5m = row.cacheWrite5m;
+  let cacheWrite1h = row.cacheWrite1h;
+  if (options.speed === "fast") {
+    const { fastInput, fastOutput, input: base } = row;
+    if (row.tier === "long" || typeof fastInput !== "number" || typeof fastOutput !== "number" || typeof base !== "number")
+      return unpriced(`no fast-mode price for ${model}`);
+    const scale = (price) => typeof price === "number" ? price * fastInput / base : price;
+    input = fastInput;
+    output = fastOutput;
+    cacheRead = scale(row.cacheRead);
+    cacheWrite5m = scale(row.cacheWrite5m);
+    cacheWrite1h = scale(row.cacheWrite1h);
+  }
+  if (options.geo === "us") {
+    if (row.usMultiplier === MISSING2)
+      return unpriced(`no inference_geo price for ${model}`);
+    const factor = row.usMultiplier === NONE2 ? 1 : row.usMultiplier;
+    const apply = (price) => typeof price === "number" ? price * factor : price;
+    input = apply(input);
+    output = apply(output);
+    cacheRead = apply(cacheRead);
+    cacheWrite5m = apply(cacheWrite5m);
+    cacheWrite1h = apply(cacheWrite1h);
+  }
+  const writes1h = Math.min(usage.cacheWrite1h ?? 0, usage.cacheWrite);
+  const parts = [
+    { name: "input", count: usage.input, price: input, per: PER_TOKENS },
+    { name: "cacheRead", count: usage.cacheRead, price: cacheRead, per: PER_TOKENS },
+    {
+      name: "cacheWrite5m",
+      count: usage.cacheWrite - writes1h,
+      price: cacheWrite5m,
+      per: PER_TOKENS
+    },
+    { name: "cacheWrite1h", count: writes1h, price: cacheWrite1h, per: PER_TOKENS },
+    { name: "output", count: usage.output, price: output, per: PER_TOKENS },
+    { name: "webSearches", count: usage.webSearches ?? 0, price: row.webSearchPer1k, per: 1000 }
+  ];
+  let usd = 0;
+  const missing = [];
+  let priced = 0;
+  for (const { name, count, price, per } of parts) {
+    if (count === 0)
+      continue;
+    if (typeof price === "number") {
+      usd += count * price / per;
+      priced++;
+    } else
+      missing.push(name);
+  }
+  if (missing.length === 0)
+    return { status: "priced", usd };
+  if (priced === 0)
+    return unpriced(`no price for ${missing.join(", ")} of ${model}`);
+  return { status: "partial", usd, unpriced: missing };
+};
+var init_prices = __esm(() => {
+  init_dist();
+  init_primary_data();
+  init_api_prices();
+  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax"];
+  PRICE_PAGES = {
+    anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
+    openai: "https://developers.openai.com/api/docs/pricing",
+    zai: "https://docs.z.ai/guides/overview/pricing",
+    minimax: "https://platform.minimax.io/docs/pricing/overview"
+  };
+  DATE = /^\d{4}-\d{2}-\d{2}$/;
+  NumberCell2 = NonEmptyString.pipe(decodeTo2(Finite.check(isGreaterThanOrEqualTo2(0)), numberFromString));
+  PriceCell = valueOr2(Literal2(MISSING2));
+  PriceRowSchema = Struct({
+    provider: Literals(PROVIDERS2),
+    model: NonEmptyString,
+    tier: Literals(["standard", "long"]),
+    above_prompt_tokens: valueOr2(Literal2(NONE2)),
+    input: PriceCell,
+    cache_write_5m: PriceCell,
+    cache_write_1h: PriceCell,
+    cache_write_30m: PriceCell,
+    cache_write_12h: PriceCell,
+    cache_read: PriceCell,
+    output: PriceCell,
+    fast_input: PriceCell,
+    fast_output: PriceCell,
+    us_multiplier: Union2([Literals([NONE2, MISSING2]), NumberCell2]),
+    web_search_per_1k: PriceCell,
+    source_url: NonEmptyString,
+    retrieved: String6,
+    note: String6
+  }).check(makeFilter2((row) => {
+    const name = `${row.provider} ${row.model} ${row.tier}`;
+    if (!isPrimarySource(row.provider, row.source_url))
+      return `${name}: source_url ${row.source_url} is not ${row.provider}'s own pricing page (${PRICE_PAGES[row.provider]})`;
+    if (!DATE.test(row.retrieved))
+      return `${name}: retrieved "${row.retrieved}" is not a YYYY-MM-DD date`;
+    if (row.model !== canonicalModel(row.model))
+      return `${name}: the model id is not in canonical form`;
+    if (row.tier === "long" !== (row.above_prompt_tokens !== NONE2))
+      return `${name}: only a long-tier row has above_prompt_tokens`;
+    return;
+  }));
+  PriceTable = ArraySchema(PriceRowSchema).check(makeFilter2((rows) => {
+    const seen = new Set;
+    for (const row of rows) {
+      const name = `${row.provider} ${row.model} ${row.tier}`;
+      if (seen.has(name))
+        return `${name}: the row appears twice`;
+      seen.add(name);
+    }
+    for (const row of rows)
+      if (row.tier === "long" && !seen.has(`${row.provider} ${row.model} standard`))
+        return `${row.provider} ${row.model}: a long tier without a standard row`;
+    return;
+  }));
+  HEADER = [
+    "provider",
+    "model",
+    "tier",
+    "above_prompt_tokens",
+    "input",
+    "cache_write_5m",
+    "cache_write_1h",
+    "cache_write_30m",
+    "cache_write_12h",
+    "cache_read",
+    "output",
+    "fast_input",
+    "fast_output",
+    "us_multiplier",
+    "web_search_per_1k",
+    "source_url",
+    "retrieved",
+    "note"
+  ];
+  PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
+});
+
+import { readdir as readdir9, readFile as readFile7, stat as stat5 } from "fs/promises";
+import { join as join27 } from "path";
+var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0, measureClaudeTranscript = (text, price) => {
+  const calls = new Map;
+  for (const line of text.split(`
+`)) {
+    if (!line.includes('"usage"'))
+      continue;
+    const decoded = decodeLine(line);
+    if (decoded._tag === "None")
+      continue;
+    const { type, uuid, message } = decoded.value;
+    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
+      continue;
+    const key = message.id ?? uuid;
+    if (key !== undefined)
+      calls.set(key, message);
+  }
+  if (calls.size === 0)
+    return;
+  let input = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
+  let output = 0;
+  let usd = 0;
+  let priced = 0;
+  for (const { model, usage } of calls.values()) {
+    if (usage === undefined)
+      continue;
+    const tokens = {
+      input: count(usage.input_tokens),
+      cacheRead: count(usage.cache_read_input_tokens),
+      cacheWrite: count(usage.cache_creation_input_tokens),
+      output: count(usage.output_tokens)
+    };
+    input += tokens.input;
+    cacheRead += tokens.cacheRead;
+    cacheWrite += tokens.cacheWrite;
+    output += tokens.output;
+    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
+    if (cost?.status === "priced") {
+      usd += cost.usd;
+      priced += 1;
+    }
+  }
+  const unpriced = calls.size - priced;
+  return {
+    input,
+    cacheRead,
+    cacheWrite,
+    output,
+    calls: calls.size,
+    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
+    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
+  };
+}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", handbackMessage, isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text"), finalClaudeReport = (text) => {
+  const lines = text.split(`
+`);
+  let id;
+  let started = false;
+  const texts = [];
+  let handback;
+  let working = false;
+  for (let at = lines.length - 1;at >= 0; at--) {
+    const line = lines[at] ?? "";
+    const assistant = line.includes('"assistant"');
+    if (!assistant && (started || !line.includes('"user"')))
+      continue;
+    const decoded = decodeContent(line);
+    if (decoded._tag === "None")
+      continue;
+    if (decoded.value.type === "user") {
+      if (!started && isNewMessage(decoded.value.message?.content))
+        return;
+      continue;
+    }
+    if (decoded.value.type !== "assistant")
+      continue;
+    if (!started && decoded.value.isApiErrorMessage === true)
+      return;
+    const { message } = decoded.value;
+    const content = message?.content;
+    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
+    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
+      continue;
+    if (started && (message?.id === undefined || message.id !== id))
+      break;
+    started = true;
+    id = message?.id;
+    for (const block of blocks.toReversed()) {
+      if (block.type === "text" && block.text !== undefined)
+        texts.unshift(block.text);
+      else if (block.type === "tool_use") {
+        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
+        if (given?._tag === "Some")
+          handback ??= given.value.message;
+        else
+          working = true;
+      }
+    }
+    if (id === undefined)
+      break;
+  }
+  if (handback !== undefined)
+    return handback.trim() === "" ? undefined : handback;
+  const joined = texts.join(`
+
+`).trim();
+  return working || joined === "" ? undefined : joined;
+}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat5(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
+  if (!SAFE_ID.test(agentId))
+    return;
+  const projects = join27(claudeConfigDirectory(env), "projects");
+  const file = `agent-${agentId}.jsonl`;
+  const folders = yield* names2(projects);
+  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
+  if (current !== undefined && SAFE_ID.test(current))
+    for (const folder of folders) {
+      const path = join27(projects, folder, current, "subagents", file);
+      if (yield* isFile(path))
+        return path;
+    }
+  let searched = 0;
+  for (const folder of folders) {
+    const sessions = (yield* names2(join27(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
+    searched += sessions.length;
+    if (searched > MAX_SEARCHED_SESSIONS)
+      return;
+    const found = yield* forEach2(sessions, (session) => {
+      const path = join27(projects, folder, session, "subagents", file);
+      return isFile(path).pipe(map5((there) => there ? path : undefined));
+    }, { concurrency: 16 });
+    const hit = found.find((path) => path !== undefined);
+    if (hit !== undefined)
+      return hit;
+  }
+  return;
+}), pricer, measureClaudeAgent = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return;
+  const size = (yield* tryPromise2(() => stat5(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return;
+  const text = yield* tryPromise2(() => readFile7(path, "utf8"));
+  return measureClaudeTranscript(text, yield* pricer);
+}).pipe(catchCause2(() => succeed6(undefined))), claudeAgentReport = (env, agentId) => gen2(function* () {
+  const path = yield* claudeAgentTranscript(env, agentId);
+  if (path === undefined)
+    return { missing: "unavailable" };
+  const size = (yield* tryPromise2(() => stat5(path))).size;
+  if (size > MAX_TRANSCRIPT_BYTES)
+    return { missing: "unavailable" };
+  const report = finalClaudeReport(yield* tryPromise2(() => readFile7(path, "utf8")));
+  return report === undefined ? { missing: "unfinished" } : { report };
+}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
+var init_claude_agent = __esm(() => {
+  init_dist();
+  init_usage();
+  init_environment2();
+  Tokens = optional2(NullOr(Number6));
+  Name = optional2(NullOr(String6));
+  Line = Struct({
+    type: String6,
+    uuid: optional2(String6),
+    message: optional2(Struct({
+      id: optional2(String6),
+      model: Name,
+      usage: optional2(Struct({
+        input_tokens: Tokens,
+        output_tokens: Tokens,
+        cache_read_input_tokens: Tokens,
+        cache_creation_input_tokens: Tokens,
+        cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
+        speed: Name,
+        inference_geo: Name
+      }))
+    }))
+  });
+  decodeLine = decodeUnknownOption2(fromJsonString2(Line));
+  Block = Struct({
+    type: String6,
+    text: optional2(String6),
+    name: optional2(String6),
+    input: optional2(Unknown2)
+  });
+  ContentLine = Struct({
+    type: String6,
+    isApiErrorMessage: optional2(Boolean3),
+    message: optional2(Struct({
+      id: optional2(String6),
+      content: optional2(Union2([String6, ArraySchema(Block)]))
+    }))
+  });
+  decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
+  handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
+  MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+  SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
+  pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
+    return;
+  }));
+});
+
+import { readdir as readdir10, readFile as readFile8, stat as stat6 } from "fs/promises";
+import { dirname as dirname12, join as join28 } from "path";
+var Step, decodeStep, readSteps = (path) => tryPromise2(() => readFile8(path, "utf8")).pipe(map5((text) => text.split(`
+`).flatMap((line) => toArray(decodeStep(line))))), isAnswer = (step) => step?.type === "PLANNER_RESPONSE" && step.content !== undefined && (step.tool_calls ?? []).length === 0, wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join28(dirname12(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content), lastAgyAnswer = (path) => gen2(function* () {
+  const answer = (yield* readSteps(path)).findLast(isAnswer);
+  return answer === undefined ? undefined : yield* wholeText(path, answer);
+}), reportIn = (path, assignmentId, since) => gen2(function* () {
+  const file = yield* tryPromise2(() => stat6(path));
+  if (!file.isFile() || file.size > MAX_TRANSCRIPT_BYTES || file.mtimeMs < since)
+    return;
+  const steps = yield* readSteps(path);
+  const opening = steps.find(({ type }) => type === "USER_INPUT");
+  if (t3DispatchedTask(opening?.content ?? "")?.assignmentId !== assignmentId || !(Date.parse(opening?.created_at ?? "") >= since) || !isAnswer(steps.at(-1)))
+    return;
+  const answers = yield* forEach2(steps.filter(isAnswer), (answer) => wholeText(path, answer));
+  return answers.findLast(hasEvidence) ?? answers.at(-1);
+}).pipe(orElseSucceed2(() => {
+  return;
+})), agyThreadReport = (env, assignmentId, startedAt) => gen2(function* () {
+  const since = Math.floor(Date.parse(startedAt) / 1000) * 1000;
+  for (const profile of yield* agyT3Profiles(env)) {
+    const brain = join28(profile, "antigravity-acp", "brain");
+    const conversations = yield* tryPromise2(() => readdir10(brain)).pipe(orElseSucceed2(() => []));
+    const reports = yield* forEach2(conversations, (name) => reportIn(join28(brain, name, ".system_generated", "logs", "transcript.jsonl"), assignmentId, since), { concurrency: 16 });
+    const report = reports.find((text) => text !== undefined);
+    if (report !== undefined)
+      return report;
+  }
+  return;
+}).pipe(orElseSucceed2(() => {
+  return;
+}));
+var init_agy_thread = __esm(() => {
+  init_dist();
+  init_t3();
+  init_agy_folders();
+  init_artifacts();
+  init_claude_agent();
+  Step = Struct({
+    step_index: optionalKey2(Int),
+    type: Literals(["PLANNER_RESPONSE", "USER_INPUT"]),
+    content: optionalKey2(String6),
+    created_at: optionalKey2(String6),
+    tool_calls: optionalKey2(ArraySchema(Unknown2)),
+    truncated_fields: optionalKey2(ArraySchema(String6))
+  });
+  decodeStep = decodeUnknownOption2(fromJsonString2(Step));
 });
 
 function getLineColFromPtr(string, ptr) {
@@ -19212,7 +23116,7 @@ var init_dist2 = __esm(() => {
 import { createHash as createHash8 } from "crypto";
 import { globSync } from "fs";
 import * as nodeModule from "module";
-import { isAbsolute as isAbsolute8, join as join19, matchesGlob } from "path";
+import { isAbsolute as isAbsolute10, join as join29, matchesGlob } from "path";
 import { crc32 as nodeCrc32 } from "zlib";
 var sha256Hex = (data) => {
   const bun = bunRuntime();
@@ -19243,8 +23147,8 @@ var sha256Hex = (data) => {
   const bun = bunRuntime();
   return bun === undefined ? nodeGlobMatch(pattern, text) : new bun.Glob(pattern).match(text);
 }, nodeGlobPaths = (pattern, cwd) => {
-  const base = pattern.endsWith("/**") ? join19(cwd, pattern.slice(0, -3)) : cwd;
-  return globSync(pattern, { cwd }).map((path) => isAbsolute8(path) ? path : join19(cwd, path)).filter((path) => path !== base && path !== cwd);
+  const base = pattern.endsWith("/**") ? join29(cwd, pattern.slice(0, -3)) : cwd;
+  return globSync(pattern, { cwd }).map((path) => isAbsolute10(path) ? path : join29(cwd, path)).filter((path) => path !== base && path !== cwd);
 }, globPaths = (pattern, cwd) => {
   const bun = bunRuntime();
   if (bun === undefined)
@@ -19298,9 +23202,9 @@ var sha256Hex = (data) => {
   return bun === undefined ? SEMVER.test(text.trim()) : bun.semver.satisfies(text, text);
 }, resolveModule = (specifier, folder) => {
   const bun = bunRuntime();
-  return bun === undefined ? nodeModule.createRequire(join19(folder, "noop.js")).resolve(specifier) : bun.resolveSync(specifier, folder);
+  return bun === undefined ? nodeModule.createRequire(join29(folder, "noop.js")).resolve(specifier) : bun.resolveSync(specifier, folder);
 };
-var init_data = __esm(() => {
+var init_data2 = __esm(() => {
   ANSI = new RegExp([
     `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
     `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
@@ -19312,15 +23216,15 @@ var init_data = __esm(() => {
 });
 
 import { statSync as statSync3 } from "fs";
-import { mkdir as mkdir8, open as open7, readFile as readFile7, stat as stat5, unlink as unlink3, writeFile as writeNodeFile } from "fs/promises";
-import { dirname as dirname10 } from "path";
+import { mkdir as mkdir8, open as open7, readFile as readFile9, stat as stat7, unlink as unlink3, writeFile as writeNodeFile } from "fs/promises";
+import { dirname as dirname13 } from "path";
 import { text } from "stream/consumers";
 var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : content, readText3 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? readFile7(path, "utf8").then(withoutBom) : bun.file(path).text();
+  return bun === undefined ? readFile9(path, "utf8").then(withoutBom) : bun.file(path).text();
 }, readJson2 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? readFile7(path, "utf8").then((content) => JSON.parse(withoutBom(content))) : bun.file(path).json();
+  return bun === undefined ? readFile9(path, "utf8").then((content) => JSON.parse(withoutBom(content))) : bun.file(path).json();
 }, readByteRange = (path, start, end) => {
   const bun = bunRuntime();
   if (bun !== undefined)
@@ -19329,9 +23233,9 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
     const length = Math.max(0, Math.min(end - start, size - start));
     return handle.read(Buffer.alloc(length), 0, length, start).then(({ buffer, bytesRead }) => buffer.subarray(0, bytesRead));
   }).then((bytes) => handle.close().then(() => bytes), (error) => handle.close().then(() => Promise.reject(error))));
-}, readTextPrefix = (path, bytes) => readByteRange(path, 0, bytes).then((range) => new TextDecoder().decode(range)), fileExists2 = (path) => {
+}, readTextPrefix = (path, bytes) => readByteRange(path, 0, bytes).then((range) => new TextDecoder().decode(range)), fileExists3 = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? stat5(path).then((stats) => stats.isFile(), () => false) : bun.file(path).exists();
+  return bun === undefined ? stat7(path).then((stats) => stats.isFile(), () => false) : bun.file(path).exists();
 }, fileSize = (path) => {
   const bun = bunRuntime();
   if (bun !== undefined)
@@ -19343,7 +23247,7 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
   }
 }, fileStat = (path) => {
   const bun = bunRuntime();
-  return bun === undefined ? stat5(path) : bun.file(path).stat();
+  return bun === undefined ? stat7(path) : bun.file(path).stat();
 }, notADirectory = (error, folder) => error.code === "EEXIST" ? Object.assign(new Error(`ENOTDIR: not a directory, mkdir '${folder}'`), {
   code: "ENOTDIR",
   errno: -20,
@@ -19353,7 +23257,7 @@ var withoutBom = (content) => content.startsWith("\uFEFF") ? content.slice(1) : 
   const bun = bunRuntime();
   if (bun !== undefined)
     return bun.write(path, data, { createPath: true });
-  const folder = dirname10(path);
+  const folder = dirname13(path);
   return mkdir8(folder, { recursive: true }).catch((error) => Promise.reject(notADirectory(error, folder))).then(() => writeNodeFile(path, data)).then(() => typeof data === "string" ? Buffer.byteLength(data) : data.byteLength);
 }, readStdin = () => {
   const bun = bunRuntime();
@@ -19363,28 +23267,18 @@ var init_files2 = () => {};
 
 import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
-import { existsSync as existsSync2, realpathSync as realpathSync3, statSync as statSync4 } from "fs";
-import { constants as constants5 } from "os";
-import { basename as basename5, dirname as dirname11, resolve as resolve9, win32 as win323 } from "path";
+import { existsSync as existsSync3, realpathSync as realpathSync3, statSync as statSync4 } from "fs";
+import { constants as constants8 } from "os";
+import { basename as basename7, dirname as dirname14, resolve as resolve11 } from "path";
 import { Readable } from "stream";
-var empty4 = () => new ReadableStream({ start: (controller) => controller.close() }), streamOf = (stream) => stream instanceof ReadableStream ? stream : empty4(), signalCode = (signal) => signal === null ? -1 : 128 + (constants5.signals[signal] ?? 0), nodeLaunch = (platform, program, args, env) => {
-  if (platform !== "win32" || !isBatchFile(program))
-    return { program, args };
-  const launch = cmdExeArguments(program, args);
-  if (!launch.ok)
-    throw new Error(`cannot start ${program}: ${launch.reason}`);
-  const root = Object.entries(env).find(([name]) => name.toUpperCase() === "SYSTEMROOT")?.[1];
-  if (root === undefined || !/^[a-z]:[/\\]/i.test(root))
-    throw new Error(`cannot start ${program}: SystemRoot is not a drive path, so cmd.exe is not found`);
-  return { program: win323.join(root, "System32", "cmd.exe"), args: launch.args };
-}, startFailure = (program, cwd) => {
+var empty5 = () => new ReadableStream({ start: (controller) => controller.close() }), streamOf = (stream) => stream instanceof ReadableStream ? stream : empty5(), signalCode = (signal) => signal === null ? -1 : 128 + (constants8.signals[signal] ?? 0), startFailure = (program, cwd) => {
   const code = (() => {
-    if (cwd !== undefined && !existsSync2(cwd))
+    if (cwd !== undefined && !existsSync3(cwd))
       return "ENOENT";
-    if (!/[\\/]/.test(program))
+    if (!program.includes("/"))
       return "ENOENT";
     try {
-      statSync4(resolve9(cwd ?? ".", program));
+      statSync4(resolve11(cwd ?? ".", program));
       return "EACCES";
     } catch (error) {
       return error.code ?? "ENOENT";
@@ -19406,8 +23300,7 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
       stdin,
       stdout,
       stderr,
-      ...options.detached === undefined ? {} : { detached: options.detached },
-      ...options.windowsHide === undefined ? {} : { windowsHide: options.windowsHide }
+      ...options.detached === undefined ? {} : { detached: options.detached }
     });
     return {
       pid: child.pid,
@@ -19424,13 +23317,11 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
       unref: () => child.unref()
     };
   }
-  const launch = nodeLaunch(process.platform, program, args, env ?? process.env);
-  const child = spawn2(launch.program, [...launch.args], {
+  const child = spawn2(program, [...args], {
     ...options.cwd === undefined ? {} : { cwd: options.cwd },
     ...env === undefined ? {} : { env },
     stdio: [stdin instanceof Uint8Array ? "pipe" : stdin, stdout, stderr],
-    detached: options.detached === true,
-    windowsHide: options.windowsHide === true
+    detached: options.detached === true
   });
   child.on("error", () => {});
   if (child.pid === undefined)
@@ -19448,8 +23339,8 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
     get signalCode() {
       return child.signalCode;
     },
-    stdout: child.stdout === null ? empty4() : streamOf(Readable.toWeb(child.stdout)),
-    stderr: child.stderr === null ? empty4() : streamOf(Readable.toWeb(child.stderr)),
+    stdout: child.stdout === null ? empty5() : streamOf(Readable.toWeb(child.stdout)),
+    stderr: child.stderr === null ? empty5() : streamOf(Readable.toWeb(child.stderr)),
     kill: (signal) => {
       child.kill(signal);
     },
@@ -19467,8 +23358,7 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
     });
     return { exitCode: done.exitCode ?? -1, stdout: done.stdout };
   }
-  const launch = nodeLaunch(process.platform, program, args, options.env ?? process.env);
-  const done = spawnSync(launch.program, [...launch.args], {
+  const done = spawnSync(program, [...args], {
     stdio: ["ignore", "pipe", "ignore"],
     ...options.env === undefined ? {} : { env: { ...options.env } },
     ...options.cwd === undefined ? {} : { cwd: options.cwd }
@@ -19496,7 +23386,7 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
     new Response(child.stderr).text()
   ]).then(([exitCode, stdout, stderr]) => ({ exitCode, stdout, stderr })), (error) => {
     const code = error.code;
-    return (code === "ENOENT" || code === "EACCES") && existsSync2(options.cwd) ? Promise.resolve({
+    return (code === "ENOENT" || code === "EACCES") && existsSync3(options.cwd) ? Promise.resolve({
       exitCode: 1,
       stdout: "",
       stderr: `bun: command not found: ${command}
@@ -19507,4718 +23397,27 @@ var empty4 = () => new ReadableStream({ start: (controller) => controller.close(
   const bun = bunRuntime();
   if (bun !== undefined)
     return bun.which(command, options);
-  if ((process.platform === "win32" ? /[\\/]/ : /\//).test(command)) {
-    const file = resolve9(options.cwd ?? process.cwd(), command);
-    return whichWith(nodeFileSystem, basename5(file), { PATH: dirname11(file) });
+  if (command.includes("/")) {
+    const file = resolve11(options.cwd ?? process.cwd(), command);
+    return whichWith(nodeFileSystem, basename7(file), { PATH: dirname14(file) });
   }
-  const separator = process.platform === "win32" ? ";" : ":";
-  const PATH = options.cwd === undefined ? options.PATH : options.PATH.split(separator).map((folder) => folder === "" ? folder : resolve9(options.cwd ?? "", folder)).join(separator);
+  const PATH = options.cwd === undefined ? options.PATH : options.PATH.split(":").map((folder) => folder === "" ? folder : resolve11(options.cwd ?? "", folder)).join(":");
   return whichWith(nodeFileSystem, command, { PATH });
-}, mainScript = () => startedScript() ?? bunRuntime()?.main ?? resolve9(process.argv[1] ?? ""), cronScheduler = () => {
+}, mainScript = () => startedScript() ?? bunRuntime()?.main ?? resolve11(process.argv[1] ?? ""), cronScheduler = () => {
   const bun = bunRuntime();
   if (bun === undefined || typeof bun.cron !== "function")
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
-}, importBunFfi = () => bunRuntime() === undefined ? Promise.reject(new Error("bun:ffi needs Bun")) : import("bun:ffi");
+};
 var init_process2 = __esm(() => {
-  init_cmd();
   init_filesystem();
   init_shell();
 });
 
 var init_platform = __esm(() => {
-  init_data();
+  init_data2();
   init_files2();
   init_process2();
-});
-
-import { win32 as win324 } from "path";
-var WindowsSystemDirectory, nativeSystemDirectory, windowsSystem32;
-var init_windows_system = __esm(() => {
-  init_dist();
-  init_platform();
-  init_shell();
-  WindowsSystemDirectory = class WindowsSystemDirectory extends Service()("holyagent/setup/WindowsSystemDirectory") {
-  };
-  nativeSystemDirectory = fn2("nativeWindowsSystemDirectory")(function* () {
-    if (process.platform !== "win32" || process.arch !== "x64")
-      return;
-    const ffi = yield* tryPromise2(() => importBunFfi()).pipe(option2);
-    if (isNone2(ffi))
-      return;
-    const { dlopen, FFIType, ptr } = ffi.value;
-    return yield* acquireUseRelease2(try_2(() => dlopen("kernel32.dll", {
-      GetSystemDirectoryW: { args: [FFIType.ptr, FFIType.u32], returns: FFIType.u32 }
-    })), ({ symbols }) => try_2(() => {
-      const path = new Uint16Array(512);
-      const length = symbols.GetSystemDirectoryW(ptr(path), path.length);
-      return length > 0 && length < path.length ? String.fromCharCode(...path.subarray(0, length)) : undefined;
-    }), (library) => sync2(() => library.close())).pipe(orElseSucceed2(() => {
-      return;
-    }));
-  });
-  windowsSystem32 = fn2("windowsSystem32")(function* () {
-    const injected = yield* serviceOption2(WindowsSystemDirectory);
-    const path = isSome2(injected) ? injected.value : yield* nativeSystemDirectory();
-    if (path === undefined)
-      return;
-    const root = comparableToolPath(win324, path);
-    return /^[a-z]:\\[^:]+\\system32$/i.test(root) && !/["<>|?*\p{Cc}]/u.test(root) ? root : undefined;
-  });
-});
-
-import { win32 as win325 } from "path";
-var WINDOWS_ANDROID_SDK_ARCHIVE = "commandlinetools-win-15859902_latest.zip", official, AndroidSdkArchivePin, unavailable = (reason) => ({ status: "unavailable", reason }), importScript, encodedScript = () => Buffer.from(importScript.split(`
-`).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).join(`
-`), "utf16le").toString("base64"), normalized = (path) => {
-  const normalizedPath = comparableToolPath(win325, path);
-  return normalizedPath === win325.parse(normalizedPath).root ? normalizedPath : normalizedPath.replace(/\\$/, "");
-}, localPath = (path) => /^[A-Za-z]:[\\/][^:]*$/u.test(path) && !/["<>|?*\p{Cc}]/u.test(path) && path.slice(3).split(/[\\/]/).every((segment) => !/[. ]$/.test(segment)), inside = (root, path) => {
-  const relative = win325.relative(normalized(root), normalized(path));
-  return relative !== ".." && !relative.startsWith("..\\") && !win325.isAbsolute(relative);
-}, same2 = (left, right) => win325.relative(normalized(left), normalized(right)) === "", dosAlias, canonicalDirectory = (fs, input) => {
-  const path = normalized(input);
-  const root = win325.parse(path).root;
-  let lexical = root;
-  let physical = root;
-  for (const part of path.slice(root.length).split("\\").filter(Boolean)) {
-    lexical = win325.join(lexical, part);
-    const stat = fs.lstatSync(lexical);
-    if (!stat.isDirectory() || stat.isSymbolicLink())
-      return;
-    const real = normalized(fs.realpathSync(lexical));
-    if (!localPath(real) || !same2(win325.dirname(real), physical) || !same2(real, win325.join(physical, part)) && !dosAlias.test(part))
-      return;
-    physical = real;
-  }
-  return physical;
-}, envValue = (env, name) => env[name] ?? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name], failures, importWindowsAndroidSdkArchive;
-var init_android_sdk_archive = __esm(() => {
-  init_dist();
-  init_filesystem();
-  init_form();
-  init_shell();
-  init_windows_system();
-  official = {
-    bytes: 155655386,
-    sha256: "90ae805d20434428bffcb699c290860f19bb5f66a67e6b330067e3de801fb04a"
-  };
-  AndroidSdkArchivePin = class AndroidSdkArchivePin extends Service()("holyagent/setup/AndroidSdkArchivePin") {
-  };
-  importScript = String.raw`
-$ErrorActionPreference = 'Stop'
-$code = 'archive-unverified'
-$stage = $null
-$pins = [Collections.Generic.List[IDisposable]]::new()
-$zip = $null
-$inputFile = $null
-function Attr([string] $p) {
-  try { return [IO.File]::GetAttributes($p) }
-  catch {
-    $e = $_.Exception
-    while ($null -ne $e.InnerException) { $e = $e.InnerException }
-    if ($e -is [IO.FileNotFoundException] -or $e -is [IO.DirectoryNotFoundException]) { return $null }
-    throw
-  }
-}
-function Plain([string] $p, [bool] $wantDirectory) {
-  $a = Attr $p
-  if ($null -eq $a -or ($a -band [IO.FileAttributes]::ReparsePoint) -or
-      [bool]($a -band [IO.FileAttributes]::Directory) -ne $wantDirectory) { throw 'unsafe path' }
-}
-function NativePin([string] $p, [bool] $directory) {
-  # FILE_FLAG_OPEN_REPARSE_POINT. Directories additionally need FILE_FLAG_BACKUP_SEMANTICS.
-  $access = if ($directory) { [uint32]0x81 } else { [uint32]2147483648 }
-  $flags = if ($directory) { [uint32]0x02200000 } else { [uint32]0x00200000 }
-  # Directory handles forbid rename/delete. The actual input also denies writes.
-  $share = if ($directory) { [uint32]3 } else { [uint32]1 }
-  $h = $createFile.Invoke($null, [object[]]@($p, $access, $share, [IntPtr]::Zero, [uint32]3, $flags, [IntPtr]::Zero))
-  if ($h.ToInt64() -eq -1) { throw 'could not lock path' }
-  return [Microsoft.Win32.SafeHandles.SafeFileHandle]::new($h, $true)
-}
-function PathChain([string] $path, [bool] $pin) {
-  $root = [IO.Path]::GetPathRoot($path)
-  if ([IO.DriveInfo]::new($root).DriveType -ne [IO.DriveType]::Fixed) { throw 'non-local drive' }
-  $p = $root
-  Plain $p $true
-  foreach ($part in $path.Substring($root.Length).Split('\')) {
-    if ($part.Length -eq 0) { continue }
-    $p = [IO.Path]::Combine($p, $part)
-    Plain $p $true
-    if ($pin) { $pins.Add((NativePin $p $true)); Plain $p $true }
-  }
-}
-function UserOwnedDirectory([string] $p) {
-  $previous = $script:code
-  $script:code = 'target-acl-read'
-  $acl = [IO.Directory]::GetAccessControl($p)
-  $type = [Security.Principal.SecurityIdentifier]
-  $allowed = @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')
-  $script:code = 'target-acl-owner-read'
-  $owner = $acl.GetOwner($type)
-  if ($null -eq $owner -or $allowed -notcontains $owner.Value) {
-    $script:code = 'target-acl-owner'
-    throw 'unexpected owner'
-  }
-  $script:code = 'target-acl-descriptor'
-  $bytes = $acl.GetSecurityDescriptorBinaryForm()
-  $raw = [Security.AccessControl.RawSecurityDescriptor]::new([byte[]]$bytes, 0)
-  $dacl = $raw.DiscretionaryAcl
-  if ($null -eq $dacl) { $script:code = 'target-acl-null-dacl'; throw 'missing DACL' }
-  for ($i = 0; $i -lt $dacl.Count; $i++) {
-    $script:code = 'target-acl-ace-read'
-    $ace = $dacl.get_Item($i)
-    if ($ace -isnot [Security.AccessControl.CommonAce]) {
-      $script:code = 'target-acl-unsupported-ace'
-      throw 'unexpected ACE'
-    }
-    $qualifier = [int]$ace.AceQualifier
-    $flags = [int]$ace.AceFlags
-    $allow = [int][Security.AccessControl.AceQualifier]::AccessAllowed
-    $inheritOnly = [int][Security.AccessControl.AceFlags]::InheritOnly
-    if ($qualifier -eq $allow -and ($flags -band $inheritOnly) -eq 0 -and
-        ($ace.AccessMask -band 0x500d0156) -ne 0 -and
-        $allowed -notcontains $ace.SecurityIdentifier.Value) {
-      $script:code = 'target-acl-untrusted-write'
-      throw 'shared writable directory'
-    }
-  }
-  $script:code = $previous
-}
-function NewUserDirectory([string] $p) {
-  $acl = [Security.AccessControl.DirectorySecurity]::new()
-  $acl.SetAccessRuleProtection($true, $false)
-  $acl.SetOwner($sid)
-  foreach ($allowedSid in @($sid.Value, 'S-1-5-18', 'S-1-5-32-544')) {
-    $rule = [Security.AccessControl.FileSystemAccessRule]::new(
-      [Security.Principal.SecurityIdentifier]::new($allowedSid),
-      [Security.AccessControl.FileSystemRights]::FullControl,
-      [Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit',
-      [Security.AccessControl.PropagationFlags]::None,
-      [Security.AccessControl.AccessControlType]::Allow)
-    $acl.AddAccessRule($rule)
-  }
-  [void][IO.Directory]::CreateDirectory($p, $acl)
-  Plain $p $true
-  UserOwnedDirectory $p
-}
-function CheckTarget([bool] $create) {
-  $script:code = 'target-redirected'
-  PathChain $local $false
-  $profile = $env:HA_PROFILE
-  $script:code = 'target-containment'
-  if (!$local.StartsWith($profile + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'non-local profile' }
-  $profilePart = $local
-  while ($true) {
-    $script:code = 'target-acl'
-    UserOwnedDirectory $profilePart
-    if ($profilePart -eq $profile) { break }
-    $script:code = 'target-containment'
-    $profilePart = [IO.Path]::GetDirectoryName($profilePart)
-    if ([string]::IsNullOrEmpty($profilePart)) { throw 'non-local profile' }
-  }
-  foreach ($p in @($android, $sdk, $parent)) {
-    $script:code = 'target-redirected'
-    if ($null -eq (Attr $p)) {
-      if (!$create) { return }
-      $script:code = 'target-create'
-      NewUserDirectory $p
-    }
-    Plain $p $true
-    $script:code = 'target-acl'
-    UserOwnedDirectory $p
-    if ($create) {
-      $script:code = 'target-pin'
-      $pins.Add((NativePin $p $true))
-      $script:code = 'target-redirected'
-      Plain $p $true
-      $script:code = 'target-acl'
-      UserOwnedDirectory $p
-    }
-  }
-  if ($null -ne (Attr $target)) { $script:code = 'target-exists'; throw 'target exists' }
-}
-try {
-  $code = 'native-guard-unavailable'
-  # In-memory P/Invoke instead of Add-Type compiling files in a user-controlled TEMP directory.
-  $assembly = [AppDomain]::CurrentDomain.DefineDynamicAssembly(
-    [Reflection.AssemblyName]::new('HolyAgentAndroidArchive'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
-  $module = $assembly.DefineDynamicModule('Guard')
-  $type = $module.DefineType('HolyAgentArchiveGuard', [Reflection.TypeAttributes]'Public, Abstract, Sealed')
-  $method = $type.DefinePInvokeMethod('OpenFile', 'kernel32.dll', 'CreateFileW',
-    [Reflection.MethodAttributes]'Public, Static, PinvokeImpl',
-    [Reflection.CallingConventions]::Standard, [IntPtr],
-    [Type[]]@([string], [uint32], [uint32], [IntPtr], [uint32], [uint32], [IntPtr]),
-    [Runtime.InteropServices.CallingConvention]::Winapi, [Runtime.InteropServices.CharSet]::Unicode)
-  $method.SetImplementationFlags($method.GetMethodImplementationFlags() -bor [Reflection.MethodImplAttributes]::PreserveSig)
-  $createFile = $type.CreateType().GetMethod('OpenFile')
-  $code = 'archive-unverified'
-  $path = $env:HA_ARCHIVE
-  $local = $env:HA_LOCAL
-  $android = [IO.Path]::Combine($local, 'Android')
-  $sdk = [IO.Path]::Combine($android, 'Sdk')
-  $parent = [IO.Path]::Combine($sdk, 'cmdline-tools')
-  $target = [IO.Path]::Combine($parent, 'latest')
-  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
-  PathChain ([IO.Path]::GetDirectoryName($path)) $true
-  Plain $path $false
-  $inputHandle = NativePin $path $false
-  $pins.Add($inputHandle)
-  Plain $path $false
-  $inputFile = [IO.FileStream]::new($inputHandle, [IO.FileAccess]::Read)
-  if ($inputFile.Length -ne [long]$env:HA_BYTES) { throw 'size mismatch' }
-  $sha = [Security.Cryptography.SHA256]::Create()
-  try { $hash = [BitConverter]::ToString($sha.ComputeHash($inputFile)).Replace('-', '').ToLowerInvariant() }
-  finally { $sha.Dispose() }
-  if ($hash -cne $env:HA_SHA) { throw 'checksum mismatch' }
-  $inputFile.Position = 0
-  [void][Reflection.Assembly]::Load('System.IO.Compression, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089')
-  $zip = [IO.Compression.ZipArchive]::new($inputFile, [IO.Compression.ZipArchiveMode]::Read, $true)
-  $entries = [Collections.Generic.Dictionary[string,IO.Compression.ZipArchiveEntry]]::new([StringComparer]::OrdinalIgnoreCase)
-  $rootEntry = $false
-  $total = [long]0
-  $code = 'archive-layout'
-  if ($zip.Entries.Count -gt 12000) { throw 'too many entries' }
-  foreach ($e in $zip.Entries) {
-    $name = $e.FullName
-    if (!$name.StartsWith('cmdline-tools/', [StringComparison]::Ordinal) -or $name.Contains('//') -or
-        ($e.ExternalAttributes -band 0x400) -or
-        (($e.ExternalAttributes -shr 16) -band 0xf000) -notin @(0, 0x4000, 0x8000)) { throw 'unsupported entry' }
-    $relative = $name.Substring(14)
-    $dir = $relative.EndsWith('/')
-    $relative = $relative.TrimEnd('/')
-    if ($relative.Length -eq 0) {
-      if ($rootEntry -or $name -cne 'cmdline-tools/') { throw 'invalid root entry' }
-      $rootEntry = $true
-      continue
-    }
-    if ($relative.Length -gt 220) { throw 'path too long' }
-    foreach ($part in $relative.Split('/')) {
-      if ($part -notmatch '^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*$' -or $part.EndsWith('.') -or
-          $part -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)') { throw 'unsafe path entry' }
-    }
-    if ($entries.ContainsKey($relative)) { throw 'duplicate entry' }
-    if ($dir) {
-      if ($e.Length -ne 0) { throw 'bad directory size' }
-      $entries.Add($relative, $null)
-    } else {
-      $total += $e.Length
-      if ($e.Length -lt 0 -or $total -gt 400000000) { throw 'uncompressed size limit' }
-      $entries.Add($relative, $e)
-    }
-  }
-  foreach ($relative in $entries.Keys) {
-    $lastSlash = $relative.LastIndexOf('/')
-    while ($lastSlash -ge 0) {
-      $ancestor = $relative.Substring(0, $lastSlash)
-      if ($entries.ContainsKey($ancestor) -and $null -ne $entries[$ancestor]) { throw 'file ancestor' }
-      $lastSlash = $ancestor.LastIndexOf('/')
-    }
-  }
-  foreach ($expected in @('source.properties', 'bin/avdmanager.bat', 'bin/sdkmanager.bat', 'lib/sdkmanager-classpath.jar')) {
-    if (!$entries.ContainsKey($expected) -or $null -eq $entries[$expected] -or
-        $entries[$expected].Length -le 0) { throw 'missing command-line tools' }
-  }
-  CheckTarget $false
-  if ($env:HA_MODE -eq 'preview') { [Console]::WriteLine('preview'); exit 0 }
-  # Pin each existing destination ancestor before opening/creating the next.
-  $code = 'target-pin'
-  PathChain $local $true
-  CheckTarget $true
-  $code = 'extraction-failed'
-  $stage = [IO.Path]::Combine($parent, '.holyagent-import-' + [Guid]::NewGuid().ToString('N'))
-  NewUserDirectory $stage
-  $buffer = [byte[]]::new(65536)
-  foreach ($relative in $entries.Keys) {
-    $item = $entries[$relative]
-    if ($null -eq $item) { continue }
-    $out = [IO.Path]::Combine($stage, $relative.Replace('/', '\'))
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
-    $reader = $item.Open()
-    try {
-      $writer = [IO.FileStream]::new($out, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
-      try {
-        $written = [long]0
-        while (($read = $reader.Read($buffer, 0, $buffer.Length)) -gt 0) {
-          $written += $read
-          if ($written -gt $item.Length) { throw 'entry expanded beyond its length' }
-          $writer.Write($buffer, 0, $read)
-        }
-        if ($written -ne $item.Length) { throw 'entry size mismatch' }
-      } finally { $writer.Dispose() }
-    } finally { $reader.Dispose() }
-  }
-  Plain $stage $true
-  UserOwnedDirectory $stage
-  $code = 'target-exists'
-  if ($null -ne (Attr $target)) { throw 'target exists' }
-  $code = 'publish-failed'
-  [IO.Directory]::Move($stage, $target)
-  $stage = $null
-  [Console]::WriteLine('imported')
-} catch {
-  [Console]::WriteLine($code)
-} finally {
-  if ($null -ne $stage) {
-    try { Plain $stage $true; UserOwnedDirectory $stage; [IO.Directory]::Delete($stage, $true) } catch {}
-  }
-  if ($null -ne $zip) { $zip.Dispose() }
-  if ($null -ne $inputFile) { $inputFile.Dispose() }
-  foreach ($handle in $pins) { $handle.Dispose() }
-}
-`;
-  dosAlias = /^[^\\/:. ]{1,6}~[1-9][0-9]*(?:\.[^\\/:. ]{1,3})?$/i;
-  failures = {
-    "archive-unverified": `the selected ZIP did not match Google's pinned Windows download ${WINDOWS_ANDROID_SDK_ARCHIVE}`,
-    "archive-layout": "the ZIP's contents did not match the expected Command-line Tools layout",
-    "target-redirected": "the default SDK path is redirected or not a plain local directory",
-    "target-containment": "the default SDK path is outside the verified Windows user profile",
-    "target-acl": "the default SDK directory owner or access permissions could not be verified",
-    "target-acl-read": "Windows could not read the SDK directory access permissions",
-    "target-acl-owner-read": "Windows could not read the SDK directory owner",
-    "target-acl-owner": "the SDK directory does not have a trusted owner",
-    "target-acl-descriptor": "Windows could not decode the SDK directory security descriptor",
-    "target-acl-null-dacl": "the SDK directory has no discretionary access control list",
-    "target-acl-ace-read": "Windows could not read an SDK directory access rule",
-    "target-acl-unsupported-ace": "the SDK directory has an unsupported access rule",
-    "target-acl-untrusted-write": "the SDK directory grants write access to an untrusted identity",
-    "target-pin": "the default SDK directory could not be locked against replacement",
-    "target-create": "a private directory for the default SDK could not be created",
-    "target-exists": "the existing cmdline-tools/latest was kept unchanged",
-    "native-guard-unavailable": "Windows could not establish the native import guard",
-    "extraction-failed": "the ZIP could not be safely staged",
-    "publish-failed": "the verified Command-line Tools could not be installed without replacing an existing directory"
-  };
-  importWindowsAndroidSdkArchive = fn2("importWindowsAndroidSdkArchive")(function* (env, options) {
-    const platform = options.platform ?? process.platform;
-    if (platform !== "win32" || localGraphicalHostUnavailable(env, platform) !== undefined)
-      return unavailable("the Windows SDK ZIP import requires local Windows setup");
-    const profile = envValue(env, "USERPROFILE");
-    if (profile === undefined || !localPath(profile) || same2(profile, win325.parse(profile).root))
-      return unavailable("the current Windows user profile could not be verified");
-    const local = envValue(env, "LOCALAPPDATA") ?? win325.join(profile, "AppData", "Local");
-    if (!localPath(local) || !localPath(options.sdk) || !same2(options.sdk, win325.join(local, "Android", "Sdk")))
-      return unavailable(failures["target-containment"]);
-    if (!localPath(options.archive) || win325.extname(options.archive).toLowerCase() !== ".zip")
-      return unavailable("select an absolute local path to the original Windows Command-line Tools ZIP");
-    const fs = yield* fileSystem;
-    const system32 = yield* windowsSystem32();
-    if (system32 === undefined)
-      return unavailable("the native Windows system directory could not be verified");
-    const system = win325.dirname(system32);
-    const psHome = win325.join(system32, "WindowsPowerShell", "v1.0");
-    const executable = win325.join(psHome, "powershell.exe");
-    const target = win325.join(options.sdk, "cmdline-tools", "latest");
-    const verified = yield* try_2(() => {
-      const physicalProfile = canonicalDirectory(fs, profile);
-      const physicalLocal = canonicalDirectory(fs, local);
-      if (physicalProfile === undefined || physicalLocal === undefined)
-        return { reason: failures["target-redirected"] };
-      if (same2(physicalLocal, physicalProfile) || !inside(physicalProfile, physicalLocal))
-        return { reason: failures["target-containment"] };
-      const roots = toolPathExclusions(win325, options.cwd, { includeCheckout: true, home: physicalProfile }, fs);
-      const physicalTarget = win325.join(physicalLocal, "Android", "Sdk", "cmdline-tools", "latest");
-      if (roots !== undefined && roots.every((root) => !inside(root, target) && !inside(root, physicalTarget) && !inside(root, executable)) && same2(fs.realpathSync(executable), executable) && fs.lstatSync(executable).isFile() && !fs.lstatSync(executable).isSymbolicLink())
-        return { physicalProfile, physicalLocal };
-      return { reason: "the local Windows SDK or native PowerShell path could not be verified" };
-    }).pipe(orElseSucceed2(() => ({
-      reason: "the local Windows SDK or native PowerShell path could not be verified"
-    })));
-    if ("reason" in verified)
-      return unavailable(verified.reason);
-    const shell = yield* Shell;
-    const pin = getOrElse(yield* serviceOption2(AndroidSdkArchivePin), () => official);
-    const result = yield* shell.run(executable, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedScript()], {
-      cwd: system32,
-      replaceEnv: true,
-      stdin: "closed",
-      env: {
-        SystemRoot: normalized(system),
-        WINDIR: normalized(system),
-        PATH: system32,
-        PSModulePath: win325.join(psHome, "Modules"),
-        HA_PROFILE: verified.physicalProfile,
-        HA_LOCAL: verified.physicalLocal,
-        HA_ARCHIVE: normalized(options.archive),
-        HA_MODE: options.mode,
-        HA_BYTES: String(pin.bytes),
-        HA_SHA: pin.sha256
-      }
-    }).pipe(timeoutOption2("2 minutes"));
-    if (isNone2(result))
-      return unavailable("the local ZIP import timed out; rerun setup to verify the selected SDK");
-    const status = result.value.stdout.trim();
-    if (result.value.exitCode === 0 && status === (options.mode === "preview" ? "preview" : "imported"))
-      return { status, path: target };
-    return unavailable(Object.hasOwn(failures, status) ? failures[status] : "the local ZIP could not be verified or imported");
-  });
-});
-
-var added = (text) => `+ ${text}`, present = (text) => `= ${text}`, skipped = (text) => `- ${text}`, hint = (text) => `~ ${text}`, failed2 = (what, result) => {
-  const detail = (result.stderr || result.stdout).trim().split(`
-`)[0] ?? "";
-  return `! ${what}: failed (exit ${result.exitCode})${detail === "" ? "" : `: ${detail}`}`;
-}, show = (value) => JSON.stringify(value) ?? String(value), pass = (name, detail) => `ok   ${name}: ${detail}`, fail8 = (name, detail) => `FAIL ${name}: ${detail}`;
-
-import { constants as constants6 } from "fs";
-import { posix as posix2, win32 as win326 } from "path";
-var unavailable2 = (reason) => ({
-  ready: false,
-  lines: [
-    hint(`Android emulator video: ${reason}. This check covers only the setup process. Use a trusted FFmpeg build with libx264 on the local T3 environment server's PATH or set SERVE_EMU_FFMPEG there. After a change, restart the T3 environment server and reopen the emulator in Device; setup did not inspect the server environment or verify streaming.`)
-  ]
-}), encoderArgs, libx264, commandName, outputLimit, probeAndroidVideo;
-var init_android_video = __esm(() => {
-  init_dist();
-  init_filesystem();
-  init_environment2();
-  init_shell();
-  encoderArgs = ["-hide_banner", "-encoders"];
-  libx264 = /^[ \t]*V[A-Z.]*[ \t]+libx264(?:[ \t]|\r?$)/m;
-  commandName = /^[a-z\d_][a-z\d_.-]*$/i;
-  outputLimit = 128 * 1024;
-  probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
-    const platform = options.platform ?? process.platform;
-    if (platform !== "win32" && platform !== "linux" && platform !== "darwin")
-      return unavailable2("FFmpeg verification is unavailable on this platform");
-    const windows = platform === "win32";
-    const api = windows ? win326 : posix2;
-    const envValue = (name) => firstNonEmpty2(env[name], windows ? env[Object.keys(env).find((key) => key.toUpperCase() === name) ?? name] : undefined);
-    const override = envValue("SERVE_EMU_FFMPEG")?.trim() ?? "";
-    const source = override === "" ? "PATH" : "SERVE_EMU_FFMPEG";
-    const requested = override || "ffmpeg";
-    const home = (windows ? envValue("USERPROFILE") : undefined) ?? homeDirectory2(env);
-    const fs = yield* fileSystem;
-    const shell = yield* Shell;
-    const excluded = toolPathExclusions(api, options.cwd, { includeCheckout: true, home }, fs);
-    if (excluded === undefined)
-      return unavailable2("checkout and home paths could not be verified");
-    const normalize = (path) => comparableToolPath(api, api.normalize(path));
-    const trusted = (path) => !/\p{Cc}/u.test(path) && (windows ? /^[a-z]:[\\/][^:]*$/i.test(normalize(path)) && api.extname(path).toLowerCase() === ".exe" : api.isAbsolute(path)) && excluded.every((root) => {
-      const relative = api.relative(normalize(root), normalize(path));
-      return relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative);
-    });
-    const absolute = api.isAbsolute(requested);
-    let candidate = requested;
-    if (!absolute) {
-      if (!commandName.test(requested))
-        return unavailable2("SERVE_EMU_FFMPEG is not an absolute local executable path or a single command name");
-      const searched = yield* shell.which(requested);
-      if (isNone2(searched))
-        return unavailable2(`FFmpeg was not found via ${source}`);
-      const strict = yield* shell.which(requested, {
-        strict: { cwd: options.cwd, platform, excludeCheckout: true }
-      });
-      if (isNone2(strict) || normalize(searched.value) !== normalize(strict.value))
-        return unavailable2(`the first FFmpeg executable selected by ${source} is outside trusted lookup`);
-      candidate = searched.value;
-    }
-    if (!trusted(candidate))
-      return unavailable2(`the executable selected by ${source} is not a trusted local executable`);
-    const verified = yield* try_2(() => {
-      const binary = fs.realpathSync(candidate);
-      if (!trusted(binary) || !fs.statSync(binary).isFile())
-        return;
-      fs.accessSync(binary, windows ? constants6.F_OK : constants6.X_OK);
-      return binary;
-    }).pipe(option2);
-    const binary = getOrUndefined(verified);
-    if (binary === undefined)
-      return unavailable2(`the executable selected by ${source} could not be verified`);
-    const childEnv = windows ? Object.fromEntries(Object.keys(env).filter((key) => /^(?:systemroot|windir)$/i.test(key)).map((key) => [key, env[key]])) : {};
-    const encoders = yield* shell.run(binary, encoderArgs, {
-      cwd: api.dirname(binary),
-      env: childEnv,
-      replaceEnv: true,
-      stdin: "closed"
-    }).pipe(timeoutOption2("5 seconds"));
-    if (isNone2(encoders))
-      return unavailable2("the FFmpeg encoder check timed out");
-    const { exitCode, stdout, stderr } = encoders.value;
-    if (exitCode !== 0 || stdout.length + stderr.length > outputLimit)
-      return unavailable2("FFmpeg could not report its encoders");
-    if (!libx264.test(`${stdout}
-${stderr}`))
-      return unavailable2("FFmpeg did not report the libx264 video encoder");
-    return {
-      ready: true,
-      lines: [
-        present(`Android emulator video: FFmpeg at ${binary} (via ${source}) reports libx264 in this setup process. This does not verify the T3 environment server or streaming.`),
-        hint("After changing PATH or SERVE_EMU_FFMPEG, restart the local T3 environment server and reopen the emulator in Device.")
-      ]
-    };
-  });
-});
-
-var SetupProgress, SetupActivity, withSetupPhase = (phase, run) => flatMap2(SetupProgress, (report) => report === undefined ? run : sync2(() => report(phase)).pipe(andThen2(provideService2(run, SetupActivity, (activity) => report({ ...phase, activity }))))), reportSetupActivity = (activity) => flatMap2(SetupActivity, (report) => sync2(() => report?.(activity)));
-var init_progress = __esm(() => {
-  init_dist();
-  SetupProgress = Reference("holyagent/setup/SetupProgress", { defaultValue: () => {
-    return;
-  } });
-  SetupActivity = Reference("holyagent/setup/SetupActivity", { defaultValue: () => {
-    return;
-  } });
-});
-
-import { constants as constants7 } from "fs";
-import { posix as posix3, win32 as win327 } from "path";
-var STUDIO = "https://developer.android.com/studio", ANDROID_CLI = "https://developer.android.com/tools/agents/android-cli/download", SDK_TOOLS = "https://developer.android.com/tools/sdkmanager", TOOLS_DOWNLOAD = "https://developer.android.com/studio#command-tools", DEVICES = "https://developer.android.com/studio/run/managing-avds", ACCELERATION = "https://developer.android.com/studio/run/emulator-acceleration", XCODE = "https://developer.apple.com/xcode/resources/", RUNTIMES = "https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components", RuntimeList, report = (lines, ready) => ({
-  ready,
-  lines
-}), inside2 = (path, parent, full) => {
-  const relative = path.relative(comparableToolPath(path, parent), comparableToolPath(path, full));
-  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}, request, windowsArchiveHandoff = () => hint(`For the default Windows user SDK, review Google's terms and download the official command-line tools ZIP yourself (${TOOLS_DOWNLOAD}, ${WINDOWS_ANDROID_SDK_ARCHIVE}). Then run holyagent setup pi --device-access true --android-sdk-tools-zip "<absolute-zip-path>". Setup verifies and installs those tools and gives you Google's license command.`), psLiteral = (text) => `'${text.replaceAll("'", "''")}'`, licenseCommand = (root, sdkmanager) => `& ${psLiteral(sdkmanager)} ${psLiteral(`--sdk_root=${root}`)} --licenses`, licenseHandoff = (root, manager) => hint(`Android SDK licenses: review and answer Google's prompts yourself in PowerShell (with a compatible JDK): \`${licenseCommand(root, manager)}\`. Then rerun holyagent setup pi --device-access true to install missing packages. HolyAgent never supplies answers.`), deviceToolchainSupported = (platform, arch) => platform === "darwin" ? arch === "arm64" || arch === "x64" : (platform === "linux" || platform === "win32") && arch === "x64", androidSdkLocation = (env, platform) => {
-  const path = platform === "win32" ? win327 : posix3;
-  const home = homeDirectory2(env);
-  return firstNonEmpty2(env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]) ?? (platform === "darwin" ? path.join(home, "Library", "Android", "sdk") : platform === "win32" ? path.join(firstNonEmpty2(env["LOCALAPPDATA"]) ?? path.join(home, "AppData", "Local"), "Android", "Sdk") : path.join(home, "Android", "Sdk"));
-}, deviceToolchains;
-var init_device_toolchains = __esm(() => {
-  init_dist();
-  init_cmd();
-  init_filesystem();
-  init_android_sdk_archive();
-  init_android_video();
-  init_environment2();
-  init_form();
-  init_progress();
-  init_shell();
-  init_windows_system();
-  RuntimeList = fromJsonString2(Struct({
-    runtimes: ArraySchema(Record(String6, Unknown2)),
-    devices: Record(String6, ArraySchema(Record(String6, Unknown2)))
-  }));
-  request = ["platform-tools", "emulator"];
-  deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
-    const { mode } = options;
-    const platform = options.platform ?? process.platform;
-    const arch = options.arch ?? process.arch;
-    const windows = platform === "win32";
-    const mac = platform === "darwin";
-    const path = windows ? win327 : posix3;
-    const supported = deviceToolchainSupported(platform, arch);
-    const appleSupported = mac && supported;
-    if (!supported)
-      return report([
-        hint(`device simulator: no supported toolchain for ${platform}-${arch}; check ${STUDIO}`)
-      ]);
-    if (mode === "apply" && localGraphicalHostUnavailable(env, platform) !== undefined)
-      return report([
-        hint("Device Simulator: installation requires a local graphical session outside CI, SSH, WSL and cloud")
-      ]);
-    const fs = yield* fileSystem;
-    const shell = yield* Shell;
-    const cwd = options.cwd ?? process.cwd();
-    const home = homeDirectory2(env);
-    const excluded = toolPathExclusions(path, cwd, { includeCheckout: true, home }, fs);
-    if (excluded === undefined)
-      return report([
-        hint("Device Simulator: could not verify checkout and home paths; no toolchain commands were started")
-      ]);
-    const absolute = (candidate) => path.isAbsolute(comparableToolPath(path, candidate)) && !/\p{Cc}/u.test(candidate) && (!windows || /^[a-z]:[\\/]/i.test(comparableToolPath(path, candidate)));
-    const trusted = (candidate) => absolute(candidate) && excluded.every((root) => !inside2(path, root, candidate));
-    const verifiedPath = (candidate, root) => trusted(candidate) ? try_2(() => fs.realpathSync(candidate)).pipe(map5((resolved) => trusted(resolved) && (root === undefined || inside2(path, root, resolved)) ? resolved : undefined), orElseSucceed2(() => {
-      return;
-    })) : succeed6(undefined);
-    const secure = (candidate, root) => map5(verifiedPath(candidate, root), (resolved) => resolved !== undefined);
-    const isDirectory = (candidate) => tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isDirectory()), orElseSucceed2(() => false));
-    const absent = (candidate) => tryPromise2(() => fs.lstat(candidate)).pipe(match4({
-      onFailure: ({ cause }) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT",
-      onSuccess: () => false
-    }));
-    const regular = (candidate) => tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isFile() && entry.size > 0), orElseSucceed2(() => false));
-    const program = (candidate, root) => gen2(function* () {
-      if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
-        return false;
-      return yield* try_2(() => fs.accessSync(candidate, windows ? constants7.F_OK : constants7.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
-    });
-    const textFile = (candidate, root) => gen2(function* () {
-      if (!(yield* secure(candidate, root)))
-        return "";
-      const size = yield* tryPromise2(() => fs.stat(candidate)).pipe(map5((entry) => entry.isFile() ? entry.size : 0), orElseSucceed2(() => 0));
-      return size <= 0 || size > 65536 ? "" : yield* tryPromise2(() => fs.readFile(candidate, "utf8")).pipe(orElseSucceed2(() => ""));
-    });
-    const standardRepositories = (directory) => gen2(function* () {
-      if (!trusted(directory))
-        return false;
-      const config = path.join(directory, "repositories.cfg");
-      return yield* tryPromise2(() => fs.lstat(config)).pipe(matchEffect3({
-        onFailure: ({ cause }) => succeed6(typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT"),
-        onSuccess: (entry) => !entry.isFile() || entry.size > 65536 ? succeed6(false) : gen2(function* () {
-          if (!(yield* secure(config, directory)))
-            return false;
-          return yield* tryPromise2(() => fs.readFile(config, "utf8")).pipe(map5((body) => body.split(/\r?\n/u).every((line) => /^(?:\s*|\s*#.*|\s*count\s*=\s*0\s*)$/u.test(line))), orElseSucceed2(() => false));
-        })
-      }));
-    });
-    const run = (binary, args, childEnv, timeout = 1e4) => shell.run(binary, args, {
-      cwd: home,
-      stdin: "closed",
-      ...childEnv === undefined ? {} : { env: childEnv }
-    }).pipe(timeoutOption2(timeout));
-    const failure = (line) => hint(line);
-    const lines = [];
-    let iosReady;
-    const resultWith = (more = [], androidReady) => report([...lines, ...more], androidReady ?? iosReady);
-    if (appleSupported) {
-      const selected = firstNonEmpty2(env["DEVELOPER_DIR"]);
-      const active = selected === undefined && mode !== "preview" ? yield* run("/usr/bin/xcode-select", ["-p"]) : none2();
-      const choice = selected ?? (isSome2(active) && active.value.exitCode === 0 ? active.value.stdout.trim() : undefined);
-      const chosen = choice ?? "/Applications/Xcode.app/Contents/Developer";
-      const developer = chosen.endsWith(".app") ? path.join(chosen, "Contents", "Developer") : chosen;
-      const platformDirectory = path.join(developer, "Platforms", "iPhoneSimulator.platform");
-      const xcodebuild = path.join(developer, "usr", "bin", "xcodebuild");
-      if (mode !== "preview" && choice === undefined || !(yield* secure(developer)) || !(yield* program(xcodebuild, developer)) || !(yield* isDirectory(platformDirectory))) {
-        const clt = path.basename(developer) === "CommandLineTools" ? " (Command Line Tools are not full Xcode)" : "";
-        lines.push(failure(`iOS: select full Xcode${clt} in Xcode > Settings > Locations; install it from ${XCODE}`));
-      } else if (mode === "preview") {
-        lines.push(present(`iOS: Xcode found at ${developer}; no runtime probe or download in preview`));
-      } else {
-        const xcodeEnv = { DEVELOPER_DIR: developer };
-        const version = yield* run(xcodebuild, ["-version"], xcodeEnv);
-        const firstLaunch = isSome2(version) && version.value.exitCode === 0 && /^Xcode \d/m.test(version.value.stdout) ? yield* run(xcodebuild, ["-checkFirstLaunchStatus"], xcodeEnv) : none2();
-        if (isNone2(firstLaunch) || firstLaunch.value.exitCode !== 0) {
-          lines.push(failure("iOS: open full Xcode, review its license and complete first launch with any requested admin access"));
-        } else {
-          const runtimes = yield* run("/usr/bin/xcrun", ["simctl", "list", "--json"], xcodeEnv);
-          const available = isSome2(runtimes) && runtimes.value.exitCode === 0 ? decodeUnknownOption2(RuntimeList)(runtimes.value.stdout) : none2();
-          const ios = isSome2(available) ? available.value.runtimes.flatMap((runtime) => {
-            const id = runtime["identifier"];
-            return typeof id === "string" && id.startsWith("com.apple.CoreSimulator.SimRuntime.iOS-") && runtime["isAvailable"] === true ? [id] : [];
-          }) : [];
-          if (isSome2(available) && ios.some((id) => available.value.devices[id]?.some((device) => device["isAvailable"] === true && typeof device["udid"] === "string"))) {
-            iosReady = `Xcode (${developer}) with an available iOS Simulator device and runtime`;
-            lines.push(present(`device simulator: ${iosReady}`));
-          } else if (ios.length > 0) {
-            lines.push(failure("iOS: runtime installed but no available iOS Simulator device found; add one in Xcode > Window > Devices and Simulators"));
-          } else {
-            lines.push(failure(`iOS: no available runtime verified; complete Xcode first launch, then install an iOS runtime in Xcode > Settings > Components (${RUNTIMES})`));
-          }
-        }
-      }
-    }
-    const selected = androidSdkLocation(env, platform);
-    const root = yield* verifiedPath(selected);
-    const oldManager = win327.join(selected, "cmdline-tools", "latest", "bin", "sdkmanager.bat");
-    if (windows && mode !== "inspect" && options.androidSdkArchive !== undefined) {
-      if (!trusted(selected))
-        return resultWith(["! Android SDK tools cannot be imported into an unverified SDK path"]);
-      if (root === undefined || !(yield* program(oldManager, root))) {
-        const imported = yield* importWindowsAndroidSdkArchive(env, {
-          cwd,
-          sdk: selected,
-          archive: options.androidSdkArchive,
-          mode
-        });
-        if (imported.status === "unavailable")
-          return resultWith([
-            `! Android SDK command-line tools were not imported: ${imported.reason}`
-          ]);
-        if (imported.status === "preview")
-          return resultWith([
-            hint(`Android SDK: would verify Google's archive and install the command-line tools at ${imported.path}. No package or license change in preview.`)
-          ]);
-        return resultWith([
-          added(`Android SDK: verified and installed Google's command-line tools at ${imported.path}`),
-          licenseHandoff(selected, oldManager)
-        ]);
-      }
-      return resultWith([
-        present("Android SDK: kept the existing latest command-line tools; the ZIP was not used"),
-        licenseHandoff(selected, oldManager)
-      ]);
-    }
-    if (root === undefined || !(yield* isDirectory(root))) {
-      return resultWith([
-        failure(`Android: no existing SDK verified at ${selected}; use the Android Studio setup wizard (${STUDIO}) or install Google's SDK Command-line Tools (${SDK_TOOLS}) and set ANDROID_HOME to that SDK. Setup will not change the selected SDK or accept its licenses.`),
-        ...windows && mode !== "inspect" ? [windowsArchiveHandoff()] : []
-      ]);
-    }
-    const executable = (name) => windows ? `${name}.exe` : name;
-    const adb = path.join(root, "platform-tools", executable("adb"));
-    const emulator = path.join(root, "emulator", executable("emulator"));
-    const installed = all2([program(adb, root), program(emulator, root)]);
-    const have = yield* installed;
-    const missing = [];
-    const existing = [];
-    for (const [index, name] of request.entries()) {
-      if (!have[index])
-        ((yield* absent(path.join(root, name))) ? missing : existing).push(name);
-    }
-    if (existing.length > 0)
-      lines.push(failure(`Android: kept existing but unverified SDK packages ${existing.join(", ")}; inspect or repair them in Android Studio's SDK Manager`));
-    const androidEnv = { ANDROID_HOME: root, ANDROID_SDK_ROOT: root, REPO_OS_OVERRIDE: undefined };
-    if (missing.length > 0 && mode !== "inspect") {
-      const toolRoot = path.join(root, "cmdline-tools");
-      const versions = yield* try_2(() => fs.readdirSync(toolRoot)).pipe(orElseSucceed2(() => []));
-      const candidates = [
-        "latest",
-        ...versions.filter((entry) => /^\d+(?:\.\d+)*$/.test(entry)).sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
-      ];
-      let sdkmanager;
-      for (const version of candidates) {
-        const folder = path.join(toolRoot, version);
-        const script = path.join(folder, "bin", windows ? "sdkmanager.bat" : "sdkmanager");
-        if (!(yield* program(script, root)))
-          continue;
-        const metadata = yield* textFile(path.join(folder, "source.properties"), root);
-        const classpath = path.join(folder, "lib", "sdkmanager-classpath.jar");
-        if (/^Pkg\.Desc\s*=\s*Android SDK Command-line Tools\s*$/im.test(metadata) && /^Pkg\.Revision\s*=\s*\d/m.test(metadata) && (yield* secure(classpath, root)) && (yield* regular(classpath))) {
-          sdkmanager = script;
-          break;
-        }
-      }
-      const licensed = yield* textFile(path.join(root, "licenses", "android-sdk-license"), root);
-      const writable = yield* try_2(() => fs.accessSync(root, constants7.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
-      const userPrefs = firstNonEmpty2(env["ANDROID_USER_HOME"]);
-      const legacyPrefs = firstNonEmpty2(env["ANDROID_SDK_HOME"]);
-      const prefs = new Set([
-        path.join(home, ".android"),
-        ...userPrefs === undefined ? [] : [userPrefs],
-        ...legacyPrefs === undefined ? [] : [path.join(legacyPrefs, ".android")]
-      ]);
-      if (!/^[0-9a-f]{40}\r?$/im.test(licensed)) {
-        lines.push(windows && sdkmanager !== undefined ? licenseHandoff(root, sdkmanager) : failure("Android: review and accept any required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses"));
-        if (windows && sdkmanager === undefined)
-          lines.push(windowsArchiveHandoff());
-      } else if (!writable) {
-        lines.push(failure("Android: this SDK is not writable; choose a user-writable SDK or ask its administrator to install the missing packages"));
-      } else if (!(yield* forEach2(prefs, standardRepositories)).every(Boolean)) {
-        lines.push(failure("Android: SDK repository settings are customized or unreadable; review them and install the missing packages in Android Studio's SDK Manager"));
-      } else {
-        const localAndroid = path.join(home, ".local", "bin", "android");
-        const officialCli = !windows && (yield* absent(path.join(home, ".androidrc"))) && (yield* program(localAndroid, path.dirname(localAndroid))) ? localAndroid : undefined;
-        if (mode === "preview") {
-          lines.push(officialCli !== undefined || sdkmanager !== undefined ? added(`Android: would request missing SDK packages ${missing.join(", ")} with the installed Google tool; package licenses and runtime are checked on apply`) : failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
-        } else {
-          const verified = officialCli === undefined ? none2() : yield* run(officialCli, ["--no-metrics", "-h"]);
-          let installing = false;
-          const install = (command, args, childEnv) => gen2(function* () {
-            if (!(yield* forEach2(missing, (name) => absent(path.join(root, name)))).every(Boolean)) {
-              lines.push(failure("Android: SDK packages changed during setup; kept them unchanged, rerun setup to verify them"));
-              return none2();
-            }
-            installing = true;
-            yield* reportSetupActivity(`Installing Android SDK packages ${missing.join(", ")}`);
-            return yield* run(command, args, childEnv, 600000);
-          });
-          let result = none2();
-          if (officialCli !== undefined && isSome2(verified) && verified.value.exitCode === 0 && /\bandroid cli\b/i.test(verified.value.stdout + verified.value.stderr)) {
-            result = yield* install(officialCli, ["--no-metrics", `--sdk=${root}`, "sdk", "install", ...missing], androidEnv);
-          } else if (sdkmanager !== undefined) {
-            const javaHome = firstNonEmpty2(env["JAVA_HOME"]);
-            const java = javaHome === undefined ? yield* shell.which("java", {
-              strict: {
-                cwd,
-                excludeCheckout: true,
-                platform: windows ? "win32" : mac ? "darwin" : "linux"
-              }
-            }) : (yield* program(path.join(javaHome, "bin", executable("java")))) ? some2(path.join(javaHome, "bin", executable("java"))) : none2();
-            const resolvedJava = isSome2(java) && (yield* program(java.value)) && !(mac && java.value === "/usr/bin/java") ? yield* verifiedPath(java.value) : undefined;
-            if (resolvedJava === undefined || path.basename(path.dirname(resolvedJava)).toLowerCase() !== "bin") {
-              lines.push(failure("Android: sdkmanager needs a compatible JDK; set JAVA_HOME to your JDK or Android Studio JBR"));
-            } else {
-              const args = [`--sdk_root=${root}`, "--install", ...missing];
-              const javaEnv = {
-                ...androidEnv,
-                JAVA_HOME: path.dirname(path.dirname(resolvedJava)),
-                JAVA_TOOL_OPTIONS: undefined,
-                _JAVA_OPTIONS: undefined,
-                JDK_JAVA_OPTIONS: undefined,
-                CLASSPATH: undefined
-              };
-              if (windows) {
-                const sys = yield* windowsSystem32();
-                const cmd = sys === undefined ? undefined : path.join(sys, "cmd.exe");
-                const invocation = cmdExeArguments(sdkmanager, args);
-                if (cmd !== undefined && sys !== undefined && invocation.ok && (yield* program(cmd))) {
-                  const system = path.dirname(sys);
-                  result = yield* install(cmd, invocation.args, {
-                    ...javaEnv,
-                    SystemRoot: system,
-                    WINDIR: system,
-                    ComSpec: cmd
-                  });
-                } else
-                  lines.push(failure("Android: the sdkmanager batch command could not be started safely; use Android Studio's SDK Manager"));
-              } else {
-                result = yield* install(sdkmanager, args, javaEnv);
-              }
-            }
-          } else {
-            lines.push(failure(`Android: install Google's ${windows ? "" : `Android CLI (${ANDROID_CLI}) or `}SDK Command-line Tools (${SDK_TOOLS}) to add ${missing.join(", ")}`));
-          }
-          if (installing && isNone2(result))
-            lines.push(failure("Android: the SDK package manager timed out; finish in Android Studio's SDK Manager or rerun once the network is available"));
-          if (isSome2(result)) {
-            if (result.value.exitCode === 0 && (yield* installed).every(Boolean))
-              lines.push(added(`Android: installed ${missing.join(", ")} into ${root}`));
-            else {
-              const output = result.value.stdout + result.value.stderr;
-              lines.push(/licen[cs]e/i.test(output) ? failure("Android: review the required package licenses yourself in Android Studio's SDK Manager or with sdkmanager --licenses") : /java|jdk|classfile/i.test(output) ? failure("Android: SDK package manager could not use Java; set JAVA_HOME to a compatible JDK") : failure(`Android: SDK packages were not verified after installation (package manager exit ${result.value.exitCode}); check SDK Manager, disk space, network and permissions`));
-            }
-          }
-        }
-      }
-    }
-    const verified = yield* installed;
-    if (!verified.every(Boolean))
-      return resultWith([
-        failure(`Android: SDK at ${root} is missing verified platform-tools or Emulator binaries`)
-      ]);
-    if (mode === "preview")
-      return resultWith([
-        present(`Android: SDK tools at ${root}; no AVD or acceleration probe in preview`)
-      ]);
-    const avdmanager = path.join(root, "cmdline-tools", "latest", "bin", windows ? "avdmanager.bat" : "avdmanager");
-    if (!(yield* program(avdmanager, root)))
-      return resultWith([
-        present(`Android: Platform-Tools and Emulator verified at ${root}`),
-        failure(`Android: T3 also needs Android SDK Command-line Tools (latest); no verified avdmanager at ${avdmanager}. Install Command-line Tools (latest) in Google's SDK Manager (${SDK_TOOLS}).`)
-      ]);
-    lines.push(present(`Android SDK: Platform-Tools, Emulator and current Command-line Tools verified at ${root}; checking AVD readiness separately`));
-    const avds = yield* run(emulator, ["-list-avds"], androidEnv);
-    if (isNone2(avds) || avds.value.exitCode !== 0)
-      return resultWith([
-        failure(`Android: Emulator could not list Android Virtual Devices for ${root}; check the selected SDK and Android Studio's Device Manager (${DEVICES})`)
-      ]);
-    const avdRoots = [
-      firstNonEmpty2(env["ANDROID_AVD_HOME"]),
-      ...["ANDROID_EMULATOR_HOME", "ANDROID_USER_HOME"].flatMap((key) => env[key] === undefined ? [] : [path.join(env[key], "avd")]),
-      path.join(home, ".android", "avd")
-    ].filter((entry) => entry !== undefined);
-    let avdReady = false;
-    const names = avds.value.stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[\w][\w.-]*$/.test(line));
-    for (const name of names) {
-      for (const directory of avdRoots) {
-        const pointerFile = path.join(directory, `${name}.ini`);
-        if (yield* absent(pointerFile))
-          continue;
-        const pointer = yield* textFile(pointerFile, directory);
-        const avd = /^path\s*=\s*([^\r\n]+)$/m.exec(pointer)?.[1]?.trim();
-        if (avd === undefined)
-          break;
-        const avdPath = yield* verifiedPath(avd);
-        if (avdPath === undefined)
-          break;
-        const config = yield* textFile(path.join(avdPath, "config.ini"), avdPath);
-        const imagePath = /^image\.sysdir\.1\s*=\s*([^\r\n]+)$/m.exec(config)?.[1]?.trim();
-        if (imagePath === undefined)
-          break;
-        const image = path.resolve(root, imagePath, "system.img");
-        if ((yield* secure(image, root)) && (yield* regular(image))) {
-          avdReady = true;
-        }
-        break;
-      }
-      if (avdReady)
-        break;
-    }
-    if (!avdReady)
-      return resultWith([
-        failure(`Android: SDK available at ${root}, but no Android Virtual Device verified; create an AVD with a system image in Android Studio's Device Manager (${DEVICES})`)
-      ]);
-    const acceleration = yield* run(emulator, ["-accel-check"], androidEnv);
-    if (isNone2(acceleration) || acceleration.value.exitCode !== 0 || !/^accel:\s*\n0(?:\s|$)/m.test(acceleration.value.stdout + `
-` + acceleration.value.stderr))
-      return resultWith([
-        failure(`Android: AVD configured, but hardware acceleration not verified; check ${windows ? "WHPX" : mac ? "Hypervisor.Framework" : "KVM and its permissions"} (${ACCELERATION})`)
-      ]);
-    const video = yield* probeAndroidVideo(env, { cwd, platform });
-    if (!video.ready)
-      return resultWith([
-        present(`Android: SDK at ${root}, configured AVD and hardware acceleration verified; live video prerequisites pending`),
-        ...video.lines
-      ]);
-    const ready = `the Android SDK (${root}) with a configured AVD, hardware acceleration and libx264 in the setup process environment`;
-    return resultWith([...video.lines, present(`device simulator: ${ready}`)], ready);
-  });
-});
-
-var SetupFailure, errorMessage = (error) => error instanceof Error ? error.message : String(error), errorDetail = (error) => typeof error === "object" && error !== null && "detail" in error ? String(error.detail) : errorMessage(error);
-var init_errors4 = __esm(() => {
-  init_dist();
-  SetupFailure = class SetupFailure extends TaggedError2("SetupFailure") {
-  };
-});
-
-import { basename as basename6, dirname as dirname12, join as join20 } from "path";
-var JsonObjectText, strict2, empty5, fileOperation = (path, what, run) => tryPromise2({
-  try: run,
-  catch: (cause) => new SetupFailure({
-    message: `cannot ${what} ${path}: ${cause instanceof Error ? cause.message : String(cause)}`
-  })
-}), isJsonObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value), fileExists3 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))), orElseSucceed2(() => false)), readJsonObject = (path) => readJsonObjectSnapshot(path).pipe(map5((snapshot) => snapshot.value)), readJsonObjectSnapshot = (path) => gen2(function* () {
-  const text = yield* readJsonText(path);
-  if (text === undefined)
-    return { value: empty5, text };
-  return { value: yield* decodeJsonObject(path, text), text };
-}), readJsonText = (path) => gen2(function* () {
-  const fs = yield* fileSystem;
-  if (!(yield* fileOperation(path, "read", () => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)))))
-    return;
-  return yield* fileOperation(path, "read", () => fs.readFile(path, "utf8"));
-}), decodeJsonObject = (path, text) => text.trim() === "" ? succeed6(empty5) : decodeUnknownEffect2(JsonObjectText)(text, strict2).pipe(mapError2((error) => new SetupFailure({ message: `${path} is not a JSON object: ${error.message}` }))), removeFileIfUnchanged = (path, unchangedSince) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const text = yield* readJsonText(path);
-  if (text === undefined)
-    return unchangedSince === undefined;
-  if (text !== unchangedSince)
-    return false;
-  yield* fileOperation(path, "remove", () => fs.rm(path, { force: true }));
-  return true;
-}), writeJsonObject = (path, value, options) => replaceJsonObject(path, value, options).pipe(asVoid2), writeJsonObjectIfUnchanged = (path, value, unchangedSince, options) => replaceJsonObject(path, value, options, { text: unchangedSince }), replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const exists = yield* fileOperation(path, "write", () => fs.stat(path).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
-  const target = exists ? yield* fileOperation(path, "write", () => fs.realpath(path)) : path;
-  const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
-  const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError2((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
-`;
-  const temporary = join20(dirname12(target), `.${basename6(target)}.${process.pid}.tmp`);
-  yield* fileOperation(dirname12(target), "write", () => fs.mkdir(dirname12(target), { recursive: true }));
-  yield* tryPromise2({
-    try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
-    catch: (cause) => cause
-  }).pipe(catch_2((error) => (error.code === "EEXIST" ? void_3 : ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))).pipe(andThen2(fail5(new SetupFailure({
-    message: `cannot write ${temporary}: ${error instanceof Error ? error.message : String(error)}`
-  }))))));
-  return yield* gen2(function* () {
-    if (mode !== undefined)
-      yield* fileOperation(temporary, "write", () => fs.chmod(temporary, mode));
-    if (snapshot !== undefined && (yield* readJsonText(target)) !== snapshot.text) {
-      yield* fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true }));
-      return false;
-    }
-    yield* fileOperation(target, "write", () => fs.rename(temporary, target));
-    return true;
-  }).pipe(onError2(() => ignore2(fileOperation(temporary, "remove", () => fs.rm(temporary, { force: true })))));
-}), place = (node, path, depth, wanted, overwrite) => {
-  const key = path[depth];
-  const reported = path.slice(0, depth + 1).join(".");
-  const current = node[key];
-  if (depth === path.length - 1) {
-    if (current === undefined) {
-      return [
-        { ...node, [key]: wanted },
-        { path: reported, status: "added", value: wanted, wanted }
-      ];
-    }
-    if (equals(current, wanted))
-      return [node, { path: reported, status: "present", value: current, wanted }];
-    if (overwrite)
-      return [
-        { ...node, [key]: wanted },
-        { path: reported, status: "replaced", value: wanted, wanted, previous: current }
-      ];
-    return [node, { path: reported, status: "kept", value: current, wanted }];
-  }
-  if (current !== undefined && !isJsonObject(current)) {
-    return [node, { path: reported, status: "kept", value: current, wanted }];
-  }
-  const [child, entry] = place(current ?? {}, path, depth + 1, wanted, overwrite);
-  return [child === current ? node : { ...node, [key]: child }, entry];
-}, applyDefaults = (existing, defaults) => {
-  let merged = existing;
-  const entries = new Map;
-  for (const { path, value, overwrite } of defaults) {
-    const [next, entry] = place(merged, path, 0, value, overwrite === true);
-    merged = next;
-    if (!entries.has(entry.path))
-      entries.set(entry.path, entry);
-  }
-  return { merged, entries: [...entries.values()] };
-};
-var init_json_file = __esm(() => {
-  init_dist();
-  init_filesystem();
-  init_errors4();
-  JsonObjectText = fromJsonString2(Record(String6, Unknown2), {
-    space: 2
-  });
-  strict2 = { onExcessProperty: "error" };
-  empty5 = {};
-});
-
-var version = "0.5.3", package_default;
-var init_package = __esm(() => {
-  package_default = {
-    name: "holyagent",
-    version,
-    private: true,
-    description: "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
-    license: "Apache-2.0",
-    bin: {
-      holyagent: "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-      "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
-    },
-    workspaces: [
-      "packages/*",
-      "packages/integrations/*"
-    ],
-    type: "module",
-    scripts: {
-      "bump:minor": "mise run bump:minor",
-      "bump:patch": "mise run bump:patch",
-      prepare: "bun scripts/prepare-dev.ts",
-      build: "mise run build",
-      check: "mise run check",
-      fmt: "mise run fmt",
-      "fmt:check": "mise run fmt:check",
-      lint: "mise run lint",
-      "lint:fix": "mise run lint:fix",
-      test: "mise run test",
-      verify: "mise run verify"
-    },
-    devDependencies: {
-      "@anthropic-ai/claude-code": "^2.0.0",
-      "@axe-core/playwright": "^4.0.0",
-      "@fontsource-variable/geist-mono": "^5.0.0",
-      "@opentui/core": "^0.9.0",
-      "@opentui/solid": "^0.9.0",
-      "@types/bun": "^1.0.0",
-      effect: "^4.0.0",
-      "eslint-plugin-jsdoc": "^65.0.0",
-      playwright: "^1.0.0",
-      "solid-js": "^1.0.0",
-      "vite-plus": "^1.0.0"
-    },
-    pi: {
-      extensions: [
-        "./packages/integrations/pi/dist/extensions"
-      ],
-      prompts: [
-        "./packages/integrations/pi/dist/prompts"
-      ],
-      subagents: {
-        agents: [
-          "./packages/integrations/pi/dist/agents"
-        ]
-      }
-    },
-    trustedDependencies: [
-      "@anthropic-ai/claude-code"
-    ]
-  };
-});
-
-var WEB_KIT_PACKAGE = "pi-web-kit", piPackages = (config, profile = providerProfile(config), form = "normal", definitions = CAPABILITIES, platform) => {
-  const { enable, features } = config.pi;
-  if (!enable)
-    return [];
-  const names = [
-    ...new Set([
-      config.pi.providers === undefined ? profile.package : undefined,
-      ...enabledPiProviders(config).map((provider) => PROVIDERS[provider].package)
-    ].filter((name) => name !== undefined)),
-    ...capabilityPackages(features, form, definitions, platform),
-    ...webChoice(profile, features.web).source === "pi-web-kit" ? [WEB_KIT_PACKAGE] : []
-  ];
-  return names.map((name) => piPackageSource(name));
-};
-var init_packages = __esm(() => {
-  init_provider();
-  init_capabilities();
-  init_pi_packages2();
-});
-
-import { isAbsolute as isAbsolute9, join as join21 } from "path";
-var BROWSE_RANGE, BROWSE_SPECIFIER, browseVersionAccepted = (version) => inRange(version, BROWSE_RANGE), BROWSE_COMMAND, browseRunnerCommand = (runner, operation) => {
-  const spec = `${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
-  switch (runner) {
-    case "bunx":
-      return ["bunx", "--package", spec, "browse", operation];
-    case "npm":
-      return ["npm", "exec", "--yes", `--package=${spec}`, "--", "browse", operation];
-    case "mise":
-      return ["mise", "exec", `npm:${spec}`, "--", "browse", operation];
-    case "unknown":
-      return;
-  }
-}, browsePairCommand = (runner) => browseRunnerCommand(runner, "pair"), browsePairFix = (runner) => {
-  const command = browsePairCommand(runner);
-  return command === undefined ? `use your package manager to run browse pair from ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER} (setup could not identify the runner)` : `run \`${command.join(" ")}\` and enter the code in the extension's options`;
-}, BROWSE_EXTENSION_STORE = "https://chromewebstore.google.com/detail/opencode-browse/mfnicocicmmlkpjnaffgihfjhdgjkdjg", BROWSE_PAIR_FIX, BROWSE_INSTALL_FIX, browseDataDirectory = (env) => {
-  const home = firstNonEmpty2(env["OPENCODE_BROWSER_HOME"]);
-  if (home !== undefined)
-    return home;
-  const data = firstNonEmpty2(env["XDG_DATA_HOME"]);
-  return join21(data !== undefined && isAbsolute9(data) ? data : join21(homeDirectory2(env), ".local", "share"), "browse");
-}, browsePairingFile = (env) => join21(browseDataDirectory(env), "browser-tokens.json"), Open, Pairing, PairingFile, validPairingTimes = ({
-  pairedAt,
-  lastSeen
-}) => {
-  const valid = (value) => value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= 8640000000000000;
-  return {
-    ...valid(pairedAt) ? { pairedAt } : {},
-    ...valid(lastSeen) ? { lastSeen } : {}
-  };
-}, readBrowsePairing = (env) => gen2(function* () {
-  const text = yield* readJsonText(browsePairingFile(env));
-  if (text === undefined || text.trim() === "")
-    return { state: "unpaired" };
-  const entries = yield* decodeUnknownEffect2(PairingFile)(text, {
-    onExcessProperty: "error"
-  }).pipe(orElseSucceed2(() => ({})));
-  const browsers = Object.entries(entries).flatMap(([key, value]) => {
-    const entry = decodeUnknownOption2(Pairing)(value, { onExcessProperty: "error" });
-    return entry._tag === "None" ? [] : [
-      {
-        key,
-        ...validPairingTimes(entry.value),
-        ...entry.value.id === undefined ? {} : { id: entry.value.id },
-        ...entry.value.name === undefined ? {} : { name: entry.value.name }
-      }
-    ];
-  });
-  return browsers.length === 0 ? { state: "unpaired" } : { state: "paired", browsers };
-}), seen2 = (browser) => browser.lastSeen === undefined ? "not connected yet" : `last seen ${new Date(browser.lastSeen).toISOString()}`, describePairing = (pairing) => pairing.state === "unpaired" ? "no browser is paired with browse (the extension is not installed or not paired; browse cannot tell which)" : `${pairing.browsers.length === 1 ? "1 browser" : `${pairing.browsers.length} browsers`} paired with browse (stored; current profile not verified): ${pairing.browsers.map((browser) => `${browser.name ?? browser.id ?? browser.key}, ${seen2(browser)}`).join("; ")}`, BROWSE_EXTENSION_IDS, browserDirectories = (env, platform = process.platform) => {
-  const home = homeDirectory2(env);
-  if (platform === "darwin") {
-    const support = join21(home, "Library", "Application Support");
-    return [
-      ["Google Chrome", "Google/Chrome"],
-      ["Google Chrome Beta", "Google/Chrome Beta"],
-      ["Google Chrome Canary", "Google/Chrome Canary"],
-      ["Chromium", "Chromium"],
-      ["Microsoft Edge", "Microsoft Edge"],
-      ["Brave", "BraveSoftware/Brave-Browser"],
-      ["Opera", "com.operasoftware.Opera"],
-      ["Vivaldi", "Vivaldi"],
-      ["Helium", "net.imput.helium"],
-      ["Arc", "Arc/User Data"]
-    ].map(([name = "", folder = ""]) => ({ name, directory: join21(support, folder) }));
-  }
-  if (platform === "win32") {
-    const local = firstNonEmpty2(env["LOCALAPPDATA"]) ?? join21(home, "AppData", "Local");
-    const roaming = firstNonEmpty2(env["APPDATA"]) ?? join21(home, "AppData", "Roaming");
-    return [
-      { name: "Google Chrome", directory: join21(local, "Google", "Chrome", "User Data") },
-      { name: "Microsoft Edge", directory: join21(local, "Microsoft", "Edge", "User Data") },
-      { name: "Brave", directory: join21(local, "BraveSoftware", "Brave-Browser", "User Data") },
-      { name: "Vivaldi", directory: join21(local, "Vivaldi", "User Data") },
-      { name: "Helium", directory: join21(local, "imput", "Helium", "User Data") },
-      { name: "Opera", directory: join21(roaming, "Opera Software", "Opera Stable") }
-    ];
-  }
-  const configured = firstNonEmpty2(env["XDG_CONFIG_HOME"]);
-  const config = configured !== undefined && isAbsolute9(configured) ? configured : join21(home, ".config");
-  return [
-    ["Google Chrome", "google-chrome"],
-    ["Google Chrome Beta", "google-chrome-beta"],
-    ["Google Chrome Unstable", "google-chrome-unstable"],
-    ["Chromium", "chromium"],
-    ["Microsoft Edge", "microsoft-edge"],
-    ["Brave", "BraveSoftware/Brave-Browser"],
-    ["Opera", "opera"],
-    ["Vivaldi", "vivaldi"],
-    ["Helium", "net.imput.helium"]
-  ].map(([name = "", folder = ""]) => ({ name, directory: join21(config, folder) }));
-}, LocalState, Preferences, readOptional = (file) => readJsonText(file).pipe(orElseSucceed2(() => {
-  return;
-})), isDisabled = (setting) => {
-  const reasons = setting["disable_reasons"];
-  return Array.isArray(reasons) ? reasons.length > 0 : typeof reasons === "number" && reasons !== 0;
-}, findBrowseProfiles = (env, platform = process.platform, includeExtensionId = false) => forEach2(browserDirectories(env, platform), ({ name, directory }) => gen2(function* () {
-  const state = yield* readOptional(join21(directory, "Local State"));
-  const decoded = state === undefined ? undefined : decodeUnknownOption2(LocalState)(state, { onExcessProperty: "error" });
-  const cached = decoded?._tag === "Some" ? decoded.value.profile?.info_cache : undefined;
-  const profiles = cached === undefined ? ["Default"] : Object.keys(cached);
-  const found = yield* forEach2(profiles, (profile) => gen2(function* () {
-    if (profile === "." || profile === ".." || /[/\\]/.test(profile) || profile.includes("\x00"))
-      return [];
-    const settings = yield* forEach2(["Secure Preferences", "Preferences"], (file) => readOptional(join21(directory, profile, file)).pipe(map5((text) => {
-      if (text === undefined)
-        return;
-      const parsed = decodeUnknownOption2(Preferences)(text, {
-        onExcessProperty: "error"
-      });
-      return parsed._tag === "Some" ? parsed.value.extensions?.settings ?? {} : {};
-    })));
-    if (state === undefined && settings.every((value) => value === undefined))
-      return [];
-    const entry = settings.flatMap((entries = {}) => BROWSE_EXTENSION_IDS.flatMap((id) => entries[id] === undefined ? [] : [{ id, value: entries[id] }]))[0];
-    return [
-      {
-        browser: name,
-        profile,
-        extension: entry === undefined ? "missing" : isDisabled(entry.value) ? "disabled" : "enabled",
-        ...includeExtensionId && entry !== undefined ? { extensionId: entry.id } : {}
-      }
-    ];
-  }));
-  return found.flat();
-})).pipe(map5((installs) => installs.flat())), findBrowseExtension = (env, platform = process.platform) => findBrowseProfiles(env, platform).pipe(map5((profiles) => profiles.flatMap(({ browser, profile, extension }) => extension === "missing" ? [] : [{ browser, profile, enabled: extension === "enabled" }]))), readBrowseState = (env, platform = process.platform) => gen2(function* () {
-  const pairing = yield* readBrowsePairing(env);
-  if (pairing.state === "paired")
-    return pairing;
-  const installs = yield* findBrowseExtension(env, platform);
-  return installs.length > 0 ? { state: "installed", installs } : {
-    state: "missing",
-    scanned: browserDirectories(env, platform).map(({ name }) => name)
-  };
-}), describeBrowseState = (state, runner = "npm") => {
-  if (state.state === "paired")
-    return { text: describePairing(state) };
-  if (state.state === "installed")
-    return {
-      text: `the browse extension is installed (${state.installs.map(({ browser, profile, enabled }) => `${browser}, profile ${profile}${enabled ? "" : ", disabled"}`).join("; ")}) but no browser is paired with browse`,
-      fix: browsePairFix(runner)
-    };
-  return {
-    text: `the browse extension is not installed in any browser this check scans (${state.scanned.join(", ")}) and no browser is paired with browse`,
-    fix: `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${browsePairFix(runner)}`
-  };
-};
-var init_browse = __esm(() => {
-  init_dist();
-  init_capabilities();
-  init_pi_packages2();
-  init_version_range();
-  init_environment2();
-  init_json_file();
-  BROWSE_RANGE = PI_PACKAGE_VERSIONS[BROWSE_PACKAGE];
-  BROWSE_SPECIFIER = piPackageSpecifier(BROWSE_PACKAGE);
-  BROWSE_COMMAND = `npx -y ${BROWSE_PACKAGE}@${BROWSE_SPECIFIER}`;
-  BROWSE_PAIR_FIX = browsePairFix("npm");
-  BROWSE_INSTALL_FIX = `add the browse extension from ${BROWSE_EXTENSION_STORE}, then ${BROWSE_PAIR_FIX}`;
-  Open = Record(String6, Unknown2);
-  Pairing = StructWithRest(Struct({
-    token: String6.check(isPattern2(/^[A-Za-z0-9_-]{43}$/)),
-    pairedAt: optionalKey2(Number6),
-    lastSeen: optionalKey2(Number6),
-    id: optionalKey2(String6),
-    name: optionalKey2(String6)
-  }), [Open]);
-  PairingFile = fromJsonString2(Record(String6, Unknown2));
-  BROWSE_EXTENSION_IDS = [
-    "mfnicocicmmlkpjnaffgihfjhdgjkdjg",
-    "afeafocngkodbmaipcngoamamfmekgfo"
-  ];
-  LocalState = fromJsonString2(StructWithRest(Struct({
-    profile: optionalKey2(StructWithRest(Struct({ info_cache: optionalKey2(Record(String6, Open)) }), [Open]))
-  }), [Open]));
-  Preferences = fromJsonString2(StructWithRest(Struct({
-    extensions: optionalKey2(StructWithRest(Struct({ settings: optionalKey2(Record(String6, Open)) }), [Open]))
-  }), [Open]));
-});
-
-import { existsSync as existsSync3, readdirSync as readdirSync3 } from "fs";
-import { posix as posix4, win32 as win328 } from "path";
-var CHROMIUM_EXECUTABLE_VARIABLE = "HOLYAGENT_CHROMIUM_PATH", LEGACY_CHROMIUM_EXECUTABLE_VARIABLE = "PLAYWRIGHT_MCP_EXECUTABLE_PATH", PREINSTALLED_BROWSERS = "/opt/pw-browsers", BUILD_EXECUTABLES, pathsOf = (platform) => platform === "win32" ? win328 : posix4, revisionOf = (name) => Number(/^chromium-(\d+)$/.exec(name)?.[1] ?? Number.NaN), inFolder = (folder, platform, exists, list) => {
-  const { join } = pathsOf(platform);
-  const entry = join(folder, "chromium");
-  if (exists(entry))
-    return entry;
-  const builds = list(folder).filter((name) => Number.isFinite(revisionOf(name))).toSorted((a, b) => revisionOf(b) - revisionOf(a));
-  for (const build of builds)
-    for (const executable of BUILD_EXECUTABLES[platform] ?? BUILD_EXECUTABLES["linux"] ?? []) {
-      const path = join(folder, build, ...executable.split("/"));
-      if (exists(path))
-        return path;
-    }
-  return;
-}, safeList = (folder) => runSync2(try_2(() => readdirSync3(folder)).pipe(orElseSucceed2(() => []))), configuredChromium = (env) => {
-  for (const variable of [CHROMIUM_EXECUTABLE_VARIABLE, LEGACY_CHROMIUM_EXECUTABLE_VARIABLE]) {
-    const path = firstNonEmpty2(env[variable]);
-    if (path !== undefined)
-      return { variable, path };
-  }
-  return;
-}, onPath = (command, env) => getOrUndefined(findCommand(env, command)), resolveConfigured = (given, env, exists, which) => /[\\/]/.test(given) ? exists(given) ? given : undefined : which(given, env), findChromium = (env, platform = process.platform, exists = existsSync3, list = safeList, which = onPath) => {
-  const given = configuredChromium(env);
-  if (given !== undefined)
-    return resolveConfigured(given.path, env, exists, which);
-  const configured = firstNonEmpty2(env["PLAYWRIGHT_BROWSERS_PATH"]);
-  return inFolder(configured === undefined || configured === "0" ? PREINSTALLED_BROWSERS : configured, platform, exists, list);
-}, findChromiumWith = (fs, env, platform) => {
-  const list = (folder) => runSync2(try_2(() => fs.readdirSync(folder)).pipe(orElseSucceed2(() => [])));
-  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
-  return findChromium(env, platform, fs.existsSync, list, lookup);
-}, chromiumFixWith = (fs, env, fix) => {
-  const lookup = (command, currentEnv) => getOrUndefined(findCommand(currentEnv, command, undefined, (name, options) => whichWith(fs, name, options)));
-  return chromiumFixFor(env, fix, fs.existsSync, lookup);
-}, chromiumFixFor = (env, fix, exists = existsSync3, which = onPath) => {
-  const given = configuredChromium(env);
-  return given === undefined || resolveConfigured(given.path, env, exists, which) !== undefined ? fix : `${given.variable} is set to ${given.path}, which does not exist; ${fix}`;
-};
-var init_chromium = __esm(() => {
-  init_dist();
-  init_environment2();
-  init_shell();
-  BUILD_EXECUTABLES = {
-    linux: ["chrome-linux64/chrome", "chrome-linux/chrome"],
-    darwin: [
-      "chrome-mac-arm64/Chromium.app/Contents/MacOS/Chromium",
-      "chrome-mac/Chromium.app/Contents/MacOS/Chromium"
-    ],
-    win32: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
-  };
-});
-
-import { posix as posix5, win32 as win329 } from "path";
-import { fileURLToPath as fileURLToPath2 } from "url";
-var normalizePiProfilePath = (input, home, platform = process.platform) => {
-  const windows = platform === "win32";
-  const path = windows ? win329 : posix5;
-  if (input === "~")
-    return home;
-  if (input.startsWith("~/") || windows && input.startsWith("~\\"))
-    return path.join(home, input.slice(2));
-  if (input.startsWith("file://"))
-    return fileURLToPath2(input, { windows });
-  if (windows && !input.includes("\\")) {
-    const [, drive, suffix = ""] = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(input) ?? [];
-    if (drive !== undefined)
-      return `${drive.toUpperCase()}:\\${suffix.replaceAll("/", "\\")}`;
-  }
-  return input;
-};
-var init_pi_profile = () => {};
-
-import { constants as constants8 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm10, writeFile as writeFile5 } from "fs/promises";
-import { tmpdir as tmpdir2 } from "os";
-import { join as join22, posix as posix6, win32 as win3210 } from "path";
-var PROBE_COMMAND = "holyagent-compatibility-probe", PROBE_APIS, PROBE_EXTENSION, RPC_INPUT = `{"id":"ha-state","type":"get_state"}
-{"id":"ha-commands","type":"get_commands"}
-`, SAFE_FLAGS, VERSION, TIMEOUT_MS = 7000, MAX_AUTOMATIC_PROBES = 6, fail9 = (message) => new SetupFailure({ message }), PiProbeTransport, commandFor = (executable, args, env) => {
-  if (process.platform !== "win32" || !isBatchFile(executable))
-    return { program: executable, args };
-  const windows = firstNonEmpty2(caseInsensitiveEnv(env, "SYSTEMROOT"), caseInsensitiveEnv(env, "WINDIR"));
-  const wrapped = cmdExeArguments(executable, args);
-  return windows !== undefined && /^[a-z]:[/\\]/i.test(windows) && wrapped.ok ? { program: win3210.join(windows, "System32", "cmd.exe"), args: wrapped.args } : undefined;
-}, runVerifiedPi = (shell, env, launcher, args, options) => {
-  const call = commandFor(launcher.path, args, env);
-  return call === undefined ? succeed6({
-    exitCode: 127,
-    stdout: "",
-    stderr: "The verified Pi shim cannot be started safely"
-  }) : shell.run(call.program, call.args, {
-    ...options,
-    ...launcher.searchPath === undefined ? {} : { searchPath: launcher.searchPath },
-    ...process.platform !== "win32" ? {} : {
-      env: { ...options.env, NoDefaultCurrentDirectoryInExePath: "1" }
-    }
-  });
-}, liveRun = ({ executable, args, cwd, env, stdin }) => gen2(function* () {
-  const call = commandFor(executable, args, env);
-  if (call === undefined)
-    return { exitCode: 127, stdout: "", stderr: "" };
-  const result = yield* spawn(call.program, call.args, { cwd, env, stdin });
-  return {
-    exitCode: result.code,
-    stdout: new TextDecoder().decode(result.stdout),
-    stderr: result.stderr
-  };
-}).pipe(catchDefect2(() => succeed6({ exitCode: 127, stdout: "", stderr: "" }))), caseInsensitiveEnv = (env, name) => Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1], pathEntries = (env, windows) => (env[pathKey(env, windows)] ?? "").split(windows ? ";" : ":").map((entry) => windows && entry.startsWith('"') && entry.endsWith('"') ? entry.slice(1, -1) : entry), T3_PI_SETTINGS_UNREADABLE = "could not read T3 Code\u2019s Pi provider settings", t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJsonObjectSnapshot(file).pipe(map5(({ value }) => {
-  const instances = value["providerInstances"];
-  if (!isJsonObject(instances))
-    return;
-  const instance = instances["pi"];
-  if (!isJsonObject(instance) || instance["driver"] !== undefined && instance["driver"] !== "pi" || instance["enabled"] === false)
-    return;
-  const config = isJsonObject(instance["config"]) ? instance["config"] : undefined;
-  return config?.["enabled"] === false ? undefined : { instance, config };
-}), mapError2(() => fail9(T3_PI_SETTINGS_UNREADABLE))), configuredLauncher = (file) => t3PiInstance(file).pipe(map5((provider) => {
-  const config = provider?.config;
-  if (config === undefined || !Object.hasOwn(config, "binaryPath"))
-    return;
-  const override = config["binaryPath"];
-  if (typeof override !== "string" || override.trim() === "")
-    return false;
-  const command = override.trim();
-  return command === "pi" ? undefined : command;
-})), t3Tokens = (input) => {
-  const tokens = [];
-  let token = "";
-  let quote;
-  let started = false;
-  for (let i = 0;i < input.length; i++) {
-    const character = input[i];
-    if (character === quote) {
-      quote = undefined;
-    } else if (quote === undefined && (character === "'" || character === '"')) {
-      quote = character;
-      started = true;
-    } else if (quote === undefined && /[ \t\n\r\f\v]/u.test(character)) {
-      if (started)
-        tokens.push(token);
-      token = "";
-      started = false;
-    } else {
-      const next = input[i + 1];
-      if (character === "\\" && next !== undefined && (quote === '"' ? ['"', "\\", "$", "`"].includes(next) : quote === undefined && /[\s'"]/u.test(next))) {
-        token += next;
-        i++;
-      } else
-        token += character;
-      started = true;
-    }
-  }
-  if (quote !== undefined)
-    return;
-  if (started)
-    tokens.push(token);
-  return tokens;
-}, profileFlag = "--agent-dir", profileVariable = "PI_CODING_AGENT_DIR", profileGuidance = 'Set an absolute directory in T3 Code\u2019s Pi provider using --agent-dir "<absolute-path>" or PI_CODING_AGENT_DIR.', resolveT3PiProfile, withT3PiProfile = (env, profile) => profile === undefined ? env : {
-  ...Object.fromEntries(Object.entries(env).filter(([key]) => (process.platform === "win32" ? key.toUpperCase() : key) !== profileVariable)),
-  [profileVariable]: profile.directory
-}, temporaryLauncher = (file) => /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(file), discoverLaunchers, hasPiLauncher = (env, options = {}) => discoverLaunchers(env, options).pipe(map5(({ candidates, notes }) => candidates.length > 0 || options.t3Settings !== undefined && notes.length > 0), orElseSucceed2(() => options.t3Settings !== undefined)), isolatedEnv = (env, directory, path, windows) => definedEnv2({
-  [pathKey(env, windows)]: path,
-  ...windows ? { NoDefaultCurrentDirectoryInExePath: "1" } : {},
-  SystemRoot: caseInsensitiveEnv(env, "SYSTEMROOT"),
-  WINDIR: caseInsensitiveEnv(env, "WINDIR"),
-  PATHEXT: caseInsensitiveEnv(env, "PATHEXT"),
-  HOME: directory,
-  USERPROFILE: directory,
-  APPDATA: directory,
-  LOCALAPPDATA: directory,
-  XDG_CONFIG_HOME: directory,
-  XDG_STATE_HOME: directory,
-  XDG_DATA_HOME: directory,
-  XDG_CACHE_HOME: directory,
-  PI_CODING_AGENT_DIR: directory,
-  PI_OFFLINE: "1",
-  PI_TELEMETRY: "0",
-  NODE_DISABLE_COMPILE_CACHE: "1",
-  TEMP: directory,
-  TMP: directory,
-  TMPDIR: directory,
-  TERM: "dumb",
-  NO_COLOR: "1"
-}), RecordValue, Response2, State, Command, Commands, hasState, hasCommands, parseResponse, hasRpc = (text) => {
-  const replies = text.split(/\r?\n/).flatMap((line) => toArray(parseResponse(line)));
-  const state = replies.find(({ id, command }) => id === "ha-state" && command === "get_state");
-  const commands = replies.find(({ id, command }) => id === "ha-commands" && command === "get_commands")?.data;
-  return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
-}, probeLauncher = (path, env, searchPath, windows, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join22(tmpdir2(), "holyagent-pi-probe-")),
-  catch: () => fail9("could not create a disposable Pi probe profile")
-}), (directory) => gen2(function* () {
-  const childEnv = isolatedEnv(env, directory, searchPath, windows);
-  const invoke = (args, stdin) => run({
-    executable: path,
-    args,
-    cwd: directory,
-    env: childEnv,
-    ...stdin === undefined ? {} : { stdin }
-  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail9(`isolated Pi ${args[0] ?? "probe"} timed out`))));
-  const versionResult = yield* invoke(["--version"]);
-  const version = versionResult.stdout.trim();
-  if (versionResult.exitCode !== 0 || version.length > 96 || !VERSION.test(version))
-    return yield* fail9(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
-  const helpResult = yield* invoke(["--help"]);
-  const help = helpResult.stdout;
-  if (helpResult.exitCode !== 0 || !/\bpi install\b[^\r\n]*\[-l\]/.test(help) || !/\bpi remove\b[^\r\n]*\[-l\]/.test(help))
-    return yield* fail9(`${version} at ${path} does not advertise local package install and remove`);
-  const options = new Set(help.match(/--[a-z][a-z0-9-]*/g));
-  if (![...SAFE_FLAGS, "--mode", "--extension"].every((flag) => options.has(flag)))
-    return yield* fail9(`${version} at ${path} does not advertise isolated RPC and extension options`);
-  if (requireAgentDir && !options.has("--agent-dir"))
-    return yield* fail9(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join22(directory, "probe.mjs");
-  yield* tryPromise2({
-    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
-    catch: () => fail9("could not stage the disposable Pi probe extension")
-  });
-  const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
-  if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
-    return yield* fail9(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
-  return version;
-}), (directory) => tryPromise2(() => rm10(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2)), probePiHost;
-var init_pi_host = __esm(() => {
-  init_dist();
-  init_cmd();
-  init_filesystem();
-  init_process();
-  init_environment2();
-  init_errors4();
-  init_json_file();
-  init_pi_profile();
-  init_shell();
-  PROBE_APIS = [
-    "on",
-    "registerCommand",
-    "registerTool",
-    "registerToolRenderer",
-    "registerFlag",
-    "getFlag",
-    "getAllTools",
-    "getActiveTools",
-    "setActiveTools",
-    "getSessionName",
-    "exec",
-    "registerMcpServer"
-  ];
-  PROBE_EXTENSION = `
-export default function (pi) {
-  if (${JSON.stringify(PROBE_APIS)}.every((name) => typeof pi[name] === "function")) {
-    pi.registerCommand(${JSON.stringify(PROBE_COMMAND)}, {
-      description: "Temporary offline capability probe",
-      handler: () => {}
-    });
-  }
-}
-`;
-  SAFE_FLAGS = ["--offline", "--no-session", "--no-extensions", "--no-approve", "--no-skills"];
-  VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-  PiProbeTransport = class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
-  };
-  resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
-    const provider = yield* t3PiInstance(file);
-    if (provider === undefined)
-      return;
-    const launch = provider.config?.["launchArgs"];
-    const home = nativeUserHome(env);
-    const windows = process.platform === "win32";
-    const path = windows ? win3210 : posix6;
-    const fullyQualified = (directory) => path.isAbsolute(directory) && !/\p{Cc}/u.test(directory) && (!windows || /^(?:[a-z]:[\\/]|\\\\[^\\?.]+\\[^\\]+(?:\\|$))/i.test(directory));
-    const environment = provider.instance["environment"];
-    const variable = (expected) => {
-      if (!Array.isArray(environment))
-        return;
-      const entry = environment.findLast((item) => {
-        if (!isJsonObject(item) || typeof item["name"] !== "string")
-          return false;
-        const name = item["name"].trim();
-        return (windows ? name.toUpperCase() : name) === expected;
-      });
-      return isJsonObject(entry) ? entry : undefined;
-    };
-    const opaque = (entry) => entry["sensitive"] === true || entry["valueRedacted"] === true || Object.hasOwn(entry, "secret");
-    const homeVariable = windows ? "USERPROFILE" : "HOME";
-    const homeEntry = variable(homeVariable);
-    const providerHome = gen2(function* () {
-      if (homeEntry === undefined)
-        return home;
-      const override = opaque(homeEntry) ? undefined : homeEntry["value"];
-      if (typeof override !== "string" || !fullyQualified(override))
-        return yield* fail9(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
-      return path.normalize(override);
-    });
-    const usesHome = (value) => value === "~" || value.startsWith("~/") || windows && value.startsWith("~\\");
-    const selected = fnUntraced2(function* (value, source) {
-      const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
-      const directory = yield* try_2({
-        try: () => value === "" ? path.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
-        catch: () => fail9(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
-      });
-      if (!fullyQualified(directory))
-        return yield* fail9(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
-      return { directory: path.normalize(directory), source };
-    });
-    if (typeof launch === "string" && launch.includes(profileFlag)) {
-      const args = t3Tokens(launch);
-      if (args === undefined)
-        return yield* fail9(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
-      let argument;
-      for (let index = 0;index < args.length; index++) {
-        const flag = args[index];
-        if (flag === "--")
-          break;
-        if (flag.startsWith(`${profileFlag}=`))
-          return yield* fail9(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
-        if (flag !== profileFlag)
-          continue;
-        argument = args[++index];
-        if (argument === undefined || argument === "" || argument.startsWith("-"))
-          return yield* fail9(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
-      }
-      if (argument !== undefined)
-        return yield* selected(argument, "T3 Pi launch arguments");
-    }
-    const entry = variable(profileVariable);
-    if (entry === undefined) {
-      if (homeEntry === undefined)
-        return;
-      const ambient = firstNonEmpty2(nativeEnvValue(env, profileVariable)) ?? "";
-      const profile = yield* selected(ambient, "T3 Pi provider environment");
-      return ambient !== "" && !usesHome(ambient) ? undefined : profile;
-    }
-    if (opaque(entry))
-      return yield* fail9(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
-    const value = entry["value"] === undefined ? "" : entry["value"];
-    if (typeof value !== "string")
-      return yield* fail9(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
-    return yield* selected(value, "T3 Pi provider environment");
-  });
-  discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
-    const override = yield* configuredLauncher(options.t3Settings);
-    if (override === false)
-      return yield* fail9("the configured T3 Pi Binary path is invalid; no fallback was used");
-    const transport = yield* serviceOption2(PiProbeTransport);
-    const fixture = isSome2(transport) ? transport.value.fixturePath : undefined;
-    if (override === undefined && fixture !== undefined) {
-      const path = fixture();
-      return {
-        candidates: path === undefined ? [] : [{ path, source: "PATH" }],
-        notes: [],
-        explicit: false,
-        path: env[pathKey(env)]
-      };
-    }
-    const windows = (options.platform ?? process.platform) === "win32";
-    const api = windows ? win3210 : posix6;
-    const f = yield* fileSystem;
-    const get = (name) => windows ? caseInsensitiveEnv(env, name) : env[name];
-    const home = (windows ? firstNonEmpty2(get("USERPROFILE"), get("HOME")) : undefined) ?? nativeUserHome(env);
-    const localAbsolute = (path) => api.isAbsolute(path) && !/[\p{Cc}]/u.test(path) && (!windows || /^[a-z]:[\\/][^:]*$/i.test(comparableToolPath(api, path)));
-    const scopePath = (path) => comparableToolPath(api, path);
-    const identity = (path) => windows ? scopePath(path).toLowerCase() : api.normalize(path);
-    const inside = (parent, child) => {
-      const relative = api.relative(scopePath(parent), scopePath(child));
-      return relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
-    };
-    const knownHome = yield* try_2(() => f.realpathSync(home)).pipe(option2);
-    const excluded = toolPathExclusions(api, options.cwd ?? process.cwd(), {
-      includeCheckout: true,
-      ...isSome2(knownHome) ? { home } : {}
-    }, f);
-    if (excluded === undefined)
-      return yield* fail9("could not verify the launcher search against this checkout");
-    const notes = [];
-    const note = (message) => {
-      if (!notes.includes(message))
-        notes.push(message);
-    };
-    const ignored = (path) => excluded.some((parent) => inside(parent, path));
-    const pathDirs = pathEntries(env, windows);
-    const localAppData = get("LOCALAPPDATA");
-    const managedNode = windows && localAppData !== undefined && localAbsolute(localAppData) ? api.join(localAppData, "pi-node", "current") : undefined;
-    const cleanPath = [...pathDirs, ...managedNode === undefined ? [] : [managedNode]].flatMap((path) => {
-      if (!localAbsolute(path) || temporaryLauncher(path) || ignored(path))
-        return [];
-      try {
-        const physical = f.realpathSync(path);
-        if (!localAbsolute(physical) || temporaryLauncher(physical) || ignored(physical) || !f.statSync(physical).isDirectory())
-          return [];
-        return [physical];
-      } catch {
-        return [];
-      }
-    }).join(windows ? ";" : ":");
-    const verified = (candidate) => {
-      if (!localAbsolute(candidate) || ignored(candidate))
-        return;
-      try {
-        f.accessSync(candidate, windows ? constants8.F_OK : constants8.X_OK);
-        if (!f.statSync(candidate).isFile())
-          return;
-        const path = f.realpathSync(candidate);
-        if (!localAbsolute(path) || ignored(path) || temporaryLauncher(path)) {
-          note("skipped a launcher that resolves to a temporary, project-local or unverified location");
-          return;
-        }
-        if (windows && !/\.(?:exe|cmd|bat)$/i.test(path))
-          return;
-        if (windows && isBatchFile(path) && !cmdExeArguments(path, ["--version"]).ok)
-          return;
-        return path;
-      } catch {
-        return;
-      }
-    };
-    const names = (name) => windows && api.extname(name) === "" ? [name + ".exe", name + ".cmd", name + ".bat"] : [name];
-    if (override !== undefined && localAbsolute(override)) {
-      const path = temporaryLauncher(override) ? undefined : verified(override);
-      if (path === undefined)
-        return yield* fail9("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
-      return {
-        candidates: [{ path, source: "T3 Binary path" }],
-        notes,
-        explicit: true,
-        path: cleanPath
-      };
-    }
-    if (override !== undefined && !/^[a-z0-9][a-z0-9._+-]*$/i.test(override))
-      return yield* fail9("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
-    const directories = [];
-    const addDir = (path, source) => {
-      if (path === undefined || !localAbsolute(path))
-        return;
-      if (temporaryLauncher(path)) {
-        if (names(override ?? "pi").some((name) => f.existsSync(api.join(path, name))))
-          note("skipped a temporary package-runner or project dependency entry on PATH");
-      } else if (ignored(path)) {
-        note("skipped a checkout-local launcher directory");
-      } else if (!directories.some((entry) => identity(entry.path) === identity(path))) {
-        directories.push({ path, source });
-      }
-    };
-    for (const path of pathDirs)
-      addDir(path, "PATH");
-    if (override === undefined) {
-      addDir(get("BUN_INSTALL_BIN"), "Bun global bin");
-      const bun = get("BUN_INSTALL");
-      if (bun !== undefined && localAbsolute(bun))
-        addDir(api.join(bun, "bin"), "Bun global bin");
-      addDir(api.join(home, ".bun", "bin"), "Bun global bin");
-      const profile = get("PI_CODING_AGENT_DIR");
-      if (profile !== undefined && localAbsolute(profile))
-        addDir(api.join(profile, "bin"), "Pi managed install");
-      addDir(api.join(home, ".pi", "agent", "bin"), "Pi managed install");
-      if (windows) {
-        const appData = get("APPDATA");
-        if (appData !== undefined && localAbsolute(appData))
-          addDir(api.join(appData, "npm"), "npm user bin");
-        addDir(api.join(home, "AppData", "Roaming", "npm"), "npm user bin");
-      }
-    }
-    const resolved = [];
-    for (const directory of directories) {
-      for (const name of names(override ?? "pi")) {
-        const path = verified(api.join(directory.path, name));
-        if (path !== undefined && !resolved.some((entry) => identity(entry.path) === identity(path))) {
-          resolved.push({
-            path,
-            source: override === undefined ? directory.source : "T3 Binary path"
-          });
-          if (override !== undefined)
-            return { candidates: resolved, notes, explicit: true, path: cleanPath };
-        }
-      }
-    }
-    if (override !== undefined)
-      return yield* fail9("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
-    return { candidates: resolved, notes, explicit: false, path: cleanPath };
-  });
-  RecordValue = Record(String6, Unknown2);
-  Response2 = fromJsonString2(StructWithRest(Struct({
-    id: String6,
-    type: Literal2("response"),
-    command: String6,
-    success: Literal2(true),
-    data: RecordValue
-  }), [RecordValue]));
-  State = StructWithRest(Struct({ sessionId: NonEmptyString, isStreaming: Boolean3 }), [RecordValue]);
-  Command = StructWithRest(Struct({ name: String6 }), [RecordValue]);
-  Commands = StructWithRest(Struct({ commands: ArraySchema(Command) }), [
-    RecordValue
-  ]);
-  hasState = is2(State);
-  hasCommands = is2(Commands);
-  parseResponse = decodeUnknownOption2(Response2, { onExcessProperty: "error" });
-  probePiHost = fn2("probePiHost")(function* (env, options = {}) {
-    const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
-    const rejected = [...notes];
-    const transport = yield* serviceOption2(PiProbeTransport);
-    const run = isSome2(transport) ? transport.value.run : liveRun;
-    for (const candidate of candidates.slice(0, MAX_AUTOMATIC_PROBES)) {
-      const result = yield* result2(probeLauncher(candidate.path, env, searchPath, (options.platform ?? process.platform) === "win32", options.requireAgentDir === true, run));
-      if (result._tag === "Success") {
-        const fallback = rejected.length > 0 || candidate.source !== "PATH" && !explicit;
-        return {
-          path: candidate.path,
-          searchPath,
-          version: result.success,
-          notes: fallback ? [
-            ...rejected,
-            `selected ${candidate.path} (${candidate.source}; CLI and RPC compatible) for setup only`
-          ] : []
-        };
-      }
-      if (explicit)
-        return yield* fail9(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
-      rejected.push(result.failure.message);
-    }
-    if (candidates.length > MAX_AUTOMATIC_PROBES)
-      rejected.push("additional installed launchers were not probed; set T3 Code\u2019s Binary path explicitly");
-    return yield* fail9(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
-  });
-});
-
-import { join as join23, resolve as resolve10 } from "path";
-var PI_MINIMUM_NODE = "22.19.0", PI_INSTALL = "npm install -g --ignore-scripts @earendil-works/pi-coding-agent@latest", PI_LATEST = "npm view @earendil-works/pi-coding-agent dist-tags.latest --registry=https://registry.npmjs.org", NODE_FIX, PI_HOST_GUIDANCE, PACKAGE_COMMAND, packageFix = (scope) => scope === "user" ? `install it with \`${PACKAGE_COMMAND}\`` : `install it with \`${PACKAGE_COMMAND}\` (add -l for this project only)`, VERSION2, releaseIn = (text) => {
-  const [, major, minor, patch] = VERSION2.exec(text) ?? [];
-  return major === undefined || minor === undefined || patch === undefined ? undefined : [Number(major), Number(minor), Number(patch)];
-}, compareReleases = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2], MINIMUM_NODE, checkVersioned = (env, name, command, texts) => gen2(function* () {
-  const shell = yield* Shell;
-  const found = yield* shell.which(command);
-  if (isNone2(found))
-    return fail8(name, `not found on PATH; ${texts.fix}`);
-  const result = yield* shell.run(command, ["--version"], { cwd: homeDirectory2(env) });
-  const output = `${result.stdout}
-${result.stderr}`;
-  const release = result.exitCode === 0 ? releaseIn(output) : undefined;
-  if (release === undefined)
-    return fail8(name, `${found.value} did not report a version for --version (exit ${result.exitCode}); ${texts.fix}`);
-  const shown = release.join(".");
-  const verdict = texts.judge(release, shown, found.value);
-  return verdict.ok ? pass(name, verdict.detail) : fail8(name, verdict.detail);
-}), checkPi = (env, cwd, surface) => probePiHost(env, { cwd, ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {} }).pipe(match4({
-  onSuccess: ({ version, path, notes }) => [
-    pass("pi", `${version} (${path}; CLI and RPC compatible)`),
-    ...notes.map((note) => hint(`pi: ${note}`))
-  ],
-  onFailure: ({ message }) => [fail8("pi", `${message}; ${PI_HOST_GUIDANCE}`)]
-})), checkNode = (env) => checkVersioned(env, "node", "node", {
-  fix: NODE_FIX,
-  judge: (release, shown, path) => compareReleases(release, MINIMUM_NODE) < 0 ? {
-    ok: false,
-    detail: `${shown} at ${path} is older than ${PI_MINIMUM_NODE}, which Pi needs; ${NODE_FIX}`
-  } : { ok: true, detail: `${shown} (${path})` }
-}), Open2, PackageEntry, PiSettings, GIT_LEAD, sourceName = (source) => {
-  const bare = source.startsWith("npm:") ? source.slice("npm:".length) : source;
-  if (source.startsWith("npm:") && bare.startsWith("@"))
-    return;
-  const path = GIT_LEAD.test(bare) ? bare.replace(GIT_LEAD, "").split("@")[0] ?? "" : bare;
-  const last = path.split(/[/\\:]/).filter(Boolean).at(-1) ?? "";
-  return (last.split("@")[0] ?? "").replace(/\.git$/, "");
-}, isHolyagentSource = (source) => {
-  const normal = source.replaceAll("\\", "/").replace(/\/+$/, "");
-  return sourceName(source) === "holyagent" || normal.endsWith("/packages/integrations/pi/dist");
-}, piAgentDirectory = (env, cwd = process.cwd()) => {
-  const home = nativeUserHome(env);
-  const set = firstNonEmpty2(nativeEnvValue(env, "PI_CODING_AGENT_DIR"));
-  if (set === undefined)
-    return join23(home, ".pi", "agent");
-  return resolve10(cwd, normalizePiProfilePath(set, home));
-}, verifyPiAgentDirectory = (env, cwd) => try_2({
-  try: () => {
-    const path = piAgentDirectory(env, cwd);
-    if (path.includes("\x00"))
-      throw new Error("Invalid path");
-    return path;
-  },
-  catch: () => new SetupFailure({
-    message: "PI_CODING_AGENT_DIR is not a valid local Pi profile path; no Pi settings were changed"
-  })
-}), piSettingsSources = (file) => gen2(function* () {
-  const fs = yield* fileSystem;
-  const exists = yield* fileOperation(file, "read", () => fs.stat(file).then(() => true, (error) => error.code === "ENOENT" ? false : Promise.reject(error)));
-  if (!exists)
-    return [];
-  const text = yield* fileOperation(file, "read", () => fs.readFile(file, "utf8"));
-  if (text.trim() === "")
-    return [];
-  const settings = yield* decodeUnknownEffect2(fromJsonString2(PiSettings))(text, {
-    onExcessProperty: "error"
-  }).pipe(mapError2((error) => new SetupFailure({ message: `${file} is not valid Pi settings: ${error.message}` })));
-  return (settings.packages ?? []).map((entry) => typeof entry === "string" ? entry : entry.source);
-}), piSettingsFiles = (env, cwd) => [join23(piAgentDirectory(env, cwd), "settings.json"), join23(cwd, ".pi", "settings.json")], piPresenceFiles = (env, cwd, scope) => {
-  const [globalFile, projectFile] = piSettingsFiles(env, cwd);
-  return scope === "user" ? [globalFile] : [globalFile, projectFile];
-}, parseNpmSource = (source) => {
-  if (!source.startsWith("npm:"))
-    return;
-  const spec = source.slice("npm:".length);
-  const at = spec.indexOf("@", 1);
-  return at < 0 ? { name: spec, version: undefined } : { name: spec.slice(0, at), version: spec.slice(at + 1) };
-}, listsAtPin = (listed, wanted) => {
-  const want = parseNpmSource(wanted);
-  return listed.some((source) => {
-    const found = parseNpmSource(source);
-    return found !== undefined && want !== undefined && found.name === want.name && found.version !== undefined && want.version !== undefined && (commandSpecifier(found.version) === want.version || inRange(found.version, want.version));
-  });
-}, piInUse = (env, options = {}) => gen2(function* () {
-  if (firstNonEmpty2(env["HOLYAGENT_HOST"]) === "pi")
-    return true;
-  return yield* hasPiLauncher(env, options);
-}), piExecutionSurface = (env, selected) => selected ?? (env["HOLYAGENT_T3_HOSTED"] === "1" ? "t3" : undefined), headlessBrowserRoute = (config, surface) => {
-  const { browserUse, mcp } = config.pi.features;
-  if (surface === "t3") {
-    const detail = mcp ? "T3 Code provides the headless browser through the Preview tools in its Pi threads" : "enable Pi MCP to make the Preview tools available in T3 Code";
-    return { probe: false, lines: [hint(`T3 Preview: ${detail}`)] };
-  }
-  if (!browserUse)
-    return { probe: false, lines: [] };
-  if (!mcp)
-    return {
-      probe: false,
-      lines: [hint("browser-use: Pi MCP is off, so the headless browser server is not started")]
-    };
-  if (surface === undefined)
-    return {
-      probe: false,
-      lines: [
-        hint("headless browser: T3-hosted Pi uses T3 Preview; only standalone Pi launches browser-use and needs uvx and Chromium")
-      ]
-    };
-  return { probe: true, lines: [] };
-}, loadPiConfigSource = (env, cwd, scope) => loadConfigWithSource({ projectDirectories: scope === "user" ? [] : [stateDirectory(cwd)], env }), loadPiConfig = (env, cwd, scope, choices = {}, providers) => {
-  if (providers?.providers.length === 0)
-    return fail5(new SetupFailure({ message: "Select at least one Pi model provider" }));
-  const config = loadPiConfigSource(env, cwd, scope).pipe(flatMap2(({ config, written }) => providers === undefined ? succeed6(config) : decodeUnknownEffect2(Config)({
-    ...written,
-    pi: { ...written.pi, ...providers }
-  })));
-  return config.pipe(map5((config) => ({
-    ...config,
-    pi: { ...config.pi, features: { ...config.pi.features, ...choices } }
-  })), mapError2((error) => new SetupFailure({ message: error.message })));
-}, checkPackage = (env, cwd, scope) => gen2(function* () {
-  const files = piPresenceFiles(env, cwd, scope);
-  const outcomes = yield* forEach2(files, (file) => piSettingsSources(file).pipe(map5((sources) => ({
-    file,
-    listed: sources.some(isHolyagentSource),
-    problem: undefined
-  })), catchTag2("SetupFailure", (error) => succeed6({ file, listed: false, problem: error.message }))));
-  const found = outcomes.find((outcome) => outcome.listed);
-  if (found !== undefined)
-    return pass("pi package", `listed in ${found.file}`);
-  const problems = outcomes.flatMap((outcome) => outcome.problem === undefined ? [] : [outcome.problem]);
-  return fail8("pi package", problems.length > 0 ? `${problems.join("; ")}; fix the file, or ${packageFix(scope)}` : `not in the packages of ${files.join(" or ")}; ${packageFix(scope)}`);
-}), listedSources = (files) => forEach2(files, (file) => piSettingsSources(file).pipe(orElseSucceed2(() => []))).pipe(map5((lists) => lists.flat())), installFix = (source, scope) => `install it with \`pi install ${source}\`${scope === "user" ? "" : " (add -l for this project only)"}, or re-run \`holyagent setup\``, checkBasePackages = (files, scope, config, listed) => {
-  const wanted = piPackages(config, undefined, "normal", []);
-  const missing = wanted.filter((source) => !listsAtPin(listed, source));
-  if (missing.length === 0)
-    return [pass("pi base packages", `${wanted.length} packages listed at their pins`)];
-  return missing.map((source) => fail8(`pi base package ${parseNpmSource(source)?.name ?? source}`, `not listed at ${source} in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`));
-}, conversionRegistration = (sources) => sources.some((source) => parseNpmSource(source.trim())?.name === "@howaboua/pi-codex-conversion") ? [
-  hint("pi-codex-conversion: a separate registration is listed; HolyAgent does not install or configure it. It can replace the Codex provider and change Pi's tool loadout. Check its scope in Pi before using it alongside HolyAgent.")
-] : [], unmetNeed = (env, need, platform = process.platform) => gen2(function* () {
-  if (need.kind === "display")
-    return hasDisplay(env, platform) ? undefined : "needs a graphical session (no DISPLAY or WAYLAND_DISPLAY)";
-  if (need.kind === "chromium") {
-    const fs = yield* fileSystem;
-    return findChromiumWith(fs, env, platform) === undefined ? `needs a Chromium; ${chromiumFixWith(fs, env, need.fix)}` : undefined;
-  }
-  if (need.kind === "node")
-    return yield* unmetNode(env, need);
-  if (need.kind === "env")
-    return (env[need.name] ?? "").trim() === "" ? `needs ${need.name}; ${need.fix}` : undefined;
-  const found = yield* (yield* Shell).which(need.command);
-  return isSome2(found) ? undefined : `needs ${need.command} on PATH; ${need.fix}`;
-}), unmetNode = (env, need) => gen2(function* () {
-  const shell = yield* Shell;
-  const found = yield* shell.which("node");
-  const minimum = need.minimum.join(".");
-  if (isNone2(found))
-    return `needs Node.js ${minimum} or newer on PATH; ${need.fix}`;
-  const result = yield* shell.run("node", ["--version"], { cwd: homeDirectory2(env) });
-  const release = result.exitCode === 0 ? releaseIn(`${result.stdout}
-${result.stderr}`) : undefined;
-  if (release === undefined)
-    return `needs Node.js ${minimum} or newer, and ${found.value} did not report a version for --version (exit ${result.exitCode}); ${need.fix}`;
-  return compareReleases(release, need.minimum) < 0 ? `needs Node.js ${minimum} or newer, but ${found.value} is ${release.join(".")}; ${need.fix}` : undefined;
-}), checkCapability = (env, scope, capability, form, listed, files, platform) => gen2(function* () {
-  const name = `pi capability ${capability.name}`;
-  const reason = unavailableIn(capability, form, platform);
-  if (reason !== undefined)
-    return hint(`${name}: not offered in the ${form} form (${reason}); nothing is expected of it`);
-  const content = formContent(capability, form);
-  const problems = [];
-  if (capability.health.includes("needs")) {
-    const system = platform?.split("-", 1)[0];
-    for (const need of formNeeds(capability, form)) {
-      const unmet = yield* unmetNeed(env, need, system);
-      if (unmet !== undefined)
-        problems.push(unmet);
-    }
-  }
-  const sources = (content?.packages ?? []).map((package_) => piPackageSource(package_));
-  if (capability.health.includes("packages")) {
-    for (const source of sources.filter((wanted) => !listsAtPin(listed, wanted)))
-      problems.push(`${source} is not listed in the packages of ${files.join(" or ")}; ${installFix(source, scope)}`);
-  }
-  if (problems.length > 0)
-    return fail8(name, problems.join("; "));
-  const count = sources.length === 1 ? "1 package" : `${sources.length} packages`;
-  const what = sources.length === 0 ? "nothing to install" : capability.health.includes("packages") ? `${count} listed at ${sources.length === 1 ? "its pin" : "their pins"}` : `${count}, not checked`;
-  return pass(name, `${form} form, ${capability.applicability}, ${what}`);
-}), checkPairing = (env, capability, form, platform) => gen2(function* () {
-  if (unavailableIn(capability, form, platform) !== undefined)
-    return [];
-  if (formContent(capability, form)?.pairing !== true)
-    return [];
-  const name = `pi capability ${capability.name} pairing`;
-  const found = yield* readBrowseState(env, platform).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
-  if (found instanceof SetupFailure)
-    return [fail8(name, found.message)];
-  const { text, fix } = describeBrowseState(found);
-  return found.state === "paired" ? [pass(name, text)] : [hint(`${name}: ${text}${fix === undefined ? "" : `; ${fix}`}`)];
-}), checkServers = (capability, form, config) => {
-  const reason = unavailableIn(capability, form) === undefined ? serversWithheld(capability, form, config.pi.features) : undefined;
-  return reason === undefined ? [] : [hint(`pi capability ${capability.name}: ${reason}`)];
-}, checkCapabilities = (env, cwd, scope, config, choice, listed, surface) => gen2(function* () {
-  const files = piPresenceFiles(env, cwd, scope);
-  const headless = choice.form === "headless" ? headlessBrowserRoute(config, surface) : undefined;
-  const lines = yield* forEach2(enabledCapabilities(config.pi.features, { providers: enabledPiProviders(config) }).filter(({ feature }) => feature !== "browserUse" || headless?.probe !== false), (capability) => gen2(function* () {
-    return [
-      yield* checkCapability(env, scope, capability, choice.form, listed, files),
-      ...yield* checkPairing(env, capability, choice.form),
-      ...checkServers(capability, choice.form, config)
-    ];
-  }));
-  return [pass("pi form", describeForm(choice)), ...headless?.lines ?? [], ...lines.flat()];
-}), piChecks = (env, cwd, scope, choice = DEFAULT_FORM_CHOICE, surface = piExecutionSurface(env)) => gen2(function* () {
-  if (!(yield* piInUse(env, {
-    cwd,
-    ...surface === "t3" ? { t3Settings: t3SettingsFile(env) } : {}
-  })))
-    return [
-      hint("pi: not in use (HOLYAGENT_HOST is not pi and pi is not on PATH); Pi checks skipped")
-    ];
-  return yield* loadPiConfig(env, cwd, scope).pipe(matchEffect3({
-    onFailure: (error) => succeed6([fail8("pi config", error.message)]),
-    onSuccess: (config) => config.pi.enable ? gen2(function* () {
-      const files = piPresenceFiles(env, cwd, scope);
-      const listed = yield* listedSources(files);
-      const [pi, node, pkg] = yield* all2([
-        checkPi(env, cwd, surface),
-        checkNode(env),
-        checkPackage(env, cwd, scope)
-      ]);
-      return [
-        ...pi,
-        node,
-        pkg,
-        ...checkBasePackages(files, scope, config, listed),
-        ...conversionRegistration(listed),
-        ...yield* checkCapabilities(env, cwd, scope, config, choice, listed, surface)
-      ];
-    }) : succeed6([])
-  }));
-});
-var init_pi_check = __esm(() => {
-  init_dist();
-  init_package();
-  init_capabilities();
-  init_load();
-  init_packages();
-  init_pi_packages2();
-  init_schema();
-  init_version_range();
-  init_provider();
-  init_filesystem();
-  init_layout();
-  init_browse();
-  init_chromium();
-  init_environment2();
-  init_errors4();
-  init_form();
-  init_json_file();
-  init_pi_host();
-  init_pi_profile();
-  init_shell();
-  init_t3_settings();
-  NODE_FIX = `install Node.js ${PI_MINIMUM_NODE} or newer (https://nodejs.org)`;
-  PI_HOST_GUIDANCE = `use a compatible Pi on PATH. If Pi is missing, install with \`${PI_INSTALL}\` (Node.js ${PI_MINIMUM_NODE} or newer; https://pi.dev). For an existing install, run \`${PI_LATEST}\` and update through your original manager only if the compatible stable release is newer`;
-  PACKAGE_COMMAND = `pi install npm:holyagent@${package_default.version}`;
-  VERSION2 = /(\d+)\.(\d+)\.(\d+)/;
-  MINIMUM_NODE = releaseIn(PI_MINIMUM_NODE) ?? [0, 0, 0];
-  Open2 = Record(String6, Unknown2);
-  PackageEntry = Union2([
-    String6,
-    StructWithRest(Struct({ source: String6 }), [Open2])
-  ]);
-  PiSettings = StructWithRest(Struct({ packages: optionalKey2(ArraySchema(PackageEntry)) }), [Open2]);
-  GIT_LEAD = /^(?:git:|[a-z][a-z0-9+.-]*:\/\/)(?:[^/@]*@)?|^[^/@:\s]+@[^/@:\s]+:/i;
-});
-
-import { isAbsolute as isAbsolute10, join as join24, resolve as resolve11 } from "path";
-var GIT_ANSWERS, COMPACTION_ANSWERS, RecordedKey, NPM_PACKAGE_SOURCE, isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute10(source)), PackageSource, RecordFile, recordPath = (env) => join24(userFiles(env).claudeDir, "holyagent", "setup-records.json"), keyOf3 = (file) => resolve11(file), load = (env) => gen2(function* () {
-  const path = recordPath(env);
-  const raw = yield* readJsonObject(path);
-  if (Object.keys(raw).length === 0)
-    return {};
-  const decoded = yield* decodeUnknownEffect2(RecordFile)(raw, {
-    onExcessProperty: "error"
-  }).pipe(mapError2((error) => new SetupFailure({
-    message: `${path} is not a setup record: ${error.message}; fix or delete it`
-  })));
-  return decoded.files;
-}), save = (env, files) => {
-  const body = {
-    files: Object.fromEntries(Object.entries(files).map(([file, { keys, gitInstructions, compaction, packages }]) => [
-      file,
-      {
-        keys: keys.map((key) => ({ ...key })),
-        ...gitInstructions === undefined ? {} : { gitInstructions },
-        ...compaction === undefined ? {} : { compaction },
-        ...packages === undefined ? {} : { packages: [...packages] }
-      }
-    ]))
-  };
-  return writeJsonObject(recordPath(env), body, { mode: 384 });
-}, readRecorded, readCompactionAnswer, recordGitAnswer, recordCompactionAnswer, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded;
-var init_record = __esm(() => {
-  init_dist();
-  init_environment2();
-  init_errors4();
-  init_json_file();
-  GIT_ANSWERS = ["apply", "keep"];
-  COMPACTION_ANSWERS = ["apply", "keep"];
-  RecordedKey = Struct({
-    path: NonEmptyArray(String6),
-    value: Unknown2
-  });
-  NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
-  PackageSource = String6.check(makeFilter2((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
-  RecordFile = Struct({
-    files: Record(String6, Struct({
-      keys: ArraySchema(RecordedKey),
-      gitInstructions: optionalKey2(Literals(GIT_ANSWERS)),
-      compaction: optionalKey2(Literals(COMPACTION_ANSWERS)),
-      packages: optionalKey2(ArraySchema(PackageSource))
-    }))
-  });
-  readRecorded = fn2("readRecorded")(function* (env, file) {
-    return (yield* load(env))[keyOf3(file)]?.keys ?? [];
-  });
-  readCompactionAnswer = fn2("readCompactionAnswer")(function* (env, file) {
-    return (yield* load(env))[keyOf3(file)]?.compaction;
-  });
-  recordGitAnswer = fn2("recordGitAnswer")(function* (env, file, answer) {
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    yield* save(env, {
-      ...files,
-      [key]: { ...files[key], keys: files[key]?.keys ?? [], gitInstructions: answer }
-    });
-  });
-  recordCompactionAnswer = fn2("recordCompactionAnswer")(function* (env, file, answer) {
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    yield* save(env, {
-      ...files,
-      [key]: { ...files[key], keys: files[key]?.keys ?? [], compaction: answer }
-    });
-  });
-  addRecorded = fn2("addRecorded")(function* (env, file, added) {
-    if (added.length === 0)
-      return;
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    const names = new Set(added.map((item) => item.path.join("\x00")));
-    const earlier = (files[key]?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
-    yield* save(env, { ...files, [key]: { ...files[key], keys: [...earlier, ...added] } });
-  });
-  clearRecorded = fn2("clearRecorded")(function* (env, file) {
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    if (!(key in files))
-      return;
-    const packages = files[key]?.packages ?? [];
-    const others = Object.entries(files).filter(([name]) => name !== key);
-    yield* save(env, Object.fromEntries(packages.length === 0 ? others : [...others, [key, { keys: [], packages }]]));
-  });
-  listRecordedPackages = fn2("listRecordedPackages")(function* (env) {
-    return Object.entries(yield* load(env)).flatMap(([file, { packages = [] }]) => packages.length === 0 ? [] : [{ file, packages }]);
-  });
-  addRecordedPackage = fn2("addRecordedPackage")(function* (env, file, source) {
-    if (!isPackageSource(source))
-      return yield* new SetupFailure({
-        message: `${JSON.stringify(source)} is not npm:<name>[@<specifier>] or an absolute path`
-      });
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    const earlier = files[key]?.packages ?? [];
-    if (earlier.includes(source))
-      return;
-    yield* save(env, {
-      ...files,
-      [key]: { ...files[key], keys: files[key]?.keys ?? [], packages: [...earlier, source] }
-    });
-  });
-  removeRecordedPackages = fn2("removeRecordedPackages")(function* (env, file, removed) {
-    if (removed.length === 0)
-      return;
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    const current = files[key];
-    const left = (current?.packages ?? []).filter((source) => !removed.includes(source));
-    if (current === undefined || left.length === (current.packages ?? []).length)
-      return;
-    const { packages: _gone, ...rest } = current;
-    const others = Object.entries(files).filter(([name]) => name !== key);
-    const emptied = left.length === 0 && current.keys.length === 0 && current.gitInstructions === undefined && current.compaction === undefined;
-    yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, left.length === 0 ? rest : { ...rest, packages: left }]]));
-  });
-  removeRecorded = fn2("removeRecorded")(function* (env, file, removed) {
-    if (removed.length === 0)
-      return;
-    const files = yield* load(env);
-    const key = keyOf3(file);
-    const names = new Set(removed.map((path) => path.join("\x00")));
-    const current = files[key];
-    const left = (current?.keys ?? []).filter((item) => !names.has(item.path.join("\x00")));
-    if (current === undefined || left.length === current.keys.length)
-      return;
-    const others = Object.entries(files).filter(([name]) => name !== key);
-    const emptied = left.length === 0 && current.gitInstructions === undefined && current.compaction === undefined && (current.packages ?? []).length === 0;
-    yield* save(env, Object.fromEntries(emptied ? others : [...others, [key, { ...current, keys: left }]]));
-  });
-});
-
-import { readFileSync as readFileSync3 } from "fs";
-var decodeConfig, savedChannel = (env) => try_2(() => readFileSync3(userConfigFile(env), "utf8")).pipe(map5((text) => {
-  const value = getOrUndefined(decodeConfig(text))?.releaseChannel;
-  return value !== undefined && isReleaseChannel(value) ? value : undefined;
-}), orElseSucceed2(() => {
-  return;
-})), pluginRef = (channel) => channel === undefined || channel === "latest" ? undefined : channel === "next" || channel === "dev" ? channel : `holyagent-${channel}`, releaseCore = (version) => /^(\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?$/.exec(version)?.[1];
-var init_channel = __esm(() => {
-  init_dist();
-  init_release_channel();
-  init_user_file();
-  decodeConfig = decodeUnknownOption2(fromJsonString2(Struct({ releaseChannel: optionalKey2(String6) })));
-});
-
-var MARKETPLACE, PLUGIN_ID, SYNCED_PLUGIN_ID, cloudPluginDefaults = (channel) => {
-  const ref = pluginRef(channel);
-  return ref === undefined ? [] : [
-    {
-      path: ["extraKnownMarketplaces", MARKETPLACE.name],
-      value: { source: { source: "github", repo: MARKETPLACE.repo, ref } }
-    },
-    { path: ["enabledPlugins", PLUGIN_ID], value: true },
-    { path: ["enabledPlugins", SYNCED_PLUGIN_ID], value: false }
-  ];
-}, cloudPluginNote = (channel) => {
-  const ref = pluginRef(channel);
-  return ref === undefined ? "cloud: marketplace and plugin entries are not written, because claude.ai installs the plugin" : `cloud: channel ${channel}: the session loads the plugin from ${MARKETPLACE.repo} at ${ref}, and ${SYNCED_PLUGIN_ID} (the copy claude.ai syncs from main) is switched off`;
-}, CLOUD_PLUGIN_PATHS, cloudSetupLine = (harness, channel, flags) => `(cd ~ && bunx --bun holyagent@${channel ?? DEFAULT_RELEASE_CHANNEL} setup ${harness} --cloud --non-interactive${channel === undefined ? "" : ` --channel ${channel}`}${flags === undefined || flags === "" ? "" : ` ${flags}`})${harness === "claude" ? " || true" : ""}`, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix = (channel) => `add the line \`${cloudSetupLine("claude", channel)}\` as the claude.ai environment's setup script; it takes effect from the next new session`, CACHE_TTLS, DEFAULT_CACHE_TTL = "1h", CACHE_TTL_PATH, COMPACT_WINDOW = 400000, COMPACT_PERCENT_VARIABLE = "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE", COMPACT_WINDOW_VARIABLE = "CLAUDE_CODE_AUTO_COMPACT_WINDOW", COMPACT_PERCENT = "97", ROOT_AGENT = "holyagent:holyagent", LEGACY_ROOT_MODEL = "claude-opus-5-5", ROOT_EFFORT_WORDS, ROOT_EFFORT_DEFAULTS, withoutChosenEffort = (settings, defaults) => {
-  const models = settings["modelSettings"];
-  return defaults.filter(({ path }) => {
-    if (path[0] !== "modelSettings" || path[2] !== "effortLevel" || models === undefined)
-      return true;
-    return isJsonObject(models) && models[path[1] ?? ""] === undefined;
-  });
-}, HISTORY_KEY = "cleanupPeriodDays", HISTORY_DAYS = 180, COMPACTION_DEFAULTS, CONTEXT_LEFT_VARIABLE = "CLAUDE_CODE_ENABLE_TOKEN_USAGE_ATTACHMENT", userSettingsDefaults = (subagentCacheTtl, choices = {}, cloud = false, shared = false, channel) => [
-  { path: ["attribution", "commit"], value: "" },
-  { path: ["attribution", "pr"], value: "" },
-  { path: ["attribution", "sessionUrl"], value: false },
-  { path: ["agent"], value: ROOT_AGENT },
-  ...choices.gitInstructions === "apply" ? [{ path: ["includeGitInstructions"], value: false }] : [],
-  ...choices.historyDays === undefined || shared ? [] : [{ path: [HISTORY_KEY], value: choices.historyDays }],
-  { path: CACHE_TTL_PATH, value: subagentCacheTtl },
-  ...shared && choices.compaction !== "apply" ? [] : COMPACTION_DEFAULTS,
-  ...shared ? [] : [
-    { path: ["env", CONTEXT_LEFT_VARIABLE], value: "1" },
-    ...ROOT_EFFORT_DEFAULTS
-  ],
-  ...cloud ? cloudPluginDefaults(channel) : [
-    {
-      path: ["extraKnownMarketplaces", MARKETPLACE.name],
-      value: { source: { source: "github", repo: MARKETPLACE.repo } }
-    },
-    { path: ["enabledPlugins", PLUGIN_ID], value: true }
-  ]
-], compactionQuestionOpen, COMPACTION_KEYS, compactionAnswered, compactionKept, compactionNote = (answerWith) => hint(`compaction: recommended autoCompactWindow ${COMPACT_WINDOW} and env.${COMPACT_PERCENT_VARIABLE} ${COMPACT_PERCENT}, not written to the shared project settings that every collaborator reads; ${answerWith}`), describe2 = ({ path, status, value, wanted, previous }) => {
-  switch (status) {
-    case "added":
-      return `+ ${path}: added ${show(value)}`;
-    case "present":
-      return `= ${path}: already ${show(value)}`;
-    case "kept":
-      return `~ ${path}: kept ${show(value)} (recommended ${show(wanted)})`;
-    case "replaced":
-      return `~ ${path}: replaced ${show(previous)} with ${show(value)}`;
-  }
-}, RETIRED_WINDOW, writtenBySetup = (entry, settings, record) => {
-  const name = entry.path.join(".");
-  const current = valueAt2(settings, entry.path);
-  return current !== undefined && record.some((item) => item.path.join(".") === name && equals(item.value, current));
-}, replaceable = (entry, settings, record) => (CLOUD_PLUGIN_PATHS.has(entry.path.join(".")) || entry.path === CACHE_TTL_PATH) && writtenBySetup(entry, settings, record), retireWindow = (existing, record) => {
-  const { path, value } = RETIRED_WINDOW;
-  const name = path.join(".");
-  const current = valueAt2(existing, path);
-  const stays = (line, forget = false) => ({
-    settings: existing,
-    line,
-    removed: false,
-    forget
-  });
-  const recorded = record.some((item) => item.path.join(".") === name && equals(item.value, value));
-  if (!recorded)
-    return stays();
-  if (current === undefined)
-    return stays(undefined, true);
-  if (!equals(current, value))
-    return stays(`~ ${name}: kept ${show(current)} (setup added ${show(value)} earlier and no longer writes it)`, true);
-  const [settings] = take3(existing, path, 0, value);
-  return {
-    settings,
-    line: `- ${name}: removed ${show(current)} (the top-level autoCompactWindow applies)`,
-    removed: true,
-    forget: true
-  };
-}, mergeUserSettings, without = (node, key) => Object.fromEntries(Object.entries(node).filter(([name]) => name !== key)), valueAt2 = (node, path) => {
-  let current = node;
-  for (const key of path) {
-    if (!isJsonObject(current))
-      return;
-    current = current[key];
-  }
-  return current;
-}, take3 = (node, path, depth, wanted) => {
-  const key = path[depth];
-  const full = path.join(".");
-  const current = node[key];
-  const absent = { path: full, status: "absent", value: undefined, wanted };
-  if (current === undefined)
-    return [node, absent];
-  if (depth < path.length - 1) {
-    if (!isJsonObject(current))
-      return [node, absent];
-    const [child, removal] = take3(current, path, depth + 1, wanted);
-    if (removal.status !== "removed")
-      return [node, removal];
-    return [
-      Object.keys(child).length === 0 ? without(node, key) : { ...node, [key]: child },
-      removal
-    ];
-  }
-  if (Array.isArray(wanted)) {
-    if (!Array.isArray(current))
-      return [node, { ...absent, status: "kept", value: current }];
-    const named = (item) => wanted.some((entry) => equals(item, entry));
-    const gone = current.filter(named);
-    if (gone.length === 0)
-      return [node, absent];
-    const left = current.filter((item) => !named(item));
-    return [
-      left.length === 0 ? without(node, key) : { ...node, [key]: left },
-      { path: full, status: "removed", value: gone, wanted }
-    ];
-  }
-  if (!equals(current, wanted))
-    return [node, { ...absent, status: "kept", value: current }];
-  return [without(node, key), { path: full, status: "removed", value: current, wanted }];
-}, describeRemoval = ({ path, status, value, wanted }) => {
-  switch (status) {
-    case "removed":
-      return `- ${path}: removed ${show(value)}`;
-    case "absent":
-      return `= ${path}: nothing to remove`;
-    case "kept":
-      return `~ ${path}: kept ${show(value)} (setup writes ${show(wanted)})`;
-    case "unrecorded":
-      return `~ ${path}: kept ${show(value)} (setup did not record adding it; remove it by hand if you want it gone)`;
-  }
-}, undoUserSettings, missingSettingKeys, outdatedSettings, tokens = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined, compactionOverride, namesWindow = (settings) => {
-  const models = valueAt2(settings, ["modelSettings"]);
-  return tokens(settings["autoCompactWindow"]) !== undefined || tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE])) !== undefined || isJsonObject(models) && Object.values(models).some((entry) => isJsonObject(entry) && tokens(entry["autoCompactWindow"]) !== undefined);
-}, compactionWindowDefaulted;
-var init_settings3 = __esm(() => {
-  init_dist();
-  init_release_channel();
-  init_route();
-  init_channel();
-  init_json_file();
-  init_record();
-  MARKETPLACE = { name: "holyagent", repo: "davidbasilefilho/holyagent" };
-  PLUGIN_ID = `${MARKETPLACE.name}@${MARKETPLACE.name}`;
-  SYNCED_PLUGIN_ID = `${MARKETPLACE.name}@synced`;
-  CLOUD_PLUGIN_PATHS = new Set([
-    `extraKnownMarketplaces.${MARKETPLACE.name}`,
-    `enabledPlugins.${PLUGIN_ID}`,
-    `enabledPlugins.${SYNCED_PLUGIN_ID}`
-  ]);
-  CLOUD_SETUP_COMMAND = cloudSetupLine("claude");
-  CODEX_CLOUD_SETUP_COMMAND = cloudSetupLine("codex");
-  CACHE_TTLS = ["1h", "5m"];
-  CACHE_TTL_PATH = ["subagentPromptCacheTtl"];
-  ROOT_EFFORT_WORDS = [...new Set(Object.values(ROOT_EFFORTS))].map((level) => {
-    const models = Object.entries(ROOT_EFFORTS).flatMap(([model, effort]) => effort === level ? [model] : []);
-    return `${level} for ${models.join(" and ")}`;
-  }).join(", ");
-  ROOT_EFFORT_DEFAULTS = Object.entries(ROOT_EFFORTS).map(([model, effort]) => ({
-    path: ["modelSettings", model, "effortLevel"],
-    value: effort,
-    overwrite: true
-  }));
-  COMPACTION_DEFAULTS = [
-    { path: ["autoCompactWindow"], value: COMPACT_WINDOW },
-    { path: ["env", COMPACT_PERCENT_VARIABLE], value: COMPACT_PERCENT }
-  ];
-  compactionQuestionOpen = fn2("compactionQuestionOpen")(function* (env, file, existing) {
-    return COMPACTION_DEFAULTS.some(({ path }) => valueAt2(existing, path) === undefined) && (yield* readCompactionAnswer(env, file)) === undefined;
-  });
-  COMPACTION_KEYS = COMPACTION_DEFAULTS.map(({ path }) => path.join("."));
-  compactionAnswered = fn2("compactionAnswered")(function* (env, file) {
-    return (yield* readCompactionAnswer(env, file)) !== undefined;
-  });
-  compactionKept = fn2("compactionKept")(function* (env, file) {
-    return (yield* readCompactionAnswer(env, file)) === "keep";
-  });
-  RETIRED_WINDOW = {
-    path: ["modelSettings", LEGACY_ROOT_MODEL, "autoCompactWindow"],
-    value: 450000
-  };
-  mergeUserSettings = fn2("mergeUserSettings")(function* (options) {
-    const { file, env } = options;
-    const read = yield* readJsonObject(file);
-    const record = yield* readRecorded(env, file);
-    const retirement = retireWindow(read, record);
-    const choice = options.choices?.gitInstructions;
-    const shared = options.shared === true;
-    const answer = options.choices?.compaction;
-    const compaction = shared || answer === "keep" ? answer : undefined;
-    const wanted = userSettingsDefaults(options.subagentCacheTtl, options.choices, options.cloud === true, shared, options.channel);
-    const required = options.reapplyEffort === false ? withoutChosenEffort(retirement.settings, wanted) : wanted;
-    const defaults = required.map((entry) => replaceable(entry, retirement.settings, record) ? { ...entry, overwrite: true } : entry);
-    const { merged, entries } = applyDefaults(retirement.settings, defaults);
-    const names = new Set(entries.filter((entry) => entry.status === "added" || entry.status === "replaced").map((entry) => entry.path));
-    const added = entries.filter((entry) => entry.status === "added").length;
-    const replaced = names.size - added;
-    const removed = retirement.removed ? 1 : 0;
-    if (added + replaced + removed > 0 && !options.dryRun) {
-      yield* writeJsonObject(file, merged);
-      yield* addRecorded(env, file, defaults.filter(({ path }) => names.has(path.join("."))).map(({ path, value }) => ({ path, value })));
-    }
-    const forgotten = [
-      ...retirement.forget ? [RETIRED_WINDOW.path] : [],
-      ...options.subagentCacheTtl === DEFAULT_CACHE_TTL ? [] : [CACHE_TTL_PATH]
-    ];
-    if (forgotten.length > 0 && !options.dryRun)
-      yield* removeRecorded(env, file, forgotten);
-    if (choice !== undefined && !options.dryRun)
-      yield* recordGitAnswer(env, file, choice);
-    if (compaction !== undefined && !options.dryRun)
-      yield* recordCompactionAnswer(env, file, compaction);
-    const git = choice === "keep" ? [
-      options.dryRun ? hint("includeGitInstructions: would keep Claude Code's git instructions and record the answer") : present("includeGitInstructions: keeping Claude Code's git instructions; answer recorded")
-    ] : [];
-    const compactionLines = compaction === "keep" ? [
-      shared ? options.dryRun ? hint("compaction: would leave the shared project settings without it and record the answer") : present("compaction: not written to the shared project settings; answer recorded") : options.dryRun ? hint("compaction: would keep a larger window and record the answer") : present("compaction: keeping a larger window than HolyAgent's; answer recorded")
-    ] : shared && compaction === undefined && options.recommend !== false && (yield* compactionQuestionOpen(env, file, read)) ? [compactionNote("answer with --compaction apply|keep")] : [];
-    const historyLines = shared && options.choices?.historyDays !== undefined ? [
-      hint(`${HISTORY_KEY}: not written to the shared project settings, where it would decide for everyone who works on the project; run setup with --scope user`)
-    ] : [];
-    const changes = [
-      ...added > 0 ? [options.dryRun ? `add ${added}` : `added ${added}`] : [],
-      ...replaced > 0 ? [options.dryRun ? `replace ${replaced}` : `replaced ${replaced}`] : [],
-      ...removed > 0 ? [options.dryRun ? `remove ${removed}` : `removed ${removed}`] : []
-    ].join(", ");
-    const summary = changes === "" ? "no changes" : options.dryRun ? `dry run: would ${changes}, nothing written` : changes;
-    return [
-      file,
-      ...entries.map(describe2),
-      ...retirement.line === undefined ? [] : [retirement.line],
-      ...git,
-      ...compactionLines,
-      ...historyLines,
-      summary
-    ];
-  });
-  undoUserSettings = fn2("undoUserSettings")(function* (options) {
-    const { file, env } = options;
-    let result = yield* readJsonObject(file);
-    const recorded = yield* readRecorded(env, file);
-    const plan = [
-      ...recorded,
-      ...userSettingsDefaults(DEFAULT_CACHE_TTL, { gitInstructions: "apply" }).filter(({ path }) => !recorded.some((item) => item.path.join(".") === path.join("."))).map(({ path }) => ({ path, value: undefined }))
-    ];
-    const removals = [];
-    for (const { path, value } of plan) {
-      if (value === undefined) {
-        const existing = valueAt2(result, path);
-        removals.push(existing === undefined ? { path: path.join("."), status: "absent", value: undefined, wanted: undefined } : { path: path.join("."), status: "unrecorded", value: existing, wanted: undefined });
-        continue;
-      }
-      const [next, removal] = take3(result, path, 0, value);
-      result = next;
-      removals.push(removal);
-    }
-    const removed = removals.filter((removal) => removal.status === "removed").length;
-    if (!options.dryRun) {
-      if (removed > 0)
-        yield* writeJsonObject(file, result);
-      yield* clearRecorded(env, file);
-    }
-    const summary = removed === 0 ? "no changes" : options.dryRun ? `dry run: would remove ${removed}, nothing written` : `removed ${removed}`;
-    return [file, ...removals.map(describeRemoval), summary];
-  });
-  missingSettingKeys = fn2("missingSettingKeys")(function* (file, cloud = false, shared = false, channel) {
-    const existing = yield* readJsonObject(file);
-    return applyDefaults(existing, withoutChosenEffort(existing, userSettingsDefaults(DEFAULT_CACHE_TTL, {}, cloud, shared, channel))).entries.filter((entry) => entry.status === "added").map((entry) => entry.path).filter((path) => path !== `env.${CONTEXT_LEFT_VARIABLE}`);
-  });
-  outdatedSettings = fn2("outdatedSettings")(function* (env, file) {
-    const settings = yield* readJsonObject(file);
-    const record = yield* readRecorded(env, file);
-    return [{ path: CACHE_TTL_PATH, value: DEFAULT_CACHE_TTL }, ...ROOT_EFFORT_DEFAULTS].flatMap((entry) => {
-      const current = valueAt2(settings, entry.path);
-      return writtenBySetup(entry, settings, record) && !equals(current, entry.value) ? [`${entry.path.join(".")} is still ${show(current)}, now ${show(entry.value)}`] : [];
-    });
-  });
-  compactionOverride = fn2("compactionOverride")(function* (file) {
-    const settings = yield* readJsonObject(file);
-    const models = valueAt2(settings, ["modelSettings"]);
-    const perModel = isJsonObject(models) ? Object.entries(models).flatMap(([model, entry]) => {
-      const window = isJsonObject(entry) ? tokens(entry["autoCompactWindow"]) : undefined;
-      return window !== undefined && window > COMPACT_WINDOW ? [`modelSettings.${model}.autoCompactWindow ${window}`] : [];
-    }) : [];
-    const environment = tokens(valueAt2(settings, ["env", COMPACT_WINDOW_VARIABLE]));
-    const reasons = [
-      ...perModel,
-      ...settings["autoCompactEnabled"] === false ? ["autoCompactEnabled false"] : [],
-      ...environment !== undefined && environment > COMPACT_WINDOW ? [`env.${COMPACT_WINDOW_VARIABLE} ${environment}`] : []
-    ];
-    if (reasons.length === 0)
-      return;
-    const outranks = environment !== undefined && environment > COMPACT_WINDOW ? ` and remove env.${COMPACT_WINDOW_VARIABLE}, which outranks it` : "";
-    return `compaction: HolyAgent's ${COMPACT_WINDOW}-token window is overridden (${reasons.join("; ")}); type /autocompact auto all to restore it${outranks}, or answer setup with --compaction keep to keep it and stop the SessionStart notice`;
-  });
-  compactionWindowDefaulted = fn2("compactionWindowDefaulted")(function* (env, file, others = []) {
-    if (tokens(env[COMPACT_WINDOW_VARIABLE]) !== undefined || namesWindow(yield* readJsonObject(file)))
-      return false;
-    const named = yield* all2(others.map((other) => readJsonObject(other).pipe(map5(namesWindow), orElseSucceed2(() => false))));
-    return !named.some(Boolean);
-  });
-});
-
-import { join as join25 } from "path";
-var T3_STORAGE_CLEANUP, T3_WRITING_INSTRUCTIONS, T3_BRANCH_INSTRUCTIONS, T3_SETTING_GROUPS, PI_KEYS, label = "t3 settings", needsNotice = (entry) => entry.status === "kept" && !(entry.path === "branchNamingMode" && (entry.value === "semantic" || entry.value === "static")), ModelChoice, validModelChoice = (value) => {
-  if (value === null)
-    return true;
-  if (!isJsonObject(value))
-    return false;
-  const id = value["instanceId"] === undefined ? value["provider"] : value["instanceId"];
-  return is2(ModelChoice)({
-    instanceId: typeof id === "string" ? id.trim() : id,
-    model: value["model"],
-    ...value["options"] === undefined ? {} : { options: value["options"] }
-  });
-}, invalidRetainedPreference = (entry) => {
-  if (entry.path === "defaultModelSelection")
-    return !validModelChoice(entry.value);
-  if (entry.path === "defaultThreadEnvMode")
-    return entry.value !== null && entry.value !== "local" && entry.value !== "worktree";
-  if (entry.path === "branchNamingMode")
-    return entry.value !== "custom" && entry.value !== "semantic" && entry.value !== "static";
-  if (typeof entry.wanted === "number" && entry.path.startsWith("storageCleanup."))
-    return entry.value !== null && !Number.isInteger(entry.value);
-  return typeof entry.value !== typeof entry.wanted;
-}, restoreSettings = (path, previous, unchangedSince) => previous === undefined ? removeFileIfUnchanged(path, unchangedSince) : unchangedSince === undefined ? succeed6(false) : writeSettings(path, previous, unchangedSince).pipe(as2(true), orElseSucceed2(() => false)), writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
-  message: `${path} changed while setup was working on it, so nothing was written. Close T3 Code and run setup again`
-})))), checkT3Prerequisites = (env, piUsed) => gen2(function* () {
-  const home = t3Home(env);
-  return [
-    ...(yield* isDirectory2(home)) ? [] : [`t3: open T3 Code once to initialize ${home}, then run holyagent setup pi`],
-    ...piUsed ? [] : ["pi: install the Pi backend from https://pi.dev and put pi on PATH"]
-  ];
-}), t3Home = (env) => firstNonEmpty2(nativeEnvValue(env, "T3CODE_HOME")) ?? join25(nativeUserHome(env), ".t3"), t3SettingsFile = (env) => join25(t3Home(env), "userdata", "settings.json"), refusedDeviceSettings = (settings) => {
-  for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
-    if (settings[key] !== undefined && settings[key] !== true)
-      return `T3 Code's ${key} setting is not enabled; kept it unchanged`;
-  }
-  return;
-}, devicePreparationRefusal, isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map5((info) => info.isDirectory()), orElseSucceed2(() => false)), initializedT3Home, deviceHost, BALANCED, startupModelRefusal = (existing, recorded) => {
-  const instances = existing["providerInstances"];
-  if (instances !== undefined && !isJsonObject(instances))
-    return "providerInstances is not an object";
-  const instance = instances?.["pi"];
-  if (instance !== undefined) {
-    if (!isJsonObject(instance))
-      return "providerInstances.pi is not an object";
-    if (instance["driver"] !== undefined && instance["driver"] !== "pi")
-      return "providerInstances.pi is another driver's instance";
-    const config = instance["config"];
-    if (instance["enabled"] === false || isJsonObject(config) && config["enabled"] === false)
-      return "the Pi provider instance is disabled";
-  }
-  if (existing["defaultModelSelection"] === undefined && recorded.some(({ path }) => path[0] === "defaultModelSelection"))
-    return "kept the startup model reset";
-  return;
-}, units = (devices, worktrees, root) => [
-  {
-    name: "Pi provider",
-    choice: "pi",
-    keys: [
-      { path: ["providerInstances", "pi", "driver"], value: "pi", default: undefined },
-      { path: ["providerInstances", "pi", "enabled"], value: true, default: undefined }
-    ],
-    refuse: (existing) => {
-      const instance = isJsonObject(existing["providerInstances"]) ? existing["providerInstances"]["pi"] : undefined;
-      if (!isJsonObject(instance))
-        return;
-      if (instance["driver"] !== undefined && instance["driver"] !== "pi")
-        return "providerInstances.pi is another driver's instance";
-      const config = instance["config"];
-      return isJsonObject(config) && config["enabled"] === false ? "providerInstances.pi.config.enabled is false" : undefined;
-    }
-  },
-  ...root === undefined ? [] : [
-    {
-      name: "default model for new threads",
-      keys: [
-        {
-          path: ["defaultModelSelection"],
-          value: {
-            instanceId: "pi",
-            model: `${root.defaultProvider}/${root.defaultModel}`,
-            options: [{ id: "thinking", value: root.defaultThinkingLevel }]
-          },
-          default: null
-        }
-      ],
-      refuse: startupModelRefusal
-    }
-  ],
-  ...devices ? [
-    {
-      name: "device access",
-      group: "devices",
-      choice: "deviceAccess",
-      keys: [
-        { path: ["enableDeviceSupport"], value: true, default: false },
-        { path: ["enableAgentDeviceAccess"], value: true, default: false }
-      ]
-    }
-  ] : [],
-  ...worktrees ? [
-    {
-      name: "worktrees",
-      group: "worktrees",
-      choice: "worktrees",
-      keys: [{ path: ["defaultThreadEnvMode"], value: "worktree", default: null }]
-    }
-  ] : [],
-  {
-    name: "background activity",
-    group: "background",
-    whole: "backgroundActivity",
-    keys: [
-      { path: ["backgroundActivity", "schemaVersion"], value: 1, default: undefined },
-      { path: ["backgroundActivity", "profile"], value: "custom", default: "balanced" },
-      { path: ["backgroundActivity", "baseProfile"], value: "balanced", default: undefined },
-      ...[
-        "pauseWhenHostLocked",
-        "pauseWhenHostLowPower",
-        "pauseWhenClientLowPower",
-        "pauseWhenOnBattery"
-      ].map((name) => ({
-        path: ["backgroundActivity", "overrides", name],
-        value: false,
-        default: BALANCED[name]
-      }))
-    ]
-  },
-  {
-    name: "source control writing",
-    group: "writing",
-    whole: "sourceControlWritingStyle",
-    keys: [
-      {
-        path: ["sourceControlWritingStyle", "mode"],
-        value: "conventional_commits",
-        default: "repo_conventions"
-      },
-      {
-        path: ["sourceControlWritingStyle", "customInstructions"],
-        value: T3_WRITING_INSTRUCTIONS,
-        default: ""
-      }
-    ]
-  },
-  {
-    name: "threads and git",
-    group: "threads",
-    keys: [
-      { path: ["removeAgentCreditsOnMerge"], value: true, default: false },
-      { path: ["autoResumeLimitedThreads"], value: true, default: false },
-      { path: ["snoozeLimitedThreads"], value: true, default: false },
-      { path: ["defaultAutoPull"], value: true, default: false }
-    ]
-  },
-  {
-    name: "branch naming",
-    group: "branches",
-    keys: [
-      { path: ["branchNamingMode"], value: "custom", default: "static" },
-      { path: ["branchNameInstructions"], value: T3_BRANCH_INSTRUCTIONS, default: "" }
-    ]
-  },
-  {
-    name: "storage cleanup",
-    group: "cleanup",
-    keys: [
-      { path: ["storageCleanup", "worktreeOnMerge"], value: true, default: false },
-      ...Object.entries(T3_STORAGE_CLEANUP).map(([name, days]) => ({
-        path: ["storageCleanup", name],
-        value: days,
-        default: null
-      }))
-    ]
-  }
-], unitOutcome = (existing, unit, recorded) => {
-  if (unit.whole !== undefined && existing[unit.whole] !== undefined && recorded.some(({ path }) => path[0] === unit.whole))
-    return { status: "own" };
-  const reason = unit.whole !== undefined && existing[unit.whole] !== undefined ? `${unit.whole} is set` : unit.refuse?.(existing, recorded);
-  return reason !== undefined ? { status: "left", reason } : { status: "keys", keys: unit.keys.filter((key) => !equals(key.value, key.default)) };
-}, wantedKeys = (existing, all, recorded = []) => {
-  const keys = [];
-  const left = [];
-  const own = [];
-  for (const unit of all) {
-    const outcome = unitOutcome(existing, unit, recorded);
-    if (outcome.status === "own")
-      own.push(unit.name);
-    else if (outcome.status === "left")
-      left.push(`${unit.name} (${outcome.reason})`);
-    else
-      keys.push(...outcome.keys);
-  }
-  return { keys, left, own };
-}, decide, writeVerified, names = (paths) => paths.map((entry) => entry.path).join(", "), installT3Settings, writeTarget, groupLines, installChosenT3Settings, chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map5((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0])))), describeT3Settings = (env) => [
-  `${label} ${t3SettingsFile(env)}: choose any of these with --settings <name>,<name>, or --settings none; nothing written`,
-  ...groupLines
-], offerT3Settings, checkChosenT3Settings, previewT3Settings, undoT3Settings = (env, options) => undoRecorded(env, options, []), undoChosenT3Settings = (env, options) => undoRecorded(env, options, PI_KEYS), undoRecorded, checkT3Settings = (env, cwd, options = {}) => gen2(function* () {
-  if (!(yield* piInUse(env, { cwd, t3Settings: t3SettingsFile(env) })))
-    return [];
-  return yield* gen2(function* () {
-    const decided = yield* decide(env, cwd, options);
-    if (decided === undefined || "line" in decided)
-      return options.required === true ? [
-        fail8(label, "Cannot configure the Pi provider; check pi.enable and pi.t3.scope, then run holyagent setup")
-      ] : [];
-    const { file, units: wanted } = decided.target;
-    const { value } = yield* readJsonObjectSnapshot(file);
-    if (options.required === true) {
-      const instances = value["providerInstances"];
-      const instance = isJsonObject(instances) ? instances["pi"] : undefined;
-      const config = isJsonObject(instance) ? instance["config"] : undefined;
-      if (!isJsonObject(instance) || instance["driver"] !== "pi" || instance["enabled"] !== true || isJsonObject(config) && config["enabled"] === false)
-        return [
-          fail8(label, "Pi provider is not enabled; run holyagent setup, and check the provider in T3 Code Settings")
-        ];
-    }
-    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
-    const { keys } = wantedKeys(value, wanted, recorded);
-    const missing = applyDefaults(value, keys).entries.filter((entry) => entry.status === "added");
-    return [
-      missing.length === 0 ? pass(label, `${file} holds the settings HolyAgent writes`) : hint(`${label} ${file} lacks ${names(missing)}; run \`holyagent setup\``)
-    ];
-  }).pipe(catchTag2("SetupFailure", (error) => succeed6([
-    options.required === true ? fail8(label, `${error.message}; fix the file, then run holyagent setup`) : hint(`${label}: ${error.message}; fix the file, then run \`holyagent setup\``)
-  ])));
-});
-var init_t3_settings = __esm(() => {
-  init_dist();
-  init_provider();
-  init_filesystem();
-  init_files();
-  init_device_toolchains();
-  init_environment2();
-  init_errors4();
-  init_json_file();
-  init_pi_check();
-  init_record();
-  init_settings3();
-  T3_STORAGE_CLEANUP = {
-    logsAfterDays: 30,
-    browserArtifactsAfterDays: 14,
-    worktreeSettledAfterDays: 14
-  };
-  T3_WRITING_INSTRUCTIONS = "Write as the author, in the first person or a neutral voice, about what the change does and why. " + "Keep AI agents, assistants, sessions and tools out of commit messages and pull request text, and " + "add no attribution trailers (no Co-authored-by or Generated-by lines).";
-  T3_BRANCH_INSTRUCTIONS = "Name each branch by the repository's own branch naming convention, as its AGENTS.md, CONTRIBUTING " + "guide or existing branch names show it. When the repository states none, use a short, lowercase, " + "hyphenated name under the `t3/` prefix.";
-  T3_SETTING_GROUPS = {
-    worktrees: "New threads start in a Git worktree of their own",
-    devices: "Agents may use iOS simulators and Android emulators, where Xcode or an Android SDK is",
-    background: "Work goes on while the computer is locked or saving power",
-    writing: "T3 Code writes commits and pull requests as Conventional Commits, in your voice",
-    threads: "Threads stopped by a usage limit wait and resume, branches pull by themselves, and agent credits are removed on merge",
-    branches: "Branch names follow the repository's own convention",
-    cleanup: "Deletes a thread's worktree when its pull request merges or two weeks after it settled, logs after 30 days and browser captures after 14. A worktree with uncommitted changes stays"
-  };
-  PI_KEYS = ["providerInstances", "defaultModelSelection"];
-  ModelChoice = NullOr(Struct({
-    instanceId: String6.check(isPattern2(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/)),
-    model: String6.check(isPattern2(/\S/)),
-    options: optionalKey2(NullOr(Union2([
-      ArraySchema(Struct({
-        id: String6.check(isPattern2(/\S/)),
-        value: Union2([String6.check(isPattern2(/\S/)), Boolean3])
-      })),
-      Record(String6, Unknown2)
-    ])))
-  }));
-  devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env) {
-    if (!(yield* initializedT3Home(t3Home(env))))
-      return "open T3 Code once before preparing its Device Simulator";
-    const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
-    return refusedDeviceSettings(snapshot.value);
-  });
-  initializedT3Home = fn2("initializedT3Home")(function* (path) {
-    const fs = yield* fileSystem;
-    const status = yield* tryPromise2({
-      try: () => fs.stat(path),
-      catch: (cause) => cause
-    }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(undefined) : fail5(new SetupFailure({
-      message: `Could not read T3 Code home ${path}; check the path and permissions, then rerun holyagent setup pi`
-    }))));
-    if (status === undefined)
-      return false;
-    if (!status.isDirectory())
-      return yield* new SetupFailure({
-        message: `T3 Code home ${path} is not a directory; check T3CODE_HOME, then rerun holyagent setup pi`
-      });
-    return true;
-  });
-  deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
-    if (platform === "darwin") {
-      const developer = firstNonEmpty2(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-      const simulator = join25(developer, "Platforms", "iPhoneSimulator.platform");
-      if (yield* isDirectory2(simulator))
-        return `Xcode (${developer})`;
-    }
-    const folder = androidSdkLocation(env, platform);
-    return (yield* isDirectory2(folder)) ? `the Android SDK (${folder})` : undefined;
-  });
-  BALANCED = {
-    pauseWhenHostLocked: true,
-    pauseWhenHostLowPower: true,
-    pauseWhenClientLowPower: true,
-    pauseWhenOnBattery: false
-  };
-  decide = fn2("t3SettingsDecide")(function* (env, cwd, options) {
-    const config = options.config ?? (yield* loadPiConfig(env, cwd, "user", undefined, options.providers).pipe(orElseSucceed2(() => {
-      return;
-    })));
-    if (config === undefined || !config.pi.enable)
-      return;
-    const home = t3Home(env);
-    if (!(yield* initializedT3Home(home)))
-      return {
-        line: skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its existing data directory, then rerun holyagent setup pi; nothing written`)
-      };
-    if (config.pi.t3.scope === "project")
-      return {
-        line: skipped(`${label}: pi.t3.scope is "project", whose per-project overrides setup does not write yet; nothing written`)
-      };
-    const platform = options.platform ?? process.platform;
-    const host = config.pi.t3.deviceAccess ? options.deviceReadiness === undefined ? yield* deviceHost(env, platform) : options.deviceReadiness ?? undefined : undefined;
-    const wantsDevices = (options.deviceAccess ?? true) && config.pi.t3.deviceAccess;
-    const deviceNote = wantsDevices && host === undefined ? options.deviceReadiness === null ? "device access left out: simulator readiness was not verified; resolve the Device Simulator readiness check and rerun holyagent setup pi" : `device access left out: no Xcode or Android SDK found; ${platform === "darwin" ? "set up Xcode or an Android SDK" : "install the Android SDK or set ANDROID_HOME to its installed directory"} and rerun holyagent setup pi to enable it` : undefined;
-    return {
-      target: {
-        file: t3SettingsFile(env),
-        units: units(wantsDevices && host !== undefined, (options.worktrees ?? true) && config.pi.t3.worktrees, rootModelSettings(config)),
-        deviceNote,
-        device: host,
-        devicesAllowed: config.pi.t3.deviceAccess,
-        worktreesAllowed: config.pi.t3.worktrees
-      }
-    };
-  });
-  writeVerified = fn2("t3SettingsWriteVerified")(function* (file, value, before, options) {
-    const write = options.write ?? writeSettings;
-    const restore = options.restore ?? restoreSettings;
-    yield* write(file, value, before.text);
-    const back = yield* readJsonText(file).pipe(flatMap2((text) => decodeJsonObject(file, text ?? "").pipe(match4({
-      onFailure: (error) => ({ text, error: error.message }),
-      onSuccess: (decoded) => ({ text, decoded })
-    }))), catch_2((error) => succeed6({ text: undefined, error: error.message })));
-    if ("decoded" in back && JSON.stringify(back.decoded) === JSON.stringify(value))
-      return;
-    const problem = "error" in back ? `does not decode afterwards: ${back.error}` : "differs from what was written";
-    const restored = yield* restore(file, before.text === undefined ? undefined : before.value, back.text).pipe(orElseSucceed2(() => false));
-    return yield* new SetupFailure({
-      message: `${file} ${problem}; ${restored ? "its previous content was put back" : "it changed again, so it was left as it is"}. Close T3 Code and run setup again`
-    });
-  });
-  installT3Settings = fn2("installT3Settings")(function* (env, cwd, options) {
-    const decided = yield* decide(env, cwd, options);
-    if (decided === undefined)
-      return [];
-    if ("line" in decided)
-      return [decided.line];
-    return yield* writeTarget(env, decided.target, options);
-  });
-  writeTarget = fn2("t3SettingsWriteTarget")(function* (env, { file, units: wanted, deviceNote }, options) {
-    const before = yield* readJsonObjectSnapshot(file);
-    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
-    const { keys, left, own } = wantedKeys(before.value, wanted, recorded);
-    const { merged, entries } = applyDefaults(before.value, keys);
-    const added = entries.filter((entry) => entry.status === "added");
-    const present = entries.filter((entry) => entry.status === "present");
-    const kept = entries.filter(needsNotice);
-    const invalid = kept.filter(invalidRetainedPreference);
-    const provider = wanted.some(({ choice }) => choice === "pi") ? startupModelRefusal(before.value, []) : undefined;
-    const notices = [
-      ...invalid.length === 0 ? [] : [
-        `unrecognized settings: ${names(invalid)}; review them in T3 Code Settings before retrying`
-      ],
-      ...provider === undefined ? [] : [
-        `${provider}; to use Pi, review T3 Code Settings \u2192 Providers and rerun holyagent setup pi`
-      ]
-    ];
-    if (added.length > 0 && !options.dryRun) {
-      const written = new Set(added.map((entry) => entry.path));
-      yield* readRecorded(env, file);
-      yield* writeVerified(file, merged, before, options);
-      yield* addRecorded(env, file, keys.filter(({ path }) => written.has(path.join("."))).map(({ path, value }) => ({ path, value }))).pipe(mapError2((error) => new SetupFailure({
-        message: `${file} was written, but its keys could not be recorded, so --undo will not remove them: ${error.message}`
-      })));
-    }
-    const parts = [
-      ...added.length === 0 ? [] : [
-        `${options.dryRun ? "would add" : "added"} ${added.map((entry) => `${entry.path} ${show(entry.value)}`).join(", ")}`
-      ],
-      ...present.length === 0 ? [] : [`already set: ${names(present)}`],
-      ...kept.filter((entry) => !invalidRetainedPreference(entry)).map((entry) => `kept ${entry.path} ${show(entry.value)} (HolyAgent sets ${show(entry.wanted)}; yours wins)`),
-      ...own.length === 0 ? [] : [`already written: ${own.join(", ")}`],
-      ...left.length === 0 ? [] : [`left out: ${left.join(", ")}`],
-      ...added.length === 0 ? notices : []
-    ];
-    const mark = added.length > 0 ? "+" : notices.length > 0 ? "~" : "=";
-    return [
-      `${mark} ${label} ${file}: ${parts.join("; ")}${added.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`,
-      ...added.length === 0 ? [] : notices.map((notice) => hint(`${label} ${file}: ${notice}`)),
-      ...deviceNote === undefined ? [] : [hint(`T3 Code Device Simulator: ${deviceNote}`)]
-    ];
-  });
-  groupLines = Object.entries(T3_SETTING_GROUPS).map(([name, says]) => `  ${name}: ${says}`);
-  installChosenT3Settings = fn2("installChosenT3Settings")(function* (env, chosen, options) {
-    const home = t3Home(env);
-    if (!(yield* initializedT3Home(home)))
-      return [
-        skipped(`${label}: T3 Code home not initialized at ${home}; open T3 Code once or point T3CODE_HOME to its data directory, then run this again; nothing written`)
-      ];
-    if (chosen.length === 0)
-      return [skipped(`${label}: none chosen; nothing written`)];
-    const devices = chosen.includes("devices") && (yield* deviceHost(env, options.platform ?? process.platform)) !== undefined;
-    const target = {
-      file: t3SettingsFile(env),
-      units: units(devices, true, undefined).filter(({ group }) => group !== undefined && chosen.includes(group)),
-      deviceNote: chosen.includes("devices") && !devices ? "device access left out: no Xcode or Android SDK found; install one and run this again" : undefined
-    };
-    return yield* writeTarget(env, target, options);
-  });
-  offerT3Settings = fn2("offerT3Settings")(function* (env) {
-    if (!(yield* isDirectory2(t3Home(env))))
-      return [];
-    if ((yield* chosenRecord(env)).length > 0)
-      return [];
-    return [
-      hint(`${label}: T3 Code is here and HolyAgent changed none of its settings; \`holyagent setup t3-code\` lists what you can choose`)
-    ];
-  });
-  checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
-    if (!(yield* isDirectory2(t3Home(env))))
-      return [];
-    const recorded = yield* chosenRecord(env);
-    if (recorded.length === 0)
-      return [];
-    const file = t3SettingsFile(env);
-    const { value } = yield* readJsonObjectSnapshot(file);
-    const gone = applyDefaults(value, recorded).entries.filter(({ status }) => status === "added");
-    return [
-      gone.length === 0 ? pass(label, `${file} holds the settings you chose`) : hint(`${label} ${file} lacks ${names(gone)}, which you chose; run \`holyagent setup t3-code\` to choose again`)
-    ];
-  }, catchTag2("SetupFailure", (error) => succeed6([hint(`${label}: ${error.message}`)])));
-  previewT3Settings = fn2("previewT3Settings")(function* (env, cwd, options) {
-    const decided = yield* decide(env, cwd, options);
-    if (decided === undefined)
-      return;
-    if ("line" in decided)
-      return { line: decided.line };
-    const { file, units: wanted, device, devicesAllowed, worktreesAllowed } = decided.target;
-    const before = yield* readJsonObjectSnapshot(file);
-    const recorded = yield* readRecorded(env, file).pipe(orElseSucceed2(() => []));
-    const units = wanted.map((unit) => {
-      const outcome = unitOutcome(before.value, unit, recorded);
-      const base = { name: unit.name, ...unit.choice === undefined ? {} : { choice: unit.choice } };
-      if (outcome.status === "own")
-        return { ...base, added: [], present: [], kept: [], own: true };
-      if (outcome.status === "left")
-        return { ...base, added: [], present: [], kept: [], left: outcome.reason };
-      const { entries } = applyDefaults(before.value, outcome.keys);
-      return {
-        ...base,
-        added: entries.filter((entry) => entry.status === "added").map((entry) => `${entry.path} ${show(entry.value)}`),
-        present: entries.filter((entry) => entry.status === "present").map((entry) => entry.path),
-        kept: entries.filter(needsNotice).map((entry) => `${entry.path} ${show(entry.value)}`)
-      };
-    });
-    return {
-      file,
-      device,
-      deviceSetupAllowed: devicesAllowed && refusedDeviceSettings(before.value) === undefined,
-      worktreesAllowed,
-      units
-    };
-  });
-  undoRecorded = fn2("undoRecordedT3Settings")(function* (env, options, except) {
-    const file = t3SettingsFile(env);
-    const all = yield* readRecorded(env, file);
-    const recorded = all.filter(({ path }) => !except.includes(path[0]));
-    if (recorded.length === 0)
-      return [];
-    const before = yield* readJsonObjectSnapshot(file);
-    let result = before.value;
-    const removed = [];
-    const kept = [];
-    for (const { path, value } of recorded) {
-      const [next, removal] = take3(result, path, 0, value);
-      result = next;
-      if (removal.status === "removed")
-        removed.push(`${removal.path} ${show(removal.value)}`);
-      if (removal.status === "kept")
-        kept.push(`${removal.path} ${show(removal.value)} (setup wrote ${show(removal.wanted)})`);
-    }
-    if (!options.dryRun) {
-      if (removed.length > 0)
-        yield* writeVerified(file, result, before, options);
-      yield* clearRecorded(env, file);
-      yield* addRecorded(env, file, all.filter(({ path }) => except.includes(path[0])));
-    }
-    const parts = [
-      ...removed.length === 0 ? [] : [`${options.dryRun ? "would remove" : "removed"} ${removed.join(", ")}`],
-      ...kept.length === 0 ? [] : [`kept ${kept.join(", ")}`]
-    ];
-    const mark = removed.length > 0 ? "-" : kept.length > 0 ? "~" : "=";
-    return [
-      `${mark} ${label} ${file}: ${parts.length === 0 ? "nothing of setup's left to remove" : parts.join("; ")}${removed.length > 0 && options.dryRun ? " (dry run, nothing written)" : ""}`
-    ];
-  });
-});
-
-import { join as join26 } from "path";
-var Instance, Settings, Cached, ON_BY_DEFAULT, turnedOn = (env) => readText(t3SettingsFile(env)).pipe(flatMap2((text) => decodeUnknownEffect2(Settings)(text ?? "{}")), map5(({ providerInstances = {} }) => {
-  const untouched = Object.fromEntries(ON_BY_DEFAULT.map((driver) => [driver, { driver }]));
-  return Object.entries({ ...untouched, ...providerInstances }).flatMap(([instanceId, raw]) => {
-    const instance = getOrUndefined(decodeUnknownOption2(Instance)(raw));
-    if (instance === undefined)
-      return [];
-    const { driver, enabled, config } = instance;
-    const off = enabled === false || config?.enabled === false;
-    const on = enabled ?? config?.enabled ?? ON_BY_DEFAULT.includes(driver);
-    return !off && on ? [{ instanceId, driver }] : [];
-  });
-}), orElseSucceed2(() => [])), t3Providers = (env) => turnedOn(env).pipe(flatMap2((providers) => forEach2(providers, (provider) => readText(join26(t3Home(env), "caches", `${provider.instanceId}.json`)).pipe(flatMap2(decodeUnknownEffect2(Cached)), map5(({ usageLimits }) => ({ ...provider, limits: usageLimits })), orElseSucceed2(() => provider)))));
-var init_t3_providers = __esm(() => {
-  init_dist();
-  init_t3();
-  init_t3_settings();
-  init_files();
-  Instance = Struct({
-    driver: String6,
-    enabled: optionalKey2(Boolean3),
-    config: optionalKey2(Struct({ enabled: optionalKey2(Boolean3) }))
-  });
-  Settings = fromJsonString2(Struct({
-    providerInstances: optionalKey2(Record(String6, Unknown2))
-  }));
-  Cached = fromJsonString2(Struct({
-    usageLimits: Struct({
-      checkedAt: String6,
-      windows: ArraySchema(Struct({
-        id: optionalKey2(String6),
-        label: String6,
-        usedPercent: Finite,
-        resetsAt: optionalKey2(String6),
-        kind: optionalKey2(String6),
-        windowDurationMins: optionalKey2(Finite),
-        modelIds: optionalKey2(ArraySchema(String6)),
-        providerIds: optionalKey2(ArraySchema(String6))
-      }))
-    })
-  }));
-  ON_BY_DEFAULT = [T3_DRIVERS.claude, T3_DRIVERS.codex];
-});
-
-import { readdir as readdir8 } from "fs/promises";
-import { basename as basename7, dirname as dirname13, join as join27 } from "path";
-var AGY_PLUGIN = "holyagent", agyUserTarget = (env) => ({
-  label: "Antigravity plugin",
-  folder: join27(nativeUserHome(env), ".gemini", "config", "plugins", AGY_PLUGIN)
-}), agyT3Profiles = (env) => {
-  const root = join27(dirname13(t3SettingsFile(env)), "providers", "antigravity");
-  return io(root, () => readdir8(root, { withFileTypes: true })).pipe(catchIf2(({ cause }) => hasCode(cause, "ENOENT") || hasCode(cause, "ENOTDIR"), () => succeed6([])), map5((entries) => entries.filter((entry) => entry.isDirectory() && /^[0-9a-f]{64}$/.test(entry.name)).map(({ name }) => join27(root, name)).toSorted((a, b) => a.localeCompare(b))));
-}, agyT3Targets = (env) => agyT3Profiles(env).pipe(map5((profiles) => profiles.map((profile) => ({
-  label: `Antigravity plugin in T3 Code (${basename7(profile).slice(0, 8)})`,
-  folder: join27(profile, "config", "plugins", AGY_PLUGIN)
-}))));
-var init_agy_folders = __esm(() => {
-  init_dist();
-  init_files();
-  init_environment2();
-  init_t3_settings();
-});
-
-// packages/core/src/routing/data/aa-components.csv
-var aa_components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode-AA 2.0,30.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.309115151515152"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1 (AA run),53.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.53030303030303"
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Fable 5.2,medium,FrontierCode-AA 2.0,35.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.358199747474747"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1 (AA run),59.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.595959595959596"
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA-AA,63.71,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.637096774193548"
-Claude Code,Fable 5.2,high,FrontierCode-AA 2.0,48.74,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.487377525252525"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414141"
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA-AA,61.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.618279569892473"
-Claude Code,Fable 5.2,xhigh,FrontierCode-AA 2.0,49.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.491775252525253"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1 (AA run),64.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.641414141414142"
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA-AA,62.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.620967741935484"
-Claude Code,Fable 5.2,max,FrontierCode-AA 2.0,43.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.436034595959596"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Fable 5.2 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.6,low,FrontierCode-AA 2.0,53.89,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.538904040404041"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1 (AA run),58.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.585858585858586"
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Claude Code,Opus 5.6,medium,FrontierCode-AA 2.0,52.96,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.529593686868687"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1 (AA run),62.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.626262626262626"
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Claude Code,Opus 5.6,high,FrontierCode-AA 2.0,53.7,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.537012121212121"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA-AA,57.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.577956989247312"
-Claude Code,Opus 5.6,xhigh,FrontierCode-AA 2.0,54.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.545064646464647"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1 (AA run),66.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.666666666666667"
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA-AA,58.06,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.580645161290323"
-Claude Code,Opus 5.6,max,FrontierCode-AA 2.0,53.18,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.531780808080808"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1 (AA run),68.69,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.686868686868687"
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,Sonnet 5.6,low,FrontierCode-AA 2.0,43.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.430386363636364"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA-AA,48.39,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Low, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.483870967741935"
-Claude Code,Sonnet 5.6,medium,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.427684343434344"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1 (AA run),56.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.565656565656566"
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Claude Code,Sonnet 5.6,high,FrontierCode-AA 2.0,51.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.511234343434343"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA-AA,51.61,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (High, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.516129032258065"
-Claude Code,Sonnet 5.6,xhigh,FrontierCode-AA 2.0,51.21,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.512122222222222"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Xhigh, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Claude Code,Sonnet 5.6,max,FrontierCode-AA 2.0,49.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.498782575757576"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1 (AA run),67.68,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.676767676767677"
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA-AA,54.3,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.6 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.543010752688172"
-Claude Code,Opus 5.5,medium,FrontierCode-AA 2.0,25.99,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.259930808080808"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA-AA,60.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.604838709677419"
-Claude Code,Opus 5.5,max,FrontierCode-AA 2.0,43.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.439692171717172"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1 (AA run),64.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.646464646464646"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA-AA,65.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Opus 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.658602150537634"
-Claude Code,Sonnet 5.5,medium,FrontierCode-AA 2.0,12.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.121510858585859"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1 (AA run),33.84,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.338383838383838"
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Medium, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Claude Code,Sonnet 5.5,max,FrontierCode-AA 2.0,39.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.390906060606061"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA-AA,64.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Sonnet 5.5 (Max, Default Fallback)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.64247311827957"
-Claude Code,Haiku 5.5,max,FrontierCode-AA 2.0,23.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.230839646464646"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1 (AA run),31.82,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.318181818181818"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA-AA,33.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - Claude Haiku 5.5 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.338709677419355"
-Codex,GPT-6.3 Astra,low,FrontierCode-AA 2.0,26.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.263566414141414"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA-AA,32.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.327956989247312"
-Codex,GPT-6.3 Astra,medium,FrontierCode-AA 2.0,39.97,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.399661111111111"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1 (AA run),63.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.631313131313131"
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA-AA,46.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.467741935483871"
-Codex,GPT-6.3 Astra,high,FrontierCode-AA 2.0,43.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.43833005050505"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA-AA,49.73,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.497311827956989"
-Codex,GPT-6.3 Astra,xhigh,FrontierCode-AA 2.0,42.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.42772398989899"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1 (AA run),65.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.656565656565656"
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA-AA,52.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.524193548387097"
-Codex,GPT-6.3 Astra,max,FrontierCode-AA 2.0,44.59,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.445936363636364"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1 (AA run),66.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.661616161616162"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.3 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Astra,low,FrontierCode-AA 2.0,26.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.26505202020202"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1 (AA run),43.94,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.439393939393939"
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Codex,GPT-6.2 Astra,medium,FrontierCode-AA 2.0,39.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.39870101010101"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,high,FrontierCode-AA 2.0,42.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.421626767676768"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1 (AA run),60.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.601010101010101"
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Codex,GPT-6.2 Astra,xhigh,FrontierCode-AA 2.0,43.48,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.434790909090909"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1 (AA run),62.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.621212121212121"
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA-AA,53.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.537634408602151"
-Codex,GPT-6.2 Astra,max,FrontierCode-AA 2.0,41.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.416667929292929"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1 (AA run),63.64,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.636363636363636"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA-AA,55.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Astra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.551075268817204"
-Codex,GPT-6.2 Sol,low,FrontierCode-AA 2.0,28.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.280977777777778"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA-AA,42.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Low)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.424731182795699"
-Codex,GPT-6.2 Sol,medium,FrontierCode-AA 2.0,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.362911868686869"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1 (AA run),49.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.494949494949495"
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA-AA,50.27,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Medium)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.502688172043011"
-Codex,GPT-6.2 Sol,high,FrontierCode-AA 2.0,38.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.382927272727273"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1 (AA run),53.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.535353535353535"
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA-AA,50.54,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.505376344086022"
-Codex,GPT-6.2 Sol,xhigh,FrontierCode-AA 2.0,40.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.404363888888889"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1 (AA run),57.58,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.575757575757576"
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA-AA,51.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Xhigh)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.513440860215054"
-Codex,GPT-6.2 Sol,max,FrontierCode-AA 2.0,41.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.415340656565656"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1 (AA run),58.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.580808080808081"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA-AA,46.24,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.2 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.462365591397849"
-Codex,GPT-6.1 Sol,max,FrontierCode-AA 2.0,42.49,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.424930303030303"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1 (AA run),54.04,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.54040404040404"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA-AA,59.95,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Sol (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.599462365591398"
-Codex,GPT-6.1 Terra,max,FrontierCode-AA 2.0,41.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.414071717171717"
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1 (AA run),50.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.505050505050505"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA-AA,54.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6.1 Terra (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.540322580645161"
-Bob Shell,GPT-6 Luna,max,FrontierCode-AA 2.0,18.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181126262626263"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-Claude Code,GPT-6 Luna,max,FrontierCode-AA 2.0,22.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.221381818181818"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),10.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.101010101010101"
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.41,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.344086021505376"
-Codex,GPT-6 Luna,max,FrontierCode-AA 2.0,24.09,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.240889898989899"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.151515151515152"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA-AA,38.44,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.384408602150538"
-Devin CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,20.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.206652272727273"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),13.13,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.131313131313131"
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,20.16,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.201612903225806"
-DSH,GPT-6 Luna,max,FrontierCode-AA 2.0,22.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223715151515152"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA-AA,32.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.32258064516129"
-GitHub Copilot,GPT-6 Luna,max,FrontierCode-AA 2.0,20.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207732828282828"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.11,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.111111111111111"
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA-AA,31.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.314516129032258"
-Grok Build,GPT-6 Luna,max,FrontierCode-AA 2.0,20.8,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.207983080808081"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),16.67,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.166666666666667"
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.368279569892473"
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode-AA 2.0,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223116161616162"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.146464646464646"
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA-AA,24.19,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.241935483870968"
-mini-swe-agent,GPT-6 Luna,max,FrontierCode-AA 2.0,23.92,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.239237121212121"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),14.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.141414141414141"
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA-AA,37.1,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.370967741935484"
-Mistral Vibe,GPT-6 Luna,max,FrontierCode-AA 2.0,17.76,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.177573232323232"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),15.66,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.156565656565657"
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA-AA,30.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.306451612903226"
-Muse Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174692424242424"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,39.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.395161290322581"
-OpenCode,GPT-6 Luna,max,FrontierCode-AA 2.0,22.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.223837373737374"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),12.63,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.126262626262626"
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,33.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.336021505376344"
-Pi,GPT-6 Luna,max,FrontierCode-AA 2.0,19.25,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.192450252525252"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA-AA,36.29,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.362903225806452"
-Qwen Code,GPT-6 Luna,max,FrontierCode-AA 2.0,17.52,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175227272727273"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),11.62,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.116161616161616"
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA-AA,22.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.223118279569892"
-ZCode,GPT-6 Luna,max,FrontierCode-AA 2.0,21.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.210755555555556"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1 (AA run),8.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.0808080808080808"
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA-AA,34.14,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GPT-6 Luna (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.341397849462366"
-OpenCode,GLM-5.3,max,FrontierCode-AA 2.0,21.35,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.213464898989899"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1 (AA run),40.4,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.404040404040404"
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA-AA,58.6,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3 (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.586021505376344"
-Bob Shell,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.16467601010101"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.37,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.373737373737374"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.53,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Bob Shell - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.575268817204301"
-Claude Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.187724747474747"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),42.42,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.424242424242424"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.65,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Claude Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.556451612903226"
-Codex,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.12,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151243686868687"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),21.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.217171717171717"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,46.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Codex - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.46505376344086"
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode-AA 2.0,18.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.181528787878788"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1 (AA run),36.36,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.363636363636364"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Devin CLI - GLM-5.3-Flash"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-DSH,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.180170454545455"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),36.87,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.368686868686869"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""DSH - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.15,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.151510606060606"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),35.86,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.358585858585859"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""GitHub Copilot - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Grok Build,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.5,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.165013636363636"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),33.33,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.333333333333333"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Grok Build - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.564516129032258"
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.185734090909091"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),37.88,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.378787878787879"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.559139784946237"
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.03,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.160293181818182"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""mini-swe-agent - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode-AA 2.0,18.81,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.188101767676768"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),34.34,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.343434343434343"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Mistral Vibe - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Muse Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.47,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.174658080808081"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),28.79,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.287878787878788"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,51.08,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Muse Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.510752688172043"
-OpenCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,19.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.19305303030303"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),40.91,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.409090909090909"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,55.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""OpenCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.553763440860215"
-Pi,GLM-5.3-Flash,max,FrontierCode-AA 2.0,15.45,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.154502777777778"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),26.77,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.267676767676768"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,47.31,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Pi - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.473118279569893"
-Qwen Code,GLM-5.3-Flash,max,FrontierCode-AA 2.0,16.85,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.168516919191919"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),32.83,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.328282828282828"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Qwen Code - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-ZCode,GLM-5.3-Flash,max,FrontierCode-AA 2.0,17.51,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.175106565656566"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1 (AA run),38.38,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.383838383838384"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA-AA,54.57,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""ZCode - GLM-5.3-Flash (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.545698924731183"
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode-AA 2.0,17.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.17022904040404"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1 (AA run),42.93,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.429292929292929"
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA-AA,57.26,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (High)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.57258064516129"
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode-AA 2.0,22.02,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""FrontierCode 2.0""].mean.reward=0.220219444444444"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1 (AA run),67.17,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""Terminal-Bench v4""].mean.reward=0.671717171717172"
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA-AA,56.72,https://artificialanalysis.ai/agents/coding-agents,2026-12-22,"""Kimi Code CLI - Kimi K3.1 Pro (Max)"": evals[evaluationDatasetSlug=""SWE-Atlas-QnA""].mean.reward=0.567204301075269"
-`;
-var init_aa_components = () => {};
-
-// packages/core/src/routing/data/components.csv
-var components_default = `harness,model,effort,benchmark,score,source_url,retrieved,note
-Claude Code,Fable 5.2,low,FrontierCode 2.0,35.26,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""low""].main.new_score=0.3526 (table ""All reasoning levels"", row ""Fable 5.2 low"", Score column); pass rate 0.3864; harness from payload.harness"
-Claude Code,Fable 5.2,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,FrontierCode 2.0,38.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""medium""].main.new_score=0.3878 (table ""All reasoning levels"", row ""Fable 5.2 medium"", Score column); pass rate 0.4242; harness from payload.harness"
-Claude Code,Fable 5.2,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,FrontierCode 2.0,46.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""high""].main.new_score=0.4624 (table ""All reasoning levels"", row ""Fable 5.2 high"", Score column); pass rate 0.5045; harness from payload.harness"
-Claude Code,Fable 5.2,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,FrontierCode 2.0,50.18,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""xhigh""].main.new_score=0.5018 (table ""All reasoning levels"", row ""Fable 5.2 xhigh"", Score column); pass rate 0.547; harness from payload.harness"
-Claude Code,Fable 5.2,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Fable 5.2,max,FrontierCode 2.0,48.23,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Fable 5.2""][""max""].main.new_score=0.4823 (table ""All reasoning levels"", row ""Fable 5.2 max"", Score column); pass rate 0.5273; harness from payload.harness"
-Claude Code,Fable 5.2,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a8c62ada-1715-4553-bd4b-87cbf2527290, rank 3, ""Fable 5.2"" / Claude Code / max: metrics.accuracy=65.76 \xB12.85 (n_trials 330)"
-Claude Code,Fable 5.2,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),83.87,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 1, ""Claude Fable 5.2 (Claude Code) max"": score=83.87 \xB16.56"
-Claude Code,Opus 5.6,low,FrontierCode 2.0,56.21,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""low""].main.new_score=0.5621 (table ""All reasoning levels"", row ""Opus 5.6 low"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,FrontierCode 2.0,55.99,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""medium""].main.new_score=0.5599 (table ""All reasoning levels"", row ""Opus 5.6 medium"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,FrontierCode 2.0,55.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""high""].main.new_score=0.5574 (table ""All reasoning levels"", row ""Opus 5.6 high"", Score column); pass rate 0.6091; harness from payload.harness"
-Claude Code,Opus 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,FrontierCode 2.0,57.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""xhigh""].main.new_score=0.576 (table ""All reasoning levels"", row ""Opus 5.6 xhigh"", Score column); pass rate 0.6227; harness from payload.harness"
-Claude Code,Opus 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,FrontierCode 2.0,56.04,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.6""][""max""].main.new_score=0.5604 (table ""All reasoning levels"", row ""Opus 5.6 max"", Score column); pass rate 0.6106; harness from payload.harness"
-Claude Code,Opus 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,FrontierCode 2.0,42.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""low""].main.new_score=0.4212 (table ""All reasoning levels"", row ""Sonnet 5.6 low"", Score column); pass rate 0.4621; harness from payload.harness"
-Claude Code,Sonnet 5.6,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,FrontierCode 2.0,46.6,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""medium""].main.new_score=0.466 (table ""All reasoning levels"", row ""Sonnet 5.6 medium"", Score column); pass rate 0.5076; harness from payload.harness"
-Claude Code,Sonnet 5.6,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,FrontierCode 2.0,49.49,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""high""].main.new_score=0.4949 (table ""All reasoning levels"", row ""Sonnet 5.6 high"", Score column); pass rate 0.5379; harness from payload.harness"
-Claude Code,Sonnet 5.6,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,FrontierCode 2.0,52.06,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""xhigh""].main.new_score=0.5206 (table ""All reasoning levels"", row ""Sonnet 5.6 xhigh"", Score column); pass rate 0.5652; harness from payload.harness"
-Claude Code,Sonnet 5.6,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,FrontierCode 2.0,52.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.6""][""max""].main.new_score=0.5201 (table ""All reasoning levels"", row ""Sonnet 5.6 max"", Score column); pass rate 0.5659; harness from payload.harness"
-Claude Code,Sonnet 5.6,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Sonnet 5.6,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Claude Code,Opus 5.5,low,FrontierCode 2.0,14.85,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""low""].main.new_score=0.1485 (table ""All reasoning levels"", row ""Opus 5.5 low"", Score column); pass rate 0.1652; harness from payload.harness"
-Claude Code,Opus 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,FrontierCode 2.0,31.43,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""medium""].main.new_score=0.3143 (table ""All reasoning levels"", row ""Opus 5.5 medium"", Score column); pass rate 0.3455; harness from payload.harness"
-Claude Code,Opus 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,FrontierCode 2.0,36.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""high""].main.new_score=0.3627 (table ""All reasoning levels"", row ""Opus 5.5 high"", Score column); pass rate 0.3985; harness from payload.harness"
-Claude Code,Opus 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,FrontierCode 2.0,44.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""xhigh""].main.new_score=0.4472 (table ""All reasoning levels"", row ""Opus 5.5 xhigh"", Score column); pass rate 0.4879; harness from payload.harness"
-Claude Code,Opus 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Opus 5.5,max,FrontierCode 2.0,47.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Opus 5.5""][""max""].main.new_score=0.4734 (table ""All reasoning levels"", row ""Opus 5.5 max"", Score column); pass rate 0.5182; harness from payload.harness"
-Claude Code,Opus 5.5,max,Terminal-Bench 4.1,65.76,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 24f711aa-b0cc-4f09-8627-b5f70a27b73b, rank 3, ""Opus 5.5"" / Claude Code / max: metrics.accuracy=65.76 \xB13.11 (n_trials 330)"
-Claude Code,Opus 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),77.42,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 5, ""Claude Opus 5.5 (Claude Code) max"": score=77.42 \xB17.46"
-Claude Code,Sonnet 5.5,low,FrontierCode 2.0,9.66,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""low""].main.new_score=0.0966 (table ""All reasoning levels"", row ""Sonnet 5.5 low"", Score column); pass rate 0.1091; harness from payload.harness"
-Claude Code,Sonnet 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,FrontierCode 2.0,14.96,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""medium""].main.new_score=0.1496 (table ""All reasoning levels"", row ""Sonnet 5.5 medium"", Score column); pass rate 0.1667; harness from payload.harness"
-Claude Code,Sonnet 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,FrontierCode 2.0,22.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""high""].main.new_score=0.2295 (table ""All reasoning levels"", row ""Sonnet 5.5 high"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Sonnet 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,FrontierCode 2.0,36.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""xhigh""].main.new_score=0.365 (table ""All reasoning levels"", row ""Sonnet 5.5 xhigh"", Score column); pass rate 0.4; harness from payload.harness"
-Claude Code,Sonnet 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Sonnet 5.5,max,FrontierCode 2.0,42.24,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Sonnet 5.5""][""max""].main.new_score=0.4224 (table ""All reasoning levels"", row ""Sonnet 5.5 max"", Score column); pass rate 0.4636; harness from payload.harness"
-Claude Code,Sonnet 5.5,max,Terminal-Bench 4.1,63.94,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id cf669033-4634-484b-ba50-b6b09963231e, rank 6, ""Sonnet 5.5"" / Claude Code / max: metrics.accuracy=63.94 \xB13 (n_trials 330)"
-Claude Code,Sonnet 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),74.19,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 8, ""Claude Sonnet 5.5 (Claude Code) max"": score=74.19 \xB17.81"
-Claude Code,Haiku 5.5,low,FrontierCode 2.0,10.59,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""low""].main.new_score=0.1059 (table ""All reasoning levels"", row ""Haiku 5.5 low"", Score column); pass rate 0.1182; harness from payload.harness"
-Claude Code,Haiku 5.5,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,FrontierCode 2.0,14.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""medium""].main.new_score=0.1405 (table ""All reasoning levels"", row ""Haiku 5.5 medium"", Score column); pass rate 0.1576; harness from payload.harness"
-Claude Code,Haiku 5.5,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,FrontierCode 2.0,19.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""high""].main.new_score=0.1927 (table ""All reasoning levels"", row ""Haiku 5.5 high"", Score column); pass rate 0.2152; harness from payload.harness"
-Claude Code,Haiku 5.5,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,FrontierCode 2.0,22.92,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""xhigh""].main.new_score=0.2292 (table ""All reasoning levels"", row ""Haiku 5.5 xhigh"", Score column); pass rate 0.2545; harness from payload.harness"
-Claude Code,Haiku 5.5,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Claude Code,Haiku 5.5,max,FrontierCode 2.0,28.93,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Claude Haiku 5.5""][""max""].main.new_score=0.2893 (table ""All reasoning levels"", row ""Haiku 5.5 max"", Score column); pass rate 0.3186; harness from payload.harness"
-Claude Code,Haiku 5.5,max,Terminal-Bench 4.1,40,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 968da0aa-608d-4cc2-87f3-d33607641b27, rank 38, ""Haiku 5.5"" / Claude Code / max: metrics.accuracy=40 \xB13.61 (n_trials 330)"
-Claude Code,Haiku 5.5,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),62.1,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 22, ""Claude Haiku 5.5 (Claude Code) max"": score=62.1 \xB18.66"
-Codex,GPT-6.3 Astra,low,FrontierCode 2.0,18.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""low""].main.new_score=0.1829 (table ""All reasoning levels"", row ""GPT-6.3 Astra low"", Score column); pass rate 0.2064; harness from payload.harness"
-Codex,GPT-6.3 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,medium,FrontierCode 2.0,35.3,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""medium""].main.new_score=0.353 (table ""All reasoning levels"", row ""GPT-6.3 Astra medium"", Score column); pass rate 0.3905; harness from payload.harness"
-Codex,GPT-6.3 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,high,FrontierCode 2.0,39.34,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""high""].main.new_score=0.3934 (table ""All reasoning levels"", row ""GPT-6.3 Astra high"", Score column); pass rate 0.4345; harness from payload.harness"
-Codex,GPT-6.3 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,xhigh,FrontierCode 2.0,43.9,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""xhigh""].main.new_score=0.439 (table ""All reasoning levels"", row ""GPT-6.3 Astra xhigh"", Score column); pass rate 0.4799; harness from payload.harness"
-Codex,GPT-6.3 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.3 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.3 Astra,max,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.3 Astra""][""max""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.3 Astra max"", Score column); pass rate 0.4838; harness from payload.harness"
-Codex,GPT-6.3 Astra,max,Terminal-Bench 4.1,68.18,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 4dea6dbd-2b7a-4805-844d-819d0b86187e, rank 2, ""GPT-6.3 Astra"" / Codex / max: metrics.accuracy=68.18 \xB12.1 (n_trials 330)"
-Codex,GPT-6.3 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.2 Astra,low,FrontierCode 2.0,38.07,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""low""].main.new_score=0.3807 (table ""All reasoning levels"", row ""GPT-6.2 Astra low"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Astra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,FrontierCode 2.0,42.2,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""medium""].main.new_score=0.422 (table ""All reasoning levels"", row ""GPT-6.2 Astra medium"", Score column); pass rate 0.4647; harness from payload.harness"
-Codex,GPT-6.2 Astra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,FrontierCode 2.0,43.56,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""high""].main.new_score=0.4356 (table ""All reasoning levels"", row ""GPT-6.2 Astra high"", Score column); pass rate 0.4773; harness from payload.harness"
-Codex,GPT-6.2 Astra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,FrontierCode 2.0,44.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""xhigh""].main.new_score=0.4412 (table ""All reasoning levels"", row ""GPT-6.2 Astra xhigh"", Score column); pass rate 0.4849; harness from payload.harness"
-Codex,GPT-6.2 Astra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Astra,max,FrontierCode 2.0,44.19,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Astra""][""max""].main.new_score=0.4419 (table ""All reasoning levels"", row ""GPT-6.2 Astra max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Astra,max,Terminal-Bench 4.1,62.12,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 2ee86a5a-01da-47d9-8d54-4e2a6829915a, rank 7, ""GPT-6.2 Astra"" / Codex / max: metrics.accuracy=62.12 \xB12.3 (n_trials 330)"
-Codex,GPT-6.2 Astra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),67.74,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 18, ""GPT 6.2 Astra (Codex) max"": score=67.74 \xB18.34"
-Codex,GPT-6.2 Sol,low,FrontierCode 2.0,33.14,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""low""].main.new_score=0.3314 (table ""All reasoning levels"", row ""GPT-6.2 Sol low"", Score column); pass rate 0.3662; harness from payload.harness"
-Codex,GPT-6.2 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,FrontierCode 2.0,38.29,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""medium""].main.new_score=0.3829 (table ""All reasoning levels"", row ""GPT-6.2 Sol medium"", Score column); pass rate 0.4217; harness from payload.harness"
-Codex,GPT-6.2 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,FrontierCode 2.0,39.72,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""high""].main.new_score=0.3972 (table ""All reasoning levels"", row ""GPT-6.2 Sol high"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,FrontierCode 2.0,39.78,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""xhigh""].main.new_score=0.3978 (table ""All reasoning levels"", row ""GPT-6.2 Sol xhigh"", Score column); pass rate 0.4394; harness from payload.harness"
-Codex,GPT-6.2 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.2 Sol,max,FrontierCode 2.0,43.76,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.2 Sol""][""max""].main.new_score=0.4376 (table ""All reasoning levels"", row ""GPT-6.2 Sol max"", Score column); pass rate 0.4823; harness from payload.harness"
-Codex,GPT-6.2 Sol,max,Terminal-Bench 4.1,61.52,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id ecdbb97b-0d45-46b9-846c-59abf8d902a5, rank 8, ""GPT-6.2 Sol"" / Codex / max: metrics.accuracy=61.52 \xB12.75 (n_trials 330)"
-Codex,GPT-6.2 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),61.29,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 25, ""GPT 6.2 Sol (Codex) max"": score=61.29 \xB18.69"
-Codex,GPT-6.1 Sol,low,FrontierCode 2.0,25.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""low""].main.new_score=0.2574 (table ""All reasoning levels"", row ""GPT-6.1 Sol low"", Score column); pass rate 0.2848; harness from payload.harness"
-Codex,GPT-6.1 Sol,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,FrontierCode 2.0,30.27,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""medium""].main.new_score=0.3027 (table ""All reasoning levels"", row ""GPT-6.1 Sol medium"", Score column); pass rate 0.3303; harness from payload.harness"
-Codex,GPT-6.1 Sol,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,FrontierCode 2.0,35.09,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""high""].main.new_score=0.3509 (table ""All reasoning levels"", row ""GPT-6.1 Sol high"", Score column); pass rate 0.3833; harness from payload.harness"
-Codex,GPT-6.1 Sol,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,FrontierCode 2.0,33.03,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""xhigh""].main.new_score=0.3303 (table ""All reasoning levels"", row ""GPT-6.1 Sol xhigh"", Score column); pass rate 0.3606; harness from payload.harness"
-Codex,GPT-6.1 Sol,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Sol,max,FrontierCode 2.0,39.65,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6.1 Sol""][""max""].main.new_score=0.3965 (table ""All reasoning levels"", row ""GPT-6.1 Sol max"", Score column); pass rate 0.4303; harness from payload.harness"
-Codex,GPT-6.1 Sol,max,Terminal-Bench 4.1,60.91,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id bc484c38-72d1-4b66-b85f-f7353d0d374c, rank 10, ""GPT-6.1 Sol"" / Codex / max: metrics.accuracy=60.91 \xB12.97 (n_trials 330)"
-Codex,GPT-6.1 Sol,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.97,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 14, ""GPT 6.1 Sol (Codex) max"": score=70.97 \xB18.1"
-Codex,GPT-6.1 Terra,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6.1 Terra,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-Codex,GPT-6.1 Terra,max,Terminal-Bench 4.1,53.33,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 6e108bc6-c946-4ff1-a8ac-edb3f9c68f2e, rank 24, ""GPT-6.1 Terra"" / Codex / max: metrics.accuracy=53.33 \xB13.09 (n_trials 330)"
-Codex,GPT-6.1 Terra,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),54.03,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 26, ""GPT 6.1 Terra (Codex) max"": score=54.03 \xB18.89"
-Bob Shell,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Bob Shell,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Bob Shell,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Claude Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,FrontierCode 2.0,4.05,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""low""].main.new_score=0.0405 (table ""All reasoning levels"", row ""GPT-6 Luna low"", Score column); pass rate 0.0455; harness from payload.harness"
-Codex,GPT-6 Luna,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,FrontierCode 2.0,16.12,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""medium""].main.new_score=0.1612 (table ""All reasoning levels"", row ""GPT-6 Luna medium"", Score column); pass rate 0.1788; harness from payload.harness"
-Codex,GPT-6 Luna,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,FrontierCode 2.0,16.5,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""high""].main.new_score=0.165 (table ""All reasoning levels"", row ""GPT-6 Luna high"", Score column); pass rate 0.1848; harness from payload.harness"
-Codex,GPT-6 Luna,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,FrontierCode 2.0,18.44,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""xhigh""].main.new_score=0.1844 (table ""All reasoning levels"", row ""GPT-6 Luna xhigh"", Score column); pass rate 0.2045; harness from payload.harness"
-Codex,GPT-6 Luna,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Codex,GPT-6 Luna,max,FrontierCode 2.0,22.74,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GPT-6 Luna""][""max""].main.new_score=0.2274 (table ""All reasoning levels"", row ""GPT-6 Luna max"", Score column); pass rate 0.2515; harness from payload.harness"
-Codex,GPT-6 Luna,max,Terminal-Bench 4.1,15.15,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id d717d657-6675-44a3-bda8-13e0bae434d2, rank 60, ""GPT-6 Luna"" / Codex / max: metrics.accuracy=15.15 \xB12.66 (n_trials 330)"
-Codex,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),50.81,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 27, ""GPT 6 Luna (Codex) max"": score=50.81 \xB18.92"
-Devin CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Devin CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Devin CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-DSH,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-DSH,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-GitHub Copilot,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-GitHub Copilot,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Grok Build,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Grok Build,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Kimi Code CLI,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Kimi Code CLI,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-mini-swe-agent,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-mini-swe-agent,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Mistral Vibe,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Mistral Vibe,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Muse Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Muse Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-OpenCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-OpenCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Pi,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Pi,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-Qwen Code,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Qwen Code,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Codex low, Codex medium, Codex high, Codex xhigh, Codex max"
-ZCode,GPT-6 Luna,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-ZCode,GPT-6 Luna,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Codex max
-Claude Code,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3,max,Terminal-Bench 4.1,41.21,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 85e1c69d-5eb1-4db5-b47c-0460fc9b316a, rank 37, ""GLM-5.3"" / Claude Code / max: metrics.accuracy=41.21 \xB13.28 (n_trials 330)"
-Claude Code,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,low,FrontierCode 2.0,14.36,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""low""].main.new_score=0.1436 (table ""All reasoning levels"", row ""GLM 5.3 low"", Score column); pass rate 0.1616; harness from payload.harness"
-Devin CLI,GLM-5.3,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,high,FrontierCode 2.0,18.02,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""high""].main.new_score=0.1802 (table ""All reasoning levels"", row ""GLM 5.3 high"", Score column); pass rate 0.202; harness from payload.harness"
-Devin CLI,GLM-5.3,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3,max,FrontierCode 2.0,20.15,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3""][""max""].main.new_score=0.2015 (table ""All reasoning levels"", row ""GLM 5.3 max"", Score column); pass rate 0.2273; harness from payload.harness"
-Devin CLI,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-mini-swe-agent,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 16, ""GLM 5.3 (mini-swe-agent) max"": score=70.16 \xB18.17"
-OpenCode,GLM-5.3,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-OpenCode,GLM-5.3,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Bob Shell,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Bob Shell,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Bob Shell,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,36.97,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id dbda4021-812a-4b7a-b8be-2b21710e5f0f, rank 43, ""GLM-5.3-Flash"" / Claude Code / max: metrics.accuracy=36.97 \xB13.64 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,GLM-5.3-Flash,none,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,GLM-5.3-Flash,none,Terminal-Bench 4.1,35.45,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id a03924be-99f2-4fc6-bda3-a4c449d12e36, rank 44, ""GLM-5.3-Flash"" / Claude Code / none: metrics.accuracy=35.45 \xB13.56 (n_trials 330)"
-Claude Code,GLM-5.3-Flash,none,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Codex,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Codex,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Codex,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,low,FrontierCode 2.0,8.01,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""low""].main.new_score=0.0801 (table ""All reasoning levels"", row ""GLM 5.3 Flash low"", Score column); pass rate 0.0909; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,high,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""high""].main.new_score=0.1286 (table ""All reasoning levels"", row ""GLM 5.3 Flash high"", Score column); pass rate 0.1465; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,max,FrontierCode 2.0,14.95,https://cognition.com/frontiercode,2026-12-22,"payload.data[""GLM 5.3 Flash""][""max""].main.new_score=0.1495 (table ""All reasoning levels"", row ""GLM 5.3 Flash max"", Score column); pass rate 0.1673; harness from payload.harness"
-Devin CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Devin CLI,GLM-5.3-Flash,unstated,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Devin CLI,GLM-5.3-Flash,unstated,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Devin CLI,GLM-5.3-Flash,unstated,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-DSH,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-DSH,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-DSH,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-GitHub Copilot,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-GitHub Copilot,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-GitHub Copilot,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Grok Build,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Grok Build,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Grok Build,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Kimi Code CLI,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Kimi Code CLI,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-mini-swe-agent,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-mini-swe-agent,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-mini-swe-agent,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),66.94,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 19, ""GLM 5.3 Flash (mini-swe-agent) max"": score=66.94 \xB18.4"
-Mistral Vibe,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Mistral Vibe,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Mistral Vibe,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Muse Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Muse Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Muse Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-OpenCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-OpenCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-OpenCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Pi,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Pi,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Pi,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Qwen Code,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Qwen Code,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-Qwen Code,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-ZCode,GLM-5.3-Flash,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-ZCode,GLM-5.3-Flash,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Claude Code max, Claude Code none"
-ZCode,GLM-5.3-Flash,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: mini-swe-agent max
-Claude Code,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Claude Code,Kimi K3.1 Pro,max,Terminal-Bench 4.1,59.7,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,"entry id 15509703-7b48-4d53-be5d-4974ee61ad14, rank 14, ""Kimi K3.1 Pro"" / Claude Code / max: metrics.accuracy=59.7 \xB14.18 (n_trials 330)"
-Claude Code,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,low,FrontierCode 2.0,12.86,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""low""].main.new_score=0.1286 (table ""All reasoning levels"", row ""Kimi K3.1 Pro low"", Score column); pass rate 0.1414; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,17.51,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""high""].main.new_score=0.1751 (table ""All reasoning levels"", row ""Kimi K3.1 Pro high"", Score column); pass rate 0.1944; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Devin CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,19.89,https://cognition.com/frontiercode,2026-12-22,"payload.data[""Kimi K3.1 Pro""][""max""].main.new_score=0.1989 (table ""All reasoning levels"", row ""Kimi K3.1 Pro max"", Score column); pass rate 0.2197; harness from payload.harness"
-Devin CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Devin CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Kimi Code CLI max
-Kimi Code CLI,Kimi K3.1 Pro,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,"no entry for this model at this effort on this harness; the source has this model at: Devin CLI low, Devin CLI high, Devin CLI max"
-Kimi Code CLI,Kimi K3.1 Pro,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: Claude Code max
-Kimi Code CLI,Kimi K3.1 Pro,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),70.16,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,"variants[key=qna] (tab ""QnA""), rank 15, ""Kimi K3.1 Pro (Kimi Code CLI) max"": score=70.16 \xB18.17"
-none found,MiniMax M4,low,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,low,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,medium,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,high,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,xhigh,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,FrontierCode 2.0,missing,https://cognition.com/frontiercode,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,Terminal-Bench 4.1,missing,https://hub.harborframework.com/datasets/terminal-bench/terminal-bench/5?tab=leaderboard&leaderboard=4-1-0,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-none found,MiniMax M4,max,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane),missing,https://labs.scale.com/leaderboard/swe-atlas,2026-12-22,no entry for this model at this effort on this harness; the source has this model at: none
-`;
-var init_components = () => {};
-
-// packages/core/src/routing/data/cost.csv
-var cost_default = `model,effort,subscription_cost_usd,source_url,retrieved
-Fable 5.2,low,0.0760177,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,medium,0.0937319,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,high,0.223639,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,xhigh,0.371137,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Fable 5.2,max,0.663203,https://www.mypriors.com/models/claude-fable-5.2?r=general&tab=effort,2026-12-22
-Opus 5.6,low,0.012593,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,medium,0.0141574,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,high,0.0191837,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,xhigh,0.0303408,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Opus 5.6,max,0.100854,https://www.mypriors.com/models/claude-opus-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,low,0.00660548,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,medium,0.00880005,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,high,0.0169188,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,xhigh,0.0335988,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Sonnet 5.6,max,0.0936603,https://www.mypriors.com/models/claude-sonnet-5.6?r=general&tab=effort,2026-12-22
-Opus 5.5,low,0.0101598,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,medium,0.0254075,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,high,0.036358,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,xhigh,0.0645552,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Opus 5.5,max,0.10665,https://www.mypriors.com/models/claude-opus-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,low,0.00746325,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,medium,0.0111784,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,high,0.0235106,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,xhigh,0.0589502,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Sonnet 5.5,max,0.145465,https://www.mypriors.com/models/claude-sonnet-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,low,0.00197456,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,medium,0.00495257,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,high,0.00895561,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,xhigh,0.0142277,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-Haiku 5.5,max,0.0244179,https://www.mypriors.com/models/claude-haiku-5.5?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,low,0.00778082,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,medium,0.0229892,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,high,0.0456417,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,xhigh,0.0642494,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,max,0.153907,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.3 Astra,persistent,missing,https://www.mypriors.com/models/gpt-6.3-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,low,0.0373842,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,medium,0.0913955,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,high,0.117169,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,xhigh,0.142435,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Astra,max,0.22587,https://www.mypriors.com/models/gpt-6.2-astra?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,low,0.00982668,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,medium,0.0211445,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,high,0.0289432,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,xhigh,0.0327062,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.2 Sol,max,0.0509864,https://www.mypriors.com/models/gpt-6.2-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,low,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,medium,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,high,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,xhigh,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Sol,max,missing,https://www.mypriors.com/models/gpt-6.1-sol?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,low,0.00349424,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,medium,0.00909235,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,high,0.0139315,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,xhigh,0.0204994,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,max,0.0483197,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6.1 Terra,none,0.0120266,https://www.mypriors.com/models/gpt-6.1-terra?r=general&tab=effort,2026-12-22
-GPT-6 Luna,low,0.000357324,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,medium,0.00387097,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,high,0.0078298,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,xhigh,0.0118287,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,max,0.0199263,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GPT-6 Luna,none,0.0118465,https://www.mypriors.com/models/gpt-6-luna?r=general&tab=effort,2026-12-22
-GLM-5.3,low,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,medium,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,high,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,xhigh,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3,max,missing,https://www.mypriors.com/models/glm-5.3?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,low,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,medium,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,high,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,xhigh,missing,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-GLM-5.3-Flash,max,0.134677,https://www.mypriors.com/models/glm-5.3-flash?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,low,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,medium,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,high,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,xhigh,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-Kimi K3.1 Pro,max,missing,https://www.mypriors.com/models/kimi-k3.1?r=general&tab=effort,2026-12-22
-MiniMax M4,low,0.995236,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,medium,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,high,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,xhigh,missing,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-MiniMax M4,max,1.27133,https://www.mypriors.com/models/minimax-m4?r=general&tab=effort,2026-12-22
-`;
-var init_cost = () => {};
-
-// packages/core/src/routing/data/index.csv
-var data_default = `harness,model,effort,computed_index,aa_published,components_missing
-Claude Code,Fable 5.2,low,none,47.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,medium,none,53.04,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,high,none,58.24,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,xhigh,none,58.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Fable 5.2,max,65.95,55.74,
-Claude Code,Opus 5.6,low,none,57.47,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,medium,none,57.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,high,none,58.71,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,xhigh,none,59.75,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.6,max,none,59.8,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,low,none,48.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,medium,none,50.23,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,high,none,53.61,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,xhigh,none,57.17,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.6,max,none,57.29,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,medium,none,46.84,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Opus 5.5,max,63.51,58.16,
-Claude Code,Sonnet 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,medium,none,29.49,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Sonnet 5.5,max,60.12,56.33,
-Claude Code,Haiku 5.5,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Haiku 5.5,max,43.68,29.59,
-Codex,GPT-6.3 Astra,low,none,34.36,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,medium,none,49.96,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,high,none,53.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,xhigh,none,53.62,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.3 Astra,max,none,55.29,SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,low,none,35.58,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,medium,none,49.06,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,high,none,52.28,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,xhigh,none,53.12,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Astra,max,58.02,53.47,
-Codex,GPT-6.2 Sol,low,none,37.16,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,medium,none,45.35,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,high,none,47.46,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,xhigh,none,49.79,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.2 Sol,max,55.52,48.62,
-Codex,GPT-6.1 Sol,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Sol,max,57.18,52.16,
-Codex,GPT-6.1 Terra,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6.1 Terra,max,none,48.65,FrontierCode 2.0
-Bob Shell,GPT-6 Luna,max,none,21.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GPT-6 Luna,max,none,22.22,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,medium,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,xhigh,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GPT-6 Luna,max,29.57,25.89,
-Devin CLI,GPT-6 Luna,max,none,17.99,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-DSH,GPT-6 Luna,max,none,21.91,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-GitHub Copilot,GPT-6 Luna,max,none,21.11,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Grok Build,GPT-6 Luna,max,none,24.76,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,GPT-6 Luna,max,none,20.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GPT-6 Luna,max,none,25.05,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Mistral Vibe,GPT-6 Luna,max,none,21.35,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Muse Code,GPT-6 Luna,max,none,23.2,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-OpenCode,GPT-6 Luna,max,none,22.87,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Pi,GPT-6 Luna,max,none,21.21,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Qwen Code,GPT-6 Luna,max,none,17.15,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-ZCode,GPT-6 Luna,max,none,21.1,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GLM-5.3,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1
-OpenCode,GLM-5.3,max,none,40.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Bob Shell,GLM-5.3-Flash,max,none,37.12,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3-Flash,max,none,38.95,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,GLM-5.3-Flash,none,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Codex,GLM-5.3-Flash,max,none,27.78,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,GLM-5.3-Flash,unstated,none,36.36,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-DSH,GLM-5.3-Flash,max,none,37.38,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-GitHub Copilot,GLM-5.3-Flash,max,none,35.19,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Grok Build,GLM-5.3-Flash,max,none,35.43,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,GLM-5.3-Flash,max,none,37.46,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-mini-swe-agent,GLM-5.3-Flash,max,none,37.89,FrontierCode 2.0; Terminal-Bench 4.1
-Mistral Vibe,GLM-5.3-Flash,max,none,36.8,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Muse Code,GLM-5.3-Flash,max,none,32.44,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-OpenCode,GLM-5.3-Flash,max,none,38.53,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Pi,GLM-5.3-Flash,max,none,29.84,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Qwen Code,GLM-5.3-Flash,max,none,34.75,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-ZCode,GLM-5.3-Flash,max,none,36.82,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Claude Code,Kimi K3.1 Pro,max,none,not published,FrontierCode 2.0; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,low,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,high,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Devin CLI,Kimi K3.1 Pro,max,none,not published,Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,Kimi K3.1 Pro,high,none,39.07,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-Kimi Code CLI,Kimi K3.1 Pro,max,none,48.64,FrontierCode 2.0; Terminal-Bench 4.1
-none found,MiniMax M4,low,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,medium,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,high,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,xhigh,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-none found,MiniMax M4,max,none,not published,FrontierCode 2.0; Terminal-Bench 4.1; SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)
-`;
-var init_data2 = () => {};
-
-// packages/core/src/routing/data/joined.csv
-var joined_default = `harness,model,effort,index,cost,points_per_dollar
-Claude Code,Fable 5.2,low,none,0.0760177,none
-Claude Code,Fable 5.2,medium,none,0.0937319,none
-Claude Code,Fable 5.2,high,none,0.223639,none
-Claude Code,Fable 5.2,xhigh,none,0.371137,none
-Claude Code,Fable 5.2,max,65.95,0.663203,99
-Claude Code,Opus 5.6,low,none,0.012593,none
-Claude Code,Opus 5.6,medium,none,0.0141574,none
-Claude Code,Opus 5.6,high,none,0.0191837,none
-Claude Code,Opus 5.6,xhigh,none,0.0303408,none
-Claude Code,Opus 5.6,max,none,0.100854,none
-Claude Code,Sonnet 5.6,low,none,0.00660548,none
-Claude Code,Sonnet 5.6,medium,none,0.00880005,none
-Claude Code,Sonnet 5.6,high,none,0.0169188,none
-Claude Code,Sonnet 5.6,xhigh,none,0.0335988,none
-Claude Code,Sonnet 5.6,max,none,0.0936603,none
-Claude Code,Opus 5.5,low,none,0.0101598,none
-Claude Code,Opus 5.5,medium,none,0.0254075,none
-Claude Code,Opus 5.5,high,none,0.036358,none
-Claude Code,Opus 5.5,xhigh,none,0.0645552,none
-Claude Code,Opus 5.5,max,63.51,0.10665,595
-Claude Code,Sonnet 5.5,low,none,0.00746325,none
-Claude Code,Sonnet 5.5,medium,none,0.0111784,none
-Claude Code,Sonnet 5.5,high,none,0.0235106,none
-Claude Code,Sonnet 5.5,xhigh,none,0.0589502,none
-Claude Code,Sonnet 5.5,max,60.12,0.145465,413
-Claude Code,Haiku 5.5,low,none,0.00197456,none
-Claude Code,Haiku 5.5,medium,none,0.00495257,none
-Claude Code,Haiku 5.5,high,none,0.00895561,none
-Claude Code,Haiku 5.5,xhigh,none,0.0142277,none
-Claude Code,Haiku 5.5,max,43.68,0.0244179,1789
-Codex,GPT-6.3 Astra,low,none,0.00778082,none
-Codex,GPT-6.3 Astra,medium,none,0.0229892,none
-Codex,GPT-6.3 Astra,high,none,0.0456417,none
-Codex,GPT-6.3 Astra,xhigh,none,0.0642494,none
-Codex,GPT-6.3 Astra,max,none,0.153907,none
-Codex,GPT-6.2 Astra,low,none,0.0373842,none
-Codex,GPT-6.2 Astra,medium,none,0.0913955,none
-Codex,GPT-6.2 Astra,high,none,0.117169,none
-Codex,GPT-6.2 Astra,xhigh,none,0.142435,none
-Codex,GPT-6.2 Astra,max,58.02,0.22587,257
-Codex,GPT-6.2 Sol,low,none,0.00982668,none
-Codex,GPT-6.2 Sol,medium,none,0.0211445,none
-Codex,GPT-6.2 Sol,high,none,0.0289432,none
-Codex,GPT-6.2 Sol,xhigh,none,0.0327062,none
-Codex,GPT-6.2 Sol,max,55.52,0.0509864,1089
-Codex,GPT-6.1 Sol,low,none,missing,none
-Codex,GPT-6.1 Sol,medium,none,missing,none
-Codex,GPT-6.1 Sol,high,none,missing,none
-Codex,GPT-6.1 Sol,xhigh,none,missing,none
-Codex,GPT-6.1 Sol,max,57.18,missing,none
-Codex,GPT-6.1 Terra,low,none,0.00349424,none
-Codex,GPT-6.1 Terra,medium,none,0.00909235,none
-Codex,GPT-6.1 Terra,high,none,0.0139315,none
-Codex,GPT-6.1 Terra,xhigh,none,0.0204994,none
-Codex,GPT-6.1 Terra,max,none,0.0483197,none
-Bob Shell,GPT-6 Luna,max,none,0.0199263,none
-Claude Code,GPT-6 Luna,max,none,0.0199263,none
-Codex,GPT-6 Luna,low,none,0.000357324,none
-Codex,GPT-6 Luna,medium,none,0.00387097,none
-Codex,GPT-6 Luna,high,none,0.0078298,none
-Codex,GPT-6 Luna,xhigh,none,0.0118287,none
-Codex,GPT-6 Luna,max,29.57,0.0199263,1484
-Devin CLI,GPT-6 Luna,max,none,0.0199263,none
-DSH,GPT-6 Luna,max,none,0.0199263,none
-GitHub Copilot,GPT-6 Luna,max,none,0.0199263,none
-Grok Build,GPT-6 Luna,max,none,0.0199263,none
-Kimi Code CLI,GPT-6 Luna,max,none,0.0199263,none
-mini-swe-agent,GPT-6 Luna,max,none,0.0199263,none
-Mistral Vibe,GPT-6 Luna,max,none,0.0199263,none
-Muse Code,GPT-6 Luna,max,none,0.0199263,none
-OpenCode,GPT-6 Luna,max,none,0.0199263,none
-Pi,GPT-6 Luna,max,none,0.0199263,none
-Qwen Code,GPT-6 Luna,max,none,0.0199263,none
-ZCode,GPT-6 Luna,max,none,0.0199263,none
-Claude Code,GLM-5.3,max,none,missing,none
-Devin CLI,GLM-5.3,low,none,missing,none
-Devin CLI,GLM-5.3,high,none,missing,none
-Devin CLI,GLM-5.3,max,none,missing,none
-mini-swe-agent,GLM-5.3,max,none,missing,none
-OpenCode,GLM-5.3,max,none,missing,none
-Bob Shell,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,GLM-5.3-Flash,none,none,missing,none
-Codex,GLM-5.3-Flash,max,none,0.134677,none
-Devin CLI,GLM-5.3-Flash,low,none,missing,none
-Devin CLI,GLM-5.3-Flash,high,none,missing,none
-Devin CLI,GLM-5.3-Flash,max,none,0.134677,none
-Devin CLI,GLM-5.3-Flash,unstated,none,missing,none
-DSH,GLM-5.3-Flash,max,none,0.134677,none
-GitHub Copilot,GLM-5.3-Flash,max,none,0.134677,none
-Grok Build,GLM-5.3-Flash,max,none,0.134677,none
-Kimi Code CLI,GLM-5.3-Flash,max,none,0.134677,none
-mini-swe-agent,GLM-5.3-Flash,max,none,0.134677,none
-Mistral Vibe,GLM-5.3-Flash,max,none,0.134677,none
-Muse Code,GLM-5.3-Flash,max,none,0.134677,none
-OpenCode,GLM-5.3-Flash,max,none,0.134677,none
-Pi,GLM-5.3-Flash,max,none,0.134677,none
-Qwen Code,GLM-5.3-Flash,max,none,0.134677,none
-ZCode,GLM-5.3-Flash,max,none,0.134677,none
-Claude Code,Kimi K3.1 Pro,max,none,missing,none
-Devin CLI,Kimi K3.1 Pro,low,none,missing,none
-Devin CLI,Kimi K3.1 Pro,high,none,missing,none
-Devin CLI,Kimi K3.1 Pro,max,none,missing,none
-Kimi Code CLI,Kimi K3.1 Pro,high,none,missing,none
-Kimi Code CLI,Kimi K3.1 Pro,max,none,missing,none
-none found,MiniMax M4,low,none,0.995236,none
-none found,MiniMax M4,medium,none,missing,none
-none found,MiniMax M4,high,none,missing,none
-none found,MiniMax M4,xhigh,none,missing,none
-none found,MiniMax M4,max,none,1.27133,none
-`;
-var init_joined = () => {};
-
-var BENCHMARKS, AA_BENCHMARKS, MISSING = "missing", NONE = "none", NumberCell, valueOr = (absent) => Union2([absent, NumberCell]), ComponentRow, AaComponentRow, IndexRow, CostRow, JoinedRow, parseCsv = (text) => {
-  const rows = [];
-  let row = [];
-  let field = "";
-  let quoted = false;
-  for (let at = 0;at < text.length; at++) {
-    const char = text[at];
-    if (quoted) {
-      if (char !== '"')
-        field += char;
-      else if (text[at + 1] === '"') {
-        field += '"';
-        at++;
-      } else
-        quoted = false;
-    } else if (char === '"')
-      quoted = true;
-    else if (char === ",") {
-      row.push(field);
-      field = "";
-    } else if (char === `
-`) {
-      row.push(field);
-      rows.push(row);
-      row = [];
-      field = "";
-    } else if (char !== "\r")
-      field += char;
-  }
-  if (quoted)
-    throw new Error("CSV ends inside a quoted field");
-  if (field !== "" || row.length > 0) {
-    row.push(field);
-    rows.push(row);
-  }
-  const [header, ...body] = rows;
-  if (header === undefined)
-    return [];
-  return body.map((fields, line) => {
-    if (fields.length !== header.length)
-      throw new Error(`CSV row ${line + 2} has ${fields.length} fields, the header ${header.length}`);
-    return Object.fromEntries(header.map((name, at) => [name, fields[at] ?? ""]));
-  });
-}, decode3 = (schema, text) => decodeUnknownSync(ArraySchema(schema), { onExcessProperty: "error" })(parseCsv(text)), decodeComponentRows = (text) => decode3(ComponentRow, text).map((row) => ({
-  harness: row.harness,
-  model: row.model,
-  effort: row.effort,
-  benchmark: row.benchmark,
-  score: row.score,
-  sourceUrl: row.source_url,
-  retrieved: row.retrieved,
-  note: row.note
-})), COMPONENT_ROWS, AA_COMPONENT_ROWS, INDEX_ROWS, COST_ROWS, JOINED_ROWS, key = (...parts) => parts.join("|"), componentIndex, indexIndex, costIndex;
-var init_primary_data = __esm(() => {
-  init_dist();
-  init_aa_components();
-  init_components();
-  init_cost();
-  init_data2();
-  init_joined();
-  BENCHMARKS = {
-    frontierCode: "FrontierCode 2.0",
-    terminalBench: "Terminal-Bench 4.1",
-    sweAtlasQna: "SWE-Atlas-QnA (SWE Atlas v1.1 QnA lane)"
-  };
-  AA_BENCHMARKS = {
-    frontierCode: "FrontierCode-AA 2.0",
-    terminalBench: "Terminal-Bench 4.1 (AA run)",
-    sweAtlasQna: "SWE-Atlas-QnA-AA"
-  };
-  NumberCell = NonEmptyString.pipe(decodeTo2(Finite, numberFromString));
-  ComponentRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    benchmark: Literals(Object.values(BENCHMARKS)),
-    score: valueOr(Literal2(MISSING)),
-    source_url: String6,
-    retrieved: String6,
-    note: String6
-  });
-  AaComponentRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    benchmark: Literals(Object.values(AA_BENCHMARKS)),
-    score: NumberCell,
-    source_url: String6,
-    retrieved: String6,
-    note: String6
-  });
-  IndexRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    computed_index: valueOr(Literal2(NONE)),
-    aa_published: valueOr(Literal2("not published")),
-    components_missing: String6
-  });
-  CostRow = Struct({
-    model: String6,
-    effort: String6,
-    subscription_cost_usd: valueOr(Literal2(MISSING)),
-    source_url: String6,
-    retrieved: String6
-  });
-  JoinedRow = Struct({
-    harness: String6,
-    model: String6,
-    effort: String6,
-    index: valueOr(Literal2(NONE)),
-    cost: valueOr(Literal2(MISSING)),
-    points_per_dollar: valueOr(Literal2(NONE))
-  });
-  COMPONENT_ROWS = decodeComponentRows(components_default);
-  AA_COMPONENT_ROWS = decode3(AaComponentRow, aa_components_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    benchmark: row.benchmark,
-    score: row.score,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved,
-    note: row.note
-  }));
-  INDEX_ROWS = decode3(IndexRow, data_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    computed: row.computed_index,
-    aaPublished: row.aa_published,
-    missing: row.components_missing
-  }));
-  COST_ROWS = decode3(CostRow, cost_default).map((row) => ({
-    model: row.model,
-    effort: row.effort,
-    usd: row.subscription_cost_usd,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved
-  }));
-  JOINED_ROWS = decode3(JoinedRow, joined_default).map((row) => ({
-    harness: row.harness,
-    model: row.model,
-    effort: row.effort,
-    index: row.index,
-    cost: row.cost,
-    pointsPerDollar: row.points_per_dollar
-  }));
-  componentIndex = new Map(COMPONENT_ROWS.map((row) => [key(row.harness, row.model, row.effort, row.benchmark), row]));
-  indexIndex = new Map(INDEX_ROWS.map((row) => [key(row.harness, row.model, row.effort), row]));
-  costIndex = new Map(COST_ROWS.map((row) => [key(row.model, row.effort), row]));
-});
-
-// packages/core/src/pricing/data/api-prices.csv
-var api_prices_default = `provider,model,tier,above_prompt_tokens,input,cache_write_5m,cache_write_1h,cache_write_30m,cache_write_12h,cache_read,output,fast_input,fast_output,us_multiplier,web_search_per_1k,source_url,retrieved,note
-anthropic,claude-fable-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-2,standard,none,8,10,16,missing,missing,0.2,40,16,80,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.2""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-fable-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5-1,standard,none,10,12.5,20,missing,missing,0.25,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5.1""; Data residency pricing; Web search tool"
-anthropic,claude-fable-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Fable 5""; Data residency pricing; Web search tool"
-anthropic,claude-mythos-5,standard,none,10,12.5,20,missing,missing,1,50,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Mythos 5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-6,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.6""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5-5,standard,none,4,5,8,missing,missing,0.2,20,8,40,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5.5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-5,standard,none,5,6.25,10,missing,missing,0.5,25,10,50,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 5""; Fast mode pricing; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-8,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.8""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-7,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.7""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-6,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-5,standard,none,5,6.25,10,missing,missing,0.5,25,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4-1,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4.1""; Data residency pricing; Web search tool"
-anthropic,claude-opus-4,standard,none,15,18.75,30,missing,missing,1.5,75,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Opus 4""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-6,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5-5,standard,none,2,2.5,4,missing,missing,0.1,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-5,standard,none,2,2.5,4,missing,missing,0.2,10,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-6,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.6""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4-5,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4.5""; Data residency pricing; Web search tool"
-anthropic,claude-sonnet-4,standard,none,3,3.75,6,missing,missing,0.3,15,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Sonnet 4""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,standard,none,0.1,0.125,0.2,missing,missing,0.01,0.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts up to 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-5-5,long,100000,0.5,0.625,1,missing,missing,0.05,2.5,missing,missing,1.1,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 5.5 (for prompts over 100,000 tokens)""; Data residency pricing; Web search tool"
-anthropic,claude-haiku-4-5,standard,none,1,1.25,2,missing,missing,0.1,5,missing,missing,none,10,https://platform.claude.com/docs/en/about-claude/pricing,2026-12-21,"Model pricing row ""Claude Haiku 4.5""; Data residency pricing; Web search tool"
-openai,gpt-6.3-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; short context; Web search tool"
-openai,gpt-6.3-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.3-astra""; long context; Web search tool"
-openai,gpt-6.2-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; short context; Web search tool"
-openai,gpt-6.2-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-sol""; long context; Web search tool"
-openai,gpt-6.1-terra,standard,none,1,missing,missing,1.25,2.5,0.05,5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; short context; Web search tool"
-openai,gpt-6.1-terra,long,272000,2,missing,missing,2.5,5,0.1,7.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-terra""; long context; Web search tool"
-openai,gpt-6-luna,standard,none,0.1,missing,missing,0.125,0.25,0.01,0.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; short context; Web search tool"
-openai,gpt-6-luna,long,272000,0.2,missing,missing,0.25,0.5,0.02,0.75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-luna""; long context; Web search tool"
-openai,gpt-6.2-astra,standard,none,8,missing,missing,10,20,0.4,40,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; short context; Web search tool"
-openai,gpt-6.2-astra,long,272000,16,missing,missing,20,40,0.8,60,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.2-astra""; long context; Web search tool"
-openai,gpt-6-astra,standard,none,10,missing,missing,12.5,25,1,50,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; short context; Web search tool"
-openai,gpt-6-astra,long,272000,20,missing,missing,25,50,2,75,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-astra""; long context; Web search tool"
-openai,gpt-6.1-sol,standard,none,2,missing,missing,2.5,5,0.1,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; short context; Web search tool"
-openai,gpt-6.1-sol,long,272000,4,missing,missing,5,10,0.2,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6.1-sol""; long context; Web search tool"
-openai,gpt-6-sol,standard,none,2,missing,missing,2.5,5,0.2,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; short context; Web search tool"
-openai,gpt-6-sol,long,272000,4,missing,missing,5,10,0.4,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-6-sol""; long context; Web search tool"
-openai,gpt-5.6-sol,standard,none,5,missing,missing,6.25,12.5,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; short context; Web search tool"
-openai,gpt-5.6-sol,long,272000,10,missing,missing,12.5,25,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-sol""; long context; Web search tool"
-openai,gpt-5.6-terra,standard,none,2,missing,missing,2.5,5,0.2,12,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; short context; Web search tool"
-openai,gpt-5.6-terra,long,272000,4,missing,missing,5,10,0.4,18,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-terra""; long context; Web search tool"
-openai,gpt-5.6-luna,standard,none,0.2,missing,missing,0.25,0.5,0.02,1.2,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; short context; Web search tool"
-openai,gpt-5.6-luna,long,272000,0.4,missing,missing,0.5,1,0.04,1.8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.6-luna""; long context; Web search tool"
-openai,gpt-5.5,standard,none,5,missing,missing,missing,missing,0.5,30,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5,long,272000,10,missing,missing,missing,missing,1,45,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.5-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.5-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.5-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4,standard,none,2.5,missing,missing,missing,missing,0.25,15,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4,long,272000,5,missing,missing,missing,missing,0.5,22.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4 (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-pro,standard,none,30,missing,missing,missing,missing,missing,180,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; short context; Web search tool"
-openai,gpt-5.4-pro,long,272000,60,missing,missing,missing,missing,missing,270,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-pro (<272K context length)""; long context; Web search tool"
-openai,gpt-5.4-mini,standard,none,0.75,missing,missing,missing,missing,0.075,4.5,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-mini""; standard tier; Web search tool"
-openai,gpt-5.4-nano,standard,none,0.2,missing,missing,missing,missing,0.02,1.25,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.4-nano""; standard tier; Web search tool"
-openai,gpt-5.2,standard,none,1.75,missing,missing,missing,missing,0.175,14,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2""; standard tier; Web search tool"
-openai,gpt-5.2-pro,standard,none,21,missing,missing,missing,missing,missing,168,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.2-pro""; standard tier; Web search tool"
-openai,gpt-5.1,standard,none,1.25,missing,missing,missing,missing,0.125,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-5.1""; standard tier; Web search tool"
-openai,gpt-4.1,standard,none,2,missing,missing,missing,missing,0.5,8,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1""; standard tier; Web search tool"
-openai,gpt-4.1-mini,standard,none,0.4,missing,missing,missing,missing,0.1,1.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4.1-mini""; standard tier; Web search tool"
-openai,gpt-4o,standard,none,2.5,missing,missing,missing,missing,1.25,10,missing,missing,missing,10,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o""; standard tier; Web search tool"
-openai,gpt-4o-mini,standard,none,0.15,missing,missing,missing,missing,0.075,0.6,missing,missing,missing,missing,https://developers.openai.com/api/docs/pricing,2026-12-21,"Standard pricing data row ""gpt-4o-mini""; standard tier; Web search tool"
-zai,glm-5.4,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.4""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flash,standard,none,0.15,missing,missing,missing,missing,0.03,0.5,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-Flash""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Latest Models row ""GLM-5.3-FlashX""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.3-flashx-legal,standard,none,0.37,missing,missing,missing,missing,0.075,1.25,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.3-FlashX-Legal""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.2,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.2""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5.1,standard,none,1.4,missing,missing,missing,missing,0.26,4.4,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5.1""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-5,standard,none,1,missing,missing,missing,missing,0.2,3.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-5""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.7,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.7""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-zai,glm-4.6,standard,none,0.6,missing,missing,missing,missing,0.11,2.2,missing,missing,missing,10,https://docs.z.ai/guides/overview/pricing,2026-12-21,"Text Models row ""GLM-4.6""; Cached Input Storage is free for a limited time, a price the page does not give; Built-in Tools Web Search"
-minimax,minimax-m4,standard,none,0.8,missing,missing,missing,missing,0.05,3.1,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4"""
-minimax,minimax-m4-highspeed,standard,none,1.6,missing,missing,missing,missing,0.1,6.2,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M4-Highspeed"""
-minimax,minimax-m3.1-flash,standard,none,0.15,missing,missing,missing,missing,0.015,0.6,missing,missing,missing,missing,https://platform.minimax.io/docs/pricing/overview,2026-12-21,"Official Models row ""MiniMax-M3.1-Flash"""
-`;
-var init_api_prices = () => {};
-
-var exports_prices = {};
-__export(exports_prices, {
-  PRICE_PAGES: () => PRICE_PAGES,
-  PRICE_ROWS: () => PRICE_ROWS,
-  PROVIDERS: () => PROVIDERS2,
-  canonicalModel: () => canonicalModel,
-  decodePriceRows: () => decodePriceRows,
-  encodePriceRows: () => encodePriceRows,
-  isPrimarySource: () => isPrimarySource,
-  pricesOf: () => pricesOf,
-  requestCost: () => requestCost
-});
-var PROVIDERS2, PRICE_PAGES, isPrimarySource = (provider, url) => PRICE_PAGES[provider] === url, MISSING2 = "missing", NONE2 = "none", DATE, NumberCell2, valueOr2 = (absent) => Union2([absent, NumberCell2]), PriceCell, PriceRowSchema, PriceTable, canonicalModel = (id) => {
-  const base = id.trim().toLowerCase().replace(/\[[^\]]*\]$/, "");
-  return base.slice(base.lastIndexOf("/") + 1).replace(/-\d{8}$/, "");
-}, decodePriceRows = (text) => gen2(function* () {
-  const records = yield* try_2({
-    try: () => parseCsv(text),
-    catch: (cause) => new SchemaError(new InvalidValue({
-      message: cause instanceof Error ? cause.message : String(cause)
-    }))
-  });
-  const decoded = yield* decodeUnknownEffect2(PriceTable, { onExcessProperty: "error" })(records);
-  const rows = decoded.map((row) => ({
-    provider: row.provider,
-    model: row.model,
-    tier: row.tier,
-    abovePromptTokens: row.above_prompt_tokens === NONE2 ? null : row.above_prompt_tokens,
-    input: row.input,
-    cacheWrite5m: row.cache_write_5m,
-    cacheWrite1h: row.cache_write_1h,
-    cacheWrite30m: row.cache_write_30m,
-    cacheWrite12h: row.cache_write_12h,
-    cacheRead: row.cache_read,
-    output: row.output,
-    fastInput: row.fast_input,
-    fastOutput: row.fast_output,
-    usMultiplier: row.us_multiplier,
-    webSearchPer1k: row.web_search_per_1k,
-    sourceUrl: row.source_url,
-    retrieved: row.retrieved,
-    note: row.note
-  }));
-  return rows;
-}), HEADER, csvCell = (value) => {
-  const text = String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}, encodePriceRows = (rows) => `${[
-  HEADER.join(","),
-  ...rows.map((row) => [
-    row.provider,
-    row.model,
-    row.tier,
-    row.abovePromptTokens ?? NONE2,
-    row.input,
-    row.cacheWrite5m,
-    row.cacheWrite1h,
-    row.cacheWrite30m,
-    row.cacheWrite12h,
-    row.cacheRead,
-    row.output,
-    row.fastInput,
-    row.fastOutput,
-    row.usMultiplier,
-    row.webSearchPer1k,
-    row.sourceUrl,
-    row.retrieved,
-    row.note
-  ].map(csvCell).join(","))
-].join(`
-`)}
-`, PRICE_ROWS, pricesOf = (model, rows = PRICE_ROWS) => {
-  const id = canonicalModel(model);
-  const standard = rows.find((row) => row.model === id && row.tier === "standard");
-  if (standard === undefined)
-    return;
-  return {
-    standard,
-    long: rows.find((row) => row.model === id && row.provider === standard.provider && row.tier === "long")
-  };
-}, PER_TOKENS = 1e6, unpriced = (reason) => ({ status: "unpriced", reason }), requestCost = (model, usage, options = {}, rows = PRICE_ROWS) => {
-  const counts = [
-    usage.input,
-    usage.cacheRead,
-    usage.cacheWrite,
-    usage.cacheWrite1h ?? 0,
-    usage.output,
-    usage.webSearches ?? 0
-  ];
-  if (!counts.every((count) => Number.isInteger(count) && count >= 0))
-    return unpriced("the usage holds a negative or non-integer count");
-  const prices = pricesOf(model, rows);
-  if (prices === undefined)
-    return unpriced(`no price row for ${model}`);
-  const prompt = usage.input + usage.cacheRead + usage.cacheWrite;
-  const threshold = prices.long?.abovePromptTokens ?? null;
-  const row = prices.long !== undefined && threshold !== null && prompt > threshold ? prices.long : prices.standard;
-  let input = row.input;
-  let output = row.output;
-  let cacheRead = row.cacheRead;
-  let cacheWrite5m = row.cacheWrite5m;
-  let cacheWrite1h = row.cacheWrite1h;
-  if (options.speed === "fast") {
-    const { fastInput, fastOutput, input: base } = row;
-    if (row.tier === "long" || typeof fastInput !== "number" || typeof fastOutput !== "number" || typeof base !== "number")
-      return unpriced(`no fast-mode price for ${model}`);
-    const scale = (price) => typeof price === "number" ? price * fastInput / base : price;
-    input = fastInput;
-    output = fastOutput;
-    cacheRead = scale(row.cacheRead);
-    cacheWrite5m = scale(row.cacheWrite5m);
-    cacheWrite1h = scale(row.cacheWrite1h);
-  }
-  if (options.geo === "us") {
-    if (row.usMultiplier === MISSING2)
-      return unpriced(`no inference_geo price for ${model}`);
-    const factor = row.usMultiplier === NONE2 ? 1 : row.usMultiplier;
-    const apply = (price) => typeof price === "number" ? price * factor : price;
-    input = apply(input);
-    output = apply(output);
-    cacheRead = apply(cacheRead);
-    cacheWrite5m = apply(cacheWrite5m);
-    cacheWrite1h = apply(cacheWrite1h);
-  }
-  const writes1h = Math.min(usage.cacheWrite1h ?? 0, usage.cacheWrite);
-  const parts = [
-    { name: "input", count: usage.input, price: input, per: PER_TOKENS },
-    { name: "cacheRead", count: usage.cacheRead, price: cacheRead, per: PER_TOKENS },
-    {
-      name: "cacheWrite5m",
-      count: usage.cacheWrite - writes1h,
-      price: cacheWrite5m,
-      per: PER_TOKENS
-    },
-    { name: "cacheWrite1h", count: writes1h, price: cacheWrite1h, per: PER_TOKENS },
-    { name: "output", count: usage.output, price: output, per: PER_TOKENS },
-    { name: "webSearches", count: usage.webSearches ?? 0, price: row.webSearchPer1k, per: 1000 }
-  ];
-  let usd = 0;
-  const missing = [];
-  let priced = 0;
-  for (const { name, count, price, per } of parts) {
-    if (count === 0)
-      continue;
-    if (typeof price === "number") {
-      usd += count * price / per;
-      priced++;
-    } else
-      missing.push(name);
-  }
-  if (missing.length === 0)
-    return { status: "priced", usd };
-  if (priced === 0)
-    return unpriced(`no price for ${missing.join(", ")} of ${model}`);
-  return { status: "partial", usd, unpriced: missing };
-};
-var init_prices = __esm(() => {
-  init_dist();
-  init_primary_data();
-  init_api_prices();
-  PROVIDERS2 = ["anthropic", "openai", "zai", "minimax"];
-  PRICE_PAGES = {
-    anthropic: "https://platform.claude.com/docs/en/about-claude/pricing",
-    openai: "https://developers.openai.com/api/docs/pricing",
-    zai: "https://docs.z.ai/guides/overview/pricing",
-    minimax: "https://platform.minimax.io/docs/pricing/overview"
-  };
-  DATE = /^\d{4}-\d{2}-\d{2}$/;
-  NumberCell2 = NonEmptyString.pipe(decodeTo2(Finite.check(isGreaterThanOrEqualTo2(0)), numberFromString));
-  PriceCell = valueOr2(Literal2(MISSING2));
-  PriceRowSchema = Struct({
-    provider: Literals(PROVIDERS2),
-    model: NonEmptyString,
-    tier: Literals(["standard", "long"]),
-    above_prompt_tokens: valueOr2(Literal2(NONE2)),
-    input: PriceCell,
-    cache_write_5m: PriceCell,
-    cache_write_1h: PriceCell,
-    cache_write_30m: PriceCell,
-    cache_write_12h: PriceCell,
-    cache_read: PriceCell,
-    output: PriceCell,
-    fast_input: PriceCell,
-    fast_output: PriceCell,
-    us_multiplier: Union2([Literals([NONE2, MISSING2]), NumberCell2]),
-    web_search_per_1k: PriceCell,
-    source_url: NonEmptyString,
-    retrieved: String6,
-    note: String6
-  }).check(makeFilter2((row) => {
-    const name = `${row.provider} ${row.model} ${row.tier}`;
-    if (!isPrimarySource(row.provider, row.source_url))
-      return `${name}: source_url ${row.source_url} is not ${row.provider}'s own pricing page (${PRICE_PAGES[row.provider]})`;
-    if (!DATE.test(row.retrieved))
-      return `${name}: retrieved "${row.retrieved}" is not a YYYY-MM-DD date`;
-    if (row.model !== canonicalModel(row.model))
-      return `${name}: the model id is not in canonical form`;
-    if (row.tier === "long" !== (row.above_prompt_tokens !== NONE2))
-      return `${name}: only a long-tier row has above_prompt_tokens`;
-    return;
-  }));
-  PriceTable = ArraySchema(PriceRowSchema).check(makeFilter2((rows) => {
-    const seen = new Set;
-    for (const row of rows) {
-      const name = `${row.provider} ${row.model} ${row.tier}`;
-      if (seen.has(name))
-        return `${name}: the row appears twice`;
-      seen.add(name);
-    }
-    for (const row of rows)
-      if (row.tier === "long" && !seen.has(`${row.provider} ${row.model} standard`))
-        return `${row.provider} ${row.model}: a long tier without a standard row`;
-    return;
-  }));
-  HEADER = [
-    "provider",
-    "model",
-    "tier",
-    "above_prompt_tokens",
-    "input",
-    "cache_write_5m",
-    "cache_write_1h",
-    "cache_write_30m",
-    "cache_write_12h",
-    "cache_read",
-    "output",
-    "fast_input",
-    "fast_output",
-    "us_multiplier",
-    "web_search_per_1k",
-    "source_url",
-    "retrieved",
-    "note"
-  ];
-  PRICE_ROWS = runSync2(decodePriceRows(api_prices_default));
-});
-
-import { readdir as readdir9, readFile as readFile8, stat as stat6 } from "fs/promises";
-import { join as join28 } from "path";
-var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) => typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0, measureClaudeTranscript = (text, price) => {
-  const calls = new Map;
-  for (const line of text.split(`
-`)) {
-    if (!line.includes('"usage"'))
-      continue;
-    const decoded = decodeLine(line);
-    if (decoded._tag === "None")
-      continue;
-    const { type, uuid, message } = decoded.value;
-    if (type !== "assistant" || message?.usage === undefined || message.model === SYNTHETIC)
-      continue;
-    const key = message.id ?? uuid;
-    if (key !== undefined)
-      calls.set(key, message);
-  }
-  if (calls.size === 0)
-    return;
-  let input = 0;
-  let cacheRead = 0;
-  let cacheWrite = 0;
-  let output = 0;
-  let usd = 0;
-  let priced = 0;
-  for (const { model, usage } of calls.values()) {
-    if (usage === undefined)
-      continue;
-    const tokens = {
-      input: count(usage.input_tokens),
-      cacheRead: count(usage.cache_read_input_tokens),
-      cacheWrite: count(usage.cache_creation_input_tokens),
-      output: count(usage.output_tokens)
-    };
-    input += tokens.input;
-    cacheRead += tokens.cacheRead;
-    cacheWrite += tokens.cacheWrite;
-    output += tokens.output;
-    const cost = price === undefined || model === undefined || model === null ? undefined : price(model, { ...tokens, cacheWrite1h: count(usage.cache_creation?.ephemeral_1h_input_tokens) }, { geo: usage.inference_geo ?? undefined, speed: usage.speed ?? undefined });
-    if (cost?.status === "priced") {
-      usd += cost.usd;
-      priced += 1;
-    }
-  }
-  const unpriced = calls.size - priced;
-  return {
-    input,
-    cacheRead,
-    cacheWrite,
-    output,
-    calls: calls.size,
-    ...priced === 0 ? {} : { apiEquivalentUsd: roundUsd(usd) },
-    ...unpriced === 0 ? {} : { unpricedCalls: unpriced }
-  };
-}, Block, ContentLine, decodeContent, HANDBACK_TOOL = "SubagentHandback", handbackMessage, isNewMessage = (content) => typeof content === "string" || (content ?? []).some(({ type }) => type === "text"), finalClaudeReport = (text) => {
-  const lines = text.split(`
-`);
-  let id;
-  let started = false;
-  const texts = [];
-  let handback;
-  let working = false;
-  for (let at = lines.length - 1;at >= 0; at--) {
-    const line = lines[at] ?? "";
-    const assistant = line.includes('"assistant"');
-    if (!assistant && (started || !line.includes('"user"')))
-      continue;
-    const decoded = decodeContent(line);
-    if (decoded._tag === "None")
-      continue;
-    if (decoded.value.type === "user") {
-      if (!started && isNewMessage(decoded.value.message?.content))
-        return;
-      continue;
-    }
-    if (decoded.value.type !== "assistant")
-      continue;
-    if (!started && decoded.value.isApiErrorMessage === true)
-      return;
-    const { message } = decoded.value;
-    const content = message?.content;
-    const blocks = typeof content === "string" ? [{ type: "text", text: content }] : content ?? [];
-    if (!started && !blocks.some(({ type }) => type === "text" || type === "tool_use"))
-      continue;
-    if (started && (message?.id === undefined || message.id !== id))
-      break;
-    started = true;
-    id = message?.id;
-    for (const block of blocks.toReversed()) {
-      if (block.type === "text" && block.text !== undefined)
-        texts.unshift(block.text);
-      else if (block.type === "tool_use") {
-        const given = block.name === HANDBACK_TOOL ? handbackMessage(block.input) : undefined;
-        if (given?._tag === "Some")
-          handback ??= given.value.message;
-        else
-          working = true;
-      }
-    }
-    if (id === undefined)
-      break;
-  }
-  if (handback !== undefined)
-    return handback.trim() === "" ? undefined : handback;
-  const joined = texts.join(`
-
-`).trim();
-  return working || joined === "" ? undefined : joined;
-}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => [])), claudeAgentTranscript = (env, agentId) => gen2(function* () {
-  if (!SAFE_ID.test(agentId))
-    return;
-  const projects = join28(claudeConfigDirectory(env), "projects");
-  const file = `agent-${agentId}.jsonl`;
-  const folders = yield* names2(projects);
-  const current = env.CLAUDE_CODE_SESSION_ID?.trim();
-  if (current !== undefined && SAFE_ID.test(current))
-    for (const folder of folders) {
-      const path = join28(projects, folder, current, "subagents", file);
-      if (yield* isFile(path))
-        return path;
-    }
-  let searched = 0;
-  for (const folder of folders) {
-    const sessions = (yield* names2(join28(projects, folder))).filter((name) => name !== current && !name.endsWith(".jsonl"));
-    searched += sessions.length;
-    if (searched > MAX_SEARCHED_SESSIONS)
-      return;
-    const found = yield* forEach2(sessions, (session) => {
-      const path = join28(projects, folder, session, "subagents", file);
-      return isFile(path).pipe(map5((there) => there ? path : undefined));
-    }, { concurrency: 16 });
-    const hit = found.find((path) => path !== undefined);
-    if (hit !== undefined)
-      return hit;
-  }
-  return;
-}), pricer, measureClaudeAgent = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return;
-  const size = (yield* tryPromise2(() => stat6(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return;
-  const text = yield* tryPromise2(() => readFile8(path, "utf8"));
-  return measureClaudeTranscript(text, yield* pricer);
-}).pipe(catchCause2(() => succeed6(undefined))), claudeAgentReport = (env, agentId) => gen2(function* () {
-  const path = yield* claudeAgentTranscript(env, agentId);
-  if (path === undefined)
-    return { missing: "unavailable" };
-  const size = (yield* tryPromise2(() => stat6(path))).size;
-  if (size > MAX_TRANSCRIPT_BYTES)
-    return { missing: "unavailable" };
-  const report = finalClaudeReport(yield* tryPromise2(() => readFile8(path, "utf8")));
-  return report === undefined ? { missing: "unfinished" } : { report };
-}).pipe(catchCause2(() => succeed6({ missing: "unavailable" })));
-var init_claude_agent = __esm(() => {
-  init_dist();
-  init_usage();
-  init_environment2();
-  Tokens = optional2(NullOr(Number6));
-  Name = optional2(NullOr(String6));
-  Line = Struct({
-    type: String6,
-    uuid: optional2(String6),
-    message: optional2(Struct({
-      id: optional2(String6),
-      model: Name,
-      usage: optional2(Struct({
-        input_tokens: Tokens,
-        output_tokens: Tokens,
-        cache_read_input_tokens: Tokens,
-        cache_creation_input_tokens: Tokens,
-        cache_creation: optional2(NullOr(Struct({ ephemeral_1h_input_tokens: Tokens }))),
-        speed: Name,
-        inference_geo: Name
-      }))
-    }))
-  });
-  decodeLine = decodeUnknownOption2(fromJsonString2(Line));
-  Block = Struct({
-    type: String6,
-    text: optional2(String6),
-    name: optional2(String6),
-    input: optional2(Unknown2)
-  });
-  ContentLine = Struct({
-    type: String6,
-    isApiErrorMessage: optional2(Boolean3),
-    message: optional2(Struct({
-      id: optional2(String6),
-      content: optional2(Union2([String6, ArraySchema(Block)]))
-    }))
-  });
-  decodeContent = decodeUnknownOption2(fromJsonString2(ContentLine));
-  handbackMessage = decodeUnknownOption2(Struct({ message: String6 }));
-  MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
-  SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
-  pricer = tryPromise2(() => Promise.resolve().then(() => (init_prices(), exports_prices))).pipe(map5((prices) => prices.requestCost), orElseSucceed2(() => {
-    return;
-  }));
-});
-
-import { readdir as readdir10, readFile as readFile9, stat as stat7 } from "fs/promises";
-import { dirname as dirname14, join as join29 } from "path";
-var Step, decodeStep, readSteps = (path) => tryPromise2(() => readFile9(path, "utf8")).pipe(map5((text) => text.split(`
-`).flatMap((line) => toArray(decodeStep(line))))), isAnswer = (step) => step?.type === "PLANNER_RESPONSE" && step.content !== undefined && (step.tool_calls ?? []).length === 0, wholeText = (path, answer) => answer.truncated_fields?.includes("content") === true ? readSteps(join29(dirname14(path), "transcript_full.jsonl")).pipe(map5((steps) => steps.find(({ step_index }) => step_index === answer.step_index)?.content ?? answer.content), orElseSucceed2(() => answer.content)) : succeed6(answer.content), lastAgyAnswer = (path) => gen2(function* () {
-  const answer = (yield* readSteps(path)).findLast(isAnswer);
-  return answer === undefined ? undefined : yield* wholeText(path, answer);
-}), reportIn = (path, assignmentId, since) => gen2(function* () {
-  const file = yield* tryPromise2(() => stat7(path));
-  if (!file.isFile() || file.size > MAX_TRANSCRIPT_BYTES || file.mtimeMs < since)
-    return;
-  const steps = yield* readSteps(path);
-  const opening = steps.find(({ type }) => type === "USER_INPUT");
-  if (t3DispatchedTask(opening?.content ?? "")?.assignmentId !== assignmentId || !(Date.parse(opening?.created_at ?? "") >= since) || !isAnswer(steps.at(-1)))
-    return;
-  const answers = yield* forEach2(steps.filter(isAnswer), (answer) => wholeText(path, answer));
-  return answers.findLast(hasEvidence) ?? answers.at(-1);
-}).pipe(orElseSucceed2(() => {
-  return;
-})), agyThreadReport = (env, assignmentId, startedAt) => gen2(function* () {
-  const since = Math.floor(Date.parse(startedAt) / 1000) * 1000;
-  for (const profile of yield* agyT3Profiles(env)) {
-    const brain = join29(profile, "antigravity-acp", "brain");
-    const conversations = yield* tryPromise2(() => readdir10(brain)).pipe(orElseSucceed2(() => []));
-    const reports = yield* forEach2(conversations, (name) => reportIn(join29(brain, name, ".system_generated", "logs", "transcript.jsonl"), assignmentId, since), { concurrency: 16 });
-    const report = reports.find((text) => text !== undefined);
-    if (report !== undefined)
-      return report;
-  }
-  return;
-}).pipe(orElseSucceed2(() => {
-  return;
-}));
-var init_agy_thread = __esm(() => {
-  init_dist();
-  init_t3();
-  init_agy_folders();
-  init_artifacts();
-  init_claude_agent();
-  Step = Struct({
-    step_index: optionalKey2(Int),
-    type: Literals(["PLANNER_RESPONSE", "USER_INPUT"]),
-    content: optionalKey2(String6),
-    created_at: optionalKey2(String6),
-    tool_calls: optionalKey2(ArraySchema(Unknown2)),
-    truncated_fields: optionalKey2(ArraySchema(String6))
-  });
-  decodeStep = decodeUnknownOption2(fromJsonString2(Step));
 });
 
 import { createHash as createHash9 } from "crypto";
@@ -27012,11 +26211,10 @@ var init_vcs = __esm(() => {
   };
 });
 
-import { posix as posix7, win32 as win3211 } from "path";
-var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, managedCtx7Prefix = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7"), managedCtx7Bin = (env, api = process.platform === "win32" ? win3211 : posix7) => api.join(managedCtx7Prefix(env, api), "bin"), findManagedCtx7 = (env, platform = process.platform) => gen2(function* () {
-  const api = platform === "win32" ? win3211 : posix7;
+import { posix as posix7 } from "path";
+var Installed, Inventory, Bins, tool = "npm:ctx7", discoveryOptions, versionNumber, controls, managedCtx7Prefix = (env) => posix7.join(firstNonEmpty2(env.HOLYAGENT_HOME) ?? homeDirectory2(env), ".holyagent", "tools", "ctx7"), managedCtx7Bin = (env) => posix7.join(managedCtx7Prefix(env), "bin"), findManagedCtx7 = (env) => gen2(function* () {
   const shell = yield* Shell;
-  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env, api) });
+  return yield* shell.which("ctx7", { directory: managedCtx7Bin(env) });
 }), lookupCtx7, CTX7_MISE_UNVERIFIED = "could not verify mise's npm:ctx7 installation; make an existing ctx7 available on PATH or check mise";
 var init_context7 = __esm(() => {
   init_dist();
@@ -27052,7 +26250,7 @@ var init_context7 = __esm(() => {
     const inBun = yield* shell.which("ctx7", { includeBunBin: true });
     if (isSome2(inBun))
       return { kind: "bun", path: inBun.value };
-    const configured = yield* findManagedCtx7(env, platform);
+    const configured = yield* findManagedCtx7(env);
     const fallback = (kind) => isSome2(configured) ? { kind: "managed", path: configured.value } : { kind };
     const mise = yield* shell.which("mise", {
       strict: { cwd, platform, excludeCheckout: true, excludeIndependentCheckouts: true }
@@ -27068,8 +26266,7 @@ var init_context7 = __esm(() => {
       return fallback("unverified");
     if (records.value.length === 0)
       return fallback(inventory.stderr.trim() === "" ? "missing" : "unverified");
-    const api = platform === "win32" ? win3211 : posix7;
-    const absolute = (path) => api.isAbsolute(path) && !controls.test(path) && (platform !== "win32" || /^(?:[a-z]:[\\/]|\\\\[^?.])/i.test(path));
+    const absolute = (path) => posix7.isAbsolute(path) && !controls.test(path);
     const installed = records.value.filter((record) => record.installed && !record.broken && versionNumber.test(record.version) && absolute(record.install_path));
     for (const record of installed.toReversed()) {
       const reported = yield* shell.run(mise.value, ["--no-config", "bin-paths", "--json", `${tool}@${record.version}`], options);
@@ -27079,14 +26276,13 @@ var init_context7 = __esm(() => {
       for (const bin of bins.value) {
         if (!absolute(bin.path))
           continue;
-        const name = api.basename(bin.path);
-        if (platform === "win32" ? !/^ctx7(?:\.(?:exe|cmd|bat))?$/i.test(name) : name !== "ctx7")
+        if (posix7.basename(bin.path) !== "ctx7")
           continue;
-        const relative = api.relative(record.install_path, bin.path);
-        if (relative === "" || relative === ".." || relative.startsWith(`..${api.sep}`) || api.isAbsolute(relative))
+        const relative = posix7.relative(record.install_path, bin.path);
+        if (relative === "" || relative === ".." || relative.startsWith("../") || posix7.isAbsolute(relative))
           continue;
-        const found = yield* shell.which("ctx7", { directory: api.dirname(bin.path) });
-        if (isSome2(found) && api.relative(bin.path, found.value) === "")
+        const found = yield* shell.which("ctx7", { directory: posix7.dirname(bin.path) });
+        if (isSome2(found) && posix7.relative(bin.path, found.value) === "")
           return { kind: "mise", path: found.value };
       }
     }
@@ -27837,7 +27033,7 @@ var init_cloud_plugin = __esm(() => {
 
 import { lstat as lstat10, mkdir as mkdir11, mkdtemp as mkdtemp3, realpath as realpath7, rm as rm16 } from "fs/promises";
 import { tmpdir as tmpdir5 } from "os";
-import { delimiter as delimiter2, dirname as dirname18, isAbsolute as isAbsolute12, join as join44, posix as posix8, relative as relative5, win32 as win3212 } from "path";
+import { delimiter as delimiter2, dirname as dirname18, isAbsolute as isAbsolute12, join as join44, posix as posix8, relative as relative5 } from "path";
 var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactjs/react.dev", docsQuestion = "React useState initial state", props, Library, Libraries, InfoSnippet, Code, CodeSnippet, Docs, Context7ProbeTransport, outputLimit2, output = (stream) => tryPromise2(async () => {
   const reader = stream.getReader();
   const chunks = [];
@@ -27857,22 +27053,14 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
     reader.releaseLock();
   }
 }), liveRun2 = ({ executable, args, cwd, env, timeoutMs = 7000 }) => {
-  const windows = process.platform === "win32";
-  const systemRoot = env["SystemRoot"] ?? "";
-  const systemTools = windows && /^[a-z]:[/\\]/i.test(systemRoot);
-  const batch = windows && isBatchFile(executable);
-  const cmd = batch ? cmdExeArguments(executable, args) : undefined;
   const unavailable = { exitCode: 127, stdout: "", stderr: "" };
-  if (batch && (cmd?.ok !== true || !systemTools))
-    return succeed6(unavailable);
   return acquireUseRelease2(try_2(() => spawnProcess({
-    cmd: cmd?.ok === true ? [win3212.join(systemRoot, "System32", "cmd.exe"), ...cmd.args] : [executable, ...args],
+    cmd: [executable, ...args],
     cwd,
     env,
     stdin: "ignore",
     stdout: "pipe",
-    stderr: "pipe",
-    windowsHide: true
+    stderr: "pipe"
   })), (child) => all2([promise2(() => child.exited), output(child.stdout), output(child.stderr)], {
     concurrency: "unbounded"
   }).pipe(timeoutOption2(timeoutMs), map5((result) => {
@@ -27883,7 +27071,7 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
   })), (child) => gen2(function* () {
     if (child.exitCode !== null)
       return;
-    yield* killGroup(child, process.platform, 1000);
+    yield* killGroup(child);
     yield* promise2(() => child.exited).pipe(timeoutOption2(500));
   })).pipe(catch_2(() => succeed6(unavailable)));
 }, transportEnvironment = (env) => Object.fromEntries(["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy"].flatMap((key) => {
@@ -27897,35 +27085,27 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
     [key, value],
     ["NODE_USE_ENV_PROXY", "1"]
   ] : [];
-})), absolute = (path) => isAbsolute12(path) && !/\p{Cc}/u.test(path) && (process.platform !== "win32" || /^[a-z]:[/\\]/i.test(path)), system = (env) => firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]), systemExecutables, smokeEnvironment = (env, directory, search) => {
-  const windowsRoot = system(env);
-  return {
-    ...transportEnvironment(env),
-    PATH: search,
-    HOME: directory,
-    USERPROFILE: directory,
-    XDG_CONFIG_HOME: directory,
-    XDG_STATE_HOME: directory,
-    XDG_DATA_HOME: directory,
-    XDG_CACHE_HOME: directory,
-    APPDATA: directory,
-    LOCALAPPDATA: directory,
-    TMP: directory,
-    TEMP: directory,
-    TMPDIR: directory,
-    CI: "1",
-    NODE_USE_SYSTEM_CA: "1",
-    CTX7_TELEMETRY_DISABLED: "1",
-    NO_COLOR: "1",
-    ...windowsRoot === undefined ? {} : { SystemRoot: windowsRoot, WINDIR: windowsRoot, NoDefaultCurrentDirectoryInExePath: "1" }
-  };
-}, inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join44(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm16(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
+})), absolute = (path) => isAbsolute12(path) && !/\p{Cc}/u.test(path), systemExecutables, smokeEnvironment = (env, directory, search) => ({
+  ...transportEnvironment(env),
+  PATH: search,
+  HOME: directory,
+  XDG_CONFIG_HOME: directory,
+  XDG_STATE_HOME: directory,
+  XDG_DATA_HOME: directory,
+  XDG_CACHE_HOME: directory,
+  TMP: directory,
+  TEMP: directory,
+  TMPDIR: directory,
+  CI: "1",
+  NODE_USE_SYSTEM_CA: "1",
+  CTX7_TELEMETRY_DISABLED: "1",
+  NO_COLOR: "1"
+}), inScratch = (work) => acquireUseRelease2(tryPromise2(() => mkdtemp3(join44(tmpdir5(), "holyagent-ctx7-"))).pipe(mapError2(() => fail10("could not isolate the ctx7 operation"))), work, (directory) => tryPromise2(() => rm16(directory, { recursive: true, force: true })).pipe(ignore2)), createManagedPrefix = async (prefix) => {
   const tools = dirname18(prefix);
   const state = dirname18(tools);
   const root = dirname18(state);
-  const pathApi = process.platform === "win32" ? win3212 : posix8;
   const physical = await realpath7(root);
-  if (!isOutsideToolCheckouts(pathApi, [prefix, join44(physical, relative5(root, prefix))]))
+  if (!isOutsideToolCheckouts(posix8, [prefix, join44(physical, relative5(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
   for (const directory of [state, tools]) {
     await mkdir11(directory, { mode: 448 }).catch((error) => {
@@ -27947,7 +27127,6 @@ var fail10 = (message) => new SetupFailure({ message }), knownLibrary = "/reactj
 }, verifyCtx7Anonymous;
 var init_ctx7_anonymous = __esm(() => {
   init_dist();
-  init_cmd();
   init_platform();
   init_process();
   init_context7();
@@ -27967,7 +27146,7 @@ var init_ctx7_anonymous = __esm(() => {
   Context7ProbeTransport = class Context7ProbeTransport extends Service()("holyagent/Context7ProbeTransport") {
   };
   outputLimit2 = 512 * 1024;
-  systemExecutables = process.platform === "win32" ? [] : ["/usr/bin", "/bin"];
+  systemExecutables = ["/usr/bin", "/bin"];
   installCtx7Anonymously = fn2("installCtx7Anonymously")(function* (env, bunConfig) {
     const prefix = managedCtx7Prefix(env);
     if (!absolute(prefix))
@@ -28011,25 +27190,24 @@ var init_ctx7_anonymous = __esm(() => {
     if (isNone2(transport)) {
       if (!absolute(command))
         return yield* fail10("ctx7 is not at a verified absolute path");
-      const pathApi = process.platform === "win32" ? win3212 : posix8;
       const paths = [
         command,
         yield* tryPromise2(() => realpath7(command)).pipe(mapError2(() => fail10("could not verify the ctx7 launcher path")))
       ];
-      const excluded = toolPathExclusions(pathApi, cwd, {
+      const excluded = toolPathExclusions(posix8, cwd, {
         includeCheckout: true,
         home: homeDirectory2(env)
       });
-      if (excluded === undefined || !isOutsideToolCheckouts(pathApi, paths) || paths.some((candidate) => excluded.some((root) => {
+      if (excluded === undefined || !isOutsideToolCheckouts(posix8, paths) || paths.some((candidate) => excluded.some((root) => {
         const within = relative5(root, candidate);
-        return within === "" || within !== ".." && !within.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) && !isAbsolute12(within);
+        return within === "" || within !== ".." && !within.startsWith("../") && !isAbsolute12(within);
       })))
         return yield* fail10("ctx7 resolves inside the checkout; use a trusted installation");
       const node = yield* shell.which("node", { strict: { cwd, excludeCheckout: true } });
       if (isNone2(node) || !absolute(node.value))
         return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
       const realNode = yield* tryPromise2(() => realpath7(node.value)).pipe(mapError2(() => fail10("could not verify the Node.js launcher path for ctx7")));
-      if (!isOutsideToolCheckouts(pathApi, [node.value, realNode]))
+      if (!isOutsideToolCheckouts(posix8, [node.value, realNode]))
         return yield* fail10("a trusted Node.js installation is required for the ctx7 check");
       search = [dirname18(node.value), ...systemExecutables].join(delimiter2);
       command = paths[0];
@@ -28127,7 +27305,7 @@ var init_pi_install = __esm(() => {
     if (physical === undefined || !installedLayout(physical))
       return yield* invalid;
     const manifest = yield* readJsonObject(join45(root, "package.json"));
-    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists3(join45(root, "extensions", "holyagent.js"))))
+    if (manifest.name !== "holyagent" || manifest.version !== package_default.version && !(typeof manifest.version === "string" && ["next", "dev"].some((channel) => String(manifest.version).startsWith(`${package_default.version}-${channel}.`))) || manifest.private === true || !isJsonObject(manifest.pi) || !Array.isArray(manifest.pi.extensions) || !manifest.pi.extensions.includes("./extensions") || !(yield* fileExists2(join45(root, "extensions", "holyagent.js"))))
       return yield* invalid;
     return { root, physical, version: String(manifest.version) };
   });
@@ -28795,8 +27973,7 @@ var init_steps = __esm(() => {
               const mode = options.dryRun || form.form !== "normal" ? "preview" : options.devicePreparation ?? "preview";
               const prepared = yield* deviceToolchains(env, {
                 mode,
-                cwd: piOptions.cwd,
-                ...options.androidSdkArchive === undefined ? {} : { androidSdkArchive: options.androidSdkArchive }
+                cwd: piOptions.cwd
               });
               deviceReadiness = prepared.ready ?? null;
               return prepared.lines;
@@ -29127,7 +28304,6 @@ var init_setup = __esm(() => {
       worktrees: optionalKey2(Boolean3),
       deviceAccess: optionalKey2(Boolean3),
       devicePreparation: optionalKey2(Literals(["preview", "inspect", "apply"])),
-      androidSdkArchive: optionalKey2(String6),
       desktopBrowseHandoff: optionalKey2(Boolean3),
       capabilities: optionalKey2(Choices),
       form: optionalKey2(Form)
@@ -31645,7 +30821,7 @@ import { join as join48 } from "path";
 var setting = (raw) => raw?.trim() || undefined, WorkflowSettings, disables = (path) => readText(path).pipe(flatMap2((text) => text === undefined ? succeed6(false) : decodeUnknownEffect2(fromJsonString2(WorkflowSettings))(text).pipe(map5((value) => value.disableWorkflows === true || value.enableWorkflows === false))), orElseSucceed2(() => false)), screenForm = (env) => {
   const ci = setting(env.CI)?.toLowerCase();
   const inCi = ci !== undefined && !["0", "false", "no", "off"].includes(ci);
-  const display = process.platform === "win32" || process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY);
+  const display = process.platform === "darwin" || !!setting(env.DISPLAY) || !!setting(env.WAYLAND_DISPLAY);
   return env.CLAUDE_CODE_REMOTE === "true" || inCi || !display ? "headless" : "normal";
 }, workflowAvailability = (options, root) => gen2(function* () {
   const { env, host } = options;
@@ -31955,7 +31131,7 @@ var init_args = __esm(() => {
   init_errors6();
 });
 
-import { posix as posix9, win32 as win3213 } from "path";
+import { posix as posix9 } from "path";
 var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the task given on standard input and answer with its result.", CLAUDE_READ_TOOLS = "Read,Grep,Glob", CLAUDE_DENY_MCP = "mcp__*", PI_READ_TOOLS = "read,grep,find,ls", PI_WRITE_TOOLS = "read,bash,edit,write,grep,find,ls", defaultRoles = (integration) => integration === "pi" ? ["review", "opine"] : ["delegate", "review", "opine"], PLAIN_WORD, launchProblem = (launch) => {
   for (const [name, value] of [
     ["provider", launch.provider],
@@ -32030,14 +31206,13 @@ var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the ta
         ]
       };
   }
-}, COMMON_ENVIRONMENT, HARNESS_ENVIRONMENT, CLAUDE_CLOUD_ENVIRONMENT, trustedPath = (path, excluded, platform) => {
-  const api = platform === "win32" ? win3213 : posix9;
+}, COMMON_ENVIRONMENT, HARNESS_ENVIRONMENT, CLAUDE_CLOUD_ENVIRONMENT, trustedPath = (path, excluded) => {
   const inside = (root, entry) => {
-    const relative = api.relative(api.resolve(root), api.resolve(entry));
-    return relative === "" || relative !== ".." && !relative.startsWith(`..${api.sep}`) && !api.isAbsolute(relative);
+    const relative = posix9.relative(posix9.resolve(root), posix9.resolve(entry));
+    return relative === "" || relative !== ".." && !relative.startsWith(`..${posix9.sep}`) && !posix9.isAbsolute(relative);
   };
-  return path.split(api.delimiter).filter((entry) => api.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(api.delimiter);
-}, memberEnvironment = (host, env, excluded = [], platform = process.platform) => {
+  return path.split(posix9.delimiter).filter((entry) => posix9.isAbsolute(entry) && !excluded.some((root) => inside(root, entry))).join(posix9.delimiter);
+}, memberEnvironment = (host, env, excluded = [], _platform = process.platform) => {
   const routed = (flag) => Object.entries(env).some(([name, value]) => name.toUpperCase() === flag && value !== undefined && !["", "0", "false", "no", "off"].includes(value.trim().toLowerCase()));
   const cloud = host === "claude" ? Object.keys(CLAUDE_CLOUD_ENVIRONMENT).flatMap((flag) => routed(flag) ? CLAUDE_CLOUD_ENVIRONMENT[flag] : []) : [];
   const prefixes = [...HARNESS_ENVIRONMENT[host], ...cloud];
@@ -32047,7 +31222,7 @@ var writesFiles = (role) => role === "delegate", CLAUDE_INSTRUCTION = "Do the ta
       continue;
     const upper = name.toUpperCase();
     if (COMMON_ENVIRONMENT.has(upper) || upper.startsWith("LC_") || prefixes.some((prefix) => upper.startsWith(prefix)))
-      kept[name] = upper === "PATH" ? trustedPath(value, excluded, platform) : value;
+      kept[name] = upper === "PATH" ? trustedPath(value, excluded) : value;
   }
   return kept;
 };
@@ -32234,7 +31409,7 @@ var claudeRootOf = (call) => gen2(function* () {
   if (given !== undefined && given !== "")
     return given;
   const root = dirname22(dirname22(mainScript()));
-  const present = yield* promise2(() => fileExists2(join50(root, "agents", "holyagent.md")));
+  const present = yield* promise2(() => fileExists3(join50(root, "agents", "holyagent.md")));
   return present ? root : undefined;
 }), putOnPath = (env) => {
   const { CLAUDE_PLUGIN_ROOT: root, CLAUDE_ENV_FILE: file } = env;
@@ -32249,7 +31424,7 @@ var claudeRootOf = (call) => gen2(function* () {
   if (root === undefined)
     return;
   const folder = join50(root, "skills", "methods", "references");
-  const present = yield* promise2(() => fileExists2(join50(folder, "reviewing.md")));
+  const present = yield* promise2(() => fileExists3(join50(folder, "reviewing.md")));
   return present ? folder : undefined;
 });
 var init_plugin_root = __esm(() => {
@@ -32388,17 +31563,11 @@ var BrowserLaunchFailed, READY_TIMEOUT_MS = 20000, POLL_MS = 100, STOP_GRACE_MS 
 })), SIGNALS2, reason = (cause) => cause instanceof Error ? cause.message : String(cause), terminateGroup = (child) => try_2(() => {
   if (Number.isInteger(child.pid) && child.pid > 1)
     process.kill(-child.pid, "SIGTERM");
-}).pipe(ignore2), stopGroup = (child, platform = process.platform) => gen2(function* () {
+}).pipe(ignore2), stopGroup = (child) => gen2(function* () {
   const exit = promise2(() => child.exited).pipe(timeoutOption2(STOP_GRACE_MS));
-  if (platform === "win32") {
-    if (child.exitCode === null)
-      yield* killGroup(child, platform);
-    yield* exit;
-    return;
-  }
   yield* terminateGroup(child);
   yield* exit;
-  yield* killGroup(child, platform);
+  yield* killGroup(child);
 }), liveHost;
 var init_browser_launch = __esm(() => {
   init_platform();
@@ -33317,7 +32486,6 @@ import {
   readFileSync as readFileSync10,
   realpathSync as realpathSync4
 } from "fs";
-import { userInfo as userInfo2 } from "os";
 import { join as join65, resolve as resolve18 } from "path";
 var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json", NOTICE_FILE = "schedule-failed", LAUNCHER_REFUSED = "launcher refused: ", Cron, NEEDS_BUN = "the background sync needs Bun with Bun.cron to schedule its job: install Bun, or run `bun upgrade`, then run setup again", FOREIGN_HOME = "this run's home is not the account's own (HOLYAGENT_HOME is set, or HOME is not the account's home), and the operating system starts a job as the account with its own home, so no job is scheduled", passwdEntry = (uid) => {
   const command = process.platform === "darwin" ? ["/usr/bin/id", "-P"] : ["/usr/bin/getent", "passwd", String(uid)];
@@ -33325,10 +32493,6 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
   return done.exitCode === 0 ? done.stdout.toString().trim().split(`
 `)[0]?.split(":") : undefined;
 }, accountHome = () => {
-  if (process.platform === "win32")
-    return try_2(() => userInfo2().homedir).pipe(orElseSucceed2(() => {
-      return;
-    }));
   const uid = process.getuid?.();
   if (uid === undefined)
     return succeed6(undefined);
@@ -33344,7 +32508,7 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
 }, ownsHome = (env) => {
   if (holyagentHome(env) !== undefined)
     return succeed6(false);
-  const canonical = (folder) => try_2(() => realpathSync4(folder)).pipe(orElseSucceed2(() => resolve18(folder)), map5((real) => process.platform === "win32" ? real.toLowerCase() : real));
+  const canonical = (folder) => try_2(() => realpathSync4(folder)).pipe(orElseSucceed2(() => resolve18(folder)));
   return accountHome().pipe(flatMap2((account) => account === undefined || account === "" ? succeed6(false) : all2([canonical(homeDirectory2(env)), canonical(account)]).pipe(map5(([own, theirs]) => own === theirs))));
 }, OWNER_ONLY, narrowed = (path, kind) => acquireUseRelease2(try_2(() => openSync(path, constants10.O_RDONLY | constants10.O_NOFOLLOW | constants10.O_NONBLOCK)), (descriptor) => try_2(() => {
   const stat = fstatSync(descriptor);
@@ -33361,7 +32525,7 @@ var SCHEDULE_TITLE = "holyagent-telemetry-sync", SCHEDULE_FILE = "schedule.json"
   yield* try_2(() => {
     mkdirSync3(folder, { recursive: true, mode: 448 });
   }).pipe(ignore2);
-  if (process.platform === "win32" || !(yield* ownFolder(folder)))
+  if (!(yield* ownFolder(folder)))
     return;
   yield* narrowed(folder, "folder");
   const names = yield* try_2(() => readdirSync7(folder)).pipe(orElseSucceed2(() => []));
@@ -33784,10 +32948,10 @@ __export(exports_detect, {
 import { readdir as readdir16, stat as stat14 } from "fs/promises";
 import { constants as constants11 } from "os";
 import { join as join71 } from "path";
-var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat14(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir16(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" || platform === "win32" ? platform : "linux", playwrightFolders = (env, platform) => {
+var EXECUTABLE_VARIABLES, SYSTEM_NAMES, LAUNCH_SECONDS = 20, LAUNCH_ARGUMENTS, PLAYWRIGHT_EXECUTABLES, SYSTEM_PATHS, isFile2 = (path) => tryPromise2(() => stat14(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names3 = (folder) => tryPromise2(() => readdir16(folder)).pipe(orElseSucceed2(() => [])), platformOf = (platform) => platform === "darwin" ? platform : "linux", playwrightFolders = (env, platform) => {
   const home = homeDirectory2(env);
   const named = env.PLAYWRIGHT_BROWSERS_PATH?.trim();
-  const fallback = platform === "win32" ? join71(env.LOCALAPPDATA ?? join71(home, "AppData", "Local"), "ms-playwright") : platform === "darwin" ? join71(home, "Library", "Caches", "ms-playwright") : join71(home, ".cache", "ms-playwright");
+  const fallback = platform === "darwin" ? join71(home, "Library", "Caches", "ms-playwright") : join71(home, ".cache", "ms-playwright");
   return [
     ...named === undefined || named === "" || named === "0" ? [] : [{ source: "PLAYWRIGHT_BROWSERS_PATH", folder: named }],
     { source: "Playwright's default browser cache", folder: fallback }
@@ -33928,23 +33092,11 @@ var init_detect = __esm(() => {
       chromium: ["chrome-linux64/chrome", "chrome-linux/chrome"]
     },
     darwin: {
-      shell: [
-        "chrome-headless-shell-mac-arm64/chrome-headless-shell",
-        "chrome-headless-shell-mac-x64/chrome-headless-shell",
-        "chrome-mac/headless_shell"
-      ],
+      shell: ["chrome-headless-shell-mac-arm64/chrome-headless-shell", "chrome-mac/headless_shell"],
       chromium: [
         "chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
-        "chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
         "chrome-mac/Chromium.app/Contents/MacOS/Chromium"
       ]
-    },
-    win32: {
-      shell: [
-        "chrome-headless-shell-win64/chrome-headless-shell.exe",
-        "chrome-win/headless_shell.exe"
-      ],
-      chromium: ["chrome-win64/chrome.exe", "chrome-win/chrome.exe"]
     }
   };
   SYSTEM_PATHS = {
@@ -33953,11 +33105,6 @@ var init_detect = __esm(() => {
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
       "/Applications/Chromium.app/Contents/MacOS/Chromium",
       "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"
-    ],
-    win32: [
-      "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-      "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
-      "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe"
     ]
   };
   MAX_LAUNCH_OUTPUT = 1024 * 1024;
@@ -36391,128 +35538,36 @@ var init_setup2 = __esm(() => {
   });
 });
 
-import { Buffer as Buffer2 } from "buffer";
-import { win32 as win3215 } from "path";
-var protocolExecutables, probe, encodedProbe, systemPath, localExe, timeout3 = 20000, maxOutput, noControls = (value) => Array.from(value).every((character) => {
-  const code = character.charCodeAt(0);
-  return code >= 32 && code !== 127;
-}), variable = (env, name) => env[name] ?? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1], windowsDefaultExecutables;
-var init_browser_default_windows = __esm(() => {
-  init_dist();
-  init_environment2();
-  init_shell();
-  protocolExecutables = fromJsonString2(Struct({ http: String6, https: String6 }));
-  probe = String.raw`
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
-Microsoft.PowerShell.Utility\Add-Type -TypeDefinition @'
-using System.Runtime.InteropServices;
-using System.Text;
-
-public static class HolyAgentProtocolAssociation {
-    private const uint NotTruncate = 0x20;
-    private const uint NoFixups = 0x100;
-    private const uint IsProtocol = 0x1000;
-    private const uint Executable = 2;
-
-    [DllImport("shlwapi.dll", EntryPoint = "AssocQueryStringW", ExactSpelling = true,
-        CharSet = CharSet.Unicode)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int Query(uint flags, uint value, string association, string verb,
-        [Out] StringBuilder output, ref uint size);
-
-    public static string ExecutableFor(string protocol) {
-        uint size = 4096;
-        var output = new StringBuilder((int)size);
-        return Query(IsProtocol | NoFixups | NotTruncate, Executable, protocol, null,
-            output, ref size) == 0 && output.Length != 0 ? output.ToString() : null;
-    }
-}
-'@
-@{
-    http = [HolyAgentProtocolAssociation]::ExecutableFor('http')
-    https = [HolyAgentProtocolAssociation]::ExecutableFor('https')
-} | Microsoft.PowerShell.Utility\ConvertTo-Json -Compress
-`;
-  encodedProbe = Buffer2.from(probe, "utf16le").toString("base64");
-  systemPath = /^[a-z]:[/\\][^<>:"|?*]+$/i;
-  localExe = /^(?:\\\\\?\\)?[a-z]:[/\\][^<>:"|?*]+\.exe$/i;
-  maxOutput = 64 * 1024;
-  windowsDefaultExecutables = fn2("windowsDefaultExecutables")(function* (env, _cwd) {
-    const system = firstNonEmpty2(variable(env, "SystemRoot"), variable(env, "WINDIR"));
-    if (system === undefined || !systemPath.test(system) || !noControls(system) || win3215.normalize(system) !== system.replaceAll("/", "\\"))
-      return;
-    const root = win3215.normalize(system);
-    const powershell = win3215.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-    const shell = yield* Shell;
-    const result = yield* shell.run(powershell, ["-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedProbe], {
-      cwd: root,
-      stdin: "closed"
-    }).pipe(timeoutOption2(timeout3));
-    if (isNone2(result) || result.value.exitCode !== 0 || result.value.stdout.length > maxOutput)
-      return;
-    const parsed = yield* decodeUnknownEffect2(protocolExecutables)(result.value.stdout, {
-      onExcessProperty: "error"
-    }).pipe(option2);
-    if (isNone2(parsed))
-      return;
-    const { http, https } = parsed.value;
-    return localExe.test(http) && noControls(http) && localExe.test(https) && noControls(https) ? { http, https } : undefined;
-  });
-});
-
 import { constants as constants12 } from "fs";
-import { posix as posix10, win32 as win3216 } from "path";
-var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, envOf = (env, name, windows) => env[name] ?? (windows ? Object.entries(env).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1] : undefined), localPath2 = (value, windows) => {
+import { posix as posix10 } from "path";
+var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, localPath = (value) => {
   if (Array.from(value).some((char) => (char.codePointAt(0) ?? 0) < 32))
     return;
-  if (windows)
-    return /^[a-z]:[/\\]/i.test(value) && !value.includes('"') ? win3216.normalize(value) : undefined;
   return value.startsWith("/") ? posix10.normalize(value) : undefined;
-}, checkFile = (path, executable, windows) => gen2(function* () {
+}, checkFile = (path, executable) => gen2(function* () {
   const fs = yield* fileSystem;
   const metadata = yield* tryPromise2(() => fs.stat(path));
   if (!metadata.isFile() || executable && metadata.size === 0)
     return false;
-  if (executable && !windows)
+  if (executable)
     yield* try_2(() => fs.accessSync(path, constants12.X_OK));
   return true;
-}).pipe(orElseSucceed2(() => false)), oneFile = (paths, windows) => findFirst2([...new Set(paths)], (path) => checkFile(path, true, windows)), profileRoot = (browser, env, platform) => {
-  const windows = platform === "win32";
-  const home = envOf(env, windows ? "USERPROFILE" : "HOME", windows) ?? homeDirectory2(env);
-  if (browser.id === "firefox") {
-    if (windows)
-      return localPath2(win3216.join(envOf(env, "APPDATA", true) ?? win3216.join(home, "AppData", "Roaming"), "Mozilla", "Firefox"), true);
-    return localPath2(posix10.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"), false);
-  }
-  const profileEnv = windows ? {
-    ...env,
-    HOME: home,
-    LOCALAPPDATA: envOf(env, "LOCALAPPDATA", true),
-    APPDATA: envOf(env, "APPDATA", true)
-  } : env;
-  const directory = browserDirectories(profileEnv, platform).find(({ name }) => name === browser.name)?.directory;
-  return directory === undefined ? undefined : localPath2(!windows && process.platform === "win32" ? directory.replaceAll("\\", "/") : directory, windows);
-}, compatibility = (browser, platform, profileDirectory) => browser.family === "gecko" ? "unsupported" : browser.id === "helium" && platform === "win32" || profileDirectory === undefined ? "unverified" : "supported", evidence2 = (browser, source, platform, profileDirectory, executable) => ({
+}).pipe(orElseSucceed2(() => false)), oneFile = (paths) => findFirst2([...new Set(paths)], (path) => checkFile(path, true)), profileRoot = (browser, env, platform) => {
+  const home = env["HOME"] ?? homeDirectory2(env);
+  if (browser.id === "firefox")
+    return localPath(posix10.join(home, platform === "darwin" ? "Library/Application Support/Firefox" : ".mozilla/firefox"));
+  const directory = browserDirectories(env, platform).find(({ name }) => name === browser.name)?.directory;
+  return directory === undefined ? undefined : localPath(directory);
+}, compatibility = (browser, profileDirectory) => browser.family === "gecko" ? "unsupported" : profileDirectory === undefined ? "unverified" : "supported", evidence2 = (browser, source, profileDirectory, executable) => ({
   id: browser.id,
   name: browser.name,
   family: browser.family ?? "chromium",
   source,
-  browseCompatibility: compatibility(browser, platform, profileDirectory),
+  browseCompatibility: compatibility(browser, profileDirectory),
   ...profileDirectory === undefined ? {} : { profileDirectory },
   ...executable === undefined ? {} : { executable }
 }), knownPaths = (browser, env, platform) => {
   const home = homeDirectory2(env);
-  if (platform === "win32") {
-    const user = envOf(env, "USERPROFILE", true) ?? home;
-    const programRoots = [
-      envOf(env, "LOCALAPPDATA", true) ?? win3216.join(user, "AppData", "Local"),
-      ...["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].map((name) => envOf(env, name, true))
-    ];
-    return programRoots.flatMap((root) => root !== undefined && localPath2(root, true) !== undefined ? (browser.winInstall ?? []).map((rest) => win3216.join(root, rest)) : []);
-  }
   if (platform === "darwin" && browser.app !== undefined) {
     const app = browser.app;
     return ["/Applications", posix10.join(home, "Applications")].filter(posix10.isAbsolute).map((root) => posix10.join(root, `${app}.app`, "Contents/MacOS", browser.macExe ?? app));
@@ -36520,37 +35575,17 @@ var isChromiumBrowser = (browser) => browser.family === "chromium", BROWSERS, en
   if (platform === "linux")
     return ["/usr/bin", "/usr/local/bin"].flatMap((root) => (browser.commands ?? []).map((command) => posix10.join(root, command)));
   return [];
-}, uniqueWinNames = (browser) => (browser.winExe ?? []).filter((exe) => exe.toLowerCase() !== "launcher.exe" && BROWSERS.filter((candidate) => candidate.winExe?.includes(exe)).length === 1), pathsOnPath = (browser, env, windows) => {
-  const pathApi = windows ? win3216 : posix10;
-  const names = windows ? uniqueWinNames(browser) : browser.commands ?? [];
-  return (envOf(env, "PATH", windows) ?? "").split(pathApi.delimiter).flatMap((entry) => {
-    const root = localPath2(entry, windows);
-    return root === undefined ? [] : names.map((exe) => pathApi.join(root, exe));
-  });
-}, Clients = "SOFTWARE\\Clients\\StartMenuInternet", AppPaths = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths", hives, RegistryValue, registryExecutable = (stdout, env) => {
-  for (const line of stdout.split(/\r?\n/)) {
-    if (!is2(RegistryValue)(line))
-      continue;
-    const match = /\sREG_(EXPAND_)?SZ\s+(.+)$/i.exec(line);
-    let command = match?.[2]?.trim();
-    if (command === undefined)
-      continue;
-    if (match?.[1] !== undefined)
-      command = command.replaceAll(/%([^%]+)%/g, (raw, name) => envOf(env, name, true) ?? raw);
-    const parsed = /^(?:"([^"]+\.exe)"|([^"\r\n]+?\.exe))(?:\s|$)/i.exec(command);
-    const exe = parsed?.[1] ?? parsed?.[2];
-    if (exe !== undefined)
-      return localPath2(exe, true);
-  }
-  return;
-}, registryReader, localNames = (directory) => gen2(function* () {
+}, pathsOnPath = (browser, env) => (env["PATH"] ?? "").split(posix10.delimiter).flatMap((entry) => {
+  const root = localPath(entry);
+  return root === undefined ? [] : (browser.commands ?? []).map((exe) => posix10.join(root, exe));
+}), localNames = (directory) => gen2(function* () {
   const fs = yield* fileSystem;
   return yield* try_2(() => fs.readdirSync(directory)).pipe(orElseSucceed2(() => []));
-}), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, windowsRegistrations, linuxDesktopRoots = (env) => {
-  const userData = localPath2(env.XDG_DATA_HOME ?? "", false) ?? posix10.join(homeDirectory2(env), ".local/share");
+}), identityKey = (name) => name.toLowerCase().replaceAll(/[^a-z\d]+/g, "-").replace(/^-|-$/g, "").slice(0, 80), registeredBrowser, linuxDesktopRoots = (env) => {
+  const userData = localPath(env.XDG_DATA_HOME ?? "") ?? posix10.join(homeDirectory2(env), ".local/share");
   const systemData = (env.XDG_DATA_DIRS || "/usr/local/share:/usr/share").split(":");
   return [...new Set([userData, ...systemData])].flatMap((root) => {
-    const local = localPath2(root, false);
+    const local = localPath(root);
     return local === undefined ? [] : [posix10.join(local, "applications")];
   });
 }, desktopEntry = (value) => /^[\w.-]{1,120}\.desktop$/.test(value), linuxDesktopRegistration, linuxRegistrations, macRegistrations, discoverBrowsers, WEB_SCHEMES, MAC_DEFAULT = `
@@ -36567,7 +35602,7 @@ function handler(scheme) {
 JSON.stringify({ http: handler("http"), https: handler("https") });
 `, MacHandler, MacDefault, canonicalPath = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.realpath(path))), orElseSucceed2(() => {
   return;
-})), matchingBrowser, windowsIdentity = (path) => localPath2(path.replace(/^\\\\\?\\(?=[a-z]:[\\/])/i, ""), true)?.toLowerCase(), posixIdentity = (path) => localPath2(path, false), macBundle = ({ executable }) => {
+})), matchingBrowser, posixIdentity = (path) => localPath(path), macBundle = ({ executable }) => {
   if (executable === undefined || posix10.basename(posix10.dirname(executable)) !== "MacOS")
     return;
   const contents = posix10.dirname(posix10.dirname(executable));
@@ -36578,104 +35613,68 @@ var init_browser_discovery = __esm(() => {
   init_dist();
   init_filesystem();
   init_browse();
-  init_browser_default_windows();
   init_environment2();
   init_shell();
   BROWSERS = [
     {
       id: "chrome",
       name: "Google Chrome",
-      clients: ["Google Chrome", "Chrome"],
-      winExe: ["chrome.exe"],
-      winInstall: ["Google/Chrome/Application/chrome.exe"],
       app: "Google Chrome",
       commands: ["google-chrome", "google-chrome-stable"]
     },
     {
       id: "chrome-beta",
       name: "Google Chrome Beta",
-      clients: ["Google Chrome Beta", "Chrome Beta"],
-      winExe: ["chrome.exe"],
-      winInstall: ["Google/Chrome Beta/Application/chrome.exe"],
       app: "Google Chrome Beta",
       commands: ["google-chrome-beta"]
     },
     {
       id: "chrome-canary",
       name: "Google Chrome Canary",
-      clients: ["Google Chrome Canary", "Chrome Canary"],
-      winExe: ["chrome.exe"],
-      winInstall: ["Google/Chrome SxS/Application/chrome.exe"],
       app: "Google Chrome Canary"
     },
     { id: "chrome-unstable", name: "Google Chrome Unstable", commands: ["google-chrome-unstable"] },
     {
       id: "chromium",
       name: "Chromium",
-      clients: ["Chromium"],
-      winExe: ["chromium.exe", "chrome.exe"],
-      winInstall: ["Chromium/Application/chrome.exe"],
       app: "Chromium",
       commands: ["chromium", "chromium-browser"]
     },
     {
       id: "edge",
       name: "Microsoft Edge",
-      clients: ["Microsoft Edge", "MSEdge"],
-      winExe: ["msedge.exe"],
-      winInstall: ["Microsoft/Edge/Application/msedge.exe"],
       app: "Microsoft Edge",
       commands: ["microsoft-edge", "microsoft-edge-stable"]
     },
     {
       id: "brave",
       name: "Brave",
-      clients: ["Brave", "Brave Browser", "BraveSoftware.Brave-Browser"],
-      winExe: ["brave.exe"],
-      winInstall: ["BraveSoftware/Brave-Browser/Application/brave.exe"],
       app: "Brave Browser",
       commands: ["brave", "brave-browser"]
     },
     {
       id: "opera",
       name: "Opera",
-      clients: ["Opera", "OperaStable"],
-      winExe: ["opera.exe", "launcher.exe"],
-      winInstall: [
-        "Programs/Opera/opera.exe",
-        "Programs/Opera/launcher.exe",
-        "Opera/opera.exe",
-        "Opera/launcher.exe"
-      ],
       app: "Opera",
       commands: ["opera"]
     },
     {
       id: "vivaldi",
       name: "Vivaldi",
-      clients: ["Vivaldi"],
-      winExe: ["vivaldi.exe"],
-      winInstall: ["Vivaldi/Application/vivaldi.exe"],
       app: "Vivaldi",
       commands: ["vivaldi", "vivaldi-stable"]
     },
     {
       id: "helium",
       name: "Helium",
-      clients: ["Helium"],
-      winExe: ["helium.exe", "chrome.exe"],
-      winInstall: ["imput/Helium/Application/chrome.exe"],
       app: "Helium",
       commands: ["helium", "helium-browser"]
     },
-    { id: "arc", name: "Arc", clients: ["Arc"], winExe: ["Arc.exe"], app: "Arc" },
+    { id: "arc", name: "Arc", app: "Arc" },
     {
       id: "firefox",
       name: "Firefox",
       family: "gecko",
-      clients: ["Firefox", "FirefoxURL"],
-      winExe: ["firefox.exe"],
-      winInstall: ["Mozilla Firefox/firefox.exe", "Programs/Mozilla Firefox/firefox.exe"],
       app: "Firefox",
       macExe: "firefox",
       commands: ["firefox", "firefox-esr"]
@@ -36684,115 +35683,29 @@ var init_browser_discovery = __esm(() => {
       id: "librewolf",
       name: "LibreWolf",
       family: "gecko",
-      clients: ["LibreWolf"],
-      winExe: ["librewolf.exe"],
       commands: ["librewolf"]
     },
     {
       id: "waterfox",
       name: "Waterfox",
       family: "gecko",
-      clients: ["Waterfox"],
-      winExe: ["waterfox.exe"],
       commands: ["waterfox"]
     }
   ];
-  hives = ["HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE"];
-  RegistryValue = String6.check(isPattern2(/^\s*.+?\s+REG_(?:EXPAND_)?SZ\s+.+$/i));
-  registryReader = fn2("registryReader")(function* (env) {
-    const root = envOf(env, "SystemRoot", true) ?? envOf(env, "WINDIR", true);
-    const local = root === undefined ? undefined : localPath2(root, true);
-    if (local === undefined)
-      return;
-    const reg = win3216.join(local, "System32", "reg.exe");
-    if (!(yield* checkFile(reg, true, true)))
-      return;
-    const shell = yield* Shell;
-    return (key, args) => shell.run(reg, ["query", key, ...args], { cwd: local }).pipe(map5(({ exitCode, stdout }) => exitCode === 0 ? stdout : ""));
-  });
-  registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable, source, platform) {
-    const windows = platform === "win32";
-    const path = windows ? win3216 : posix10;
-    const folder = path.dirname(executable);
-    const isFile = (file) => checkFile(file, false, windows);
-    const isLibrary = (base) => isFile(path.join(folder, base));
-    const gecko = yield* isLibrary(windows ? "xul.dll" : "libxul.so");
-    const chromium = gecko ? false : yield* gen2(function* () {
-      if (windows) {
-        if (yield* isLibrary("chrome.dll"))
-          return true;
-        const versions = (yield* localNames(folder)).filter((entry) => /^\d+(?:\.\d+){2,4}$/.test(entry)).slice(0, 12);
-        const version = yield* findFirst2(versions, (entry) => isFile(path.join(folder, entry, "chrome.dll")));
-        if (version._tag === "Some")
-          return true;
-      }
-      return (yield* isLibrary("resources.pak")) && ((yield* isLibrary("chrome_100_percent.pak")) || (yield* isLibrary("chrome-sandbox")));
-    });
+  registeredBrowser = fn2("registeredBrowser")(function* (key, name, executable) {
+    const folder = posix10.dirname(executable);
+    const isFile = (file) => checkFile(file, false);
+    const isLibrary = (base) => isFile(posix10.join(folder, base));
+    const gecko = yield* isLibrary("libxul.so");
+    const chromium = gecko ? false : (yield* isLibrary("resources.pak")) && ((yield* isLibrary("chrome_100_percent.pak")) || (yield* isLibrary("chrome-sandbox")));
     return {
-      id: `${source === "registry" ? "registered" : "desktop"}-${identityKey(key)}`,
+      id: `desktop-${identityKey(key)}`,
       name,
       executable,
-      source,
+      source: "desktop-entry",
       family: gecko ? "gecko" : chromium ? "chromium" : "unknown",
       browseCompatibility: gecko ? "unsupported" : "unverified"
     };
-  });
-  windowsRegistrations = fn2("windowsRegistrations")(function* (env) {
-    const read = yield* registryReader(env);
-    const registered = new Map;
-    const extra = [];
-    if (read === undefined)
-      return { registered, extra };
-    const views = ["/reg:64", "/reg:32"];
-    const query = (key, view, value) => read(key, [...value ? ["/ve"] : [], view]);
-    const roots = hives.flatMap((hive) => views.map((view) => ({ hive, view })));
-    const all = yield* forEach2(roots, ({ hive, view }) => query(`${hive}\\${Clients}`, view, false).pipe(map5((text) => ({ hive, view, text }))), { concurrency: 4 });
-    for (const { hive, view, text } of all) {
-      const prefix = `${hive}\\${Clients}\\`;
-      const children = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.toLowerCase().startsWith(prefix.toLowerCase())).map((line) => line.slice(prefix.length)).filter((child) => /^[\w .-]{1,80}$/.test(child) && identityKey(child) !== "").slice(0, 48);
-      const chosen = children.flatMap((client) => {
-        const name = client.toLowerCase();
-        const browser = BROWSERS.find(({ clients }) => clients?.some((entry) => {
-          const registeredName = entry.toLowerCase();
-          if (name === registeredName)
-            return true;
-          return name.startsWith(registeredName + "-") && /^[a-f\d]{6,}$/i.test(name.slice(registeredName.length + 1));
-        }));
-        return browser !== undefined && registered.has(browser.id) ? [] : [{ client, browser }];
-      });
-      const verified = yield* forEach2(chosen, ({ client, browser }) => gen2(function* () {
-        const output = yield* query(`${prefix}${client}\\shell\\open\\command`, view, true);
-        const path = registryExecutable(output, env);
-        if (path === undefined || !(yield* checkFile(path, true, true)))
-          return;
-        if (browser === undefined) {
-          const display = yield* query(`${prefix}${client}`, view, true);
-          const name = /^\s*\(Default\)\s+REG_SZ\s+([^\p{Cc}]{1,100})$/imu.exec(display)?.[1]?.trim() || client;
-          return yield* registeredBrowser(client, name, path, "registry", "win32");
-        }
-        return browser.winExe?.some((exe) => exe.toLowerCase() === win3216.basename(path).toLowerCase()) ? { id: browser.id, path } : undefined;
-      }), { concurrency: 4 });
-      for (const entry of verified) {
-        if (entry === undefined)
-          continue;
-        if ("path" in entry) {
-          if (!registered.has(entry.id))
-            registered.set(entry.id, entry.path);
-        } else if (!extra.some((browser) => browser.id === entry.id))
-          extra.push(entry);
-      }
-    }
-    const missing = BROWSERS.filter((browser) => !registered.has(browser.id));
-    const appNames = ["chrome.exe", "firefox.exe", "helium.exe"].filter((exe) => missing.some(({ winExe }) => winExe?.includes(exe)));
-    const appResults = yield* forEach2(roots.flatMap(({ hive, view }) => appNames.map((exe) => ({ hive, view, exe }))), ({ hive, view, exe }) => query(`${hive}\\${AppPaths}\\${exe}`, view, true).pipe(map5((stdout) => ({ exe, path: registryExecutable(stdout, env) }))), { concurrency: 4 });
-    for (const { exe, path } of appResults) {
-      if (path === undefined || win3216.basename(path).toLowerCase() !== exe || !(yield* checkFile(path, true, true)))
-        continue;
-      const browser = missing.find((candidate) => uniqueWinNames(candidate).includes(exe) || candidate.winInstall?.some((suffix) => path.toLowerCase().endsWith(`\\${win3216.normalize(suffix).toLowerCase()}`)));
-      if (browser !== undefined && !registered.has(browser.id))
-        registered.set(browser.id, path);
-    }
-    return { registered, extra };
   });
   linuxDesktopRegistration = fn2("linuxDesktopRegistration")(function* (env, file) {
     const fs = yield* fileSystem;
@@ -36812,10 +35725,10 @@ var init_browser_discovery = __esm(() => {
     const binary = match?.[1] ?? match?.[2];
     if (!name || binary === undefined)
       return { present: true };
-    const path = localPath2(binary, false);
+    const path = localPath(binary);
     const located = path === undefined && /^[\w.-]+$/.test(binary) ? yield* shell.which(binary, { strict: { cwd: homeDirectory2(env) } }) : undefined;
     const executable = path ?? (located?._tag === "Some" ? located.value : undefined);
-    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix10.basename(executable)) || !(yield* checkFile(executable, true, false)))
+    if (executable === undefined || ["env", "flatpak", "snap", "sh", "bash", "zsh"].includes(posix10.basename(executable)) || !(yield* checkFile(executable, true)))
       return { present: true };
     return { present: true, executable, name };
   });
@@ -36831,7 +35744,7 @@ var init_browser_discovery = __esm(() => {
         if (executable === undefined || name === undefined)
           continue;
         extra.push({
-          ...yield* registeredBrowser(entry.slice(0, -8), name, executable, "desktop-entry", "linux"),
+          ...yield* registeredBrowser(entry.slice(0, -8), name, executable),
           desktopEntry: entry
         });
       }
@@ -36852,11 +35765,11 @@ var init_browser_discovery = __esm(() => {
         const macos = posix10.join(contents, "MacOS");
         const executables = (yield* localNames(macos)).filter((entry) => /^[^/\p{Cc}]{1,120}$/u.test(entry));
         const executable = posix10.join(macos, executables.find((entry) => entry.toLowerCase() === name.toLowerCase()) ?? name);
-        if (!(yield* checkFile(executable, true, false)))
+        if (!(yield* checkFile(executable, true)))
           continue;
-        const gecko = (yield* checkFile(posix10.join(macos, "XUL"), false, false)) && (yield* checkFile(posix10.join(resources, "browser", "omni.ja"), false, false));
+        const gecko = (yield* checkFile(posix10.join(macos, "XUL"), false)) && (yield* checkFile(posix10.join(resources, "browser", "omni.ja"), false));
         const frameworks = posix10.join(contents, "Frameworks");
-        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix10.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false, false));
+        const engine = gecko ? undefined : yield* findFirst2((yield* localNames(frameworks)).filter((entry) => /^[^/\p{Cc}]{1,120} Framework\.framework$/u.test(entry) && entry !== "Electron Framework.framework"), (entry) => checkFile(posix10.join(frameworks, entry, "Versions/Current/Helpers/chrome_crashpad_handler"), false));
         if (gecko || engine?._tag === "Some")
           extra.push({
             id: `app-${identityKey(name)}`,
@@ -36871,35 +35784,28 @@ var init_browser_discovery = __esm(() => {
     return extra;
   });
   discoverBrowsers = fn2("discoverBrowsers")(function* (env, platform = process.platform) {
-    const windows = platform === "win32";
-    const path = windows ? win3216 : posix10;
-    if (!windows && platform !== "linux" && platform !== "darwin")
+    if (platform !== "linux" && platform !== "darwin")
       return [];
-    const registry = windows ? yield* windowsRegistrations(env) : undefined;
     const browsers = yield* forEach2(BROWSERS, (browser) => gen2(function* () {
       const profileDirectory = profileRoot(browser, env, platform);
-      const registered = registry?.registered.get(browser.id);
-      if (registered !== undefined)
-        return evidence2(browser, "registry", platform, profileDirectory, registered);
-      const known = yield* oneFile(knownPaths(browser, env, platform), windows);
+      const known = yield* oneFile(knownPaths(browser, env, platform));
       if (known._tag === "Some")
-        return evidence2(browser, "known-path", platform, profileDirectory, known.value);
-      const resolved = yield* oneFile(pathsOnPath(browser, env, windows), windows);
+        return evidence2(browser, "known-path", profileDirectory, known.value);
+      const resolved = yield* oneFile(pathsOnPath(browser, env));
       if (resolved._tag === "Some")
-        return evidence2(browser, "path", platform, profileDirectory, resolved.value);
+        return evidence2(browser, "path", profileDirectory, resolved.value);
       if (profileDirectory === undefined)
         return;
       const markers = browser.family === "gecko" ? ["profiles.ini"] : ["Local State", "Default/Preferences"];
       for (const marker of markers)
-        if (yield* checkFile(path.join(profileDirectory, marker), false, windows))
-          return evidence2(browser, "profile", platform, profileDirectory);
+        if (yield* checkFile(posix10.join(profileDirectory, marker), false))
+          return evidence2(browser, "profile", profileDirectory);
       return;
     }), { concurrency: 4 });
-    const extra = registry?.extra ?? (platform === "linux" ? yield* linuxRegistrations(env) : yield* macRegistrations(env));
+    const extra = platform === "linux" ? yield* linuxRegistrations(env) : yield* macRegistrations(env);
     const found = browsers.filter((browser) => browser !== undefined);
-    const identity = (file) => windows ? file?.toLowerCase() : file;
     for (const browser of extra) {
-      if (!found.some((entry) => entry.id === browser.id || identity(entry.executable) === identity(browser.executable)))
+      if (!found.some((entry) => entry.id === browser.id || entry.executable === browser.executable))
         found.push(browser);
     }
     return found;
@@ -36985,7 +35891,7 @@ var init_browser_discovery = __esm(() => {
     if (candidates.length === 0)
       return;
     if (platform === "darwin") {
-      if (!(yield* checkFile("/usr/bin/osascript", true, false)))
+      if (!(yield* checkFile("/usr/bin/osascript", true)))
         return;
       const shell = yield* Shell;
       const query = yield* shell.run("/usr/bin/osascript", ["-l", "JavaScript", "-e", MAC_DEFAULT], {
@@ -37009,22 +35915,19 @@ var init_browser_discovery = __esm(() => {
       const right = yield* matchingBrowser(https.path, candidates, macBundle, posixIdentity);
       return left === right ? left : undefined;
     }
-    const handlers = platform === "win32" ? yield* windowsDefaultExecutables(env, cwd) : platform === "linux" ? yield* linuxDefaultExecutables(env, cwd) : undefined;
+    const handlers = platform === "linux" ? yield* linuxDefaultExecutables(env, cwd) : undefined;
     if (handlers === undefined)
       return;
-    const normalize = platform === "win32" ? windowsIdentity : posixIdentity;
     const executable = (candidate) => candidate.executable;
-    const left = yield* matchingBrowser(handlers.http, candidates, executable, normalize);
-    const right = yield* matchingBrowser(handlers.https, candidates, executable, normalize);
+    const left = yield* matchingBrowser(handlers.http, candidates, executable, posixIdentity);
+    const right = yield* matchingBrowser(handlers.https, candidates, executable, posixIdentity);
     return left === right ? left : undefined;
   });
   checkBrowserExecutable = fn2("checkBrowserExecutable")(function* (env, absolutePath, platform = process.platform) {
-    const windows = platform === "win32";
-    const clean = localPath2(absolutePath, windows);
-    if (clean === undefined || windows && !clean.toLowerCase().endsWith(".exe") || !(yield* checkFile(clean, true, windows)))
+    const clean = localPath(absolutePath);
+    if (clean === undefined || !(yield* checkFile(clean, true)))
       return;
-    const key = windows ? clean.toLowerCase() : clean;
-    const browser = BROWSERS.find((candidate) => [...knownPaths(candidate, env, platform), ...pathsOnPath(candidate, env, windows)].some((path) => (windows ? path.toLowerCase() : path) === key));
+    const browser = BROWSERS.find((candidate) => [...knownPaths(candidate, env, platform), ...pathsOnPath(candidate, env)].some((path) => path === clean));
     return browser === undefined ? {
       id: "manual",
       name: "Manually selected browser",
@@ -37032,12 +35935,12 @@ var init_browser_discovery = __esm(() => {
       executable: clean,
       source: "manual",
       browseCompatibility: "unverified"
-    } : evidence2(browser, "manual", platform, profileRoot(browser, env, platform), clean);
+    } : evidence2(browser, "manual", profileRoot(browser, env, platform), clean);
   });
 });
 
 import { get as get2 } from "http";
-import { posix as posix11, win32 as win3217 } from "path";
+import { posix as posix11 } from "path";
 var DEFAULT_PORT = 19988, validPort = (value) => typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 65535, RelayVersion, browseRelaySafe = (port) => callback2((resume) => {
   const request = get2({ host: "127.0.0.1", port, path: "/version", agent: false }, (reply) => {
     if (reply.statusCode !== 200) {
@@ -37072,26 +35975,14 @@ var init_browse_local_relay = __esm(() => {
   init_json_file();
   init_dist();
   RelayVersion = fromJsonString2(Struct({ version: String6, runtime: optionalKey2(String6) }));
-  checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, platform = process.platform) {
+  checkLocalBrowseRelay = fn2("checkBrowseDesktopRelay")(function* (env, probe, _platform = process.platform) {
     const refuse = (message) => new SetupFailure({ message });
-    const windows = platform === "win32";
-    const path = windows ? win3217 : posix11;
-    const absolute = (candidate) => {
-      if (!path.isAbsolute(candidate))
-        return false;
-      if (!windows || /^[a-z]:[\\/]/i.test(candidate))
-        return true;
-      if (candidate.startsWith("\\\\?\\"))
-        return /^(?:[a-z]:\\|unc\\[^\\]+\\[^\\]+(?:\\|$))/i.test(candidate.slice(4));
-      return /^[\\/]{2}[^\\/?.][^\\/]*[\\/][^\\/]+(?:[\\/]|$)/.test(candidate);
-    };
+    const path = posix11;
+    const absolute = (candidate) => path.isAbsolute(candidate);
     const custom = firstNonEmpty2(env.OPENCODE_BROWSER_HOME);
     if (custom !== undefined && !absolute(custom))
       return yield* refuse("OPENCODE_BROWSER_HOME must be fully qualified for automatic pairing");
-    const home = env.HOME ?? env.USERPROFILE;
-    const xdgDirectories = [env.XDG_CONFIG_HOME, env.XDG_STATE_HOME, env.XDG_DATA_HOME];
-    if (custom === undefined && windows && xdgDirectories.some((dir) => dir !== undefined && path.isAbsolute(dir) && !absolute(dir)))
-      return yield* refuse("Browse cannot verify a Windows XDG path without a complete drive or UNC share");
+    const home = env.HOME;
     const root = (xdg, folder) => custom ?? (xdg !== undefined && absolute(xdg) ? path.join(xdg, "browse") : home !== undefined && absolute(home) ? path.join(home, folder, "browse") : undefined);
     const config = root(env.XDG_CONFIG_HOME, ".config");
     const state = root(env.XDG_STATE_HOME, ".local/state");
@@ -38075,26 +36966,22 @@ var FORMAT_CHARACTERS, plain3 = (text) => Array.from(stripAnsi(text).replaceAll(
   return code > 31 && (code < 127 || code > 159) && code !== 8232 && code !== 8233;
 }).join("");
 var init_text = __esm(() => {
-  init_data();
+  init_data2();
   FORMAT_CHARACTERS = /\p{Cf}/gu;
 });
 
 import { lstat as lstat13, mkdir as mkdir15, mkdtemp as mkdtemp6, readdir as readdir17, rename as rename8, rm as rm23, stat as stat15, writeFile as writeFile7 } from "fs/promises";
-import { userInfo as userInfo3 } from "os";
-import { basename as basename17, dirname as dirname36, join as join75, posix as posix12, win32 as win3218 } from "path";
+import { userInfo as userInfo2 } from "os";
+import { basename as basename17, dirname as dirname36, join as join75, posix as posix12 } from "path";
 import { pathToFileURL } from "url";
-var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", pathModule = (platform) => platform === "win32" ? win3218 : posix12, cacheHome = (env, platform = process.platform) => {
+var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs on Node", cacheHome = (env, _platform = process.platform) => {
   const home = homeDirectory2(env);
-  const { join } = pathModule(platform);
-  if (platform === "win32")
-    return firstNonEmpty2(env["LOCALAPPDATA"]) ?? join(home, "AppData", "Local");
   const xdg = firstNonEmpty2(env["XDG_CACHE_HOME"]);
-  return xdg !== undefined && (xdg.startsWith("/") || xdg.startsWith("\\")) ? xdg : join(home, ".cache");
+  return xdg !== undefined && xdg.startsWith("/") ? xdg : posix12.join(home, ".cache");
 }, guardedFolders = (env, platform) => {
-  const { join } = pathModule(platform);
-  const holyagent = join(cacheHome(env, platform), "holyagent");
-  return [holyagent, join(holyagent, "setup-tui")];
-}, lockHash = (lock) => sha256Hex(lock).slice(0, 8), tuiDirectory = (env, packages = TUI_PACKAGES, platform = process.platform, lock = TUI_LOCK) => pathModule(platform).join(guardedFolders(env, platform)[1] ?? "", [
+  const holyagent = posix12.join(cacheHome(env, platform), "holyagent");
+  return [holyagent, posix12.join(holyagent, "setup-tui")];
+}, lockHash = (lock) => sha256Hex(lock).slice(0, 8), tuiDirectory = (env, packages = TUI_PACKAGES, platform = process.platform, lock = TUI_LOCK) => posix12.join(guardedFolders(env, platform)[1] ?? "", [
   ...Object.entries(packages).toSorted(([a], [b]) => a < b ? -1 : 1).map(([name, version]) => `${name.replace(/^@/, "").replace("/", "-")}-${version}`),
   lockHash(lock)
 ].join("_")), INSTALLED_MARKER = ".holyagent-installed", markerText = (packages, lock) => `${JSON.stringify({ packages, lock: lockHash(lock) })}
@@ -38103,7 +36990,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const lines = text.split(`
 `).map((line) => plain3(line).trim()).filter((line) => line !== "");
   return lines.find((line) => /^error/i.test(line)) ?? lines.at(-1) ?? "";
-}, unavailable3 = (what, cause) => new TuiUnavailable({
+}, unavailable2 = (what, cause) => new TuiUnavailable({
   reason: plain3(`${what}: ${oneLine5(cause instanceof Error ? cause.message : String(cause))}`)
 }), bunInstall = (directory, packages, lock = TUI_LOCK) => gen2(function* () {
   const manifest = `${JSON.stringify({ name: TUI_MANIFEST_NAME, private: true, dependencies: packages }, undefined, 2)}
@@ -38114,7 +37001,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   ])
     yield* tryPromise2({
       try: () => writeFileAt(join75(directory, file), text),
-      catch: (cause) => unavailable3(`cannot write ${join75(directory, file)}`, cause)
+      catch: (cause) => unavailable2(`cannot write ${join75(directory, file)}`, cause)
     });
   const shell = yield* Shell;
   const result = yield* shell.run("bun", [
@@ -38130,7 +37017,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     });
 }), importFile = (path) => tryPromise2({
   try: () => import(pathToFileURL(path).href),
-  catch: (cause) => unavailable3(`cannot import ${path}`, cause)
+  catch: (cause) => unavailable2(`cannot import ${path}`, cause)
 }), installedVersion = (directory, name) => tryPromise2(() => readJson2(join75(directory, "node_modules", name, "package.json"))).pipe(map5((manifest) => typeof manifest === "object" && manifest !== null && "version" in manifest ? manifest.version : undefined), orElseSucceed2(() => {
   return;
 })), hasPackages = (directory, packages) => forEach2(Object.entries(packages), ([name, version]) => installedVersion(directory, name).pipe(map5((found) => found === version))).pipe(map5((all) => all.every(Boolean))), installed = (directory, packages, lock) => tryPromise2(() => readText3(join75(directory, INSTALLED_MARKER))).pipe(orElseSucceed2(() => {
@@ -38140,7 +37027,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
     return yield* new TuiUnavailable({ reason: NEEDS_BUN2 });
   const preload = yield* try_2({
     try: () => resolveModule("@opentui/solid/preload", dirname36(bundle)),
-    catch: (cause) => unavailable3("cannot resolve the installed OpenTUI Solid preload", cause)
+    catch: (cause) => unavailable2("cannot resolve the installed OpenTUI Solid preload", cause)
   });
   yield* importFile(preload);
   return yield* importFile(bundle);
@@ -38157,13 +37044,13 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   if (typeof render !== "function")
     return yield* new TuiUnavailable({ reason: `${bundle} does not export ${name}` });
   return render;
-}), loadPackagedTerminalOutput = (bundle = join75(import.meta.dirname, TUI_BUNDLE)) => loadRendererExport("renderTerminalOutput", bundle), loadPackagedPublicHelp = (bundle = join75(import.meta.dirname, TUI_BUNDLE)) => loadRendererExport("renderPublicHelp", bundle), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable3(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && "code" in error ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
+}), loadPackagedTerminalOutput = (bundle = join75(import.meta.dirname, TUI_BUNDLE)) => loadRendererExport("renderTerminalOutput", bundle), loadPackagedPublicHelp = (bundle = join75(import.meta.dirname, TUI_BUNDLE)) => loadRendererExport("renderPublicHelp", bundle), fileSystem2 = (what, run) => tryPromise2({ try: run, catch: (cause) => unavailable2(what, cause) }), STICKY = 512, errorCode = (error) => typeof error === "object" && error !== null && "code" in error ? error.code : undefined, privateFolder = (folder, uid, create, home) => gen2(function* () {
   if (create)
     yield* fileSystem2(`cannot create ${folder}`, () => mkdir15(folder, { recursive: true, mode: 448 }));
   const found = yield* tryPromise2({
     try: () => lstat13(folder),
     catch: (cause) => cause
-  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable3(`cannot check ${folder}`, cause))));
+  }).pipe(catch_2((cause) => errorCode(cause) === "ENOENT" && !create ? succeed6(undefined) : fail5(unavailable2(`cannot check ${folder}`, cause))));
   if (found === undefined || uid === undefined)
     return;
   const refuse = (why) => new TuiUnavailable({
@@ -38184,7 +37071,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
 `).map((line) => line.split(":")).filter((fields) => fields[2] === String(gid));
   return entries.length > 0 && entries.every(([name, , , members = ""]) => name === userName && members.split(",").filter((member) => member !== "").every((member) => member === userName));
 }, privateGroup = (gid, userName, groupFile) => (homeGid) => gid === undefined || homeGid !== gid ? succeed6(false) : gen2(function* () {
-  const name = userName ?? (yield* try_2(() => userInfo3().username));
+  const name = userName ?? (yield* try_2(() => userInfo2().username));
   const text = yield* tryPromise2(() => readText3(groupFile));
   return namesPrivateGroup(text, gid, name);
 }).pipe(orElseSucceed2(() => false)), writeFresh = (target, text) => acquireUseRelease2(succeed6(`${target}.${crypto.randomUUID()}.tmp`), (temporary) => fileSystem2(`cannot write ${target}`, () => writeFile7(temporary, text, { flag: "wx", mode: 384 })).pipe(andThen2(fileSystem2(`cannot write ${target}`, () => rename8(temporary, target)))), (temporary) => promise2(() => rm23(temporary, { force: true }))), remove3 = (path) => promise2(() => rm23(path, { recursive: true, force: true })), promote = (temporary, directory, packages, lock) => gen2(function* () {
@@ -38234,7 +37121,7 @@ var TuiUnavailable, NEEDS_BUN2 = "the setup interface runs on Bun; this CLI runs
   const uid = options.uid ?? process.getuid?.();
   const text = yield* tryPromise2({
     try: () => readText3(source),
-    catch: (cause) => unavailable3(`the interface bundle ${source} is missing`, cause)
+    catch: (cause) => unavailable2(`the interface bundle ${source} is missing`, cause)
   });
   if (options.directory === undefined)
     yield* privateFolder(cacheHome(env, process.platform), uid, false, privateGroup(options.gid ?? process.getgid?.(), options.userName, options.groupFile ?? "/etc/group"));
@@ -38509,7 +37396,7 @@ var init_browser_preferences = __esm(() => {
 
 import { realpath as realpath10, stat as stat16 } from "fs/promises";
 import { release as release3 } from "os";
-import { isAbsolute as isAbsolute20, win32 as win3219 } from "path";
+import { isAbsolute as isAbsolute20 } from "path";
 var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PROFILE_CHECK_MS = 2000, BrowserId, isBrowserId, isKnownExtension, failure2 = (message) => new SetupFailure({ message }), failed4 = (detail) => ({ ok: false, lines: [`! ${NAME3}: ${detail}`] }), pending = (detail) => ({ ok: true, lines: [hint(`${NAME3}: ${detail}`)] }), terminalBrowseUnavailable = (env, mode, platform = process.platform, kernel = release3()) => {
   if (mode.dryRun)
     return "dry run does not open a browser or start pairing";
@@ -38532,16 +37419,9 @@ var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   if (resolved === undefined || !isAbsolute20(resolved))
     return 127;
   const pairArgs = [...args, "--wait-seconds", String(WAIT_SECONDS)];
-  const batch = process.platform === "win32" && isBatchFile(resolved) ? cmdExeArguments(resolved, pairArgs) : undefined;
-  if (batch?.ok === false)
-    return 127;
-  const windowsRoot = Object.entries(env).find(([name, value]) => /^(systemroot|windir)$/i.test(name) && value !== undefined)?.[1];
-  const application = batch?.ok !== true ? resolved : windowsRoot !== undefined && /^[a-z]:[/\\]/i.test(windowsRoot) ? win3219.join(windowsRoot, "System32", "cmd.exe") : undefined;
-  if (application === undefined)
-    return 127;
   const child = yield* acquireRelease2(try_2({
     try: () => spawnProcess({
-      cmd: [application, ...batch?.ok === true ? batch.args : pairArgs],
+      cmd: [resolved, ...pairArgs],
       cwd,
       env: definedEnv2({ ...env, [path.key]: path.value }),
       stdin: "ignore",
@@ -38565,7 +37445,6 @@ var NAME3 = "OpenCode Browse", WAIT_SECONDS = 180, INSTALL_WAIT_MS = 120000, PRO
   return yield* raceFirst2(check.pipe(timeoutOption2(wait.timeoutMs ?? INSTALL_WAIT_MS)), received.pipe(as2("cancelled")));
 })), runTerminalBrowse;
 var init_browse_handoff = __esm(() => {
-  init_cmd();
   init_platform();
   init_browse();
   init_browser_discovery();
@@ -38871,17 +37750,7 @@ import {
   writeFile as writeFile8
 } from "fs/promises";
 import { tmpdir as tmpdir10 } from "os";
-import {
-  basename as basename18,
-  dirname as dirname39,
-  isAbsolute as isAbsolute22,
-  join as join79,
-  posix as posix13,
-  relative as relative9,
-  resolve as resolve22,
-  sep as sep9,
-  win32 as win3220
-} from "path";
+import { basename as basename18, dirname as dirname39, isAbsolute as isAbsolute22, join as join79, posix as posix13, relative as relative9, resolve as resolve22, sep as sep9 } from "path";
 var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegationLock, digest = (content) => sha256Hex(content), legacySkillDigests, retiredSkillDigests, pluginsRoot, inPlugins = (plugins, skills) => plugins.flatMap((plugin) => skills.map((skill) => join79(pluginsRoot, plugin, "skills", skill))), pluginOf = (path) => relative9(pluginsRoot, path).split(sep9)[0], since051, fail12 = (detail) => new StartupStageError({ detail }), installCodex = "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup.", updateCodex = "Check the official release with `npm view @openai/codex@latest version --registry=https://registry.npmjs.org/`. Update through your existing installation channel only if the release is stable and newer than your installed copy.", managedCodexUnavailable = "Use the platform-provided CLI. Do not install or update Codex inside a managed environment.", startCodex = (home, alternate) => {
   const prompt = "Restart Codex to use the settings in this profile.";
   const note = " Setup does not start or change a session.";
@@ -38889,38 +37758,25 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
     return prompt + note;
   if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\u2018\u2019]/u.test(home))
     return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`;
-  const windows = process.platform === "win32";
-  const command = windows ? `$env:CODEX_HOME = '${home.replaceAll("'", "''")}'; codex` : `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
-  return `${prompt}${note} To select this profile explicitly, ${windows ? "PowerShell" : "Shell"} command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve22(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join79(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside3, read4, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
+  const command = `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
+  return `${prompt}${note} To select this profile explicitly, Shell command: ${command}`;
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve22(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join79(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read4, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
   try: () => parseToml(content).then(record4),
   catch: () => fail12("Invalid Codex config.toml; left it unchanged")
-}), same3 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path, platform) => {
+}), same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path) => {
   if (/[\p{Cc}]/u.test(path))
     return;
-  if (path.split(platform === "win32" ? /[\\/]/ : "/").some((part) => part === "." || part === ".."))
+  if (path.split("/").some((part) => part === "." || part === ".."))
     return;
-  if (platform !== "win32")
-    return posix13.isAbsolute(path) ? posix13.normalize(path) : undefined;
-  const extended = path.startsWith("\\\\?\\");
-  if (extended && (path.includes("/") || path.slice(4).includes("\\\\")))
-    return;
-  const drivePath = extended ? path.slice(4) : path.replaceAll("/", "\\");
-  if (!/^[a-z]:\\/i.test(drivePath))
-    return;
-  if (drivePath.slice(3).split("\\").some((part) => /[<>:"|?*]|[. ]$/u.test(part)))
-    return;
-  return win3220.normalize(drivePath);
-}, sameCodexMarketplacePath = (first, second, platform = process.platform) => {
-  const a = localMarketplacePath(first, platform);
-  const b = localMarketplacePath(second, platform);
-  if (a === undefined || b === undefined)
-    return false;
-  return platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
-}, resolvedLocalPath = (path) => io3(path, () => realpath11(path)).pipe(map5((actual) => localMarketplacePath(actual, process.platform)), orElseSucceed2(() => {
+  return posix13.isAbsolute(path) ? posix13.normalize(path) : undefined;
+}, sameCodexMarketplacePath = (first, second) => {
+  const a = localMarketplacePath(first);
+  const b = localMarketplacePath(second);
+  return a !== undefined && b !== undefined && a === b;
+}, resolvedLocalPath = (path) => io3(path, () => realpath11(path)).pipe(map5((actual) => localMarketplacePath(actual)), orElseSucceed2(() => {
   return;
-})), sameResolvedMarketplace, receiptFor = (content) => decodeUnknownEffect2(Receipt3, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail12("Invalid HolyAgent Codex setup receipt; no files changed"))), pendingWrite = "#pending", settledReceipt, priorMarketplaceProof, marketplaceConflict = (source) => {
-  const local = typeof source === "string" ? localMarketplacePath(source, process.platform) : undefined;
+})), sameResolvedMarketplace = (left, right) => succeed6(left === right), receiptFor = (content) => decodeUnknownEffect2(Receipt3, { onExcessProperty: "error" })(content).pipe(mapError2(() => fail12("Invalid HolyAgent Codex setup receipt; no files changed"))), pendingWrite = "#pending", settledReceipt, priorMarketplaceProof, marketplaceConflict = (source) => {
+  const local = typeof source === "string" ? localMarketplacePath(source) : undefined;
   return fail12(`Codex already has a different marketplace named ${CODEX_MARKETPLACE}${local === undefined ? "" : ` at ${local}`}; kept it unchanged. Use a separate --codex-home, or restore the original HolyAgent marketplace and review again.`);
 }, marketplaceLink, marketplaceHeader, sourceLine, relinkMarketplaceConfig, rootBlockReceipt = "AGENTS.md#holyagent-block", rootBlockStart = "<!-- holyagent:managed-root:start -->", rootBlockEnd = "<!-- holyagent:managed-root:end -->", keepRootInstructions = (before, content, oldDigest) => {
   const newline = before.includes(`\r
@@ -38961,14 +37817,14 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile2, delegat
     ...features.collab === false ? ["features.collab"] : [],
     ...foundV2.enabled !== wantedV2.enabled ? ["features.multi_agent_v2.enabled"] : [],
     ...foundV2.disable_native_tools !== wantedV2.disable_native_tools ? ["features.multi_agent_v2.disable_native_tools"] : [],
-    ...!same3(current.model_catalog_json, wanted.model_catalog_json) ? ["model_catalog_json"] : [],
-    ...wantedAgents.enabled === true && !same3(record4(features.code_mode).direct_only_tool_namespaces, record4(record4(wanted.features).code_mode).direct_only_tool_namespaces) ? ["features.code_mode.direct_only_tool_namespaces"] : []
+    ...!same2(current.model_catalog_json, wanted.model_catalog_json) ? ["model_catalog_json"] : [],
+    ...wantedAgents.enabled === true && !same2(record4(features.code_mode).direct_only_tool_namespaces, record4(record4(wanted.features).code_mode).direct_only_tool_namespaces) ? ["features.code_mode.direct_only_tool_namespaces"] : []
   ];
 }, checkRootOnlyPolicy, explicitDelegationRestriction = (settings) => {
   const agents = record4(settings.agents);
   const features = record4(settings.features);
   return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, replaceWindowsConfig, lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
+}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
   const pieces = path.split(/[\\/]/);
   return path === "AGENTS.md" || path === "root-only-models.json" || pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-") || pieces[0] === "holyagent" && pieces[1] === "marketplace";
 }, withoutRootBlock = (before) => {
@@ -39081,7 +37937,7 @@ var init_setup3 = __esm(() => {
     }
     return join79(yield* io3(ancestor, () => realpath11(ancestor)), ...suffix);
   });
-  inside3 = fn2("codexSetupPath")(function* (home, relativePath) {
+  inside2 = fn2("codexSetupPath")(function* (home, relativePath) {
     let path = home;
     const root = yield* statOptional(home);
     if (root !== undefined && !root.isDirectory())
@@ -39098,7 +37954,7 @@ var init_setup3 = __esm(() => {
     return path;
   });
   read4 = fn2("codexSetupRead")(function* (home, entry) {
-    const file = yield* inside3(home, entry);
+    const file = yield* inside2(home, entry);
     const stat = yield* statOptional(file);
     if (stat === undefined)
       return;
@@ -39113,7 +37969,7 @@ var init_setup3 = __esm(() => {
       for (let parent = dirname39(path);parent !== root; parent = dirname39(parent))
         directories.add(parent);
     for (const directory of directories) {
-      const absolute = yield* inside3(home, directory);
+      const absolute = yield* inside2(home, directory);
       const stat = yield* statOptional(absolute);
       if (stat === undefined && !complete)
         continue;
@@ -39131,15 +37987,6 @@ var init_setup3 = __esm(() => {
         if ((yield* read4(home, path)) !== content)
           return yield* fail12(`Kept modified Codex plugin cache: ${join79(home, path)}`);
     }
-  });
-  sameResolvedMarketplace = fn2("sameResolvedCodexMarketplace")(function* (left, right) {
-    if (left === right)
-      return true;
-    if (process.platform !== "win32" || !sameCodexMarketplacePath(left, right))
-      return false;
-    const a = yield* statOptional(left);
-    const b = yield* statOptional(right);
-    return a !== undefined && b !== undefined && a.isDirectory() && b.isDirectory() && a.ino > 0 && a.ino === b.ino && a.dev === b.dev;
   });
   settledReceipt = fn2("settleCodexSetupReceipt")(function* (home, receipt) {
     const entries = Object.entries(receipt.files);
@@ -39172,7 +38019,7 @@ var init_setup3 = __esm(() => {
     const expected = join79(oldHome, CODEX_STARTUP_MARKETPLACE);
     if (!sameCodexMarketplacePath(expected, market))
       return;
-    const prior = yield* resolvedLocalPath(yield* inside3(oldHome, CODEX_STARTUP_MARKETPLACE));
+    const prior = yield* resolvedLocalPath(yield* inside2(oldHome, CODEX_STARTUP_MARKETPLACE));
     if (prior === undefined || !(yield* sameResolvedMarketplace(market, prior)))
       return;
     const snapshot = yield* read4(oldHome, receiptFile2);
@@ -39254,10 +38101,10 @@ var init_setup3 = __esm(() => {
     const source = registered.source;
     if (registered.source_type !== "local" || typeof source !== "string")
       return yield* marketplaceConflict(source);
-    const clean = localMarketplacePath(source, process.platform);
+    const clean = localMarketplacePath(source);
     if (clean === undefined)
       return yield* marketplaceConflict(source);
-    if (clean === localMarketplacePath(target, process.platform))
+    if (clean === localMarketplacePath(target))
       return { kind: "keep" };
     const actual = yield* resolvedLocalPath(clean);
     const destination = yield* resolvedLocalPath(target);
@@ -39296,7 +38143,7 @@ var init_setup3 = __esm(() => {
         [CODEX_MARKETPLACE]: { ...record4(marketplaces[CODEX_MARKETPLACE]), source: target }
       }
     };
-    if (!same3(yield* parseToml2(next), expected))
+    if (!same2(yield* parseToml2(next), expected))
       return yield* unsupported;
     return next;
   });
@@ -39320,7 +38167,7 @@ var init_setup3 = __esm(() => {
       const next = patchedPrefix + before.slice(prefix.length);
       const { enabled: _enabled, ...keptAgents } = record4(settings.agents);
       const { multi_agent_v2: _v2, ...keptFeatures } = features;
-      if (same3(yield* parseToml2(next), { ...settings, agents: keptAgents, features: keptFeatures }))
+      if (same2(yield* parseToml2(next), { ...settings, agents: keptAgents, features: keptFeatures }))
         return next;
     }
   });
@@ -39355,233 +38202,45 @@ var init_setup3 = __esm(() => {
       shell_environment_policy: { ...policy, set: { ...set, [hostVariable]: "codex" } }
     };
     const parsed = yield* result2(parseToml2(next));
-    return parsed._tag === "Success" && same3(parsed.success, expected) ? { kind: "append", next } : {
+    return parsed._tag === "Success" && same2(parsed.success, expected) ? { kind: "append", next } : {
       kind: "kept",
       reason: "shell_environment_policy cannot be extended safely in this config.toml format"
     };
   });
-  replaceWindowsConfig = fn2("replaceWindowsCodexConfig")(function* (path, staged, backup, content, stillExpected, created) {
-    if (process.arch !== "x64" && process.arch !== "arm64")
-      return false;
-    const ffi = yield* tryPromise2(() => importBunFfi()).pipe(option2);
-    if (isNone2(ffi))
-      return false;
-    const { dlopen, FFIType, ptr } = ffi.value;
-    const utf16 = (entry) => Buffer.from(win3220.toNamespacedPath(entry) + "\x00", "utf16le");
-    const originalPath = utf16(path);
-    const stagePath = utf16(staged);
-    const backupPath = utf16(backup);
-    const guarded = gen2(function* () {
-      const { symbols: kernel } = yield* acquireRelease2(try_2(() => dlopen("kernel32.dll", {
-        CreateFileW: {
-          args: [
-            FFIType.ptr,
-            FFIType.u32,
-            FFIType.u32,
-            FFIType.ptr,
-            FFIType.u32,
-            FFIType.u32,
-            FFIType.ptr
-          ],
-          returns: FFIType.u64
-        },
-        WriteFile: {
-          args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-          returns: FFIType.i32
-        },
-        ReadFile: {
-          args: [FFIType.u64, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-          returns: FFIType.i32
-        },
-        FlushFileBuffers: { args: [FFIType.u64], returns: FFIType.i32 },
-        CloseHandle: { args: [FFIType.u64], returns: FFIType.i32 },
-        GetFileAttributesW: { args: [FFIType.ptr], returns: FFIType.u32 },
-        GetFileInformationByHandle: { args: [FFIType.u64, FFIType.ptr], returns: FFIType.i32 },
-        ReplaceFileW: {
-          args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
-          returns: FFIType.i32
-        }
-      })), (library) => sync2(() => library.close()));
-      const { symbols: security } = yield* acquireRelease2(try_2(() => dlopen("advapi32.dll", {
-        GetKernelObjectSecurity: {
-          args: [FFIType.u64, FFIType.u32, FFIType.ptr, FFIType.u32, FFIType.ptr],
-          returns: FFIType.i32
-        }
-      })), (library) => sync2(() => library.close()));
-      const information = 21;
-      const access = (query) => {
-        const length = new Uint32Array(1);
-        query(null, 0, ptr(length));
-        const size = length[0] ?? 0;
-        if (size < 20 || size > 128 * 1024)
-          return;
-        const descriptor = Buffer.alloc(size);
-        if (query(ptr(descriptor), size, ptr(length)) === 0)
-          return;
-        const control = descriptor.readUInt16LE(2);
-        const ownerAt = descriptor.readUInt32LE(4);
-        const daclAt = descriptor.readUInt32LE(16);
-        if ((control & 32772) !== 32772 || descriptor.readUInt32LE(12) !== 0 || ownerAt < 20 || ownerAt + 8 > size || daclAt < 20 || daclAt + 8 > size)
-          return;
-        const ownerEnd = ownerAt + 8 + 4 * (descriptor[ownerAt + 1] ?? 0);
-        const daclEnd = daclAt + descriptor.readUInt16LE(daclAt + 2);
-        if (ownerEnd > size || daclEnd < daclAt + 8 || daclEnd > size)
-          return;
-        return {
-          descriptor,
-          control,
-          owner: descriptor.subarray(ownerAt, ownerEnd),
-          dacl: descriptor.subarray(daclAt, daclEnd)
-        };
-      };
-      const handleAccess = (handle) => access((bytes, size, needed) => security.GetKernelObjectSecurity(handle, information, bytes, size, needed));
-      const validHandle = (handle) => handle !== 0n && handle !== 0xffffffffffffffffn;
-      const plain = (attributes) => (attributes & ~160) === 0;
-      const info = (handle) => {
-        const data = Buffer.alloc(52);
-        if (kernel.GetFileInformationByHandle(handle, ptr(data)) === 0 || !plain(data.readUInt32LE(0)) || data.readUInt32LE(40) !== 1)
-          return;
-        return Buffer.concat([data.subarray(28, 32), data.subarray(44, 52)]);
-      };
-      const readonlyGuard = (filename) => kernel.CreateFileW(ptr(filename), 2147614720, 1, null, 3, 2097152, null);
-      if (!plain(kernel.GetFileAttributesW(ptr(originalPath))))
-        return false;
-      let sourceOpen = true;
-      const sourceHandle = yield* acquireRelease2(try_2(() => readonlyGuard(originalPath)), (handle) => sync2(() => {
-        if (sourceOpen && validHandle(handle))
-          kernel.CloseHandle(handle);
-      }));
-      if (!validHandle(sourceHandle))
-        return false;
-      const originalId = yield* try_2(() => info(sourceHandle));
-      const original = yield* try_2(() => handleAccess(sourceHandle));
-      if (originalId === undefined || original === undefined || !(yield* stillExpected))
-        return false;
-      const normalizedAcl = (acl) => {
-        const copy = Buffer.from(acl);
-        let start = 8;
-        const count = copy.readUInt16LE(4);
-        for (let index = 0;index < count; index++) {
-          if (start + 4 > copy.length)
-            return;
-          const size = copy.readUInt16LE(start + 2);
-          if (size < 4 || start + size > copy.length)
-            return;
-          copy[start + 1] = (copy[start + 1] ?? 0) & ~16;
-          start += size;
-        }
-        return copy;
-      };
-      const originalAcl = normalizedAcl(original.dacl);
-      if (originalAcl === undefined)
-        return false;
-      const matchesOriginal = (other) => other !== undefined && other.owner.equals(original.owner) && normalizedAcl(other.dacl)?.equals(originalAcl) === true;
-      const stagedId = yield* acquireUseRelease2(try_2(() => {
-        original.descriptor.writeUInt16LE(original.control | 4096, 2);
-        const attributes = Buffer.alloc(24);
-        attributes.writeUInt32LE(24);
-        attributes.writeBigUInt64LE(BigInt(ptr(original.descriptor)), 8);
-        const handle = kernel.CreateFileW(ptr(stagePath), 1073872896, 0, ptr(attributes), 1, 128, null);
-        if (!validHandle(handle))
-          return;
-        created();
-        return handle;
-      }), (handle) => handle === undefined ? succeed6(undefined) : try_2(() => {
-        const stage = handleAccess(handle);
-        const identity = info(handle);
-        if (stage === undefined || identity === undefined || (stage.control & 4096) === 0 || !matchesOriginal(stage))
-          return;
-        const data = Buffer.from(content, "utf8");
-        const bytes = new Uint32Array(1);
-        if (kernel.WriteFile(handle, ptr(data), data.length, ptr(bytes), null) !== 0 && bytes[0] === data.length && kernel.FlushFileBuffers(handle) !== 0)
-          return identity;
-      }), (handle) => handle === undefined ? void_3 : sync2(() => {
-        kernel.CloseHandle(handle);
-      }));
-      if (stagedId === undefined || !(yield* stillExpected))
-        return false;
-      let stageOpen = true;
-      const stageGuard = yield* acquireRelease2(try_2(() => readonlyGuard(stagePath)), (handle) => sync2(() => {
-        if (stageOpen && validHandle(handle))
-          kernel.CloseHandle(handle);
-      }));
-      if (!validHandle(stageGuard))
-        return false;
-      return yield* try_2(() => {
-        if (info(sourceHandle)?.equals(originalId) !== true || info(stageGuard)?.equals(stagedId) !== true || !matchesOriginal(handleAccess(sourceHandle)) || !matchesOriginal(handleAccess(stageGuard)))
-          return false;
-        const planned = Buffer.from(content, "utf8");
-        const actual = Buffer.alloc(planned.length + 1);
-        const bytes = new Uint32Array(1);
-        if (kernel.ReadFile(stageGuard, ptr(actual), actual.length, ptr(bytes), null) === 0 || bytes[0] !== planned.length || !actual.subarray(0, planned.length).equals(planned))
-          return false;
-        stageOpen = kernel.CloseHandle(stageGuard) === 0;
-        sourceOpen = kernel.CloseHandle(sourceHandle) === 0;
-        if (stageOpen || sourceOpen || !plain(kernel.GetFileAttributesW(ptr(originalPath))) || !plain(kernel.GetFileAttributesW(ptr(stagePath))))
-          return false;
-        return kernel.ReplaceFileW(ptr(originalPath), ptr(stagePath), ptr(backupPath), 0, null, null) !== 0;
-      });
-    }).pipe(scoped2);
-    return yield* guarded.pipe(orElseSucceed2(() => false));
-  });
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
-    const lockPath = yield* inside3(home, delegationLock);
-    const path = yield* inside3(home, name);
+    const lockPath = yield* inside2(home, delegationLock);
+    const path = yield* inside2(home, name);
     yield* io3(lockPath, () => mkdir16(dirname39(lockPath), { recursive: true, mode: 448 }));
     yield* acquireUseRelease2(io3(lockPath, () => open10(lockPath, "wx", 384)).pipe(mapError2(() => fail12(lockedText(lockPath)))), () => gen2(function* () {
       const original = yield* statOptional(path);
-      const windows = process.platform === "win32";
-      if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || !windows && (process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0))
+      if (original === undefined || !original.isFile() || original.isSymbolicLink() || original.nlink !== 1 || process.getuid?.() !== original.uid || name === "config.toml" && (original.mode & 63) !== 0)
         return yield* fail12("Could not verify private permissions for this Codex config; kept it unchanged.");
       const next = `${path}.${randomUUID5()}.tmp`;
       let created = false;
       const sameFile = () => gen2(function* () {
         if ((yield* read4(home, name)) !== before)
           return false;
-        const now = yield* statOptional(yield* inside3(home, name));
+        const now = yield* statOptional(yield* inside2(home, name));
         return now?.isFile() === true && now.nlink === 1 && now.dev === original.dev && now.ino === original.ino && now.mode === original.mode && now.uid === original.uid && now.gid === original.gid && now.mtimeMs === original.mtimeMs;
       });
       if (!(yield* sameFile()))
         return yield* fail12("Codex config changed; kept the newer settings.");
       yield* gen2(function* () {
-        if (!windows) {
-          yield* acquireUseRelease2(io3(next, () => open10(next, "wx", 384)), (file) => gen2(function* () {
-            created = true;
-            yield* io3(next, () => file.writeFile(content));
-          }), (file) => io3(next, () => file.close()).pipe(ignore2));
-          const staged = yield* io3(next, () => lstat14(next));
-          if (staged.gid !== original.gid)
-            yield* io3(next, () => chown(next, original.uid, original.gid));
-          yield* io3(next, () => chmod2(next, original.mode & 511));
-        }
+        yield* acquireUseRelease2(io3(next, () => open10(next, "wx", 384)), (file) => gen2(function* () {
+          created = true;
+          yield* io3(next, () => file.writeFile(content));
+        }), (file) => io3(next, () => file.close()).pipe(ignore2));
+        const staged = yield* io3(next, () => lstat14(next));
+        if (staged.gid !== original.gid)
+          yield* io3(next, () => chown(next, original.uid, original.gid));
+        yield* io3(next, () => chmod2(next, original.mode & 511));
         if (!(yield* sameFile()))
           return yield* fail12("Codex config changed; kept the newer settings.");
-        if (!windows) {
-          if (retainedBackup !== undefined)
-            yield* io3(retainedBackup, () => writeFile8(retainedBackup, before, { flag: "wx", mode: 384 }));
-          if (!(yield* sameFile()))
-            return yield* fail12(`Codex ${name} changed; kept the newer version.`);
-          yield* io3(path, () => rename9(next, path));
-          return;
-        }
-        const backup = retainedBackup ?? `${path}.${randomUUID5()}.holyagent-backup`;
-        if (yield* replaceWindowsConfig(path, next, backup, content, sameFile(), () => {
-          created = true;
-        })) {
-          if (retainedBackup === undefined)
-            yield* io3(backup, () => rm24(backup, { force: true }));
-          return;
-        }
-        const retained = yield* statOptional(backup);
-        if (retained?.isFile() === true && !retained.isSymbolicLink()) {
-          if ((yield* statOptional(path)) === undefined && (yield* io3(backup, () => readFile14(backup, "utf8"))) === before)
-            yield* io3(path, () => linkFile(backup, path)).pipe(ignore2);
-          if ((yield* read4(home, name)) === before)
-            yield* io3(backup, () => rm24(backup, { force: true }));
-          else
-            return yield* fail12(`Windows could not preserve config.toml automatically. The previous file is retained at ${backup}.`);
-        }
-        return yield* fail12("Windows did not confirm replacement with the existing config access controls; review config.toml before retrying.");
+        if (retainedBackup !== undefined)
+          yield* io3(retainedBackup, () => writeFile8(retainedBackup, before, { flag: "wx", mode: 384 }));
+        if (!(yield* sameFile()))
+          return yield* fail12(`Codex ${name} changed; kept the newer version.`);
+        yield* io3(path, () => rename9(next, path));
       }).pipe(ensuring2(suspend2(() => created ? io3(next, () => rm24(next, { force: true })).pipe(ignore2) : void_3)));
     }).pipe(uninterruptible2), (lock) => gen2(function* () {
       yield* io3(lockPath, () => lock.close()).pipe(ignore2);
@@ -39591,7 +38250,7 @@ var init_setup3 = __esm(() => {
   store = fn2("writeOwnedCodexSetupFile")(function* (home, relativePath, expected, content, during = "during setup") {
     if (expected === content)
       return;
-    const path = yield* inside3(home, relativePath);
+    const path = yield* inside2(home, relativePath);
     yield* io3(path, () => mkdir16(dirname39(path), { recursive: true }));
     if ((yield* read4(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
@@ -39820,7 +38479,7 @@ var init_setup3 = __esm(() => {
       path: join79(cache, path.slice(sourceRoot.length + 1)),
       content
     }));
-    const cached = yield* statOptional(yield* inside3(home, cache));
+    const cached = yield* statOptional(yield* inside2(home, cache));
     if (cached !== undefined)
       yield* checkPluginTree(home, cache, expectedCache, true);
     const install = plugin.enabled !== true || cached === undefined;
@@ -39904,7 +38563,7 @@ var init_setup3 = __esm(() => {
         fingerprint,
         ...managedConflicts.length > 0 ? { managedConflicts } : {}
       };
-    const lockPath = yield* inside3(home, delegationLock);
+    const lockPath = yield* inside2(home, delegationLock);
     if (migration !== undefined && (yield* statOptional(lockPath)) !== undefined)
       return yield* fail12(lockedText(lockPath));
     const backups = [];
@@ -39945,7 +38604,7 @@ var init_setup3 = __esm(() => {
       {
         label: "Codex profile files",
         run: gen2(function* () {
-          if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read4(home, "config.toml")) !== beforeConfig || (yield* read4(home, "AGENTS.override.md")) !== beforeOverride || (yield* read4(home, receiptFile2)) !== beforeReceipt || !same3(yield* marketplaceLink(registered, market), link))
+          if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read4(home, "config.toml")) !== beforeConfig || (yield* read4(home, "AGENTS.override.md")) !== beforeOverride || (yield* read4(home, receiptFile2)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
             return yield* fail12(`Profile changed during setup: ${join79(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const { path, before } of [
@@ -39958,9 +38617,9 @@ var init_setup3 = __esm(() => {
           if (retired.length > 0)
             yield* checkPluginTree(home, sourceRoot, beforePlugin, false);
           for (const [index, asset] of retired.entries()) {
-            const legacyPath = yield* inside3(home, asset.path);
+            const legacyPath = yield* inside2(home, asset.path);
             const backupRelative = join79(backupRoot, asset.path);
-            const backup = yield* inside3(home, backupRelative);
+            const backup = yield* inside2(home, backupRelative);
             yield* io3(backup, () => mkdir16(dirname39(backup), { recursive: true, mode: 448 }));
             if ((yield* read4(home, asset.path)) !== asset.content)
               return yield* fail12("The legacy skill changed. Review it before migrating.");
@@ -39971,7 +38630,7 @@ var init_setup3 = __esm(() => {
                   return yield* fail12("The legacy skill was edited during migration.");
                 const holds = (folder) => [...assets, ...retired.slice(index + 1)].some(({ path }) => path.startsWith(`${folder}${sep9}`));
                 for (let folder = dirname39(asset.path);folder !== pluginsRoot && !holds(folder); folder = dirname39(folder)) {
-                  const emptied = yield* inside3(home, folder);
+                  const emptied = yield* inside2(home, folder);
                   yield* io3(emptied, () => rmdir5(emptied));
                 }
               }).pipe(result2);
@@ -39995,7 +38654,7 @@ var init_setup3 = __esm(() => {
           }
           for (const asset of assets) {
             if (asset.path === "AGENTS.md" && asset.before !== undefined && asset.before !== asset.content) {
-              const backup = asset.conflict ? yield* inside3(home, join79(backupRoot, asset.path)) : undefined;
+              const backup = asset.conflict ? yield* inside2(home, join79(backupRoot, asset.path)) : undefined;
               if (backup !== undefined)
                 yield* io3(backup, () => mkdir16(dirname39(backup), { recursive: true, mode: 448 }));
               yield* replaceProfileText(home, asset.before, asset.content, "AGENTS.md", backup);
@@ -40031,7 +38690,7 @@ var init_setup3 = __esm(() => {
           label: "Codex marketplace",
           run: gen2(function* () {
             if (relinkedConfig !== undefined) {
-              if (!same3(yield* marketplaceLink(registered, market), link))
+              if (!same2(yield* marketplaceLink(registered, market), link))
                 return yield* fail12("The previous HolyAgent marketplace changed. Review setup again.");
               yield* gen2(function* () {
                 yield* store(home, "config.toml", beforeConfig, relinkedConfig);
@@ -40128,7 +38787,7 @@ var init_setup3 = __esm(() => {
     return { ok: true, lines, fingerprint };
   });
   dropOwnedFile = fn2("dropOwnedCodexSetupFile")(function* (home, relativePath, expected, during = WHILE_OFF) {
-    const path = yield* inside3(home, relativePath);
+    const path = yield* inside2(home, relativePath);
     if ((yield* read4(home, relativePath)) !== expected)
       return yield* fail12(`Profile changed ${during}: ${path}`);
     yield* io3(path, () => rm24(path));
@@ -40163,7 +38822,7 @@ var init_setup3 = __esm(() => {
       return { ok: true, lines };
     }
     const recordedReceipt = yield* receiptFor(text);
-    yield* forEach2(Object.keys(recordedReceipt.files).map((key) => key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside3(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
+    yield* forEach2(Object.keys(recordedReceipt.files).map((key) => key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside2(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
     const receipt = yield* settledReceipt(home, recordedReceipt);
     const heldBack = (path) => path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ? config.includes(CODEX_MARKETPLACE) : path === "root-only-models.json" && config.includes(path);
     const remaining = {};
@@ -40369,11 +39028,8 @@ var init_result_file = __esm(() => {
 });
 
 import { constants as constants13 } from "fs";
-import { posix as posix14, win32 as win3221 } from "path";
-var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, windowsDesktop, windowsDrivePath, powershell = (env) => {
-  const root = firstNonEmpty2(env["SystemRoot"], env["SYSTEMROOT"], env["WINDIR"]);
-  return root !== undefined && windowsDrivePath.test(root) ? win3221.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe") : undefined;
-}, powershellArgs = (command) => ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
+import { posix as posix14 } from "path";
+var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlbamekndcpllcnffbgeohgkmjh", CODEX_CHROME_STORE, CODEX_EDGE_STORE, desktopPlatforms, decodePlatform, versionText, versionOf = (output) => getOrUndefined(versionText(output.trim())), desktopEvidence = (platform, version) => ({
   platform,
   name: "ChatGPT desktop app",
   ...version === undefined ? {} : { version }
@@ -40383,7 +39039,7 @@ var chromeStoreId = "hehggadaopoacecdllhhajmbjkdcmajg", edgeStoreId = "odlomjlba
   if (platform === "linux" && firstNonEmpty2(env["WSL_DISTRO_NAME"], env["WSL_INTEROP"]) !== undefined)
     return "Use the native desktop outside WSL to connect your browser.";
   return hasDisplay(env, platform) ? undefined : "No local desktop display was detected.";
-}, browserPath = (executable, platform) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && (platform === "win32" ? windowsDrivePath.test(executable) && executable.toLowerCase().endsWith(".exe") : posix14.isAbsolute(executable)), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root, platform) => !/[\p{Cc}"]/u.test(root) && (platform === "win32" ? windowsDrivePath.test(root) : posix14.isAbsolute(root)), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
+}, browserPath = (executable) => executable !== undefined && !/[\p{Cc}"]/u.test(executable) && posix14.isAbsolute(executable), profileName, decodeProfileName, UnusedMetadata, ProfileIndex, absoluteProfileRoot = (root) => !/[\p{Cc}"]/u.test(root) && posix14.isAbsolute(root), existingProfile, readProfiles, storeFor = (id) => id === "edge" ? CODEX_EDGE_STORE : CODEX_CHROME_STORE, openObject = (fields) => StructWithRest(Struct(fields), [UnusedMetadata]), decodeExtensionSettings, decodeExtensionRegistration, decodeExtensionManifest, versionDirectory, readMetadata, detectLocalExtension, steps, detectCodexBrowserHandoff, openExistingBrowser = (command, args, options) => gen2(function* () {
   const fs = yield* fileSystem;
   const stats = yield* tryPromise2(() => fs.stat(command)).pipe(option2);
   if (isNone2(stats) || !stats.value.isFile())
@@ -40402,23 +39058,13 @@ var init_codex_browser_handoff = __esm(() => {
   init_shell2();
   CODEX_CHROME_STORE = `https://chromewebstore.google.com/detail/chatgpt/${chromeStoreId}`;
   CODEX_EDGE_STORE = `https://microsoftedge.microsoft.com/addons/detail/chatgpt/${edgeStoreId}`;
-  desktopPlatforms = ["darwin", "win32", "linux"];
+  desktopPlatforms = ["darwin", "linux"];
   decodePlatform = decodeUnknownOption2(Literals(desktopPlatforms));
-  windowsDesktop = "Get-AppxPackage -Name 'OpenAI.Codex' -ErrorAction Stop | " + "Where-Object PackageFamilyName -CEQ 'OpenAI.Codex_2p2nqsd0c76g0' | " + "Select-Object -First 1 | ForEach-Object { $_.Version.ToString() }";
-  windowsDrivePath = /^[a-z]:[\\/]/i;
   versionText = decodeUnknownOption2(String6.check(isPattern2(/^\d[\w.+:~-]{0,63}$/)));
   detectDesktop = fn2("detectCodexDesktop")(function* (env, platform, cwd) {
     const shell = yield* Shell;
     const home = homeDirectory2(env);
     const input = { cwd: home };
-    if (platform === "win32") {
-      const command = powershell(env);
-      if (command === undefined)
-        return;
-      const result = yield* shell.run(command, powershellArgs(windowsDesktop), input);
-      const version = versionOf(result.stdout);
-      return result.exitCode === 0 && version !== undefined ? desktopEvidence(platform, version) : undefined;
-    }
     if (platform === "darwin") {
       for (const directory of ["/Applications", posix14.join(home, "Applications")]) {
         for (const app of ["ChatGPT.app", "Codex.app"]) {
@@ -40454,28 +39100,26 @@ var init_codex_browser_handoff = __esm(() => {
       info_cache: Record(String6, Unknown2)
     }), [UnusedMetadata])
   }), [UnusedMetadata]));
-  existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory, platform) {
-    if (!absoluteProfileRoot(root, platform) || isNone2(decodeProfileName(directory)))
+  existingProfile = fn2("existingCodexBrowserProfile")(function* (root, directory) {
+    if (!absoluteProfileRoot(root) || isNone2(decodeProfileName(directory)))
       return false;
-    const path = platform === "win32" ? win3221 : posix14;
     const fs = yield* fileSystem;
-    const folder = path.join(root, directory);
+    const folder = posix14.join(root, directory);
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
     const profileStats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
     return isSome2(rootStats) && rootStats.value.isDirectory() && isSome2(profileStats) && profileStats.value.isDirectory();
   });
-  readProfiles = fn2("readCodexBrowserProfiles")(function* (root, platform) {
-    if (root === undefined || !absoluteProfileRoot(root, platform))
+  readProfiles = fn2("readCodexBrowserProfiles")(function* (root) {
+    if (root === undefined || !absoluteProfileRoot(root))
       return [];
-    const path = platform === "win32" ? win3221 : posix14;
     const fs = yield* fileSystem;
     const rootStats = yield* tryPromise2(() => fs.lstat(root)).pipe(option2);
     if (isNone2(rootStats) || !rootStats.value.isDirectory())
       return [];
-    const text = yield* readMetadata(path.join(root, "Local State"), 2 * 1024 * 1024);
+    const text = yield* readMetadata(posix14.join(root, "Local State"), 2 * 1024 * 1024);
     const decoded = decodeUnknownOption2(ProfileIndex)(text, { onExcessProperty: "error" });
     const paths = isSome2(decoded) ? Object.keys(decoded.value.profile.info_cache) : [];
-    return yield* filter2(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name, platform));
+    return yield* filter2(paths.filter((name) => isSome2(decodeProfileName(name))).toSorted((left, right) => left.localeCompare(right, "en", { numeric: true })).slice(0, 32), (name) => existingProfile(root, name));
   });
   decodeExtensionSettings = decodeUnknownOption2(fromJsonString2(openObject({ extensions: openObject({ settings: UnusedMetadata }) })));
   decodeExtensionRegistration = decodeUnknownOption2(openObject({
@@ -40508,13 +39152,12 @@ var init_codex_browser_handoff = __esm(() => {
   }, orElseSucceed2(() => {
     return;
   }));
-  detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, platform) {
-    const path = platform === "win32" ? win3221 : posix14;
-    const profileFolder = path.join(profile.root, profile.directory);
+  detectLocalExtension = fn2("detectLocalCodexBrowserExtension")(function* (profile, store, _platform) {
+    const profileFolder = posix14.join(profile.root, profile.directory);
     const id = store === CODEX_EDGE_STORE ? edgeStoreId : chromeStoreId;
     let registration;
     for (const filename of ["Secure Preferences", "Preferences"]) {
-      const text = yield* readMetadata(path.join(profileFolder, filename), 8 * 1024 * 1024);
+      const text = yield* readMetadata(posix14.join(profileFolder, filename), 8 * 1024 * 1024);
       const settings = getOrUndefined(decodeExtensionSettings(text))?.extensions.settings;
       if (settings !== undefined && Object.hasOwn(settings, id)) {
         registration = settings[id];
@@ -40524,7 +39167,7 @@ var init_codex_browser_handoff = __esm(() => {
     const entry = getOrUndefined(decodeExtensionRegistration(registration));
     if (entry === undefined)
       return;
-    const segments = (platform === "win32" ? entry.path.replaceAll("\\", "/") : entry.path).split("/");
+    const segments = entry.path.split("/");
     const versionFolder = segments[1];
     const version = versionFolder === undefined ? undefined : versionDirectory.exec(versionFolder)?.[1];
     if (segments.length !== 2 || segments[0] !== id || versionFolder === undefined || version === undefined || entry.manifest !== undefined && entry.manifest.version !== version)
@@ -40532,12 +39175,12 @@ var init_codex_browser_handoff = __esm(() => {
     const fs = yield* fileSystem;
     let folder = profileFolder;
     for (const directory of ["Extensions", id, versionFolder]) {
-      folder = path.join(folder, directory);
+      folder = posix14.join(folder, directory);
       const stats = yield* tryPromise2(() => fs.lstat(folder)).pipe(option2);
       if (isNone2(stats) || !stats.value.isDirectory())
         return;
     }
-    const manifestText = yield* readMetadata(path.join(folder, "manifest.json"), 1024 * 1024);
+    const manifestText = yield* readMetadata(posix14.join(folder, "manifest.json"), 1024 * 1024);
     const manifest = getOrUndefined(decodeExtensionManifest(manifestText));
     if (manifest?.version !== version)
       return;
@@ -40568,7 +39211,7 @@ var init_codex_browser_handoff = __esm(() => {
     const choices = [];
     const seen = new Set;
     for (const browser of browsers) {
-      if (!isChromiumBrowser(browser) || !browserPath(browser.executable, platform) || seen.has(browser.id))
+      if (!isChromiumBrowser(browser) || !browserPath(browser.executable) || seen.has(browser.id))
         continue;
       seen.add(browser.id);
       const target = {
@@ -40576,7 +39219,7 @@ var init_codex_browser_handoff = __esm(() => {
         store: storeFor(browser.id)
       };
       const root = platform === "linux" && firstNonEmpty2(env["CHROME_USER_DATA_DIR"], env["CHROME_CONFIG_HOME"]) !== undefined ? undefined : browser.profileDirectory;
-      const profiles = yield* readProfiles(root, platform);
+      const profiles = yield* readProfiles(root);
       if (root === undefined || profiles.length === 0) {
         choices.push({ ...target, id: browser.id, name: browser.name });
         continue;
@@ -40613,12 +39256,12 @@ var init_codex_browser_handoff = __esm(() => {
         lines: ["! ChatGPT browser extension: the local desktop handoff is unavailable"]
       };
     const target = offer.browsers.find((browser) => browser.id === selected);
-    if (target === undefined || !browserPath(target.executable, platform))
+    if (target === undefined || !browserPath(target.executable))
       return { ok: false, lines: ["! ChatGPT browser extension: choose a detected browser"] };
     const { profile } = target;
     const store = target.store === CODEX_EDGE_STORE ? CODEX_EDGE_STORE : CODEX_CHROME_STORE;
     const manual = `Open the official store in ${target.name} manually: ${store}`;
-    if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory, platform)))
+    if (profile !== undefined && !(yield* existingProfile(profile.root, profile.directory)))
       return {
         ok: false,
         lines: [
@@ -40736,7 +39379,7 @@ var DEFAULT_CHOICES, tuiFallbackReason = (options) => {
         {
           mark: choices.deviceAccess ? "~" : "-",
           name: "T3 Device Simulator",
-          detail: choices.deviceAccess ? "check prerequisites and install licensed SDK packages; show the official ZIP and license steps on a fresh Windows host" : "not selected; keep current simulator settings and do not download"
+          detail: choices.deviceAccess ? "check prerequisites and install licensed SDK packages" : "not selected; keep current simulator settings and do not download"
         }
       ] : publicDeviceSetup === false || preview.device === undefined ? [] : [
         choiceLine("T3 Device Simulator", choices.deviceAccess ? unit("deviceAccess") : undefined)
@@ -41412,10 +40055,10 @@ const VERSION = /^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$/
 // The longest a sync may run: the CLI is stopped after it.
 const LIMIT = 900_000
 
-const uid = process.platform === "win32" ? undefined : process.getuid?.()
+const uid = process.getuid?.()
 
-// The account that runs this: its home, read from the account database and never from HOME or
-// USERPROFILE, which whoever starts the job sets, and the group id of its private group when it has
+// The account that runs this: its home, read from the account database and never from HOME, which
+// whoever starts the job sets, and the group id of its private group when it has
 // one (its primary group, named like the user), which a file it owns may be group-writable for.
 // Undefined when no home is found: nothing runs then.
 export interface Account {
@@ -41434,7 +40077,6 @@ export const privateGidFrom = (
 // Reads the account database for the user id of this process.
 export const account = (): Account | undefined => {
   try {
-    if (process.platform === "win32") return { home: userInfo().homedir }
     const user = process.getuid?.()
     if (user === undefined) return undefined
     const run = (command: string[]) => {
@@ -41469,9 +40111,8 @@ export const account = (): Account | undefined => {
 }
 
 // Why the account cannot rely on \`path\`, or undefined when it can: it is owned by another account,
-// others can write it, or its group can and the group is not the account's private group. Windows
-// has no owner or group bits to read. MISSING says there is nothing at the path, which no one is
-// told about.
+// others can write it, or its group can and the group is not the account's private group. MISSING
+// says there is nothing at the path, which no one is told about.
 const MISSING = "missing"
 const flaw = (path: string, privateGid: number | undefined) => {
   try {
@@ -41819,8 +40460,7 @@ var init_launcher = () => {};
 import { existsSync as existsSync13, readdirSync as readdirSync9, readFileSync as readFileSync12, realpathSync as realpathSync5, statSync as statSync7 } from "fs";
 import { dirname as dirname41, isAbsolute as isAbsolute23, join as join81, relative as relative10, sep as sep10 } from "path";
 var below = (path, home) => {
-  const windows = process.platform === "win32";
-  const from = windows ? relative10(home.toLowerCase(), path.toLowerCase()) : relative10(home, path);
+  const from = relative10(home, path);
   return from !== "" && from !== ".." && !from.startsWith(`..${sep10}`) && !isAbsolute23(from);
 }, printed2 = (command) => {
   const done = spawnProcessSync(command, { env: {} });
@@ -41834,7 +40474,7 @@ var below = (path, home) => {
   return runSync2(inFile) ?? printed2(["/usr/bin/getent", database, id]);
 }, privateGidFrom = (name, gid, group) => name !== undefined && name !== "" && group === name && /^\d+$/.test(gid ?? "") ? Number(gid) : undefined, privateGroupId = () => runSync2(try_2(() => {
   const uid = process.getuid?.();
-  if (uid === undefined || process.platform === "win32")
+  if (uid === undefined)
     return;
   const darwin = process.platform === "darwin";
   const passwd = darwin ? printed2(["/usr/bin/id", "-P"]) : databaseEntry("passwd", String(uid));
@@ -41847,7 +40487,7 @@ var below = (path, home) => {
   return;
 }))), PrivateGroup, privateGroup2, LOADED = 2000, MISSING3 = "missing", ownerFlaw = (path, privateGid) => {
   const uid = process.getuid?.();
-  if (uid === undefined || process.platform === "win32")
+  if (uid === undefined)
     return;
   const { uid: owner, gid, mode } = statSync7(path);
   if (owner !== uid)
@@ -42360,7 +41000,7 @@ var SCHEMA_VERSION = 2, MAX_PROMPT_ROWS = 1000, MAX_SESSION_BYTES, FINAL_AFTER_M
 var init_session2 = __esm(() => {
   init_machine_name();
   init_route();
-  init_data();
+  init_data2();
   init_dist();
   init_event();
   init_credential2();
@@ -43669,7 +42309,7 @@ var TelemetryFailed, REMOTE_TIMEOUT = "60 seconds", PUSH_FILE = "push.json", BRA
   GIT_ASKPASS: "",
   LC_ALL: "C",
   LANGUAGE: "C"
-}), neutralFolder = (platform, env) => platform === "win32" ? env["SystemRoot"] ?? "C:\\Windows" : "/", NEUTRAL_FOLDER, nullDevice = (platform) => platform === "win32" ? "NUL" : "/dev/null", programPath = (name, env) => {
+}), neutralFolder = (_platform, _env) => "/", NEUTRAL_FOLDER, nullDevice = (_platform) => "/dev/null", programPath = (name, env) => {
   const entry = Object.entries(env).find(([key]) => key.toUpperCase() === "PATH");
   return which2(name, { PATH: absoluteEntries(entry?.[1] ?? ""), cwd: NEUTRAL_FOLDER }) ?? undefined;
 }, runProgram = (name, env, args, more = {}, maxOutputBytes = Number.POSITIVE_INFINITY) => {
@@ -45099,7 +43739,8 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
   host: "claude",
   execution: DEFAULT_CONFIG,
   authorize: () => true
-}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, printed3 = (report, cloud) => {
+}), CAPABILITY_FLAGS, CLOUD_FAILURE_NOTES, UNSUPPORTED_WINDOWS = "HolyAgent does not support Windows.", windowsRefusal = (args) => process.platform === "win32" && !booleanFlag(args, "undo") ? new Verbatim(`${UNSUPPORTED_WINDOWS}
+`, "", 1) : undefined, printed3 = (report, cloud) => {
   const lines = cloud !== undefined && !report.ok ? [...report.lines, hint(CLOUD_FAILURE_NOTES[cloud])] : report.lines;
   return new Verbatim(`${lines.join(`
 `)}
@@ -45155,7 +43796,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
     lines: [...reviewed.lines, ...ctx7],
     ok: !ctx7.some((line) => line.startsWith("! "))
   };
-}).pipe(provide4(shellLive(process.platform === "win32" ? Object.fromEntries(Object.entries(env).filter(([key]) => key.toUpperCase() !== "CODEX_HOME")) : env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] }))), reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
+}).pipe(provide4(shellLive(env)), catch_2((error) => succeed6({ ok: false, lines: [`! Codex setup: ${error.detail}`] }))), reviewedCodexPlan = (args, env, cwd, installedPackageRoot) => {
   let fingerprint;
   let generation = 0;
   return (dryRun, checkReviewedPlan = false, choices, skipSharedPrerequisites = false) => gen2(function* () {
@@ -45233,6 +43874,9 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
       const cloudRun = (target === "claude" || target === undefined) && (booleanFlag(args, "cloud") || inCloudSession(env));
       const scriptRun = cloudRun && env.CLAUDECODE !== "1";
       const finish = (report) => scriptRun && !booleanFlag(args, "dry-run") && !booleanFlag(args, "undo") ? recordCloudRun(env, version, report.lines).pipe(as2(printed3(report, "claude"))) : succeed6(printed3(report));
+      const refused = windowsRefusal(args);
+      if (refused !== undefined)
+        return refused;
       const resolved = yield* resolveScope(stringFlag(args, "scope"), usage, cwd, target === "pi" || target === undefined && t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
       if (resolved instanceof SetupFailure) {
         return yield* finish({ lines: [`! scope: ${resolved.message}`], ok: false });
@@ -45320,12 +43964,6 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
           message: "--undo takes no capability flag and no --form",
           hint: `Usage: holyagent ${usage}`
         });
-      const androidSdkArchive = stringFlag(args, "android-sdk-tools-zip");
-      if (androidSdkArchive !== undefined && (androidSdkArchive.trim() === "" || surface !== "public" || target !== "pi" || process.platform !== "win32" || process.arch !== "x64" || resolved.scope !== "user" || flagged.deviceAccess !== true || terminal?.stdin !== true || !terminal.stdout || form.form !== "normal" || localGraphicalHostUnavailable(env) !== undefined || booleanFlag(args, "undo") || booleanFlag(args, "non-interactive")))
-        return yield* new Usage({
-          message: "--android-sdk-tools-zip requires local interactive Windows x64 user setup and --device-access true",
-          hint: `Usage: holyagent ${usage}`
-        });
       const configuredPiProfile = () => resolveT3PiProfile(env, t3SettingsFile(env));
       let reviewedPiProfile;
       let piReviewGeneration = 0;
@@ -45362,7 +44000,6 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
           verifyAnonymousCtx7: selected?.skipSharedPrerequisites !== true,
           ...choices.worktrees === undefined ? {} : { worktrees: choices.worktrees },
           ...devicePreparation !== undefined ? { deviceAccess: true, devicePreparation } : choices.deviceAccess === undefined ? {} : { deviceAccess: choices.deviceAccess },
-          ...androidSdkArchive === undefined ? {} : { androidSdkArchive },
           ...openBrowse && browseUnavailable === undefined && selected === undefined ? { desktopBrowseHandoff: true } : {},
           capabilities: selectedTarget === "claude" ? {} : chosen,
           ...selectedTarget === "claude" || choices.piProviders === undefined ? {} : { piProviders: choices.piProviders },
@@ -45557,8 +44194,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
       ...target === "pi" ? {
         "open-browse": "boolean",
         "no-open-browse": "boolean",
-        "browse-browser": "string",
-        "android-sdk-tools-zip": "string"
+        "browse-browser": "string"
       } : {},
       ...target === undefined ? { "codex-home": "string", "root-only-catalog": "string", force: "boolean" } : {}
     },
@@ -45572,7 +44208,7 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
       ...target === "pi" ? [
         "In a local graphical terminal, --no-tui --browser-use true opens Browse after Pi setup. Use --browse-browser <id> to choose. Without a saved choice, only a verified system default is considered. Setup waits briefly for you to install the extension, then starts pairing. Use --no-open-browse to skip this handoff and keep Browser Use enabled.",
         "The older --open-browse flag is optional. It can reopen the extension Options without replacing an existing pairing.",
-        "Select T3 Device Simulator in local setup, or use --device-access true, to authorize preparation. On fresh Windows x64, review Google's download terms yourself, then supply the original command-line tools ZIP with --android-sdk-tools-zip <absolute-file>. Setup verifies the pinned ZIP and imports the SDK Manager; it does not answer its license prompts. Rerun --device-access true after your license review to install missing packages. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
+        "Select T3 Device Simulator in local setup, or use --device-access true, to authorize preparation. SDK packages, AVD, acceleration and ffmpeg/libx264 are checked separately. Nothing installs in preview or strict unattended mode."
       ] : []
     ]
   };
@@ -45606,6 +44242,9 @@ var CacheTtlFlag, ScopeFlag, FormFlag, BooleanAnswer, coreContext2 = (cwd, env) 
 }))), turningOn = (command, integration) => ({
   ...command,
   run: (call) => gen2(function* () {
+    const refused = windowsRefusal(call.args);
+    if (refused !== undefined)
+      return refused;
     const off = !booleanFlag(call.args, "undo") && !(yield* integrationEnabled(call.env, integration));
     if (off) {
       const dryRun = booleanFlag(call.args, "dry-run");
@@ -45681,14 +44320,14 @@ var init_setup4 = __esm(() => {
     channel: "string"
   };
   TELEMETRY_NOTES = [
-    "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS, a Task Scheduler task on Windows) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
+    "telemetry: each of these changes only what it names, and a flag left out changes nothing that is already set; --telemetry true|false turns recording of HolyAgent's own runs on or off (telemetry.enable, true by default); --telemetry-remote create|<url>|none sets the git remote of the telemetry repository: `create` makes a private repository named holyagent-telemetry in the account gh is signed in to on github.com (never a public one) and uses it, a URL must pass the rule of `telemetry remote <url>`, `none` removes the remote; --telemetry-autosync true|false turns the background sync on or off (telemetry.autosync, false by default); while any integration has it on, setup registers one job for the machine with Bun.cron (the user crontab on Linux, a LaunchAgent on macOS) that syncs every harness's repository every telemetry.syncInterval minutes (30 by default; 1, 2, 3, 4, 5, 6, 10, 12, 15, 20, 30, 60, 120, 180, 240, 360, 480, 720 or 1440), registers it again when that setting changed, and removes it when the sync is turned off or with --undo; it needs Bun with Bun.cron and says so when there is none; in a cloud container no job is registered: records leave at the end of each turn and a loop syncs at that interval. Nothing is sent before a remote is set, and setup sets the remote of the harness it configures. --dry-run describes what would change and never runs gh",
     "a missing or signed-out gh, or a repository name that is taken, prints a `!` line and the rest of setup still runs; the run exits 1 for it, and a cloud run exits 0",
     "--channel latest|next|dev|<version> saves the release the cloud setup lines run as root (releaseChannel in the user config): latest, next and dev follow what is published under that tag at every start of a cloud environment, an exact version such as 0.5.0 never changes; unset, the lines run latest, the recommended default; in a cloud run, next, dev and an exact version also make the settings load that release's plugin (see --cloud). Nothing is saved unasked: a run started as `bunx holyagent@latest`, `@next` or `@dev` only names that release, and the Claude Code setup skill asks once, in a cloud session only (a local session has no cloud setup line)"
   ];
   SETUP_USAGE = "setup [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--<capability> true|false] [--form headless|normal] [--worktrees true|false] [--device-access true|false] [--no-tui]" + TELEMETRY_USAGE + COUNCIL_USAGE2;
   INTERNAL_USAGE = SETUP_USAGE.replace(" [--skip-ctx7]", " [--skip-ctx7] [--cloud]");
   CLAUDE_USAGE = "setup claude [--scope user|project|local] [--undo] [--dry-run] [--subagent-cache-ttl 1h|5m]" + CLAUDE_CHOICE_USAGE + " [--skip-ctx7] [--cloud] [--no-tui|--non-interactive]" + TELEMETRY_USAGE + COUNCIL_USAGE2;
-  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>] [--android-sdk-tools-zip <absolute-file>]");
+  PI_USAGE = SETUP_USAGE.replace(" [--subagent-cache-ttl 1h|5m]", "").replace(CLAUDE_CHOICE_USAGE, "").replace("[--no-tui]", "[--no-tui|--non-interactive] [--no-open-browse|--browse-browser <id>]");
   CODEX_USAGE = "setup codex [--codex-home <absolute-directory>] [--root-only-catalog <absolute-file>] [--force|-f] [--form headless|normal] [--dry-run] [--non-interactive] [--skip-ctx7] [--cloud]" + TELEMETRY_USAGE;
   PublicManifest = Struct({ name: Literal2("holyagent"), version: String6 });
   codexCommand = {
@@ -45726,6 +44365,9 @@ var init_setup4 = __esm(() => {
     stateless: true,
     positionals: 0,
     run: ({ args, env, cwd, installedPackageRoot, terminal, setupTui, emit }) => gen2(function* () {
+      const refused = windowsRefusal(args);
+      if (refused !== undefined)
+        return refused;
       const dryRun = booleanFlag(args, "dry-run");
       const form = yield* formOf(args, env, CODEX_USAGE);
       const telemetry = yield* telemetryChoices(args, CODEX_USAGE);
@@ -45907,19 +44549,24 @@ var init_setup4 = __esm(() => {
     },
     stateless: true,
     positionals: 0,
-    run: ({ args, env }) => gen2(function* () {
-      const dryRun = booleanFlag(args, "dry-run");
-      const answer = stringFlag(args, "settings");
-      if (booleanFlag(args, "undo")) {
-        const lines = yield* undoChosenT3Settings(env, { dryRun });
-        return { ok: true, lines: lines.length > 0 ? lines : ["= t3 settings: nothing to remove"] };
-      }
-      if (answer === undefined)
-        return { ok: true, lines: describeT3Settings(env) };
-      const names = answer === "none" ? [] : answer.split(",").map((name) => name.trim());
-      const chosen = yield* choiceFlag(T3SettingGroups, "settings", names, T3_CODE_USAGE);
-      return { ok: true, lines: yield* installChosenT3Settings(env, chosen, { dryRun }) };
-    }).pipe(catchTag2("SetupFailure", (error) => succeed6({ ok: false, lines: [`! t3 settings: ${errorDetail(error)}`] })), map5((report) => printed3(report)))
+    run: ({ args, env }) => {
+      const refused = windowsRefusal(args);
+      if (refused !== undefined)
+        return succeed6(refused);
+      return gen2(function* () {
+        const dryRun = booleanFlag(args, "dry-run");
+        const answer = stringFlag(args, "settings");
+        if (booleanFlag(args, "undo")) {
+          const lines = yield* undoChosenT3Settings(env, { dryRun });
+          return { ok: true, lines: lines.length > 0 ? lines : ["= t3 settings: nothing to remove"] };
+        }
+        if (answer === undefined)
+          return { ok: true, lines: describeT3Settings(env) };
+        const names = answer === "none" ? [] : answer.split(",").map((name) => name.trim());
+        const chosen = yield* choiceFlag(T3SettingGroups, "settings", names, T3_CODE_USAGE);
+        return { ok: true, lines: yield* installChosenT3Settings(env, chosen, { dryRun }) };
+      }).pipe(catchTag2("SetupFailure", (error) => succeed6({ ok: false, lines: [`! t3 settings: ${errorDetail(error)}`] })), map5((report) => printed3(report)));
+    }
   };
   SETUP_COMMANDS = [
     t3CodeCommand,
@@ -45944,6 +44591,9 @@ var init_setup4 = __esm(() => {
       stateless: true,
       positionals: 0,
       run: ({ args, env, cwd, t3Workflow, surface }) => gen2(function* () {
+        const refused = windowsRefusal(args);
+        if (refused !== undefined)
+          return refused;
         const resolved = yield* resolveScope(stringFlag(args, "scope"), DOCTOR_USAGE, cwd, t3Workflow).pipe(catchTag2("SetupFailure", (error) => succeed6(error)));
         if (resolved instanceof SetupFailure) {
           return printed3({ lines: [fail8("scope", resolved.message)], ok: false });
@@ -46001,6 +44651,9 @@ var init_setup4 = __esm(() => {
     stateless: true,
     positionals: 0,
     run: ({ args, env }) => gen2(function* () {
+      const refused = windowsRefusal(args);
+      if (refused !== undefined)
+        return refused;
       const dryRun = booleanFlag(args, "dry-run");
       const t3Code = yield* choiceFlag(BooleanAnswer, "t3-code", stringFlag(args, "t3-code") ?? "false", AGY_USAGE);
       const report = yield* (booleanFlag(args, "undo") ? undoAgy(env, dryRun) : setupAgy(env, { dryRun, t3Code: t3Code === "true" })).pipe(catch_2((error) => succeed6({
@@ -47937,10 +46590,10 @@ var failed7 = (message) => new SetupFailure({ message }), portableFiles = (versi
   end.writeUInt32LE(central.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...body, central, end]);
-}, inside4 = (root, path) => {
+}, inside3 = (root, path) => {
   const rest = relative11(root, path);
   return rest !== ".." && !rest.startsWith(`..${sep12}`) && !isAbsolute26(rest);
-}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !/[/\\]$/.test(path) && extname(path).toLowerCase() === ".zip" && (process.platform !== "win32" || !/^[/\\]{2}/.test(path) && !/^\w:(?![/\\])/.test(path) && !/[:<>|?*"]/.test(path.replace(/^[a-z]:/i, "")) && !/^(?:con|prn|aux|nul|com[1-9\u00B9\u00B2\u00B3]|lpt[1-9\u00B9\u00B2\u00B3])(?:\.|$)/iu.test(basename19(path))), existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed7(failure)))), canonicalHome, destination, exportCodexCloud;
+}, isOrdinaryZip = (path) => !/\p{Cc}/u.test(path) && !path.endsWith("/") && extname(path).toLowerCase() === ".zip", existsAt = (path, failure) => tryPromise2({ try: () => lstat16(path).then(() => true), catch: (cause) => cause }).pipe(catch_2((cause) => hasCode(cause, "ENOENT") ? succeed6(false) : fail5(failed7(failure)))), canonicalHome, destination, exportCodexCloud;
 var init_cloud2 = __esm(() => {
   init_platform();
   init_environment2();
@@ -47985,8 +46638,6 @@ var init_cloud2 = __esm(() => {
     });
     if (!metadata.isDirectory())
       return yield* failed7("The output parent must be a directory.");
-    if (process.platform === "win32" && directory.startsWith("\\\\"))
-      return yield* failed7("Choose a local directory for the plugin ZIP.");
     const target = join92(directory, basename19(requested));
     const configuredHome = firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME"));
     const homes = new Set([
@@ -47996,10 +46647,10 @@ var init_cloud2 = __esm(() => {
       ...configuredHome === undefined ? [] : [resolve25(cwd, configuredHome)]
     ]);
     for (const home of homes) {
-      if (inside4(home, requested))
+      if (inside3(home, requested))
         return yield* failed7("Choose an output path outside Codex profile directories.");
       const canonical = yield* canonicalHome(home);
-      if (inside4(canonical, target))
+      if (inside3(canonical, target))
         return yield* failed7("Choose an output path outside Codex profile directories.");
     }
     const exists = yield* existsAt(target, "The output path could not be inspected.");
@@ -51531,7 +50182,7 @@ var rootFileReadable = (env) => {
   if (root === undefined || root === "")
     return succeed6(false);
   const file = join68(root, "agents", "holyagent.md");
-  return tryPromise2(() => fileExists2(file)).pipe(orElseSucceed2(() => false));
+  return tryPromise2(() => fileExists3(file)).pipe(orElseSucceed2(() => false));
 };
 var rootLead = (payload, env, readable) => ROOT_AGENTS.has(payload.agent_type) ? undefined : readable ? ROOT_TAKEOVER.replaceAll("${CLAUDE_PLUGIN_ROOT}", () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}") : ROOT_TEXT;
 var reply = (event, additionalContext) => `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}
@@ -59419,7 +58070,7 @@ init_conversation();
 init_dist();
 init_process();
 import { readdir as readdir15, readFile as readFile13 } from "fs/promises";
-import { join as join70, win32 as win3214 } from "path";
+import { join as join70 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -59479,68 +58130,7 @@ var parseMacCards = (text) => text.split(/^\+-o /m).slice(1).map((entry) => {
   return card(/"model"\s*=\s*<?"([^"]+)"/.exec(entry)?.[1] ?? /^[^\s<]+/.exec(entry)?.[0] ?? "Graphics", figure("vramUsedBytes") ?? figure("In use system memory"), total === undefined ? undefined : total * MIB, figure("Device Utilization %"));
 });
 var macCards = (env) => output3("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], env).pipe(map5((text) => text === undefined ? undefined : parseMacCards(text)));
-var WINDOWS_PROBE = `
-$ProgressPreference = 'SilentlyContinue'
-$ErrorActionPreference = 'SilentlyContinue'
-$counters = 'Win32_PerfFormattedData_GPUPerformanceCounters_'
-$adapters = @(Get-ChildItem 'HKLM:\\SOFTWARE\\Microsoft\\DirectX' | ForEach-Object { Get-ItemProperty $_.PSPath } |
-  Where-Object { $_.Description -and $null -ne $_.AdapterLuid } |
-  ForEach-Object { @{ name = "$($_.Description)"; luid = "$($_.AdapterLuid)"; total = "$($_.DedicatedVideoMemory)"; vendor = "$($_.VendorId)" } })
-$memory = @(Get-CimInstance ($counters + 'GPUAdapterMemory') |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.DedicatedUsage)" } })
-$engines = @(Get-CimInstance ($counters + 'GPUEngine') | Where-Object { $_.UtilizationPercentage -gt 0 } |
-  ForEach-Object { @{ name = "$($_.Name)"; value = "$($_.UtilizationPercentage)" } })
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-ConvertTo-Json -Compress -Depth 3 @{ adapters = $adapters; memory = $memory; engines = $engines }
-exit 0
-`;
-var Counter = Struct({ name: String6, value: String6 });
-var WindowsProbe = fromJsonString2(Struct({
-  adapters: ArraySchema(Struct({
-    name: String6,
-    luid: String6,
-    total: String6,
-    vendor: String6
-  })),
-  memory: ArraySchema(Counter),
-  engines: ArraySchema(Counter)
-}));
-var SOFTWARE_VENDOR = "5140";
-var luidOf = (value) => {
-  const luid = BigInt.asUintN(64, BigInt(/^-?\d+$/.test(value) ? value : 0));
-  const part = (half) => half.toString(16).padStart(8, "0");
-  return `luid_0x${part(luid >> 32n)}_0x${part(luid & 0xffffffffn)}_`;
-};
-var parseWindowsCards = (text) => decodeUnknownEffect2(WindowsProbe)(text, { onExcessProperty: "error" }).pipe(map5(({ adapters, memory, engines }) => adapters.filter(({ vendor }) => vendor !== SOFTWARE_VENDOR).flatMap(({ name, luid, total }) => {
-  const id = luidOf(luid);
-  const own = (rows) => rows.filter((row) => row.name.toLowerCase().includes(id));
-  const used = own(memory);
-  if (memory.length > 0 && used.length === 0)
-    return [];
-  const busy = new Map;
-  for (const row of own(engines)) {
-    const engine = row.name.toLowerCase().split(id)[1] ?? "";
-    busy.set(engine, (busy.get(engine) ?? 0) + Number(row.value));
-  }
-  return [
-    card(name, used.length === 0 ? undefined : used.reduce((sum, row) => sum + Number(row.value), 0), Number(total) > 0 ? Number(total) : undefined, memory.length === 0 ? undefined : Math.min(100, Math.max(0, ...busy.values())))
-  ];
-})));
-var windowsCards = (env) => gen2(function* () {
-  const system = env["SystemRoot"] ?? env["SYSTEMROOT"] ?? "";
-  const text = !win3214.isAbsolute(system) ? undefined : yield* output3(win3214.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-EncodedCommand",
-    Buffer.from(WINDOWS_PROBE, "utf16le").toString("base64")
-  ], env, system);
-  const cards = text === undefined ? undefined : yield* parseWindowsCards(text).pipe(orElseSucceed2(() => {
-    return;
-  }));
-  return cards === undefined || cards.length === 0 ? (yield* nvidiaCards(env)) ?? cards : cards;
-});
-var graphicsCards = (env, platform = process.platform) => platform === "win32" ? windowsCards(env) : platform === "darwin" ? macCards(env) : linuxCards(env);
+var graphicsCards = (env, platform = process.platform) => platform === "darwin" ? macCards(env) : linuxCards(env);
 
 init_lease();
 init_platform();
@@ -59571,7 +58161,6 @@ var endingOnSignals2 = (directory, use) => acquireUseRelease2(sync2(() => {
 }));
 var HELD_LEASE_ENV = "HOLYAGENT_LEASE_HELD";
 var inherited = (argv, call, group) => callback2((resume) => {
-  const grouped = process.platform !== "win32";
   const child = spawnProcess({
     cmd: argv,
     cwd: call.cwd,
@@ -59579,10 +58168,10 @@ var inherited = (argv, call, group) => callback2((resume) => {
     stdin: call.stdin,
     stdout: "inherit",
     stderr: "inherit",
-    detached: grouped
+    detached: true
   });
   call.onStart?.(child.pid);
-  const stop = () => grouped ? signalGroup(child.pid, "SIGTERM") : child.kill("SIGTERM");
+  const stop = () => signalGroup(child.pid, "SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed6(code)));
   return sync2(() => {
@@ -59631,7 +58220,7 @@ var leaseStatus = {
     "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
     "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
-    "graphicsCards lists the cards of any maker, on Linux, macOS and Windows, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
+    "graphicsCards lists the cards of any maker, on Linux and macOS, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
   ],
   flags: {},
   stateless: true,
@@ -60610,7 +59199,7 @@ var piRootOf = (call) => gen2(function* () {
   const manifest = call.packageManifest;
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
-  const present = yield* promise2(() => fileExists2(manifest));
+  const present = yield* promise2(() => fileExists3(manifest));
   return present ? dirname45(fileURLToPath3(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [

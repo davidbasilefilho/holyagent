@@ -36,10 +36,10 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/
 // The longest a sync may run: the CLI is stopped after it.
 const LIMIT = 900_000
 
-const uid = process.platform === "win32" ? undefined : process.getuid?.()
+const uid = process.getuid?.()
 
-// The account that runs this: its home, read from the account database and never from HOME or
-// USERPROFILE, which whoever starts the job sets, and the group id of its private group when it has
+// The account that runs this: its home, read from the account database and never from HOME, which
+// whoever starts the job sets, and the group id of its private group when it has
 // one (its primary group, named like the user), which a file it owns may be group-writable for.
 // Undefined when no home is found: nothing runs then.
 export interface Account {
@@ -58,7 +58,6 @@ export const privateGidFrom = (
 // Reads the account database for the user id of this process.
 export const account = (): Account | undefined => {
   try {
-    if (process.platform === "win32") return { home: userInfo().homedir }
     const user = process.getuid?.()
     if (user === undefined) return undefined
     const run = (command: string[]) => {
@@ -93,9 +92,8 @@ export const account = (): Account | undefined => {
 }
 
 // Why the account cannot rely on `path`, or undefined when it can: it is owned by another account,
-// others can write it, or its group can and the group is not the account's private group. Windows
-// has no owner or group bits to read. MISSING says there is nothing at the path, which no one is
-// told about.
+// others can write it, or its group can and the group is not the account's private group. MISSING
+// says there is nothing at the path, which no one is told about.
 const MISSING = "missing"
 const flaw = (path: string, privateGid: number | undefined) => {
   try {

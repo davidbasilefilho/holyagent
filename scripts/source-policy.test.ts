@@ -184,8 +184,6 @@ const PORT_FIXTURES: Readonly<Record<string, Allowed>> = {
 const WRAPPER =
   "is spawnProcess and spawnProcessSync, the one place that starts a process, as Bun.spawn on Bun and child_process on Node"
 const NODE_ONLY = "runs on Node, which has no Bun Shell"
-const WINDOWS_EXEC =
-  "makes a Windows-only call that needs execFile's timeout, output bound and kill signal, which spawnProcess does not give"
 const STREAMS =
   "drives its child through Node streams and events and kills its process tree; spawnProcess hands back Web streams, so moving it means rewriting its reader"
 const HANDLE =
@@ -203,7 +201,6 @@ const ONE_SHOT =
 const DIRECT_SPAWNS: Readonly<Record<string, string>> = {
   "packages/core/src/platform/process.ts": WRAPPER,
   "packages/core/tests/migration-files-publish.test.ts": ONE_SHOT,
-  "packages/core/src/state/migration-journal.ts": WINDOWS_EXEC,
   "packages/core/tests/migration-names.test.ts": ONE_SHOT,
   "packages/core/tests/migration-worktrees.test.ts": ONE_SHOT,
   "packages/core/src/state/process.ts": STREAMS,

@@ -97,7 +97,7 @@ export interface FormUnavailable {
 /** One system requirement of a capability, which doctor checks. */
 export type SystemNeed =
   | {
-      /** A graphical session: `DISPLAY` or `WAYLAND_DISPLAY` on Linux, assumed on macOS and Windows. */
+      /** A graphical session: `DISPLAY` or `WAYLAND_DISPLAY` on Linux, assumed on macOS. */
       readonly kind: "display"
     }
   | {
@@ -644,7 +644,7 @@ export const CAPABILITIES = [
   {
     name: "processes",
     feature: "processes",
-    // The package explicitly supports macOS and Linux, not native Windows.
+    // The package explicitly supports macOS and Linux.
     supportedPlatforms: ["darwin", "linux"],
     description: "Gives the root tools for background processes (@aliou/pi-processes)",
     skills: [],
