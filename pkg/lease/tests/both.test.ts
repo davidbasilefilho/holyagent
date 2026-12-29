@@ -324,7 +324,8 @@ describe.each(PAIRS)("%s first, then %s", (one, other) => {
     await runs(first)
     const second = await start(one, "second", {}, { slots: 1 })
     await waits(second)
-    const old = new Date(Date.now() - 31_000)
+    // Old enough to see a touch, and not so old that one could take the slot of the other before it.
+    const old = new Date(Date.now() - 22_000)
     const files = ["heavy-0.lease", placeOf(second)].map((name) => join(line, name))
     for (const file of files) await utimes(file, old, old)
     const isFresh = async (file: string) =>
