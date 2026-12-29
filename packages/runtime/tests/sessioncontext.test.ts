@@ -6,7 +6,6 @@ import {
   CONTEXT_BUDGET,
   legacyContext,
   ROOT_TAKEOVER,
-  ROOT_TEXT,
   sessionContext,
 } from "../src/cli/sessioncontext.ts"
 import { piContext } from "../src/hooks/pi-context.ts"
@@ -34,14 +33,8 @@ const bigStatus = (intents: number, assignments: number) => ({
   })),
 })
 
-test("the root text leaves room for the status under the budget in a cloud session", () => {
-  // The worst case: the root file cannot be read, so its text goes in. The takeover line is shorter.
-  const fixed = [ROOT_TEXT, CLOUD_IDENTITY].join("\n\n")
-  expect(fixed.length).toBeLessThanOrEqual(CONTEXT_BUDGET - 1000)
-})
-
 describe("the session context", () => {
-  const core = ROOT_TEXT
+  const core = ROOT_TAKEOVER
 
   test("a large realistic state stays within the budget, with the rows cut and counted", () => {
     const text = sessionContext(bigStatus(40, 30), core)
@@ -97,7 +90,7 @@ describe("the requirements of the Intent in use", () => {
   test("are cut to the first ones that fit, with a note naming holyagent-cli intent show", () => {
     const long = LONG.slice(0, 1000)
     const requirements = Array.from({ length: 60 }, (_, at) => `Requirement ${at}: ${long}`)
-    const text = sessionContext(bigStatus(40, 30), ROOT_TEXT, undefined, intent(requirements))
+    const text = sessionContext(bigStatus(40, 30), ROOT_TAKEOVER, undefined, intent(requirements))
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(text).toContain(`Requirement 0: ${long}`)
     expect(text).not.toContain("Requirement 59:")
@@ -131,7 +124,7 @@ describe("the requirements of the Intent in use", () => {
     }
     const long = LONG.slice(0, 1000)
     const requirements = Array.from({ length: 20 }, (_, at) => `Requirement ${at}: ${long}`)
-    const text = sessionContext(status, ROOT_TEXT, undefined, intent(requirements))
+    const text = sessionContext(status, ROOT_TAKEOVER, undefined, intent(requirements))
     expect(text.length).toBeLessThanOrEqual(CONTEXT_BUDGET)
     expect(text).toContain("intent-active")
     expect(text).toContain("Next: merge the open PR after checks pass.")
@@ -148,10 +141,11 @@ test("the context on legacy state leads with the root and names both steps of th
 describe("the cloud identity text", () => {
   test("counts against the budget and is carried by the legacy and bare contexts", () => {
     expect(
-      sessionContext(bigStatus(500, 500), ROOT_TEXT, undefined, undefined, CLOUD_IDENTITY).length,
+      sessionContext(bigStatus(500, 500), ROOT_TAKEOVER, undefined, undefined, CLOUD_IDENTITY)
+        .length,
     ).toBeLessThanOrEqual(CONTEXT_BUDGET)
-    expect(legacyContext(ROOT_TEXT, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
-    expect(bareContext(ROOT_TEXT, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
+    expect(legacyContext(ROOT_TAKEOVER, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
+    expect(bareContext(ROOT_TAKEOVER, CLOUD_IDENTITY)).toContain(CLOUD_IDENTITY)
   })
 })
 

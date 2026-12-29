@@ -1,4 +1,4 @@
-import { CLOUD_IDENTITY, CONTEXT_BUDGET, ROOT_TAKEOVER, ROOT_TEXT } from "../cli/sessioncontext.ts"
+import { CLOUD_IDENTITY, CONTEXT_BUDGET, ROOT_TAKEOVER } from "../cli/sessioncontext.ts"
 import { piRootText } from "../hooks/pi-context.ts"
 import { PI_ROOT_PROMPTS } from "../pi/root-prompt.ts"
 import { AGY_READ_BYTES, AGY_ROOT_TEXT } from "../setup/agy/instructions.ts"
@@ -115,18 +115,17 @@ const PI_FAMILIES = Object.keys(PI_ROOT_PROMPTS) as ReadonlyArray<PiFamily>
 
 /**
  * The size of each part a session start injects, for every family and harness, against the context
- * budget. Claude Code's hook adds the takeover line, or the root text where the file it names
- * cannot be read, and the cloud identity (cloud sessions only); the meter counts all three. Pi's
- * extension adds a family's root text to its `session` role, with its CLI command filled in for
- * `piRoot` (the installed package folder, whose length changes the size). HolyAgent registers no
- * Codex hook: its profile carries the root text (the `AGENTS.md` of the Codex home) and no status,
- * so its row keeps no headroom and counts bytes against Codex's own `project_doc_max_bytes`, the
- * size above which Codex warns at session start. The hook of `agy` sends the session to the root
- * agent's file, so its row counts that text against one read. On the other two the status and the
- * open-Intents notice come on top and are what the headroom is for. The hook fills
- * `${CLAUDE_PLUGIN_ROOT}` in the takeover line with the plugin folder, so the Claude row uses
- * `claudeRoot` for it when given and otherwise measures the placeholder, which `claudeRootFilled`
- * records. Pure: reads the same text the builders use.
+ * budget. Claude Code's hook adds the takeover line and the cloud identity (cloud sessions only).
+ * Pi's extension adds a family's root text to its `session` role, with its CLI command filled in
+ * for `piRoot` (the installed package folder, whose length changes the size). HolyAgent registers
+ * no Codex hook: its profile carries the root text (the `AGENTS.md` of the Codex home) and no
+ * status, so its row keeps no headroom and counts bytes against Codex's own
+ * `project_doc_max_bytes`, the size above which Codex warns at session start. The hook of `agy`
+ * sends the session to the root agent's file, so its row counts that text against one read. On the
+ * other two the status and the open-Intents notice come on top and are what the headroom is for.
+ * The hook fills `${CLAUDE_PLUGIN_ROOT}` in the takeover line with the plugin folder, so the Claude
+ * row uses `claudeRoot` for it when given and otherwise measures the placeholder, which
+ * `claudeRootFilled` records. Pure: reads the same text the builders use.
  */
 export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter => {
   const fill = (text: string): string =>
@@ -137,7 +136,6 @@ export const contextMeter = (piRoot: string, claudeRoot?: string): ContextMeter 
     claudeRootFilled: claudeRoot !== undefined,
     rows: [
       row("claude-5.6", "claude", [
-        ["root text", ROOT_TEXT],
         ["takeover", fill(ROOT_TAKEOVER)],
         ["cloud identity", CLOUD_IDENTITY],
       ]),

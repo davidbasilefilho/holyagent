@@ -24,7 +24,7 @@ export * from "@holyagent/core/state/local.ts"
 export * from "@holyagent/core/state/store.ts"
 
 // What `hook session-start` builds its context from, for a host that does not run the Claude hook:
-// the status and reconcile result, the root text, and the context builders.
+// the status and reconcile result, the takeover line, and the context builders.
 export { RESUMED, requirementsOf } from "./cli/hook.ts"
 export { resumeOf, statusOf } from "./cli/overview.ts"
 export {
@@ -34,7 +34,6 @@ export {
   type IntentRequirements,
   legacyContext,
   ROOT_TAKEOVER,
-  ROOT_TEXT,
   sessionContext,
 } from "./cli/sessioncontext.ts"
 

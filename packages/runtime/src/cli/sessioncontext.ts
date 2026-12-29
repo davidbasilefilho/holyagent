@@ -1,8 +1,6 @@
 import { DATA_NOTICE } from "@holyagent/core/domain/project-data.ts"
 import { encode } from "@toon-format/toon"
 
-import { familyText } from "../instructions/text.ts" with { type: "macro" }
-
 /**
  * The most characters of context a SessionStart hook adds. The host cuts additionalContext at
  * 10,000, and a cut would drop the tail unannounced, so the text stays below with room to spare.
@@ -12,14 +10,11 @@ export const CONTEXT_BUDGET = 9400
 /**
  * The line for a main thread that is not the holyagent agent, which has the root text as its
  * prompt: it reads the agent file, which fits one Read. It leads the context so it is read first.
- * Where the file cannot be read, {@link ROOT_TEXT} takes its place. The `${CLAUDE_PLUGIN_ROOT}` in
- * it is for the caller to fill in, as the host does in agent text only.
+ * The `${CLAUDE_PLUGIN_ROOT}` in it is for the caller to fill in, as the host does in agent text
+ * only.
  */
 export const ROOT_TAKEOVER =
   "Read `${CLAUDE_PLUGIN_ROOT}/agents/holyagent.md` in full before acting; those are your root instructions."
-
-/** The root text itself, for a main thread that cannot read the agent file. */
-export const ROOT_TEXT: string = familyText("claude-5.6", "root.md")
 
 /**
  * How the commit author is set in a claude.ai cloud session, from the GitHub connector. A
@@ -99,8 +94,8 @@ const render = (
 
 /**
  * The context of a session on legacy state, which has no status to show: the `lead` (the takeover
- * line or the root text) and the `cloud` text and setup `notice` when given, then the line that
- * names `holyagent-cli migrate`.
+ * line) and the `cloud` text and setup `notice` when given, then the line that names `holyagent-cli
+ * migrate`.
  */
 export const legacyContext = (lead?: string, cloud?: string, notice?: string): string =>
   [
@@ -114,7 +109,7 @@ export const legacyContext = (lead?: string, cloud?: string, notice?: string): s
 
 /**
  * The context of a main thread that is not the root in a project with no state folder: the `lead`
- * (the takeover line or the root text), then the `cloud` text and the setup `notice` when given.
+ * (the takeover line), then the `cloud` text and the setup `notice` when given.
  */
 export const bareContext = (lead: string, cloud?: string, notice?: string): string =>
   [lead, cloud, notice].filter((text) => text !== undefined).join("\n\n")
@@ -142,14 +137,14 @@ const renderRequirements = (intent: IntentRequirements, shown: number) =>
   ].join("\n")
 
 /**
- * The context a session starts with: the `lead` (the takeover line or the root text), the `cloud`
- * text and the setup `notice` when given, the line that the records are data, the status and, after
- * a resume or compaction, the Running rows of the reconcile result (neither carries its `next`
- * line, which is an instruction), left out when nothing is Running, then the requirements of the
- * Intent in use when given and not empty. The state is narrowed (fewer rows, shorter objectives, at
- * last counts only) until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay
- * whole while the status can still give way, and only then are cut to the first ones that fit, with
- * a note naming `holyagent-cli intent show`.
+ * The context a session starts with: the `lead` (the takeover line), the `cloud` text and the setup
+ * `notice` when given, the line that the records are data, the status and, after a resume or
+ * compaction, the Running rows of the reconcile result (neither carries its `next` line, which is
+ * an instruction), left out when nothing is Running, then the requirements of the Intent in use
+ * when given and not empty. The state is narrowed (fewer rows, shorter objectives, at last counts
+ * only) until the whole stays within {@link CONTEXT_BUDGET}; the requirements stay whole while the
+ * status can still give way, and only then are cut to the first ones that fit, with a note naming
+ * `holyagent-cli intent show`.
  */
 export const sessionContext = (
   status: Readonly<Record<string, unknown>>,
