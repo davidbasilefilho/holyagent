@@ -27,7 +27,7 @@ lockfile_platforms = ["linux-x64", "macos-arm64"]
 # The lease is a file in the OS temp folder that dies with its process; `lease run` passes the
 # command's exit code through.
 [vars]
-lease = "bun packages/runtime/src/cli/main.ts lease run --"
+lease = "bun pkg/runtime/src/cli/main.ts lease run --"
 
 [tasks.prepare]
 description = "Install the git hooks (skipped outside a git work tree, e.g. a `git archive` export)"
@@ -110,7 +110,7 @@ run = "{{vars.lease}} bun scripts/test-impact.ts run"
 # layer and the Pi package's bundles. `test` runs them on Bun; this runs the same files on Node,
 # which strips their TypeScript types itself, so both paths of the runtime layer are tested.
 description = "Run the shared-code tests (*.node.test.ts) on Node, the runtime of the Node fallback (docs/maintain/development.md)"
-run = "node --disable-warning=ExperimentalWarning --test \"packages/**/*.node.test.ts\""
+run = "node --disable-warning=ExperimentalWarning --test \"pkg/**/*.node.test.ts\""
 
 [tasks."test:timings"]
 description = "Run the test suite and rewrite scripts/test-timings.json with the measured per-file durations"
@@ -129,11 +129,11 @@ run = "bun scripts/test-os.ts"
 description = "Generate integrations, the Codex and agy payloads and the published Codex marketplace from the instruction and runtime sources"
 # The Codex marketplace reads the payload the first command writes, so it runs after it.
 run = [
-  "bun packages/runtime/scripts/codex-repository-skills.ts",
-  "bun packages/integrations/codex/build.ts",
-  "bun packages/integrations/agy/build.ts",
-  "bun packages/integrations/claude/build.ts",
-  "bun packages/integrations/pi/build.ts",
+  "bun pkg/runtime/scripts/codex-repository-skills.ts",
+  "bun pkg/integrations/codex/build.ts",
+  "bun pkg/integrations/agy/build.ts",
+  "bun pkg/integrations/claude/build.ts",
+  "bun pkg/integrations/pi/build.ts",
 ]
 
 [tasks."build:blood"]
@@ -152,12 +152,12 @@ env = { BLOOD_CPU = "generic", BLOOD_DB = "{{xdg_cache_home}}/holyagent-blood/{{
 
 [tasks."routing:refresh"]
 # Reads the benchmarks' publishers and MyPriors through Playwright from the environment, so it is not part of verify.
-description = "Rebuild the routing dataset from the primary sources into packages/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
+description = "Rebuild the routing dataset from the primary sources into pkg/core/src/routing/data (docs/maintain/routing-data-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/routing-data/refresh.ts"
 
 [tasks."pricing:refresh"]
 # Reads the vendors' own pricing pages over the network, so it is not part of verify.
-description = "Rebuild the API price table from the vendors' pricing pages into packages/core/src/pricing/data (docs/maintain/pricing-refresh.md); takes a new empty scratch directory"
+description = "Rebuild the API price table from the vendors' pricing pages into pkg/core/src/pricing/data (docs/maintain/pricing-refresh.md); takes a new empty scratch directory"
 run = "bun scripts/pricing/refresh.ts"
 
 [tasks.verify]
@@ -208,25 +208,25 @@ run = "bun scripts/update-dependencies.ts --check"
 description = "Run a command of the frontend benchmark, such as `run`, `status`, `judge-kit`, `report`, `export` or `compare` (arguments go to scripts/benchmark/main.ts; docs/maintain/benchmark.md)"
 run = "bun scripts/benchmark/main.ts"
 
-# The results site (packages/designbench-app). The build first exports the committed rounds the site shows.
+# The results site (apps/designbench-app). The build first exports the committed rounds the site shows.
 [tasks."designbench-app:build"]
 description = "Build the results site from the committed rounds"
-dir = "packages/designbench-app"
+dir = "apps/designbench-app"
 run = ["bun scripts/export-data.ts", "bunx --no-install vite build"]
 
 [tasks."designbench-app:dev"]
 description = "Run the results site on this machine and rebuild it as its files change"
-dir = "packages/designbench-app"
+dir = "apps/designbench-app"
 run = ["bun scripts/export-data.ts", "bunx --no-install vite dev"]
 
 [tasks."designbench-app:deploy"]
 # `deploy` needs the Cloudflare credentials, so only .github/workflows/designbench.yml runs it.
 description = "Run a command of the site's deploy script: `migrate-local` or `deploy`"
-run = "bun packages/designbench-app/scripts/deploy.ts"
+run = "bun apps/designbench-app/scripts/deploy.ts"
 
 [tasks."designbench-app:schema"]
-description = "Write the migration of a change to the site's schema (packages/designbench-app/src/server/schema.ts)"
-dir = "packages/designbench-app"
+description = "Write the migration of a change to the site's schema (apps/designbench-app/src/server/schema.ts)"
+dir = "apps/designbench-app"
 run = "bunx --no-install drizzle-kit generate"
 
 [tasks."history:collect"]

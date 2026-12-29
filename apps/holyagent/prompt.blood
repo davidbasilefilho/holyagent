@@ -18,7 +18,7 @@ priv struct Payload {
 }
 
 /// What is said to a main thread that is not the root, which has the root text as its prompt.
-/// This and CLOUD_IDENTITY are the texts of packages/runtime/src/cli/sessioncontext.ts, which the hooks
+/// This and CLOUD_IDENTITY are the texts of pkg/runtime/src/cli/sessioncontext.ts, which the hooks
 /// still written in TypeScript use; tests/hooks.test.ts fails when they differ.
 priv const TAKEOVER: str = "/agents/holyagent.md` in full before acting; those are your root instructions."
 

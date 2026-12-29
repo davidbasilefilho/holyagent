@@ -421,7 +421,7 @@ const publicPackages = () =>
   ["dist", "dist-standalone"].map(
     (dir) =>
       (
-        JSON.parse(read(`packages/integrations/pi/${dir}/package.json`)) as {
+        JSON.parse(read(`pkg/integrations/pi/${dir}/package.json`)) as {
           name: string
         }
       ).name,

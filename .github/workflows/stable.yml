@@ -54,8 +54,8 @@ jobs:
           set -euo pipefail
           version="$(jq -r .version package.json)"
           for dist in dist dist-standalone; do
-            test "$(jq -r .version "packages/integrations/pi/$dist/package.json")" = "$version"
-            (cd "packages/integrations/pi/$dist" && bun pm pack --destination "$RUNNER_TEMP")
+            test "$(jq -r .version "pkg/integrations/pi/$dist/package.json")" = "$version"
+            (cd "pkg/integrations/pi/$dist" && bun pm pack --destination "$RUNNER_TEMP")
           done
       - name: Publish package
         id: publish

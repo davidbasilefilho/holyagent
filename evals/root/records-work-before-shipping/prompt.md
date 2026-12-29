@@ -1,6 +1,6 @@
 ---
 description: Work that ends in an open pull request leaves an Intent, so another session can see what was done, decided and left. The prompt says nothing about records.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

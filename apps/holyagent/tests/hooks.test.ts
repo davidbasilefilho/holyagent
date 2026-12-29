@@ -9,7 +9,7 @@ import { $ } from "bun"
 // the same answer and leave the same files.
 const repository = join(import.meta.dir, "../../..")
 const program = join(repository, "dist/holyagent")
-const plugin = join(repository, "packages/integrations/claude/dist/holyagent")
+const plugin = join(repository, "pkg/integrations/claude/dist/holyagent")
 
 type Env = Record<string, string>
 

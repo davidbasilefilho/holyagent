@@ -48,14 +48,14 @@ const isPrereleaseChannel = Schema.is(PrereleaseChannel)
 export const readbackAttempts = 40
 
 /** The folder of the main package, `holyagent`, relative to the repository root. */
-export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
+export const MAIN_PACKAGE_DIRECTORY = "pkg/integrations/pi/dist"
 
 /**
  * The folder of the standalone skills package, relative to the repository root. It is published in
  * the same run as the main package, and unlike it has no dev channel history to resume from, so a
  * repeated run accepts an exact copy of what the registry already holds.
  */
-export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
+export const STANDALONE_PACKAGE_DIRECTORY = "pkg/integrations/pi/dist-standalone"
 
 /** The two packages one run publishes to a prerelease channel, always with the same version. */
 const DEV_CHANNEL_PACKAGES = ["pi-holyagent-skills", "holyagent"] as const

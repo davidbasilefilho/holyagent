@@ -104,7 +104,7 @@ export interface DirectSpawnConfig {
  * files its override frees from them.
  *
  * @example
- *   directSpawnConfig(text).allowed // ["packages/core/src/platform/process.ts", ...]
+ *   directSpawnConfig(text).allowed // ["pkg/core/src/platform/process.ts", ...]
  */
 export const directSpawnConfig = (text: string): DirectSpawnConfig => {
   const config = JSON.parse(text) as {

@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 
 import { $ } from "bun"
 
-const DIST = "packages/integrations/claude/dist"
+const DIST = "pkg/integrations/claude/dist"
 
 /** The files of a small plugin build, in the layout `generate()` writes below the dist folder. */
 export const pluginFiles = (version = "1"): Readonly<Record<string, string>> => ({

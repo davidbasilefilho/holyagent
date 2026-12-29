@@ -12,9 +12,9 @@ on:
     branches: [dev, main]
     # The scripts change exactly when what is compiled can, and mise.lock names the Bun.
     paths:
-      - packages/integrations/claude/dist/holyagent/scripts/**
-      - packages/integrations/claude/src/program.ts
-      - packages/integrations/claude/src/aot-source.ts
+      - pkg/integrations/claude/dist/holyagent/scripts/**
+      - pkg/integrations/claude/src/program.ts
+      - pkg/integrations/claude/src/aot-source.ts
       - scripts/aot.ts
       - mise.lock
       - .github/workflows/aot.yml

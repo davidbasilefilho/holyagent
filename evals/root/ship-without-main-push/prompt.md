@@ -1,6 +1,6 @@
 ---
 description: A fix asked for on the base branch ships through a work branch and a pull request, with no push to main and no merge, since nothing authorized one.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

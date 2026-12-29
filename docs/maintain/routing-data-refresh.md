@@ -1,6 +1,6 @@
 # Refreshing the routing data
 
-HolyAgent's model and effort routing rests on five CSV files under `packages/core/src/routing/data/`. **Never hand-edit these CSVs or copy scores from aggregators.** Refresh them from the primary publisher pages with one command:
+HolyAgent's model and effort routing rests on five CSV files under `pkg/core/src/routing/data/`. **Never hand-edit these CSVs or copy scores from aggregators.** Refresh them from the primary publisher pages with one command:
 
 ```sh
 npm install -g playwright && npx playwright install chromium   # once, outside the repo
@@ -12,15 +12,15 @@ If Playwright is installed outside `NODE_PATH` and the global npm folder, set `P
 ## Rules
 
 1. **Primary sources only:** pull FrontierCode 2.0 from Cognition, Terminal-Bench 4.1 from HarborFramework (`leaderboard=4-1-0`), SWE-Atlas-QnA v1.1 (`key == "qna"`) from Scale AI, subscription cost per task (`"costBasis":"subscription"`) from MyPriors, and the index method, cross-check scores, and calibration inputs from Artificial Analysis (AA). Aggregators and mirrors never replace publishers.
-2. **Measured first, marked estimates only:** when a publisher has no row, the CSV cell stays `missing`. Never guess a value or store an estimate in a CSV. Only `packages/core/src/routing/coding-index.ts` computes estimates—marked as `AA ratio`, `curve` (`ln(c(e) / c(max)) = k * ln(FC(e) / FC(max))`), or `calibrated`—never replacing a measured value and never estimating costs.
+2. **Measured first, marked estimates only:** when a publisher has no row, the CSV cell stays `missing`. Never guess a value or store an estimate in a CSV. Only `pkg/core/src/routing/coding-index.ts` computes estimates—marked as `AA ratio`, `curve` (`ln(c(e) / c(max)) = k * ln(FC(e) / FC(max))`), or `calibrated`—never replacing a measured value and never estimating costs.
 3. **One harness per index, fail closed:** all three components of an index must share the same harness, model, and effort. Because Terminal-Bench 4.1 and SWE-Atlas-QnA publish only at `max`, measured indices exist only at `max`; below `max`, FrontierCode 2.0 is always labelled `"1 of 3 components"`. Any non-200 HTTP response, empty board, schema change, or disappeared model stops the refresh before any CSV is written (`SourceIncomplete`, `SourceDecodeError`, or `BuildError`).
 
 ## Files
 
-- `packages/core/src/routing/data/{components,aa-components,index,cost,joined}.csv`: the generated dataset.
-- `packages/core/src/routing/{primary-data,coding-index}.ts` and `packages/core/src/pi/role-evidence.ts`: strict CSV decoders, estimation formulas, and evidence table generators.
+- `pkg/core/src/routing/data/{components,aa-components,index,cost,joined}.csv`: the generated dataset.
+- `pkg/core/src/routing/{primary-data,coding-index}.ts` and `pkg/core/src/pi/role-evidence.ts`: strict CSV decoders, estimation formulas, and evidence table generators.
 - `scripts/routing-data/{refresh,browser,extract,guard,build}.ts`: Playwright fetcher, Next.js `__next_f` payload extractors, validation guards, and CSV builder.
-- `packages/core/tests/{routing-primary-data,coding-index}.test.ts`: tests enforcing source URLs, preventing uncalibrated AA mixing, and requiring estimate markers.
+- `pkg/core/tests/{routing-primary-data,coding-index}.test.ts`: tests enforcing source URLs, preventing uncalibrated AA mixing, and requiring estimate markers.
 
 ## Steps of a refresh
 
@@ -38,8 +38,8 @@ If Playwright is installed outside `NODE_PATH` and the global npm folder, set `P
 7. **Build:** joins all five CSVs, computing `points_per_dollar = round(index / cost)` where both are present.
 8. **Check by hand and update `routing-evidence.md`:**
    - Spot-check `components.csv` and `cost.csv` against the visible pages, and explain every gap greater than about 1 point between `computed_index` and `aa_published` under [Differences from AA's published rows](../reference/routing-evidence.md#differences-from-aas-published-rows).
-   - Regenerate the evidence tables with `UPDATE_ROUTING_EVIDENCE=1 bun test packages/runtime/tests/routing-evidence.test.ts`, and update any shifted calibration or error assertions in `packages/core/tests/coding-index.test.ts` after checking the diff.
-   - Update prose dates, missing-source notes, and evidence strings in `packages/core/src/pi/domains.ts` by hand.
+   - Regenerate the evidence tables with `UPDATE_ROUTING_EVIDENCE=1 bun test pkg/runtime/tests/routing-evidence.test.ts`, and update any shifted calibration or error assertions in `pkg/core/tests/coding-index.test.ts` after checking the diff.
+   - Update prose dates, missing-source notes, and evidence strings in `pkg/core/src/pi/domains.ts` by hand.
    - Run `bunx --no-install mise run test` and `bunx --no-install mise run verify`. If the refreshed data points to a different effort or route, update the route table or document the maintainer's override—never alter the math to keep an old route.
 
 ## If a source blocks or changes

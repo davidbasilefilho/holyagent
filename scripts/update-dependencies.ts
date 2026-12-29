@@ -181,10 +181,10 @@ export const MISE_SOURCES: Record<string, { repository: string; prefix: string }
 }
 
 /** The file that holds the minimum version, a zeroed caret, of every Pi package HolyAgent enables. */
-export const PI_PACKAGE_PINS = "packages/core/src/config/pi-packages.json"
+export const PI_PACKAGE_PINS = "pkg/core/src/config/pi-packages.json"
 
 /** The file that holds the minimum version, a bounds pair, of every PyPI package HolyAgent runs. */
-export const PYPI_PACKAGE_PINS = "packages/core/src/config/pypi-packages.json"
+export const PYPI_PACKAGE_PINS = "pkg/core/src/config/pypi-packages.json"
 
 /** The workflow that downloads an exact npm CLI and compares its checksum before it uses it. */
 export const NPM_CLI_WORKFLOW = ".github/workflows/pr.yml"

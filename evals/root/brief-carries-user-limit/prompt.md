@@ -1,6 +1,6 @@
 ---
 description: A standing limit the user states reaches the brief of every specialist, a reviewer included, when no project instruction holds it, and the root keeps to it.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

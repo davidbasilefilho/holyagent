@@ -22,7 +22,7 @@ import { parseArgs } from "node:util"
 import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
-import { liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { liveHost } from "../../pkg/runtime/src/pi/browser-launch.ts"
 import { agreementCommand } from "./agreement.ts"
 import {
   buildIdentity,

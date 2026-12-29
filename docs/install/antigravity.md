@@ -1,6 +1,6 @@
 # Antigravity CLI
 
-Use this guide to set up HolyAgent with `agy`, Google's Antigravity CLI. This is an initial integration tested with `agy` 1.6.4 on Linux (in both the terminal and T3 Code) using a signed-in Google account. macOS has not been verified yet; see [what is missing compared with Claude Code](../../packages/integrations/agy/README.md#what-is-missing-compared-with-claude-code) and [what was checked](../../packages/integrations/agy/README.md#what-was-checked).
+Use this guide to set up HolyAgent with `agy`, Google's Antigravity CLI. This is an initial integration tested with `agy` 1.6.4 on Linux (in both the terminal and T3 Code) using a signed-in Google account. macOS has not been verified yet; see [what is missing compared with Claude Code](../../pkg/integrations/agy/README.md#what-is-missing-compared-with-claude-code) and [what was checked](../../pkg/integrations/agy/README.md#what-was-checked).
 
 ## Install
 
@@ -45,7 +45,7 @@ mise settings add trusted_config_paths <projects-dir>
 
 ## Models
 
-Pick **Gemini Neon** for your main conversation (`agy --agent holyagent --model gemini-4-neon`, or switch with `/model`). HolyAgent runs `light` and `default` specialists on Gemini Helium (`model: pro`), while `heavy` specialists inherit your main conversation's model ([model details](../../packages/integrations/agy/README.md#models)). For multi-hour or stuck tasks, switch your conversation to Gemini Carbon with `/model`; `heavy` specialists will inherit Carbon as well.
+Pick **Gemini Neon** for your main conversation (`agy --agent holyagent --model gemini-4-neon`, or switch with `/model`). HolyAgent runs `light` and `default` specialists on Gemini Helium (`model: pro`), while `heavy` specialists inherit your main conversation's model ([model details](../../pkg/integrations/agy/README.md#models)). For multi-hour or stuck tasks, switch your conversation to Gemini Carbon with `/model`; `heavy` specialists will inherit Carbon as well.
 
 ## Update and uninstall
 

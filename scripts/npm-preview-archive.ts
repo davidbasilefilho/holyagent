@@ -3,7 +3,7 @@ import { Effect, Schema } from "effect"
 
 import { type PreviewPackage, PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
-const piRoot = "packages/integrations/pi"
+const piRoot = "pkg/integrations/pi"
 // Room above the 25 MB the Pi package holds, so a package that suddenly doubles is still refused.
 const bytesLimit = 32 * 1024 * 1024
 const fileLimit = 512
@@ -100,8 +100,8 @@ const controls = [
   "scripts",
   "package.json",
   ":(glob)**/package.json",
-  ":(glob)packages/integrations/**/build.ts",
-  "packages/runtime/scripts/codex-repository-skills.ts",
+  ":(glob)pkg/integrations/**/build.ts",
+  "pkg/runtime/scripts/codex-repository-skills.ts",
 ]
 
 /** Reject a candidate's own CI, package, dependency, build or release-control changes. */

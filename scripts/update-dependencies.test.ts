@@ -639,11 +639,11 @@ describe("workspace-only lock refresh", () => {
     for (const file of [
       "package.json",
       "bun.lock",
-      "packages/core/package.json",
-      "packages/designbench-app/package.json",
-      "packages/runtime/package.json",
-      "packages/integrations/claude/package.json",
-      "packages/integrations/pi/package.json",
+      "pkg/core/package.json",
+      "apps/designbench-app/package.json",
+      "pkg/runtime/package.json",
+      "pkg/integrations/claude/package.json",
+      "pkg/integrations/pi/package.json",
     ]) {
       await Bun.write(join(root, file), Bun.file(join(repository, file)))
     }

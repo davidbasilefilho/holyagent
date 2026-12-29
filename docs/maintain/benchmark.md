@@ -79,7 +79,7 @@ Commit human evaluations from the results site as `benchmark/rounds/<round>/huma
 mise run benchmark -- agreement --round <id> [--rounds <dir>]
 ```
 
-Exits 1 if any vision/group cell differs by ≥ 300 points (1.5 stars) or reverses the winner. When that happens, **re-evaluate the judge** before trusting the round: inspect discrepant cells, author a new versioned rubric and judge prompt, re-judge blind until strong disagreements drop, and translate evaluation notes into reusable rules in `packages/runtime/src/instructions/shared/skills/`.
+Exits 1 if any vision/group cell differs by ≥ 300 points (1.5 stars) or reverses the winner. When that happens, **re-evaluate the judge** before trusting the round: inspect discrepant cells, author a new versioned rubric and judge prompt, re-judge blind until strong disagreements drop, and translate evaluation notes into reusable rules in `pkg/runtime/src/instructions/shared/skills/`.
 
 Key requirements distilled from rounds `web-3` through `web-20` cover layout stability (`R-DESIGN-STABLE`), 44×44 touch targets (`R-WEB-TOUCH-TARGET`), accessible names matching visible labels (`R-DESIGN-LABEL-IN-NAME`), mobile reachability and tab navigation (`R-DESIGN-REACH`, `R-DESIGN-WORK-OBJECT`), route entry transitions (`R-WEB-ROUTE-ENTRY`), desktop density and dedicated desktop layouts (`R-WEB-DESKTOP-FILL`, `R-WEB-DESKTOP-LAYOUT`), distinctive unified palettes and visible control affordances (`R-WEB-SYSTEM-CHARACTER`, `R-DESIGN-AFFORDANCE`, `R-DESIGN-ICONS`, `R-DESIGN-ACCENT`), adaptive spring motion (`R-DESIGN-MOTION-SPRING`, `R-DESIGN-MOTION-PRINCIPLES`), client-side date rendering (`R-WEB-BUILD-TIME`), batched contact-sheet visual captures (`R-DESIGN-PASSES`), and shell-safe file writes (`R-SHELL-READABLE`).
 
@@ -102,7 +102,7 @@ The runner creates `.holyagent-telemetry/` inside each HolyAgent workspace ([per
 
 ## The results site
 
-[`packages/designbench-app`](../../packages/designbench-app) (TanStack Start, Elysia, Drizzle on Cloudflare Workers + D1) serves committed `dev` rounds at [designbench.holyagent.workers.dev](https://designbench.holyagent.workers.dev).
+[`apps/designbench-app`](../../apps/designbench-app) (TanStack Start, Elysia, Drizzle on Cloudflare Workers + D1) serves committed `dev` rounds at [designbench.holyagent.workers.dev](https://designbench.holyagent.workers.dev).
 
 - **Evaluation:** sign in with GitHub (`src/server/guard.ts` allows the configured owner `DESIGNBENCH_ALLOWED_GITHUB_ID`/`LOGIN` or repo collaborators with `push`/`maintain` access via `DESIGNBENCH_MIN_PERMISSION`), score HolyAgent visions (4 groups × 5 visions + baseline comparison + pin annotations via `A`), and export via `GET /api/export/<round>` to `human/<id>.json`. Mark superseded rounds in `DEPRECATED_ROUNDS` (`src/shared/deprecated.ts`).
 - **Deploy:** `.github/workflows/designbench.yml` deploys from protected `dev` using environment `holyagent-designbench` (`CLOUDFLARE_API_TOKEN`, `DESIGNBENCH_GITHUB_CLIENT_SECRET`, variable `DESIGNBENCH_GITHUB_CLIENT_ID`). Local dev: `mise run designbench-app:build && mise run designbench-app:deploy migrate-local` (or `mise run designbench-app:dev`); schema migrations via `mise run designbench-app:schema`.

@@ -103,7 +103,7 @@ Running `holyagent setup` (or `holyagent setup pi`) opens an interactive termina
 
 ## Under the hood and verification status
 
-- **How rules load:** for Claude Code, Codex, and `agy`, HolyAgent loads `packages/runtime/src/instructions/t3-code.md` via `session-start`, `holyagent-cli status`, or `agy-session-start` only when running inside a T3 thread.
+- **How rules load:** for Claude Code, Codex, and `agy`, HolyAgent loads `pkg/runtime/src/instructions/t3-code.md` via `session-start`, `holyagent-cli status`, or `agy-session-start` only when running inside a T3 thread.
 - **How T3 runs Pi:** T3 Code launches `pi --mode rpc` (requiring Pi 0.80.5+) and attaches its MCP bridge via `T3_MCP_URL` and `T3_MCP_BEARER_TOKEN`. Model and effort pickers, checkpoints, rollback, `/compact`, the `$` skills menu, worktrees, diffs, pull request tools, and scheduled tasks work in T3 Code; "Auto-compact after" is Claude-only because Pi manages compaction itself.
 - **T3 tools filtered on Pi:** HolyAgent keeps `html_render`, `html_preview`, `preview_*`, `t3_preview_*`, and `device_*`, and deactivates T3's thread, orchestration, and scheduling tools (`delegate_task`, `create_threads`, `t3_thread_*`, `schedule_task`, `t3_pending_request`, etc.) so all Pi specialists run uniformly through `@tintinweb/pi-subagents`. Calling a deactivated tool directly or from `codemode` is refused.
 - **Verification status:**

@@ -1,4 +1,4 @@
-import { AA_BENCHMARKS } from "../../packages/core/src/routing/primary-data.ts"
+import { AA_BENCHMARKS } from "../../pkg/core/src/routing/primary-data.ts"
 import type {
   AaVariant,
   CognitionPayload,
@@ -12,7 +12,7 @@ import type {
  * step 7). Pure: the same inputs give the same text. The CSVs hold measured values only: a value a
  * source does not publish is `missing`, and an index whose three components are not all present is
  * `none`. The estimates are computed from them, with their mark, in
- * packages/core/src/routing/coding-index.ts.
+ * pkg/core/src/routing/coding-index.ts.
  */
 
 /** Everything the extractors read, and the retrieval date to stamp on every row. */

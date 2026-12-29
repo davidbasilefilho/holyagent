@@ -6,7 +6,7 @@ When no matching AOT build is ready, scripts fall back transparently to JavaScri
 
 ## Startup and fallback
 
-`packages/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
+`pkg/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
 
 JavaScript runs instead whenever:
 

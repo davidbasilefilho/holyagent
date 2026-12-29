@@ -112,7 +112,7 @@ It includes seven skills (`common-design`, `gui-design`, `tui-design`, `dev-serv
 
 ### Package version pins
 
-HolyAgent keeps minimum compatible ranges for third-party Pi packages in `packages/core/src/config/pi-packages.json` (updated only through `mise run deps:update`). Setup passes the lower bound without a leading caret—for example `npm:@juicesharp/rpiv-todo@2`. Your own `pi` version is never pinned.
+HolyAgent keeps minimum compatible ranges for third-party Pi packages in `pkg/core/src/config/pi-packages.json` (updated only through `mise run deps:update`). Setup passes the lower bound without a leading caret—for example `npm:@juicesharp/rpiv-todo@2`. Your own `pi` version is never pinned.
 
 - **Pi binary and agent-dir resolution:** setup checks T3 Code's configured **Binary path** when set, otherwise verifies the `pi` on `PATH` offline (skipping temporary package-runner copies and repo checkouts). It resolves Pi's agent directory in order: an absolute `--agent-dir` in T3 launch arguments, T3's `PI_CODING_AGENT_DIR`, your shell's `PI_CODING_AGENT_DIR`, and finally `~/.pi/agent`.
 - **Undo records:** setup stores recorded keys in `holyagent/setup-records.json` inside your Claude Code config folder, and refuses symlinked `.pi/` paths at project scope.

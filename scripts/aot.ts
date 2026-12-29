@@ -4,20 +4,20 @@ import { join } from "node:path"
 import { $ } from "bun"
 import { Console, Data, Effect } from "effect"
 
-import { download, fetchRecord } from "../packages/integrations/claude/src/aot-fetch.ts"
+import { download, fetchRecord } from "../pkg/integrations/claude/src/aot-fetch.ts"
 import {
   type AotRecord,
   GITHUB,
   programUrl,
   type Site,
-} from "../packages/integrations/claude/src/aot-record.ts"
+} from "../pkg/integrations/claude/src/aot-record.ts"
 import {
   buildId,
   COMPILE_OPTIONS,
   programSource,
-} from "../packages/integrations/claude/src/aot-source.ts"
-import { PROBE, SYSTEM } from "../packages/integrations/claude/src/aot.ts"
-import { jsonText } from "../packages/integrations/claude/src/files.ts"
+} from "../pkg/integrations/claude/src/aot-source.ts"
+import { PROBE, SYSTEM } from "../pkg/integrations/claude/src/aot.ts"
+import { jsonText } from "../pkg/integrations/claude/src/files.ts"
 
 // The ahead-of-time builds of the plugin's scripts (docs/maintain/aot-builds.md). The workflow runs
 // `source` and `published` once and `compile` on each system.

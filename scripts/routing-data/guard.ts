@@ -7,7 +7,7 @@
  */
 import { Data, Effect } from "effect"
 
-import { parseCsv } from "../../packages/core/src/routing/primary-data.ts"
+import { parseCsv } from "../../pkg/core/src/routing/primary-data.ts"
 
 /** A source did not answer, answered nothing, or no longer has a model the dataset has rows for. */
 export class SourceIncomplete extends Data.TaggedError("SourceIncomplete")<{

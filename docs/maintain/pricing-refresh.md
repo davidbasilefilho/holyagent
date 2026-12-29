@@ -1,6 +1,6 @@
 # Refreshing the API price table
 
-`packages/core/src/pricing/data/api-prices.csv` stores vendor API list prices per million tokens for telemetry cost comparison (never mixed with subscription [routing data](routing-data-refresh.md)). **Never edit the CSV by hand.**
+`pkg/core/src/pricing/data/api-prices.csv` stores vendor API list prices per million tokens for telemetry cost comparison (never mixed with subscription [routing data](routing-data-refresh.md)). **Never edit the CSV by hand.**
 
 ```sh
 bunx --no-install mise run pricing:refresh /path/to/new-empty-scratch-dir [optional-out-dir]
@@ -20,7 +20,7 @@ bunx --no-install mise run pricing:refresh /path/to/new-empty-scratch-dir [optio
 ## After a refresh
 
 1. Inspect the CSV diff.
-2. Run `bun test packages/core/tests/pricing.test.ts` (checks arithmetic, schema rules, and recorded Opus 5.5 / Sonnet 5.5 fixtures: 80.2423868 and 34.9346814 USD).
+2. Run `bun test pkg/core/tests/pricing.test.ts` (checks arithmetic, schema rules, and recorded Opus 5.5 / Sonnet 5.5 fixtures: 80.2423868 and 34.9346814 USD).
 3. Spot-check rows against vendor pages by eye (including Haiku 5.5 `long`, fast-mode rows, and `missing` cells).
 4. Commit the updated CSV.
 
@@ -28,4 +28,4 @@ bunx --no-install mise run pricing:refresh /path/to/new-empty-scratch-dir [optio
 
 Columns: `provider` (`anthropic`, `openai`, `zai`, `minimax`), `model` (lowercase, undated), `tier` (`standard` or `long`), `above_prompt_tokens` (100,000 Haiku 5.5; 272,000 OpenAI long-context models), `input`, `cache_read`, `output`, `cache_write_5m`, `cache_write_1h`, `cache_write_30m`, `cache_write_12h`, `fast_input`, `fast_output`, `us_multiplier` (1.1 on Claude 4.6+), `web_search_per_1k`, `source_url`, `retrieved`, `note`.
 
-`requestCost(model, usage, { geo, speed })` in `packages/core/src/pricing/prices.ts` prices single requests as `priced`, `partial` (e.g. OpenAI cache writes where 30m vs 12h is unknown), or `unpriced` (fast mode without fast price, unsupported `us` geo, Batch/Flex, or Kimi models whose vendor page renders prices via JS).
+`requestCost(model, usage, { geo, speed })` in `pkg/core/src/pricing/prices.ts` prices single requests as `priced`, `partial` (e.g. OpenAI cache writes where 30m vs 12h is unknown), or `unpriced` (fast mode without fast price, unsupported `us` geo, Batch/Flex, or Kimi models whose vendor page renders prices via JS).

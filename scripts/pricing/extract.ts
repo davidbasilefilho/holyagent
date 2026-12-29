@@ -13,7 +13,7 @@ import {
   type Price,
   type PriceRow,
   type Provider,
-} from "../../packages/core/src/pricing/prices.ts"
+} from "../../pkg/core/src/pricing/prices.ts"
 
 /** A page no longer has the table, header or sentence a reader depends on. */
 export class SourceChanged extends Data.TaggedError("SourceChanged")<{

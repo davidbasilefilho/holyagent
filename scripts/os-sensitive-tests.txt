@@ -9,63 +9,63 @@
 # A line may end in ` :: <pattern>` to run only the tests of that file whose full name matches it.
 
 # Paths, separators and long paths
-packages/runtime/tests/state-long-path.test.ts
-packages/runtime/tests/strict-lookup.test.ts
+pkg/runtime/tests/state-long-path.test.ts
+pkg/runtime/tests/strict-lookup.test.ts
 scripts/prepare-dev.test.ts
 scripts/bump-version.test.ts
 
 # Launchers, shims and the PATH lookup
-packages/runtime/tests/setup-chromium.test.ts
-packages/runtime/tests/setup-context7.test.ts
-packages/runtime/tests/setup-check.test.ts
-packages/runtime/tests/setup-ctx7-anonymous.test.ts
-packages/runtime/tests/setup-pi-launchers.test.ts
-packages/runtime/tests/setup-codex-tui-profile.test.ts
-packages/runtime/tests/setup-codex-cloud-route.test.ts
+pkg/runtime/tests/setup-chromium.test.ts
+pkg/runtime/tests/setup-context7.test.ts
+pkg/runtime/tests/setup-check.test.ts
+pkg/runtime/tests/setup-ctx7-anonymous.test.ts
+pkg/runtime/tests/setup-pi-launchers.test.ts
+pkg/runtime/tests/setup-codex-tui-profile.test.ts
+pkg/runtime/tests/setup-codex-cloud-route.test.ts
 
 # Setup on the host: files, modes, symlinks, packaged CLI, capabilities
-packages/runtime/tests/setup-device-toolchains.test.ts
-packages/runtime/tests/setup-t3-no-clobber.test.ts
-packages/runtime/tests/setup-files.test.ts
-packages/runtime/tests/setup-scope.test.ts
-packages/runtime/tests/setup-cli.test.ts
-packages/runtime/tests/setup-pi.test.ts
-packages/runtime/tests/setup-pi-registration.test.ts
-packages/runtime/tests/setup-tui-cli.test.ts
-packages/runtime/tests/setup-tui-load.test.ts
-packages/runtime/tests/setup-tui-capabilities.test.ts
-packages/runtime/tests/setup-codex-marketplace-upgrade.test.ts
-packages/runtime/tests/setup-codex-cloud.test.ts
-packages/integrations/codex/tests/setup.test.ts
+pkg/runtime/tests/setup-device-toolchains.test.ts
+pkg/runtime/tests/setup-t3-no-clobber.test.ts
+pkg/runtime/tests/setup-files.test.ts
+pkg/runtime/tests/setup-scope.test.ts
+pkg/runtime/tests/setup-cli.test.ts
+pkg/runtime/tests/setup-pi.test.ts
+pkg/runtime/tests/setup-pi-registration.test.ts
+pkg/runtime/tests/setup-tui-cli.test.ts
+pkg/runtime/tests/setup-tui-load.test.ts
+pkg/runtime/tests/setup-tui-capabilities.test.ts
+pkg/runtime/tests/setup-codex-marketplace-upgrade.test.ts
+pkg/runtime/tests/setup-codex-cloud.test.ts
+pkg/integrations/codex/tests/setup.test.ts
 
 # Shells, process spawning, pty and terminal output
-packages/runtime/tests/pi/browser-launch.test.ts
-packages/runtime/tests/pi/bash-shell.test.ts
-packages/integrations/pi/tests/bash.test.ts
-packages/integrations/pi/tests/extension.test.ts
-packages/runtime/tests/public-terminal-output.test.ts
-packages/runtime/tests/public-help.test.ts
-packages/runtime/tests/cli-output.test.ts
+pkg/runtime/tests/pi/browser-launch.test.ts
+pkg/runtime/tests/pi/bash-shell.test.ts
+pkg/integrations/pi/tests/bash.test.ts
+pkg/integrations/pi/tests/extension.test.ts
+pkg/runtime/tests/public-terminal-output.test.ts
+pkg/runtime/tests/public-help.test.ts
+pkg/runtime/tests/cli-output.test.ts
 
 # File locking, permissions and git worktrees
-packages/core/tests/migration-journal.test.ts
-packages/core/tests/migration-files.test.ts
-packages/core/tests/migration-files-publish.test.ts
-packages/core/tests/migration-worktrees.test.ts
-packages/core/tests/revocation.test.ts
-packages/runtime/tests/state-hook-locks.test.ts
-packages/integrations/claude/tests/hook-locks.test.ts
-packages/integrations/claude/tests/aot.test.ts
+pkg/core/tests/migration-journal.test.ts
+pkg/core/tests/migration-files.test.ts
+pkg/core/tests/migration-files-publish.test.ts
+pkg/core/tests/migration-worktrees.test.ts
+pkg/core/tests/revocation.test.ts
+pkg/runtime/tests/state-hook-locks.test.ts
+pkg/integrations/claude/tests/hook-locks.test.ts
+pkg/integrations/claude/tests/aot.test.ts
 # The rest of these two files is hook logic that does not depend on the OS.
-packages/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them
-packages/integrations/claude/tests/hooks-session.test.ts :: marker folder
-packages/runtime/tests/state-branch.test.ts
-packages/runtime/tests/state-branch-base.test.ts
-packages/runtime/tests/state-branch-dispatch.test.ts
-packages/runtime/tests/state-branch-lock.test.ts
-packages/runtime/tests/state-branch-merge.test.ts
-packages/runtime/tests/state-branch-migrate.test.ts
-packages/runtime/tests/state-branch-remote.test.ts
-packages/runtime/tests/state-mode.test.ts
-packages/runtime/tests/state-mode-exclude.test.ts
-packages/runtime/tests/operational-ownership.test.ts
+pkg/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them
+pkg/integrations/claude/tests/hooks-session.test.ts :: marker folder
+pkg/runtime/tests/state-branch.test.ts
+pkg/runtime/tests/state-branch-base.test.ts
+pkg/runtime/tests/state-branch-dispatch.test.ts
+pkg/runtime/tests/state-branch-lock.test.ts
+pkg/runtime/tests/state-branch-merge.test.ts
+pkg/runtime/tests/state-branch-migrate.test.ts
+pkg/runtime/tests/state-branch-remote.test.ts
+pkg/runtime/tests/state-mode.test.ts
+pkg/runtime/tests/state-mode-exclude.test.ts
+pkg/runtime/tests/operational-ownership.test.ts

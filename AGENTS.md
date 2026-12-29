@@ -13,12 +13,12 @@ Full setup, commands, hooks, and CI details live in [docs/maintain/development.m
 
 ## Code and verification
 
-- Follow Elysia/Eden habits on code you touch (no sweeping rewrites): define validation once as Effect `Schema` and export `export type X = typeof X.Type`; keep tagged errors small with only fields callers branch on; keep one concern per module with short noun names (no `Manager`, `Helper`, or `Util` suffixes); use early returns with brief reason comments when non-obvious; name tests with short behavior phrases and call public entries with real objects in-process (spawn a new process only when testing process behavior—`packages/runtime/tests/run-cli.ts` supports both).
-- Prefer web-standard APIs and Bun APIs over `node:`; isolate Node-fallback code in `packages/core/src/platform/`. Bun built-ins (`bun check`, `bun lint`, `bun fmt`) cover type checking, linting, and formatting—add another tool only for a gap they do not cover.
+- Follow Elysia/Eden habits on code you touch (no sweeping rewrites): define validation once as Effect `Schema` and export `export type X = typeof X.Type`; keep tagged errors small with only fields callers branch on; keep one concern per module with short noun names (no `Manager`, `Helper`, or `Util` suffixes); use early returns with brief reason comments when non-obvious; name tests with short behavior phrases and call public entries with real objects in-process (spawn a new process only when testing process behavior—`pkg/runtime/tests/run-cli.ts` supports both).
+- Prefer web-standard APIs and Bun APIs over `node:`; isolate Node-fallback code in `pkg/core/src/platform/`. Bun built-ins (`bun check`, `bun lint`, `bun fmt`) cover type checking, linting, and formatting—add another tool only for a gap they do not cover.
 - Target the original T3 Code (`pingdotgg/t3code`); the maintainer also uses a fork, and nothing that exists only in the fork may be relied on.
 - Any value duplicated across two places needs one source and a drift test.
 - Run all tasks through `bunx --no-install mise run <task>`, and never hand-edit generated files, lockfiles, versions, routing CSVs, or API price CSVs. Done means `mise run verify` passes; before pushing, run type-check, lint, and tests for changed code without overloading the machine.
-- Before editing model-facing instruction text, open `instruction-writing` and read [packages/runtime/AGENTS.md](packages/runtime/AGENTS.md). Published skill descriptions live in `packages/runtime/src/instructions/skill-catalog.ts`; compare generated host packages after editing.
+- Before editing model-facing instruction text, open `instruction-writing` and read [pkg/runtime/AGENTS.md](pkg/runtime/AGENTS.md). Published skill descriptions live in `pkg/runtime/src/instructions/skill-catalog.ts`; compare generated host packages after editing.
 
 ## Blood
 
@@ -40,6 +40,6 @@ Full setup, commands, hooks, and CI details live in [docs/maintain/development.m
 ## Dependencies, data tables, and README
 
 - Change dependencies only via `mise run deps:update` (overrides `.claude/skills/upgrade-deps` and `bun-prefs`).
-- Refresh routing evidence only via `mise run routing:refresh <new-empty-scratch-dir>` ([docs/maintain/routing-data-refresh.md](docs/maintain/routing-data-refresh.md)): publisher scores first, cost from MyPriors, index method from AA, and unpublished values stay `missing`. Only `packages/core/src/routing/coding-index.ts` estimates missing gaps—always marked, never replacing measured values, never hand-written. Routed model follows the full index at `max`; effort follows FrontierCode 2.0 labelled `"1 of 3 components"` wherever shown.
+- Refresh routing evidence only via `mise run routing:refresh <new-empty-scratch-dir>` ([docs/maintain/routing-data-refresh.md](docs/maintain/routing-data-refresh.md)): publisher scores first, cost from MyPriors, index method from AA, and unpublished values stay `missing`. Only `pkg/core/src/routing/coding-index.ts` estimates missing gaps—always marked, never replacing measured values, never hand-written. Routed model follows the full index at `max`; effort follows FrontierCode 2.0 labelled `"1 of 3 components"` wherever shown.
 - Refresh API prices only via `mise run pricing:refresh <new-empty-scratch-dir>` ([docs/maintain/pricing-refresh.md](docs/maintain/pricing-refresh.md)) from each vendor's own pricing page, never by hand or from an aggregator; unpublished prices stay `missing`, and routing data never holds API prices.
 - Keep `README.md` concise, put detail in `docs/` with links, and use emoji on section headings only (never items).

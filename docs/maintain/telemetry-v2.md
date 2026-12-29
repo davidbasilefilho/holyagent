@@ -6,17 +6,17 @@ Design specification for session-level telemetry: prompts, token mixes, API-equi
 
 **No command collects or writes v2 session records yet.** V1–V4 are built and tested; V5–V9 are planned.
 
-| Step | Scope                                                                              | Status                                               |
-| ---- | ---------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| V1   | Session schema (`schema: 2`), histograms, hashed session keys, builder, aggregator | Built (`packages/runtime/src/telemetry/v2/`)         |
-| V2   | API-equivalent session pricing (`loadPricer` via `requestCost`)                    | Built (`packages/runtime/src/telemetry/v2/price.ts`) |
-| V3   | Sync commits under configured user Git identity                                    | Built (`packages/runtime/src/telemetry/author.ts`)   |
-| V4   | Per-machine folder layout, conflict-free merging, `events/` migration, READMEs     | Built (`packages/runtime/src/telemetry/`)            |
-| V5   | Claude Code session collector and `holyagent-cli telemetry collect`                | Planned                                              |
-| V6   | Pi session collector                                                               | Planned                                              |
-| V7   | Codex rollout collector and `telemetry usage` support                              | Planned                                              |
-| V8   | Exact hook/extension timing signals and Claude `SessionStart` `fork` matcher       | Planned                                              |
-| V9   | Antigravity (`agy`) session collector                                              | Planned                                              |
+| Step | Scope                                                                              | Status                                          |
+| ---- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
+| V1   | Session schema (`schema: 2`), histograms, hashed session keys, builder, aggregator | Built (`pkg/runtime/src/telemetry/v2/`)         |
+| V2   | API-equivalent session pricing (`loadPricer` via `requestCost`)                    | Built (`pkg/runtime/src/telemetry/v2/price.ts`) |
+| V3   | Sync commits under configured user Git identity                                    | Built (`pkg/runtime/src/telemetry/author.ts`)   |
+| V4   | Per-machine folder layout, conflict-free merging, `events/` migration, READMEs     | Built (`pkg/runtime/src/telemetry/`)            |
+| V5   | Claude Code session collector and `holyagent-cli telemetry collect`                | Planned                                         |
+| V6   | Pi session collector                                                               | Planned                                         |
+| V7   | Codex rollout collector and `telemetry usage` support                              | Planned                                         |
+| V8   | Exact hook/extension timing signals and Claude `SessionStart` `fork` matcher       | Planned                                         |
+| V9   | Antigravity (`agy`) session collector                                              | Planned                                         |
 
 ## Privacy guarantees
 
@@ -56,8 +56,8 @@ README.md, summary.json                    # derived across all machines (cloud 
 
 Each collector maps host transcripts into neutral events (`input`, `request`, `toolStart`, `toolEnd`, `hook`, `agentStart`, `agentEnd`, `compaction`, `interrupt`, `stop`) fed to `buildSession`, tracking incremental state in local `collect.json` (skipping files > 128 MiB):
 
-- **V5 (Claude Code):** extend `packages/runtime/src/usage/claude.ts` over `~/.claude/projects/` and `subagents/agent-*.jsonl`, deduplicating by `message.id`, reading `origin`/`turnOrigin`/`queue-operation` when present, `hookInfos[].durationMs`, and `CLAUDE_CODE_REMOTE=true` for `cloud`.
+- **V5 (Claude Code):** extend `pkg/runtime/src/usage/claude.ts` over `~/.claude/projects/` and `subagents/agent-*.jsonl`, deduplicating by `message.id`, reading `origin`/`turnOrigin`/`queue-operation` when present, `hookInfos[].durationMs`, and `CLAUDE_CODE_REMOTE=true` for `cloud`.
 - **V6 (Pi):** read `~/.pi/agent/sessions/`, fold compaction/branch summaries into totals, avoid double-counting `parentSession` forks, and verify steering classification against a recorded session.
 - **V7 (Codex):** read `~/.codex/sessions/<Y>/<M>/<D>`, compute per-request deltas from `token_count` (`uncachedInput = input_tokens - cached_input_tokens`), fold child threads, and wire into `telemetry usage` (no Codex hooks; [hooks](../guide/hooks.md#codex-hooks)).
-- **V8 (Timing signals & `fork`):** add `fork` to Claude's `SessionStart` matcher (`packages/integrations/claude/src/generate.ts`) and emit hashed local timing lines from existing `UserPromptSubmit`/`Stop` hooks and Pi extension events (`tool_execution_end.durationMs`, `streamingBehavior`) without adding new hook processes.
-- **V9 (Antigravity):** inspect live `agy` `transcript.jsonl` / `transcript_full.jsonl` fields (`packages/core/src/usage/agy-thread.ts`) and build `collect/agy.ts`, marking unrecorded fields as not measured (may land before V6–V8).
+- **V8 (Timing signals & `fork`):** add `fork` to Claude's `SessionStart` matcher (`pkg/integrations/claude/src/generate.ts`) and emit hashed local timing lines from existing `UserPromptSubmit`/`Stop` hooks and Pi extension events (`tool_execution_end.durationMs`, `streamingBehavior`) without adding new hook processes.
+- **V9 (Antigravity):** inspect live `agy` `transcript.jsonl` / `transcript_full.jsonl` fields (`pkg/core/src/usage/agy-thread.ts`) and build `collect/agy.ts`, marking unrecorded fields as not measured (may land before V6–V8).
