@@ -295,7 +295,8 @@ console.log(await Effect.runPromise(ownsHome({ HOME: home, ...${JSON.stringify(e
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ])
-    expect(err).toBe("")
+    // Bun itself warns here of a slow disk, so only the exit code says that the runner failed.
+    expect(await child.exited, err).toBe(0)
     return out.trim() === "true"
   }
 
