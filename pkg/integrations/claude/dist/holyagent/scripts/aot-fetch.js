@@ -6909,15 +6909,7 @@ var writeFileAtomic = (file, text, options = {}) => {
   }).pipe(andThen2(step(() => renameSync(temporary, file))), ensuring2(try_2(() => rmSync(temporary, { force: true })).pipe(ignore2)));
 };
 
-import { join as join2 } from "path";
-var SYSTEM = `${process.platform}-${process.arch}`;
-var NATIVE = `${SYSTEM}-native`;
-var PROBE = "probe";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
-var nativeApproval = (program) => `${program}.any.ok`;
-var recordFile = (folder, id) => join2(folder, `${id}.json`);
-var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+(?:-native)?\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)
@@ -6927,6 +6919,15 @@ var approval = (program) => {
   return `${program}.${Bun.hash(seen.join(`
 `)).toString(36)}.ok`;
 };
+
+import { join as join2 } from "path";
+var SYSTEM = `${process.platform}-${process.arch}`;
+var NATIVE = `${SYSTEM}-native`;
+var PROBE = "probe";
+var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
+var nativeApproval = (program) => `${program}.any.ok`;
+var recordFile = (folder, id) => join2(folder, `${id}.json`);
+var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+(?:-native)?\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
 
 class AotUnavailable extends TaggedError2("AotUnavailable") {
 }
@@ -7077,7 +7078,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-6e85b139899c", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-d255162067b1", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));
