@@ -8929,6 +8929,7 @@ class ShipRequired extends TaggedError2("ShipRequired") {
 var GIB = 1024 ** 3;
 var WRITER_MEMORY_BYTES = 1.5 * GIB;
 var HEAVY_MEMORY_BYTES = 2 * GIB;
+var KEPT_FROM_HEAVY_BYTES = 8 * GIB;
 
 class LeaseIo extends TaggedError2("LeaseIo") {
   get message() {
@@ -8946,6 +8947,7 @@ var HeavyJob = Struct({
   disk: optionalKey2(Boolean3),
   minutes: optionalKey2(Finite),
   asLastTime: optionalKey2(Boolean3),
+  memory: optionalKey2(Finite),
   turn: optionalKey2(String5),
   until: optionalKey2(Finite),
   from: optionalKey2(Conversation)
@@ -8957,7 +8959,10 @@ var Order = Struct({
   at: Finite
 });
 var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
-var Took = Struct({ minutes: Finite });
+var Took = Struct({
+  minutes: optionalKey2(Finite),
+  memory: optionalKey2(Finite)
+});
 var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 
 import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync6, statSync as statSync6 } from "fs";
