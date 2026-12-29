@@ -6,11 +6,14 @@ import type {
 import { Clock, Effect } from "effect"
 
 import { longCallLine, pauseLine } from "../../../runtime/src/hooks/elapsed.ts"
+import { type Step, visualsLine } from "../../../runtime/src/hooks/visuals.ts"
 
 /** What {@link registerSessionClock} needs from the extension. */
 export interface SessionClockOptions {
   /** True while HolyAgent is switched off for the session, which adds no line. */
   readonly off: () => boolean
+  /** True for a root in T3 Code, where an answer can come with a visual. */
+  readonly draws: () => boolean
   /** Makes the message that carries a line, as the extension's other notices are made. */
   readonly notice: (text: string) => NonNullable<BeforeAgentStartEventResult["message"]>
 }
@@ -24,10 +27,32 @@ const lastReply = (ctx: ExtensionContext): number | undefined => {
 }
 
 /**
- * Registers the lines that let the model see the time, which Pi shows only to the person: the pause
- * before a message that comes a while after the last reply, and how long a slow call took. A line
- * about a call goes at the end of its result, so the text sent before it stays as it was and the
- * provider's cache holds. The handlers never throw into Pi: what they cannot read leaves no line.
+ * The steps of the session's branch, newest first. A visual can also be drawn by a script, whose
+ * call has the name of the tool only in its code.
+ */
+function* branchSteps(ctx: ExtensionContext): Generator<Step> {
+  for (const item of ctx.sessionManager.getBranch().toReversed()) {
+    if (item.type !== "message") continue
+    if (item.message.role === "user") yield "asked"
+    if (item.message.role === "assistant")
+      yield item.message.content.map((part) =>
+        part.type === "text"
+          ? { text: part.text }
+          : {
+              drew:
+                part.type === "toolCall" &&
+                /__html_render\b/.test(`${part.name} ${JSON.stringify(part.arguments)}`),
+            },
+      )
+  }
+}
+
+/**
+ * Registers the lines that tell the model what Pi shows only to the person: the pause before a
+ * message that comes a while after the last reply, how many of the last longer answers in T3 Code
+ * had no visual, and how long a slow call took. A line about a call goes at the end of its result,
+ * so the text sent before it stays as it was and the provider's cache holds. The handlers never
+ * throw into Pi: what they cannot read leaves no line.
  */
 export const registerSessionClock = (pi: ExtensionAPI, options: SessionClockOptions): void => {
   const started = new Map<string, number>()
@@ -40,8 +65,11 @@ export const registerSessionClock = (pi: ExtensionAPI, options: SessionClockOpti
     quiet(
       Effect.gen(function* () {
         const repliedAt = yield* Effect.try(() => lastReply(ctx))
-        const line = pauseLine(repliedAt, yield* Clock.currentTimeMillis)
-        return line === undefined ? undefined : { message: options.notice(line) }
+        const lines = [
+          pauseLine(repliedAt, yield* Clock.currentTimeMillis),
+          options.draws() ? visualsLine(branchSteps(ctx)) : undefined,
+        ].filter((line) => line !== undefined)
+        return lines.length === 0 ? undefined : { message: options.notice(lines.join("\n\n")) }
       }),
     ),
   )
