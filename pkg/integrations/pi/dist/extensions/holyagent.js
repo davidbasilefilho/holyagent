@@ -21679,7 +21679,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join19, resolve as resolve8 } from "node:path";
-var version = "0.6.3";
+var version = "0.6.4";
 var package_default = {
   name: "holyagent",
   version,
@@ -42733,7 +42733,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-d3fb9569f5d2", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-8122e5b96c92", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

@@ -15,7 +15,7 @@ import {
 } from "./e25gsn98.js";
 import {
   version
-} from "./myvykdbg.js";
+} from "./rmnq7jqe.js";
 import {
   TaggedError
 } from "./jk1rn0b5.js";
