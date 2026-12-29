@@ -479,6 +479,7 @@ describe("holyagent doctor", () => {
       "FAIL bun: ",
       "FAIL ctx7:",
       "FAIL setti",
+      "~ screen: ",
       "~ pi: not ",
     ])
     expect(report.lines[2]).toContain(settingsFile())
@@ -495,7 +496,7 @@ describe("holyagent doctor", () => {
     expect(report.ok).toBe(true)
     expect(report.lines).toContain("= ctx7 0.13.1: anonymous public documentation verified")
     const lines = report.lines
-    expect(lines.slice(-4, -1)).toEqual([
+    expect(lines.slice(-5, -2)).toEqual([
       "ok   bun: /fake/bin/bun",
       "ok   ctx7: /fake/bin/ctx7",
       `ok   settings: ${settingsFile()}`,

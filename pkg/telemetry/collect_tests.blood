@@ -1,4 +1,4 @@
-/// Collects the sessions of `fixtures/claude` into a repository in memory. `ZEBRA-MARK` stands there in every field that a
+/// Collects the sessions of the folders of `fixtures` that are named after a host into a repository in memory. `ZEBRA-MARK` stands there in every field that a
 /// person, a project or a tool could have filled.
 namespace telemetry
 
@@ -17,12 +17,13 @@ priv const SOON: i64 = 1_796_300_610_000_000_000
 
 priv const LATER: i64 = 1_796_473_410_000_000_000
 
-/// The files of the made-up sessions, the one with a copy of another last.
-priv fn transcripts() -> Vec<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+/// The files of the made-up sessions of a host, those with a copy of another last.
+priv fn transcripts(harness: Harness = .Claude) -> Vec<(str, str)> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let paths: Vec<str> = []
-    files_in("$FIXTURES/claude", mut paths)
+    files_in("$FIXTURES/${harness.name()}", mut paths)
+    paths.sort()
     let files: Vec<(str, str)> = []
-    for path in paths { files.push(("claude${path["$FIXTURES/claude".len()..]}", std.sys.Fs.read_text(path)?)) }
+    for path in paths { files.push((path["$FIXTURES/".len()..].clone(), std.sys.Fs.read_text(path)?)) }
     files
 }
 
@@ -33,9 +34,9 @@ priv fn put(files: Vec<(str, str)>) -> () needs { std.sys.Fs } fails { std.sys.I
     }
 }
 
-priv fn job() -> Job {
+priv fn job(harness: Harness = .Claude) -> Job {
     Job {
-        harness: .Claude, from: "claude", folder: "out", memory: "out/.collect", machine: "0123456789ab", environment: .Local, os: .Linux, version: "0.5.3", seconds: .None
+        harness, from: harness.name().clone(), folder: "out", memory: "out/.collect", machine: "0123456789ab", environment: .Local, os: .Linux, version: "0.5.3", seconds: .None
     }
 }
 
@@ -54,20 +55,25 @@ priv fn sessions() -> Vec<Session> needs { std.sys.Fs } {
     all
 }
 
+/// The record of the session `id` of a host.
+priv fn session_with(harness: Harness, id: str) -> Session needs { std.sys.Fs } {
+    let key = session_key(harness, id)
+    [it.clone() for it in sessions() if it.key == key][0].clone()
+}
+
 test "tells what happened in a session of Claude Code" {
     let files: Vec<(str, str)> = []
     provide { std.sys.SystemFs } { files = transcripts()? }
     provide { std.sys.MemFs, ClockAt(SOON) } {
         put(files)?
         assert collect(job())? == Collected { written: 2, unreadable: 0, left: 0 }
-        let key = session_key(.Claude, "one-$MARK")
-        let one = [it.clone() for it in sessions() if it.key == key][0].clone()
+        let one = session_with(.Claude, "one-$MARK")
         assert one.prompts == PromptCounts { autonomous_turns: 2, first: 1, follow_up: 2, steering: 1 }
         assert (one.main_usage.calls, one.agent_usage.calls) == (8, 2)
         assert (one.main_usage.output, one.main_usage.cache_write, one.main_usage.cache_write_1h) == (544, 250, 100)
         assert one.agents == Agents { by_type: in_order(one.agents.by_type), completed: 1, failed: 0, spawned: 2, stopped: 1, unfinished: 0 }
         assert std.json.encode(one.agents.by_type) == r#"{"default-writer":1,"other":1}"#
-        assert std.json.encode(one.counts) == r#"{"compactions":1,"hookRuns":{"stop":1},"interrupts":1,"toolCalls":{"agent":2,"mcp":1,"other":1,"shell":1},"toolErrors":{"mcp":1}}"#
+        assert std.json.encode(one.counts) == r#"{"compactions":1,"hookRuns":{"other":1,"postToolUse":1,"preToolUse":1,"stop":1},"interrupts":1,"toolCalls":{"agent":2,"mcp":1,"other":1,"shell":1},"toolErrors":{"mcp":1}}"#
         assert std.json.encode(one.models.keys()) == r#"["claude-haiku-5-5","claude-opus-5-5","other"]"#
         // What Claude Code measured, and the two times that the agent was at work afterwards without a prompt.
         assert one.prompt_rows[0].ms == 54_000 + 2000 + 3000
@@ -93,17 +99,19 @@ test "counts what two sessions have in common once" {
 }
 
 test "writes no word of a transcript" {
-    let files: Vec<(str, str)> = []
-    provide { std.sys.SystemFs } { files = transcripts()? }
-    provide { std.sys.MemFs, ClockAt(SOON) } {
-        put(files)?
-        let _ = collect(job())?
-        let paths: Vec<str> = []
-        files_in("out", mut paths)
-        assert paths.len() > 9
-        for path in paths {
-            let text = "$path ${std.text.from_utf8_lossy(std.sys.Fs.read(path)?)}"
-            assert !std.text.lower(text).contains("zebra")
+    for harness in [Harness.Claude, .Pi, .Codex, .Agy] {
+        let files: Vec<(str, str)> = []
+        provide { std.sys.SystemFs } { files = transcripts(harness)? }
+        provide { std.sys.MemFs, ClockAt(SOON) } {
+            put(files)?
+            assert collect(job(harness))?.written > 0
+            let paths: Vec<str> = []
+            files_in("out", mut paths)
+            assert paths.len() > 9
+            for path in paths {
+                let text = "$path ${std.text.from_utf8_lossy(std.sys.Fs.read(path)?)}"
+                assert !std.text.lower(text).contains("zebra")
+            }
         }
     }
 }

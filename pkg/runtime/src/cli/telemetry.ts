@@ -31,6 +31,9 @@ const reporting = () =>
     Effect.promise(() => import("../telemetry/report.ts")),
   ])
 
+/** The hosts whose sessions the program reads. */
+const SESSION_HOSTS = ["claude", "pi", "codex", "agy"] as const
+
 /** The command that turns the background sync on, shown where a person would look for it. */
 const AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true"
 
@@ -266,21 +269,22 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
   },
   {
     path: ["telemetry", "collect"],
-    usage: "telemetry collect [--from <sessions> --to <folder>]",
+    usage: "telemetry collect [--from <sessions> --to <folder> [--host <host>]]",
     summary:
-      "Read the Claude Code sessions of this machine that changed since the last time and write how much they used and how long they took into the telemetry repository: a record and a page for each, and pages of all of them. The background sync does this first; safe to run again and to stop",
+      "Read the sessions of every host on this machine that changed since the last time and write how much they used and how long they took into the telemetry repository: a record and a page for each, and pages of all of them. The background sync does this first; safe to run again and to stop",
     output: "`sessions`: in one line, what was written, or why nothing was",
     notes: [
       "a record holds counts, tokens, costs, durations, times and names from fixed lists (kinds of tools, models, types of agents), and nothing else: no text of a session, command, path, name or session id",
-      "needs telemetry on and a telemetry repository, which the first `telemetry sync` makes; sends nothing",
-      "--from and --to read the transcripts below one folder and write the same files into another, with no git, network or setting, for a measurement of its own such as a benchmark",
+      "needs a telemetry repository, which the first `telemetry sync` makes; sends nothing, and reads no host whose telemetry is off",
+      "--from and --to read the transcripts of a host (--host, or Claude Code) below one folder and write the same files into another, with no git, network or setting, for a measurement of its own such as a benchmark",
     ],
-    flags: { from: "string", to: "string" },
+    flags: { from: "string", to: "string", host: "string" },
     stateless: true,
     positionals: 0,
     run: (call) =>
       Effect.gen(function* () {
         const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")]
+        const host = stringFlag(call.args, "host")
         const { collectBetween, collectSessions } = yield* Effect.promise(
           () => import("../telemetry/collect.ts"),
         )
@@ -289,19 +293,22 @@ export const TELEMETRY_SUBCOMMANDS: ReadonlyArray<Command> = [
           if (!existsSync(source))
             return yield* new Usage({
               message: `There is no folder ${source}`,
-              hint: "Give --from a folder with transcripts of Claude Code (*.jsonl).",
+              hint: "Give --from a folder with transcripts (*.jsonl).",
             })
-          return { sessions: yield* collectBetween(source, target, call.env) }
+          const read = SESSION_HOSTS.find((each) => each === (host ?? "claude"))
+          if (read === undefined)
+            return yield* new Usage({
+              message: `No sessions of ${printable(host ?? "")} are read`,
+              hint: `Give --host one of ${SESSION_HOSTS.join(", ")}.`,
+            })
+          return { sessions: yield* collectBetween(read, source, target, call.env) }
         }
-        if (from !== undefined || to !== undefined)
+        if (from !== undefined || to !== undefined || host !== undefined)
           return yield* new Usage({
-            message: "--from and --to go together",
-            hint: "Give both, or neither for the sessions of this machine.",
+            message: "--from, --to and --host go together",
+            hint: "Give --from and --to, or none of them for the sessions of this machine.",
           })
-        const env = { ...call.env, HOLYAGENT_HOST: "claude" }
-        return {
-          sessions: yield* collectSessions(telemetryFolder("claude", env, mainScript()), env),
-        }
+        return { sessions: yield* collectSessions(call.env) }
       }),
   },
   {

@@ -18,6 +18,7 @@ import { resolveT3PiProfile, withT3PiProfile } from "./pi-host.ts"
 import { checkPiToolSettings } from "./pi-settings.ts"
 import { fail, hint, pass, type Report } from "./report.ts"
 import { type Scope, settingsFile } from "./scope.ts"
+import { agentScreen, describeScreen } from "./screen.ts"
 import {
   cloudFix,
   DEFAULT_CACHE_TTL,
@@ -46,6 +47,15 @@ const checkBun = Effect.gen(function* () {
         "not found on PATH; install Bun (https://bun.sh), the faster runtime for the HolyAgent CLI, which runs on Node without it but cannot install ctx7 or run the setup interface",
       )
 })
+
+/** The screen agents use here. Having none is no fault of the machine. */
+const checkScreen = (env: Env) =>
+  Effect.sync(() => {
+    const screen = agentScreen(env)
+    return screen.kind === "none"
+      ? hint("screen: none for agents (no display, and the system gives none)")
+      : pass("screen", describeScreen(screen))
+  })
 
 /** The same availability lookup as setup. An unactivated install still needs a PATH hint. */
 const checkCtx7 = (env: Env, fix = FIX) =>
@@ -141,6 +151,7 @@ const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | un
     ...(target === undefined
       ? []
       : [checkSettings(target.file, target.scope, inCloudSession(env), channel)]),
+    checkScreen(env),
   ]).pipe(
     Effect.flatMap((lines) =>
       target === undefined
@@ -172,7 +183,8 @@ const checks = (env: Env, target: ClaudeTarget | undefined, channel: string | un
  * files, which a running session does not reread. An integration that is off (`claude.enable`,
  * `pi.enable`; see {@link integrationEnabled}) is skipped whole, `--fix` included (Claude Code's
  * settings check and repair, or every Pi check), and one `~` line at the end says it is off; `bun`
- * and `ctx7`, which every integration shares, are still checked.
+ * and `ctx7`, which every integration shares, are still checked, and the screen agents use is still
+ * named ({@link agentScreen}).
  */
 export const doctor = Effect.fn("doctor")(function* (
   env: Env,
@@ -244,6 +256,7 @@ export const doctor = Effect.fn("doctor")(function* (
       yield* checkBun,
       ...fixes,
       ...(fixes.length > 0 ? [yield* ctx7Check] : [ctx7]),
+      yield* checkScreen(env),
       ...pi,
       ...(piOn ? [] : [integrationOffLine("pi")]),
     ]
@@ -264,6 +277,7 @@ export const doctor = Effect.fn("doctor")(function* (
       checkBun,
       checkCtx7(env),
       Effect.succeed(fail("settings", located.message)),
+      checkScreen(env),
     ])
     return {
       lines: [...lines, ...pi, ...t3Choice, ...offLines],

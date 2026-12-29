@@ -178,7 +178,7 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "telemetry.enable",
-    "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository",
+    "Record each hook and CLI run (name, duration, exit code) and what the sessions used in the local telemetry repository",
   ],
   [
     "telemetry.autosync",

@@ -1,0 +1,10 @@
+/// The command `holyagent-cli machine`.
+namespace holyagent
+
+/// What agents find on this machine, as a text or with `--json` as JSON.
+priv fn machine_answer(arguments: Vec<str>) -> Answer needs { machine.Looks } fails { core.NotHere } {
+    let it = read_arguments(arguments.slice(1, arguments.len()), Takes { switches: ["json"] })?
+    let found = machine.overview()
+    let text = if it.has("json") { std.json.encode_pretty(found) } else { found.text() }
+    .Printed(toon_of(Verbatim { exit_code: 0, stdout: "$text\n", stderr: "" }))
+}

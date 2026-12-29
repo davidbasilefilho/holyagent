@@ -1,0 +1,157 @@
+/// The settings of the person and of a project, which one counts, and changes of them.
+namespace setup
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Scope { User, Project }
+
+/// Which file a value is from.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Layer { Default, User, Project }
+
+/// A setting as it holds now.
+pub struct Row {
+    pub setting: Setting
+    /// None where nothing sets it and it has no usual value.
+    pub value: Option<toon.Value>
+    pub layer: Layer
+    /// The setting of the integration whose value counts here in place of the shared one.
+    pub via: Option<str>
+    /// The values that integrations have of their own for it.
+    pub overrides: Vec<(str, toon.Value)>
+}
+
+pub struct Config { settings: Vec<Setting>, user: Document, project: Document }
+
+/// What a change left.
+pub struct Change { pub file: str, pub is_changed: bool }
+
+/// How often a change starts again when somebody else changed the file meanwhile.
+priv const ATTEMPTS: u64 = 3
+
+priv const FILE: str = ".holyagent/config.json"
+
+/// Reads the config in `path`, which may be missing and otherwise has to be right to the last key.
+priv fn read_file(path: str, settings: [Setting]) -> Document needs { std.sys.Fs } fails { NotHere } {
+    let document = read_document(path)?
+    if document.value is .Some(value) && !is_valid(value, settings, "") { fail NotHere {} }
+    document
+}
+
+/// The config of the person whose home folder is `home`, and of the project at `root`.
+pub fn read_config(home: str, root: str) -> Config needs { std.sys.Fs } fails { NotHere } {
+    let settings = all_settings()
+    let user = read_file(std.path.normalize(std.path.join(home, FILE)), settings)?
+    let project = read_file(std.path.normalize(std.path.join(root, FILE)), settings)?
+    Config { settings, user, project }
+}
+
+priv fn Document.at(document: Document, path: str) -> Option<toon.Value> {
+    let .Some(value) = document.value else { return .None }
+    at(value, path.split("."))
+}
+
+pub fn Config.user_file(config: Config) -> str { config.user.path.clone() }
+
+/// The file of the project, where it has one.
+pub fn Config.project_file(config: Config) -> Option<str> {
+    if config.project.value.is_some() { .Some(config.project.path.clone()) } else { .None }
+}
+
+pub fn Config.setting(config: Config, path: str) -> Setting fails { NotHere } {
+    let i = config.settings.find_index({ it => it.path == path }) ?? fail NotHere {}
+    config.settings[i].clone()
+}
+
+/// What the files say of a setting, and which one counts.
+priv fn Config.written(config: Config, setting: Setting) -> Option<(toon.Value, Layer)> {
+    let own = config.user.at(setting.path)
+    let shared: Option<toon.Value> = if setting.user_only { .None } else { config.project.at(setting.path) }
+    let is_locked = setting.final_off && own is .Some(.Bool(false))
+    if shared is .Some(value) && (!is_locked || value is .Bool(false)) { return .Some((value.clone(), .Project)) }
+    if own is .Some(value) { .Some((value.clone(), .User)) } else { .None }
+}
+
+/// The setting as it holds for `integration`.
+priv fn Config.row(config: Config, setting: Setting, integration: str) -> Row fails { NotHere } {
+    // What a role runs on follows from the providers and the profile, by tables of the TypeScript.
+    if setting.is_route() && ["pi.provider", "pi.providers", "pi.profile", "pi.routes"].any({ it => config.user.at(it).is_some() || config.project.at(it).is_some() }) { fail NotHere {} }
+    let row = Row { setting: setting.clone(), value: setting.usual(), layer: .Default, via: .None, overrides: [] }
+    if config.written(setting) is .Some((value, layer)) {
+        row.value = .Some(value.clone())
+        row.layer = layer
+    }
+    for name in INTEGRATIONS {
+        let i = config.settings.find_index({ it => it.path == "$name.${setting.path}" && it.overrides.is_some() }) ?? continue
+        let .Some((value, layer)) = config.written(config.settings[i]) else { continue }
+        row.overrides.push((name.clone(), value.clone()))
+        if name == integration {
+            row.value = .Some(value.clone())
+            row.layer = layer
+            row.via = .Some(config.settings[i].path.clone())
+        }
+    }
+    row
+}
+
+/// The setting `path` as it holds for `integration`.
+pub fn Config.get(config: Config, path: str, integration: str) -> Row fails { NotHere } { config.row(config.setting(path)?, integration)? }
+
+pub fn is_integration(name: str) -> bool { INTEGRATIONS.any { it => it == name } }
+
+/// Many settings that are alike, which a list names in one line.
+pub struct Fold { pub prefix: str, pub keys: u64 }
+
+pub struct Listing { pub rows: Vec<Row>, pub folds: Vec<Fold> }
+
+/// The settings of the menu or below the path `prefix`, or all, menu by menu.
+pub fn Config.list(config: Config, prefix: Option<str>, integration: str) -> Listing fails { NotHere } {
+    let chosen = [it.clone() for it in config.settings if prefix is .None || (prefix is .Some(asked) && (it.group == asked || it.path == asked || it.path.starts_with("$asked.")))]
+    if chosen.is_empty() { fail NotHere {} }
+    let folds: Vec<Fold> = []
+    for fold in COLLAPSED {
+        if prefix is .Some(asked) && (asked == fold || asked.starts_with("$fold.")) { continue }
+        let all = chosen.len()
+        chosen.retain { it => !it.path.starts_with("$fold.") }
+        if chosen.len() < all { folds.push(Fold { prefix: fold.clone(), keys: all - chosen.len() }) }
+    }
+    let rows: Vec<Row> = []
+    // Settings without a menu come first.
+    for it in chosen { if !GROUPS.any({ group => group == it.group }) { rows.push(config.row(it, integration)?) } }
+    for group in GROUPS { for it in chosen { if it.group == group { rows.push(config.row(it, integration)?) } } }
+    Listing { rows, folds }
+}
+
+/// Whether a step from the folder `root` to `file` in it is a link, which a project could lead anywhere.
+priv fn is_linked(root: str, file: str) -> bool needs { std.sys.Fs } fails { NotHere } {
+    let at = root.clone()
+    for name in (std.path.relative(root, file)).split("/") {
+        at = std.path.join(at, name)
+        let found = std.sys.Fs.lstat(at) catch {
+            std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => return false
+            _ => fail NotHere {}
+        }
+        if found.kind == .Symlink { return true }
+    }
+    false
+}
+
+/// Sets a setting in one of the files, or takes it out for a `value` that is none. A change that would not count is for
+/// the TypeScript to refuse.
+pub fn Config.change(config: Config, root: str, setting: Setting, scope: Scope, value: Option<toon.Value>) -> Change
+    needs { std.sys.Fs } fails { NotHere } {
+    let is_of_records = setting.path is "vcs.stateMode" | "vcs.stateBranch"
+    if setting.is_switch() || setting.is_route() || (scope == .User && is_of_records && value.is_some()) { fail NotHere {} }
+    let is_locked = setting.final_off && config.user.at(setting.path) is .Some(.Bool(false))
+    if scope == .Project && (setting.user_only || is_locked || is_linked(root, config.project.path)?) { fail NotHere {} }
+    let path = if scope == .User { config.user.path.clone() } else { config.project.path.clone() }
+    for _ in 0..ATTEMPTS {
+        let document = read_file(path, config.settings)?
+        let before = document.value.clone() ?? .Object(Map.new())
+        let after = if value is .Some(leaf) { with(before, setting.names(), leaf) } else { without(before, setting.names()) }
+        if is_same(before, after) { return Change { file: path, is_changed: false } }
+        if document.replace(after)? { return Change { file: path, is_changed: true } }
+    }
+    fail NotHere {}
+}

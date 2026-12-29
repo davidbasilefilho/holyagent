@@ -1,0 +1,123 @@
+/// A JSON file that a person and other programs write too. It is replaced whole or not at all, through a link to it,
+/// with the permissions it has, and only while it still holds what was read.
+namespace setup
+
+/// Only the TypeScript version says what is wrong here, or does what this one does not. Nothing was changed.
+@derive(Copy, Eq, Show)
+pub struct NotHere {}
+
+pub struct Document {
+    pub path: str
+    /// What the file holds, or none where there is no file.
+    pub value: Option<toon.Value>
+    /// The text it came from.
+    text: Option<str>
+}
+
+/// Whether JavaScript, which puts keys that are whole numbers first, would write the objects in `value` in another order
+/// than they are in.
+priv fn is_reordered(value: toon.Value) -> bool {
+    match value {
+        .Array(items) => {
+            for item in items { if is_reordered(item) { return true } }
+            false
+        }
+        .Object(fields) => {
+            for (key, inner) in fields.entries() {
+                if key == "__proto__" || std.bytes.of_str(key).all({ c => c >= '0' && c <= '9' }) || is_reordered(inner) { return true }
+            }
+            false
+        }
+        _ => false
+    }
+}
+
+priv fn text_in(path: str) -> Option<str> needs { std.sys.Fs } fails { NotHere } {
+    try { .Some(std.sys.Fs.read_text(path)?) } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => .None
+        _ => fail NotHere {}
+    }
+}
+
+/// Reads the file at `path`, which has to hold JSON when it is there.
+pub fn read_document(path: str) -> Document needs { std.sys.Fs } fails { NotHere } {
+    let .Some(text) = text_in(path)? else { return Document { path: path.clone(), value: .None, text: .None } }
+    let value = toon.Value.from_json(text) ?? fail NotHere {}
+    if is_reordered(value) { fail NotHere {} }
+    Document { path: path.clone(), value: .Some(value), text: .Some(text) }
+}
+
+/// The text of a file with `value`, as `JSON.stringify` with an indent of two writes it.
+priv fn text_of(value: toon.Value) -> str fails { NotHere } { "${std.json.format_pretty(value.to_json()) ?? fail NotHere {}}\n" }
+
+/// Puts `value` in the place of what was read. False when the file has changed since, and then it stays as it is.
+pub fn Document.replace(document: Document, value: toon.Value) -> bool needs { std.sys.Fs } fails { NotHere } {
+    if is_reordered(value) { fail NotHere {} }
+    let text = text_of(value)?
+    try {
+        // A file that is not there and a link to nowhere are made at the path itself.
+        let target = std.sys.Fs.resolve(document.path) catch {
+            std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => document.path.clone()
+            _ => ?
+        }
+        let mode: Option<u32> = if (try std.sys.Fs.stat(target)).ok() is .Some(found) { .Some((found.mode & 0o777).to_u32()) } else { .None }
+        let folder = std.path.parent(target) ?? "."
+        std.sys.Fs.make_dir_all(folder)?
+        let (pid, nonce) = std.sys.Fs.temp_seed(target)
+        let temporary = std.path.join(folder, ".holyagent-${pid}-$nonce.tmp")
+        write_new(temporary, text, mode)?
+        errdefer remove_quiet(temporary)
+        if text_in(target)? != document.text {
+            remove_quiet(temporary)
+            return false
+        }
+        std.sys.Fs.rename(temporary, target)?
+        true
+    } catch {
+        std.sys.IoError { .. } => fail NotHere {}
+        NotHere {} => fail NotHere {}
+    }
+}
+
+priv fn remove_quiet(path: str) -> () needs { std.sys.Fs } { let _ = (try std.sys.Fs.remove(path)).ok() }
+
+/// Makes a file with `text`, and with the permissions `mode` when they are given. It never opens one that is there.
+priv fn write_new(path: str, text: str, mode: Option<u32>) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, mode ?? 0o666)?
+    defer std.sys.Fs.close_quiet(move fd)
+    errdefer remove_quiet(path)
+    // The mask of the process took from the mode, and the file that this one replaces had all of it.
+    if mode is .Some(bits) { std.sys.set_file_mode(fd, bits)? }
+    std.sys.Fs.write_all(fd, text)?
+}
+
+/// What `value` holds at `path`, the names from the outside in.
+pub fn at(value: toon.Value, path: [str]) -> Option<toon.Value> {
+    if path.is_empty() { return .Some(value.clone()) }
+    let .Object(fields) = value else { return .None }
+    let .Some(inner) = fields.get_view(path[0]) else { return .None }
+    at(inner, path[1..])
+}
+
+/// `value` with `leaf` at `path`. A key that is there keeps its place, and one that is not goes last.
+pub fn with(value: toon.Value, path: [str], leaf: toon.Value) -> toon.Value {
+    if path.is_empty() { return leaf.clone() }
+    let fields: Map<str, toon.Value> = if value is .Object(held) { held.clone() } else { Map.new() }
+    let inner = fields.get_cloned(path[0]) ?? .Null
+    fields.insert(path[0].clone(), with(inner, path[1..], leaf))
+    .Object(fields)
+}
+
+/// `value` without what is at `path`, and without the objects that this leaves empty.
+pub fn without(value: toon.Value, path: [str]) -> toon.Value {
+    let .Object(held) = value else { return value.clone() }
+    if at(value, path).is_none() { return value.clone() }
+    let fields = held.clone()
+    let inner = if path.len() > 1 { without(fields.get_cloned(path[0]) ?? toon.Value.Null, path[1..]) } else { toon.Value.Null }
+    if inner is .Object(left) && left.len() > 0 { fields.insert(path[0].clone(), inner.clone()) }
+    else { let _ = fields.shift_remove(path[0]) }
+    .Object(fields)
+}
+
+/// Whether two values are the same to their last key, in the same order.
+pub fn is_same(a: toon.Value, b: toon.Value) -> bool { a.to_json() == b.to_json() }

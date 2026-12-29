@@ -96,6 +96,7 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["claude", "telemetry"],
   ["pi", "telemetry"],
   ["codex", "telemetry"],
+  ["agy", "telemetry"],
   // The switches of Claude Code, Codex and agy decide what `holyagent settings set` takes back from the
   // user's own settings and profile, so a repository must not flip them. Pi's `pi.enable` is read
   // per project, which may turn Pi off for itself but not back on once the user turned it off

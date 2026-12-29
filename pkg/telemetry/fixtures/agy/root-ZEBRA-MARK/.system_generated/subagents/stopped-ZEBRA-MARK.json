@@ -1,0 +1,6 @@
+{
+  "conversationId": "stopped-ZEBRA-MARK",
+  "subagentDescriptor": { "typeName": "ZEBRA-MARK", "role": "ZEBRA-MARK", "prompt": "ZEBRA-MARK" },
+  "state": "SUBAGENT_STATE_KILLED",
+  "spawnStepIndex": 5
+}

@@ -1,22 +1,33 @@
 /// What is different for each host: which session a file is of, and how it is read. A host that is to be read as well is
-/// added to these three, and nothing else has to know of it.
+/// added to these, and nothing else has to know of it.
 namespace telemetry
 
-/// Whether this package can read the sessions of a host yet.
-pub fn Harness.is_read(harness: Harness) -> bool { harness == .Claude }
-
-/// The id of the session that the file at `path` in the folder of a host is of, and whether it is of a subagent.
-priv fn session_at(harness: Harness, path: str) -> (str, bool) {
-    match harness {
-        .Claude => claude_session_at(path)
-        _ => (path.clone(), false)
+/// The files in the folder of a host, each with the id of the session that it is of. One that does not say it is left out.
+priv fn transcripts_in(harness: Harness, folder: str) -> Vec<(str, Transcript)> needs { std.sys.Fs } {
+    if harness == .Agy { return agy_transcripts(folder) }
+    let paths: Vec<str> = []
+    usage.find_sessions(folder, mut paths)
+    let found: Vec<(str, Transcript)> = []
+    for path in paths {
+        // A folder above that is called `subagents` has no part in it.
+        let inside = path[folder.len()..].clone()
+        let session: Option<(str, bool)> = match harness {
+            .Claude => .Some(claude_session_at(inside))
+            .Pi => .Some(pi_session_at(inside))
+            .Codex => codex_session_at(path)
+            .Agy => .None
+        }
+        if session is .Some((id, is_agent)) { found.push((id.clone(), Transcript { path: path.clone(), is_agent, descriptor: .None })) }
     }
+    found
 }
 
 /// Tells `story` what happened in a file of a session.
 priv fn read_transcript(harness: Harness, mut story: Story, file: Transcript) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
     match harness {
         .Claude => read_claude(mut story, file.path, file.is_agent)?
-        _ => fail usage.Unreadable {}
+        .Pi => read_pi(mut story, file.path, file.is_agent)?
+        .Codex => read_codex(mut story, file.path, file.is_agent)?
+        .Agy => read_agy(mut story, file)?
     }
 }

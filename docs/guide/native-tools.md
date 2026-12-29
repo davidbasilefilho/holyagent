@@ -9,7 +9,7 @@ Claude Code uses `holyagent-cli` instead because Claude Code plugins cannot reli
 Each native tool is named `holyagent_` followed by the CLI command with underscores (called through Pi's `codemode`, for example `tools.holyagent_status({})`):
 
 - **Available as native tools:** Intents, Assignments, hillclimbs (`save`, `list`, `show`, `remove`, `start`), reports, `plan`, `status`, `reconcile`, `migrate`, and reading `state mode`.
-- **CLI only:** `vcs`, `lease`, `note`, `telemetry`, `setup`, `doctor`, reminder snooze/park, and `hillclimb approve` (which requires `--user-answer`).
+- **CLI only:** `vcs`, `lease`, `note`, `telemetry`, `setup`, `doctor`, `machine`, reminder snooze/park, and `hillclimb approve` (which requires `--user-answer`).
 - **Refused as native tools:** changing `state mode` or `state branch`, because those modify Git configuration.
 
 ## Waiting on specialists (`wait_for_agents`)

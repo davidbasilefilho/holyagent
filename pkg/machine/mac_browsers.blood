@@ -1,0 +1,47 @@
+/// The browsers among the apps of macOS that are none of the known ones.
+namespace machine
+
+priv fn is_shown_name(name: str) -> bool {
+    let count: u64 = 0
+    for c in name.chars() {
+        if c < 32 || (c >= 127 && c < 160) { return false }
+        count += 1
+    }
+    count > 0 && count <= 120
+}
+
+/// The family that the files in an app tell, and none for an app that is no browser.
+priv fn app_family(contents: str) -> Option<Family> needs { std.sys.Fs } {
+    if is_file(std.path.join(contents, "MacOS/XUL")) && is_file(std.path.join(contents, "Resources/browser/omni.ja")) { return .Some(.Gecko) }
+    let frameworks = std.path.join(contents, "Frameworks")
+    for name in names_in(frameworks) {
+        if !name.ends_with(" Framework.framework") || name == "Electron Framework.framework" { continue }
+        if is_file(std.path.join(frameworks, "$name/Versions/Current/Helpers/chrome_crashpad_handler")) { return .Some(.Chromium) }
+    }
+    .None
+}
+
+priv fn mac_browsers() -> Vec<Browser> needs { std.sys.Fs, std.sys.Env } {
+    let known = [browser.app.clone() for browser in known_browsers()]
+    let browsers: Vec<Browser> = []
+    for folder in mac_app_folders() {
+        let apps = [name.clone() for name in names_in(folder) if name.ends_with(".app") && is_shown_name(name[..name.len() - 4])]
+        for i in 0..std.num.min(apps.len(), 160) {
+            let name = apps[i][..apps[i].len() - 4].clone()
+            if id_of(name).is_empty() || known.contains(name) { continue }
+            let contents = std.path.join(folder, "${apps[i]}/Contents")
+            let programs = names_in(std.path.join(contents, "MacOS"))
+            let at = programs.find_index { program => std.text.eq_ignore_ascii_case(program, name) }
+            let base = if at is .Some(index) { programs[index].clone() } else { name.clone() }
+            let program = std.path.join(contents, "MacOS/$base")
+            if !is_program(program) { continue }
+            let .Some(family) = app_family(contents) else { continue }
+            browsers.push(Browser {
+                id: "app-${id_of(name)}", name, family, source: .KnownPath,
+                browse_compatibility: if family == .Gecko { .Unsupported } else { .Unverified },
+                desktop_entry: .None, executable: .Some(program), profile_directory: .None,
+            })
+        }
+    }
+    browsers
+}

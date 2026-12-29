@@ -458,16 +458,21 @@ const CodexSection = defaulted(
 
 /**
  * The `agy` section: read only by the Antigravity CLI integration. It holds the integration's
- * switch, `enable`, alone: telemetry is the one shared setting an integration overrides, and a run
- * under `agy` is not recorded.
+ * switch, `enable`, and whether its sessions are read (`telemetry.enable`). Its telemetry has no
+ * other key, as its sessions go to the telemetry repository of another integration.
  */
-const AgySection = defaulted(Schema.Struct({ enable: defaulted(Enabled, true) }), {})
+const AgySection = defaulted(
+  Schema.Struct({
+    enable: defaulted(Enabled, true),
+    telemetry: Schema.optionalKey(Schema.Struct({ enable: Schema.optionalKey(Enabled) })),
+  }),
+  {},
+)
 
 /**
  * The HolyAgent config as the program uses it: every setting present, from the file or from its
  * default. Decode a merged config file with it. Settings common to every integration sit outside
- * the `pi`, `claude`, `codex` and `agy` sections, and each of those sections but `agy` may override
- * them.
+ * the `pi`, `claude`, `codex` and `agy` sections, and each of those sections may override them.
  */
 export const Config = Schema.Struct({
   releaseChannel: Schema.optionalKey(ReleaseChannel),

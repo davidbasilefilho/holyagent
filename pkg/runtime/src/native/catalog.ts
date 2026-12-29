@@ -168,6 +168,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "Doctor --fix changes installation settings without an equivalent native approval contract.",
   },
+  machine: {
+    kind: "unsupported",
+    reason:
+      "The look at the machine starts the agents and SDK tools the environment names, which a native call has no approval contract for; run `holyagent-cli machine`.",
+  },
   "render detect": {
     kind: "unsupported",
     reason:

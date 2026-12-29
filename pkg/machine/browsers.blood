@@ -1,0 +1,150 @@
+/// The browsers on a machine. None is started, and no profile is looked through.
+namespace machine
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Family { Chromium, Gecko, Unknown }
+
+/// Whether opencode browse, the server that drives a browser of the person, works with it.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Browse { Supported, Unverified, Unsupported }
+
+/// What told of a browser.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Source { KnownPath, Path, Profile, DesktopEntry }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Browser {
+    pub id: str
+    pub name: str
+    pub family: Family
+    pub source: Source
+    pub browse_compatibility: Browse
+    /// The desktop entry that names the browser on Linux.
+    @std.Json(omit_empty)
+    pub desktop_entry: Option<str>
+    /// None when only a profile is there.
+    @std.Json(omit_empty)
+    pub executable: Option<str>
+    /// Where the browser keeps its profiles, whether it has one or not.
+    @std.Json(omit_empty)
+    pub profile_directory: Option<str>
+}
+
+/// A browser that many have. A field without text is one that this system does not have.
+priv struct Known {
+    id: str,
+    name: str,
+    family: Family = .Chromium,
+    /// The folder of the app of macOS without its ending, and its program where that has another name.
+    app: str = "",
+    app_program: str = "",
+    commands: Vec<str> = [],
+    /// The folder of the profiles in the one for settings of Linux, and in that for apps of macOS.
+    linux_profile: str = "",
+    mac_profile: str = "",
+}
+
+priv fn known_browsers() -> Vec<Known> {
+    [
+        Known { id: "chrome", name: "Google Chrome", app: "Google Chrome", commands: ["google-chrome", "google-chrome-stable"], linux_profile: "google-chrome", mac_profile: "Google/Chrome" },
+        Known { id: "chrome-beta", name: "Google Chrome Beta", app: "Google Chrome Beta", commands: ["google-chrome-beta"], linux_profile: "google-chrome-beta", mac_profile: "Google/Chrome Beta" },
+        Known { id: "chrome-canary", name: "Google Chrome Canary", app: "Google Chrome Canary", mac_profile: "Google/Chrome Canary" },
+        Known { id: "chrome-unstable", name: "Google Chrome Unstable", commands: ["google-chrome-unstable"], linux_profile: "google-chrome-unstable" },
+        Known { id: "chromium", name: "Chromium", app: "Chromium", commands: ["chromium", "chromium-browser"], linux_profile: "chromium", mac_profile: "Chromium" },
+        Known { id: "edge", name: "Microsoft Edge", app: "Microsoft Edge", commands: ["microsoft-edge", "microsoft-edge-stable"], linux_profile: "microsoft-edge", mac_profile: "Microsoft Edge" },
+        Known { id: "brave", name: "Brave", app: "Brave Browser", commands: ["brave", "brave-browser"], linux_profile: "BraveSoftware/Brave-Browser", mac_profile: "BraveSoftware/Brave-Browser" },
+        Known { id: "opera", name: "Opera", app: "Opera", commands: ["opera"], linux_profile: "opera", mac_profile: "com.operasoftware.Opera" },
+        Known { id: "vivaldi", name: "Vivaldi", app: "Vivaldi", commands: ["vivaldi", "vivaldi-stable"], linux_profile: "vivaldi", mac_profile: "Vivaldi" },
+        Known { id: "helium", name: "Helium", app: "Helium", commands: ["helium", "helium-browser"], linux_profile: "net.imput.helium", mac_profile: "net.imput.helium" },
+        Known { id: "arc", name: "Arc", app: "Arc", mac_profile: "Arc/User Data" },
+        Known { id: "firefox", name: "Firefox", family: .Gecko, app: "Firefox", app_program: "firefox", commands: ["firefox", "firefox-esr"] },
+        Known { id: "librewolf", name: "LibreWolf", family: .Gecko, commands: ["librewolf"] },
+        Known { id: "waterfox", name: "Waterfox", family: .Gecko, commands: ["waterfox"] },
+    ]
+}
+
+priv fn mac_app_folders() -> Vec<str> needs { std.sys.Env } { ["/Applications", std.path.join(home(), "Applications")] }
+
+fn Known.profiles(it: Known) -> Option<str> needs { std.sys.Env } {
+    let is_mac = std.os.target() is .MacOs
+    if it.id == "firefox" {
+        return local_path(std.path.join(home(), if is_mac { "Library/Application Support/Firefox" } else { ".mozilla/firefox" }))
+    }
+    let folder = if is_mac { it.mac_profile } else { it.linux_profile }
+    if folder.is_empty() { return .None }
+    let settings = variable("XDG_CONFIG_HOME") ?? ""
+    let base = if is_mac { std.path.join(home(), "Library/Application Support") } else if is_absolute(settings) { settings } else { std.path.join(home(), ".config") }
+    local_path(std.path.join(base, folder))
+}
+
+/// Where the program of the browser usually is.
+fn Known.places(it: Known) -> Vec<str> needs { std.sys.Env } {
+    if std.os.target() is .MacOs {
+        if it.app.is_empty() { return [] }
+        let program = if it.app_program.is_empty() { it.app } else { it.app_program }
+        return [std.path.join(folder, "${it.app}.app/Contents/MacOS/$program") for folder in mac_app_folders()]
+    }
+    let places: Vec<str> = []
+    for folder in ["/usr/bin", "/usr/local/bin"] { for command in it.commands { places.push("$folder/$command") } }
+    places
+}
+
+fn Known.search_places(it: Known) -> Vec<str> needs { std.sys.Env } {
+    let places: Vec<str> = []
+    for entry in std.path.split_paths(variable("PATH") ?? "") {
+        let .Some(folder) = local_path(entry) else { continue }
+        for command in it.commands { places.push(std.path.join(folder, command)) }
+    }
+    places
+}
+
+priv fn first_program(places: Vec<str>) -> Option<str> needs { std.sys.Fs } {
+    for place in places { if is_program(place) { return .Some(place.clone()) } }
+    .None
+}
+
+fn Known.found(it: Known) -> Option<Browser> needs { std.sys.Fs, std.sys.Env } {
+    let profiles = it.profiles()
+    let source = Source.KnownPath
+    let executable = first_program(it.places())
+    if executable.is_none() {
+        source = .Path
+        executable = first_program(it.search_places())
+    }
+    if executable.is_none() {
+        let .Some(folder) = profiles else { return .None }
+        let marks: Vec<str> = if it.family == .Gecko { ["profiles.ini"] } else { ["Local State", "Default/Preferences"] }
+        if !marks.any({ mark => is_file(std.path.join(folder, mark)) }) { return .None }
+        source = .Profile
+    }
+    let browse = if it.family == .Gecko { Browse.Unsupported } else if profiles.is_none() { Browse.Unverified } else { Browse.Supported }
+    .Some(Browser {
+        id: it.id.clone(), name: it.name.clone(), family: it.family, source, browse_compatibility: browse,
+        desktop_entry: .None, executable, profile_directory: profiles,
+    })
+}
+
+/// `name` in small letters and digits with one dash for everything between them.
+priv fn id_of(name: str) -> str {
+    let id = ""
+    for c in std.bytes.of_str(std.text.ascii_lower_str(name)) {
+        if (c >= 'a' && c <= 'z') || std.text.is_ascii_digit(c) { id.push_byte(c) } else if !id.ends_with("-") { id.push("-") }
+    }
+    if id.starts_with("-") { id = id[1..].clone() } else if id.ends_with("-") { id = id[..id.len() - 1].clone() }
+    if id.len() > 80 { id[..80].clone() } else { id }
+}
+
+/// The browsers that many have and those that the system names, each once.
+priv fn found_browsers() -> Vec<Browser> needs { std.sys.Fs, std.sys.Env } {
+    let browsers: Vec<Browser> = []
+    for known in known_browsers() { if known.found() is .Some(browser) { browsers.push(browser) } }
+    let named = if std.os.target() is .MacOs { mac_browsers() } else { linux_browsers() }
+    for browser in move named {
+        if !browsers.any({ other => other.id == browser.id || other.executable == browser.executable }) { browsers.push(browser) }
+    }
+    browsers
+}

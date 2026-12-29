@@ -1,0 +1,134 @@
+/// The commands of `holyagent-cli settings`.
+namespace holyagent
+
+/// What an agent is told with each change.
+priv const PERMISSION: str = "A coding agent must have the user's permission before it changes a setting."
+
+/// The integration that the command line of the plugin runs for.
+priv const OWN: str = "claude"
+
+/// The integrations whose runs the telemetry records.
+priv const RECORDED: [str; 3] = ["claude", "pi", "codex"]
+
+/// A value for a reader.
+priv fn shown(value: Option<toon.Value>, setting: setup.Setting) -> str {
+    let .Some(it) = value else { return if setting.overrides.is_some() { "(inherits)" } else { "(unset)" } }
+    if it is .Text(text) { return if text.is_empty() { "\"\"" } else { text.clone() } }
+    if it is .Array(items) {
+        let words = [text.clone() for item in items if item is .Text(text)]
+        if words.len() == items.len() { return std.text.join(words, ", ") }
+    }
+    if it is .Array(_) | .Object(_) { clip(it.to_json(), 40) } else { it.to_json() }
+}
+
+priv fn source_of(row: setup.Row) -> str {
+    let layer = state.word_of(row.layer)
+    if row.via is .Some(path) { "$layer, from $path" } else { layer }
+}
+
+priv fn files_of(config: setup.Config) -> toon.Value {
+    record_of([("user", .Text(config.user_file())), ("project", .Text(config.project_file() ?? "none"))])
+}
+
+priv fn listing_of(config: setup.Config, prefix: Option<str>, integration: str) -> toon.Value fails { setup.NotHere } {
+    let found = config.list(prefix, integration)?
+    let rows: Vec<toon.Value> = [
+        record_of([
+            ("group", .Text(row.setting.group.clone())), ("key", .Text(row.setting.path.clone())), ("value", row.value.clone() ?? .Null),
+            ("source", .Text(source_of(row))), ("description", .Text(row.setting.description.clone())),
+        ]) for row in found.rows
+    ]
+    let fields: Vec<(str, toon.Value)> = [("integration", .Text(integration.clone())), ("files", files_of(config)), ("settings", .Array(rows))]
+    if !found.folds.is_empty() {
+        fields.push(("collapsed", .Array([
+            record_of([("prefix", .Text(fold.prefix.clone())), ("keys", .Number(fold.keys.to_f64())), ("list", .Text("holyagent-cli settings list ${fold.prefix}"))]) for fold in found.folds
+        ])))
+    }
+    record_of(fields)
+}
+
+priv fn detail_of(config: setup.Config, path: str, integration: str) -> toon.Value fails { setup.NotHere } {
+    let row = config.get(path, integration)?
+    let it = row.setting.clone()
+    let fields: Vec<(str, toon.Value)> = [
+        ("key", .Text(it.path.clone())), ("value", row.value.clone() ?? .Null), ("source", .Text(source_of(row))), ("integration", .Text(integration.clone())),
+        ("type", .Text(it.type_text())), ("default", it.usual() ?? .Null), ("description", .Text(it.description.clone())),
+    ]
+    if it.overrides is .Some(shared) { fields.push(("overrides", .Text(shared.clone()))) }
+    let own = ["$name=${shown(.Some(value.clone()), it)}" for (name, value) in row.overrides]
+    if !own.is_empty() { fields.push(("overridden", .Text(std.text.join(own, ", ")))) }
+    if it.user_only { fields.push(("userOnly", .Bool(true))) }
+    fields.push(("files", files_of(config)))
+    record_of(fields)
+}
+
+/// Sets or takes out the setting that `it` names, and tells what holds now.
+priv fn change_setting(home: str, root: str, it: Arguments, is_set: bool) -> toon.Value needs { std.sys.Fs } fails { core.NotHere, setup.NotHere } {
+    let answer = state.stripped(it.said("user-answer")?)
+    let scope = if it.value("scope") is .Some(word) { named_as<setup.Scope>(word)? } else { setup.Scope.User }
+    if it.positionals.len() != (if is_set { 2 } else { 1 }) { fail core.NotHere {} }
+    let config = setup.read_config(home, root)?
+    let setting = config.setting(it.positionals[0])?
+    let value: Option<toon.Value> = if is_set { .Some(setting.read(it.positionals[1])?) } else { .None }
+    let change = config.change(root, setting, scope, value)?
+    let row = setup.read_config(home, root)?.get(setting.path, OWN)?
+    let notes: Vec<toon.Value> = []
+    if !change.is_changed { notes.push(.Text(if is_set { "The file already held this value." } else { "The file did not hold this setting." })) }
+    if value is .Some(written) && !(row.value is .Some(now) && setup.is_same(now, written)) {
+        notes.push(.Text("The value that applies is ${shown(row.value, setting)} (${source_of(row)}), not ${shown(value, setting)}."))
+    }
+    notes.push(.Text(PERMISSION))
+    let fields: Vec<(str, toon.Value)> = [
+        ("ok", .Bool(true)), ("key", .Text(setting.path.clone())), ("action", .Text(if is_set { "set" } else { "unset" })), ("scope", .Text(state.word_of(scope))),
+        ("file", .Text(change.file.clone())), ("changed", .Bool(change.is_changed)), ("userAnswer", .Text(answer)),
+    ]
+    if value is .Some(written) { fields.push(("value", written.clone())) }
+    fields.push(("effective", row.value.clone() ?? .Null))
+    fields.push(("integration", .Text(OWN)))
+    fields.push(("source", .Text(source_of(row))))
+    fields.push(("notes", .Array(notes)))
+    record_of(fields)
+}
+
+/// Whether an older version turned the telemetry of `integration` off with a file, which counts over the settings.
+/// `data` is the folder the plugin keeps its data in.
+priv fn has_off_mark(data: str, integration: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    let home = env_text("HOME") ?? ""
+    let folder = match integration {
+        "pi" => std.path.join(env_trimmed("PI_CODING_AGENT_DIR") ?? std.path.join(home, ".pi/agent"), "holyagent")
+        "codex" => std.path.join(env_trimmed("CODEX_HOME") ?? std.path.join(home, ".codex"), "holyagent")
+        _ => data.clone()
+    }
+    is_there(std.path.join(folder, "telemetry/off"))
+}
+
+/// Answers a call of `holyagent-cli settings`. What is wrong with a call or a file, and what turning an integration on
+/// or off installs or takes back, is for the JavaScript.
+priv fn settings_answer(arguments: Vec<str>, data: str) -> Answer needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { core.NotHere } {
+    if arguments.len() == 1 { return .Printed(setup.menu()) }
+    let name = arguments[1]
+    let words = arguments.slice(2, arguments.len())
+    let plain: Vec<str> = ["no-tui", "non-interactive"]
+    if name == "help" {
+        let _ = read_arguments(words, Takes { switches: plain })?
+        return .Printed(setup.help())
+    }
+    let home = core.home_folder() ?? fail core.NotHere {}
+    let folder = std.sys.Fs.resolve(".") ?? fail core.NotHere {}
+    if RECORDED.any({ it => has_off_mark(data, it) }) { fail core.NotHere {} }
+    try {
+        let root = state.find_place(folder)?.root
+        match name {
+            "set" => .Printed(change_setting(home, root, read_arguments(words, Takes { one: ["scope", "user-answer"], switches: plain }, 2)?, true)?)
+            "unset" => .Printed(change_setting(home, root, read_arguments(words, Takes { one: ["scope", "user-answer"], switches: plain }, 1)?, false)?)
+            "get" | "list" | "ls" => {
+                let it = read_arguments(words, Takes { one: ["integration"], switches: plain }, 1)?
+                let integration = it.value("integration") ?? OWN.clone()
+                if !setup.is_integration(integration) { fail core.NotHere {} }
+                let config = setup.read_config(home, root)?
+                .Printed(if name == "get" { detail_of(config, it.id()?, integration)? } else { listing_of(config, it.first(), integration)? })
+            }
+            _ => fail core.NotHere {}
+        }
+    } catch { _ => fail core.NotHere {} }
+}

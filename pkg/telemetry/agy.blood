@@ -1,0 +1,187 @@
+/// Reads the story of a conversation of Antigravity from its transcript and those of its subagents.
+///
+/// A line is a step, with the time it began in whole seconds. How long a tool or the last answer took is not told, so a
+/// record has no times of tools, and the work of the agent lasts until its last step began. Neither the version of the host
+/// nor what was written to the cache is told.
+namespace telemetry
+
+/// The most bytes that are read of what a conversation says of a subagent.
+priv const MAX_DESCRIPTOR: u64 = 1_048_576
+
+priv fn agy_folder(brain: str, conversation: str) -> str { std.path.join(brain, "$conversation/.system_generated") }
+
+/// The conversations in `brain`, each file with the one that it belongs to. A subagent has a conversation of its own, and
+/// the one that started it has a file that says so.
+priv fn agy_transcripts(brain: str) -> Vec<(str, Transcript)> needs { std.sys.Fs } {
+    let paths: Vec<(str, str)> = []
+    let parents: Map<str, (str, str)> = Map.new()
+    for conversation in std.sys.Fs.list(brain) ?? [] {
+        let folder = agy_folder(brain, conversation.name)
+        let path = std.path.join(folder, "logs/transcript.jsonl")
+        if !(std.sys.Fs.exists(path) ?? false) { continue }
+        paths.push((conversation.name.clone(), path))
+        let agents = std.path.join(folder, "subagents")
+        for agent in std.sys.Fs.list(agents) ?? [] {
+            if !agent.name.ends_with(".json") { continue }
+            let id = agent.name[..agent.name.len() - ".json".len()].clone()
+            parents.insert(id, (conversation.name.clone(), std.path.join(agents, agent.name)))
+        }
+    }
+    let found: Vec<(str, Transcript)> = []
+    for (id, path) in paths {
+        let root = id.clone()
+        // A subagent may start others. Files that name each other in a ring would have no end.
+        for _ in 0..16 { if parents.get_cloned(root) is .Some(parent) { root = parent.0.clone() } else { break } }
+        let descriptor: Option<str> = if parents.get_cloned(id) is .Some(parent) { .Some(parent.1.clone()) } else { .None }
+        found.push((root, Transcript { path: path.clone(), is_agent: descriptor.is_some(), descriptor }))
+    }
+    found
+}
+
+/// The model that a step names, which has the effort at its end: `gemini-4-neon-high`, `gemini-helium-tiered-xhigh`.
+priv fn agy_model(said: str) -> Option<str> {
+    if said == "" { return .None }
+    let name = said.clone()
+    for end in ["-minimal", "-low", "-medium", "-high", "-xhigh", "-max"] {
+        if name.ends_with(end) {
+            name = name[..name.len() - end.len()].clone()
+            break
+        }
+    }
+    if name.ends_with("-tiered") { name = name[..name.len() - "-tiered".len()].clone() }
+    .Some(name)
+}
+
+/// What is known at a step of a conversation.
+struct AgyReader {
+    conversation: str
+    is_agent: bool
+    /// The time of the last step. One that began before the step in front of it counts as at the same time.
+    now: u64 = 0
+    is_running: bool = false
+    /// Whether the last step was an answer after which the agent stops.
+    is_done: bool = false
+    /// When something other than a person woke the agent, until it answers.
+    woken_at: Option<u64> = .None
+    /// When the agent did something last.
+    last_work: u64 = 0
+    /// The kinds of the tools that were called, in the order that their results come in.
+    called: Vec<str> = []
+}
+
+fn AgyReader.settle(mut it: AgyReader, mut story: Story) {
+    if it.is_running { story.tell(it.last_work, .Stop { ms: .None, first_token_ms: .None }) }
+    it.is_running = false
+    it.is_done = false
+    it.woken_at = .None
+}
+
+/// Tells of the request that the step `id` is. The input does not have what was read from the cache in it.
+fn AgyReader.ask(it: AgyReader, mut story: Story, step: std.json.DocNode, id: u64) -> () fails { usage.Odd, usage.Unclear } {
+    let tokens = usage.Tokens {
+        input: usage.count_at(step, "input_tokens")?, cache_read: usage.count_at(step, "cache_read_tokens")?, output: usage.count_at(step, "output_tokens")?
+    }
+    if tokens == (usage.Tokens {}) { return }
+    let model = agy_model(word_at(step, "model"))
+    let charge = if model is .Some(name) { usage.charge_of(name, usage.Request { tokens }) } else { usage.Charge.Unpriced }
+    story.ask(it.now, id, Asked { model: model_id(model), tokens, kept_an_hour: 0, is_agent: it.is_agent, charge })
+}
+
+fn AgyReader.hear(mut it: AgyReader, mut story: Story, id: u64) {
+    if it.is_running && !it.is_done {
+        story.hear(it.now, id, .Running)
+        return
+    }
+    it.settle(mut story)
+    story.hear(it.now, id, .Idle)
+    it.is_running = true
+    it.last_work = it.now
+}
+
+fn AgyReader.read_answer(mut it: AgyReader, mut story: Story, step: std.json.DocNode) {
+    if !it.is_running || it.woken_at.is_some() {
+        let at = it.woken_at ?? it.now
+        it.settle(mut story)
+        story.hear(at, 0, .Autonomous)
+    }
+    it.is_running = true
+    it.woken_at = .None
+    it.last_work = it.now
+    it.called = []
+    if step.get("tool_calls") is .Some(calls) && calls.is_array() {
+        let each = calls.elems()
+        while each.next(calls) is .Some(call) {
+            let kind = tool_kind(word_at(call, "name"))
+            it.called.push(kind.clone())
+            story.tell(it.now, .ToolStart { id: 0, kind })
+        }
+    }
+    it.is_done = it.called.is_empty()
+    if word_at(step, "status") == "CANCELED" {
+        story.tell(it.now, .Interrupt)
+        it.settle(mut story)
+    }
+}
+
+/// Reads the result of the first tool that has none yet.
+fn AgyReader.read_result(mut it: AgyReader, mut story: Story, step: std.json.DocNode) {
+    it.last_work = it.now
+    if it.called.is_empty() { return }
+    let kind = it.called[0].clone()
+    it.called = it.called.slice(1, it.called.len())
+    let status = if step.get("exit_code") is .Some(code) { code.as_f64() ?? 0.0 } else { 0.0 }
+    if status != 0.0 || word_at(step, "status") == "ERROR" { story.tell(it.now, .ToolFault { kind }) }
+}
+
+fn AgyReader.read(mut it: AgyReader, mut story: Story, step: std.json.DocNode) -> () fails { usage.Odd, usage.Unclear } {
+    let kind = usage.kind_of(step)?
+    if ms_of(word_at(step, "created_at")) is .Some(at) { it.now = std.num.max(it.now, at) }
+    let id = id_of("${it.conversation}:${usage.count_at(step, "step_index")?}")
+    if kind is "PLANNER_RESPONSE" | "CHECKPOINT" { it.ask(mut story, step, id)? }
+    if it.is_agent {
+        if kind == "PLANNER_RESPONSE" { it.is_done = word_at(step, "status") == "DONE" && !has_calls(step) }
+        return
+    }
+    match kind {
+        "USER_INPUT" => it.hear(mut story, id)
+        "PLANNER_RESPONSE" => it.read_answer(mut story, step)
+        "GENERIC" => it.read_result(mut story, step)
+        // One that comes while the agent is at work adds to what it knows.
+        "SYSTEM_MESSAGE" => { if (!it.is_running || it.is_done) && it.woken_at.is_none() { it.woken_at = .Some(it.now) } }
+        "CHECKPOINT" => story.tell(it.now, .Compaction)
+        _ => {}
+    }
+}
+
+priv fn has_calls(step: std.json.DocNode) -> bool { if step.get("tool_calls") is .Some(calls) { calls.is_array() && calls.len() > 0 } else { false } }
+
+/// Tells of the start of a subagent, and of its end where it has one: it was stopped, or gave its answer.
+priv fn tell_agent(mut story: Story, descriptor: str, reader: AgyReader, started: u64) needs { std.sys.Fs } {
+    let doc = std.json.Doc.new()
+    let bytes = bytes_of(descriptor, MAX_DESCRIPTOR) ?? return
+    usage.read_line(mut doc, bytes.view_of()) catch { usage.Odd {} => return }
+    let about = doc.root()
+    if !about.is_object() { return }
+    let id = id_of(reader.conversation)
+    let kind = if about.get("subagentDescriptor") is .Some(said) { word_at(said, "typeName") } else { "" }
+    story.tell(started, .AgentStart { id, kind: agent_type(kind) })
+    if reader.is_done {
+        story.tell(reader.now, .AgentEnd { id, outcome: .Completed })
+    } else if word_at(about, "state") == "SUBAGENT_STATE_KILLED" { story.tell(reader.now, .AgentEnd { id, outcome: .Stopped }) }
+}
+
+/// Adds what the transcript of a conversation tells to the story of its session. Of a subagent only its requests, its start
+/// and its end are read.
+priv fn read_agy(mut story: Story, file: Transcript) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    let parts = file.path.split("/")
+    let reader = AgyReader { conversation: parts[parts.len() - 4].clone(), is_agent: file.is_agent }
+    let started: u64 = 0
+    let _ = usage.each_entry(file.path, { _ => true }) { step =>
+        try {
+            reader.read(mut story, step)?
+            if started == 0 { started = reader.now }
+            true
+        } catch { usage.Odd {} | usage.Unclear {} => false }
+    }?
+    if file.descriptor is .Some(path) { tell_agent(mut story, path, reader, started) } else { reader.settle(mut story) }
+}

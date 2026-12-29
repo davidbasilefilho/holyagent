@@ -136,6 +136,7 @@ fn Building.take(mut it: Building, event: Event) {
                 add_times_to(mut it.latency.tool_by_kind, kind, times)
             }
         }
+        .ToolFault { kind } => count_in(mut it.counts.tool_errors, kind)
         .Hook { event: name, ms, origin } => {
             count_in(mut it.counts.hook_runs, name)
             let times = time_of_one(ms, origin ?? it.origin)

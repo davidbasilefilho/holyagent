@@ -13,7 +13,7 @@ import { T3_DRIVERS, type T3Host, type T3Target, t3Target } from "../domain/t3.t
 import { routeModel, subagentModel } from "../pi/provider.ts"
 import { parseToml } from "../platform/index.ts"
 import { agyT3Targets, agyUserTarget } from "../setup/agy-folders.ts"
-import { type Env, firstNonEmpty, nativeEnvValue, nativeUserHome } from "../setup/environment.ts"
+import { codexHome, type Env } from "../setup/environment.ts"
 import { readText } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
 
@@ -28,11 +28,7 @@ const CodexProfile = Schema.Struct({
 
 /** The file of the profile a Codex home has under a launched name. */
 export const codexProfileFile = (launched: string, env: Env): string =>
-  join(
-    firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex"),
-    "agents",
-    `${launched}.toml`,
-  )
+  join(codexHome(env), "agents", `${launched}.toml`)
 
 /** The text of {@link codexProfileFile}; undefined when there is none. */
 const codexProfile = (launched: string, env: Env) => readText(codexProfileFile(launched, env))

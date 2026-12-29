@@ -1,0 +1,10 @@
+{
+  "conversationId": "child-ZEBRA-MARK",
+  "subagentDescriptor": {
+    "typeName": "holyagent-default-reader",
+    "role": "ZEBRA-MARK",
+    "prompt": "ZEBRA-MARK"
+  },
+  "state": "SUBAGENT_STATE_KILLED",
+  "spawnStepIndex": 5
+}

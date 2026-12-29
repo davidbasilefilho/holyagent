@@ -1,0 +1,135 @@
+/// The settings there are, and the values each of them takes.
+namespace setup
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Rule { Channel, MachineName, Interval, Prices, Members, Filled, Model }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub enum Kind { Boolean, Number, String, Enum, List, Json }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Type {
+    kind: Kind
+    values: Option<Vec<str>>
+    /// Whether `false` is one more value of the words.
+    or_false: Option<bool>
+    integer: Option<bool>
+    min: Option<f64>
+    max: Option<f64>
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Setting {
+    pub path: str
+    pub group: str
+    r#type: Type
+    /// What a value has to be past its type.
+    rule: Option<Rule>
+    default: Option<std.json.Value>
+    /// The shared setting that this one is an integration's own value of.
+    pub overrides: Option<str>
+    /// Whether the file of a project has no say.
+    pub user_only: bool
+    /// Whether a project cannot turn on again what the person turned off.
+    final_off: bool
+    pub description: str
+}
+
+/// All settings.
+pub fn all_settings() -> Vec<Setting> { std.json.decode<Vec<Setting>>(SETTINGS) ?? [] }
+
+/// What `settings` alone gives.
+pub fn menu() -> toon.Value { toon.Value.from_json(MENU) ?? .Null }
+
+/// What `settings help` gives.
+pub fn help() -> toon.Value { toon.Value.from_json(HELP) ?? .Null }
+
+pub fn Setting.names(setting: Setting) -> Vec<str> { setting.path.split(".") }
+
+/// The value where no file has one, or none.
+pub fn Setting.usual(setting: Setting) -> Option<toon.Value> {
+    let .Some(value) = setting.default else { return .None }
+    (try toon.Value.from_json(value.encode())).ok()
+}
+
+/// Whether the setting turns an integration on or off, which a change of it installs or takes back.
+pub fn Setting.is_switch(setting: Setting) -> bool { INTEGRATIONS.any { it => setting.path == "$it.enable" } }
+
+/// Whether the setting is of the models Pi's roles run on, whose rules only the TypeScript has.
+pub fn Setting.is_route(setting: Setting) -> bool { setting.path.starts_with("pi.routes.") }
+
+priv fn Type.words(it: Type) -> Vec<str> {
+    let words = it.values.clone() ?? []
+    if it.or_false == .Some(true) { words.push("false") }
+    words
+}
+
+/// The values the setting takes, for a reader.
+pub fn Setting.type_text(setting: Setting) -> str {
+    let it = setting.r#type.clone()
+    match it.kind {
+        .Boolean => "boolean"
+        .String => "string"
+        .Json => "json"
+        .Enum => std.text.join(it.words(), " | ")
+        .List => if it.values is .Some(words) { "list of ${std.text.join(words, " | ")}" } else { "list of text" }
+        .Number => {
+            let name = if it.integer == .Some(true) { "integer" } else { "number" }
+            if it.min is .Some(min) && it.max is .Some(max) { "$name ${min.to_u64()} to ${max.to_u64()}" } else { name }
+        }
+    }
+}
+
+/// Whether the setting may have `value`. A no can also mean that only the TypeScript knows.
+pub fn Setting.takes(setting: Setting, value: toon.Value) -> bool {
+    let it = setting.r#type
+    let is_typed = match value {
+        .Bool(is_on) => it.kind == .Boolean || (it.kind == .Enum && it.or_false == .Some(true) && !is_on)
+        .Text(word) => it.kind == .String || (it.kind == .Enum && it.values is .Some(words) && words.contains(word))
+        .Number(number) => it.kind == .Number && (it.integer != .Some(true) || std.f64.floor(number) == number) && number >= (it.min ?? number) && number <= (it.max ?? number)
+        .Array(items) => it.kind == .Json || (it.kind == .List && items.all({ item => item is .Text(word) && (it.values is .None || (it.values is .Some(words) && words.contains(word))) }))
+        .Object(_) => it.kind == .Json
+        .Null | .Raw(_) => false
+    }
+    is_typed && (setting.rule is .None || (setting.rule is .Some(rule) && rule.allows(value)))
+}
+
+/// Whether `value` is an object with settings only, each with a value it may have. `prefix` are the names above it.
+priv fn is_valid(value: toon.Value, settings: [Setting], prefix: str) -> bool {
+    let .Object(fields) = value else { return false }
+    for key in fields.keys_view() {
+        let path = "$prefix$key"
+        let inner = fields.get_cloned(key) ?? .Null
+        // A key with a point in it reads like a path and is none.
+        if key.contains(".") { return false }
+        if settings.find_index({ it => it.path == path }) is .Some(i) {
+            if !settings[i].takes(inner) { return false }
+        } else if !settings.any({ it => it.path.starts_with("$path.") }) || !is_valid(inner, settings, "$path.") { return false }
+    }
+    true
+}
+
+/// The value that `text` on a command line is.
+pub fn Setting.read(setting: Setting, text: str) -> toon.Value fails { NotHere } {
+    let it = setting.r#type
+    let word = state.stripped(text)
+    let is_on: Option<bool> = match std.text.lower(word) {
+        "true" | "on" | "yes" => .Some(true)
+        "false" | "off" | "no" => .Some(false)
+        _ => .None
+    }
+    let value: toon.Value = match it.kind {
+        .Boolean => .Bool(is_on ?? fail NotHere {})
+        .Number => .Number(std.num.parse_u64(word)?.to_f64())
+        .Enum => if it.or_false == .Some(true) && is_on == .Some(false) { .Bool(false) } else { .Text(text.clone()) }
+        .String => .Text(text.clone())
+        .Json => toon.Value.from_json(text)?
+        .List => if word.starts_with("[") { toon.Value.from_json(word)? } else if word.is_empty() { .Array([]) } else { .Array([.Text(state.stripped(part)) for part in word.split(",")]) }
+    } catch { _ => fail NotHere {} }
+    if !setting.takes(value) { fail NotHere {} }
+    value
+}

@@ -1,0 +1,38 @@
+/// The made-up sessions of Pi: one with a subagent in a file of its own, compaction and a last line that was cut off, and a
+/// fork of it.
+namespace telemetry
+
+test "tells what happened in a session of Pi" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts(.Pi)? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        put([file.clone() for file in files if !file.0.contains("_fork")])?
+        assert collect(job(.Pi))? == Collected { written: 1, unreadable: 0, left: 0 }
+        put([file.clone() for file in files if file.0.contains("_fork")])?
+        assert collect(job(.Pi))? == Collected { written: 1, unreadable: 0, left: 0 }
+        let root = session_with(.Pi, "root-$MARK")
+        // The subagent wakes the agent after it was done. The answer after an error is no work of its own.
+        assert root.prompts == PromptCounts { autonomous_turns: 1, first: 1, follow_up: 1, steering: 1 }
+        // Six answers, the summaries of the compaction and of a branch, and what kept the cache warm.
+        assert (root.main_usage.calls, root.main_usage.output) == (9, 50 + 20 + 8 + 6 + 40 + 1 + 2 + 0 + 3)
+        assert (root.main_usage.cache_write, root.main_usage.cache_write_1h) == (200, 80)
+        // The result of the tool tells the same once more.
+        assert (root.agent_usage.calls, root.agent_usage.output) == (2, 70)
+        assert std.json.encode(root.agents) == r#"{"byType":{"default-writer":1,"other":1},"completed":1,"failed":0,"spawned":2,"stopped":1,"unfinished":0}"#
+        assert std.json.encode(root.counts) == r#"{"compactions":1,"hookRuns":{},"interrupts":1,"toolCalls":{"agent":2,"mcp":1,"shell":1},"toolErrors":{"mcp":1}}"#
+        assert std.json.encode(root.models.keys()) == r#"["claude-haiku-5-5","claude-opus-5-5","other","unknown"]"#
+        assert (root.prompt_rows[0].ms, root.prompt_rows[1].ms) == (12_000 + 3000, 10_000)
+        assert root.versions.host.is_none() && root.latency.hook.is_none() && root.latency.first_token.is_none()
+        let fork = session_with(.Pi, "fork-$MARK")
+        assert (fork.main_usage.calls, fork.main_usage.output, fork.agent_usage.calls, fork.agent_usage.output) == (2, 9, 1, 6)
+        assert (fork.prompts.first, fork.prompts.follow_up, fork.prompts.steering) == (1, 0, 0)
+        assert std.json.encode(fork.counts.tool_calls) == r#"{"other":1}"#
+    }
+}
+
+test "knows the session of a file of Pi by its place" {
+    assert pi_session_at("/--home-a--/2026-12-03T10-00-00-000Z_one_b.jsonl") == ("one_b", false)
+    assert pi_session_at("/--home-a--/one/2026-12-03T10-00-00-000Z_two.jsonl") == ("one", true)
+    assert pi_session_at("/--home-a--/one/two/2026-12-03T10-00-00-000Z_three.jsonl") == ("one", true)
+    assert pi_session_at("/2026-12-03T10-00-00-000Z_one.jsonl") == ("one", false)
+}
