@@ -218,7 +218,7 @@ export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
 export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
 
 /**
- * The seven hooks. The session hook adds the state of the project (and, after a resume or
+ * The eight hooks. The session hook adds the state of the project (and, after a resume or
  * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
  * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
@@ -230,9 +230,10 @@ export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})
  * since it authorizes nothing; the one for the host's cloud-session tools notes each child cloud
  * session the root creates, and says nothing, so the Stop hook can wait for it. The push hook
  * starts only for a shell command that runs `git push` (the `if` rule, one tool each), so no other
- * command waits for it. The Stop hook reminds the root of the Assignments its session left Running,
- * only when the host reports nothing running; it blocks nothing and a failure in it is silent, so
- * it has no `onFailure`.
+ * command waits for it, and the hook after `git worktree add` in the same way: it writes down the
+ * work tree for `pkg/leftovers`. The Stop hook reminds the root of the Assignments its session left
+ * Running, only when the host reports nothing running; it blocks nothing and a failure in it is
+ * silent, so it has no `onFailure`.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -269,6 +270,10 @@ const hooks = (): GeneratedFile => ({
       PostToolUse: [
         { matcher: "Agent|mcp__t3-code__delegate_task", hooks: [hookCommand("agent-launch")] },
         { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
+        {
+          matcher: "Bash",
+          hooks: [nativeHookCommand("work-tree", { if: "Bash(git *worktree add*)" })],
+        },
       ],
       Stop: [{ hooks: [nativeHookCommand("stop-reminder")] }],
     },

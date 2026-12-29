@@ -1,0 +1,6 @@
+/// What agent sessions leave on the disk, and what of it can go.
+Package {
+    name: "leftovers"
+    caps: []
+    test_caps: [.Fs, .Clock, .Env, .Process]
+}
