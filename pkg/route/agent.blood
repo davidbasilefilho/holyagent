@@ -26,17 +26,22 @@ priv fn t3_home() -> str needs { std.sys.Env } { variable("T3CODE_HOME") ?? std.
 /// Whether `name` is one T3 Code gives the folder of an account, which is a digest of it.
 priv fn is_digest(name: str) -> bool { name.len() == 64 && name.skip_bytes(0, { c => std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'f') }) == 64 }
 
-/// The folders with the agents of `agy` for the accounts it has in T3 Code.
-priv fn agy_accounts() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+/// The folders of the accounts that `agy` has in T3 Code.
+pub fn agy_accounts() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
     let root = std.path.join(t3_home(), "userdata/providers/antigravity")
     let found = std.sys.Fs.list(root) ?? []
-    [std.path.join(root, "${entry.name}/config/plugins/holyagent/agents") for entry in found if is_digest(entry.name)]
+    [std.path.join(root, entry.name) for entry in found if is_digest(entry.name)]
+}
+
+/// The folders with the agents of `agy` for these accounts.
+priv fn account_agents() -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
+    [std.path.join(account, "config/plugins/holyagent/agents") for account in agy_accounts()]
 }
 
 /// Whether `host`, whose files name the models, has the agent `name`.
 priv fn has_agent(host: AgentHost, name: str) -> bool needs { std.sys.Fs, std.sys.Env } {
     if host == .Codex { return is_there(codex_profile(name)) }
-    let folders = agy_accounts()
+    let folders = account_agents()
     folders.push(std.path.join(home(), ".gemini/config/plugins/holyagent/agents"))
     folders.any { folder => is_there(std.path.join(folder, "$name.md")) }
 }
@@ -61,7 +66,7 @@ priv fn is_ready(driver: str, role: state.RoleTask) -> bool needs { std.sys.Fs, 
     if driver == AgentHost.Codex.driver() { return has_agent(.Codex, AgentHost.Codex.agent_name(agent_for(role))) }
     if driver != AgentHost.Agy.driver() { return true }
     let file = "${AgentHost.Agy.agent_name(agent_for(role))}.md"
-    agy_accounts().any { folder => is_there(std.path.join(folder, file)) }
+    account_agents().any { folder => is_there(std.path.join(folder, file)) }
 }
 
 /// The text of `key` in the first table of a TOML file, where it stands on a line of its own without an escape, as

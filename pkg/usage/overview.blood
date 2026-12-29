@@ -1,0 +1,189 @@
+/// The tokens that the sessions on this machine used, for `telemetry usage`.
+namespace usage
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct ModelUse { pub provider: str, pub model: str, pub turns: u64, pub tokens: Tokens, pub total: u64, pub per_turn: Tokens }
+
+@derive(std.Json)
+pub struct ProviderUse { pub provider: str, pub turns: u64, pub tokens: Tokens, pub total: u64 }
+
+/// What was used up to an answer of a model.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Turn {
+    pub turn: u64
+    @std.Json(omit_empty)
+    pub at: Option<str>
+    pub provider: str
+    pub model: str
+    pub cumulative: Tokens
+    pub cumulative_total: u64
+}
+
+/// The media by the host that sent them. The sessions of Codex are not read yet.
+@derive(Copy, std.Json)
+pub struct HostMedia { pub claude: Media, pub pi: Media, pub codex: Media }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Overview {
+    pub sessions: u64
+    pub skipped_lines: u64
+    pub unreadable_files: u64
+    pub turns: u64
+    pub tokens: Tokens
+    pub total: u64
+    pub per_turn: Tokens
+    pub models: Vec<ModelUse>
+    pub providers: Vec<ProviderUse>
+    pub media: Media
+    pub media_by_source: HostMedia
+    pub series: Vec<Turn>
+}
+
+priv fn mean(tokens: u64, turns: u64) -> u64 { std.f64.round(tokens.to_f64() / turns.to_f64()).to_u64() }
+
+/// What one of `turns` used in the middle.
+priv fn Tokens.per(it: Tokens, turns: u64) -> Tokens {
+    if turns == 0 { return Tokens {} }
+    Tokens { input: mean(it.input, turns), cache_read: mean(it.cache_read, turns), cache_write: mean(it.cache_write, turns), output: mean(it.output, turns) }
+}
+
+priv fn is_usual(name: str) -> bool {
+    name.skip_bytes(0, { c => (c >= 'a' && c <= 'z') || std.text.is_ascii_digit(c) || c == '-' || c == '.' || c == '/' }) == name.len()
+}
+
+/// The order of two names. That of JavaScript hangs on the language for other characters than those of usual names.
+priv fn order_of(a: str, b: str) -> Ordering fails { Unclear } {
+    if a != b && !(is_usual(a) && is_usual(b)) { fail Unclear {} }
+    a.cmp(b)
+}
+
+priv fn by_model(entries: Vec<Entry>) -> Vec<ModelUse> fails { Unclear } {
+    let models: Vec<ModelUse> = []
+    // `per_turn` has the sum of the turns until all are counted.
+    for entry in entries {
+        let at = models.find_index { model => model.provider == entry.provider && model.model == entry.model }
+        if at.is_none() { models.push(ModelUse { provider: entry.provider.clone(), model: entry.model.clone(), turns: 0, tokens: Tokens {}, total: 0, per_turn: Tokens {} }) }
+        let i = at ?? models.len() - 1
+        models[i].tokens = models[i].tokens.plus(entry.tokens)
+        if entry.is_turn {
+            models[i].turns += 1
+            models[i].per_turn = models[i].per_turn.plus(entry.tokens)
+        }
+    }
+    for i in 0..models.len() {
+        models[i].total = models[i].tokens.total()
+        models[i].per_turn = models[i].per_turn.per(models[i].turns)
+    }
+    models.sort_by { a, b =>
+        if a.total != b.total { return b.total.cmp(a.total) }
+        if a.provider != b.provider { order_of(a.provider, b.provider)? } else { order_of(a.model, b.model)? }
+    }?
+    models
+}
+
+priv fn by_provider(models: Vec<ModelUse>) -> Vec<ProviderUse> fails { Unclear } {
+    let providers: Vec<ProviderUse> = []
+    for model in models {
+        let at = providers.find_index { provider => provider.provider == model.provider }
+        if at.is_none() { providers.push(ProviderUse { provider: model.provider.clone(), turns: 0, tokens: Tokens {}, total: 0 }) }
+        let i = at ?? providers.len() - 1
+        providers[i].turns += model.turns
+        providers[i].tokens = providers[i].tokens.plus(model.tokens)
+        providers[i].total += model.total
+    }
+    providers.sort_by { a, b => if a.total != b.total { b.total.cmp(a.total) } else { order_of(a.provider, b.provider)? } }?
+    providers
+}
+
+/// The answers by their time, those without one last, with what was used up to each.
+priv fn series_of(entries: Vec<Entry>) -> Vec<Turn> {
+    let turns = [i for i in 0..entries.len() if entries[i].is_turn]
+    turns.sort_by { a, b => (if entries[a].at is .Some(at) { at.ns } else { std.i64.MAX }).cmp(if entries[b].at is .Some(at) { at.ns } else { std.i64.MAX }) }
+    let used = Tokens {}
+    let series: Vec<Turn> = Vec.with_capacity(turns.len())
+    for i in turns {
+        let entry = entries[i]
+        used = used.plus(entry.tokens)
+        series.push(Turn {
+            turn: series.len() + 1, at: if entry.at is .Some(at) { .Some(state.moment_text(at)) } else { .None }, provider: entry.provider.clone()
+            model: entry.model.clone(), cumulative: used, cumulative_total: used.total(),
+        })
+    }
+    series
+}
+
+priv fn media_of(media: Vec<(Source, Media)>, source: Source) -> Media {
+    let sum = Media {}
+    for (from, each) in media { if from == source { sum = sum.plus(each) } }
+    sum
+}
+
+/// What the sessions of Claude Code and Pi on this machine used.
+pub fn overview() -> Overview needs { std.sys.Fs, std.sys.Env } fails { Unclear } {
+    let tally = Tally { sessions: 0, skipped_lines: 0, unreadable: 0, entries: Kept { places: Map.new(), items: [] }, media: Kept { places: Map.new(), items: [] } }
+    count_sessions(mut tally, .Claude, claude_projects())?
+    count_sessions(mut tally, .Pi, pi_sessions()?)?
+    let models = by_model(tally.entries.items)?
+    let series = series_of(tally.entries.items)
+    let tokens = Tokens {}
+    for model in models { tokens = tokens.plus(model.tokens) }
+    let in_turns = if series.is_empty() { Tokens {} } else { series[series.len() - 1].cumulative }
+    let media = HostMedia { claude: media_of(tally.media.items, .Claude), pi: media_of(tally.media.items, .Pi), codex: Media {} }
+    Overview {
+        sessions: tally.sessions, skipped_lines: tally.skipped_lines, unreadable_files: tally.unreadable, turns: series.len(), tokens
+        total: tokens.total(), per_turn: in_turns.per(series.len()), providers: by_provider(models)?, models, media: media.claude.plus(media.pi)
+        media_by_source: media, series,
+    }
+}
+
+/// The most turns that the text shows.
+priv const SHOWN_TURNS: u64 = 8
+
+/// `count` with a comma before each three digits.
+priv fn grouped(count: u64) -> str {
+    let digits = "$count"
+    let text = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 { text.push(",") }
+        text.push(digits[i..i + 1])
+    }
+    text
+}
+
+priv fn parts_text(it: Tokens) -> str {
+    "uncached input ${grouped(it.input)}, cache read ${grouped(it.cache_read)}, cache write ${grouped(it.cache_write)}, output ${grouped(it.output)}"
+}
+
+/// The turns at even distances, with the last one.
+priv fn shown_turns(count: u64) -> Vec<u64> {
+    if count <= SHOWN_TURNS { return [i for i in 0..count] }
+    [mean(i * (count - 1), SHOWN_TURNS - 1) for i in 0..SHOWN_TURNS]
+}
+
+/// The overview as text. Only its JSON has every turn.
+pub fn Overview.text(it: Overview) -> str {
+    let faults: Vec<str> = []
+    if it.unreadable_files > 0 { faults.push("${grouped(it.unreadable_files)} session files could not be read (not a regular file, too large or denied)") }
+    if it.skipped_lines > 0 { faults.push("${grouped(it.skipped_lines)} lines could not be read and were skipped") }
+    let files = "${grouped(it.sessions)} session files"
+    if it.turns == 0 && it.total == 0 {
+        let nothing: Vec<str> = ["No token usage found in $files."]
+        nothing.append_move(move faults)
+        return std.text.join(nothing, "\n")
+    }
+    let lines: Vec<str> = ["${grouped(it.turns)} turns in $files; ${grouped(it.total)} tokens"]
+    lines.append_move(move faults)
+    lines.append_move(["Total: ${parts_text(it.tokens)}", "Per turn: ${parts_text(it.per_turn)}", "", "By provider and model:"])
+    for row in it.models {
+        lines.push("  ${row.provider} ${row.model}: ${grouped(row.total)} tokens in ${grouped(row.turns)} turns")
+        lines.push("    ${parts_text(row.tokens)}")
+        lines.push("    per turn: ${parts_text(row.per_turn)}")
+    }
+    lines.append_move(["", "Inputs: ${grouped(it.media.images)} images, ${grouped(it.media.videos)} videos"])
+    if !it.series.is_empty() { lines.append_move(["", "Cumulative tokens by turn:"]) }
+    for i in shown_turns(it.series.len()) { lines.push("  turn ${grouped(it.series[i].turn)}: ${grouped(it.series[i].cumulative_total)}") }
+    std.text.join(lines, "\n")
+}

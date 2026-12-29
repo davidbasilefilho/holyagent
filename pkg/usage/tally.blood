@@ -1,0 +1,129 @@
+/// What the calls of all sessions used, each one counted once however many files have it.
+namespace usage
+
+@derive(Copy, Eq, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum Source { Claude, Pi }
+
+/// Tokens that a session file records. What a host records beside the answers of a model, as a summary, is no turn.
+priv struct Entry { at: Option<std.time.Timestamp>, provider: str, model: str, tokens: Tokens, is_turn: bool }
+
+/// The pictures and videos that a message carried.
+@derive(Copy, Eq, std.Json)
+pub struct Media { pub images: u64 = 0, pub videos: u64 = 0 }
+
+fn Media.plus(a: Media, b: Media) -> Media { Media { images: a.images + b.images, videos: a.videos + b.videos } }
+
+/// Things by a key, in the order of the first with each key. The last one with a key is the one that counts.
+priv struct Kept<T> { places: Map<str, u64>, items: Vec<T> }
+
+priv fn keep<T>(mut kept: Kept<T>, key: str, move item: T) {
+    if kept.places.get_view_str(key) is .Some(at) {
+        kept.items[at] = move item
+    } else {
+        kept.places.insert(key.clone(), kept.items.len())
+        kept.items.push(move item)
+    }
+}
+
+priv struct Tally {
+    sessions: u64
+    skipped_lines: u64
+    unreadable: u64
+    entries: Kept<Entry>
+    media: Kept<(Source, Media)>
+}
+
+/// The pictures and videos in the content of a message, also in the results of tools.
+priv fn media_in(content: std.json.DocNode, depth: u64 = 0) -> Media {
+    let found = Media {}
+    if !content.is_array() || depth > 3 { return found }
+    let blocks = content.elems()
+    while blocks.next(content) is .Some(block) {
+        let .Some(node) = block.get("type") else { continue }
+        match node.as_str() ?? "" {
+            "image" => found.images += 1
+            "video" => found.videos += 1
+            "tool_result" => { if block.get("content") is .Some(inner) { found = found.plus(media_in(inner, depth + 1)) } }
+            _ => {}
+        }
+    }
+    found
+}
+
+priv fn count_media(mut tally: Tally, source: Source, key: str, content: Option<std.json.DocNode>) {
+    let .Some(node) = content else { return }
+    let found = media_in(node)
+    if found.images + found.videos > 0 { keep(mut tally.media, "${std.json.encode(source)}:$key", (source, found)) }
+}
+
+/// When a line was written. JavaScript reads more forms of a time than hosts write.
+priv fn time_of(text: Option<str>) -> Option<std.time.Timestamp> fails { Unclear } {
+    let .Some(said) = text else { return .None }
+    .Some(std.time.parse_rfc3339(said) catch { std.Malformed { .. } => fail Unclear {} })
+}
+
+/// Counts a line of a session of Claude Code.
+priv fn count_claude(mut tally: Tally, line: std.json.DocNode) -> () fails { Odd, Unclear } {
+    let kind = kind_of(line)?
+    let uuid = text_at(line, "uuid")?
+    let written = text_at(line, "timestamp")?
+    let message = object_at(line, "message")? ?? return
+    let id = text_at(message, "id")?
+    let model = text_at(message, "model")?
+    let tokens: Option<Tokens> = .None
+    if object_at(message, "usage")? is .Some(usage) { tokens = .Some(claude_tokens(usage)?) }
+    if kind == "user" && uuid is .Some(key) {
+        count_media(mut tally, .Claude, key, message.get("content"))
+        return
+    }
+    let .Some(used) = tokens else { return }
+    if kind != "assistant" || model == .Some(NO_MODEL) { return }
+    let .Some(key) = if id.is_some() { id } else { uuid } else { return }
+    keep(mut tally.entries, "claude:$key", Entry { at: time_of(written)?, provider: "anthropic", model: fit_name(model), tokens: used, is_turn: true })
+}
+
+/// What Pi says of a call: beside the message of the model, or in the line where there is no message.
+priv struct PiCall { provider: Option<str> = .None, model: Option<str> = .None, tokens: Option<Tokens> = .None }
+
+priv fn pi_call(object: std.json.DocNode) -> PiCall fails { Odd, Unclear } {
+    let call = PiCall { provider: text_at(object, "provider")?, model: text_at(object, "model")? }
+    if object_at(object, "usage")? is .Some(usage) {
+        call.tokens = .Some(Tokens {
+            input: count_at(usage, "input")?, cache_read: count_at(usage, "cacheRead")?, cache_write: count_at(usage, "cacheWrite")?
+            output: count_at(usage, "output")?
+        })
+    }
+    call
+}
+
+/// Counts a line of a session of Pi. A fork copies the lines before it, which keep their id and time.
+priv fn count_pi(mut tally: Tally, line: std.json.DocNode) -> () fails { Odd, Unclear } {
+    let kind = kind_of(line)?
+    let id = text_at(line, "id")?
+    let written = text_at(line, "timestamp")?
+    let call = pi_call(line)?
+    let content = line.get("content")
+    let sent = written.clone() ?? ""
+    let is_turn = false
+    if object_at(line, "message")? is .Some(message) {
+        let role = text_at(message, "role")? ?? ""
+        let own = pi_call(message)?
+        if message.get("timestamp") is .Some(node) {
+            if !node.is_number() { fail Odd {} }
+            if written.is_none() { sent = std.text.from_utf8_lossy(node.raw_bytes()) }
+        }
+        if kind == "message" {
+            content = message.get("content")
+            is_turn = role == "assistant"
+            // The calls that a tool made name no model.
+            call = if is_turn { own } else { PiCall { tokens: if role == "toolResult" { own.tokens } else { .None } } }
+        }
+    } else if kind == "message" { content = .None }
+    let .Some(entry) = id else { return }
+    let key = "$entry@$sent"
+    if kind is "message" | "custom_message" { count_media(mut tally, .Pi, key, content) }
+    let .Some(used) = call.tokens else { return }
+    if kind == "custom_message" { return }
+    keep(mut tally.entries, "pi:$key", Entry { at: time_of(written)?, provider: fit_name(call.provider), model: fit_name(call.model), tokens: used, is_turn })
+}

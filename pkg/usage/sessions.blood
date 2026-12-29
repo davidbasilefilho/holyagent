@@ -1,0 +1,61 @@
+/// The session files that the hosts keep on this machine.
+namespace usage
+
+/// The most bytes of a session file that is read. A larger one counts as unreadable.
+priv const MAX_SESSION: u64 = 134_217_728
+
+/// Adds the files with the lines of sessions in `folder` and the folders in it. A link with such a name is one of them,
+/// but a link to a folder is not followed.
+priv fn find_sessions(folder: str, mut found: Vec<str>) needs { std.sys.Fs } {
+    for entry in listed(folder) {
+        if entry.name.starts_with(".") { continue }
+        let path = std.path.join(folder, entry.name)
+        if entry.kind == .Dir {
+            find_sessions(path, mut found)
+        } else if entry.name.ends_with(".jsonl") && (entry.kind == .File || (entry.kind == .Symlink && !is_folder(path))) { found.push(path) }
+    }
+}
+
+priv fn is_folder(path: str) -> bool needs { std.sys.Fs } {
+    let info = std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path)) catch { std.sys.IoError { .. } => return false }
+    info.kind == .Dir
+}
+
+/// The folder with the sessions of Pi. How Pi reads an unusual one is for the TypeScript version to tell.
+priv fn pi_sessions() -> str needs { std.sys.Env } fails { Unclear } {
+    let home = variable("HOME") ?? ""
+    let folder = variable("PI_CODING_AGENT_DIR") ?? "~/.pi/agent"
+    if folder == "~" { return std.path.join(home, "sessions") }
+    if folder.starts_with("~/") { return std.path.join(home, "${folder[2..]}/sessions") }
+    if !folder.starts_with("/") { fail Unclear {} }
+    std.path.join(folder, "sessions")
+}
+
+/// Counts a line of a session of `source`.
+priv fn count_line(mut tally: Tally, source: Source, mut doc: std.json.Doc, line: [u8]) -> () fails { Unclear } {
+    if is_blank(line) { return }
+    try {
+        read_line(mut doc, line)?
+        if source == .Claude { count_claude(mut tally, doc.root())? } else { count_pi(mut tally, doc.root())? }
+    } catch { Odd {} => tally.skipped_lines += 1, Unclear {} => fail Unclear {} }
+}
+
+/// Counts what a session of `source` used.
+priv fn count_session(mut tally: Tally, source: Source, file: str) -> () needs { std.sys.Fs } fails { Unreadable, Unclear } {
+    let doc = std.json.Doc.new()
+    let is_first = true
+    each_line(file, MAX_SESSION) { line =>
+        // Some editors put a mark before the text of a file.
+        let has_mark = is_first && line.starts_with(b"\xEF\xBB\xBF")
+        is_first = false
+        count_line(mut tally, source, mut doc, if has_mark { line[3..] } else { line })?
+    }?
+    tally.sessions += 1
+}
+
+/// Counts what the sessions of `source` in `folder` used.
+priv fn count_sessions(mut tally: Tally, source: Source, folder: str) -> () needs { std.sys.Fs } fails { Unclear } {
+    let files: Vec<str> = []
+    find_sessions(folder, mut files)
+    for file in files { count_session(mut tally, source, file) catch { Unreadable {} => tally.unreadable += 1, Unclear {} => fail Unclear {} } }
+}

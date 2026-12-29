@@ -117,9 +117,10 @@ priv fn new_id(kind: str) -> str needs { std.sys.Clock, std.sys.Random } fails {
     "$kind-$time-$end"
 }
 
-/// The time now as every record has it: `2026-01-02T03:04:05.000Z`.
-priv fn now_text() -> str needs { std.sys.Clock } {
-    let now = std.sys.Clock.wall()
-    let ms = "${1000 + now.ns / 1_000_000 % 1000}"
-    "${std.time.format_civil(std.time.at_offset(now, 0), "%Y-%m-%dT%H:%M:%S")}.${ms[1..]}Z"
+/// A moment as every record has it: `2026-01-02T03:04:05.000Z`.
+pub fn moment_text(at: std.time.Timestamp) -> str {
+    let ms = "${1000 + at.ns / 1_000_000 % 1000}"
+    "${std.time.format_civil(std.time.at_offset(at, 0), "%Y-%m-%dT%H:%M:%S")}.${ms[1..]}Z"
 }
+
+priv fn now_text() -> str needs { std.sys.Clock } { moment_text(std.sys.Clock.wall()) }

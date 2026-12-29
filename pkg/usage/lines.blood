@@ -1,0 +1,81 @@
+/// The lines of a file, read in pieces, so that the memory it takes follows the longest line and not the file.
+namespace usage
+
+/// The file cannot be read, is none, or is larger than what is read of its kind.
+@derive(Copy, Eq, Show)
+priv struct Unreadable {}
+
+/// How much is read at once.
+priv const PIECE: u64 = 262_144
+
+/// The size of the file open as `fd`, which is all that is read of it, however much is added meanwhile.
+priv fn size_of_file(fd: std.os.Fd, most: u64) -> u64 needs { std.sys.Fs } fails { Unreadable } {
+    let info = std.sys.Fs.stat_fd(fd) catch { std.sys.IoError { .. } => fail Unreadable {} }
+    if info.kind != .File || info.len > most { fail Unreadable {} }
+    info.len
+}
+
+/// Adds the bytes of `fd` from `from` up to `end` to `piece`.
+priv fn read_more(fd: std.os.Fd, from: u64, end: u64, mut piece: std.bytes.Bytes) -> u64 needs { std.sys.Fs } fails { Unreadable } {
+    std.sys.Fs.read_at(fd, from, end - from, mut piece) catch { std.sys.IoError { .. } => fail Unreadable {} }
+}
+
+/// Opens a file without waiting for the other end of a pipe.
+priv fn opened(path: str) -> std.os.Fd needs { std.sys.Fs } fails { Unreadable } {
+    std.sys.Fs.open(path, .ReadNonBlock) catch { std.sys.IoError { .. } => fail Unreadable {} }
+}
+
+/// Gives `take` each line of a file of at most `most` bytes, from the first to the last.
+priv fn each_line(path: str, most: u64, take: [u8] -> () fails E) -> () needs { std.sys.Fs } fails { Unreadable, E } {
+    let fd = opened(path)?
+    defer std.sys.close_quiet(move fd)
+    let size = size_of_file(fd, most)?
+    let piece = std.bytes.Bytes.with_capacity(PIECE)
+    let at: u64 = 0
+    while at < size {
+        let searched = piece.len()
+        let got = read_more(fd, at, std.num.min(size, at + PIECE), mut piece)?
+        if got == 0 { break }
+        at += got
+        let start: u64 = 0
+        loop (from: u64 = searched) {
+            let end = std.bytes.find_byte(piece.view_of(), from, piece.len(), '\n')
+            if end == piece.len() { break () }
+            take(piece.view_range(start, end))?
+            start = end + 1
+            continue(start)
+        }
+        piece.consume(start)
+    }
+    if !piece.is_empty() { take(piece.view_of())? }
+}
+
+/// Gives `take` each line of a file of at most `most` bytes, from the last to the first, until it wants no other.
+priv fn each_line_back(path: str, most: u64, take: [u8] -> bool) -> () needs { std.sys.Fs } fails { Unreadable } {
+    let fd = opened(path)?
+    defer std.sys.close_quiet(move fd)
+    let start = size_of_file(fd, most)?
+    let length = PIECE
+    // The end of a line whose start is still to be read.
+    let rest = std.bytes.Bytes.new()
+    while start > 0 {
+        let from = if start > length { start - length } else { 0 }
+        let piece = std.bytes.Bytes.with_capacity(start - from + rest.len())
+        if read_more(fd, from, start, mut piece)? < start - from { fail Unreadable {} }
+        piece.push_bytes(rest.view_of())
+        let end = piece.len()
+        while std.bytes.rfind_byte(piece.view_range(0, end), '\n') is .Some(at) {
+            if !take(piece.view_range(at + 1, end)) { return }
+            end = at
+        }
+        // A long line is read in pieces that grow, as each one is searched again with what is known of the line.
+        if end == piece.len() { length *= 2 }
+        piece.truncate(end)
+        rest = move piece
+        start = from
+    }
+    let _ = take(rest.view_of())
+}
+
+/// Whether `line` has `word` in it, which tells the lines that cannot matter without reading what they say.
+priv fn has(line: [u8], word: [u8]) -> bool { std.bytes.find(line, 0, line.len(), word) < line.len() }

@@ -1,0 +1,54 @@
+/// The reports that the agents of a workflow gave back, saved for whoever closes their Assignments.
+namespace core
+
+/// The journal of a workflow, which its host keeps.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Journal { pub source: str }
+
+@derive(Eq, Show, std.Json)
+pub struct SavedReport { pub id: str, pub path: str, pub words: u64 }
+
+/// An agent whose label is no Assignment.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct OtherAgent { pub label: str, pub agent_id: str }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct SavedReports { pub reports: Vec<SavedReport>, pub not_assignment_ids: Vec<OtherAgent> }
+
+/// Saves `text` as a file that belongs to an Assignment.
+priv fn save_text(path: str, text: str) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+    std.sys.Fs.write_atomic(path, "$text\n")?
+}
+
+priv fn words_in(text: str) -> u64 {
+    let line = state.one_line(text)
+    if line.is_empty() { 0 } else { line.split(" ").len() }
+}
+
+/// Saves the report of each agent in a journal of Claude Code whose label is an Assignment, the last one where it has
+/// several. Pi keeps other journals, and the other hosts keep none, which the TypeScript version tells.
+pub fn Context.save_reports(context: Context, input: Journal) -> SavedReports
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    if context.host != .Claude || state.stripped(input.source).is_empty() || input.source.contains("://") { fail NotHere {} }
+    let place = context.place()?
+    let journal = std.sys.Fs.resolve(std.path.join(context.folder, input.source))?
+    let results = usage.results_in(journal) catch { usage.Unclear {} => fail NotHere {} }
+    // Records that cannot be read are told before anything is saved.
+    let _ = context.read(place)?
+    let saved = SavedReports { reports: [], not_assignment_ids: [] }
+    for result in results {
+        let label = result.label.clone() ?? ""
+        if !state.is_id("assignment", label) {
+            saved.not_assignment_ids.push(OtherAgent { label, agent_id: result.agent.clone() })
+            continue
+        }
+        let row = SavedReport { path: place.report_path(label), words: words_in(result.report), id: label }
+        save_text(row.path, result.report)?
+        if saved.reports.find_index({ each => each.id == row.id }) is .Some(at) { saved.reports[at] = row } else { saved.reports.push(row) }
+    }
+    saved
+}

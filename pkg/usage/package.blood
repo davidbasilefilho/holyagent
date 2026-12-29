@@ -1,0 +1,7 @@
+/// What an agent used and reported, read from the files its host keeps, and what that costs by the price lists.
+Package {
+    name: "usage"
+    caps: []
+    test_caps: [.Fs, .Env]
+    deps: [Dep { name: "state" }, Dep { name: "route" }]
+}

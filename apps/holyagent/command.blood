@@ -88,6 +88,7 @@ priv fn answer_to(arguments: Vec<str>, script: str) -> Answer needs { CommandHos
     if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
     let group = arguments[0]
     if group == "lease" { return lease_answer(arguments)? }
+    if group == "telemetry" { return telemetry_answer(arguments)? }
     let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }
     records_answer(.Claude, plugin_folder(script), group, arguments)?

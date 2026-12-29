@@ -339,6 +339,7 @@ describe.each(MODES)("in the mode %s", (mode) => {
         call("reconcile"),
         call("status"),
         left("assignment close", { id: "$one", outcome: "success", accept: "fine", report: "x" }),
+        left("assignment close", { id: "$one", outcome: "success", fromAgent: true }),
         call("assignment close", {
           id: "$one",
           outcome: "success",

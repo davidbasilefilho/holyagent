@@ -50,9 +50,9 @@ var start = () => {
       stdio: ["ignore", "ignore", "ignore"],
       detached: true
     }).unref();
-  if (!fitsBun("1.5.0-e2155ce3fb89"))
+  if (!fitsBun("1.5.0-5d837e781829"))
     return;
-  const program = programFile(folder, "1.5.0-e2155ce3fb89");
+  const program = programFile(folder, "1.5.0-5d837e781829");
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
     return;

@@ -132,6 +132,7 @@ run = [
   "bun pkg/runtime/scripts/codex-repository-skills.ts",
   "bun pkg/runtime/scripts/t3-rules.ts",
   "bun pkg/runtime/scripts/route-tables.ts",
+  "bun pkg/runtime/scripts/price-table.ts",
   "bun pkg/integrations/codex/build.ts",
   "bun pkg/integrations/agy/build.ts",
   "bun pkg/integrations/claude/build.ts",

@@ -1,0 +1,17 @@
+/// The commands of `holyagent-cli telemetry`.
+namespace holyagent
+
+/// What a command that prints a text of its own gives.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct Verbatim { exit_code: u8, stdout: str, stderr: str }
+
+/// Answers a call of `holyagent-cli telemetry`. All but the overview of the tokens works on the repository of the
+/// telemetry, which the JavaScript does.
+priv fn telemetry_answer(arguments: Vec<str>) -> Answer needs { std.sys.Fs, std.sys.Env } fails { core.NotHere } {
+    if arguments.len() < 2 || arguments[1] != "usage" { fail core.NotHere {} }
+    let it = read_arguments(arguments.slice(2, arguments.len()), Takes { switches: ["json"] })?
+    let found = usage.overview() catch { usage.Unclear {} => fail core.NotHere {} }
+    let text = if it.has("json") { std.json.encode_pretty(found) } else { found.text() }
+    .Printed(toon_of(Verbatim { exit_code: 0, stdout: "$text\n", stderr: "" }))
+}
