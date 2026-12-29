@@ -51,6 +51,7 @@ pkg/lease/tests/both.test.ts
 pkg/leftovers/tests/leftovers.test.ts
 pkg/machine/tests/both.test.ts
 apps/holyagent/tests/leftovers.test.ts
+apps/holyagent/tests/settings.test.ts
 pkg/route/tests/both.test.ts
 pkg/state/tests/both.test.ts
 pkg/state/tests/place.test.ts

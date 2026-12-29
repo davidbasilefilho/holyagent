@@ -1,0 +1,159 @@
+/// Reads the story of a session of Pi from its file and those of its subagents.
+///
+/// An entry keeps its id and time in the copy that a fork starts with, so both together are what it is known by. Pi does not
+/// say how a message reached the agent: one that comes while an answer is still due steers it. A run that was killed right
+/// after the result of a tool looks the same, so the message that comes next counts as steering as well.
+namespace telemetry
+
+/// The id of the session that a file is of, and whether it is of a subagent: `<time>_<id>.jsonl` in a folder for each
+/// project, or in a folder there that has the id of the session.
+priv fn pi_session_at(path: str) -> (str, bool) {
+    let parts = [part.clone() for part in path.split("/") if !part.is_empty()]
+    let first: u64 = if parts.len() > 1 && parts[0].starts_with("--") && parts[0].ends_with("--") { 1 } else { 0 }
+    if parts.len() > first + 1 { return (parts[first].clone(), true) }
+    let name = parts[first][..parts[first].len() - ".jsonl".len()]
+    (name[(name.find("_") ?? return (name.clone(), false)) + 1..].clone(), false)
+}
+
+/// What is known at a line of a session.
+struct PiReader {
+    /// The time of the last line that has one.
+    now: u64 = 0
+    is_running: bool = false
+    /// Whether the agent gave an answer after which it stops, unless something sends it on.
+    is_done: bool = false
+    /// When something other than a person woke the agent, until it answers.
+    woken_at: Option<u64> = .None
+    /// When the agent did something last.
+    last_work: u64 = 0
+    /// The calls of tools without a result.
+    open: Set<u64> = Set.new()
+    /// The subagents that were told of, and whether one of them has a file of its own.
+    agents: Set<u64> = Set.new()
+    has_files: bool = false
+}
+
+/// Ends the work of the agent at the last thing it did.
+fn PiReader.settle(mut it: PiReader, mut story: Story) {
+    if it.is_running { story.tell(it.last_work, .Stop { ms: .None, first_token_ms: .None }) }
+    it.is_running = false
+    it.is_done = false
+    it.woken_at = .None
+    it.open.clear()
+}
+
+/// Tells of a request.
+priv fn ask_pi(mut story: Story, at: u64, entry: usage.PiEntry, call: usage.PiRequest, is_agent: bool) {
+    let request = usage.Request { tokens: call.tokens, kept_an_hour: call.kept_an_hour }
+    let charge = if call.model is .Some(name) { usage.charge_of(name, request) } else { usage.Charge.Unpriced }
+    story.ask(at, id_of(entry.id), Asked { model: model_id(call.model), tokens: call.tokens, kept_an_hour: call.kept_an_hour, is_agent, charge })
+}
+
+/// Notes a message of a person.
+fn PiReader.hear(mut it: PiReader, mut story: Story, id: u64) {
+    if it.is_running && !it.is_done && it.open.is_empty() {
+        story.hear(it.now, id, .Running)
+        return
+    }
+    it.settle(mut story)
+    story.hear(it.now, id, .Idle)
+    it.is_running = true
+    it.last_work = it.now
+}
+
+/// Reads an answer of the model. One that follows an error or an answer without a message is the same work going on.
+fn PiReader.read_answer(mut it: PiReader, mut story: Story, message: std.json.DocNode) {
+    if !it.is_running || (it.is_done && it.woken_at.is_some()) {
+        let at = it.woken_at ?? it.now
+        it.settle(mut story)
+        story.hear(at, 0, .Autonomous)
+    }
+    it.is_running = true
+    it.woken_at = .None
+    it.last_work = it.now
+    each_block(message) { block =>
+        if word_at(block, "type") != "toolCall" { return }
+        let id = id_of(word_at(block, "id"))
+        story.tell(it.now, .ToolStart { id, kind: tool_kind(word_at(block, "name")) })
+        let _ = it.open.insert(id)
+    }
+    let reason = word_at(message, "stopReason")
+    it.is_done = !(reason is "toolUse" | "deferred" | "pending")
+    if reason == "aborted" {
+        story.tell(it.now, .Interrupt)
+        it.settle(mut story)
+    }
+}
+
+/// Reads what the extension for subagents keeps of one: when it starts, and with its end once it is done. Any other entry
+/// of an extension is left alone.
+fn PiReader.read_agent(mut it: PiReader, mut story: Story, line: std.json.DocNode) {
+    if word_at(line, "customType") != "subagents:record" { return }
+    let .Some(agent) = line.get("data") else { return }
+    if word_at(agent, "sessionFile") != "" { it.has_files = true }
+    let id = id_of(word_at(agent, "id"))
+    let status = word_at(agent, "status")
+    // One that still waits for others may never start.
+    if status == "queued" { return }
+    let start = ms_at(agent, "startedAt") ?? it.now
+    // The same agent is told of again when it is resumed.
+    if it.agents.insert(id) { story.tell(start, .AgentStart { id, kind: agent_type(word_at(agent, "type")) }) }
+    let outcome: Outcome = match status {
+        "completed" | "steered" => .Completed
+        "error" => .Failed
+        "aborted" | "stopped" => .Stopped
+        _ => return
+    }
+    story.tell(std.num.max(start, ms_at(agent, "completedAt") ?? it.now), .AgentEnd { id, outcome })
+}
+
+fn PiReader.read_message(mut it: PiReader, mut story: Story, message: std.json.DocNode, id: u64) {
+    match word_at(message, "role") {
+        "user" => it.hear(mut story, id)
+        "assistant" => it.read_answer(mut story, message)
+        "toolResult" => {
+            let call = id_of(word_at(message, "toolCallId"))
+            if !it.open.remove(call) { return }
+            story.tell(it.now, .ToolEnd { id: call, is_error: is_true(message, "isError"), ms: .None, origin: .None })
+            it.last_work = it.now
+        }
+        "custom" => it.woken_at = .Some(it.now)
+        _ => {}
+    }
+}
+
+fn PiReader.read(mut it: PiReader, mut story: Story, line: std.json.DocNode, is_agent: bool) -> () fails { usage.Odd, usage.Unclear } {
+    let .Some(entry) = usage.pi_entry(line)? else { return }
+    if ms_of(entry.at ?? "") is .Some(at) { it.now = at }
+    if is_agent {
+        if entry.request is .Some(call) { ask_pi(mut story, it.now, entry, call, true) }
+        return
+    }
+    // What a subagent used is in its own file, and with a setting of the extension in the result of a tool as well.
+    if entry.request is .Some(call) && !(call.by == .Tool && it.has_files) { ask_pi(mut story, it.now, entry, call, call.by == .Tool) }
+    match entry.kind {
+        "message" => { if line.get("message") is .Some(message) { it.read_message(mut story, message, id_of(entry.id)) } }
+        "custom_message" => it.woken_at = .Some(it.now)
+        "custom" => it.read_agent(mut story, line)
+        "compaction" => story.tell(it.now, .Compaction)
+        _ => {}
+    }
+}
+
+/// Whether a line can matter.
+priv fn matters_to_pi(line: [u8]) -> bool {
+    ["\"message\"", "\"custom_message\"", "\"usage\"", "\"compaction\"", "\"subagents:record\""].any { word => usage.has(line, std.bytes.of_str(word)) }
+}
+
+/// Adds what the file of a session tells to its story. Of a subagent only its requests are read, as its start and its end
+/// are in the file of the session.
+priv fn read_pi(mut story: Story, file: str, is_agent: bool) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    let reader = PiReader {}
+    let _ = usage.each_entry(file, matters_to_pi) { line =>
+        try {
+            reader.read(mut story, line, is_agent)?
+            true
+        } catch { usage.Odd {} | usage.Unclear {} => false }
+    }?
+    if !is_agent { reader.settle(mut story) }
+}

@@ -83,12 +83,14 @@ priv fn plugin_folder(script: str) -> Option<str> needs { std.sys.Env, std.sys.F
     if std.sys.Fs.exists(std.path.join(folder, "agents/holyagent.md")) ?? false { .Some(folder) } else { .None }
 }
 
-/// Answers a call, or fails with `NotHere` before it did anything. `script` is the same program in JavaScript.
-priv fn answer_to(arguments: Vec<str>, script: str) -> Answer needs { CommandHost } fails { core.NotHere } {
+/// Answers a call, or fails with `NotHere` before it did anything. `script` is the same program in JavaScript, and `data`
+/// the folder the plugin keeps its data in.
+priv fn answer_to(arguments: Vec<str>, script: str, data: str) -> Answer needs { CommandHost } fails { core.NotHere } {
     if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
     let group = arguments[0]
     if group == "lease" { return lease_answer(arguments)? }
     if group == "machine" { return machine_answer(arguments)? }
+    if group == "settings" { return settings_answer(arguments, data)? }
     if group == "telemetry" { return telemetry_answer(arguments)? }
     let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
     if !is_known { fail core.NotHere {} }
@@ -158,7 +160,7 @@ priv fn run_cli(words: Vec<str>, start: u64) -> u8
     let is_recordable = to == Recording.Off || (to != Recording.Unready && version.is_some() && named(data) != "holyagent")
     for word in arguments { script.push(word.clone()) }
     if !is_recordable { return become_script(script) }
-    let answer = answer_to(arguments, program) catch { core.NotHere {} => return become_script(script) }
+    let answer = answer_to(arguments, program, data) catch { core.NotHere {} => return become_script(script) }
     let code = match answer {
         .Stopped(code) => return code,
         .Ended(code) => code,
@@ -180,7 +182,7 @@ priv fn run_cli(words: Vec<str>, start: u64) -> u8
         },
     }
     let error: Option<str> = if answer is .Failed(failure) { .Some(failure.tag.clone()) } else { .None }
-    let name = if is_alone(arguments[0]) { arguments[0].clone() } else { "${arguments[0]} ${arguments[1]}" }
+    let name = if arguments.len() == 1 || is_alone(arguments[0]) { arguments[0].clone() } else { "${arguments[0]} ${arguments[1]}" }
     record(to, name, std.sys.Clock.now() - start, version ?? "", code, error)
     code
 }

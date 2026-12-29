@@ -41,6 +41,10 @@ export const claudeConfigDirectory = (env: Env, home: () => string = homedir): s
   firstNonEmpty(nativeEnvValue(env, "CLAUDE_CONFIG_DIR")) ??
   join(nativeUserHome(env, home), ".claude")
 
+/** The Codex home: `CODEX_HOME` when set, else `.codex` in the home directory. */
+export const codexHome = (env: Env): string =>
+  firstNonEmpty(nativeEnvValue(env, "CODEX_HOME")) ?? join(nativeUserHome(env), ".codex")
+
 /**
  * Where the current user's Claude Code and Context7 files live. The Claude Code folder is
  * `CLAUDE_CONFIG_DIR` when set, else `.claude` in the home directory

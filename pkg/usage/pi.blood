@@ -1,0 +1,47 @@
+/// The entries that Pi keeps of a session: a line of JSON for each. A fork starts with a copy of the lines before it, which
+/// keep their id and time.
+namespace usage
+
+/// Whose request it was: an answer of the model, the work of a tool, or what Pi did beside them, such as a summary.
+@derive(Copy, Eq, Show)
+pub enum PiWork { Model, Tool, Beside }
+
+/// A request that an entry tells of. `kept_an_hour` is the part of the written tokens that the cache keeps for an hour.
+pub struct PiRequest { pub provider: Option<str>, pub model: Option<str>, pub tokens: Tokens, pub kept_an_hour: u64, pub by: PiWork }
+
+/// What an entry is. `id` is the same in every copy of it.
+pub struct PiEntry { pub id: str, pub kind: str, pub at: Option<str>, pub request: Option<PiRequest> }
+
+/// What `object` says of a request: the message of the model, or the line where there is none.
+priv fn pi_request(object: std.json.DocNode, by: PiWork) -> Option<PiRequest> fails { Odd, Unclear } {
+    let (provider, model) = (text_at(object, "provider")?, text_at(object, "model")?)
+    let usage = object_at(object, "usage")? ?? return .None
+    let tokens = Tokens {
+        input: count_at(usage, "input")?, cache_read: count_at(usage, "cacheRead")?, cache_write: count_at(usage, "cacheWrite")?
+        output: count_at(usage, "output")?
+    }
+    let kept_an_hour = if usage.get("cacheWrite1h") is .Some(_) { count_at(usage, "cacheWrite1h") catch { Odd {} => 0, Unclear {} => 0 } } else { 0 }
+    // A tool names no model.
+    if by == .Tool { return .Some(PiRequest { provider: .None, model: .None, tokens, kept_an_hour, by }) }
+    .Some(PiRequest { provider, model, tokens, kept_an_hour, by })
+}
+
+/// The entry that a line is, or none for one without an id, such as the first line.
+pub fn pi_entry(line: std.json.DocNode) -> Option<PiEntry> fails { Odd, Unclear } {
+    let kind = kind_of(line)?
+    let id = text_at(line, "id")?
+    let at = text_at(line, "timestamp")?
+    let request = pi_request(line, .Beside)?
+    let sent = at.clone() ?? ""
+    if object_at(line, "message")? is .Some(message) {
+        let role = text_at(message, "role")? ?? ""
+        let own = pi_request(message, if role == "assistant" { .Model } else { .Tool })?
+        if message.get("timestamp") is .Some(node) {
+            if !node.is_number() { fail Odd {} }
+            if at.is_none() { sent = std.text.from_utf8_lossy(node.raw_bytes()) }
+        }
+        if kind == "message" { request = if role is "assistant" | "toolResult" { own } else { .None } }
+    }
+    if kind == "custom_message" { request = .None }
+    .Some(PiEntry { id: "${id ?? return .None}@$sent", kind, at, request })
+}

@@ -97,7 +97,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "codex", title: "Codex: the integration switch and overrides of shared settings" },
   { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
-  { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "intents", title: "Intents: whether they need a ship timing and versions stay small" },
   { name: "leftovers", title: "Leftovers: the daily removal of what sessions left on the disk" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
 ]
@@ -178,7 +178,7 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "telemetry.enable",
-    "Record each hook and CLI run (name, duration, exit code) in the local telemetry repository",
+    "Record each hook and CLI run (name, duration, exit code) and what the sessions used in the local telemetry repository",
   ],
   [
     "telemetry.autosync",
@@ -209,6 +209,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "intents.requireShip",
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
+  ],
+  [
+    "intents.smallVersions",
+    "Publish finished work at once in small versions instead of letting more wishes pile on. Off by default; only your own settings turn it on. Made for the maintainer, who has trouble with scope.",
   ],
   [
     "leftovers.enable",

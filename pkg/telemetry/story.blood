@@ -21,6 +21,8 @@ enum What {
     ToolStart { id: u64, kind: str }
     /// `ms` is how long the tool ran where the host tells it.
     ToolEnd { id: u64, is_error: bool, ms: Option<u64>, origin: Option<Origin> }
+    /// A tool failed, of which the host tells neither the start nor the end.
+    ToolFault { kind: str }
     Hook { event: str, ms: u64, origin: Option<Origin> }
     AgentStart { id: u64, kind: str }
     AgentEnd { id: u64, outcome: Outcome }

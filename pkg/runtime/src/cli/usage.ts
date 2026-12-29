@@ -39,11 +39,11 @@ export const USAGE_COMMANDS: ReadonlyArray<Command> = [
     path: ["telemetry", "usage"],
     usage: "telemetry usage [--json]",
     summary:
-      "Total the tokens the Claude Code and Pi session files on this machine record, per provider and model, with per-turn averages and cumulative series",
+      "Total the tokens the Claude Code, Pi and Codex session files on this machine record, per provider and model, with per-turn averages and cumulative series",
     output:
       "the report as text, or with --json as indented JSON; both are the text of stdout (on the agent CLI, inside the TOON result)",
     notes: [
-      "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent); nothing is sent anywhere and no provider is called",
+      "reads the local session files of the current user (`CLAUDE_CONFIG_DIR` or ~/.claude, `PI_CODING_AGENT_DIR` or ~/.pi/agent, `CODEX_HOME` or ~/.codex); nothing is sent anywhere and no provider is called",
       "a session file that is not a regular file (a FIFO or device) or is over 128 MiB is not read and is counted as unreadable",
       "the output holds counts, timestamps and provider and model names only: no message text, path or other content of a session",
     ],

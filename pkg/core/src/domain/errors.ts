@@ -267,3 +267,25 @@ export class ShipRequired extends Data.TaggedError("ShipRequired")<{
     return `This project requires a ship timing on every Intent (intents.requireShip): ${this.action === "create" ? "give one when creating it" : "it cannot be cleared"}. ship is ${SHIP_RULE}`
   }
 }
+
+const VERSION_REFUSED =
+  "Work takes no version number while `intents.smallVersions` is on; it is published as soon as it is ready. Leave the version number out, or pass `future` or `whenever` to `--ship`."
+
+/** The person keeps versions small (`intents.smallVersions`), and the ship timing names a release. */
+export class VersionRefused extends Data.TaggedError("VersionRefused")<Record<never, never>> {
+  /** The description shown to the user. */
+  override get message() {
+    return VERSION_REFUSED
+  }
+}
+
+const FINISHED_PART =
+  "With `intents.smallVersions` on, new requirements do not go onto an Intent that already has a finished part. Put the new wish in an Intent of its own and publish what is finished now. Tell the person plainly what waiting to publish would cost, even though they asked to add it here. Pass `--person-insists` only after they have heard that and still want it in this version."
+
+/** The person keeps versions small, and an Intent with a finished part was given a new requirement. */
+export class FinishedPartWaits extends Data.TaggedError("FinishedPartWaits")<Record<never, never>> {
+  /** The description shown to the user. */
+  override get message() {
+    return FINISHED_PART
+  }
+}

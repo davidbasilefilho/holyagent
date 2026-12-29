@@ -9,7 +9,7 @@ hk = "2"
 arbitre = "3"
 # The compiler of the Blood code, exact because before 1.0 any release can break it. After an upgrade
 # run `mise run skill:blood`, so the skill in .claude/skills describes the version in use.
-blood = "0.0.25"
+blood = "0.0.26"
 
 [settings]
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
@@ -133,6 +133,7 @@ run = [
   "bun pkg/runtime/scripts/t3-rules.ts",
   "bun pkg/runtime/scripts/route-tables.ts",
   "bun pkg/runtime/scripts/price-table.ts",
+  "bun pkg/runtime/scripts/settings-catalogue.ts",
   "bun pkg/integrations/codex/build.ts",
   "bun pkg/integrations/agy/build.ts",
   "bun pkg/integrations/claude/build.ts",

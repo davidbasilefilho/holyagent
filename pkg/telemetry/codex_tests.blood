@@ -1,0 +1,34 @@
+/// The made-up sessions of Codex: one with subagents of a newer and an older version, compaction, reviews and a last line
+/// that was cut off, a fork of it, and one of a version that gives no request a line of its own.
+namespace telemetry
+
+test "tells what happened in a session of Codex" {
+    let files: Vec<(str, str)> = []
+    provide { std.sys.SystemFs } { files = transcripts(.Codex)? }
+    provide { std.sys.MemFs, ClockAt(SOON) } {
+        // The fork comes last, as it does where it was made after the session was read.
+        put([file.clone() for file in files if !file.0.contains("fork")])?
+        assert collect(job(.Codex))? == Collected { written: 2, unreadable: 0, left: 0 }
+        put([file.clone() for file in files if file.0.contains("fork")])?
+        assert collect(job(.Codex))? == Collected { written: 1, unreadable: 0, left: 0 }
+        let root = session_with(.Codex, "root-$MARK")
+        assert root.prompts == PromptCounts { autonomous_turns: 1, first: 1, follow_up: 1, steering: 1 }
+        // The review and the requests of the subagents, one of which starts with a copy of a request of the session.
+        assert (root.main_usage.calls, root.agent_usage.calls) == (4, 3)
+        assert (root.main_usage.uncached_input, root.main_usage.cache_read, root.main_usage.cache_write, root.main_usage.output) == (1400, 2300, 100, 150)
+        assert root.agent_usage.output == 5 + 30 + 3
+        assert std.json.encode(root.agents) == r#"{"byType":{"default-writer":1,"other":1},"completed":1,"failed":0,"spawned":2,"stopped":1,"unfinished":0}"#
+        assert std.json.encode(root.counts) == r#"{"compactions":1,"hookRuns":{},"interrupts":1,"toolCalls":{"agent":1,"edit":1,"mcp":1,"shell":1,"web":1},"toolErrors":{"mcp":1,"shell":1}}"#
+        assert std.json.encode(root.models.keys()) == r#"["gpt-6-luna","gpt-6-sol","other"]"#
+        // What Codex measured, and of its own turn the time until the last thing it did.
+        assert (root.prompt_rows[0].ms, root.prompt_rows[1].ms) == (24_500, 14_000)
+        assert root.latency.hook.is_none() && root.latency.first_token.is_some()
+        assert root.versions.host == .Some("0.180.0")
+        let fork = session_with(.Codex, "fork-$MARK")
+        assert (fork.usage.calls, fork.usage.output, fork.prompts.first, fork.prompts.follow_up) == (1, 40, 1, 0)
+        assert fork.counts.tool_calls.is_empty()
+        let old = session_with(.Codex, "old-$MARK")
+        assert (old.usage.calls, old.usage.uncached_input, old.usage.cache_read, old.usage.output) == (2, 110, 140, 16)
+        assert old.latency.first_token.is_none() && old.prompt_rows[0].ms == 6000
+    }
+}

@@ -172,6 +172,39 @@ const behind =
     )
   }
 
+/** The person's config with small versions on. */
+const SMALL = '{"telemetry":{"enable":true},"intents":{"smallVersions":true}}'
+/**
+ * Branches beside the main line: `old-1` to `old-7` and `next-to-old` with work of long ago, `new`
+ * with work of now alone, and `same` with none of its own, each in a work tree, and `merged` with
+ * work of long ago in none.
+ */
+const branches: Prepare = async (root) => {
+  const commit = async (branch: string, from: string, date?: string) => {
+    await git("checkout", "-q", "-b", branch, from)(root)
+    await $`git -C ${join(root, "project")} -c user.name=x -c user.email=x@example.com -c commit.gpgsign=false commit -q --allow-empty -m ${branch}`
+      .env({
+        ...process.env,
+        ...(date === undefined ? {} : { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }),
+      })
+      .quiet()
+  }
+  await git("branch", "-M", "main")(root)
+  for (let i = 1; i <= 7; i++) await commit(`old-${i}`, "main", `2026-01-0${i}T03:04:05Z`)
+  await commit("next-to-old", "old-1")
+  await commit("new", "main")
+  await git("branch", "same", "main")(root)
+  await commit("merged", "main", "2026-01-09T03:04:05Z")
+  await git("checkout", "-q", "main")(root)
+  for (const branch of [
+    "next-to-old",
+    "new",
+    "same",
+    ...[1, 2, 3, 4, 5, 6, 7].map((i) => `old-${i}`),
+  ])
+    await git("worktree", "add", "-q", join(root, "trees of work", branch), branch)(root)
+}
+
 /** A start of a session; the comparison in hooks.test.ts has the meaning of each field. */
 export interface Start {
   readonly payload: unknown
@@ -271,6 +304,15 @@ export const STARTS: Record<string, Start> = {
         Bun.write(join(root, "project/.holyagent/config.json"), '{"intents":{"requireShip":true}}'),
     ),
     { env: () => inT3Code },
+  ),
+  "a start with branches that wait, where versions stay small": plain(
+    start({ mode: "branch", assignments: WORK }, branches, config(SMALL)),
+    { env: () => inT3Code },
+  ),
+  "a start with branches that wait, where only the project wants small versions": plain(
+    start({}, branches, (root) =>
+      Bun.write(join(root, "project/.holyagent/config.json"), '{"intents":{"smallVersions":true}}'),
+    ),
   ),
   "a start with the session's own Intent": plain(
     start(

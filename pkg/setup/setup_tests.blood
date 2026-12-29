@@ -1,0 +1,26 @@
+namespace setup
+
+test "a file that somebody changed since it was read stays as they left it" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let folder = std.test.TempDir.with_prefix("setup")?
+        defer std.test.TempDir.close_quiet(move folder)
+        let path = std.path.join(folder.path(), "a.json")
+        std.sys.write_text(path, "{\"mine\": 1, \"b\": {\"c\": 2}}")?
+        let read = read_document(path)?
+        std.sys.write_text(path, "{\"mine\": 2}")?
+        assert !read.replace(with(read.value ?? .Null, ["b", "d"], .Bool(true)))?
+        assert std.sys.Fs.read_text(path)? == "{\"mine\": 2}"
+        let again = read_document(path)?
+        assert again.replace(with(again.value ?? .Null, ["b", "d"], .Bool(true)))?
+        assert std.sys.Fs.read_text(path)? == "{\n  \"mine\": 2,\n  \"b\": {\n    \"d\": true\n  }\n}\n"
+        // No temporary file is left.
+        assert std.sys.Fs.list(folder.path())?.len() == 1
+    }
+}
+
+test "what is taken out leaves no empty object and nothing else changes" {
+    let value = toon.Value.from_json("{\"z\":1,\"a\":{\"b\":{\"c\":1}},\"e\":{},\"k\":{\"l\":1,\"m\":2}}")?
+    assert without(value, ["a", "b", "c"]).to_json() == "{\"z\":1,\"e\":{},\"k\":{\"l\":1,\"m\":2}}"
+    assert without(value, ["k", "l"]).to_json() == "{\"z\":1,\"a\":{\"b\":{\"c\":1}},\"e\":{},\"k\":{\"m\":2}}"
+    assert is_same(without(value, ["a", "x"]), value)
+}

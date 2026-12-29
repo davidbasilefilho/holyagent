@@ -45,18 +45,6 @@ priv fn read_answer(mut story: Story, at: u64, line: std.json.DocNode, is_agent:
     .Some(id)
 }
 
-/// Gives `take` each block of a message. One that is a text has none.
-priv fn each_block(message: std.json.DocNode, take: std.json.DocNode -> ()) {
-    let .Some(content) = message.get("content") else { return }
-    if !content.is_array() { return }
-    let items = content.elems()
-    while items.next(content) is .Some(item) { if item.is_object() { take(item) } }
-}
-
-priv fn word_at(object: std.json.DocNode, key: str) -> str { if object.get(key) is .Some(node) { node.as_str() ?? "" } else { "" } }
-
-priv fn is_true(object: std.json.DocNode, key: str) -> bool { if object.get(key) is .Some(node) { node.as_bool() ?? false } else { false } }
-
 /// The first text of a message.
 priv fn text_of(message: std.json.DocNode) -> Option<str> {
     if message.get("content")?.as_str() is .Some(text) { return .Some(text) }
@@ -200,19 +188,23 @@ fn ClaudeReader.read_user(mut it: ClaudeReader, mut story: Story, line: std.json
     it.last_work = it.now
 }
 
+/// Reads how long a hook ran, which Claude Code tells of one that wrote something or failed. Those at the end of a turn are
+/// all in a line of their own.
+fn ClaudeReader.read_hook(mut it: ClaudeReader, mut story: Story, hook: std.json.DocNode) {
+    let event = hook_event(word_at(hook, "hookEvent"))
+    let .Some(ms) = ms_at(hook, "durationMs") else { return }
+    if event != "stop" { story.tell(it.now, .Hook { event, ms, origin: .None }) }
+}
+
 fn ClaudeReader.read_attachment(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) {
     let .Some(attachment) = line.get("attachment") else { return }
-    if word_at(attachment, "type") != "queued_command" { return }
+    let kind = word_at(attachment, "type")
+    if kind.starts_with("hook_") { it.read_hook(mut story, attachment) }
+    if kind != "queued_command" { return }
     let text = word_at(attachment, "prompt")
     if text.starts_with("<task-notification>") || word_at(attachment, "commandMode") == "task-notification" {
         it.read_news(mut story, text)
     } else if word_at(attachment, "commandMode") == "prompt" && (is_from_person(attachment) ?? true) { story.hear(it.now, id_of(word_at(line, "uuid")), .Running) }
-}
-
-/// A time in milliseconds, rounded. A host may write a fraction.
-priv fn ms_at(object: std.json.DocNode, key: str) -> Option<u64> {
-    let ms = object.get(key)?.as_f64()?
-    if ms >= 0.0 && ms < 1_000_000_000_000.0 { .Some(std.f64.round(ms).to_u64()) } else { .None }
 }
 
 fn ClaudeReader.read_system(mut it: ClaudeReader, mut story: Story, line: std.json.DocNode) {

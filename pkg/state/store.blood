@@ -11,6 +11,8 @@ pub struct Writer {
     pub home: str
     /// Whether the project wants every Intent to say when it ships.
     pub requires_ship: bool
+    /// Whether the person wants finished work published instead of waiting for more.
+    pub keeps_versions_small: bool = false
 }
 
 priv bundle Disk = { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Env }

@@ -33,6 +33,22 @@ priv fn record_lines(place: state.Place, is_empty: bool, is_resumed: bool) -> Ve
     lines
 }
 
+/// The line about the branches, with their names in the place of `<branches>`.
+priv const WAITING_BRANCHES: str = "Branches older than a day have not reached the main line: <branches>. Finish and publish them, or tell the person why they are waiting."
+
+/// How many branches the line names; the rest are counted.
+priv const NAMED: u64 = 5
+
+/// The line about the branches whose work waits, where the person keeps versions small.
+priv fn waiting_line(place: state.Place) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    if place.git.is_none() || !core.keeps_versions_small() { return .None }
+    let names = (try place.waiting_branches()).ok() ?? return .None
+    if names.is_empty() { return .None }
+    let rest = if names.len() > NAMED { " and ${names.len() - NAMED} more" } else { "" }
+    let shown = std.text.join(names.slice(0, std.num.min(names.len(), NAMED)), ", ")
+    .Some(WAITING_BRANCHES.replace("<branches>", "$shown$rest"))
+}
+
 /// The records as they are now, or `NotYet` when a file has to be renamed, merged or named as damaged first.
 priv fn read_open(place: state.Place) -> (state.Project, state.Local)
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { NotYet } {
@@ -148,6 +164,7 @@ priv fn session_start_reply(payload: Payload, root: str, version: str, to: Recor
         let head: Vec<str> = []
         if is_lead { head.push("Read `$root$TAKEOVER") }
         if channel_line(root, here) is .Some(line) { head.push(line) }
+        if waiting_line(place) is .Some(line) { head.push(line) }
         if env_text("T3CODE_THREAD_ID").is_some() && env_text("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code") { head.push(T3_RULES.clone()) }
         if is_there(place.directory) {
             let (project, local) = read_open(place)?

@@ -1,5 +1,5 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test"
-import { chmod, cp, mkdir, readdir, readFile, rm, utimes } from "node:fs/promises"
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, utimes } from "node:fs/promises"
 import { join } from "node:path"
 
 import { classifyPath } from "../src/telemetry/layout.ts"
@@ -25,7 +25,8 @@ useProgram()
 setDefaultTimeout(120_000)
 
 // Transcripts with `ZEBRA-MARK` in every field that a person, a project or a tool could have filled.
-const MARKED = join(import.meta.dir, "../../telemetry/fixtures/claude")
+const FIXTURES = join(import.meta.dir, "../../telemetry/fixtures")
+const MARKED = join(FIXTURES, "claude")
 const MARK = /zebra/i
 
 /** A machine with a repository, the program and an empty folder of transcripts. */
@@ -65,6 +66,19 @@ const records = async (folder: string) =>
     "$1",
   )
 
+/** Expects the sums to be those of `telemetry usage`, and gives the number of calls. */
+const matchesUsage = async (desk: Machine) => {
+  const shown = JSON.parse((await cli(desk, ["telemetry", "usage", "--json"])).stdout) as {
+    turns: number
+    tokens: Readonly<Record<string, number>>
+  }
+  const { usage } = JSON.parse(await readFile(join(desk.folder, "summary.json"), "utf8")) as {
+    usage: Readonly<Record<string, number>>
+  }
+  expect(usage).toMatchObject({ ...shown.tokens, calls: shown.turns })
+  return shown.turns
+}
+
 /** Writes `count` sessions of three prompts, every other one with a copy of the one before. */
 const makeSessions = async (folder: string, count: number) => {
   for (let index = 0; index < count; index += 1) {
@@ -86,15 +100,47 @@ describe("the sessions of this machine", () => {
     await makeSessions(projects(desk), 9)
     expect(await collect(desk)).toBe("sessions: 11 sessions new or changed")
     expect(await collect(desk)).toBe("sessions: 0 sessions new or changed")
-    const shown = JSON.parse((await cli(desk, ["telemetry", "usage", "--json"])).stdout) as {
-      turns: number
-      tokens: Readonly<Record<string, number>>
-    }
-    const { usage } = JSON.parse(await readFile(join(desk.folder, "summary.json"), "utf8")) as {
-      usage: Readonly<Record<string, number>>
-    }
-    expect(shown.turns).toBe(38)
-    expect(usage).toMatchObject({ ...shown.tokens, calls: shown.turns })
+    expect(await matchesUsage(desk)).toBe(38)
+  })
+
+  test("of every host go to one repository, but for a host whose telemetry is off", async () => {
+    const desk = await machine()
+    const account = `.t3/userdata/providers/antigravity/${"0a".repeat(32)}/antigravity-acp/brain`
+    for (const [host, folder] of [
+      ["claude", ".claude/projects"],
+      ["codex", ".codex/sessions"],
+      ["pi", ".pi/agent/sessions"],
+      ["agy", account],
+    ] as const)
+      await cp(join(FIXTURES, host), join(desk.home, folder), { recursive: true })
+    const recorded = async () =>
+      Object.keys(await contents(desk.folder)).flatMap(
+        (name) => /sessions\/[\d-]+\/([a-z]+)-\w+\.json$/.exec(name)?.[1] ?? [],
+      )
+    const off = { telemetry: { enable: false } }
+    await configure(desk, { codex: off, pi: off, agy: off })
+    await collect(desk)
+    expect(await recorded()).toEqual(["claude", "claude"])
+    await configure(desk, { agy: off, pi: off })
+    expect(await collect(desk)).toBe("sessions: 3 sessions new or changed")
+    await rm(join(desk.home, ".pi"), { recursive: true })
+    await matchesUsage(desk)
+    await cp(join(FIXTURES, "pi"), join(desk.home, ".pi/agent/sessions"), { recursive: true })
+    await configure(desk, {})
+    expect(await collect(desk)).toBe("sessions: 3 sessions new or changed")
+    expect((await recorded()).join(" ")).toBe("agy claude claude codex codex codex pi pi")
+    expect(await collect(desk)).toBe("sessions: 0 sessions new or changed")
+    expect(JSON.stringify(await contents(desk.folder))).not.toMatch(MARK)
+  })
+
+  test("go to the repository of another host where Claude Code has none", async () => {
+    const desk = await machine()
+    await cp(join(FIXTURES, "codex"), join(desk.home, ".codex/sessions"), { recursive: true })
+    const folder = join(desk.home, ".codex/holyagent/telemetry")
+    await mkdir(join(desk.home, ".codex/holyagent"), { recursive: true })
+    await rename(desk.folder, folder)
+    expect(await collect(desk)).toBe("sessions: 3 sessions new or changed")
+    expect(Object.keys(await contents(folder)).join()).toMatch(/sessions\/[\d-]+\/codex-/)
   })
 
   test("leave no word in a file, and only files the sync knows", async () => {

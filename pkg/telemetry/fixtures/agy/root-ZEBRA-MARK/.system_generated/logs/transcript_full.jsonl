@@ -1,0 +1,17 @@
+{"step_index":0,"source":"ZEBRA-MARK","type":"USER_INPUT","status":"DONE","created_at":"2026-12-03T10:00:00Z","content":"ZEBRA-MARK"}
+{"step_index":1,"source":"ZEBRA-MARK","type":"SYSTEM_MESSAGE","status":"DONE","created_at":"2026-12-03T10:00:00Z","content":"ZEBRA-MARK"}
+{"step_index":2,"source":"ZEBRA-MARK","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-03T10:00:02Z","model":"gemini-4-neon-high","input_tokens":100,"cache_read_tokens":900,"output_tokens":30,"thinking":"ZEBRA-MARK","tool_calls":[{"name":"run_command","args":{"ZEBRA-MARK":"ZEBRA-MARK"}},{"name":"mcp_ZEBRA-MARK_tool_call","args":{"ZEBRA-MARK":"ZEBRA-MARK"}},{"name":"invoke_subagent","args":{"ZEBRA-MARK":"ZEBRA-MARK"}},{"name":"ZEBRA-MARK","args":{"ZEBRA-MARK":"ZEBRA-MARK"}}]}
+{"step_index":3,"source":"ZEBRA-MARK","type":"GENERIC","status":"DONE","created_at":"2026-12-03T10:00:05Z","content":"ZEBRA-MARK","exit_code":3}
+{"step_index":4,"source":"ZEBRA-MARK","type":"GENERIC","status":"ERROR","created_at":"2026-12-03T10:00:04Z","content":"ZEBRA-MARK","error":"ZEBRA-MARK"}
+{"step_index":5,"source":"ZEBRA-MARK","type":"GENERIC","status":"DONE","created_at":"2026-12-03T10:00:06Z","content":"ZEBRA-MARK"}
+{"step_index":6,"source":"ZEBRA-MARK","type":"GENERIC","status":"RUNNING","created_at":"2026-12-03T10:00:06Z","content":"ZEBRA-MARK"}
+{"step_index":7,"source":"ZEBRA-MARK","type":"USER_INPUT","status":"DONE","created_at":"2026-12-03T10:00:08Z","content":"ZEBRA-MARK"}
+{"step_index":8,"source":"ZEBRA-MARK","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-03T10:00:10Z","model":"claude-opus-5-5-medium","input_tokens":50,"cache_read_tokens":950,"output_tokens":20,"thinking":"ZEBRA-MARK","content":"ZEBRA-MARK"}
+{"step_index":9,"source":"ZEBRA-MARK","type":"SYSTEM_MESSAGE","status":"DONE","created_at":"2026-12-03T10:00:40Z","content":"ZEBRA-MARK"}
+{"step_index":10,"source":"ZEBRA-MARK","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-03T10:00:41Z","model":"gemini-helium-tiered-xhigh","input_tokens":10,"cache_read_tokens":980,"output_tokens":5,"thinking":"ZEBRA-MARK","content":"ZEBRA-MARK"}
+{"step_index":11,"source":"ZEBRA-MARK","type":"USER_INPUT","status":"DONE","created_at":"2026-12-03T10:01:00Z","content":"ZEBRA-MARK"}
+{"step_index":12,"source":"ZEBRA-MARK","type":"CHECKPOINT","status":"DONE","created_at":"2026-12-03T10:01:01Z","content":"ZEBRA-MARK","input_tokens":70,"cache_read_tokens":0,"output_tokens":7}
+{"step_index":13,"source":"ZEBRA-MARK","type":"PLANNER_RESPONSE","status":"DONE","created_at":"2026-12-03T10:01:04Z","model":"ZEBRA-MARK-high","input_tokens":5,"cache_read_tokens":5,"output_tokens":2,"thinking":"ZEBRA-MARK","content":"ZEBRA-MARK","tool_calls":[{"name":"read_file","args":{"ZEBRA-MARK":"ZEBRA-MARK"}}]}
+{"step_index":14,"source":"ZEBRA-MARK","type":"GENERIC","status":"DONE","created_at":"2026-12-03T10:01:10Z","content":"ZEBRA-MARK"}
+{"step_index":15,"source":"ZEBRA-MARK","type":"PLANNER_RESPONSE","status":"CANCELED","created_at":"2026-12-03T10:01:12Z","model":"gemini-4-neon-high","input_tokens":5,"cache_read_tokens":5,"output_tokens":1,"thinking":"ZEBRA-MARK","content":"ZEBRA-MARK"}
+{"step_index":16,"source":"ZEBRA-MARK","type":"USER_INPUT","status":"DONE","created_at":"2026-12-03T10:01:20Z","content

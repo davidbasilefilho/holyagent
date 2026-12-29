@@ -1,0 +1,10 @@
+{
+  "conversationId": "nested-ZEBRA-MARK",
+  "subagentDescriptor": {
+    "typeName": "holyagent-light-reader",
+    "role": "ZEBRA-MARK",
+    "prompt": "ZEBRA-MARK"
+  },
+  "state": "SUBAGENT_STATE_ALIVE",
+  "spawnStepIndex": 5
+}

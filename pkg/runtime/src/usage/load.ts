@@ -2,11 +2,12 @@ import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
 
 import { fileStat, globPaths, readByteRange } from "@holyagent/core/platform/index.ts"
-import { claudeConfigDirectory } from "@holyagent/core/setup/environment.ts"
+import { claudeConfigDirectory, codexHome } from "@holyagent/core/setup/environment.ts"
 import { piAgentDirectory } from "@holyagent/core/setup/pi-check.ts"
 import { Effect } from "effect"
 
 import { parseClaudeTranscript } from "./claude.ts"
+import { parseCodexRollout } from "./codex.ts"
 import type { ParsedSession } from "./event.ts"
 import { parsePiSession } from "./pi.ts"
 
@@ -14,13 +15,14 @@ type Env = Readonly<Record<string, string | undefined>>
 
 /**
  * The folders the hosts keep their session files in: Claude Code's `projects` folder in its
- * configuration folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`) and Pi's `sessions` folder in its
- * agent folder (`PI_CODING_AGENT_DIR` with tilde expansion, else `~/.pi/agent`), both as the setup
- * and doctor commands resolve them.
+ * configuration folder (`CLAUDE_CONFIG_DIR`, else `~/.claude`), Pi's `sessions` folder in its agent
+ * folder (`PI_CODING_AGENT_DIR` with tilde expansion, else `~/.pi/agent`), both as the setup and
+ * doctor commands resolve them, and the `sessions` folder of `CODEX_HOME`, else `~/.codex`.
  */
-export const sessionFolders = (env: Env): { readonly claude: string; readonly pi: string } => ({
+export const sessionFolders = (env: Env) => ({
   claude: join(claudeConfigDirectory(env), "projects"),
   pi: join(piAgentDirectory(env), "sessions"),
+  codex: join(codexHome(env), "sessions"),
 })
 
 /**
@@ -89,10 +91,10 @@ const readSessions = (
   })
 
 /**
- * Reads the Claude Code transcripts and the Pi session files that are on this machine (see
- * {@link sessionFolders}), skipping a host with no folder. Reads local files only. A file that
- * cannot be read, is not a regular file or is over `maxBytes` is counted in `unreadable` and does
- * not stop the others.
+ * Reads the Claude Code transcripts, the Pi session files and the Codex rollouts that are on this
+ * machine (see {@link sessionFolders}), skipping a host with no folder. Reads local files only. A
+ * file that cannot be read, is not a regular file or is over `maxBytes` is counted in `unreadable`
+ * and does not stop the others.
  */
 export const loadSessions = (
   env: Env,
@@ -102,8 +104,9 @@ export const loadSessions = (
     const folders = sessionFolders(env)
     const claude = yield* readSessions(folders.claude, parseClaudeTranscript, maxBytes)
     const pi = yield* readSessions(folders.pi, parsePiSession, maxBytes)
+    const codex = yield* readSessions(folders.codex, parseCodexRollout, maxBytes)
     return {
-      sessions: [...claude.sessions, ...pi.sessions],
-      unreadable: claude.unreadable + pi.unreadable,
+      sessions: [...claude.sessions, ...pi.sessions, ...codex.sessions],
+      unreadable: claude.unreadable + pi.unreadable + codex.unreadable,
     }
   })

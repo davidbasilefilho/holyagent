@@ -8,6 +8,9 @@ pub struct Unreadable {}
 /// How much is read at once.
 priv const PIECE: u64 = 262_144
 
+/// How much is read at once where one line is wanted.
+priv const SMALL_PIECE: u64 = 32_768
+
 /// The size of the file open as `fd`, which is all that is read of it, however much is added meanwhile.
 priv fn size_of_file(fd: std.os.Fd, most: u64) -> u64 needs { std.sys.Fs } fails { Unreadable } {
     let info = std.sys.Fs.stat_fd(fd) catch { std.sys.IoError { .. } => fail Unreadable {} }
@@ -48,6 +51,24 @@ pub fn each_line(path: str, most: u64, take: [u8] -> () fails E) -> () needs { s
         piece.consume(start)
     }
     if !piece.is_empty() { take(piece.view_of())? }
+}
+
+/// The first line of a file, which is all that is read of it but for what follows in the same piece.
+priv fn first_line(path: str) -> std.bytes.Bytes needs { std.sys.Fs } fails { Unreadable } {
+    let fd = opened(path)?
+    defer std.sys.close_quiet(move fd)
+    let size = size_of_file(fd, std.u64.MAX)?
+    let line = std.bytes.Bytes.new()
+    while line.len() < size {
+        let searched = line.len()
+        if read_more(fd, searched, std.num.min(size, searched + SMALL_PIECE), mut line)? == 0 { break }
+        let end = std.bytes.find_byte(line.view_of(), searched, line.len(), '\n')
+        if end < line.len() {
+            line.truncate(end)
+            break
+        }
+    }
+    line
 }
 
 /// Gives `take` each line of a file of at most `most` bytes, from the last to the first, until it wants no other.

@@ -162,6 +162,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "pkg/runtime/src/telemetry/repository.ts": { count: 2, reason: TOOL_OUTPUT },
   "pkg/runtime/src/telemetry/setting.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/usage/claude.ts": { count: 1, reason: HOST_FILE },
+  "pkg/runtime/src/usage/codex.ts": { count: 9, reason: HOST_FILE },
   "pkg/runtime/src/usage/pi.ts": { count: 1, reason: HOST_FILE },
   "scripts/ablation/schema.ts": { count: 1, reason: CALLER },
   "scripts/benchmark/assets.ts": { count: 1, reason: PACKAGE_JSON },
