@@ -11,6 +11,7 @@ import { commitFile, encodeJson, hasCode, io, readJson, readText } from "./files
 import { hillclimbFile, hillclimbsFolder, localFile } from "./layout.ts"
 import { ensureLocalDirectory, requireRealDirectory } from "./local.ts"
 import { type Patience, STATE_PATIENCE, withFileLock, withStateLock } from "./lock.ts"
+import { personHere, requireImpersonal } from "./person.ts"
 import { scanMatching } from "./scan.ts"
 import { cloneFolder, commitState, type Environment, type Resolved } from "./tree.ts"
 
@@ -228,7 +229,10 @@ export const updateHillclimbs = <A extends HillclimbChange, E, F = never>(
         const change = yield* transition({ hillclimbs, approvals })
         const files: Array<{ readonly path: string; readonly content: string }> = []
         const approved: Record<string, Approval> = { ...approvals }
+        const person = yield* personHere(directory, env, options.resolved)
         for (const { record, approval } of change.write ?? []) {
+          const earlier = hillclimbs.find((item) => item.record.name === record.name)
+          yield* requireImpersonal(person, earlier?.record, record)
           const content = yield* encodeJson(Hillclimb, record)
           files.push({ path: hillclimbFile(directory, record.name), content })
           approved[record.name] = { hash: sha256(content), at: record.updatedAt, ...approval }

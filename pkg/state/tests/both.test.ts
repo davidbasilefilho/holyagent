@@ -18,7 +18,7 @@ const root = join(import.meta.dir, "..")
 
 type Side = "Blood" | "JavaScript"
 const MODES = ["local", "branch"] as const
-type Mode = (typeof MODES)[number]
+type Mode = (typeof MODES)[number] | "work"
 
 // oxlint-disable-next-line typescript/no-explicit-any
 type Input = any
@@ -90,7 +90,7 @@ const write = (path: string, value: unknown) =>
 
 /** Where the project keeps its state, as the name of the state work tree is the one of its branch. */
 const stateOf = (mode: Mode) =>
-  join(project, mode === "local" ? "" : ".git/holyagent/holyagent-state-c9bdc9d6fc", ".holyagent")
+  join(project, mode !== "branch" ? "" : ".git/holyagent/holyagent-state-c9bdc9d6fc", ".holyagent")
 
 const ID = /\b(intent|assignment|branch|pull)-([0-9a-z]{9}-[0-9a-z]{4})\b/g
 
@@ -119,7 +119,7 @@ const seen = async (mode: Mode, names: ReadonlyMap<string, string>) => {
     return out.replace(/\d{4}-\d\d-\d\dT[\d:]+\.\d{3}Z/g, "<time>")
   }
   const history =
-    mode === "local"
+    mode !== "branch"
       ? ""
       : (await git("log", "--format=%an <%ae> %cn %s", "--name-status", "holyagent/state")).text()
   return {
@@ -133,7 +133,7 @@ const seen = async (mode: Mode, names: ReadonlyMap<string, string>) => {
       .split(/\n(?=\S+ <)/)
       .map((entry) => entry.split("\n").toSorted()),
     status:
-      mode === "local"
+      mode !== "branch"
         ? ""
         : plain((await git("-C", join(folder, ".."), "status", "--porcelain")).text()),
   }
@@ -153,8 +153,14 @@ const filled = (input: Input, ids: ReadonlyMap<string, string>) =>
   )
 
 /** Makes the changes on a new project and gives the answers and what they left. */
-const play = async (sideOf: (index: number) => Side, mode: Mode, steps: ReadonlyArray<Step>) => {
+const play = async (
+  sideOf: (index: number) => Side,
+  mode: Mode,
+  steps: ReadonlyArray<Step>,
+  ready: () => Promise<void> = async () => {},
+) => {
   const ids = new Map([["first", await make(mode)]])
+  await ready()
   const said: Array<string> = []
   for (const [index, [name, input, label]] of steps.entries()) {
     if (name === "note") {
@@ -593,6 +599,152 @@ describe.each(MODES)("in the mode %s", (mode) => {
     180_000,
   )
 })
+
+/** Changes that name a person in every kind of text. */
+const PERSONAL: ReadonlyArray<Step> = [
+  ["intent.create", { objective: "Ask Ada Lovelace" }, "p"],
+  ["intent.create", { objective: "Mine", requirements: ["see /home/grace/x"] }, "q"],
+  ["intent.create", { objective: "Mine", criteria: [{ text: "Fast" }] }, "a"],
+  ["intent.create", { objective: "Next to @project/src" }, "b"],
+  ["intent.update", { id: "$a", status: "waits for ada@lovelace.dev" }],
+  ["intent.update", { id: "$a", editStatus: { add: ["in /Users/grace/x"] } }],
+  ["intent.baseline", { id: "$a", summary: "s", evidence: "/home/grace/log" }],
+  ["intent.snooze", { id: "$a", stops: 1, userAnswer: "ask Ada Lovelace" }],
+  ["intent.park", { id: "$a", reason: "grace@navy.mil", userAnswer: "yes" }],
+  ["intent.use", { id: "$a" }],
+  ["intent.council", { step: { ...step("opine"), result: "Ask Ada Lovelace." } }],
+  ["assignment.create", task({ constraints: ["not in /home/grace/x"] }), "r"],
+  ["assignment.create", task(), "t"],
+  ["assignment.update", { id: "$t", scope: { add: ["mail grace@navy.mil"] } }],
+  ["assignment.dispatch", { id: "$t" }],
+  ["assignment.raise", { id: "$t", reason: "Ada Lovelace said so" }],
+  ["assignment.record", { id: "$t", launch: agent("n1") }],
+  ["assignment.council", { id: "$t", step: { ...step("review"), result: "In /home/grace/x." } }],
+  [
+    "assignment.close",
+    {
+      id: "$t",
+      outcome: "success",
+      report: "By Ada Lovelace <ada@lovelace.dev> in /home/grace/x",
+      accept: { ...held, rationale: "Ada Lovelace saw it" },
+    },
+  ],
+  [
+    "assignment.close",
+    {
+      id: "$t",
+      outcome: "success",
+      report: "By Ada Lovelace <ada@lovelace.dev> in /home/grace/x",
+      accept: {
+        rationale: "Read",
+        criteria: [{ criterion: "It works", support: "ran in /home/grace/x" }],
+      },
+    },
+  ],
+  ["commit", { branch: "for-ada@lovelace.dev", commit: "abc1234" }],
+  ["pull", { number: 3, url: "https://github.com/adalove/x/pull/3", branch: "b", created: true }],
+  ["intent.close", { reason: "Ada Lovelace took over", cancel: "no need" }],
+  ["assignment.create", task(), "u"],
+  ["intent.close", { reason: "over", cancel: "ada@lovelace.dev took over" }],
+  ["intent.close", { reason: "over", cancel: "no need" }],
+]
+
+/** The changes above that are refused where the records are published. */
+const REFUSED = [
+  "intent.create",
+  "intent.create",
+  "intent.update",
+  "intent.update",
+  "intent.baseline",
+  "intent.snooze",
+  "intent.park",
+  "assignment.create",
+  "assignment.update",
+  "assignment.raise",
+  "assignment.close",
+  "commit",
+  "intent.close",
+  "intent.close",
+]
+
+const known = async () => {
+  await git("config", "user.name", "Ada Lovelace")
+  await git("config", "user.email", "ada@lovelace.dev")
+}
+
+test.each(["branch", "work", "local"] as const)(
+  "facts about a person stay out of records that are published: %s",
+  async (mode) => {
+    const by = async (side: Side) => {
+      const { said, files, history } = await play(() => side, mode, PERSONAL, known)
+      return { said, files, history }
+    }
+    const js = await by("JavaScript")
+    expect(await by("Blood")).toEqual(js)
+    // Every commit names its author, so only what it says counts.
+    const subjects = js.history.flat().map((line) => line.replace(/^.*(?= chore\(state\))/, ""))
+    const kept = JSON.stringify([js.files, subjects])
+    const refused = js.said.filter((answer) => answer.includes("is published with the project"))
+    expect(refused.map((answer) => answer.split(":")[0])).toEqual(mode === "local" ? [] : REFUSED)
+    if (mode === "local") return expect(kept).toContain("Ada Lovelace")
+    expect(kept).not.toMatch(/ada lovelace|lovelace\.dev|navy|grace/i)
+    expect(kept).toContain("By [name] <[email]> in ~/x")
+    expect(kept).toContain("ran in ~/x")
+    // What was refused names the field and not the text.
+    expect(refused.join("\n")).not.toMatch(/ada lovelace|lovelace\.dev|navy|grace/i)
+    expect(refused[0]).toBe(
+      'intent.create: refused objective names the name git has for the person here, and the record is published with the project: leave it out, or write "the maintainer"',
+    )
+  },
+  120_000,
+)
+
+test.each(["Blood", "JavaScript"] as const)(
+  "%s changes an old record that names a person, and leaves the old text",
+  async (side) => {
+    // A project that kept its records to itself, and publishes them from now on.
+    await make("local")
+    const said = async (name: string, input: Input) => act(side, name, input)
+    const create = async (name: string, input: Input) => doneIn(await said(name, input))[0] ?? ""
+    const id = await create("intent.create", {
+      objective: "Old",
+      requirements: ["see /home/grace/x", "be fast"],
+    })
+    const row = await create(
+      "assignment.create",
+      task({
+        intentId: id,
+        objective: "Do what grace@navy.mil says",
+        criteria: [{ ...criteria[0], text: "grace@navy.mil likes it" }],
+      }),
+    )
+    await said("intent.update", { id, status: "ask grace@navy.mil" })
+    await git("config", "holyagent.stateMode", "work")
+
+    const edit = (more: Input) => said("intent.update", { id, ...more })
+    expect(await edit({ editStatus: { add: ["then go on"] } })).toBe(`done ${id}`)
+    expect(await edit({ editRequirements: { remove: ["be fast"] } })).toBe(`done ${id}`)
+    expect(await edit({ editRequirements: { add: ["see /home/alan/x"] } })).toStartWith(
+      "refused requirements names a home folder",
+    )
+    expect(await edit({ objective: "Ask grace@navy.mil" })).toStartWith("refused objective names")
+    const intent = (await records("work", "intent")).get(id)
+    expect(intent.status).toBe("ask grace@navy.mil\nthen go on")
+    expect(intent.requirements).toEqual(["see /home/grace/x"])
+
+    expect(await said("assignment.start", { id: row })).toBe(`done ${row}`)
+    const accept = {
+      rationale: "Read",
+      criteria: [{ criterion: "grace@navy.mil likes it", support: "said so" }],
+    }
+    const close = { id: row, outcome: "success", report: "It is liked", accept }
+    expect(await said("assignment.close", close)).toBe(`done ${row}`)
+    expect((await records("work", "assignment")).get(row).acceptance.criteria).toEqual(
+      accept.criteria,
+    )
+    expect(await said("intent.close", { reason: "over" })).toBe(`done ${id}`)
+  },
+)
 
 /** The files of the project but for the ones of git. */
 const files = async () => {

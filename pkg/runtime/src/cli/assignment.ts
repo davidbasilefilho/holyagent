@@ -1,4 +1,8 @@
-import { addAssignmentCouncilStep, CouncilStep } from "@holyagent/core/domain/council.ts"
+import {
+  addAssignmentCouncilStep,
+  CouncilStep,
+  withNeutralResult,
+} from "@holyagent/core/domain/council.ts"
 import { CLAUDE_WORDS, type HostWords } from "@holyagent/core/domain/host.ts"
 import { raiseTier } from "@holyagent/core/domain/lifecycle.ts"
 import { RoleTask } from "@holyagent/core/domain/route.ts"
@@ -259,8 +263,8 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
       Effect.gen(function* () {
         const step = yield* call.input(CouncilStep)
         const id = call.args.positionals[0] ?? ""
-        const { assignment } = yield* call.update((snapshot) =>
-          addAssignmentCouncilStep(snapshot.project, id, step),
+        const { assignment } = yield* call.update((snapshot, reports) =>
+          addAssignmentCouncilStep(snapshot.project, id, withNeutralResult(step, reports)),
         )
         return present({
           id: assignment.id,

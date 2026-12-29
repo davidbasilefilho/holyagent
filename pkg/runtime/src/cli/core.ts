@@ -467,7 +467,12 @@ export const coreCommand = (name: string) => (call: Call) =>
           ...(json === undefined ? {} : { reportJson: json as never }),
           ...(fromAgent ? { fromAgent } : {}),
         })
-        return { id, state: found.state, accepted: found.acceptance !== undefined }
+        return present({
+          id,
+          state: found.state,
+          accepted: found.acceptance !== undefined,
+          notice: found.notice,
+        })
       }
       case "assignment accept": {
         const rationale = yield* requiredFlag(call.args, "rationale", USAGES.accept)
@@ -484,6 +489,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           accepted: true,
           revision: found.acceptance?.revision,
           carriedFrom: found.acceptance?.carriedFrom,
+          notice: found.notice,
         })
       }
       case "assignment reports":

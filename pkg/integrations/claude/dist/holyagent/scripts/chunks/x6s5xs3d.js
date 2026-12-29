@@ -8,7 +8,7 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./wtsnf25e.js";
+} from "./12k03f46.js";
 import {
   homeDirectory,
   userFiles,
@@ -18,10 +18,10 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./w7g7gj8b.js";
+} from "./0mvc4291.js";
 import {
   projectSettingsFiles
-} from "./yqbbne97.js";
+} from "./2qdamksf.js";
 import {
   mainScript
 } from "./mk8j8s3d.js";
@@ -37,15 +37,15 @@ import {
   readSharedRemote,
   hasOrigin,
   optedOut
-} from "./1brb6s32.js";
-import {
-  inCloudSession
-} from "./9hmxey9x.js";
+} from "./7tkdjsnx.js";
 import {
   HARNESSES,
   telemetryFolder,
   claudeDefaultFolder
 } from "./90y6h5dt.js";
+import {
+  inCloudSession
+} from "./9hmxey9x.js";
 import {
   isNone,
   orElse,

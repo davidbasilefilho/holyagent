@@ -73,12 +73,18 @@ import {
   userConfigFile
 } from "./qf08ss1m.js";
 import {
+  recordSwapper,
+  asRecordText,
+  personOf,
+  addedFact,
+  reportsFor,
   Ship,
   UnknownRecord,
   DuplicateRecord,
   InvalidPath,
   InvalidDraft,
   MissingOwnership,
+  PersonalFact,
   StaleRevision,
   IntentClosed,
   IntentHasOpenWork,
@@ -176,7 +182,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./wtsnf25e.js";
+} from "./12k03f46.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -191,7 +197,7 @@ import {
   subagentModel,
   profiledRoute,
   enabledPiProviders
-} from "./vm13qdzs.js";
+} from "./nc489tez.js";
 import {
   FORM_CHOICES,
   DEFAULT_FORM_CHOICE,
@@ -232,7 +238,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./c5cmr509.js";
+} from "./vggrykej.js";
 import {
   SetupFailure,
   errorMessage
@@ -257,12 +263,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./w7g7gj8b.js";
+} from "./0mvc4291.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./yqbbne97.js";
+} from "./2qdamksf.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -292,11 +298,6 @@ import {
   launchedAgent
 } from "./n5080mvy.js";
 import {
-  looksLikeAgent,
-  inCloudSession,
-  parseIdent
-} from "./9hmxey9x.js";
-import {
   HARNESSES,
   harnessOf,
   telemetryFolder
@@ -304,6 +305,11 @@ import {
 import {
   package_default
 } from "./yj4j2j7z.js";
+import {
+  looksLikeAgent,
+  inCloudSession,
+  parseIdent
+} from "./9hmxey9x.js";
 import {
   passthrough,
   transform,
@@ -406,7 +412,7 @@ import {
 
 import { readFile as readFile8, realpath as realpath5, rm as rm10, stat as stat7 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
-import { basename as basename7, dirname as dirname11, join as join22, resolve as resolve7 } from "path";
+import { basename as basename7, dirname as dirname12, join as join22, resolve as resolve7 } from "path";
 
 var currentTimeMillis = currentTimeMillis2;
 
@@ -1757,32 +1763,6 @@ var closeAssignment = (project, registry, assignmentId, input, now) => gen(funct
     ...agentId === undefined ? {} : { registry: finishSpecialist(registry, agentId) }
   };
 });
-
-var BEFORE = String.raw`(?<![\w.~-])`;
-var AFTER = String.raw`(?![\w-]|\.[\w-])`;
-var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
-var usableHome = (home) => {
-  const trimmed = (home ?? "").replace(/\/+$/, "");
-  return trimmed.startsWith("/") ? trimmed : undefined;
-};
-var homeSwapper = (env) => {
-  const home = usableHome(env["HOME"]);
-  if (home === undefined)
-    return (text) => text;
-  const pattern = new RegExp(`${BEFORE}${escapeRegExp(home)}${AFTER}`, "g");
-  return (text) => text.replace(pattern, "~");
-};
-var recordSwapper = (env, root) => {
-  const home = homeSwapper(env);
-  const found = usableHome(root);
-  if (found === undefined || home(found) === "~")
-    return home;
-  const roots = [...new Set([found, home(found)])].map(escapeRegExp);
-  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})/+(?=[\w.@-])`, "g");
-  return (text) => home(text.replace(inside, ""));
-};
-var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
-var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
 
 var FRESH_MS = 60 * 60 * 1000;
 var HOUR_MS = 60 * 60 * 1000;
@@ -5457,6 +5437,33 @@ var renameLegacyNames = (directory) => gen(function* () {
   return renamed;
 });
 
+import { dirname as dirname11 } from "path";
+var personHere = (directory, env, resolved) => gen(function* () {
+  if (resolved === undefined || resolved.mode === "local")
+    return;
+  const config = yield* git(dirname11(directory), env, [
+    "config",
+    "-z",
+    "--get-regexp",
+    String.raw`^(user\.(name|email)|remote\.origin\.url)$`
+  ]);
+  const settings = new Map(config.stdout.split("\x00").map((entry) => {
+    const end = entry.indexOf(`
+`);
+    return [entry.slice(0, Math.max(end, 0)), entry.slice(end + 1)];
+  }));
+  return personOf({
+    home: env["HOME"] ?? "",
+    name: env["GIT_AUTHOR_NAME"] || (settings.get("user.name") ?? ""),
+    email: env["GIT_AUTHOR_EMAIL"] || (settings.get("user.email") ?? ""),
+    address: settings.get("remote.origin.url") ?? ""
+  });
+});
+var requireImpersonal = (person, before, now) => {
+  const added = person === undefined ? undefined : addedFact(person, before, now);
+  return added === undefined ? void_ : fail3(new PersonalFact(added));
+};
+
 var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map3((paths) => paths.toSorted()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
 var requireLocation = (path, expected, legacy, old) => {
   if (path === expected)
@@ -5620,8 +5627,16 @@ var retryCorrupt = {
 };
 var readState = (directory) => readSnapshot(directory).pipe(retry(retryCorrupt));
 var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry(retryCorrupt));
-var persist = (directory, snapshot, change) => gen(function* () {
-  const { project } = snapshot;
+var persist = (directory, snapshot, change, person) => gen(function* () {
+  const { project, links } = snapshot;
+  for (const [now, before] of [
+    [change.intents, project.intents],
+    [change.assignments?.map(withoutWorkTree), project.assignments],
+    [change.branches, links.branches],
+    [change.pulls, links.pulls]
+  ])
+    for (const record of now ?? [])
+      yield* requireImpersonal(person, before.find(({ id }) => id === record.id), record);
   const intents = [...change.intents ?? [], ...project.intents];
   const files = [];
   for (const intent of change.intents ?? [])
@@ -5705,10 +5720,11 @@ var updateState = (directory, transition, env = {}, patience = STATE_PATIENCE, r
   if (legacy.seen && (yield* migrateNames(directory, env, resolved)))
     read = yield* readOverlaid(directory);
   const { snapshot, overlaid } = read;
-  const result = yield* transition(snapshot);
+  const person = yield* personHere(directory, env, resolved);
+  const result = yield* transition(snapshot, reportsFor(person));
   const written = withLaunches(result, snapshot, overlaid);
   yield* uninterruptible(gen(function* () {
-    yield* persist(directory, snapshot, written);
+    yield* persist(directory, snapshot, written, person);
     if (written.intents !== undefined || written.assignments !== undefined || written.branches !== undefined || written.pulls !== undefined)
       yield* commitState(directory, env, describe2(written), [], resolved);
     yield* discardLaunchNotes(directory, overlaid.seen);
@@ -5761,11 +5777,11 @@ var withState = (context, capability, ensure, use) => gen(function* () {
     resolved: state.resolved,
     authorize: authorizeInitialization,
     read: (...input) => readState(...input).pipe(tap((snapshot) => followIntent(state.directory, snapshot))),
-    update: (transition, after) => updateState(state.directory, (snapshot) => gen(function* () {
+    update: (transition, after) => updateState(state.directory, (snapshot, reports) => gen(function* () {
       if (context.authorize(capability) !== true)
         return yield* new Unauthorized({ capability });
       yield* followIntent(state.directory, snapshot);
-      const result = yield* transition(snapshot);
+      const result = yield* transition(snapshot, reports);
       yield* requireCapability(context, capability);
       return result;
     }), context.env, undefined, state.resolved, after, authorizeInitialization)
@@ -6691,7 +6707,7 @@ var dispatch = (context, input) => gen(function* () {
     const asked = "workTree" in request ? request.workTree : undefined;
     const given = asked ?? ("id" in request ? yield* readAskedWorkTree(directory, request.id) : undefined);
     const workTree = yield* requestedWorkTree(context, root, given);
-    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map3((paths) => paths.filter((path) => path === root || path !== dirname11(directory))), orElseSucceed(() => {
+    const known = inThread && given === undefined ? yield* operationalWorktrees(root, context.env).pipe(map3((paths) => paths.filter((path) => path === root || path !== dirname12(directory))), orElseSucceed(() => {
       return;
     })) : undefined;
     const branch = yield* workTreeBranch(workTree, context.env);
@@ -6847,6 +6863,19 @@ var agentsReport = (context, id, required) => withState(context, "assignment.sho
     return returned.report;
   return yield* refuse(returned.missing === "unfinished" ? `agent ${agentId} has returned no final report yet` : `agent ${agentId} has no readable transcript here (a workflow's agent has none)`);
 }));
+var withNeutralSupport = (draft, reports) => {
+  const said = (rows) => rows.map((row) => ({ ...row, support: reports.neutral(row.support) }));
+  return {
+    ...draft,
+    criteria: said(draft.criteria),
+    evidence: said(draft.evidence),
+    ...draft.goal === undefined ? {} : { goal: said(draft.goal) }
+  };
+};
+var withNotice = ({
+  assignment,
+  notice
+}) => notice === undefined ? assignment : { ...assignment, notice };
 var close = (context, input) => gen(function* () {
   const request = yield* decode(schemas.close, input);
   if (request.report !== undefined && request.reportJson !== undefined)
@@ -6868,17 +6897,18 @@ var close = (context, input) => gen(function* () {
   const at = yield* now;
   return yield* withState(context, "assignment.close", "ifPresent", ({ root, update }) => {
     const portable = recordSwapper(context.env, root);
-    return update((snapshot) => gen(function* () {
+    return update((snapshot, reports) => gen(function* () {
       const found = yield* findAssignment(snapshot.project, request.id);
-      const acceptance = request.accept === undefined ? undefined : yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable);
+      const acceptance = request.accept === undefined ? undefined : withNeutralSupport(yield* acceptanceFrom(found, portable(result), portable(request.accept), false, yield* servedGoal(snapshot.project, found), portable), reports);
       const usage = yield* spentBy(context, found);
-      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+      const closed = yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
         outcome,
-        result: portable(result),
+        result: reports.neutral(portable(result)),
         ...acceptance === undefined ? {} : { accept: acceptance },
         ...usage === undefined ? {} : { usage }
       }, at);
-    })).pipe(map3(({ assignment }) => assignment));
+      return { ...closed, notice: reports.notice() };
+    })).pipe(map3(withNotice));
   });
 });
 var accept = (context, input) => gen(function* () {
@@ -6887,19 +6917,23 @@ var accept = (context, input) => gen(function* () {
   return yield* withState(context, "assignment.accept", "ifPresent", ({ root, update }) => {
     const portable = recordSwapper(context.env, root);
     const report = request.report === undefined ? undefined : portable(request.report);
-    return update((snapshot) => gen(function* () {
+    return update((snapshot, reports) => gen(function* () {
       const found = yield* findAssignment(snapshot.project, request.id);
-      const acceptance = yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), portable);
+      const acceptance = withNeutralSupport(yield* acceptanceFrom(found, report ?? found.result ?? "", portable(request.rationale), request.carryForward ?? false, yield* servedGoal(snapshot.project, found), (text) => reports.form(portable(text))), reports);
       if (report === undefined)
-        return yield* accept2(snapshot.project, request.id, acceptance);
+        return {
+          ...yield* accept2(snapshot.project, request.id, acceptance),
+          notice: reports.notice()
+        };
       const usage = yield* spentBy(context, found);
-      return yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
+      const closed = yield* closeAssignment(snapshot.project, snapshot.specialists, request.id, {
         outcome: "Succeeded",
-        result: report,
+        result: reports.neutral(report),
         accept: acceptance,
         ...usage === undefined ? {} : { usage }
       }, at);
-    })).pipe(map3(({ assignment }) => assignment));
+      return { ...closed, notice: reports.notice() };
+    })).pipe(map3(withNotice));
   });
 });
 var show = (context, input) => gen(function* () {
@@ -7691,9 +7725,9 @@ var schemas3 = {
 };
 var guardedState = (context, capability, state) => ({
   ...state,
-  update: (transition) => state.update((snapshot) => gen(function* () {
+  update: (transition) => state.update((snapshot, reports) => gen(function* () {
     yield* requireCapability(context, capability);
-    const change = yield* transition(snapshot);
+    const change = yield* transition(snapshot, reports);
     yield* requireCapability(context, capability);
     return change;
   }))
@@ -7757,8 +7791,8 @@ var pr = (context, root, state, input) => gen(function* () {
 });
 import { join as join24, resolve as resolve8 } from "path";
 
-var escapeRegExp2 = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp2).join(".*")}$`);
+var escapeRegExp = (text) => text.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
+var patternRegExp = (pattern) => new RegExp(`^${pattern.split("*").map(escapeRegExp).join(".*")}$`);
 var T3_TOOL = patternRegExp(`${T3_PREFIX}*`);
 var T3_VISUAL = T3_VISUAL_TOOLS.map(patternRegExp);
 var INSPECTING = new Set(["visual", "inspector"]);
@@ -8255,7 +8289,7 @@ var installCloudPlugin = fn("installCloudPlugin")(function* (env, channel, dryRu
 
 import { lstat as lstat8, mkdir as mkdir9, mkdtemp as mkdtemp2, realpath as realpath6, rm as rm12 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
-import { delimiter, dirname as dirname12, isAbsolute as isAbsolute7, join as join27, relative as relative4 } from "path";
+import { delimiter, dirname as dirname13, isAbsolute as isAbsolute7, join as join27, relative as relative4 } from "path";
 var fail5 = (message) => new SetupFailure({ message });
 var knownLibrary = "/reactjs/react.dev";
 var docsQuestion = "React useState initial state";
@@ -8347,9 +8381,9 @@ var smokeEnvironment = (env, directory, search) => ({
 });
 var inScratch = (work) => acquireUseRelease(tryPromise(() => mkdtemp2(join27(tmpdir4(), "holyagent-ctx7-"))).pipe(mapError(() => fail5("could not isolate the ctx7 operation"))), work, (directory) => tryPromise(() => rm12(directory, { recursive: true, force: true })).pipe(ignore));
 var createManagedPrefix = async (prefix) => {
-  const tools = dirname12(prefix);
-  const state = dirname12(tools);
-  const root = dirname12(state);
+  const tools = dirname13(prefix);
+  const state = dirname13(tools);
+  const root = dirname13(state);
   const physical = await realpath6(root);
   if (!isOutsideToolCheckouts([prefix, join27(physical, relative4(root, prefix))]))
     throw new Error("outside the user-owned installation boundary");
@@ -8387,7 +8421,7 @@ var installCtx7Anonymously = fn("installCtx7Anonymously")(function* (env, bunCon
     ],
     cwd: directory,
     env: {
-      ...smokeEnvironment(env, directory, [dirname12(process.execPath), ...systemExecutables].join(delimiter)),
+      ...smokeEnvironment(env, directory, [dirname13(process.execPath), ...systemExecutables].join(delimiter)),
       BUN_INSTALL: prefix
     },
     timeoutMs: 45000
@@ -8434,7 +8468,7 @@ var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, 
     const realNode = yield* tryPromise(() => realpath6(node.value)).pipe(mapError(() => fail5("could not verify the Node.js launcher path for ctx7")));
     if (!isOutsideToolCheckouts([node.value, realNode]))
       return yield* fail5("a trusted Node.js installation is required for the ctx7 check");
-    search = [dirname12(node.value), ...systemExecutables].join(delimiter);
+    search = [dirname13(node.value), ...systemExecutables].join(delimiter);
     command = paths[0];
   }
   return yield* inScratch((directory) => gen(function* () {
@@ -8462,7 +8496,7 @@ var verifyCtx7Anonymous = fn("verifyCtx7Anonymous")(function* (env, executable, 
 });
 
 import { createHash as createHash10, randomUUID as randomUUID4 } from "crypto";
-import { basename as basename8, dirname as dirname13, isAbsolute as isAbsolute8, join as join28, relative as relative5, resolve as resolve9 } from "path";
+import { basename as basename8, dirname as dirname14, isAbsolute as isAbsolute8, join as join28, relative as relative5, resolve as resolve9 } from "path";
 var MANAGED_NAMES = new Set([
   ...managedCapabilityPackages(),
   WEB_KIT_PACKAGE,
@@ -8480,7 +8514,7 @@ var staleManagedNames = (listed, wanted, managed = MANAGED_NAMES) => {
 var realPath = (path) => fileSystem.pipe(flatMap((fs) => tryPromise(() => fs.realpath(path))), orElseSucceed(() => {
   return;
 }));
-var installedLayout = (path) => basename8(path) === "holyagent" && basename8(dirname13(path)) === "node_modules";
+var installedLayout = (path) => basename8(path) === "holyagent" && basename8(dirname14(path)) === "node_modules";
 var installedPackage = fn("installedPiPackage")(function* (path) {
   const invalid = new SetupFailure({
     message: `${JSON.stringify(path)} is not an installed HolyAgent ${package_default.version} package; install the CLI globally and run it again`
@@ -8503,9 +8537,9 @@ var piLocalSourcePath = (env, file, source) => {
     return;
   if (source === "~" || source.startsWith("~/"))
     return resolve9(homeDirectory(env), source.slice(2));
-  return resolve9(dirname13(file), source);
+  return resolve9(dirname14(file), source);
 };
-var sourcePackageRoot = (path) => basename8(path) === "holyagent.js" && basename8(dirname13(path)) === "extensions" ? dirname13(dirname13(path)) : path;
+var sourcePackageRoot = (path) => basename8(path) === "holyagent.js" && basename8(dirname14(path)) === "extensions" ? dirname14(dirname14(path)) : path;
 var localHolyagentPackageAt = (path) => readJsonObject(join28(sourcePackageRoot(path), "package.json")).pipe(map3((manifest) => manifest.name === "holyagent"), orElseSucceed(() => false));
 var matchesRegistration = (target, source, physical) => target.physical === undefined ? source === target.source : physical !== undefined && relative5(target.physical, physical) === "";
 var exactHolyagentPin = /^npm:holyagent@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][\dA-Za-z-]*))*)?(?:\+[\dA-Za-z-]+(?:\.[\dA-Za-z-]+)*)?$/;
@@ -8543,7 +8577,7 @@ var registration = fn("planPiPackageRegistration")(function* (env, path, setting
   return listedIn === undefined ? { target, running } : { listedIn, running };
 });
 var channelReport = fn("piReleaseChannelReport")(function* (file, source, setupVersion) {
-  const installed = yield* readJsonObject(join28(dirname13(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option);
+  const installed = yield* readJsonObject(join28(dirname14(file), "npm", "node_modules", "holyagent", "package.json")).pipe(option);
   const manifest = getOrUndefined(installed);
   const version = manifest?.name === "holyagent" && typeof manifest.version === "string" && exactHolyagentPin.test(`npm:holyagent@${manifest.version}`) ? manifest.version : undefined;
   return [
@@ -8874,9 +8908,9 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
     return launcher;
   });
   const removeFrom = (file, packages) => gen(function* () {
-    const projectLevel = basename8(dirname13(file)) === ".pi" && file !== resolve9(globalFile);
+    const projectLevel = basename8(dirname14(file)) === ".pi" && file !== resolve9(globalFile);
     if (projectLevel) {
-      const refused = yield* refuseLinks(dirname13(dirname13(file)), "project", file, "remove a package").pipe(result);
+      const refused = yield* refuseLinks(dirname14(dirname14(file)), "project", file, "remove a package").pipe(result);
       if (refused._tag === "Failure") {
         lines.push(`! pi packages: ${refused.failure.message}; its packages stay`);
         return;
@@ -8929,9 +8963,9 @@ var removePiPackages = fn("removePiPackages")(function* (env, options) {
         continue;
       yield* reportSetupActivity(`Removing ${argument}`);
       const result2 = yield* runVerifiedPi(shell, env, pi.success, args, {
-        cwd: projectLevel ? dirname13(dirname13(file)) : homeDirectory(env),
+        cwd: projectLevel ? dirname14(dirname14(file)) : homeDirectory(env),
         env: {
-          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname13(file)
+          PI_CODING_AGENT_DIR: projectLevel ? piAgentDirectory(env, options.cwd) : dirname14(file)
         }
       });
       if (result2.exitCode === 0) {
@@ -9632,7 +9666,7 @@ var stateBranch = (context, input) => gen(function* () {
   }));
 });
 import { copyFile as copyFile2, mkdir as mkdir10, readdir as readdir11 } from "fs/promises";
-import { dirname as dirname14, join as join30, relative as relative6 } from "path";
+import { dirname as dirname15, join as join30, relative as relative6 } from "path";
 
 import { join as join29 } from "path";
 var LEGACY_FOLDERS = {
@@ -10174,7 +10208,7 @@ var writeAll = (found) => gen(function* () {
       yield* commitFile(record.file.path, record.file.content);
   const notes = found.flatMap((gathered) => gathered.notes);
   for (const note of notes) {
-    yield* io(note.to, () => mkdir10(dirname14(note.to), { recursive: true }));
+    yield* io(note.to, () => mkdir10(dirname15(note.to), { recursive: true }));
     yield* io(note.to, () => copyFile2(note.from, note.to));
   }
   return { records, copied: notes.map((note) => note.to) };
@@ -10349,6 +10383,7 @@ var USAGE_ERRORS = new Set([
   "InvalidDraft",
   "InvalidPath",
   "MissingOwnership",
+  "PersonalFact",
   "UnknownRecord",
   "UnknownCriterion",
   "AdditionWithoutWhy",
@@ -10391,6 +10426,7 @@ var HINTS = {
   InvalidDraft: "Send JSON in the shape `holyagent <command> --help` shows; unknown fields are refused.",
   InvalidPath: "Use relative portable paths such as pkg/runtime/src.",
   MissingOwnership: "Give a writing role task an ownershipPaths entry or operationalResources entry.",
+  PersonalFact: "Nothing was written. Change that text and run the command again; what only this machine needs to know goes into `holyagent-cli note add`.",
   UnknownRecord: "List ids with `holyagent-cli intent list` or `holyagent-cli assignment list --all`.",
   DuplicateRecord: "Retry the command; ids are generated.",
   StaleRevision: "Reread with `holyagent-cli intent show` and reassess the work at the live revision. Finished work that still holds is accepted with `holyagent-cli assignment accept <id> --carry-forward --rationale <why it holds>`, after a close without `--accept`. Work that has not started is closed with `holyagent-cli assignment close <id> --outcome stopped` and created again.",
@@ -10591,12 +10627,12 @@ class Passed {
   }
 }
 
-import { dirname as dirname15, join as join32 } from "path";
+import { dirname as dirname16, join as join32 } from "path";
 var claudeRootOf = (call) => gen(function* () {
   const given = call.env.CLAUDE_PLUGIN_ROOT?.trim();
   if (given !== undefined && given !== "")
     return given;
-  const root = dirname15(dirname15(mainScript()));
+  const root = dirname16(dirname16(mainScript()));
   const present = yield* promise(() => fileExists2(join32(root, "agents", "holyagent.md")));
   return present ? root : undefined;
 });
@@ -10610,7 +10646,7 @@ var methodsFolder = (call) => gen(function* () {
 });
 
 import { existsSync, readdirSync as readdirSync2, readFileSync as readFileSync3, statSync as statSync2 } from "fs";
-import { basename as basename9, dirname as dirname16, join as join33 } from "path";
+import { basename as basename9, dirname as dirname17, join as join33 } from "path";
 var PLUGIN_VERSION_FILE = "scripts/version.txt";
 var FOLDER = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
 var isCopyFolder = (text) => FOLDER.test(text);
@@ -10618,11 +10654,11 @@ var cachePlace = (root) => {
   if (root === undefined || root === "")
     return;
   const folder = basename9(root);
-  const plugin = dirname16(root);
-  const marketplace = dirname16(plugin);
-  const cache = dirname16(marketplace);
+  const plugin = dirname17(root);
+  const marketplace = dirname17(plugin);
+  const cache = dirname17(marketplace);
   return basename9(cache) === "cache" && isCopyFolder(folder) ? {
-    plugins: dirname16(cache),
+    plugins: dirname17(cache),
     marketplace: basename9(marketplace),
     plugin: basename9(plugin),
     folder
@@ -10636,7 +10672,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join34 } from "path";
 
-var loadSettings = () => promise(() => import("./0jx59gjm.js"));
+var loadSettings = () => promise(() => import("./67wr8t1d.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10892,7 +10928,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./m57qzm2d.js"));
+var setupCommands = () => promise(() => import("./96y3qfr0.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11161,4 +11197,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN2, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, AGY_PLUGIN, agyUserTarget, agyT3Targets, lastAgyAnswer, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, IntentId, AssignmentId, ranOn, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN2, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, saveReport, AGY_PLUGIN, agyUserTarget, agyT3Targets, lastAgyAnswer, recordThreadTask, readThreadTask, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, personHere, requireImpersonal, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, renderPrompt, schemas, create, update, dispatch, start, record, close, accept, show, brief, launchPending, list, reports, schemas2, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, methodsFolder, cachePlace, pluginVersion, copyName, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

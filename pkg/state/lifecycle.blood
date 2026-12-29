@@ -229,8 +229,8 @@ priv fn gap_in(what: str, declared: Vec<str>, required: Vec<str>, given: Vec<str
 }
 
 /// `row` with its acceptance at the live revision of `intent`, where every blocking criterion, label and goal
-/// criterion it serves has a support.
-priv fn accepted(row: Assignment, intent: Intent, draft: AcceptanceDraft, folders: Folders) -> Assignment fails { Refused } {
+/// criterion it serves has a support. The supports are out of a report, which `neutral` takes the facts about a person from.
+priv fn accepted(row: Assignment, intent: Intent, draft: AcceptanceDraft, folders: Folders, neutral: |str| -> str) -> Assignment fails { Refused } {
     if row.state != .Succeeded { fail Refused.InvalidTransition { id: row.id.clone(), state: word_of(row.state), action: "accept" } }
     require_open(intent)?
     let from = if row.acceptance is .Some(before) { before.revision } else { row.intent_revision }
@@ -251,13 +251,13 @@ priv fn accepted(row: Assignment, intent: Intent, draft: AcceptanceDraft, folder
     ] {
         if gap is .Some(detail) { fail Refused.InsufficientAcceptance { id: row.id.clone(), detail: detail.clone() } }
     }
-    let goal = [CriterionSupport { criterion: it.criterion.clone(), support: folders.portable(it.support) } for it in draft.goal]
+    let goal = [CriterionSupport { criterion: it.criterion.clone(), support: neutral(folders.portable(it.support)) } for it in draft.goal]
     let next = row.clone()
     next.acceptance = .Some(Acceptance {
         revision: intent.revision, carried_from: if from == intent.revision { .None } else { .Some(worked_at) },
         rationale: folders.portable(draft.rationale),
-        criteria: [CriterionSupport { criterion: it.criterion.clone(), support: folders.portable(it.support) } for it in draft.criteria],
-        evidence: [EvidenceSupport { label: it.label.clone(), support: folders.portable(it.support) } for it in draft.evidence],
+        criteria: [CriterionSupport { criterion: it.criterion.clone(), support: neutral(folders.portable(it.support)) } for it in draft.criteria],
+        evidence: [EvidenceSupport { label: it.label.clone(), support: neutral(folders.portable(it.support)) } for it in draft.evidence],
         goal: if goal.is_empty() { .None } else { .Some(goal) },
     })
     next
@@ -279,14 +279,19 @@ priv fn ending(closing: Closing, folders: Folders) -> (AssignmentState, str) fai
     (state, if has_report { "${word_of(closing.outcome)}: $report" } else { word_of(closing.outcome) })
 }
 
+/// An Assignment after its end or acceptance. `notice` says which facts about a person were taken out of its report.
+pub struct Ended { pub assignment: Assignment, pub notice: Option<str> }
+
 /// Ends an Assignment and frees its specialist, and accepts it in the same step when asked. A Ready one can only be
 /// dropped. A success that nobody accepted yet can be closed again with a better report.
 pub fn Writer.close_assignment(
     w: Writer, closing: Closing,
-) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
-    let (state, result) = ending(closing, w.folders())?
+) -> Ended needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let (state, said) = ending(closing, w.folders())?
     let opened = w.open()?
     defer w.close(opened)
+    let facts: Vec<Fact> = []
+    let result = opened.neutral(said, mut facts)
     let row = opened.project.assignment(closing.id)?
     let is_corrected = row.state == .Succeeded && row.acceptance.is_none() && state == .Succeeded
     if !is_corrected && row.state != .Running && !(row.state == .Ready && state == .Cancelled) {
@@ -309,20 +314,21 @@ pub fn Writer.close_assignment(
             change.registry = .Some(registry)
         }
     }
-    if closing.accept is .Some(draft) { next = accepted(next, opened.project.intent(row.intent_id)?, draft, w.folders())? }
+    if closing.accept is .Some(draft) { next = accepted(next, opened.project.intent(row.intent_id)?, draft, w.folders(), { text => opened.neutral(text, mut facts) })? }
     change.assignments.push(next.clone())
     w.save(opened, change)?
-    next
+    Ended { assignment: next, notice: replaced_notice(facts) }
 }
 
 /// Accepts work that succeeded. Work of an earlier revision is accepted with `carry_forward`.
 pub fn Writer.accept_assignment(
     w: Writer, id: str, draft: AcceptanceDraft,
-) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+) -> Ended needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
     let opened = w.open()?
     defer w.close(opened)
     let row = opened.project.assignment(id)?
-    let next = accepted(row, opened.project.intent(row.intent_id)?, draft, w.folders())?
+    let facts: Vec<Fact> = []
+    let next = accepted(row, opened.project.intent(row.intent_id)?, draft, w.folders(), { text => opened.neutral(text, mut facts) })?
     w.save(opened, Change { assignments: [next.clone()] })?
-    next
+    Ended { assignment: next, notice: replaced_notice(facts) }
 }

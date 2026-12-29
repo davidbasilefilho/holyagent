@@ -228,6 +228,32 @@ describe.each(MODES)("in the mode %s", (mode) => {
     ))
 })
 
+test("facts about a person stay out of published records, and an answer says so", async () => {
+  const { told, left } = await both(
+    [
+      FIRST,
+      handed("intent update --status 'the build is in /home/grace/out/x'"),
+      handed("hillclimb save --from climb.md", {
+        files: { "climb.md": CLIMB.replace("two hours", "grace@navy.mil says so") },
+      }),
+      call("note add 'the build is in /home/grace/out/x'"),
+      call(`${PLAN} --objective 'Write it'`, { as: "one" }),
+      call("assignment start $one"),
+      call("assignment close $one --outcome success --report-file r.txt --accept 'It works'", {
+        files: { "r.txt": "evidence:\nworks: grace@navy.mil ran /home/grace/out/x\n" },
+      }),
+      call("assignment show $one --full"),
+    ],
+    "branch",
+  )
+  expect(told[1]?.stdout).toContain("PersonalFact")
+  expect(told[1]?.stdout).toContain("holyagent-cli note add")
+  expect(told[2]?.stdout).toContain("PersonalFact")
+  expect(told[6]?.stdout).toContain("The report named an email address and a home folder")
+  expect(told[7]?.stdout).toContain("[email] ran ~/out/x")
+  expect(JSON.stringify([left["records"], left["state"]])).not.toMatch(/grace/)
+})
+
 /** The work tree with a definition, and what another call changes of it. */
 const DEFINED = { files: { "climb.md": CLIMB } }
 const RECORD = ".holyagent/hillclimbs/fast-search.json"

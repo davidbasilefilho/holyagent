@@ -37,10 +37,10 @@ export const schemas = {
 const guardedState = (context: Context, capability: Capability, state: VcsState): VcsState => ({
   ...state,
   update: (transition) =>
-    state.update((snapshot) =>
+    state.update((snapshot, reports) =>
       Effect.gen(function* () {
         yield* requireCapability(context, capability)
-        const change = yield* transition(snapshot)
+        const change = yield* transition(snapshot, reports)
         yield* requireCapability(context, capability)
         return change
       }),

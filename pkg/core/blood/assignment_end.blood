@@ -43,7 +43,7 @@ priv fn is_measured(context: Context, row: state.Assignment) -> bool needs { std
 
 /// Ends an Assignment, and accepts it in the same step when asked. Fails with `NotHere` where only the meaning of the
 /// report tells what it is evidence for, where evidence is missing, and where the spend of an agent is measured.
-pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> state.Assignment
+pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> state.Ended
     needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let place = context.place()?
     let found = context.read(place)?
@@ -59,7 +59,7 @@ pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> s
 }
 
 /// Accepts work that succeeded, by the report it has or a better one.
-pub fn Context.accept_assignment(context: Context, input: Accepting) -> state.Assignment
+pub fn Context.accept_assignment(context: Context, input: Accepting) -> state.Ended
     needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     if input.report.is_some() && !input.carry_forward {
         return context.close_assignment(AssignmentClosing { id: input.id.clone(), outcome: .Success, accept: .Some(input.rationale.clone()), report: input.report.clone() })?
