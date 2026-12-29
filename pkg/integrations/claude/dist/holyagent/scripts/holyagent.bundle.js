@@ -37751,6 +37751,29 @@ var init_browse_handoff = __esm(() => {
   });
 });
 
+var CONFIG_LINE_RECEIPT = "config.toml#developer-instructions", note = "# HolyAgent's root instructions, here because this profile's AGENTS.md is a link. `holyagent setup codex` updates them.", configLines, configLine = (text) => `developer_instructions = ${JSON.stringify(text.trimEnd())}`, ownConfigLine = (config, digests) => config.match(configLines)?.find((line) => digests.includes(sha256Hex(line))), newlineOf = (config) => config.includes(`\r
+`) ? `\r
+` : `
+`, withConfigLine = (config, line) => {
+  const newline = newlineOf(config);
+  return `${note}${newline}${line}${newline}${config === "" ? "" : newline}${config}`;
+}, withoutConfigLine = (config, line) => {
+  const newline = newlineOf(config);
+  const at = config.indexOf(line);
+  const above = config.slice(0, at);
+  const head = above.endsWith(note + newline) ? above.slice(0, -(note + newline).length) : above;
+  let tail = config.slice(at + line.length);
+  if (tail.startsWith(newline))
+    tail = tail.slice(newline.length);
+  if (head === "" && tail.startsWith(newline))
+    tail = tail.slice(newline.length);
+  return head + tail;
+};
+var init_config_instructions = __esm(() => {
+  init_platform();
+  configLines = /^developer_instructions = "(?:[^"\\\r\n]|\\.)*"$/gm;
+});
+
 import { mkdtemp as mkdtemp7 } from "fs/promises";
 import { isAbsolute as isAbsolute20, join as join77 } from "path";
 var CODEX_STARTUP_MARKETPLACE = "holyagent/marketplace", catalogName = "root-only-models.json", verifiedCatalog = "d50b6749506d97e5f334dbabcb666eb1689f423cf3e88cfabdcf3c536b873068", Catalog, legacyDirectCodexStartupConfig, auditableCodexQuestionConfig = `[features]
@@ -37878,7 +37901,7 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile, delegati
     return `${prompt} Set CODEX_HOME to the reported Codex home in your shell if needed, then run codex.${note}`;
   const command = `CODEX_HOME='${home.replaceAll("'", "'\\''")}' codex`;
   return `${prompt}${note} To select this profile explicitly, Shell command: ${command}`;
-}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve22(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join78(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read4, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
+}, codexVersion, verifiedRootOnlyRelease = "0.172.0", verifiedRootOnly = (release) => release !== undefined && !release.includes("-") && semverOrder(release, verifiedRootOnlyRelease) >= 0, nativeQueries, defaultCodexHome = (env, cwd) => resolve22(cwd, firstNonEmpty2(nativeEnvValue(env, "CODEX_HOME")) ?? join78(nativeUserHome(env), ".codex")), io3 = (path, perform) => tryPromise2({ try: perform, catch: (cause) => fail12(`${path}: ${String(cause)}`) }), statOptional = (path) => tryPromise2({ try: () => lstat14(path), catch: (cause) => cause }).pipe(catch_2((cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT" ? succeed6(undefined) : fail5(fail12(`${path}: ${String(cause)}`)))), canonicalProfile, inside2, read4, rootLinked, readRoot, checkPluginTree, record4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {}, parseToml2 = (content) => tryPromise2({
   try: () => parseToml(content).then(record4),
   catch: () => fail12("Invalid Codex config.toml; left it unchanged")
 }), same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b), localMarketplacePath = (path) => {
@@ -37942,7 +37965,7 @@ var Receipt3, MarketplaceResult, PluginResult, PluginList, receiptFile, delegati
   const agents = record4(settings.agents);
   const features = record4(settings.features);
   return agents.enabled === false || features.multi_agent === false || features.collab === false || record4(features.multi_agent_v2).disable_native_tools === true;
-}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
+}, managedDelegationEdit, hostVariable = "HOLYAGENT_HOST", planCodexHost, planConfigInstructions, lockedText = (path) => `Could not lock this Codex profile's delegation migration; kept config.toml unchanged. If no other setup is running, one that was stopped left the lock: delete ${path} and run setup again.`, replaceProfileText, store, checkNativeCodex, setupCodex, ownedBySetup = (path) => {
   const pieces = path.split(/[\\/]/);
   return path === "AGENTS.md" || path === "root-only-models.json" || pieces.length === 2 && pieces[0] === "agents" && (pieces[1] ?? "").startsWith("holyagent-") || pieces[0] === "holyagent" && pieces[1] === "marketplace";
 }, withoutRootBlock = (before) => {
@@ -37972,6 +37995,7 @@ var init_setup3 = __esm(() => {
   init_shell();
   init_dist();
   init_assets();
+  init_config_instructions();
   init_startup();
   Receipt3 = fromJsonString2(Struct({
     version: Literal2(1),
@@ -38064,6 +38088,12 @@ var init_setup3 = __esm(() => {
       return yield* fail12(`Not a regular profile file: ${file}`);
     return yield* io3(file, () => readFile15(file, "utf8"));
   });
+  rootLinked = fn2("codexRootInstructionsLinked")(function* (home) {
+    return (yield* statOptional(join78(home, "AGENTS.md")))?.isSymbolicLink() === true;
+  });
+  readRoot = fn2("readCodexRootInstructions")(function* (home) {
+    return (yield* rootLinked(home)) ? undefined : yield* read4(home, "AGENTS.md");
+  });
   checkPluginTree = fn2("checkCodexPluginTree")(function* (home, root, expected, complete) {
     const allowed = new Set(expected.map(({ path }) => path));
     const directories = new Set([root]);
@@ -38101,8 +38131,8 @@ var init_setup3 = __esm(() => {
       const path = key.slice(0, -pendingWrite.length);
       if (path === rootBlockReceipt)
         continue;
-      const current = yield* read4(home, path);
       const root = path === "AGENTS.md";
+      const current = root ? yield* readRoot(home) : path === CONFIG_LINE_RECEIPT ? ownConfigLine((yield* read4(home, "config.toml")) ?? "", [next]) : yield* read4(home, path);
       const written = current !== undefined && (digest(current) === next || root && blockWrite !== undefined && digest(withoutRootBlock(current)?.block ?? "") === blockWrite);
       if (!written && files[path] !== undefined)
         continue;
@@ -38271,6 +38301,31 @@ var init_setup3 = __esm(() => {
       reason: "shell_environment_policy cannot be extended safely in this config.toml format"
     };
   });
+  planConfigInstructions = fn2("planCodexConfigInstructions")(function* (before, text, recorded) {
+    const settings = yield* parseToml2(before);
+    const { developer_instructions: current, ...others } = settings;
+    if (text === undefined) {
+      const old = ownConfigLine(before, [recorded]);
+      if (old === undefined)
+        return { kind: "none" };
+      const next = withoutConfigLine(before, old);
+      if (!same2(yield* parseToml2(next), others))
+        return yield* fail12("Could not take HolyAgent's instructions out of config.toml safely.");
+      return { kind: "remove", next };
+    }
+    const line = configLine(text);
+    const old = ownConfigLine(before, [recorded, digest(line)]);
+    if (current !== undefined && old === undefined)
+      return yield* fail12("This profile's AGENTS.md is a link, which setup leaves alone, so HolyAgent's instructions go in developer_instructions of config.toml. That setting already holds other text. No files changed. Move that text to the file AGENTS.md leads to and remove the setting, or use another --codex-home.");
+    if (old === line && current === text.trimEnd())
+      return { kind: "present", line };
+    const next = old === undefined ? withConfigLine(before, line) : before.replace(old, () => line);
+    const parsed = yield* parseToml2(next);
+    const { developer_instructions: written, ...kept } = parsed;
+    if (written !== text.trimEnd() || !same2(kept, others))
+      return yield* fail12("Could not add HolyAgent's instructions to config.toml safely.");
+    return { kind: "write", line, next };
+  });
   replaceProfileText = fn2("replaceExistingCodexProfileText")(function* (home, before, content, name = "config.toml", retainedBackup) {
     const lockPath = yield* inside2(home, delegationLock);
     const path = yield* inside2(home, name);
@@ -38377,7 +38432,8 @@ var init_setup3 = __esm(() => {
       return yield* fail12("Missing bundled Codex startup configuration");
     const beforeConfig = yield* read4(home, "config.toml");
     const beforeOverride = yield* read4(home, "AGENTS.override.md");
-    if (beforeOverride?.trim())
+    const linked = yield* rootLinked(home);
+    if (beforeOverride?.trim() && !linked)
       return yield* fail12("This profile has an AGENTS.override.md that would hide HolyAgent startup guidance. Kept it unchanged. Use another --codex-home.");
     const settings = beforeConfig === undefined ? {} : yield* parseToml2(beforeConfig);
     if (record4(settings.features).plugins === false)
@@ -38420,7 +38476,7 @@ var init_setup3 = __esm(() => {
     const legacyEdit = beforeConfig === undefined || rootOnlyPolicy !== undefined ? undefined : yield* managedDelegationEdit(beforeConfig, settings);
     let repairable;
     if (beforeConfig !== undefined && legacyEdit !== undefined && beforeReceipt !== undefined && !("preserveDelegation" in receipt) && link.kind === "keep" && plugin.enabled === true) {
-      const existingGuidance = yield* read4(home, "AGENTS.md");
+      const existingGuidance = yield* readRoot(home);
       if (existingGuidance !== undefined && Object.hasOwn(receipt.files, "AGENTS.md") && digest(existingGuidance) === receipt.files["AGENTS.md"] && (yield* priorMarketplaceProof(market)) === digest(beforeReceipt))
         repairable = { before: beforeConfig, after: legacyEdit };
     }
@@ -38435,7 +38491,10 @@ var init_setup3 = __esm(() => {
       ...features.multi_agent_v2 === false ? ["features.multi_agent_v2 = false"] : [],
       ...record4(features.multi_agent_v2).disable_native_tools === true ? ["features.multi_agent_v2.disable_native_tools = true"] : []
     ];
-    const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml"), (asset) => gen2(function* () {
+    const configText = linked ? desired.find(({ path }) => path === "AGENTS.md")?.content : undefined;
+    const configRecord = receipt.files[CONFIG_LINE_RECEIPT];
+    const instructionsPlan = yield* planConfigInstructions(beforeConfig ?? "", configText, configRecord);
+    const assets = yield* forEach2(desired.filter(({ path }) => path !== "config.toml" && !(linked && path === "AGENTS.md")), (asset) => gen2(function* () {
       const before = yield* read4(home, asset.path);
       const previousDigest = receipt.files[asset.path];
       const beforeDigest = before === undefined ? undefined : digest(before);
@@ -38530,13 +38589,23 @@ var init_setup3 = __esm(() => {
       ...preserveDelegation ? { preserveDelegation: true } : {}
     }, null, 2)}
 `;
-    const nextFiles = Object.fromEntries(claimed.flatMap(digests));
+    const lineDigest = "line" in instructionsPlan ? digest(instructionsPlan.line) : undefined;
+    const nextFiles = Object.fromEntries([
+      ...claimed.flatMap(digests),
+      ...lineDigest === undefined ? [] : [[CONFIG_LINE_RECEIPT, lineDigest]]
+    ]);
     const pendingFiles = Object.fromEntries([
       ...Object.entries(receipt.files).filter(([path]) => !retired.some((old) => old.path === path)),
       ...claimed.flatMap((asset) => digests(asset).map(([key, next]) => [
         asset.before === asset.content || asset.path !== "AGENTS.md" && receipt.files[key] === undefined ? key : key + pendingWrite,
         next
-      ]))
+      ])),
+      ...lineDigest === undefined ? [] : [
+        [
+          instructionsPlan.kind === "write" ? CONFIG_LINE_RECEIPT + pendingWrite : CONFIG_LINE_RECEIPT,
+          lineDigest
+        ]
+      ]
     ]);
     const cache = join78("plugins", "cache", CODEX_MARKETPLACE, "holyagent", version);
     const expectedCache = pluginAssets.map(({ path, content }) => ({
@@ -38550,6 +38619,7 @@ var init_setup3 = __esm(() => {
     const fingerprint = digest(JSON.stringify([
       home,
       freshProfile,
+      linked,
       version,
       beforeConfig,
       beforeOverride,
@@ -38588,6 +38658,11 @@ var init_setup3 = __esm(() => {
         "~ Codex delegation: kept this profile's multi_agent_v2 setting. In Codex 0.172.0, that flag alone does not disable all native delegation."
       ] : [],
       ...assets.filter(({ before, content }) => before !== content).map(({ path, rootAction }) => rootAction === "replace" ? "+ Codex AGENTS.md: replace the existing file and save a recovery backup" : rootAction === "append" ? "+ Codex AGENTS.md: keep user instructions and write one managed block" : `+ Codex asset: ${path}`),
+      ...linked ? [
+        `${instructionsPlan.kind === "write" ? "+" : "="} Codex instructions: AGENTS.md is a link, so it and the file it leads to stay as they are; HolyAgent's text is in developer_instructions of config.toml, and Codex reads both`
+      ] : instructionsPlan.kind === "remove" ? [
+        "- Codex instructions: AGENTS.md is no longer a link and holds HolyAgent's text again, so developer_instructions leaves config.toml"
+      ] : [],
       ...replaced.map(({ path, by, owned }) => owned ? `- Codex ${path}: replaced by ${by}, since agents are now named by tier and kind and the brief names the role` : `~ Codex ${path}: kept (not as setup wrote it), but HolyAgent now launches ${by}; carry over what you need and delete this file`),
       ...assets.some(({ rootAction }) => rootAction === "leave") ? [
         "~ Codex AGENTS.md: kept existing instructions unchanged; the old managed block could not be updated safely."
@@ -38668,7 +38743,7 @@ var init_setup3 = __esm(() => {
       {
         label: "Codex profile files",
         run: gen2(function* () {
-          if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* read4(home, "config.toml")) !== beforeConfig || (yield* read4(home, "AGENTS.override.md")) !== beforeOverride || (yield* read4(home, receiptFile)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
+          if ((yield* canonicalProfile(options.home)) !== home || freshProfile && (yield* statOptional(home)) !== undefined || (yield* rootLinked(home)) !== linked || (yield* read4(home, "config.toml")) !== beforeConfig || (yield* read4(home, "AGENTS.override.md")) !== beforeOverride || (yield* read4(home, receiptFile)) !== beforeReceipt || !same2(yield* marketplaceLink(registered, market), link))
             return yield* fail12(`Profile changed during setup: ${join78(home, "config.toml")}`);
           if (options.expectedPlan !== undefined) {
             for (const { path, before } of [
@@ -38818,6 +38893,19 @@ var init_setup3 = __esm(() => {
           })
         }
       ] : [],
+      ...instructionsPlan.kind === "write" || instructionsPlan.kind === "remove" ? [
+        {
+          label: "Codex instructions",
+          run: gen2(function* () {
+            const live = yield* read4(home, "config.toml");
+            if (live === undefined)
+              return yield* fail12("Codex config.toml disappeared during setup.");
+            const applied = yield* planConfigInstructions(live, configText, configRecord);
+            if ("next" in applied)
+              yield* store(home, "config.toml", live, applied.next);
+          })
+        }
+      ] : [],
       {
         label: "Codex setup record",
         run: gen2(function* () {
@@ -38877,7 +38965,7 @@ var init_setup3 = __esm(() => {
     const notes = () => {
       if (leftInConfig.length === 0)
         return;
-      lines.push(`~ Codex config.toml: setup does not record what it writes there, so these stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`);
+      lines.push(`~ Codex config.toml: setup does not record these entries, so they stay: ${leftInConfig.join(", ")}; remove them by hand (the Codex CLI's plugin commands list and remove the plugin and marketplace), then turn Codex off again to take the marketplace files`);
     };
     const text = yield* read4(home, receiptFile);
     if (text === undefined) {
@@ -38886,14 +38974,31 @@ var init_setup3 = __esm(() => {
       return { ok: true, lines };
     }
     const recordedReceipt = yield* receiptFor(text);
-    yield* forEach2(Object.keys(recordedReceipt.files).map((key) => key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key).filter((path) => path !== rootBlockReceipt && ownedBySetup(path)), (path) => inside2(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
+    const linked = yield* rootLinked(home);
+    yield* forEach2(Object.keys(recordedReceipt.files).map((key) => key.endsWith(pendingWrite) ? key.slice(0, -pendingWrite.length) : key).filter((path) => path !== rootBlockReceipt && ownedBySetup(path) && !(linked && path === "AGENTS.md")), (path) => inside2(home, path), { discard: true }).pipe(mapError2(({ detail }) => fail12(`The Codex setup receipt names an unsafe path, so nothing was removed: ${detail}`)));
     const receipt = yield* settledReceipt(home, recordedReceipt);
+    const configRecord = receipt.files[CONFIG_LINE_RECEIPT];
+    const configPlan = configRecord === undefined ? { kind: "none" } : yield* planConfigInstructions(config, undefined, configRecord);
     const heldBack = (path) => path.split(/[\\/]/).join("/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`) ? config.includes(CODEX_MARKETPLACE) : path === "root-only-models.json" && config.includes(path);
     const remaining = {};
     const blockDigest = receipt.files[rootBlockReceipt];
     for (const [path, recorded] of Object.entries(receipt.files)) {
       if (path === rootBlockReceipt)
         continue;
+      if (path === CONFIG_LINE_RECEIPT) {
+        if (configPlan.kind !== "remove") {
+          lines.push(`~ ${label("config.toml")}: no developer_instructions as setup wrote it; what is there stays`);
+          continue;
+        }
+        if (!options.dryRun)
+          yield* store(home, "config.toml", config, configPlan.next, WHILE_OFF);
+        lines.push(`- ${label("config.toml")}: ${outcome("removed HolyAgent's developer_instructions", "would remove HolyAgent's developer_instructions (dry run, nothing written)")}`);
+        continue;
+      }
+      if (linked && path === "AGENTS.md") {
+        lines.push(`~ ${label(path)}: kept (it is a link now, which setup never writes through)`);
+        continue;
+      }
       if (!ownedBySetup(path)) {
         lines.push(`~ ${label(path)}: kept (not a path setup writes; remove it by hand)`);
         continue;
