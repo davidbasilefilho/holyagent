@@ -14,6 +14,7 @@ import {
 import { reconcileSnapshot } from "@holyagent/core/api/overview.ts"
 import { reconcileRows, statusFrom } from "@holyagent/core/api/status-views.ts"
 import type { CouncilReport } from "@holyagent/core/council/members.ts"
+import { briefNow, timeTaken } from "@holyagent/core/domain/aim.ts"
 import { AssignmentState, runnerOf } from "@holyagent/core/domain/assignment.ts"
 import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
 import { InvalidDraft } from "@holyagent/core/domain/errors.ts"
@@ -497,6 +498,7 @@ export const coreCommand = (name: string) => (call: Call) =>
           id,
           state: found.state,
           accepted: found.acceptance !== undefined,
+          took: timeTaken(found),
           notice: found.notice,
         })
       }
@@ -535,7 +537,7 @@ export const coreCommand = (name: string) => (call: Call) =>
             message: `Assignment ${id} has no brief in this clone`,
             hint: "`assignment dispatch` writes it, and closing the Intent removes it.",
           })
-        return new Bare(text.trimEnd())
+        return new Bare(briefNow(text))
       }
       case "assignment show": {
         const found = yield* assignment.show(context, { id })

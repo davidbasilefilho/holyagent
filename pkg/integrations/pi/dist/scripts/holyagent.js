@@ -15099,6 +15099,23 @@ var init_acceptance = __esm(() => {
   });
 });
 
+var AIM, withAim = (objective, minutes) => minutes === undefined ? objective : `${objective.trimEnd()}
+
+Time aim: about ${minutes} ${minutes === 1 ? "minute" : "minutes"}. If it takes longer, do not rush or skip checks: report what is done and what is left.`, briefNow = (brief) => AIM.test(brief) ? `${brief.trimEnd()}
+It is now ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.` : brief.trimEnd(), timeTaken = ({
+  objective,
+  specialist
+}) => {
+  const aim = AIM.exec(objective)?.[1];
+  if (aim === undefined || specialist?.finishedAt === undefined)
+    return;
+  const spent = Date.parse(specialist.finishedAt) - Date.parse(specialist.startedAt);
+  return `${Math.floor((spent + 30000) / 60000)} min, aim ${aim} min`;
+};
+var init_aim = __esm(() => {
+  AIM = /^Time aim: about (\d+) /m;
+});
+
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
   expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
 })), IntentId, AssignmentId, BranchId, PullId, AgentId, newId = (kind) => gen2(function* () {
@@ -15592,7 +15609,7 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
     roleTask: draft.roleTask,
     role: roleOf(draft.roleTask, draft.role),
     slug: slugOf(draft.objective),
-    objective: draft.objective,
+    objective: withAim(draft.objective, draft.minutes),
     state: "Ready",
     scope: draft.scope,
     constraints: draft.constraints,
@@ -15739,6 +15756,7 @@ var Dimension, Criterion, CriterionInput2, Acceptance, Specialist, AssignmentSta
 });
 var init_assignment = __esm(() => {
   init_dist2();
+  init_aim();
   init_council();
   init_errors3();
   init_goal();
@@ -15818,6 +15836,7 @@ var init_assignment = __esm(() => {
     roleTask: RoleTaskName,
     role: optionalKey2(Text),
     objective: Text,
+    minutes: optionalKey2(Int.check(isGreaterThan2(0))),
     scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
     constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
     criteria: NonEmptyArray(CriterionInput2),
@@ -20050,7 +20069,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.6", package_default;
+var version = "0.6.7", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -32848,6 +32867,7 @@ var USAGES, settingNotes = (changed, scope, setting, value) => ({
         id,
         state: found.state,
         accepted: found.acceptance !== undefined,
+        took: timeTaken(found),
         notice: found.notice
       });
     }
@@ -32878,7 +32898,7 @@ var USAGES, settingNotes = (changed, scope, setting, value) => ({
           message: `Assignment ${id} has no brief in this clone`,
           hint: "`assignment dispatch` writes it, and closing the Intent removes it."
         });
-      return new Bare(text.trimEnd());
+      return new Bare(briefNow(text));
     }
     case "assignment show": {
       const found = yield* show2(context, { id });
@@ -33002,6 +33022,7 @@ var init_core2 = __esm(() => {
   init_src();
   init_overview();
   init_status_views();
+  init_aim();
   init_assignment();
   init_directive();
   init_errors3();
@@ -33476,10 +33497,11 @@ var init_assignment3 = __esm(() => {
   init_council_step();
   init_views();
   init_agent_launch();
-  DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
+  DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objective, minutes?: number, scope?: [text], constraints?: [text], criteria: [text or {text, blocking, dimension: behavior|regressions|tests|scope|style|repo-standards}], evidence?: [label], ownershipPaths?: [path], operationalResources?: [{kind: local-path, target: absolutePath}], dependencies?: [assignmentId], independentFrom?: [assignmentId], followUpOf?: assignmentId, serves?: [goalCriterionId], screen?: boolean, intentId?, intentRevision?}`;
   DRAFT_NOTES = [
     "required: roleTask, objective and criteria; unknown fields are refused",
     "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
+    "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it",
     "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
     "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
     "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -36701,7 +36723,7 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
   }));
   if (text === undefined)
     return;
-  const brief = text.trimEnd();
+  const brief = briefNow(text);
   return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree)) ? stripWorkTreeLine(brief, full.workTree) : brief;
 }), agentFile = (folder, { agent }) => join67(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`), specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`, specialistMessage = (task, folder, cwd) => readThreadBrief(task, cwd).pipe(map5((brief) => {
   const lead = specialistLead(task, folder);
@@ -36710,6 +36732,7 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
 ${brief}`;
 })), threadDenial = (env, tool) => tool === undefined ? succeed6(undefined) : threadTask(env).pipe(map5((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 var init_t3_child = __esm(() => {
+  init_aim();
   init_project();
   init_t3();
   init_delivery();
@@ -53205,7 +53228,7 @@ import { join as join81 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join81(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join81(data, "aot"), "1.5.0-7e47e794958d", NATIVE);
+  const program = programFile(join81(data, "aot"), "1.5.0-7dfd0077bb64", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -58804,7 +58827,7 @@ var init_entry_core = __esm(() => {
     });
 });
 
-var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> --criterion <blocking|advisory:dimension:text>... [--serves <ids>]", DRAFT_NOTES2, SHIP_NOTE2 = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.", GOAL_NOTES2, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid5 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid5(usage, error.message))), decode9 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => invalid5(usage, problemsOf(error)))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid5(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_MARKER, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
+var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]", DRAFT_NOTES2, SHIP_NOTE2 = "--ship <value> sets when the Intent is meant to ship, exactly one of: a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time); --clear-ship removes it. It is optional unless the project sets intents.requireShip: then intent create without --ship is refused (ShipRequired), --clear-ship is refused, and status marks open Intents that lack it. It is a plan, not a requirement, so setting or clearing it never moves the revision and --material is not needed. status, intent show and intent list show it, with the earliest release first.", GOAL_NOTES2, usages, agentInputHelp = (path) => Object.hasOwn(usages, path.join(" ")) ? usages[path.join(" ")] : undefined, one, many, toggle, value2 = (args, name) => args.values[name]?.[0], invalid5 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` }), readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError2((error) => invalid5(usage, error.message))), decode9 = (schema, input, usage) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError2((error) => invalid5(usage, problemsOf(error)))), withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_3 : fail5(invalid5(usage, "Unexpected positional arguments. Pass values with named flags.")), CRITERION_MARKER, ADDITION_WHY, CRITERION_EDIT, criterionSpec = (raw) => {
   const parts = CRITERION_MARKER.exec(raw);
   if (parts === null)
     return { text: raw };
@@ -59025,6 +59048,9 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
   const revision = value2(args, "intent-revision");
   if (revision !== undefined && (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision))))
     problems.push("--intent-revision expects a positive safe integer");
+  const minutes = value2(args, "minutes");
+  if (minutes !== undefined && !/^[1-9]\d{0,5}$/.test(minutes))
+    problems.push("--minutes expects a positive whole number");
   const list = (flag) => args.values[flag] ?? [];
   const serves = (args.values["serves"] ?? []).flatMap((given) => given.split(",").map((part) => part.trim()));
   if (serves.some((part) => part === ""))
@@ -59034,6 +59060,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
     ...role === undefined ? {} : { role },
     objective: objective ?? STAND_IN.objective,
     criteria: givenCriteria === undefined ? [STAND_IN.criterion] : criteria,
+    ...minutes === undefined ? {} : { minutes: Number(minutes) },
     scope: list("scope"),
     constraints: list("constraint"),
     evidence: list("evidence"),
@@ -59223,6 +59250,7 @@ var init_agent_input = __esm(() => {
   init_synonyms();
   DRAFT_NOTES2 = [
     "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
+    "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
     "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
     "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
     "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -59332,6 +59360,7 @@ var init_agent_input = __esm(() => {
     "role-task": one,
     role: one,
     objective: one,
+    minutes: one,
     scope: many,
     constraint: many,
     criterion: many,

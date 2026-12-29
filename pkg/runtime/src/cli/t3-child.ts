@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
+import { briefNow } from "@holyagent/core/domain/aim.ts"
 import { findAssignment } from "@holyagent/core/domain/project.ts"
 import {
   type DispatchedTask,
@@ -130,7 +131,7 @@ export const readThreadBrief = (
     if (full.briefPath === undefined) return undefined
     const text = yield* readText(full.briefPath).pipe(Effect.orElseSucceed(() => undefined))
     if (text === undefined) return undefined
-    const brief = text.trimEnd()
+    const brief = briefNow(text)
     return full.workTree !== undefined && (yield* sameFolder(cwd, full.workTree))
       ? stripWorkTreeLine(brief, full.workTree)
       : brief
