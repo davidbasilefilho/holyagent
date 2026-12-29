@@ -1,0 +1,224 @@
+/// The Markdown file that a hillclimb can be saved from, which people read and review:
+///
+///   # <title>
+///   ## Name, ## Use when, ## Objective, ## Record     a text
+///   ## Criteria, ## Additions    `- <text>` with `  - kind:`, `  - checks:` and, for an addition, `  - why:`
+///   ## Checks                    `- k1: <what it judges>` with `  - how:`, `  - command:`, `  - repeat:`, `  - cost:`
+///   ## Levers, ## Frozen         a list
+///   ## Stop                      `- no gain:`, `- ceiling:`
+///
+/// Text between the title and the first section is for people only. What is not in this list is refused with its line,
+/// so what is saved says what the file says.
+namespace state
+
+priv const SECTIONS: [str; 10] = ["name", "use when", "objective", "criteria", "additions", "checks", "levers", "frozen", "stop", "record"]
+
+priv const NO_GOALS: str = "a saved hillclimb holds no target and no stretch; each run sets its own after its baseline, with `holyagent-cli intent update --material --edit-criterion 'c1=[<kind>|<target>|<stretch>]'`"
+
+priv struct TextLine { number: u64, text: str }
+
+priv struct Section { name: str, lines: Vec<TextLine> }
+
+priv struct Field { line: u64, key: str, value: str }
+
+priv struct Item { line: u64, head: str, fields: Vec<Field> }
+
+priv fn at_line(number: u64, why: str) -> Refused { Refused.InvalidDraft("The definition is not valid at line $number: $why") }
+
+/// `text` without what JavaScript takes for space at both ends.
+priv fn trimmed(text: str) -> str {
+    let chars = [c for c in text.chars()]
+    let from: u64 = 0
+    let to = chars.len()
+    while from < to && is_space(chars[from]) { from += 1 }
+    while to > from && is_space(chars[to - 1]) { to -= 1 }
+    text_of(chars.slice(from, to))
+}
+
+/// The level and the text of a heading, or none for another line.
+priv fn heading(line: str) -> Option<(u64, str)> {
+    let level = line.skip_bytes(0, { c => c == '#' })
+    if level == 0 || level > 6 || level == line.len() { return .None }
+    let rest = trimmed(line[level..])
+    if rest.len() == line.len() - level { return .None }
+    let end = rest.len()
+    while end > 0 && rest.byte(end - 1) == '#' { end -= 1 }
+    .Some((level, trimmed(rest[..end])))
+}
+
+priv fn sections_of(text: str) -> (str, Vec<Section>) fails { Refused } {
+    let title: Option<str> = .None
+    let sections: Vec<Section> = []
+    let is_code = false
+    let is_section = false
+    let number: u64 = 0
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n") {
+        number += 1
+        if line.starts_with("```") || line.starts_with("~~~") { is_code = !is_code }
+        let found = if is_code { Option<(u64, str)>.None } else { heading(line) }
+        let .Some((level, said)) = found else {
+            if is_section { sections[sections.len() - 1].lines.push(TextLine { number, text: line.clone() }) }
+            continue
+        }
+        if level > 2 { fail at_line(number, "only # and ## headings are read") }
+        if level == 1 {
+            if title.is_some() { fail at_line(number, "a second title; use ## for sections") }
+            title = .Some(said.clone())
+            is_section = false
+            continue
+        }
+        let name = std.text.lower(said)
+        if !SECTIONS.any({ known => known == name }) { fail at_line(number, "unknown section \"$said\"; sections are ${std.text.join([known.clone() for known in SECTIONS], ", ")}") }
+        if sections.any({ section => section.name == name }) { fail at_line(number, "section \"$said\" is given twice") }
+        sections.push(Section { name, lines: [] })
+        is_section = true
+    }
+    let .Some(named) = title else { fail at_line(1, "the file starts with a # title") }
+    if is_blank(named) { fail at_line(1, "the file starts with a # title") }
+    (named, sections)
+}
+
+priv fn lines_in(sections: Vec<Section>, name: str) -> Vec<TextLine> {
+    if sections.find({ section => section.name == name }) is .Some(found) { found.lines } else { [] }
+}
+
+/// The text of a section in one line.
+priv fn text_in(sections: Vec<Section>, name: str) -> str fails { Refused } {
+    let parts = [trimmed(line.text) for line in lines_in(sections, name) if !is_blank(line.text)]
+    if parts.is_empty() { fail Refused.InvalidDraft("The definition has no \"$name\" section with text in it") }
+    std.text.join(parts, " ")
+}
+
+/// The key and the value of a line such as `  - kind: metric`.
+priv fn field_in(line: TextLine) -> Option<Field> {
+    let start = line.text.skip_bytes(0, { c => c == ' ' })
+    if start < 2 || !line.text[start..].starts_with("- ") { return .None }
+    let rest = line.text[start + 2..]
+    let end = rest.find(":") ?? return .None
+    let is_key = end > 0 && std.text.is_ascii_alpha(rest.byte(0)) && rest.skip_bytes(0, { c => std.text.is_ascii_alpha(c) || c == ' ' }) == end
+    if !is_key { return .None }
+    .Some(Field { line: line.number, key: std.text.lower(rest[..end]), value: trimmed(rest[end + 1..]) })
+}
+
+/// The entries of a list. A line that goes on belongs to the entry or the field above it.
+priv fn items_in(sections: Vec<Section>, name: str) -> Vec<Item> fails { Refused } {
+    let items: Vec<Item> = []
+    for line in lines_in(sections, name) {
+        if is_blank(line.text) { continue }
+        if line.text.starts_with("- ") {
+            items.push(Item { line: line.number, head: trimmed(line.text[2..]), fields: [] })
+            continue
+        }
+        let starts_with_space = trimmed(line.text).len() < line.text.len() && !line.text.starts_with(trimmed(line.text))
+        if items.is_empty() || !starts_with_space { fail at_line(line.number, "a $name entry starts with \"- \"") }
+        let last = items.len() - 1
+        if field_in(line) is .Some(field) { items[last].fields.push(field) } else {
+            let more = trimmed(line.text)
+            let count = items[last].fields.len()
+            if count == 0 { items[last].head = "${items[last].head} $more" } else {
+                items[last].fields[count - 1].value = "${items[last].fields[count - 1].value} $more"
+            }
+        }
+    }
+    items
+}
+
+/// Fails for a field the section does not take, and for one that is given twice.
+priv fn check_fields(item: Item, allowed: Vec<str>) -> () fails { Refused } {
+    let seen: Set<str> = Set.new()
+    for field in item.fields {
+        if field.key == "threshold" || field.key == "stretch" || field.key == "target" { fail at_line(field.line, NO_GOALS) }
+        if !allowed.contains(field.key) { fail at_line(field.line, "\"${field.key}\" is not a field here; the fields are ${std.text.join(allowed, ", ")}") }
+        if !seen.insert(field.key.clone()) { fail at_line(field.line, "\"${field.key}\" is given twice") }
+    }
+}
+
+priv fn Item.value(it: Item, key: str) -> Option<str> {
+    if it.fields.find({ field => field.key == key }) is .Some(field) { .Some(field.value) } else { .None }
+}
+
+/// A value by its word in a record.
+priv fn worded<T: std.Json>(word: str, what: str) -> T fails { Refused } {
+    std.json.decode<T>(std.json.encode(word)) catch { std.json.Bad { .. } => fail Refused.InvalidDraft("the input is no hillclimb: \"$word\" is no $what") }
+}
+
+priv fn criteria_in(sections: Vec<Section>, source: Source) -> Vec<HillclimbCriterion> fails { Refused } {
+    let is_user = source == .User
+    let criteria: Vec<HillclimbCriterion> = []
+    for item in items_in(sections, if is_user { "criteria" } else { "additions" })? {
+        check_fields(item, if is_user { ["kind", "checks"] } else { ["why", "kind", "checks"] })?
+        criteria.push(HillclimbCriterion {
+            text: item.head.clone(), source,
+            why: if item.value("why") is .Some(word) { .Some(worded<Why>(word, "reason for an addition")?) } else { .None },
+            kind: worded<Judged>(item.value("kind") ?? "check", "kind of criterion")?,
+            checks: [trimmed(id) for id in (item.value("checks") ?? "").split(",") if !is_blank(id)],
+            threshold: .None, stretch: .None,
+        })
+    }
+    criteria
+}
+
+priv fn count_in(line: u64, text: str, why: str) -> u64 fails { Refused } {
+    if text.is_empty() || text.skip_bytes(0, std.text.is_ascii_digit) != text.len() { fail at_line(line, why) }
+    // One too long to be read is past every limit as well.
+    std.num.parse_u64(text) ?? std.u64.MAX
+}
+
+priv fn checks_in(sections: Vec<Section>) -> Vec<Check> fails { Refused } {
+    let checks: Vec<Check> = []
+    for item in items_in(sections, "checks")? {
+        let end = item.head.find(":") ?? item.head.len()
+        let judges = if end < item.head.len() { trimmed(item.head[end + 1..]) } else { "" }
+        if !is_numbered('k', item.head[..end]) || judges.is_empty() { fail at_line(item.line, "a check starts with its id, as in \"- k1: what it judges\"") }
+        check_fields(item, ["how", "command", "repeat", "cost"])?
+        let command = item.value("command")
+        if command is .Some(text) && text.len() > 2 && text.starts_with("`") && text.ends_with("`") && !text[1..text.len() - 1].contains("`") {
+            command = .Some(text[1..text.len() - 1].clone())
+        }
+        checks.push(Check {
+            id: item.head[..end].clone(), judges, how: worded<CheckMethod>(item.value("how") ?? "", "way to check")?, command,
+            repeat: if item.value("repeat") is .Some(text) { .Some(count_in(item.line, text, "repeat is a whole number")?) } else { .None },
+            cost: item.value("cost"),
+        })
+    }
+    checks
+}
+
+priv fn heads_in(sections: Vec<Section>, name: str) -> Vec<str> fails { Refused } {
+    let items = items_in(sections, name)?
+    for item in items {
+        if !item.fields.is_empty() { fail at_line(item.fields[0].line, "this list takes plain items, with no fields") }
+    }
+    [item.head.clone() for item in items]
+}
+
+priv fn stop_in(sections: Vec<Section>) -> StopRule fails { Refused } {
+    let trials: Option<str> = .None
+    let rule = StopRule { no_gain: .None, ceiling: .None, target: .None }
+    let items = items_in(sections, "stop")?
+    for item in items {
+        let end = item.head.find(":") ?? item.head.len()
+        let key = std.text.lower(item.head[..end])
+        if key == "target" && end < item.head.len() { fail at_line(item.line, NO_GOALS) }
+        let value = if end < item.head.len() { trimmed(item.head[end + 1..]) } else { "" }
+        if (key != "no gain" && key != "ceiling") || value.is_empty() { fail at_line(item.line, "a stop entry is \"- no gain: <trials>\" or \"- ceiling: ...\"") }
+        if (key == "no gain" && trials.is_some()) || (key == "ceiling" && rule.ceiling.is_some()) { fail at_line(item.line, "\"$key\" is given twice") }
+        if key == "ceiling" { rule.ceiling = .Some(value) } else { trials = .Some(value) }
+    }
+    if trials is .Some(text) { rule.no_gain = .Some(count_in(items[0].line, text, "no gain is a whole number of trials")?) }
+    rule
+}
+
+/// The hillclimb a Markdown file defines, which `save_hillclimb` still checks.
+pub fn read_definition(text: str) -> HillclimbDraft fails { Refused } {
+    let (title, sections) = sections_of(text)?
+    let name = text_in(sections, "name")?
+    let trigger = text_in(sections, "use when")?
+    let objective = text_in(sections, "objective")?
+    let criteria = criteria_in(sections, .User)?
+    criteria.append_move(criteria_in(sections, .Addition)?)
+    HillclimbDraft {
+        name, title: trimmed(title), trigger, objective, criteria, checks: checks_in(sections)?,
+        levers: heads_in(sections, "levers")?, frozen: heads_in(sections, "frozen")?, stop: stop_in(sections)?, record: text_in(sections, "record")?,
+    }
+}

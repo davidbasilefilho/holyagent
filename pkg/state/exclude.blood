@@ -1,0 +1,106 @@
+/// What HolyAgent keeps out of git in one clone: lines in `info/exclude`, which every work tree of the clone shares and
+/// no commit carries.
+namespace state
+
+priv const STATE_LINE: str = "/.holyagent/"
+
+/// The comment above the line, by which it is known as ours when the mode changes. A line without it is a person's.
+priv const STATE_MARK: str = "# added by holyagent (state mode local)"
+
+/// The pattern git reads from a line: without a carriage return and then the spaces at its end, and with everything else.
+priv fn pattern_of(line: str) -> str {
+    let end = if line.ends_with("\r") { line.len() - 1 } else { line.len() }
+    while end > 0 && line.byte(end - 1) == ' ' { end -= 1 }
+    line[..end].clone()
+}
+
+/// The lines with `entries` below the comment `mark`. Those that are there already stay where they are.
+priv fn with_lines(lines: Vec<str>, mark: str, entries: Vec<str>) -> Vec<str> {
+    let missing = [entry.clone() for entry in entries if !lines.any { line => pattern_of(line) == entry }]
+    if missing.is_empty() { return lines.clone() }
+    let next: Vec<str> = []
+    let is_placed = false
+    for line in lines {
+        next.push(line.clone())
+        if !is_placed && pattern_of(line) == mark {
+            next.append_cloned(missing)
+            is_placed = true
+        }
+    }
+    if !is_placed {
+        next.push(mark.clone())
+        next.append_cloned(missing)
+    }
+    next
+}
+
+/// The lines without what HolyAgent added for the mode `local`.
+priv fn without_state(lines: Vec<str>) -> Vec<str> {
+    let next: Vec<str> = []
+    let after_mark = false
+    for line in lines {
+        let pattern = pattern_of(line)
+        if pattern != STATE_MARK && !(after_mark && pattern == STATE_LINE) { next.push(line.clone()) }
+        after_mark = pattern == STATE_MARK
+    }
+    next
+}
+
+priv fn exclude_path(root: str) -> str needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    let .Some(path) = answer(root, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"])? else {
+        fail NoPlace { reason: "git names no file of excluded paths" }
+    }
+    path.trim_end().clone()
+}
+
+priv fn exclude_lines(path: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, NoPlace } {
+    let text = try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => return []
+        std.Malformed { .. } => fail NoPlace { reason: "$path is no text" }
+        _ => ?
+    }
+    if text.is_empty() { return [] }
+    let lines = text.split("\n")
+    if text.ends_with("\n") { lines.truncate(lines.len() - 1) }
+    lines
+}
+
+/// A change of the file.
+priv enum Exclude {
+    /// Keeps the records of the work trees out of git, as the clone enters the mode `local`.
+    Hide
+    /// The same for a clone that is in that mode, unless it left it while the lock was waited for.
+    HideInLocal
+    /// Lets git see the records again.
+    Show
+    /// Keeps the files that are made from what the clone has out of git.
+    Lines { mark: str, entries: Vec<str> }
+}
+
+priv fn Exclude.applied(
+    it: Exclude, root: str, lines: Vec<str>,
+) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoPlace } {
+    match it {
+        .Hide => with_lines(lines, STATE_MARK, [STATE_LINE.clone()])
+        .HideInLocal => if (settings_of(root)?.mode ?? .Local) == .Local { with_lines(lines, STATE_MARK, [STATE_LINE.clone()]) } else { lines.clone() }
+        .Show => without_state(lines)
+        .Lines { mark, entries } => with_lines(lines, mark, entries)
+    }
+}
+
+/// Makes a change under the lock of the file, so that two commands lose no line of each other. Where there is nothing
+/// to do the lock is not taken.
+priv fn exclude(root: str, common: str, change: Exclude) -> () needs { Disk } fails { std.sys.IoError, NoPlace, Locked } {
+    let path = exclude_path(root)?
+    let now = exclude_lines(path)?
+    if change.applied(root, now)? == now { return }
+    std.sys.Fs.make_dir_all(std.path.join(common, "holyagent"))?
+    let lock = std.path.join(common, "holyagent/exclude.lock")
+    let token = take_lock(lock, .Long)?
+    defer give_lock(lock, token)
+    let before = exclude_lines(path)?
+    let lines = change.applied(root, before)?
+    if lines == before { return }
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+    std.sys.Fs.write_atomic(path, if lines.is_empty() { "" } else { "${std.text.join(lines, "\n")}\n" })?
+}

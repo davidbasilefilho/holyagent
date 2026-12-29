@@ -12,9 +12,8 @@ for row in project.assignments {
 }
 ```
 
-Nothing here makes a state folder or a state work tree, or changes records of an older version: that is done in
-TypeScript, and `Place.is_prepared` and `Project.has_old_names` say when it is needed. A change that needs it first
-fails with `HandOver` and leaves everything as it was.
+Records of an older version and records that have to be moved into the state branch are changed only in TypeScript. A
+change that needs that first fails with `HandOver`, which says why, and leaves everything as it was.
 
 ## Where
 
@@ -26,8 +25,36 @@ fails with `HandOver` and leaves everything as it was.
 | `Place.has_unsent()`        | Whether the state branch has records that no branch of `origin` has, as far as known                                   |
 | `Place.report_path(id)`     | The file that keeps the report of an Assignment                                                                        |
 
+`make_place(folder, make)` gives the same `Place` and makes it ready first: it hides the state folder from git in the mode
+`local`, and in the mode `branch` makes the work tree of the state branch, from the branch here, else the one on
+`origin`, else the base of the project. With `Make.IfKept` a project without records gets none, and `home` is
+`.Branch(.None)`; a change that makes the first record asks for `Make.Always`.
+
 `find_place` fails with `NoPlace` when the settings are not valid or the records are being moved. The folder it gives
 may not exist.
+
+## Modes
+
+| Function                                                     | Does                                                                                                |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `read_mode(folder)`, `read_branch(folder)`                   | Says the state mode or the state branch, and who chose it: the clone, the person or the project     |
+| `set_mode(folder, mode, scope)`                              | Chooses the mode for the person or the clone. The records of the branch go with it to the work tree |
+| `set_branch(folder, name, scope)`                            | Chooses the state branch                                                                            |
+| `repository_to_ask(folder)`, `choose_mode(folder, scope, …)` | Finds the mode a project should have, or the question for the person. Neither writes anything       |
+
+This package has no network of its own, so the caller asks GitHub about `repository_to_ask` (`GET repos/<owner>/<name>`)
+and gives the answer to `choose_mode` as `GitHubSays`. `ModeRefused` says why a choice was not taken.
+
+## Sync
+
+`sync(folder)` takes the commits the state branch has on `origin`, merges them where both sides have some, and sends the
+rest. `Synced` says what moved, as `holyagent-cli state sync` prints it. Nothing is forced: `NotSynced` says what is in the
+way, such as a conflict, a rejected push or changes outside the records. A merge is made as a commit before the branch
+moves to it, so a sync that ends on the way leaves no merge half done; that needs git 2.38, and an older one is left to
+TypeScript.
+
+`Obstacle` is what git or a link in the way kept from being done, for all functions of this and the last section. Both
+work in every version at once: they take the same locks and leave the same files.
 
 ## Records
 
@@ -86,13 +113,34 @@ change commits. The records say the same as those that TypeScript writes, byte f
 
 The caller still does what is about more than the records: the brief and the choice of the agent, how many writers the
 machine has room for, reading a report into an `AcceptanceDraft`, measuring what an agent spent, and the check that a
-session's name can be part of a file's name. Saving hillclimbs and notes, choosing the state mode and sending the state
-branch to a remote are only in TypeScript.
+session's name can be part of a file's name.
 
 The name of a folder folds letters of the Latin blocks and ligatures to ASCII. Other forms that TypeScript folds, such
 as circled or mathematical letters, count as separators; the record keeps its name, so both versions find it.
 
 `tests/both.test.ts` makes the same changes with both versions and compares the files, runs them at once and kills them.
+`tests/place.test.ts` does it for the modes, the sync, the hillclimbs and the notes, with clones and bare remotes.
+
+## Hillclimbs
+
+| Function                                                                | Does                                                                      |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `read_definition(text)`                                                 | Reads a `HillclimbDraft` from a Markdown file                             |
+| `Writer.save_hillclimb(draft, is_forced)`                               | Saves it, approves it for this clone and makes its skill                  |
+| `Writer.approve_hillclimb(name, answer, is_forced)`                     | Approves one from elsewhere with the words of the person                  |
+| `Writer.remove_hillclimb(name, is_forced)`                              | Removes it, its approval and its skill in this work tree                  |
+| `Writer.start_hillclimb(name, is_forced)`                               | Makes the Intent of a run of an approved one                              |
+| `Place.hillclimbs()`, `skill_files(root, record)`                       | Gives all with whether this clone approved them, and where a skill stands |
+| `skill_name(name)`, `Hillclimb.description()`, `Hillclimb.goal_text(…)` | Gives the texts for the skill and for a run by Codex                      |
+
+A skill is written to `.claude/skills` and `.agents/skills`, out of git's sight. A file that somebody else wrote is never
+replaced, and one changed by hand only with `is_forced`. The caller says what to do next with a new skill, and warns when
+`HillclimbReady.approved` is more than a session should list.
+
+## Notes
+
+`add_note`, `machine_notes` and `remove_note` keep what only this machine needs to know, below the `home` they are given:
+`HOLYAGENT_HOME` where it is set, else the home folder.
 
 ## Status
 
