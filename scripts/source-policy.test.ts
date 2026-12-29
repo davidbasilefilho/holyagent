@@ -134,6 +134,10 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "pkg/runtime/src/cli/version.ts": { count: 1, reason: PACKAGE_JSON },
   "pkg/runtime/src/hooks/pi-context.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/hooks/version-notice.ts": { count: 1, reason: PACKAGE_JSON },
+  "pkg/runtime/src/hooks/visuals.ts": {
+    count: 1,
+    reason: "reads a line of the host's transcript, whose other fields are the host's own",
+  },
   "pkg/runtime/src/native/program.ts": {
     count: 1,
     reason:

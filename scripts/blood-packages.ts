@@ -51,7 +51,11 @@ export const bloodPackages = <E>(files: ReadonlySet<string>, read: Read<E>) =>
                 posix.dirname(manifest),
                 /^\s*src:\s*"([^"]+)"/m.exec(text)?.[1] ?? ".",
               ),
-              deps: [...text.matchAll(/\bDep\s*\{\s*name:\s*"(\w+)"/g)].map(([, dep = ""]) => dep),
+              // One that names a source comes from elsewhere at a fixed version, which only the
+              // manifest changes.
+              deps: [...text.matchAll(/\bDep\s*\{\s*name:\s*"(\w+)"(?![^{}]*\bsource:)/g)].map(
+                ([, dep = ""]) => dep,
+              ),
             })
           }),
         ),
