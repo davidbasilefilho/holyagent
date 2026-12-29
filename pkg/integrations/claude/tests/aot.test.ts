@@ -8,7 +8,6 @@ import {
   readFile,
   realpath,
   rm,
-  stat,
   symlink,
   truncate,
   utimes,
@@ -282,9 +281,10 @@ describe("the ahead-of-time build", () => {
       const data = await readyData(from)
       if (!online) disconnect(from)
       const program = programFile(join(data, "aot"), id)
-      const { mtime } = await stat(program)
+      // The time as the approval reads it: `stat` can round it up to the next millisecond.
+      const time = new Date(Bun.file(program).lastModified)
       await writeFile(program, new Uint8Array(build.size))
-      await utimes(program, mtime, mtime)
+      await utimes(program, time, time)
       // Nothing a start looks at tells the damage, so this one still runs it.
       expect((await run(folder, data, ["hook", "hook", "session-start"])).code).not.toBe(0)
       const deadline = Date.now() + 20_000
