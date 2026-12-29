@@ -10,7 +10,7 @@ import { spawn } from "@holyagent/core/state/process.ts"
 import { Data, Effect, Schema } from "effect"
 
 import { BUNDLED_VERSION } from "../cli/version.ts"
-import { readyProgram } from "../native/aot.ts"
+import { AOT_VARIABLE, readyProgram } from "../native/aot.ts"
 import { sessionFolders } from "../usage/load.ts"
 import { inCloud } from "./cloud.ts"
 import { HARNESSES, type Harness, telemetryFolder } from "./folder.ts"
@@ -57,12 +57,31 @@ const Collected = Schema.fromJsonString(
 )
 
 /**
+ * The program after the plugin's own `aot-fetch.js` has downloaded and checked it, as the start of
+ * a session does. After an update no session may have started yet, and the scheduled job would read
+ * nothing until one does. Undefined where that script is not beside this one, or without a
+ * network.
+ */
+const fetchedProgram = (data: string, env: Env) =>
+  Effect.gen(function* () {
+    const script = join(dirname(mainScript()), "aot-fetch.js")
+    if (!existsSync(script) || env[AOT_VARIABLE]?.trim().toLowerCase() === "off") return undefined
+    yield* spawn(process.execPath, [script, join(data, "aot")], {
+      cwd: "/",
+      env: { HOME: homeDirectory(env) },
+      maxOutputBytes: 65_536,
+    }).pipe(Effect.catchDefect(() => Effect.void))
+    return readyProgram(data, env)
+  })
+
+/**
  * The program in Blood of this build, or why it cannot be used: undefined when there is none. The
  * scheduled job runs only files that nobody but the account can write, so this one is checked too.
  */
 const program = (env: Env): Effect.Effect<string | undefined, CollectFailed> =>
   Effect.gen(function* () {
-    const found = readyProgram(dirname(telemetryFolder("claude", env, mainScript())), env)
+    const data = dirname(telemetryFolder("claude", env, mainScript()))
+    const found = readyProgram(data, env) ?? (yield* fetchedProgram(data, env))
     if (found === undefined) return undefined
     const flaw = programFlaw(found, homeDirectory(env), yield* privateGroup)
     if (flaw === undefined) return found
