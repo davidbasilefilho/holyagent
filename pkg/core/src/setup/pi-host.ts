@@ -105,7 +105,6 @@ const pathEntries = (env: Env) => (env["PATH"] ?? "").split(":")
 /** Pi candidate discovery is relative to the invocation, not the disposable probe profile. */
 interface PiLauncherOptions {
   readonly cwd?: string
-  readonly platform?: NodeJS.Platform
   /** The global server settings file when checking T3's default Pi instance. */
   readonly t3Settings?: string
   /** A standalone-compatible host is insufficient if T3 will launch Pi with --agent-dir. */
@@ -294,9 +293,7 @@ export const withT3PiProfile = (env: Env, profile: T3PiProfile | undefined): Env
   profile === undefined ? env : { ...env, [profileVariable]: profile.directory }
 
 const temporaryLauncher = (file: string) =>
-  /(?:^|[\\/])(?:node_modules[\\/]\.bin(?:[\\/]|$)|\.?bunx-\d+(?:[-\\/]|$)|_npx(?:[\\/]|$))/i.test(
-    file,
-  )
+  /(?:^|\/)(?:node_modules\/\.bin(?:\/|$)|\.?bunx-\d+(?:[-/]|$)|_npx(?:\/|$))/i.test(file)
 
 const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
   env: Env,
@@ -327,7 +324,6 @@ const discoverLaunchers = Effect.fn("discoverPiLaunchers")(function* (
   }
   const knownHome = yield* Effect.try(() => f.realpathSync(home)).pipe(Effect.option)
   const excluded = toolPathExclusions(
-    posix,
     options.cwd ?? process.cwd(),
     {
       includeCheckout: true,

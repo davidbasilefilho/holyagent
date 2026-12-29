@@ -375,7 +375,6 @@ describe("the download", () => {
     const folder = await plugin("twice", site)
     const data = await newData()
     const aot = join(data, "aot")
-    // On Windows the later one cannot replace a program that runs, and gives up.
     await Promise.allSettled([1, 2].map(() => Effect.runPromise(makeReady(aot, id, site))))
     const program = programFile(aot, id)
     expect(Bun.CryptoHasher.hash("sha256", await readFile(program), "hex")).toBe(build.sha256)
@@ -384,7 +383,7 @@ describe("the download", () => {
     expect((await run(folder, data, ["holyagent", "--version"])).stdout).not.toBe(JAVASCRIPT)
   })
 
-  // An administrator reads every file, and Windows has no such permission.
+  // An administrator reads every file.
   test.skipIf(process.getuid?.() === 0)(
     "takes back a program that can no longer be read, and downloads it again",
     async () => {
@@ -456,7 +455,7 @@ describe("the download", () => {
     await fill(elsewhere)
     const before = await readdir(elsewhere)
     const link = join(await newData(), "aot")
-    await symlink(elsewhere, link, "junction")
+    await symlink(elsewhere, link)
     expect(await failure(link, site)).toMatchObject({ reason: expect.stringContaining("link") })
     expect(await readdir(elsewhere)).toEqual(before)
   })

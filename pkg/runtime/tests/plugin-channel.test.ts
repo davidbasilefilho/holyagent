@@ -30,7 +30,6 @@ const clone = () => join(plugins(), "marketplaces", "holyagent")
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   PATH: [dirname(process.execPath), process.env.PATH ?? ""].join(delimiter),
   GIT_CONFIG_GLOBAL: join(home, "no-gitconfig"),

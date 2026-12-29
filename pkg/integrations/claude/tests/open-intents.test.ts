@@ -52,7 +52,6 @@ const run = async (
       .env({
         ...pathEnv([BUN_FOLDER]),
         HOME: home,
-        USERPROFILE: home,
         CLAUDE_PLUGIN_DATA: data,
         HOLYAGENT_TELEMETRY: "on",
         ...env,

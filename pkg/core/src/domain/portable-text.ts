@@ -8,28 +8,21 @@ const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, Strin
 
 /** An absolute home directory with something below its root, else nothing worth replacing. */
 const usableHome = (home: string | undefined): string | undefined => {
-  const trimmed = (home ?? "").replace(/[\\/]+$/, "")
-  const absolute = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(trimmed)
-  return absolute && trimmed.length > 1 && !/^[A-Za-z]:$/.test(trimmed) ? trimmed : undefined
+  const trimmed = (home ?? "").replace(/\/+$/, "")
+  return trimmed.startsWith("/") ? trimmed : undefined
 }
 
 /**
- * The function that writes the person's home directory (`HOME`, else `USERPROFILE`, of `env`) as
- * `~` in a text, so a local path named in free text that a state record stores carries no user
- * name. Only the whole directory is replaced: a longer name that merely starts with it
- * (`/home/user2`) and a path that contains it (`/mnt/home/user`) stay as they are. A home that is
- * empty, relative or only a root gives the identity function.
+ * The function that writes the person's home directory (`HOME` of `env`) as `~` in a text, so a
+ * local path named in free text that a state record stores carries no user name. Only the whole
+ * directory is replaced: a longer name that merely starts with it (`/home/user2`) and a path that
+ * contains it (`/mnt/home/user`) stay as they are. A home that is empty, relative or only a root
+ * gives the identity function.
  */
 export const homeSwapper = (env: Env): ((text: string) => string) => {
-  const homes = [env["HOME"], env["USERPROFILE"]].flatMap((home) => {
-    const found = usableHome(home)
-    return found === undefined ? [] : [found, found.replaceAll("\\", "/")]
-  })
-  const unique = [...new Set(homes)].toSorted((a, b) => b.length - a.length)
-  if (unique.length === 0) return (text) => text
-  // A drive letter is not case-sensitive, so the match of a Windows home is not either.
-  const flags = unique.some((home) => /^[A-Za-z]:/.test(home)) ? "gi" : "g"
-  const pattern = new RegExp(`${BEFORE}(?:${unique.map(escapeRegExp).join("|")})${AFTER}`, flags)
+  const home = usableHome(env["HOME"])
+  if (home === undefined) return (text) => text
+  const pattern = new RegExp(`${BEFORE}${escapeRegExp(home)}${AFTER}`, "g")
   return (text) => text.replace(pattern, "~")
 }
 
@@ -51,14 +44,8 @@ export const recordSwapper = (env: Env, root: string): ((text: string) => string
   const found = usableHome(root)
   if (found === undefined || home(found) === "~") return home
   // A text that went through the home swap already names the root by its `~` form.
-  const roots = [...new Set([found, home(found)])].map((path) =>
-    path
-      .split(/[\\/]/)
-      .map(escapeRegExp)
-      .join(String.raw`[\\/]`),
-  )
-  const flags = /^[A-Za-z]:/.test(found) ? "gi" : "g"
-  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})[\\/]+(?=[\w.@-])`, flags)
+  const roots = [...new Set([found, home(found)])].map(escapeRegExp)
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})/+(?=[\w.@-])`, "g")
   return (text) => home(text.replace(inside, ""))
 }
 

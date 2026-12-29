@@ -170,7 +170,6 @@
         "pkg/runtime/tests/setup-cli.test.ts",
         "pkg/runtime/tests/setup-codex-tui-profile.test.ts",
         "pkg/runtime/tests/setup-scope.test.ts",
-        "pkg/runtime/tests/state-long-path.test.ts",
         "pkg/runtime/tests/store.test.ts",
         "pkg/runtime/tests/telemetry-security.test.ts",
         "scripts/benchmark/capture.ts",

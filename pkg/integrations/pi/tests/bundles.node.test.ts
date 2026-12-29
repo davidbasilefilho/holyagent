@@ -34,9 +34,7 @@ const run = (script: string, args: ReadonlyArray<string>, input?: string, at = h
     encoding: "utf8",
     env: {
       PATH: process.env["PATH"],
-      SystemRoot: process.env["SystemRoot"],
       HOME: at,
-      USERPROFILE: at,
       HOLYAGENT_HOME: at,
       XDG_CONFIG_HOME: at,
       GIT_CONFIG_NOSYSTEM: "1",

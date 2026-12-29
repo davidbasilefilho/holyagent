@@ -5,6 +5,6 @@ import { fileURLToPath } from "node:url"
 export const normalizePiProfilePath = (input: string, home: string): string => {
   if (input === "~") return home
   if (input.startsWith("~/")) return posix.join(home, input.slice(2))
-  if (input.startsWith("file://")) return fileURLToPath(input, { windows: false })
+  if (input.startsWith("file://")) return fileURLToPath(input)
   return input
 }

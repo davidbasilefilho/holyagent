@@ -9,7 +9,6 @@ import { $ } from "bun"
 import "./fixtures.ts"
 
 const dist = join(import.meta.dir, "../../integrations/pi/dist")
-const windows = process.platform === "win32"
 
 type Result = { code: number; stdout: string; stderr: string }
 
@@ -40,7 +39,6 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     const env = {
       ...process.env,
       HOME: directory,
-      USERPROFILE: directory,
       HOLYAGENT_HOST: "pi",
       HOLYAGENT_HOME: join(directory, "holyagent-home"),
       CODEX_HOME: join(directory, "codex-profile"),
@@ -66,12 +64,11 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       ])
       return { code, stdout, stderr }
     }
-    const npm = windows ? ["cmd.exe", "/d", "/c", "npm.cmd"] : ["npm"]
     // The regular package ships renderer dependencies. A fresh install needs time to
     // acquire them on CI before the separate launcher and state assertions begin.
     const installation = await execute(
       [
-        ...npm,
+        "npm",
         "install",
         "-g",
         "--prefix",
@@ -86,21 +83,18 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       90_000,
     )
     expect(installation.code, `npm install\n${installation.stdout}\n${installation.stderr}`).toBe(0)
-    const modules = join(directory, "prefix", ...(windows ? [] : ["lib"]), "node_modules")
+    const modules = join(directory, "prefix", "lib", "node_modules")
     for (const dependencyRoot of [modules, join(modules, "holyagent", "node_modules")]) {
       const pi = join(dependencyRoot, "@earendil-works", "pi-coding-agent")
       await expect(stat(pi)).rejects.toMatchObject({ code: "ENOENT" })
     }
 
-    // Invoke npm's native Windows shim or the POSIX link to the packaged launcher.
-    const command = (name: "holyagent" | "holyagent-cli") =>
-      windows
-        ? ["cmd.exe", "/d", "/c", `prefix\\${name}.cmd`]
-        : [join(directory, "prefix", "bin", name)]
+    // Invoke npm's link to the packaged launcher.
+    const command = (name: "holyagent" | "holyagent-cli") => join(directory, "prefix", "bin", name)
     const installed =
       (name: "holyagent" | "holyagent-cli") =>
       (...args: string[]): Promise<Result> =>
-        execute([...command(name), ...args])
+        execute([command(name), ...args])
     const publicCli = installed("holyagent")
     const agentCli = installed("holyagent-cli")
 
@@ -234,7 +228,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     await expect(stat(env.CODEX_HOME)).rejects.toMatchObject({ code: "ENOENT" })
 
     // Keep redirected stdin open so a regression that tries to read it cannot succeed via EOF.
-    const pendingInput = Bun.spawn([...command("holyagent-cli"), "intent", "create"], {
+    const pendingInput = Bun.spawn([command("holyagent-cli"), "intent", "create"], {
       cwd: directory,
       env,
       stdin: "pipe",

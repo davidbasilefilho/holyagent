@@ -122,7 +122,7 @@ const detectDesktop = Effect.fn("detectCodexDesktop")(function* (
   }
   // The official Linux packages install the `chatgpt` app. A command name or a browser profile
   // alone cannot distinguish those packages from a CLI-only or unofficial installation.
-  const app = yield* shell.which("chatgpt", { strict: { cwd, platform } })
+  const app = yield* shell.which("chatgpt", { strict: { cwd } })
   if (Option.isNone(app)) return
   for (const [command, args, installed] of [
     ["/usr/bin/dpkg-query", ["-W", "-f=${db:Status-Status} ${Version}", "chatgpt"], "installed "],

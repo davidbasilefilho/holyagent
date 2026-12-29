@@ -43,7 +43,6 @@ beforeEach(async () => {
 afterEach(() => remove())
 
 const PACKAGES = { "@opentui/core": "1.0.0", "@opentui/solid": "1.0.1", "solid-js": "2.0.0" }
-const POSIX = process.platform !== "win32"
 
 /** Puts the packages in a folder as an install would, at the given versions, marker last. */
 const installTo = async (
@@ -86,23 +85,18 @@ const loaded = (options: Parameters<typeof loadSetupTui>[1]) =>
 
 describe("where the interface is installed", () => {
   test("uses XDG_CACHE_HOME when absolute, else .cache of the home directory", () => {
-    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "/var/cache/a" }, "linux")).toBe(
-      "/var/cache/a",
-    )
-    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "relative" }, "linux")).toBe(
-      "/home/a/.cache",
-    )
-    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "" }, "darwin")).toBe("/home/a/.cache")
-    expect(cacheHome({ HOME: "/Users/a" }, "darwin")).toBe("/Users/a/.cache")
+    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "/var/cache/a" })).toBe("/var/cache/a")
+    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "relative" })).toBe("/home/a/.cache")
+    expect(cacheHome({ HOME: "/home/a", XDG_CACHE_HOME: "" })).toBe("/home/a/.cache")
+    expect(cacheHome({ HOME: "/Users/a" })).toBe("/Users/a/.cache")
   })
 
   test("builds the install folder below the cache home", () => {
-    const at = (platform: string, env: Record<string, string>) =>
-      tuiDirectory(env, { "solid-js": "1.9.16" }, platform, "lock")
-    expect(at("linux", { XDG_CACHE_HOME: "/c" })).toMatch(
+    const at = (env: Record<string, string>) => tuiDirectory(env, { "solid-js": "1.9.16" }, "lock")
+    expect(at({ XDG_CACHE_HOME: "/c" })).toMatch(
       /^\/c\/holyagent\/setup-tui\/solid-js-1\.9\.16_[0-9a-f]{8}$/,
     )
-    expect(at("darwin", { HOME: "/Users/a" })).toMatch(
+    expect(at({ HOME: "/Users/a" })).toMatch(
       /^\/Users\/a\/\.cache\/holyagent\/setup-tui\/solid-js-1\.9\.16_[0-9a-f]{8}$/,
     )
   })
@@ -320,7 +314,7 @@ describe("an install that is interrupted, raced or planted", () => {
     expect((await readdir(dirname(target))).toSorted()).toEqual(["versions"])
   })
 
-  test.skipIf(!POSIX)("creates the cache folders private, with mode 0700", async () => {
+  test("creates the cache folders private, with mode 0700", async () => {
     const { bundle, target } = await stage()
     await loaded({
       packages: PACKAGES,
@@ -333,33 +327,30 @@ describe("an install that is interrupted, raced or planted", () => {
     expect((await stat(target)).mode & 0o777).toBe(0o700)
   })
 
-  test.skipIf(!POSIX)(
-    "refuses a cache folder that others can write, and falls back with the reason",
-    async () => {
-      const { bundle, target } = await stage()
-      await mkdir(dirname(target), { recursive: true })
-      await chmod(dirname(target), 0o777)
-      let installs = 0
-      const failure = await load({
-        packages: PACKAGES,
-        bundle,
-        directory: target,
-        install: () => Effect.sync(() => void (installs += 1)),
-        importModule: () => Effect.succeed(MODULE),
-      })
-      expect(failure).toBeInstanceOf(TuiUnavailable)
-      expect(failure.message).toContain(
-        `the cache folder ${dirname(target)} can be written by others`,
-      )
-      expect(installs).toBe(0)
-      await chmod(dirname(target), 0o770)
-      expect((await load({ packages: PACKAGES, bundle, directory: target })).message).toContain(
-        "can be written by others",
-      )
-    },
-  )
+  test("refuses a cache folder that others can write, and falls back with the reason", async () => {
+    const { bundle, target } = await stage()
+    await mkdir(dirname(target), { recursive: true })
+    await chmod(dirname(target), 0o777)
+    let installs = 0
+    const failure = await load({
+      packages: PACKAGES,
+      bundle,
+      directory: target,
+      install: () => Effect.sync(() => void (installs += 1)),
+      importModule: () => Effect.succeed(MODULE),
+    })
+    expect(failure).toBeInstanceOf(TuiUnavailable)
+    expect(failure.message).toContain(
+      `the cache folder ${dirname(target)} can be written by others`,
+    )
+    expect(installs).toBe(0)
+    await chmod(dirname(target), 0o770)
+    expect((await load({ packages: PACKAGES, bundle, directory: target })).message).toContain(
+      "can be written by others",
+    )
+  })
 
-  describe.skipIf(!POSIX)("the cache home itself", () => {
+  describe("the cache home itself", () => {
     // The folder every cache folder sits in: XDG_CACHE_HOME, as the real load resolves it.
     const home = () => join(directory, "cache-home")
     const attempt = async (
@@ -512,7 +503,7 @@ describe("an install that is interrupted, raced or planted", () => {
     })
   })
 
-  test.skipIf(!POSIX)("refuses a cache folder that belongs to another user", async () => {
+  test("refuses a cache folder that belongs to another user", async () => {
     const { bundle, target } = await stage()
     await installTo(target, PACKAGES)
     await chmod(target, 0o700)
@@ -528,44 +519,38 @@ describe("an install that is interrupted, raced or planted", () => {
     expect(imports).toBe(0)
   })
 
-  test.skipIf(!POSIX)(
-    "refuses an installed folder that is a link or that others can write",
-    async () => {
-      const { bundle, target } = await stage()
-      await installTo(join(directory, "elsewhere"), PACKAGES)
-      await mkdir(dirname(target), { recursive: true })
-      await symlink(join(directory, "elsewhere"), target, "dir")
-      const linked = await load({ packages: PACKAGES, bundle, directory: target })
-      expect(linked.message).toContain("is not a plain directory")
-      await rm(target)
-      await installTo(target, PACKAGES)
-      await chmod(target, 0o777)
-      expect((await load({ packages: PACKAGES, bundle, directory: target })).message).toContain(
-        "can be written by others",
-      )
-    },
-  )
+  test("refuses an installed folder that is a link or that others can write", async () => {
+    const { bundle, target } = await stage()
+    await installTo(join(directory, "elsewhere"), PACKAGES)
+    await mkdir(dirname(target), { recursive: true })
+    await symlink(join(directory, "elsewhere"), target, "dir")
+    const linked = await load({ packages: PACKAGES, bundle, directory: target })
+    expect(linked.message).toContain("is not a plain directory")
+    await rm(target)
+    await installTo(target, PACKAGES)
+    await chmod(target, 0o777)
+    expect((await load({ packages: PACKAGES, bundle, directory: target })).message).toContain(
+      "can be written by others",
+    )
+  })
 
-  test.skipIf(!POSIX)(
-    "writes the bundle without following a link planted at its path",
-    async () => {
-      const { bundle, target } = await stage()
-      await installTo(target, PACKAGES)
-      await chmod(target, 0o700)
-      const victim = join(directory, "victim.txt")
-      await writeFile(victim, "keep me")
-      await symlink(victim, join(target, TUI_BUNDLE))
-      await loaded({
-        packages: PACKAGES,
-        bundle,
-        directory: target,
-        importModule: () => Effect.succeed(MODULE),
-      })
-      expect(await readFile(victim, "utf8")).toBe("keep me")
-      expect((await lstat(join(target, TUI_BUNDLE))).isSymbolicLink()).toBe(false)
-      expect(await readFile(join(target, TUI_BUNDLE), "utf8")).toBe("export const runSetupTui = 1")
-    },
-  )
+  test("writes the bundle without following a link planted at its path", async () => {
+    const { bundle, target } = await stage()
+    await installTo(target, PACKAGES)
+    await chmod(target, 0o700)
+    const victim = join(directory, "victim.txt")
+    await writeFile(victim, "keep me")
+    await symlink(victim, join(target, TUI_BUNDLE))
+    await loaded({
+      packages: PACKAGES,
+      bundle,
+      directory: target,
+      importModule: () => Effect.succeed(MODULE),
+    })
+    expect(await readFile(victim, "utf8")).toBe("keep me")
+    expect((await lstat(join(target, TUI_BUNDLE))).isSymbolicLink()).toBe(false)
+    expect(await readFile(join(target, TUI_BUNDLE), "utf8")).toBe("export const runSetupTui = 1")
+  })
 })
 
 describe("what the install is held to", () => {

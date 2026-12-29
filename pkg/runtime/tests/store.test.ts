@@ -8,7 +8,6 @@ import { type AssignmentDraft, createAssignment } from "@holyagent/core/domain/a
 import { DEFAULT_CONFIG } from "@holyagent/core/domain/directive.ts"
 import { closeIntent, createIntent } from "@holyagent/core/domain/intent.ts"
 import { dispatch, record } from "@holyagent/core/domain/lifecycle.ts"
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { commitFile } from "@holyagent/core/state/files.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { WorkTree } from "@holyagent/core/state/local.ts"
@@ -82,12 +81,12 @@ const snapshot = async (): Promise<Record<string, string>> => {
   )
 }
 
-/** The paths below a folder, `/`-separated whatever the platform, sorted. */
+/** The paths below a folder, sorted. */
 const files = async (path: string): Promise<string[]> =>
-  (await readdir(path, { recursive: true })).map((entry) => toPosix(entry)).toSorted()
+  (await readdir(path, { recursive: true })).toSorted()
 
 describe("state store", () => {
-  test("atomically writes and replaces state beyond Windows MAX_PATH without temporary leftovers", async () => {
+  test("atomically writes and replaces state at a long path without temporary leftovers", async () => {
     const folder = join(root, "long".repeat(22), "path".repeat(22), "state".repeat(15))
     const file = join(folder, "record.json")
     expect(file.length).toBeGreaterThan(260)
@@ -289,7 +288,7 @@ describe("state store", () => {
     ).toEqual([])
   })
 
-  test("a lock whose removal is refused for a moment, as a scanner's open handle does on Windows, is still released", async () => {
+  test("a lock whose removal is refused for a moment, as a scanner's open handle can do, is still released", async () => {
     // Left behind, the lock names this live process as its holder, so the process's own next
     // command on the state waits for it (30 seconds, then StateLocked) and keeps its folder busy.
     const removeFile = fsPromises.rm

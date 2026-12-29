@@ -41,7 +41,6 @@ const invoke = (
         cwd,
         env: {
           HOME: fixture.directory,
-          USERPROFILE: fixture.directory,
           CODEX_HOME: codexHome,
           HOLYAGENT_HOME: join(fixture.directory, "unused"),
         },

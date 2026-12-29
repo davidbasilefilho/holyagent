@@ -26,28 +26,24 @@ beforeEach(async () => {
   home = made.directory
   remove = made.remove
   await mkdir(join(home, "bin"), { recursive: true })
-  if (process.platform !== "win32") {
-    await mkdir(join(home, "git-bin"), { recursive: true })
-    await symlink(GIT, join(home, "git-bin", "git"))
-  }
+  await mkdir(join(home, "git-bin"), { recursive: true })
+  await symlink(GIT, join(home, "git-bin", "git"))
 })
 afterEach(() => remove())
 
 /**
  * Git is linked alone into a folder of its own, so the PATH the tests give the CLI holds no other
  * tool from git's folder: on a machine where `gh` sits beside `git` (CI runners), a shared folder
- * would make "gh is not installed" untestable. Windows, where a file link needs a privilege and the
- * gh tests are skipped, keeps git's own folder.
+ * would make "gh is not installed" untestable.
  */
 const GIT = Bun.which("git") ?? process.execPath
-const gitFolder = () => (process.platform === "win32" ? dirname(GIT) : join(home, "git-bin"))
+const gitFolder = () => join(home, "git-bin")
 const config = () => join(home, ".holyagent", "config.json")
 const readConfig = async (): Promise<Record<string, unknown>> =>
   (await Bun.file(config()).exists()) ? ((await Bun.file(config()).json()) as never) : {}
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, "claude"),
   CODEX_HOME: join(home, "codex"),
   PATH: [join(home, "bin"), gitFolder(), dirname(process.execPath)].join(delimiter),
@@ -452,7 +448,6 @@ const piMachine = (extra: Record<string, string> = {}) =>
     PI_CODING_AGENT_DIR: PI_HOME(),
     ANDROID_HOME: join(home, "no-sdk"),
     DEVELOPER_DIR: join(home, "no-xcode"),
-    ...(process.env["SystemRoot"] === undefined ? {} : { SystemRoot: process.env["SystemRoot"] }),
     ...extra,
   })
 

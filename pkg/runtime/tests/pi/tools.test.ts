@@ -25,7 +25,6 @@ import {
   isDeactivatedT3Tool,
   PI_FFF_FILE,
   PI_SETTINGS_FILE,
-  POWERSHELL_ENTRY,
   rootActiveTools,
   SUBAGENTS_SETTINGS_FILE,
   T3_VISUAL_TOOLS,
@@ -50,16 +49,14 @@ const MOONSHOT = ["moonshot_search", "moonshot_fetch"]
 // (the default mode, --fff-mode, PI_FFF_MODE, a working directory it does not index); every kind has them.
 const FFF_TOOLS = ["grep", "find", "multi_grep", "ffgrep", "fffind", "fff-multi-grep"]
 const WEB_KIT = ["web_search", "web_fetch"]
-// Pi offers `powershell` beside `bash` on Windows; a kind has both or neither.
-const SHELLS = ["bash", "powershell"]
 
 const WRITE = ["write", "edit"]
 
 /** The decided `--tools` allowlist of each kind of agent with the default config, before `codemode`. */
 const EXPECTED: Readonly<Record<AgentKind, ReadonlyArray<string>>> = {
-  reader: [...READ, ...SHELLS, ...MOONSHOT],
-  writer: [...READ, ...WRITE, ...SHELLS],
-  visual: [...READ, ...WRITE, ...SHELLS, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
+  reader: [...READ, "bash", ...MOONSHOT],
+  writer: [...READ, ...WRITE, "bash"],
+  visual: [...READ, ...WRITE, "bash", ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
   inspector: [...READ, ...T3_VISUAL_TOOLS, ...COMPUTER_USE_TOOLS],
 }
 const KINDS = Object.keys(EXPECTED) as ReadonlyArray<AgentKind>
@@ -73,7 +70,7 @@ describe("toolArgs for the specialists", () => {
   test("the write tools a kind lacks are excluded, and only those", () => {
     const excluded = (kind: AgentKind) => toolArgs(DEFAULT_CONFIG, kind).excludeTools
     expect(excluded("reader")).toEqual(WRITE)
-    expect(excluded("inspector")).toEqual([...WRITE, ...SHELLS])
+    expect(excluded("inspector")).toEqual([...WRITE, "bash"])
     expect(excluded("writer")).toEqual([])
     expect(excluded("visual")).toEqual([])
   })
@@ -164,7 +161,7 @@ describe("the web tools of a reader", () => {
     const config = withFeatures({ web: "pi-web-kit" })
     expect(toolArgs(config, "reader").tools).toEqual([
       ...READ,
-      ...SHELLS,
+      "bash",
       ...MOONSHOT,
       ...WEB_KIT,
       "codemode",
@@ -174,7 +171,7 @@ describe("the web tools of a reader", () => {
 
   test("web off gives a reader no web tool and loads no web package", () => {
     const config = withFeatures({ web: false })
-    expect(toolArgs(config, "reader").tools).toEqual([...READ, ...SHELLS, "codemode"])
+    expect(toolArgs(config, "reader").tools).toEqual([...READ, "bash", "codemode"])
     expect(piPackages(config)).not.toContain(piPackageSource("pi-web-kit"))
   })
 })
@@ -196,7 +193,7 @@ describe("the feature switches and the tool arguments", () => {
       ...READ,
       "write",
       "edit",
-      ...SHELLS,
+      "bash",
       ...T3_VISUAL_TOOLS,
       "codemode",
     ])
@@ -269,25 +266,6 @@ describe("toolSettings", () => {
   test("pi.enable false writes nothing", () => {
     const off: Config = { ...DEFAULT_CONFIG, pi: { ...DEFAULT_CONFIG.pi, enable: false } }
     expect(toolSettings(off)).toEqual([])
-  })
-})
-
-describe("POWERSHELL_ENTRY", () => {
-  test("adds powershell to the root's tools unless the root excludes it", () => {
-    const root = toolArgs(DEFAULT_CONFIG, "root")
-    const withShell = { ...root, tools: [...root.tools, POWERSHELL_ENTRY] }
-    const active = ["read", "bash"]
-    expect(rootActiveTools(withShell, active, ["read", "bash", "powershell"])).toEqual([
-      "read",
-      "bash",
-      "codemode",
-      "powershell",
-    ])
-    expect(rootActiveTools(root, active, ["read", "bash", "powershell"])).toEqual([
-      "read",
-      "bash",
-      "codemode",
-    ])
   })
 })
 

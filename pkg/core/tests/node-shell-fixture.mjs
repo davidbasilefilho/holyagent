@@ -18,41 +18,39 @@ const alias = join(root, "alias")
 for (const dir of [host, project, machine, alias]) await mkdir(dir)
 const marker = join(root, "ran")
 process.chdir(host)
-if (process.platform !== "win32") {
-  const script = `#!/bin/sh\nprintf '%s' unsafe > '${marker}'\n`
-  for (const dir of [host, project, machine]) {
-    await writeFile(join(dir, "rg"), script)
-    await chmod(join(dir, "rg"), 0o755)
-  }
-  await symlink(join(project, "rg"), join(alias, "rg"))
-  const projectAlias = join(root, "project-alias")
-  await symlink(project, projectAlias)
-  const find = (PATH, options = {}) =>
-    Option.getOrUndefined(
-      findCommand({ HOME: root, PATH }, "rg", { strict: { cwd: project, ...options } }),
-    )
-  assert.equal(find("."), undefined)
-  assert.equal(find(""), undefined)
-  assert.equal(find("bin::."), undefined)
-  assert.equal(find(machine, { which: () => "rg" }), undefined)
-  assert.equal(find(project), undefined)
-  assert.equal(find(alias), undefined)
-  assert.equal(find([alias, machine].join(delimiter)), join(machine, "rg"))
-  assert.equal(
-    Option.getOrUndefined(
-      findCommand({ HOME: root, PATH: project }, "rg", { strict: { cwd: projectAlias } }),
-    ),
-    undefined,
-  )
-  assert.equal(find(machine), join(machine, "rg"))
-  assert.equal(
-    await access(marker).then(
-      () => true,
-      () => false,
-    ),
-    false,
-  )
+const script = `#!/bin/sh\nprintf '%s' unsafe > '${marker}'\n`
+for (const dir of [host, project, machine]) {
+  await writeFile(join(dir, "rg"), script)
+  await chmod(join(dir, "rg"), 0o755)
 }
+await symlink(join(project, "rg"), join(alias, "rg"))
+const projectAlias = join(root, "project-alias")
+await symlink(project, projectAlias)
+const find = (PATH, options = {}) =>
+  Option.getOrUndefined(
+    findCommand({ HOME: root, PATH }, "rg", { strict: { cwd: project, ...options } }),
+  )
+assert.equal(find("."), undefined)
+assert.equal(find(""), undefined)
+assert.equal(find("bin::."), undefined)
+assert.equal(find(machine, { which: () => "rg" }), undefined)
+assert.equal(find(project), undefined)
+assert.equal(find(alias), undefined)
+assert.equal(find([alias, machine].join(delimiter)), join(machine, "rg"))
+assert.equal(
+  Option.getOrUndefined(
+    findCommand({ HOME: root, PATH: project }, "rg", { strict: { cwd: projectAlias } }),
+  ),
+  undefined,
+)
+assert.equal(find(machine), join(machine, "rg"))
+assert.equal(
+  await access(marker).then(
+    () => true,
+    () => false,
+  ),
+  false,
+)
 const preload = join(project, "preload.ts")
 await writeFile(preload, `await Bun.write(${JSON.stringify(marker)}, "loaded")`)
 await writeFile(join(project, "bunfig.toml"), `preload = [${JSON.stringify(preload)}]\n`)

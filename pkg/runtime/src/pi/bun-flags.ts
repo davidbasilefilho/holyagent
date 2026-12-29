@@ -1,7 +1,3 @@
-import { sep } from "node:path"
-
-import { toPosix } from "@holyagent/core/domain/paths.ts"
-
 /** Placeholder for the installed Pi package path in model-facing guidance. */
 export const PI_ROOT_PLACEHOLDER = "${HOLYAGENT_PI_ROOT}"
 
@@ -28,15 +24,15 @@ export interface PackageRootForm {
    */
   readonly rootOnce?: boolean
   /**
-   * The Node that runs the CLI when no Bun is found, with `/` separators: the command then names it
-   * instead of `bun` and passes none of Bun's flags (Node reads no `.env` file or Bun config).
-   * Undefined, the default, names Bun.
+   * The Node that runs the CLI when no Bun is found: the command then names it instead of `bun` and
+   * passes none of Bun's flags (Node reads no `.env` file or Bun config). Undefined, the default,
+   * names Bun.
    */
   readonly node?: string | undefined
   /**
-   * The full path of the Bun that runs the CLI, with `/` separators, for a Bun a shell would not
-   * find by the name `bun` (one in `~/.bun/bin` that `PATH` lacks, as in a Pi started from a
-   * desktop): the command names it, quoted, in place of `bun`. Ignored when `node` is given.
+   * The full path of the Bun that runs the CLI, for a Bun a shell would not find by the name `bun`
+   * (one in `~/.bun/bin` that `PATH` lacks, as in a Pi started from a desktop): the command names
+   * it, quoted, in place of `bun`. Ignored when `node` is given.
    */
   readonly bun?: string | undefined
 }
@@ -45,10 +41,8 @@ export interface PackageRootForm {
 export const fillPackageRoot = (
   prompt: string,
   packageRoot: string,
-  platformPath: { readonly sep: string } = { sep },
   form: PackageRootForm = {},
 ): string => {
-  const root = toPosix(packageRoot, platformPath.sep)
   const quote = (value: string) => "'" + value.replaceAll("'", "'\"'\"'") + "'"
   const runtime = (bunfig: string) =>
     form.node === undefined
@@ -56,13 +50,13 @@ export const fillPackageRoot = (
       : [quote(form.node), ...NODE_FLAGS]
   const command =
     form.rootOnce === true
-      ? `PKG=${quote(root)}; ${[
+      ? `PKG=${quote(packageRoot)}; ${[
           ...runtime('"$PKG/scripts/empty-bunfig.toml"'),
           '"$PKG/scripts/holyagent-cli.js"',
         ].join(" ")}`
       : [
-          ...runtime(quote(root + "/scripts/empty-bunfig.toml")),
-          quote(root + "/scripts/holyagent-cli.js"),
+          ...runtime(quote(packageRoot + "/scripts/empty-bunfig.toml")),
+          quote(packageRoot + "/scripts/holyagent-cli.js"),
         ].join(" ")
   const text =
     form.rootOnce === true
@@ -70,5 +64,5 @@ export const fillPackageRoot = (
       : prompt.replaceAll(/`holyagent-cli (?=[^`])/g, () => "`" + command + " ")
   return text
     .replaceAll(PI_ROOT_PLACEHOLDER + "/scripts/holyagent-cli.js", () => command)
-    .replaceAll(PI_ROOT_PLACEHOLDER, () => root)
+    .replaceAll(PI_ROOT_PLACEHOLDER, () => packageRoot)
 }

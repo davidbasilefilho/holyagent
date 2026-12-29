@@ -12,7 +12,6 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { dispatchedAssignment } from "@holyagent/core/api/report.ts"
-import { fromGitPath } from "@holyagent/core/domain/paths.ts"
 import { decode } from "@toon-format/toon"
 import { $ } from "bun"
 import { Effect } from "effect"
@@ -25,11 +24,8 @@ import { cliBundle } from "./run-cli.ts"
 
 const BUNDLE = await cliBundle()
 
-// A test that makes a repository and a state worktree runs a dozen git processes, and process
-// creation on Windows is slow enough on the CI runner (2.7 seconds for one such test, a stall of 5
-// for another) to pass Bun's 5 second default; a slow test there is not a hung one. Linux and macOS
-// keep the default.
-// Git-heavy tests run close to the 5 second default on the macOS runner too; slow is not hung.
+// A test that makes a repository and a state worktree runs a dozen git processes, which come close
+// to Bun's 5 second default on the macOS runner; slow is not hung.
 setDefaultTimeout(30_000)
 afterAll(() => setDefaultTimeout(30_000))
 
@@ -37,15 +33,15 @@ let project: string
 let home: string
 
 beforeEach(async () => {
-  // The real path: on Windows the temporary folder is named by its 8.3 short form (`RUNNER~1`), and
-  // git and the CLI report the long form, so a path built from the short one would never match.
+  // The real path: on macOS the temporary folder is reached through a link (`/var`), and
+  // git and the CLI report the real one, so a path built from the link would never match.
   project = await realpath(await mkdtemp(join(tmpdir(), "holyagent-cli-")))
   home = await realpath(await mkdtemp(join(tmpdir(), "holyagent-home-")))
 })
 afterEach(() =>
   Promise.all([
-    // A git process or a scanner can still hold a file of the folder when the test ends (EBUSY on
-    // Windows), so the removal retries, as in stdin.test.ts.
+    // A git process or a scanner can still hold a file of the folder when the test ends, so the
+    // removal retries, as in stdin.test.ts.
     rm(project, { recursive: true, force: true, maxRetries: 5 }),
     rm(home, { recursive: true, force: true, maxRetries: 5 }),
   ]),
@@ -827,10 +823,7 @@ describe("process", () => {
       .find((block) => block.includes("\nbranch refs/heads/holyagent/state"))
       ?.split("\n")[0]
       ?.replace("worktree ", "")
-    // Git prints `C:/repo/...` on Windows, and join() gives backslashes there.
-    expect(worktree === undefined ? undefined : fromGitPath(worktree)).toStartWith(
-      join(project, ".git", "holyagent"),
-    )
+    expect(worktree).toStartWith(join(project, ".git", "holyagent"))
     expect((await stat(join(worktree ?? "", ".holyagent", "intents"))).isDirectory()).toBe(true)
 
     const unknown = await $`bun ${BUNDLE} bogus`.cwd(inner).quiet().nothrow()

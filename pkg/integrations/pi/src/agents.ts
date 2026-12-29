@@ -5,13 +5,7 @@ import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import type { AgentKind } from "@holyagent/core/domain/route.ts"
 import { FFF_TOOLS } from "@holyagent/core/pi/fff/settings.ts"
 import { providerProfile, PROVIDERS, webChoice } from "@holyagent/core/pi/provider.ts"
-import {
-  CODEMODE_TOOL,
-  READ_TOOLS,
-  SHELL_TOOLS,
-  toolArgs,
-  WRITE_TOOLS,
-} from "@holyagent/core/pi/tools.ts"
+import { CODEMODE_TOOL, READ_TOOLS, toolArgs, WRITE_TOOLS } from "@holyagent/core/pi/tools.ts"
 import { Effect } from "effect"
 
 import type { Family } from "../../../runtime/src/instructions/families.ts"
@@ -32,7 +26,7 @@ export const AGENTS_FOLDER = "agents"
 const extensionName = (npmName: string): string =>
   (npmName.startsWith("@") ? npmName.slice(npmName.indexOf("/") + 1) : npmName).toLowerCase()
 
-const BUILTINS: ReadonlySet<string> = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...SHELL_TOOLS])
+const BUILTINS: ReadonlySet<string> = new Set([...READ_TOOLS, ...WRITE_TOOLS])
 
 // The package reads one agent file per specialist, whichever provider the session runs, and the
 // tools of an agent live only there. A web tool is therefore listed through the web source of every

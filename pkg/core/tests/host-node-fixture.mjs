@@ -11,9 +11,7 @@ assert.equal(typeof globalThis.Bun, "undefined")
 const cwd = await mkdtemp(join(tmpdir(), "holyagent-core-host-"))
 const env = {
   PATH: process.env.PATH,
-  SystemRoot: process.env.SystemRoot,
   HOME: cwd,
-  USERPROFILE: cwd,
   HOLYAGENT_HOME: cwd,
   CLAUDE_CONFIG_DIR: join(cwd, ".claude"),
   XDG_CONFIG_HOME: cwd,
@@ -184,8 +182,7 @@ try {
   assert.ok(filesystemCalls.some(([name]) => name === "readFile"))
   const opened = filesystemCalls.find(([name]) => name === "open")
   assert.ok(opened, "PR body is read through the injected filesystem")
-  if (process.platform !== "win32")
-    assert.ok((opened[2] & (await import("node:fs")).constants.O_NOFOLLOW) !== 0)
+  assert.ok((opened[2] & (await import("node:fs")).constants.O_NOFOLLOW) !== 0)
   assert.ok(observed.length > 0)
   assert.ok(
     // Doctor also asks a Pi that is installed for its version.

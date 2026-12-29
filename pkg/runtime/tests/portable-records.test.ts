@@ -45,20 +45,6 @@ describe("the home directory is written as ~ in free text", () => {
   ])("leaves %s as it is", (_label, text) => {
     expect(written(text, env)).toBe(text)
   })
-
-  test("writes a Windows home in either separator and any case of the drive", () => {
-    const win = { USERPROFILE: String.raw`C:\Users\ada` }
-    expect(written(String.raw`C:\Users\ada\x.diff`, win)).toBe(String.raw`~\x.diff`)
-    expect(written("c:/users/ada/x.diff", win)).toBe("~/x.diff")
-    expect(written(String.raw`C:\Users\adam\x`, win)).toBe(String.raw`C:\Users\adam\x`)
-  })
-
-  test("takes HOME, else USERPROFILE, and replaces both when both are set", () => {
-    expect(written("/home/ada/a", { USERPROFILE: "/home/ada" })).toBe("~/a")
-    expect(written("/home/ada/a /srv/ada/b", { HOME: "/home/ada", USERPROFILE: "/srv/ada" })).toBe(
-      "~/a ~/b",
-    )
-  })
 })
 
 describe("the CLI keeps the home directory out of the free text a state record stores", () => {

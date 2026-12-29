@@ -2,7 +2,6 @@ import { existsSync } from "node:fs"
 import { readdir } from "node:fs/promises"
 import { join, relative } from "node:path"
 
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { Data, Effect } from "effect"
 
 import { type Family, INSTRUCTIONS_ROOT, SHARED_FOLDER } from "./families.ts"
@@ -40,7 +39,7 @@ export const listTree = (
     Effect.map((entries) => {
       const listed = entries.map((entry) => ({
         entry,
-        path: toPosix(relative(directory, join(entry.parentPath, entry.name))),
+        path: relative(directory, join(entry.parentPath, entry.name)),
       }))
       const skipped = options.plain
         ? listed.filter(({ entry }) => entry.name.startsWith(".") || entry.isSymbolicLink())

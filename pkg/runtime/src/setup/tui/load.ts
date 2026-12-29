@@ -40,15 +40,15 @@ const NEEDS_BUN = "the setup interface runs on Bun; this CLI runs on Node"
  * HolyAgent's per-user cache folder: `XDG_CACHE_HOME` when it is an absolute path, else `.cache` of
  * the home directory.
  */
-export const cacheHome = (env: Env, _platform: string = process.platform): string => {
+export const cacheHome = (env: Env): string => {
   const home = homeDirectory(env)
   const xdg = firstNonEmpty(env["XDG_CACHE_HOME"])
   return xdg !== undefined && xdg.startsWith("/") ? xdg : posix.join(home, ".cache")
 }
 
 /** The folders below the cache home that hold HolyAgent's setup interface, outermost first. */
-const guardedFolders = (env: Env, platform: string): ReadonlyArray<string> => {
-  const holyagent = posix.join(cacheHome(env, platform), "holyagent")
+const guardedFolders = (env: Env): ReadonlyArray<string> => {
+  const holyagent = posix.join(cacheHome(env), "holyagent")
   return [holyagent, posix.join(holyagent, "setup-tui")]
 }
 
@@ -63,11 +63,10 @@ const lockHash = (lock: string): string => sha256Hex(lock).slice(0, 8)
 export const tuiDirectory = (
   env: Env,
   packages: Readonly<Record<string, string>> = TUI_PACKAGES,
-  platform: string = process.platform,
   lock: string = TUI_LOCK,
 ): string =>
   posix.join(
-    guardedFolders(env, platform)[1] ?? "",
+    guardedFolders(env)[1] ?? "",
     [
       ...Object.entries(packages)
         .toSorted(([a], [b]) => (a < b ? -1 : 1))
@@ -288,7 +287,7 @@ const errorCode = (error: unknown) =>
  * folder and holds more than HolyAgent's, so it is not asked to be 0700: it may be a link, in which
  * case its target is checked, and group or other write access is accepted there only with the
  * sticky bit, which keeps others from renaming what is inside, or, for group write alone, when the
- * group is the user's private one. Not checked where there is no `uid` (Windows).
+ * group is the user's private one. Not checked where there is no `uid`.
  */
 const privateFolder = (
   folder: string,
@@ -521,7 +520,7 @@ export const loadSetupTui = (
     if (!isBun()) return yield* new TuiUnavailable({ reason: NEEDS_BUN })
     const packages = options.packages ?? TUI_PACKAGES
     const lock = options.lock ?? TUI_LOCK
-    const directory = options.directory ?? tuiDirectory(env, packages, process.platform, lock)
+    const directory = options.directory ?? tuiDirectory(env, packages, lock)
     const source = options.bundle ?? join(import.meta.dirname, TUI_BUNDLE)
     const install = options.install ?? bunInstall
     const importModule = options.importModule ?? importFile
@@ -532,7 +531,7 @@ export const loadSetupTui = (
     })
     if (options.directory === undefined)
       yield* privateFolder(
-        cacheHome(env, process.platform),
+        cacheHome(env),
         uid,
         false,
         privateGroup(
@@ -542,7 +541,7 @@ export const loadSetupTui = (
         ),
       )
     for (const folder of options.directory === undefined
-      ? guardedFolders(env, process.platform)
+      ? guardedFolders(env)
       : [dirname(directory)])
       yield* privateFolder(folder, uid, true)
     yield* privateFolder(directory, uid, false)

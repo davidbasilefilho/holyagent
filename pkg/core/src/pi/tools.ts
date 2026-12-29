@@ -22,24 +22,8 @@ import { enabledPiProviders, type ProviderProfile, providerProfile, webChoice } 
 /** Pi's built-in tools that read: they replace `Read`, `Grep` and `Glob` for every role. */
 export const READ_TOOLS: ReadonlyArray<string> = ["read", "grep", "find", "ls"]
 
-/**
- * Pi's built-in tools that write and run: a writer's `write`, `edit` and `bash`, and `powershell`,
- * which Pi offers beside `bash` on Windows (it fails on other systems, where a role has `bash`).
- */
-export const WRITE_TOOLS: ReadonlyArray<string> = ["write", "edit", "bash", "powershell"]
-
-/**
- * The tools a reader runs commands with, which it needs though it changes no files: `bash` and
- * Windows' `powershell`.
- */
-export const SHELL_TOOLS: ReadonlyArray<string> = ["bash", "powershell"]
-
-/**
- * The entry that adds Windows' `powershell` tool to the root's active tools. Pi's default selection
- * has `bash` only, which needs Git Bash on Windows; the root keeps both there, so it has a shell on
- * a machine without Git Bash. Other systems do not add it, where it cannot run.
- */
-export const POWERSHELL_ENTRY = "+powershell"
+/** Pi's built-in tools that write and run. */
+export const WRITE_TOOLS: ReadonlyArray<string> = ["write", "edit", "bash"]
 
 /**
  * The `--tools` entry that turns Pi's built-in `codemode` extension on beside the defaults (the
@@ -125,16 +109,15 @@ const INSPECTING: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspec
  * are decided. Every agent runs `codemode` (mode `only`, from `pi.codemode.mode`, written by
  * `toolSettings`) with `PI_CODEMODE_MAX_WORKERS` from `pi.codemode.maxWorkers` in `env`. The root
  * keeps the default selection (`read` and `bash`, the extension tools of the enabled packages,
- * `todo`, `ask_user_question`, the process and subagent tools) and adds `+codemode`; on Windows the
- * extension also adds {@link POWERSHELL_ENTRY}. The root can use Pi's ordinary `write` and `edit`
- * for bounded direct work. Provider-specific write tools, the enabled computer-use tools and the
- * web choice's tools remain excluded. A specialist gets an allowlist: the read tools, then what its
- * kind grants, then `codemode`, and `--exclude-tools` repeats as a floor the write tools it must
- * not have. The tier changes none of them:
+ * `todo`, `ask_user_question`, the process and subagent tools) and adds `+codemode`. The root can
+ * use Pi's ordinary `write` and `edit` for bounded direct work. Provider-specific write tools, the
+ * enabled computer-use tools and the web choice's tools remain excluded. A specialist gets an
+ * allowlist: the read tools, then what its kind grants, then `codemode`, and `--exclude-tools`
+ * repeats as a floor the write tools it must not have. The tier changes none of them:
  *
- * - `reader`: `bash` and `powershell`, and the web tools of the web choice, none when
- *   `pi.features.web` is `false`;
- * - `writer`: `write`, `edit`, `bash` and `powershell`;
+ * - `reader`: `bash`, which it needs though it changes no files, and the web tools of the web choice,
+ *   none when `pi.features.web` is `false`;
+ * - `writer`: `write`, `edit` and `bash`;
  * - `visual`: what a writer has, T3 Code's browser, render and device tools while `pi.features.mcp`
  *   is true, and the computer-use tools while `pi.features.computerUse` is true;
  * - `inspector`: the same visual tools, with no shell and no write tool.
@@ -195,7 +178,7 @@ export const toolArgs = (
     ...READ_TOOLS,
     ...(formEnabled.some((capability) => capability.feature === "fff") ? FFF_TOOLS : []),
     ...(key === "writer" || key === "visual" ? [...WRITE_TOOLS, ...profile.writeTools] : []),
-    ...(key === "reader" ? [...SHELL_TOOLS, ...webChoice(profile, features.web).tools] : []),
+    ...(key === "reader" ? ["bash", ...webChoice(profile, features.web).tools] : []),
     ...(INSPECTING.has(key)
       ? formEnabled
           .flatMap((capability) => capability.tools.visual)

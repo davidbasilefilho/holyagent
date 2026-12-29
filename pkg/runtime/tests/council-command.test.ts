@@ -171,7 +171,7 @@ describe("what a member is started with", () => {
         "/opt/node/bin",
       ].join(":"),
     }
-    expect(memberEnvironment("codex", env, ["/repo", "/tmp/council-x"], "linux").PATH).toBe(
+    expect(memberEnvironment("codex", env, ["/repo", "/tmp/council-x"]).PATH).toBe(
       "/usr/bin:/opt/node/bin",
     )
   })

@@ -580,7 +580,6 @@ installTest(
         expect(call.env.CONTEXT7_BASE_URL).toBeUndefined()
         expect(call.env.CTX7_TELEMETRY_DISABLED).toBe("1")
         expect(call.env.HOME).toStartWith(f.root)
-        expect(call.env.USERPROFILE).toBe(call.env.HOME)
         expect(call.env.XDG_CONFIG_HOME).toBe(join(call.env.HOME ?? "", ".config"))
         expect(call.env.XDG_STATE_HOME).toBe(join(call.env.HOME ?? "", ".local", "state"))
         expect(call.cwd).toStartWith(f.root)

@@ -126,7 +126,7 @@ describe("syncing machines through one remote", () => {
     const id = await idOf(desk)
     const clone = join(root, "clone")
     await $`git init -q -b main ${clone}`.quiet()
-    const planted = ["git", "gh", "git.exe", "gh.exe"]
+    const planted = ["git", "gh"]
     for (const name of planted) {
       await writeFile(join(clone, name), `#!/bin/sh\ntouch "${join(root, "pwned")}"\nexit 1\n`)
       await chmod(join(clone, name), 0o755)
@@ -155,7 +155,7 @@ describe("syncing machines through one remote", () => {
     await git(clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-q", "-m", "files")
     await git(clone, "push", "-q", remote, "HEAD:refs/heads/main")
     const own = await readFile(join(desk.folder, "machine.json"), "utf8")
-    // A path that searches the working directory, as a Windows one does, would find a planted git.
+    // A path that searches the working directory would find a planted git.
     const synced = await sync(desk, {
       process: true,
       env: { PATH: `.:${process.env.PATH ?? ""}` },

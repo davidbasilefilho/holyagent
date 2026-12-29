@@ -38,7 +38,7 @@ afterEach(async () => {
 const machine = async () => {
   const home = await mkdtemp(join(tmpdir(), "holyagent-agy-"))
   homes.push(home)
-  const env = { HOME: home, USERPROFILE: home, PATH: join(home, "bin") }
+  const env = { HOME: home, PATH: join(home, "bin") }
   const account = join(home, ".t3", "userdata", "providers", "antigravity", "ab".repeat(32))
   return { env, folder: agyUserTarget(env).folder, account }
 }

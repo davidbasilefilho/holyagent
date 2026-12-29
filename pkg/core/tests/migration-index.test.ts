@@ -14,7 +14,7 @@ import {
 } from "../src/state/migration-index.ts"
 
 // Each integration case starts a real repository and launches multiple native Git processes.
-// On hosted Windows those processes can outlive Bun's default five-second unit-test budget.
+// The limit only stops a hang.
 const test = (name: string, run: () => Promise<void>) => bunTest(name, run, 5_000)
 
 const fixture = async (run: (cwd: string, git: (...args: string[]) => string) => Promise<void>) => {

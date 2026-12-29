@@ -25,8 +25,8 @@ export type DispatchBlock =
 const targetsOf = (assignment: Assignment): ReadonlyArray<string> =>
   (assignment.operationalResources ?? []).map(({ target }) => target)
 
-/** A path spelled for comparison: `/`-separated, with no trailing separator. */
-const comparable = (path: string): string => path.replaceAll("\\", "/").replace(/\/+$/, "")
+/** A path spelled for comparison: with no trailing `/`. */
+const comparable = (path: string): string => path.replace(/\/+$/, "")
 
 /** The first of `targets` that overlaps one of the absolute paths `others`, as written. */
 const overlappingTarget = (

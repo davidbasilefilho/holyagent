@@ -506,7 +506,7 @@ describe("machine reading", () => {
   })
 
   test("leaves the sample out where the system gives no CPU times, so the load average stands in", async () => {
-    // Windows without CPU times, a sandbox that hides them, a clock that did not advance.
+    // A system without CPU times, a sandbox that hides them, a clock that did not advance.
     const unavailable = [
       () => undefined,
       samples({ idle: 1, total: 2 }, undefined),

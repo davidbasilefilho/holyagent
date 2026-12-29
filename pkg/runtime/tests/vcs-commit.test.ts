@@ -335,8 +335,8 @@ describe("vcs commit in a claude.ai cloud session", () => {
 })
 
 describe("vcs commit outside a claude.ai cloud session", () => {
-  // Four repositories, each with its own git and CLI spawns: about 5s on a Windows runner, where
-  // spawning is slow, so the 5s default is too tight. Linux takes well under 1s.
+  // Four repositories, each with its own git and CLI spawns: slow where spawning is
+  // slow; Linux takes well under 1s.
   test("the author setting is ignored: an agent's user identity is still refused, and the user's is used", async () => {
     for (const env of [
       {},

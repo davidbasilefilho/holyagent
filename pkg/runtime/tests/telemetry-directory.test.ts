@@ -48,7 +48,6 @@ afterEach(() => rm(root, { recursive: true, force: true }))
 /** The environment of a benchmark session: the maintainer's home and data folder, as inherited. */
 const sessionEnv = () => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_PLUGIN_DATA: account,
   CLAUDE_PROJECT_DIR: workspace,
 })
@@ -184,7 +183,6 @@ describe("a run that a directory keeps to itself", () => {
       .env({
         PATH: process.env.PATH ?? "",
         HOME: home,
-        USERPROFILE: home,
         CLAUDE_PLUGIN_DATA: account,
         GIT_CONFIG_GLOBAL: join(root, "no-gitconfig"),
         GIT_CONFIG_NOSYSTEM: "1",

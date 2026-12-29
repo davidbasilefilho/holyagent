@@ -1,6 +1,6 @@
 import { lstat, mkdir, mkdtemp, realpath, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { delimiter, dirname, isAbsolute, join, posix, relative } from "node:path"
+import { delimiter, dirname, isAbsolute, join, relative } from "node:path"
 
 import { Context, Effect, Option, Schema } from "effect"
 
@@ -161,7 +161,7 @@ const createManagedPrefix = async (prefix: string) => {
   const state = dirname(tools)
   const root = dirname(state)
   const physical = await realpath(root)
-  if (!isOutsideToolCheckouts(posix, [prefix, join(physical, relative(root, prefix))]))
+  if (!isOutsideToolCheckouts([prefix, join(physical, relative(root, prefix))]))
     throw new Error("outside the user-owned installation boundary")
   for (const directory of [state, tools]) {
     await mkdir(directory, { mode: 0o700 }).catch((error: unknown) => {
@@ -271,13 +271,13 @@ export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
         Effect.mapError(() => fail("could not verify the ctx7 launcher path")),
       ),
     ]
-    const excluded = toolPathExclusions(posix, cwd, {
+    const excluded = toolPathExclusions(cwd, {
       includeCheckout: true,
       home: homeDirectory(env),
     })
     if (
       excluded === undefined ||
-      !isOutsideToolCheckouts(posix, paths) ||
+      !isOutsideToolCheckouts(paths) ||
       paths.some((candidate) =>
         excluded.some((root) => {
           const within = relative(root, candidate)
@@ -294,7 +294,7 @@ export const verifyCtx7Anonymous = Effect.fn("verifyCtx7Anonymous")(function* (
     const realNode = yield* Effect.tryPromise(() => realpath(node.value)).pipe(
       Effect.mapError(() => fail("could not verify the Node.js launcher path for ctx7")),
     )
-    if (!isOutsideToolCheckouts(posix, [node.value, realNode]))
+    if (!isOutsideToolCheckouts([node.value, realNode]))
       return yield* fail("a trusted Node.js installation is required for the ctx7 check")
     search = [dirname(node.value), ...systemExecutables].join(delimiter)
     // Keep the launcher path (a managed shim can depend on its location), not a lookup of its name.

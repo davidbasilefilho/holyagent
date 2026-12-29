@@ -24,7 +24,7 @@ describe("the strict lookup of a command", () => {
       return null
     }
     findCommand({ PATH: "/usr/bin:bin::.:/proj/bin:/opt/tool" }, "tool", {
-      strict: { cwd: "/proj", platform: "linux", which },
+      strict: { cwd: "/proj", which },
     })
     expect(asked).toEqual(["/usr/bin:/opt/tool"])
   })
@@ -33,7 +33,7 @@ describe("the strict lookup of a command", () => {
     const find = (cwd: string, path: string) =>
       Option.getOrUndefined(
         findCommand({ PATH: "/opt" }, "tool", {
-          strict: { cwd, platform: "linux", which: exe(path) },
+          strict: { cwd, which: exe(path) },
         }),
       )
     expect(find("/proj", "/opt/tool")).toBe("/opt/tool")

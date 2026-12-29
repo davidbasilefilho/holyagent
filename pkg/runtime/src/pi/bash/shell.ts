@@ -1,8 +1,6 @@
-import { statSync } from "node:fs"
 import { constants as osConstants } from "node:os"
-import { posix } from "node:path"
+import { resolve } from "node:path"
 
-import { cmdExeArguments, isBatchFile } from "@holyagent/core/pi/bash/cmd.ts"
 import { spawnProcess } from "@holyagent/core/platform/index.ts"
 import { Data, Effect, Stream } from "effect"
 import {
@@ -27,16 +25,7 @@ import {
 import { installStableWaitAsync } from "./atomics.ts"
 import { withNullDevice } from "./devices.ts"
 import { DONE, SNAPSHOT, watchExit } from "./exit.ts"
-import {
-  hostPathValue,
-  hostSearchFolders,
-  pathFolders,
-  pathFor,
-  programExtensions,
-  scanHostPrograms,
-  variable,
-} from "./hosts.ts"
-import { DRIVE_ROOTS, toHostArgument, toHostPath, toVirtualPath } from "./paths.ts"
+import { hostPathValue, hostSearchFolders, pathFolders, scanHostPrograms } from "./hosts.ts"
 import { programKind, RUNNER, withProgramLaunch } from "./programs.ts"
 import { type EnvChanges, type ShellFrame, type ShellRequest } from "./protocol.ts"
 import { typeScriptFirst } from "./typescript.ts"
@@ -164,7 +153,7 @@ export const envChanges = (
   return { set, unset }
 }
 
-// A variable name just-bash accepts; Windows has others (`ProgramFiles(x86)`, `=C:`), which only
+// A variable name just-bash accepts; an environment can hold others (`BASH_FUNC_x%%`), which only
 // host programs see.
 const VALID_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
@@ -172,8 +161,6 @@ const VALID_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 export interface ShellOptions {
   /** Where the frames go: output as it arrives, and the end. */
   readonly emit: (frame: ShellFrame) => void
-  /** The platform whose paths and programs apply; the process's by default. */
-  readonly platform?: NodeJS.Platform
 }
 
 // Output is written in pieces of this size so that no single line of the protocol is huge.
@@ -186,11 +173,6 @@ const emitData = (emit: ShellOptions["emit"], bytes: Uint8Array): void => {
       data: Buffer.from(bytes.subarray(at, at + CHUNK_BYTES)).toString("base64"),
     })
 }
-
-const folderExists = (path: string): boolean =>
-  Effect.runSync(
-    Effect.try(() => statSync(path).isDirectory()).pipe(Effect.orElseSucceed(() => false)),
-  )
 
 // Whether the command line is one simple command of a host program: no pipe, list, redirection or
 // assignment around it. Its output is sent as it arrives, so a long build shows progress; any other
@@ -225,10 +207,6 @@ interface Run {
   readonly env: Readonly<Record<string, string>>
   /** Variables the shell cannot hold (see {@link VALID_NAME}), which a host program still gets. */
   readonly outsideEnv: Readonly<Record<string, string>>
-  readonly drives: ReadonlySet<string>
-  readonly platform: NodeJS.Platform
-  /** What starts a `.cmd` or `.bat` file on Windows. */
-  readonly cmdProgram: string
   readonly emit: ShellOptions["emit"]
   /** The output of the host programs that did not stream, in the order it arrived. */
   readonly log: Array<Emitted>
@@ -258,107 +236,53 @@ export const emittedOrder = (
   return separate || merged ? log.map((entry) => entry.bytes) : undefined
 }
 
-/**
- * How to start a host program: the file itself, or on Windows, for a `.cmd` or `.bat` file, which
- * only `cmd.exe` can run, `cmd.exe /d /s /c call <file> <args>` with the arguments quoted by the
- * rules of {@link cmdExeArguments}; an argument those rules refuse is a reason, not a launch.
- */
-export const hostLaunch = (
-  path: string,
-  args: ReadonlyArray<string>,
-  platform: NodeJS.Platform,
-  cmdProgram = "cmd.exe",
-):
-  | { readonly ok: true; readonly cmd: ReadonlyArray<string> }
-  | { readonly ok: false; readonly reason: string } => {
-  if (platform !== "win32" || !isBatchFile(path)) return { ok: true, cmd: [path, ...args] }
-  const launch = cmdExeArguments(path, args)
-  return launch.ok ? { ok: true, cmd: [cmdProgram, ...launch.args] } : launch
-}
-
-const isPathName = (name: string, platform: NodeJS.Platform): boolean =>
-  platform === "win32" ? name.toUpperCase() === "PATH" : name === "PATH"
-
 // The `PATH` a host program gets: the folders of the shell's `PATH` at that moment, which holds
-// what the command added to it, in the machine's spelling, and the places a launcher's `PATH` may
-// leave out after them.
+// what the command added to it, and the places a launcher's `PATH` may leave out after them.
 const childPath = (run: Run, shellPath: string | undefined): string =>
-  hostPathValue(
-    {
-      ...Object.fromEntries(
-        Object.entries(run.env).filter(([name]) => !isPathName(name, run.platform)),
-      ),
-      PATH: machinePath(shellPath, run.drives, run.platform),
-    },
-    run.platform,
-  )
+  hostPathValue({ ...run.env, PATH: machinePath(shellPath) })
 
 // The shell's `PATH` as the machine's: without the shell's own two folders (the first time they
 // appear, which is where `startPath` put them, so the order of the call's `PATH` stays as it was),
-// in the machine's spelling (`/c/bin` is `C:\bin` on Windows), rooted folders only, each once.
-const machinePath = (
-  value: string | undefined,
-  drives: ReadonlySet<string>,
-  platform: NodeJS.Platform,
-): string => {
+// rooted folders only, each once.
+const machinePath = (value: string | undefined): string => {
   const entries = (value ?? "").split(":")
   const own = SHELL_PATH.split(":")
   const at = entries.findIndex((_, index) =>
     own.every((entry, step) => entries[index + step] === entry),
   )
   const kept = at < 0 ? entries : [...entries.slice(0, at), ...entries.slice(at + own.length)]
-  const separator = pathFor(platform).delimiter
-  return pathFolders(
-    kept
-      .filter((folder) => folder !== "")
-      .map((folder) => toHostPath(folder, drives, platform))
-      .join(separator),
-    platform,
-  )
-    .filter((folder, index, all) => all.indexOf(folder) === index)
-    .join(separator)
+  return [...new Set(pathFolders(kept.join(":")))].join(":")
 }
 
 /** What a run left, as the `end` frame carries it. */
-export interface EndState {
-  /** The folder the run ended in, as the machine spells it (`C:\proj` on Windows). */
+interface EndState {
+  /** The folder the run ended in. */
   readonly cwd: string
   /** The variables the run changed; `PATH`, if it changed, as the machine's. */
   readonly changes: EnvChanges
 }
 
 /**
- * The state a run left, in the machine's spelling, which is what goes back to Pi and into the next
- * call: `cwd` is the shell's path (`/c/proj`) turned into the host's (`C:\proj`), and a `PATH` that
- * is not the one the run started with is reported as the host's folders, without the shell's own
- * (see {@link machinePath}). `before` and `after` are the shell's variables at the start and the
- * end, `startPath` the `PATH` the shell started with and `pathKey` the name the request spelled it
- * by.
+ * The state a run left, which is what goes back to Pi and into the next call: a `PATH` that is not
+ * the one the run started with is reported as the host's folders, without the shell's own (see
+ * {@link machinePath}). `before` and `after` are the shell's variables at the start and the end, and
+ * `startPath` the `PATH` the shell started with.
  */
-export const endState = (input: {
+const endState = (input: {
   readonly before: Readonly<Record<string, string>>
   readonly after: Readonly<Record<string, string>>
   readonly cwd: string
   readonly startPath: string
-  readonly pathKey: string | undefined
-  readonly drives: ReadonlySet<string>
-  readonly platform: NodeJS.Platform
 }): EndState => {
   const changes = envChanges(input.before, input.after)
   const finalPath = input.after["PATH"]
   return {
-    cwd: toHostPath(input.cwd, input.drives, input.platform),
+    cwd: input.cwd,
     // `PATH` is the shell's own (see `runShell`), so a change of it is reported as the machine's.
     changes:
       finalPath === undefined || finalPath === input.startPath
         ? changes
-        : {
-            ...changes,
-            set: {
-              ...changes.set,
-              [input.pathKey ?? "PATH"]: machinePath(finalPath, input.drives, input.platform),
-            },
-          },
+        : { ...changes, set: { ...changes.set, PATH: machinePath(finalPath) } },
   }
 }
 
@@ -383,18 +307,11 @@ const runHost = (
       ...(ctx.exportedEnv ?? Object.fromEntries(ctx.env)),
       PATH: childPath(run, ctx.env.get("PATH")),
     }
-    const launch = hostLaunch(
-      path,
-      args.map((arg) => toHostArgument(arg, run.drives, run.platform)),
-      run.platform,
-      run.cmdProgram,
-    )
-    if (!launch.ok) return yield* Effect.fail(new ShellFailed({ reason: launch.reason }))
     const proc = yield* Effect.try({
       try: () =>
         spawnProcess({
-          cmd: [...launch.cmd],
-          cwd: toHostPath(ctx.cwd, run.drives, run.platform),
+          cmd: [path, ...args],
+          cwd: ctx.cwd,
           env,
           stdin: stdin.length > 0 ? stdin : "ignore",
           stdout: "pipe",
@@ -485,10 +402,10 @@ const runJsExec = (
 /**
  * Runs one command in a fresh just-bash and reports it through `options.emit`: the output, then an
  * `end` frame with the exit code and the state the command left. The shell sees the host's files at
- * their real paths (on Windows each drive is a folder, `/c`); `/usr/bin` and `/bin` hold a stub for
- * each command, which is how just-bash finds a command, and its `PATH` is those two folders. What
- * it does not implement runs as the host program found on the call's `PATH` and the other places a
- * developer's tools live (see `hostSearchFolders`), started with the real `PATH`.
+ * their real paths; `/usr/bin` and `/bin` hold a stub for each command, which is how just-bash
+ * finds a command, and its `PATH` is those two folders. What it does not implement runs as the host
+ * program found on the call's `PATH` and the other places a developer's tools live (see
+ * `hostSearchFolders`), started with the real `PATH`.
  */
 export const runShell = (
   request: ShellRequest,
@@ -496,57 +413,31 @@ export const runShell = (
 ): Effect.Effect<void, ShellFailed> =>
   Effect.gen(function* () {
     yield* Effect.sync(installStableWaitAsync)
-    const platform = options.platform ?? process.platform
-    const windows = platform === "win32"
-    const folders = hostSearchFolders(request.env, platform)
-    const extensions = windows ? programExtensions(request.env) : []
-    const hosts = yield* scanHostPrograms(folders, platform, extensions)
+    const hosts = yield* scanHostPrograms(hostSearchFolders(request.env))
     // `getCommandNames` is typed as strings; they are the names `commands` takes.
     const coreNames = getCommandNames().filter(
       (name) => !UNAVAILABLE_BUILTINS.includes(name),
     ) as Array<CommandName>
     const plan = planCommands(hosts, [...coreNames, ...getJavaScriptCommandNames()])
-    const drives = new Set(
-      windows
-        ? DRIVE_ROOTS.filter((root) => folderExists(root)).map((root) =>
-            (root[0] ?? "").toLowerCase(),
-          )
-        : [],
-    )
     const outsideEnv: Record<string, string> = {}
     const shellEnv: Record<string, string> = {}
     for (const [name, value] of Object.entries(request.env))
       if (VALID_NAME.test(name)) shellEnv[name] = value
       else outsideEnv[name] = value
-    const pathKey = Object.keys(shellEnv).find((name) => isPathName(name, platform))
-    if (pathKey !== undefined) delete shellEnv[pathKey]
-    const startPath = [
-      SHELL_PATH,
-      ...pathFolders(variable(request.env, "PATH", platform), platform).map((folder) =>
-        toVirtualPath(folder, platform),
-      ),
-    ].join(":")
+    const startPath = [SHELL_PATH, ...pathFolders(request.env["PATH"])].join(":")
     shellEnv["PATH"] = startPath
-    const cwd = toVirtualPath(request.cwd, platform)
+    const { cwd } = request
     shellEnv["PWD"] = cwd
     const before = { ...shellEnv }
 
     // A name that is a path (`./prog`) is a host program when the file is one only the machine can run.
     const isHostProgram = (name: string): boolean =>
       plan.passthrough.has(name) ||
-      (name.includes("/") &&
-        programKind(
-          toHostPath(posix.resolve(cwd, name), drives, platform),
-          platform,
-          extensions,
-        ) === "native")
+      (name.includes("/") && programKind(resolve(cwd, name)) === "native")
     const run: Run = {
       streaming: isSingleHostCommand(request.command, isHostProgram),
       env: request.env,
       outsideEnv,
-      drives,
-      platform,
-      cmdProgram: variable(request.env, "ComSpec", platform) ?? "cmd.exe",
       emit: options.emit,
       log: [],
     }
@@ -565,25 +456,15 @@ export const runShell = (
       mountPoint,
       filesystem: new InMemoryFs(stubs),
     }))
-    const hostFs = (root: string) => new ReadWriteFs({ root, allowSymlinks: true })
     // The device guard sits below the launch wrapper: the guard asks the file system for real paths,
     // which would break the `exists`, `stat`, `readFile` sequence the launch wrapper watches for.
     const fs = withProgramLaunch(
       withNullDevice(
-        windows
-          ? new MountableFs({
-              base: new InMemoryFs(),
-              mounts: [
-                ...stubMounts,
-                ...[...drives].map((letter) => ({
-                  mountPoint: `/${letter}`,
-                  filesystem: hostFs(`${letter.toUpperCase()}:\\`),
-                })),
-              ],
-            })
-          : new MountableFs({ base: hostFs("/"), mounts: stubMounts }),
+        new MountableFs({
+          base: new ReadWriteFs({ root: "/", allowSymlinks: true }),
+          mounts: stubMounts,
+        }),
       ),
-      { toHost: (path) => toHostPath(path, drives, platform), platform, extensions },
     )
 
     const hostCommands = [...plan.passthrough, ...plan.aliases].map(([name, path]) =>
@@ -628,9 +509,6 @@ export const runShell = (
       after: left?.env ?? result.env,
       cwd: left?.cwd ?? result.env["PWD"] ?? cwd,
       startPath,
-      pathKey,
-      drives,
-      platform,
     })
     options.emit({ type: "end", exitCode: result.exitCode, ...ended })
   })

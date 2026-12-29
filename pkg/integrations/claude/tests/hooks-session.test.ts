@@ -480,10 +480,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     stderr: "",
     code: 0,
   })
-  /**
-   * The environment that points a child's temporary folder at `folder`: `TMPDIR` for POSIX, `TEMP`
-   * and `TMP` for Windows, which read neither `TMPDIR` nor anything else.
-   */
+  /** The environment that points a child's temporary folder at `folder`. */
   const temporaryIn = (folder: string) => ({ TMPDIR: folder, TEMP: folder, TMP: folder })
   /** Runs the hook with its own temporary folder, so markers of other tests cannot interfere. */
   const withMarkers = async (run: (env: Record<string, string>) => Promise<void>) => {
@@ -588,10 +585,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     })
   })
 
-  /**
-   * The marker folder of this user inside a temporary folder: named by the user id, or by the user
-   * name where the system has no user ids (Windows).
-   */
+  /** The marker folder of this user inside a temporary folder: named by the user id. */
   const folderIn = (temporary: string) =>
     join(
       temporary,
@@ -617,7 +611,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
       const folder = folderIn(env.TMPDIR!)
       const found = await lstat(folder)
       expect(found.isDirectory()).toBe(true)
-      // Windows keeps no POSIX mode or owner id: there only the real-directory check exists.
       expect(found.mode & 0o777).toBe(0o700)
       expect(found.uid).toBe(process.getuid?.() ?? found.uid)
       expect(await readdir(env.TMPDIR!)).toEqual([folder.slice(env.TMPDIR!.length + 1)])
@@ -652,8 +645,6 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     )
   })
 
-  // Windows has no mode bits to open to other users: `chmod` changes nothing there, and the folder
-  // check, which is mode and owner, applies only where the system has user ids.
   test("a marker folder open to other users is not used", async () => {
     await withBlocked(
       async (temporary) => {

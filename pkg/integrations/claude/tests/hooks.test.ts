@@ -5,7 +5,6 @@ import { dirname, join } from "node:path"
 
 import { $ } from "bun"
 
-import { toPosix } from "../../../core/src/domain/paths.ts"
 import { TELEMETRY_OFF } from "../../../runtime/tests/fixtures.ts"
 import { freshPlugin } from "./built.ts"
 import {
@@ -176,8 +175,7 @@ describe("hook commit-msg", () => {
       const hook = join(repo, ".git", "hooks", "commit-msg")
       await writeFile(
         hook,
-        // Git runs the hook with its own sh, which takes the wrapper's path as `$0`: with `/` only.
-        `#!/bin/sh\nexec "${toPosix(join(await freshPlugin(), "scripts", "holyagent"))}" hook commit-msg "$1"\n`,
+        `#!/bin/sh\nexec "${join(await freshPlugin(), "scripts", "holyagent")}" hook commit-msg "$1"\n`,
         { mode: 0o755 },
       )
       await writeFile(join(repo, "a.txt"), "a\n")
@@ -503,21 +501,16 @@ describe("hooks that need no state", () => {
 const wrapper = join(await freshPlugin(), "scripts", "holyagent")
 
 describe("the built wrapper", () => {
-  // The wrapper is a POSIX shell script: Windows runs no extensionless script as a program, and the
-  // root starts it from Git Bash there. The tests do the same through the shell, naming the script
-  // with `/` only, since a `$0` without one reads as a bare name.
   const SH = "/bin/sh"
-  const script = toPosix(wrapper)
   /** The environment of a wrapper run: Bun first on the search path. */
   const withBun = (): Record<string, string> => ({
     ...TELEMETRY_OFF,
     ...pathEnv([BUN_FOLDER]),
     HOME: home,
-    USERPROFILE: home,
   })
 
   const call = async (name: string, payload: unknown, env: Record<string, string>) => {
-    const result = await $`${SH} ${script} hook ${name} < ${new Response(JSON.stringify(payload))}`
+    const result = await $`${SH} ${wrapper} hook ${name} < ${new Response(JSON.stringify(payload))}`
       .cwd(project)
       .env(env)
       .quiet()
@@ -536,7 +529,7 @@ describe("the built wrapper", () => {
       await writeFile(join(hostile, "evil.ts"), 'console.log("PRELOADED")\n')
       await writeFile(join(hostile, ".env"), "HOME=/nonexistent\n")
       const result =
-        await $`${SH} ${script} hook workflow < ${new Response('{"tool_name":"Bash"}')}`
+        await $`${SH} ${wrapper} hook workflow < ${new Response('{"tool_name":"Bash"}')}`
           .cwd(hostile)
           .env(withBun())
           .quiet()
@@ -557,7 +550,7 @@ describe("the built wrapper", () => {
       const env = { ...withBun(), CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_ENV_FILE: file }
       await call("session-start", { agent_type: "holyagent" }, env)
       const probe = '. "$1"; . "$1"; holyagent-cli help lease; echo "$PATH"'
-      const result = await $`${SH} -c ${probe} sh ${toPosix(file)}`.cwd(project).env(env).quiet()
+      const result = await $`${SH} -c ${probe} sh ${file}`.cwd(project).env(env).quiet()
       expect(result.stdout.toString()).toContain("lease status")
       expect(result.stdout.toString().split("plugin/scripts")).toHaveLength(2)
     } finally {
@@ -580,7 +573,7 @@ describe("the built wrapper", () => {
     const empty = await mkdtemp(join(tmpdir(), "holyagent-hook-nobun-"))
     try {
       for (const args of [["hook", "session-start"], ["hook", "workflow"], ["status"]]) {
-        const result = await $`${SH} ${script} ${args}`
+        const result = await $`${SH} ${wrapper} ${args}`
           .cwd(project)
           .env({ PATH: empty, HOME: empty })
           .quiet()
@@ -631,7 +624,7 @@ describe("the hooks as the host runs them", () => {
     if (program === null) throw new Error(`${entry.command} is not on PATH`)
     const child = Bun.spawn([program, ...entry.args.map(fill)], {
       cwd: project,
-      env: { PATH: path, HOME: home, USERPROFILE: home, ...extraEnv },
+      env: { PATH: path, HOME: home, ...extraEnv },
       stdin: new Response(typeof payload === "string" ? payload : JSON.stringify(payload)),
       stdout: "pipe",
       stderr: "pipe",

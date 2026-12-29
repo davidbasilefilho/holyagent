@@ -1,5 +1,5 @@
 import { lstatSync, statSync } from "node:fs"
-import nodePath, { dirname, join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -32,7 +32,6 @@ import {
 } from "@holyagent/core/config/capabilities.ts"
 import { type Config, defaultConfig } from "@holyagent/core/config/schema.ts"
 import { canonicalPiToolName, wordsFor } from "@holyagent/core/domain/host.ts"
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { justBashOn } from "@holyagent/core/pi/bash/settings.ts"
 import {
   enabledPiProviders,
@@ -803,8 +802,6 @@ export interface ExtensionOptions {
    * default. A test passes its own, so the process keeps its variables.
    */
   readonly env?: Record<string, string | undefined>
-  /** The path module of the platform the package is installed on; the process's own by default. */
-  readonly platformPath?: Pick<typeof nodePath, "join" | "sep">
   /** The platform the package is installed on; the process's own by default. */
   readonly platform?: NodeJS.Platform
   /**
@@ -860,10 +857,7 @@ export interface BunSearch {
   readonly env?: Readonly<Record<string, string | undefined>>
   /** Whether a regular file exists at the path; the file system's answer by default. */
   readonly exists?: (path: string) => boolean
-  /**
-   * Whether the file at the path has an executable bit; the file system's answer by default. Asked
-   * of POSIX candidates only, since Windows has no such bit.
-   */
+  /** Whether the file at the path has an executable bit; the file system's answer by default. */
   readonly executable?: (path: string) => boolean
 }
 
@@ -921,8 +915,6 @@ const ABSOLUTE_FOLDER = /^\//
  * a planted `bun`. A miss says where Bun was looked for.
  */
 export const findBun = (
-  _platform: NodeJS.Platform,
-  platformPath: Pick<typeof nodePath, "join">,
   { env = process.env, exists = isFile, executable = hasExecutableBit }: BunSearch = {},
   refusal: (program: string) => string | undefined = () => undefined,
 ): BunLookup => {
@@ -933,15 +925,14 @@ export const findBun = (
   const home = value("HOME")
   const installs = [
     ...new Set(
-      [
-        value("BUN_INSTALL"),
-        ...(home === undefined ? [] : [platformPath.join(home, ".bun")]),
-      ].flatMap((install) => (install === undefined ? [] : [platformPath.join(install, "bin")])),
+      [value("BUN_INSTALL"), ...(home === undefined ? [] : [join(home, ".bun")])].flatMap(
+        (install) => (install === undefined ? [] : [join(install, "bin")]),
+      ),
     ),
   ]
   const onPath = (value("PATH") ?? "").split(":").filter((folder) => ABSOLUTE_FOLDER.test(folder))
-  const searched = onPath.map((folder) => platformPath.join(folder, "bun"))
-  const candidates = [...searched, ...installs.map((folder) => platformPath.join(folder, "bun"))]
+  const searched = onPath.map((folder) => join(folder, "bun"))
+  const candidates = [...searched, ...installs.map((folder) => join(folder, "bun"))]
   const refused: Array<string> = []
   const program = candidates.find((candidate) => {
     if (!exists(candidate) || !executable(candidate)) return false
@@ -967,34 +958,27 @@ export const findBun = (
  * the project's `.env` and `bunfig.toml`, which the project could use to redirect the state folder
  * or preload code. Bun is started directly instead of through `sh`.
  */
-export const runtimeArgs = (
-  packageRoot: string,
-  platformPath: Pick<typeof nodePath, "join"> = nodePath,
-): ReadonlyArray<string> => scriptArgs(packageRoot, "holyagent.js", platformPath)
+export const runtimeArgs = (packageRoot: string): ReadonlyArray<string> =>
+  scriptArgs(packageRoot, "holyagent.js")
 
 /**
  * The Bun arguments that run one of the package's bundles from its `scripts` folder, with the same
  * flags as {@link runtimeArgs}: no env file and the empty Bun config. The shell process of the bash
  * tool is `just-bash.js`.
  */
-export const scriptArgs = (
-  packageRoot: string,
-  script: string,
-  platformPath: Pick<typeof nodePath, "join"> = nodePath,
-): ReadonlyArray<string> => [
-  ...bunFlags(platformPath.join(packageRoot, "scripts", "empty-bunfig.toml")),
-  platformPath.join(packageRoot, "scripts", script),
+export const scriptArgs = (packageRoot: string, script: string): ReadonlyArray<string> => [
+  ...bunFlags(join(packageRoot, "scripts", "empty-bunfig.toml")),
+  join(packageRoot, "scripts", script),
 ]
 
 /**
  * The Node arguments that run one of the package's bundles from its `scripts` folder: the Node
  * fallback of {@link scriptArgs}.
  */
-export const nodeScriptArgs = (
-  packageRoot: string,
-  script: string,
-  platformPath: Pick<typeof nodePath, "join"> = nodePath,
-): ReadonlyArray<string> => [...NODE_FLAGS, platformPath.join(packageRoot, "scripts", script)]
+export const nodeScriptArgs = (packageRoot: string, script: string): ReadonlyArray<string> => [
+  ...NODE_FLAGS,
+  join(packageRoot, "scripts", script),
+]
 
 // A notice is built from text a project or Pi printed, so it loses its control characters.
 const oneLine = (text: string): string => printable(text).replace(/\s+/g, " ").trim()
@@ -1213,7 +1197,6 @@ export const createExtension =
     deadlineMs = SESSION_DEADLINE_MS,
     graceMs = STOP_GRACE_MS,
     env = process.env,
-    platformPath = nodePath,
     platform = process.platform,
     bunSearch = {},
     node = nodeExecutable(),
@@ -1225,8 +1208,6 @@ export const createExtension =
     let bun: string | undefined
     // Whether the shell the model's commands run in finds that Bun by its bare name.
     let bunOnPath = true
-    // The text the model reads names the package folder with `/` only, for the same reason.
-    const root = toPosix(packageRoot, platformPath.sep)
     const isChild = () => childAgent(pi.getSessionName()) !== undefined
     let held: Held | undefined
     // Every collection started and not yet ended, the stopped ones included: their commands are
@@ -1285,7 +1266,7 @@ export const createExtension =
       | { readonly ok: true; readonly program: string }
       | { readonly ok: false; readonly reason: string; readonly refused: boolean } => {
       if (bun === undefined) {
-        const lookup = findBun(platform, platformPath, bunSearch)
+        const lookup = findBun(bunSearch)
         if (!lookup.found) return { ok: false, reason: lookup.looked, refused: lookup.refused }
         bun = lookup.program
         bunOnPath = lookup.onPath
@@ -1309,7 +1290,7 @@ export const createExtension =
           readonly fallback?: { readonly reason: string; readonly refused: boolean }
         }
       | { readonly ok: false; readonly reason: string } => {
-      const argv = [...scriptArgs(packageRoot, script, platformPath), ...rest]
+      const argv = [...scriptArgs(packageRoot, script), ...rest]
       const found = bunFor()
       if (!found.ok)
         return node === undefined
@@ -1317,22 +1298,22 @@ export const createExtension =
           : {
               ok: true,
               program: node,
-              args: [...nodeScriptArgs(packageRoot, script, platformPath), ...rest],
+              args: [...nodeScriptArgs(packageRoot, script), ...rest],
               fallback: { reason: found.reason, refused: found.refused },
             }
       return { ok: true, program: found.program, args: argv }
     }
 
-    // The program the model's commands name for the agent CLI, with `/` separators: the Node that
-    // runs Pi when no Bun is found, or the full path of a Bun found where a shell would not look
-    // (`~/.bun/bin` of a Pi started from a desktop, whose shell has no such `PATH`); nothing while
-    // the bare name `bun` finds it, so the commands name Bun.
+    // The program the model's commands name for the agent CLI: the Node that runs Pi when no Bun is
+    // found, or the full path of a Bun found where a shell would not look (`~/.bun/bin` of a Pi
+    // started from a desktop, whose shell has no such `PATH`); nothing while the bare name `bun`
+    // finds it, so the commands name Bun.
     const modelRuntime = (): { readonly node?: string; readonly bun?: string } => {
       const found = bunFor()
-      if (!found.ok) return node === undefined ? {} : { node: toPosix(node, platformPath.sep) }
-      return bunOnPath ? {} : { bun: toPosix(found.program, platformPath.sep) }
+      if (!found.ok) return node === undefined ? {} : { node }
+      return bunOnPath ? {} : { bun: found.program }
     }
-    const fill = (text: string) => fillPackageRoot(text, packageRoot, platformPath, modelRuntime())
+    const fill = (text: string) => fillPackageRoot(text, packageRoot, modelRuntime())
 
     // The bash tool's shell: the package's `scripts/just-bash.js`, started in the package's folder
     // like every other program, on Bun found the same way as for the CLI or else on Node. It is
@@ -1344,7 +1325,6 @@ export const createExtension =
     const bash = createBash(pi, {
       active: () => held?.justBash === true,
       launch: shellLaunch,
-      platform,
     })
 
     // The top of the work tree holds the project's config; outside git the project folder does, and
@@ -1607,7 +1587,7 @@ export const createExtension =
             : undefined
           const content = piContext(
             role,
-            root,
+            packageRoot,
             state,
             activePiFamily(
               model,
@@ -2053,7 +2033,7 @@ export const createExtension =
     // and the listed variant at the next reload; the prompts name the family's own paths.
     pi.on("resources_discover", (_event, ctx) => ({
       skillPaths: [
-        platformPath.join(
+        join(
           packageRoot,
           ...familySkills(activePiFamily(ctx.model, undefined) ?? DEFAULT_PI_FAMILY).split("/"),
         ),

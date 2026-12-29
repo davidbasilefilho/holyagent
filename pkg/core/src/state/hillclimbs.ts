@@ -5,7 +5,6 @@ import { Clock, Effect, Schema } from "effect"
 
 import { sha256 } from "../domain/hillclimb-skill.ts"
 import { Hillclimb, HillclimbName } from "../domain/hillclimb.ts"
-import { toPosix } from "../domain/paths.ts"
 import { Text, Timestamp } from "../domain/primitives.ts"
 import { CorruptRecord } from "./errors.ts"
 import { commitFile, encodeJson, hasCode, io, readJson, readText } from "./files.ts"
@@ -117,7 +116,6 @@ export const readHillclimbs = (directory: string) =>
       "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it",
     )
     const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(
-      Effect.map((paths) => paths.map((path) => toPosix(path))),
       Effect.catchIf(
         (error) => hasCode(error.cause, "ENOENT"),
         () => Effect.succeed([] as ReadonlyArray<string>),

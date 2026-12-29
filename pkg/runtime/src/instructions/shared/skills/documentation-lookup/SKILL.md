@@ -11,7 +11,7 @@ Memory goes stale and docs for a neighboring version often lie. Always check the
 
 Use `ctx7 library` to locate the library id and `ctx7 docs` to query it (`ctx7 --help` for flags). Never put credentials or private project details into queries.
 
-Always run `ctx7` with disposable `HOME`, `USERPROFILE`, and XDG directories and without inherited Context7 environment variables—otherwise it can pick up the person's own account. If the host cannot isolate it, skip `ctx7`, read primary vendor documentation instead, and note that `ctx7` was not checked.
+Always run `ctx7` with disposable `HOME` and XDG directories and without inherited Context7 environment variables—otherwise it can pick up the person's own account. If the host cannot isolate it, skip `ctx7`, read primary vendor documentation instead, and note that `ctx7` was not checked.
 
 ## When `ctx7` is missing or off `PATH`
 

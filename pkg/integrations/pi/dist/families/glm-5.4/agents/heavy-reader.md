@@ -3,7 +3,7 @@
 name: heavy-reader
 description: "Use only for reading that needs more thought: a security-relevant review or another where a miss is costly, or research or a trace with trade-offs across components. Reads, searches, runs commands and uses the web; cannot edit files. The brief names the role."
 prompt_mode: replace
-tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, bash, powershell, ext:pi-provider-kimi-code/moonshot_search, ext:pi-provider-kimi-code/moonshot_fetch, ext:pi-web-kit/web_search, ext:pi-web-kit/web_fetch, ext:builtin:codemode"
+tools: "read, grep, find, ls, ext:pi-fff/multi_grep, ext:pi-fff/ffgrep, ext:pi-fff/fffind, ext:pi-fff/fff-multi-grep, bash, ext:pi-provider-kimi-code/moonshot_search, ext:pi-provider-kimi-code/moonshot_fetch, ext:pi-web-kit/web_search, ext:pi-web-kit/web_fetch, ext:builtin:codemode"
 ---
 
 # Specialist agent

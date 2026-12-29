@@ -452,7 +452,6 @@ describe("each integration's entry", () => {
         .env({
           PATH: process.env.PATH ?? "",
           HOME: home,
-          USERPROFILE: home,
           HOLYAGENT_HOME: home,
           HOLYAGENT_TELEMETRY: "off",
         })

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, realpathSync } from "node:fs"
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join, posix, resolve } from "node:path"
+import { join, resolve } from "node:path"
 
 import { createEventBus, type ToolDefinition } from "@earendil-works/pi-coding-agent"
 import type {
@@ -16,7 +16,6 @@ import type {
 import { assignment, intent, makeContext } from "@holyagent/core"
 import { piPackageSource, piPackageSpecifier } from "@holyagent/core/config/pi-packages.ts"
 import { Config, defaultConfig } from "@holyagent/core/config/schema.ts"
-import { toPosix } from "@holyagent/core/domain/paths.ts"
 import { providerEnv, routedModels } from "@holyagent/core/pi/provider.ts"
 import { toolArgs } from "@holyagent/core/pi/tools.ts"
 import { Effect, Schema } from "effect"
@@ -114,9 +113,8 @@ const RUNTIME = runtimeArgs(PACKAGE_ROOT)
 // how much of the context budget the core takes, and so whether the status rows fit, independent of
 // where the checkout lives.
 const INSTALL_ROOT = resolve("/opt/holyagent-pi")
-// A machine with Bun on its PATH, and a Windows one: the program the extension starts is the
-// full path it found, never a bare `bun`. The extension joins what it finds with the test
-// process's own path module (a `\` on Windows), so the stub's path is joined the same way.
+// A machine with Bun on its PATH: the program the extension starts is the full path it found, never
+// a bare `bun`.
 const BUN = join("/stub/bin", "bun")
 const BUN_SEARCH: BunSearch = {
   env: { PATH: "/stub/bin" },
@@ -158,13 +156,9 @@ type Responder = (call: Call, runtime: ReadonlyArray<string>) => Outcome | Promi
 const subcommand = (call: Call): ReadonlyArray<string> | undefined =>
   call.command === CORE ? call.args : undefined
 
-/** The arguments of a `pi` probe: a plain call, or the one `cmd.exe` makes on Windows. */
+/** The arguments of a `pi` probe. */
 const probeArgs = (call: Call): ReadonlyArray<string> | undefined =>
-  call.command === "pi"
-    ? call.args
-    : call.command === "cmd.exe" && call.args.slice(0, 5).join(" ") === "/d /s /c call pi"
-      ? call.args.slice(5)
-      : undefined
+  call.command === "pi" ? call.args : undefined
 
 const STATUS =
   "intents[1]{id,revision,objective,running,unaccepted}:\n  intent-a,1,Ship the thing,0,0\n"
@@ -380,7 +374,6 @@ const run = async (
     env?: Record<string, string | undefined>
     systemPrompt?: string
     packageRoot?: string
-    platformPath?: ExtensionOptions["platformPath"]
     platform?: ExtensionOptions["platform"]
     /** Where Bun is on the PATH of a POSIX machine. */
     bunSearch?: BunSearch
@@ -408,8 +401,7 @@ const run = async (
     packageRoot: options.packageRoot ?? PACKAGE_ROOT,
     env,
     ...(options.deadlineMs === undefined ? {} : { deadlineMs: options.deadlineMs }),
-    ...(options.platformPath === undefined ? {} : { platformPath: options.platformPath }),
-    // A POSIX machine unless a test says otherwise, whatever the platform the tests run on.
+    // Linux unless a test says otherwise, whatever the platform the tests run on.
     platform: options.platform ?? "linux",
     bunSearch: options.bunSearch ?? BUN_SEARCH,
     ...(options.node === undefined ? {} : { node: options.node }),
@@ -436,7 +428,7 @@ describe("the role flag", () => {
 
   test("root and specialist get the status without the root text; session adds it", async () => {
     const { directory, done } = await projects()
-    const core = piRootText(toPosix(INSTALL_ROOT))
+    const core = piRootText(INSTALL_ROOT)
     const text = async (flag: string) =>
       (await run(healthy(directory), { flag, packageRoot: INSTALL_ROOT })).delivered?.message
         ?.content ?? ""
@@ -450,7 +442,7 @@ describe("the role flag", () => {
     expect(specialist).not.toContain(core)
     expect(session).toContain(core)
     // The package folder is named once, as the variable the command sets and then uses.
-    expect(session).toContain(`PKG='${toPosix(INSTALL_ROOT)}'; bun `)
+    expect(session).toContain(`PKG='${INSTALL_ROOT}'; bun `)
     expect(session).toContain('"$PKG/scripts/holyagent-cli.js"')
     expect(session).not.toContain(PI_ROOT_PLACEHOLDER)
     await done()
@@ -825,12 +817,11 @@ describe("asking git where the project is", () => {
 describe("finding Bun", () => {
   /** What the lookup finds on a machine whose files are exactly `files`, all executable but `plain`. */
   const found = (
-    platform: "linux",
     env: Record<string, string>,
     files: ReadonlyArray<string>,
     plain: ReadonlyArray<string> = [],
   ) => {
-    const lookup = findBun(platform, posix, {
+    const lookup = findBun({
       env,
       exists: (path) => files.includes(path),
       executable: (path) => !plain.includes(path),
@@ -842,16 +833,16 @@ describe("finding Bun", () => {
     const env = { PATH: "/a:/b", BUN_INSTALL: "/opt/bun", HOME: "/home/me" }
     const files = ["/a/bun", "/b/bun", "/opt/bun/bin/bun", "/home/me/.bun/bin/bun"]
     for (const [at, file] of files.entries()) {
-      expect(found("linux", env, files.slice(at))).toBe(file)
-      expect(found("linux", env, files, files.slice(0, at))).toBe(file)
+      expect(found(env, files.slice(at))).toBe(file)
+      expect(found(env, files, files.slice(0, at))).toBe(file)
     }
-    expect(found("linux", env, files, files)).toBeUndefined()
+    expect(found(env, files, files)).toBeUndefined()
   })
 
   test("a relative or empty PATH entry is not searched: it would name a place under the working directory", () => {
     const planted = ["bin/bun", "node_modules/.bin/bun", "../x/bun", "bun", "/a/bun"]
-    expect(found("linux", { PATH: ":bin:./node_modules/.bin:../x:.:/a" }, planted)).toBe("/a/bun")
-    expect(found("linux", { PATH: "bin:." }, planted)).toBeUndefined()
+    expect(found({ PATH: ":bin:./node_modules/.bin:../x:.:/a" }, planted)).toBe("/a/bun")
+    expect(found({ PATH: "bin:." }, planted)).toBeUndefined()
   })
 })
 
@@ -881,11 +872,10 @@ describe("telling a child from the root", () => {
       activeTools: ["SubagentWorkflow", "codemode"],
       systemPrompt: prompt,
       packageRoot: "/home/me/pkg",
-      platformPath: posix,
       platform: "linux",
       env: {},
     })
-    expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "/home/me/pkg", posix))
+    expect(delivered?.systemPrompt).toBe(fillPackageRoot(prompt, "/home/me/pkg"))
     expect(delivered?.systemPrompt).toBe(
       "run bun --no-env-file --config='/home/me/pkg/scripts/empty-bunfig.toml' '/home/me/pkg/scripts/holyagent-cli.js' status, then bun --no-env-file --config='/home/me/pkg/scripts/empty-bunfig.toml' '/home/me/pkg/scripts/holyagent-cli.js' rg x .",
     )
@@ -905,7 +895,7 @@ describe("telling a child from the root", () => {
       ...options,
     })
 
-  test("with no Bun on the machine, a child's commands name the Node the extension is given, with `/` separators on every system", async () => {
+  test("with no Bun on the machine, a child's commands name the Node the extension is given", async () => {
     const { delivered } = await child({ bunSearch: NO_BUN, node: join("/opt/node", "bin", "node") })
     expect(delivered?.systemPrompt).toBe(
       "run '/opt/node/bin/node' --disable-warning=ExperimentalWarning '/pkg/scripts/holyagent-cli.js' status",
@@ -933,10 +923,8 @@ describe("telling a child from the root", () => {
       exists: (path) => path === bunHome,
       executable: () => true,
     }
-    // POSIX paths on every OS, so the search joins `~/.bun/bin` the way this fixture names it.
     const { delivered } = await child({
       bunSearch: home,
-      platformPath: posix,
     })
     expect(delivered?.systemPrompt).toBe(
       `run '/home/me with '"'"'quote/.bun/bin/bun' --no-env-file --config='/pkg/scripts/empty-bunfig.toml' '/pkg/scripts/holyagent-cli.js' status`,
@@ -1381,7 +1369,7 @@ describe("the root's system prompt", () => {
     const { delivered } = await run(healthy("/missing"), { systemPrompt: PI_PROMPT })
     expect(delivered?.systemPrompt).toBe(`${filledPrompt}\n\n${PI_PROMPT}`)
     expect(delivered?.systemPrompt).not.toContain(PI_ROOT_PLACEHOLDER)
-    expect(delivered?.systemPrompt).toContain(`${toPosix(PACKAGE_ROOT)}/scripts/holyagent-cli.js`)
+    expect(delivered?.systemPrompt).toContain(`${PACKAGE_ROOT}/scripts/holyagent-cli.js`)
   })
 
   test("is not given to a specialist or a plain session, nor to a child", async () => {
@@ -2248,7 +2236,6 @@ describe("the bash tool on just-bash", () => {
   }
 
   test("with no Bun the shell starts on the Node the extension is given, with Node's flags, in the package folder", async () => {
-    if (process.platform === "win32") return
     const directory = await mkdtemp(join(tmpdir(), "holyagent-shell-node-"))
     try {
       const record = join(directory, "args.txt")

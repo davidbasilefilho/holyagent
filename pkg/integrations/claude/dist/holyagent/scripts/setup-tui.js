@@ -7574,11 +7574,8 @@ var BILLION_CONTEXT_GUARDRAILS_FILE = {
 var FFF_OVERRIDE_SETTINGS = { mode: "override", enableHomeDirScanning: false };
 var FFF_NATIVE_HOSTS = [
   "darwin-arm64",
-  "darwin-x64",
   "linux-arm64",
   "linux-x64",
-  "win32-arm64",
-  "win32-x64",
   "android-arm64"
 ];
 

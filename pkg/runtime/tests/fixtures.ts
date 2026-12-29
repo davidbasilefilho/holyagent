@@ -22,7 +22,7 @@ export const after = (minutes: number): string =>
 
 /**
  * The timeout of a test that starts the CLI or a bundle as a process: cold starts of the unbundled
- * CLI stall for long stretches on the slow Windows runners.
+ * CLI stall for long stretches on slow CI runners.
  */
 export const PROCESS_TIMEOUT_MS = 30_000
 

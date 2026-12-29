@@ -2,8 +2,6 @@ import { afterAll, afterEach, setDefaultTimeout } from "bun:test"
 import { appendFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { fromGitPath } from "@holyagent/core/domain/paths.ts"
-
 import { PROCESS_TIMEOUT_MS } from "./fixtures.ts"
 import {
   cleanup,
@@ -20,9 +18,9 @@ import {
 
 /**
  * Removing the scratch directories of the large-tree test (3000 files in the work tree and again in
- * the state worktree) took longer than Bun's 5 second hook default on the Windows runner. Bun reads
- * a hook's default when the hook is registered, so the hook below is registered after the default
- * is raised and also carries its own limit; this one fires first and names what was too slow.
+ * the state worktree) took longer than Bun's 5 second hook default on a slow CI runner. Bun reads a
+ * hook's default when the hook is registered, so the hook below is registered after the default is
+ * raised and also carries its own limit; this one fires first and names what was too slow.
  */
 const removeScratch = () => {
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -98,8 +96,7 @@ export const stateTree = async (dir: string, branch = STATE) => {
   const block = blocks.find((text) => text.includes(`\nbranch refs/heads/${branch}`))
   const path = block?.split("\n")[0]?.replace("worktree ", "")
   if (path === undefined) throw new Error(`no worktree has ${branch} checked out`)
-  // Git prints `C:/repo/...` on Windows; the commands name the same folder with backslashes.
-  return fromGitPath(path)
+  return path
 }
 
 /** The lines of a command's output, without the empty ones. */
@@ -180,7 +177,7 @@ export const cloneOf = async (remote: string) => {
  */
 export const useStateRepos = () => {
   // Every test runs a dozen or more git processes in branch mode, and process creation is slow enough
-  // on the CI runners (2 to 5 seconds a test on Windows, close to 5 on macOS) to pass Bun's 5 second
+  // on the CI runners (close to 5 seconds a test on macOS) to pass Bun's 5 second
   // default; a slow test there is not a hung one.
   setDefaultTimeout(30_000)
   afterAll(() => setDefaultTimeout(30_000))

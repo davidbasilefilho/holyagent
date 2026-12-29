@@ -75,7 +75,6 @@ const setup = (
         cwd: home,
         env: {
           HOME: home,
-          USERPROFILE: home,
           CLAUDE_CONFIG_DIR: join(home, "claude"),
           CODEX_HOME: join(home, "codex"),
           PATH: [join(home, "bin"), dirname(process.execPath)].join(delimiter),

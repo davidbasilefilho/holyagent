@@ -26,7 +26,6 @@ const readJson = async () =>
 
 const environment = (extra: Record<string, string> = {}) => ({
   HOME: home,
-  USERPROFILE: home,
   CLAUDE_CONFIG_DIR: join(home, ".claude"),
   PATH: [join(home, "bin"), dirname(process.execPath)].join(delimiter),
   TERM: "xterm",

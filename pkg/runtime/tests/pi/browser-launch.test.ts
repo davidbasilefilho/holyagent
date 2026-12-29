@@ -118,7 +118,7 @@ const options = (overrides: Partial<BrowserServerOptions> = {}): BrowserServerOp
   chromium: "/opt/pw-browsers/chromium",
   chromiumFix: CHROMIUM_FIX,
   server: BROWSER_USE_MCP_SERVER,
-  // A wall-clock budget: the fakes answer at once, but a loaded runner (Windows CI) can take more
+  // A wall-clock budget: the fakes answer at once, but a loaded runner can take more
   // than tens of milliseconds to schedule the polls. Tests of the timeout itself set their own.
   readyTimeoutMs: 5_000,
   pollMs: 1,
@@ -206,12 +206,9 @@ describe("the browser-use server's environment", () => {
       expect(env).not.toHaveProperty(name)
   })
 
-  test("names are matched without regard to case, as Windows spells them, and the list holds nothing that redirects a package source", () => {
-    expect(
-      serverEnvironment({ Path: "C:\\bin", SystemRoot: "C:\\Windows" }, PORT, folders),
-    ).toMatchObject({
-      Path: "C:\\bin",
-      SystemRoot: "C:\\Windows",
+  test("names are matched without regard to case, and the list holds nothing that redirects a package source", () => {
+    expect(serverEnvironment({ https_proxy: "http://proxy" }, PORT, folders)).toMatchObject({
+      https_proxy: "http://proxy",
     })
     expect(
       SERVER_ENVIRONMENT_ALLOWLIST.filter((name) =>
@@ -442,7 +439,6 @@ describe("the real machine", () => {
     expect(error.message).toContain("cannot start /holyagent/no/such/program")
   })
   describe("stopping a process group", () => {
-    const posix = process.platform === "win32" ? test.skip : test
     const helper = async (script: string) => {
       const directory = await mkdtemp(join(tmpdir(), "holyagent-browser-test-"))
       made.push(directory)
@@ -483,7 +479,7 @@ describe("the real machine", () => {
       throw new Error(`no pid in ${pidFile}`)
     }
 
-    posix("ends the leader and the helpers in its group", async () => {
+    test("ends the leader and the helpers in its group", async () => {
       const { running, pidFile } = await helper("sleep 60 & echo $! > PIDFILE; wait")
       const pid = await pidOf(pidFile)
       await Effect.runPromise(running.stop)
@@ -491,20 +487,17 @@ describe("the real machine", () => {
       expect(await gone(pid)).toBe(true)
     })
 
-    posix(
-      "still signals the group after the leader exited, which kills a helper that ignores SIGTERM",
-      async () => {
-        const { running, pidFile } = await helper(
-          "(trap '' TERM; sleep 60) & echo $! > PIDFILE; exit 0",
-        )
-        const pid = await pidOf(pidFile)
-        expect(await Effect.runPromise(running.exited)).toBe(0)
-        const started = performance.now()
-        await Effect.runPromise(running.stop)
-        expect(performance.now() - started).toBeLessThan(2_000)
-        expect(await gone(pid)).toBe(true)
-      },
-    )
+    test("still signals the group after the leader exited, which kills a helper that ignores SIGTERM", async () => {
+      const { running, pidFile } = await helper(
+        "(trap '' TERM; sleep 60) & echo $! > PIDFILE; exit 0",
+      )
+      const pid = await pidOf(pidFile)
+      expect(await Effect.runPromise(running.exited)).toBe(0)
+      const started = performance.now()
+      await Effect.runPromise(running.stop)
+      expect(performance.now() - started).toBeLessThan(2_000)
+      expect(await gone(pid)).toBe(true)
+    })
 
     test("signals nothing for a pid that is no child's", async () => {
       const kill = spyOn(process, "kill")

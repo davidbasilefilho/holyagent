@@ -30,8 +30,7 @@ export const claudeRootOf = (call: Pick<Call, "env">): Effect.Effect<string | un
 export const putOnPath = (env: Call["env"]) => {
   const { CLAUDE_PLUGIN_ROOT: root, CLAUDE_ENV_FILE: file } = env
   if (!root || !file) return Effect.void
-  // Git Bash separates the PATH with `:`, so a drive is written its way: /c/ for C:/.
-  const folder = `${root.replaceAll("\\", "/").replace(/^([A-Za-z]):\//, "/$1/")}/scripts`
+  const folder = `${root}/scripts`
   const quoted = `'${folder.replaceAll("'", "'\\''")}'`
   return io(file, () =>
     appendFile(

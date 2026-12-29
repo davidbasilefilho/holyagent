@@ -88,9 +88,7 @@ export const excludeFile = async (dir: string) =>
  * it once, at the top level of the test file.
  */
 export const useModeRepos = () => {
-  // Tests that run git processes: process creation on Windows is slow enough on the CI runner to
-  // pass Bun's 5 second default, and a slow test there is not a hung one. Linux and macOS keep the
-  // default.
+  // Git-heavy tests run close to the 5 second default on the macOS runner; slow is not hung.
   afterAll(() => setDefaultTimeout(30_000))
   afterEach(cleanup)
   for (const { empty, recorded } of templates) {

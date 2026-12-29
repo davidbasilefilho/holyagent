@@ -67,12 +67,7 @@ beforeEach(async () => {
   const stub = join(home, "fake-codex.js")
   await Bun.write(stub, FAKE_CODEX)
   const launcher = join(bin, "codex")
-  await Bun.write(
-    launcher,
-    process.platform === "win32"
-      ? `@echo off\r\n"${process.execPath}" "${stub}" %*\r\nexit /b %errorlevel%\r\n`
-      : `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`,
-  )
+  await Bun.write(launcher, `#!/bin/sh\nexec "${process.execPath}" "${stub}" "$@"\n`)
   await chmod(launcher, 0o755)
 })
 afterEach(() => remove())
@@ -89,10 +84,7 @@ const publicCli = (
       cwd: home,
       env: {
         HOME: home,
-        USERPROFILE: home,
         PATH: [bin, dirname(process.execPath)].join(delimiter),
-        SystemRoot: process.env["SystemRoot"],
-        WINDIR: process.env["WINDIR"],
         TERM: "xterm",
         ...extra,
       },

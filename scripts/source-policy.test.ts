@@ -245,7 +245,6 @@ const DIRECT_SPAWNS: Readonly<Record<string, string>> = {
   "pkg/runtime/tests/setup-cli.test.ts": HANDLE,
   "pkg/runtime/tests/setup-codex-tui-profile.test.ts": HANDLE,
   "pkg/runtime/tests/setup-scope.test.ts": ONE_SHOT,
-  "pkg/runtime/tests/state-long-path.test.ts": ONE_SHOT,
   "pkg/runtime/tests/store.test.ts": HANDLE,
   "pkg/runtime/tests/telemetry-security.test.ts": ONE_SHOT,
   "scripts/benchmark/capture.ts": HANDLE,

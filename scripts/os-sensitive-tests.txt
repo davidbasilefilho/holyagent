@@ -9,7 +9,6 @@
 # A line may end in ` :: <pattern>` to run only the tests of that file whose full name matches it.
 
 # Paths, separators and long paths
-pkg/runtime/tests/state-long-path.test.ts
 pkg/runtime/tests/strict-lookup.test.ts
 scripts/prepare-dev.test.ts
 scripts/bump-version.test.ts

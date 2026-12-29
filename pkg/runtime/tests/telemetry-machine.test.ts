@@ -74,9 +74,6 @@ describe("the id file every harness of a machine agrees on", () => {
     expect(sharedMachineFile({ HOME: "/home/a" })).toBe(
       join("/home/a", ".holyagent", "telemetry", MACHINE_FILE),
     )
-    expect(sharedMachineFile({ USERPROFILE: "C:\\Users\\a" })).toContain(
-      join(".holyagent", "telemetry", MACHINE_FILE),
-    )
     expect(sharedMachineFile({ HOME: "/home/a", HOLYAGENT_HOME: "/elsewhere" })).toBe(
       join("/elsewhere", ".holyagent", "telemetry", MACHINE_FILE),
     )
@@ -160,7 +157,6 @@ describe("Claude Code, Pi and Codex on one machine", () => {
   const environmentOf = (harness: Harness): Record<string, string> => ({
     PATH: process.env.PATH ?? "",
     HOME: root,
-    USERPROFILE: root,
     CLAUDE_PLUGIN_DATA: claudeData(),
     PI_CODING_AGENT_DIR: piAgent(),
     CODEX_HOME: codexHome(),
@@ -275,8 +271,7 @@ describe("the id Pi and Codex make the shared id from", () => {
     await writeId(join(pi, MACHINE_FILE), OLD)
     await writeRuns(pi, OLD, "from the old id\n")
     await writeRuns(pi, NEW, "from the shared id\n")
-    // Deleting the file that was just joined fails, as it can on Windows while another process
-    // holds it open.
+    // Deleting the file that was just joined fails, as it can while another process holds it open.
     const real = nodeFs.rmSync
     const remove = spyOn(nodeFs, "rmSync").mockImplementation(((
       path: nodeFs.PathLike,
