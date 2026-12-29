@@ -13,8 +13,15 @@ pub fn Locked.message(it: Locked) -> str { "State is locked by another process. 
 @std.Json(rename_all: "camelCase")
 priv struct Owner { pid: u64, token: str, acquired_at: i64 }
 
-/// How long to wait for a lock. Whoever has it for longer hangs, so nobody waits for that one.
+/// How long to wait for the lock of the records.
 priv const LOCK_WAIT_MS: i64 = 30_000
+
+/// How a lock is waited for: that of the records is held for a commit, and `Long` is for what is held for a checkout.
+/// Whoever has it for as long as somebody waits hangs, so only a checkout is waited for then.
+@derive(Copy)
+priv enum Patience { Short, Long }
+
+priv const LONG_WAIT_MS: i64 = 60_000
 
 /// How long a lock without a readable owner counts as taken.
 priv const UNREADABLE_MS: i64 = 30_000
@@ -80,14 +87,15 @@ priv fn break_stale(path: str) -> () needs { Machine } fails { std.sys.IoError }
 }
 
 /// Takes the lock at `path` and answers its token. The folder is there.
-priv fn take_lock(path: str) -> str needs { Machine } fails { std.sys.IoError, Locked } {
+priv fn take_lock(path: str, patience: Patience = Patience.Short) -> str needs { Machine } fails { std.sys.IoError, Locked } {
     let token = random_id()?
-    let end = now_ms() + LOCK_WAIT_MS
+    let is_short = patience is .Short
+    let end = now_ms() + (if is_short { LOCK_WAIT_MS } else { LONG_WAIT_MS })
     while !claim(path, token)? {
         break_stale(path)?
-        let is_stuck = read_owner(path) is .Some(it) && now_ms() - it.acquired_at >= LOCK_WAIT_MS
+        let is_stuck = is_short && read_owner(path) is .Some(it) && now_ms() - it.acquired_at >= LOCK_WAIT_MS
         if is_stuck || now_ms() > end { fail Locked { path: path.clone() } }
-        std.sys.Clock.sleep(std.time.millis(25))
+        std.sys.Clock.sleep(std.time.millis(if is_short { 25 } else { 50 }))
     }
     token
 }
