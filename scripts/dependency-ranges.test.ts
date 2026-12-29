@@ -96,7 +96,7 @@ const peerNarrows = (specifier: string, requirements: ReadonlyArray<string>): bo
  * every release. The results site builds its Worker with it as a development dependency.
  */
 const nitroPrerelease = (file: string, field: string, name: string, range: string): boolean =>
-  file === "packages/designbench-app/package.json" &&
+  file === "apps/designbench-app/package.json" &&
   field === "devDependencies" &&
   name === "nitro" &&
   /^\^3\.0\.\d+-rc(?:\.\d+)?$/.test(range)
@@ -210,14 +210,14 @@ describe("the rule", () => {
     const nitro = "^3.0.261211-rc"
     expect(Bun.semver.satisfies("3.0.261211-rc", nitro)).toBe(true)
     expect(Bun.semver.satisfies("3.0.261211-rc", "^3.0.0-rc")).toBe(false)
-    const site = "packages/designbench-app/package.json"
+    const site = "apps/designbench-app/package.json"
     expect(problems(site, { devDependencies: { nitro } }, workspaces)).toEqual([])
     expect(problems(site, { dependencies: { nitro } }, workspaces)).toHaveLength(1)
     expect(
       problems(site, { devDependencies: { nitro: "3.0.261211-rc" } }, workspaces),
     ).toHaveLength(1)
     expect(
-      problems("packages/core/package.json", { devDependencies: { nitro } }, workspaces),
+      problems("pkg/core/package.json", { devDependencies: { nitro } }, workspaces),
     ).toHaveLength(1)
     expect(problems(site, { devDependencies: { other: nitro } }, workspaces)).toHaveLength(1)
   })

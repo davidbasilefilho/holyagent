@@ -48,11 +48,11 @@ One check surprises contributors: `scripts/repo-paths.test.ts` fails if any trac
 
 ## Repository layout
 
-- `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which replaces the hooks and commands of `packages/runtime` one at a time. It hands an input it cannot answer yet to the JavaScript one, and `tests/` compares the two. `workspace.blood` lists the Blood packages; open the `blood` skill before changing one.
-- `packages/core/`: shared domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
-- `packages/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
-- `packages/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
-- `packages/designbench-app/`: benchmark results site (TanStack Start, Elysia, and Drizzle on Cloudflare Workers and D1).
+- `apps/holyagent/`: the program written in [Blood](https://github.com/anomalyco/blood), which replaces the hooks and commands of `pkg/runtime` one at a time. It hands an input it cannot answer yet to the JavaScript one, and `tests/` compares the two. `workspace.blood` lists the Blood packages; open the `blood` skill before changing one.
+- `pkg/core/`: shared domain logic for Intents, Assignments, routing, state, config, setup, pricing, VCS, the Bun/Node layer (`src/platform/`), and machine leases (`src/lease/`).
+- `pkg/runtime/`: CLI commands, hooks, setup flows, telemetry, review prompts, and model instructions (`src/instructions/shared/`, per-family overrides, `t3-code.md`, `families.ts`, `skills.ts`, `skill-catalog.ts`).
+- `pkg/integrations/{claude,codex,agy,pi}/`: per-host generators and generated outputs (`dist/`, `dist-standalone/`).
+- `apps/designbench-app/`: benchmark results site (TanStack Start, Elysia, and Drizzle on Cloudflare Workers and D1).
 - `.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`: generated plugin marketplaces.
 - `scripts/`: task scripts, tests, and tooling for benchmarks, ablations, history metrics, pricing, and routing refreshes.
 - `benchmark/` and `evals/`: recorded benchmark rounds, baselines, and instruction eval cases.
@@ -102,24 +102,24 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 `.oxlintrc.json`, `.oxfmtrc.json`, and `tsconfig.json` configure the toolchain with zero warnings allowed:
 
-- **Effect in `packages/runtime/src`:** `async`, `await`, `new Promise`, `try`/`catch`, and `Promise.*` are forbidden. Use Effect and tagged errors; keep `Effect.runPromise` at integration boundaries.
-- **Process spawning:** runtime and CLI code must call `spawnProcess` or `spawnProcessSync` from `packages/core/src/platform/process.ts`. Scripts and tests use Bun Shell `$`. Direct `child_process` or `Bun.spawn` is allowed only in the audited allowlist enforced by `scripts/source-policy.test.ts`.
+- **Effect in `pkg/runtime/src`:** `async`, `await`, `new Promise`, `try`/`catch`, and `Promise.*` are forbidden. Use Effect and tagged errors; keep `Effect.runPromise` at integration boundaries.
+- **Process spawning:** runtime and CLI code must call `spawnProcess` or `spawnProcessSync` from `pkg/core/src/platform/process.ts`. Scripts and tests use Bun Shell `$`. Direct `child_process` or `Bun.spawn` is allowed only in the audited allowlist enforced by `scripts/source-policy.test.ts`.
 - **JSDoc:** all exported declarations require JSDoc comments (enforced via `eslint-plugin-jsdoc`).
 - **Target and formatting:** TypeScript target `ES2026`, no semicolons, 100 columns, sorted imports and `package.json` keys, and `bracketSameLine`.
 
 ## Instruction text
 
-All model-facing text starts from one shared source in `packages/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [packages/runtime/AGENTS.md](../../packages/runtime/AGENTS.md).
+All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Edit `shared/` first. Add a family-specific override under `packages/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
-2. Maintain skill discovery descriptions in `packages/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
-3. Run `mise run build` and compare the generated outputs across Claude Code (`packages/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `packages/integrations/codex/dist/`, `packages/runtime/src/setup/codex/instructions/`), Antigravity (`packages/runtime/src/setup/agy/instructions/` and deduplicated `packages/runtime/src/setup/instructions.generated.json`), and Pi (`packages/integrations/pi/dist/`, `dist-standalone/`).
+1. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+2. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
+3. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 
 See [Owned skills](owned-skills.md) for standalone skill markers and parity checks, and [Pi integration](pi-integration.md) for Pi bundle details.
 
 ## Code that runs on Node
 
-Everything launched by the Pi or Codex npm packages (`NODE_ENTRIES` in `scripts/node-runtime.ts`) must run on Node.js 22.13+ as well as Bun. Put shared runtime helpers in `packages/core/src/platform/` instead of calling `Bun.*` or ES2026 APIs that Node 22.13 lacks directly (`scripts/node-runtime.test.ts` enforces this). Write cross-runtime tests as `*.node.test.ts` and run them with `mise run test:node`. Features that require Bun (the interactive setup screen, `Bun.cron` telemetry scheduling, the cloud sync loop, and `ctx7` installation) fall back to plain lines or refuse with a message naming Bun on Node.
+Everything launched by the Pi or Codex npm packages (`NODE_ENTRIES` in `scripts/node-runtime.ts`) must run on Node.js 22.13+ as well as Bun. Put shared runtime helpers in `pkg/core/src/platform/` instead of calling `Bun.*` or ES2026 APIs that Node 22.13 lacks directly (`scripts/node-runtime.test.ts` enforces this). Write cross-runtime tests as `*.node.test.ts` and run them with `mise run test:node`. Features that require Bun (the interactive setup screen, `Bun.cron` telemetry scheduling, the cloud sync loop, and `ctx7` installation) fall back to plain lines or refuse with a message naming Bun on Node.
 
 ## Parallel work and machine limits
 
@@ -127,7 +127,7 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 ### Writer budget
 
-`assignment dispatch` (`packages/core/src/lease/`) checks two limits before starting a writer:
+`assignment dispatch` (`pkg/core/src/lease/`) checks two limits before starting a writer:
 
 - **Concurrency ceiling:** at most `min(2 × cores, freeMem / 1.5 GiB)` concurrent writers.
 - **Idle CPU check:** at least 1 core must be idle over a 250 ms sample, reserving 0.5 core for each writer started within the last minute.

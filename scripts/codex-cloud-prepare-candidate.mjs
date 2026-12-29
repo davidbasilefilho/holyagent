@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url"
 
 import { prepareCloud, trustedCloudTool } from "./codex-cloud-install.mjs"
 
-const packageDirectory = "packages/integrations/pi/dist"
+const packageDirectory = "pkg/integrations/pi/dist"
 const scripts = ["scripts/codex-cloud-prepare-candidate.mjs", "scripts/codex-cloud-install.mjs"]
 
 function prepareCandidate(revision, env) {

@@ -144,7 +144,7 @@ All telemetry keys live in your personal config only ([Telemetry](telemetry.md))
 
 ## Under the hood
 
-- **Schema and compatibility:** setting paths and types are validated against `packages/core/src/config/schema.ts`. Legacy `"vcs": null`, unlisted `vcs.api`, and legacy `pi.features.web: "off"` remain accepted.
+- **Schema and compatibility:** setting paths and types are validated against `pkg/core/src/config/schema.ts`. Legacy `"vcs": null`, unlisted `vcs.api`, and legacy `pi.features.web: "off"` remain accepted.
 - **Safe writes:** invalid changes are rejected before writing, writes are atomic to avoid corrupting concurrent edits, control characters are escaped in output, and symlinked project config files are refused.
 - **Agent CLI:** agents run `holyagent-cli settings`, which prints TOON records ([Agent CLI](agent-cli-output.md)).
 - **Pi capability implementation:** see [Capabilities registry](../maintain/pi-integration.md#capabilities-registry).

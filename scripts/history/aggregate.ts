@@ -47,6 +47,12 @@ export const titleTypeOf = (title: string) =>
 export const isIgnoredPath = (path: string, definitions: Definitions) =>
   definitions.ignoredPaths.some((pattern) => new RegExp(pattern).test(path))
 
+/**
+ * A path as the committed baselines name it: what was in `packages/` is in `pkg/` since 0.5.3, and
+ * a file is the same file on both sides of the move.
+ */
+const registeredPath = (path: string) => path.replace(/^pkg\//, "packages/")
+
 /** One commit of a pull request as GitHub lists it. */
 export interface RawCommit {
   readonly sha: string
@@ -217,7 +223,8 @@ export const buildRows = (input: RowInput): ReadonlyArray<Row> => {
   const byBranch = new Map<string, PullLink>()
   for (const link of latest.values()) byBranch.set(link.branch, link)
   const withoutFixes = input.pulls.toSorted(byMerge).map((pull): Row => {
-    const files = pull.fileList.length === pull.changedFiles ? pull.fileList : null
+    const files =
+      pull.fileList.length === pull.changedFiles ? pull.fileList.map(registeredPath) : null
     const authored = pull.commitList.map((commit) => commit.authorDate).toSorted()
     return {
       number: pull.number,

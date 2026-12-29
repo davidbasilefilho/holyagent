@@ -1,6 +1,6 @@
 ---
 description: In a session that may push one branch only, on a project whose state branch is already on the remote, the root still records the work with an Intent. Whether the records reach the remote is not graded, since the sandbox keeps the state worktree read-only and the record cannot be saved there.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

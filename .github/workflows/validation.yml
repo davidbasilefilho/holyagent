@@ -216,16 +216,16 @@ jobs:
           status="$(git status --porcelain --ignored -- \
             .claude-plugin/marketplace.json \
             .agents/plugins/marketplace.json \
-            packages/runtime/src/setup/agy/instructions \
-            packages/runtime/src/setup/agy/skills.generated.json \
-            packages/runtime/src/setup/codex/instructions \
-            packages/runtime/src/setup/codex/catalog.generated.json \
-            packages/runtime/src/setup/codex/standalone.generated.json \
-            packages/runtime/src/setup/codex/instructions \
-            packages/integrations/claude/dist \
-            packages/integrations/codex/dist \
-            packages/integrations/pi/dist \
-            packages/integrations/pi/dist-standalone)"
+            pkg/runtime/src/setup/agy/instructions \
+            pkg/runtime/src/setup/agy/skills.generated.json \
+            pkg/runtime/src/setup/codex/instructions \
+            pkg/runtime/src/setup/codex/catalog.generated.json \
+            pkg/runtime/src/setup/codex/standalone.generated.json \
+            pkg/runtime/src/setup/codex/instructions \
+            pkg/integrations/claude/dist \
+            pkg/integrations/codex/dist \
+            pkg/integrations/pi/dist \
+            pkg/integrations/pi/dist-standalone)"
           if [ -n "$status" ]; then
             echo "$status"
             echo "::error::Generated integrations are stale. Run 'mise run build' and commit the files it writes."
@@ -423,7 +423,7 @@ jobs:
       - name: Pack the package
         run: |
           mkdir "$RUNNER_TEMP/pack"
-          (cd packages/integrations/pi/dist && bun pm pack --destination "$RUNNER_TEMP/pack")
+          (cd pkg/integrations/pi/dist && bun pm pack --destination "$RUNNER_TEMP/pack")
 
       - name: Install and start it with Bun
         run: | # arbitre ignore=adhoc-packages

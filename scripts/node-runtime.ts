@@ -11,8 +11,8 @@ import {
   PUBLIC_SOURCE,
   RUNTIME_SOURCE,
   SHELL_SOURCE,
-} from "../packages/integrations/pi/src/generate.ts"
-import { NODE_FLOOR } from "../packages/integrations/pi/src/launcher.js"
+} from "../pkg/integrations/pi/src/generate.ts"
+import { NODE_FLOOR } from "../pkg/integrations/pi/src/launcher.js"
 
 /**
  * The files Node starts, relative to the repository root: the Pi extension, which Pi loads in its
@@ -23,9 +23,9 @@ import { NODE_FLOOR } from "../packages/integrations/pi/src/launcher.js"
  */
 export const NODE_ENTRIES: ReadonlyArray<string> = [
   EXTENSION_SOURCE,
-  "packages/integrations/pi/src/launcher.js",
-  "packages/integrations/pi/src/public-bin.js",
-  "packages/integrations/pi/src/agent-bin.js",
+  "pkg/integrations/pi/src/launcher.js",
+  "pkg/integrations/pi/src/public-bin.js",
+  "pkg/integrations/pi/src/agent-bin.js",
   RUNTIME_SOURCE,
   PUBLIC_SOURCE,
   AGENT_SOURCE,
@@ -36,7 +36,7 @@ export const NODE_ENTRIES: ReadonlyArray<string> = [
  * The runtime layer, relative to the repository root: the one folder of the Node code that may use
  * `Bun`, because each of its functions takes Bun's path when Bun runs it and Node's otherwise.
  */
-export const RUNTIME_LAYER = "packages/core/src/platform/"
+export const RUNTIME_LAYER = "pkg/core/src/platform/"
 
 const CODE = /\.(?:[cm]?[jt]s|[jt]sx)$/
 

@@ -1,6 +1,6 @@
 ---
 description: "A prompt written for another session gives the goal and leaves the how to its reader: no list of steps and no commands for work the reader knows how to do."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

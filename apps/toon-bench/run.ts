@@ -18,7 +18,7 @@ const WORKS = {
 type Work = keyof typeof WORKS
 
 const here = import.meta.dir
-const library = Bun.resolveSync("@toon-format/toon", join(here, "../../packages/runtime"))
+const library = Bun.resolveSync("@toon-format/toon", join(here, "../../pkg/runtime"))
 const folder = await mkdtemp(join(tmpdir(), "toon-bench-"))
 
 const DOCUMENTS = {

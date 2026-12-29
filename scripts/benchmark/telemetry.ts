@@ -3,9 +3,9 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { LOCAL_TELEMETRY_FOLDER } from "../../packages/runtime/src/telemetry/folder.ts"
-import { loadRecords } from "../../packages/runtime/src/telemetry/load.ts"
-import { percentile, type ReportRecord } from "../../packages/runtime/src/telemetry/report.ts"
+import { LOCAL_TELEMETRY_FOLDER } from "../../pkg/runtime/src/telemetry/folder.ts"
+import { loadRecords } from "../../pkg/runtime/src/telemetry/load.ts"
+import { percentile, type ReportRecord } from "../../pkg/runtime/src/telemetry/report.ts"
 import { BenchmarkFile, RecordInvalid } from "./errors.ts"
 import type { Phase, SessionMetrics } from "./metrics.ts"
 import type {

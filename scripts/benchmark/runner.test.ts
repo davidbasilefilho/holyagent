@@ -6,7 +6,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { recordRun } from "../../packages/runtime/src/telemetry/record.ts"
+import { recordRun } from "../../pkg/runtime/src/telemetry/record.ts"
 import {
   baselineSetup,
   holyagentSetup,
@@ -1114,7 +1114,7 @@ describe("telemetry of a run", () => {
             commit: "a".repeat(40),
             ref: "dev",
             channel: "release",
-            source: "packages/integrations/claude/dist/holyagent",
+            source: "pkg/integrations/claude/dist/holyagent",
             pluginHash: "e".repeat(64),
           },
         }

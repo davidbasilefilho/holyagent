@@ -46,21 +46,21 @@ hooks {
           argv = List(
             "git", "add", "-A", "--",
             ".claude-plugin/marketplace.json",
-            "packages/integrations/claude/dist",
+            "pkg/integrations/claude/dist",
             ".agents/plugins/marketplace.json",
-            "packages/integrations/codex/dist",
-            "packages/integrations/pi/dist",
-            "packages/integrations/pi/dist-standalone",
-            "packages/runtime/src/setup/agy/instructions",
-            "packages/runtime/src/setup/agy/skills.generated.json",
-            "packages/runtime/src/setup/instructions.generated.json",
+            "pkg/integrations/codex/dist",
+            "pkg/integrations/pi/dist",
+            "pkg/integrations/pi/dist-standalone",
+            "pkg/runtime/src/setup/agy/instructions",
+            "pkg/runtime/src/setup/agy/skills.generated.json",
+            "pkg/runtime/src/setup/instructions.generated.json",
           )
         }
       }
       ["codex-skills"] {
         depends = "generated"
         check = new Command {
-          argv = List("bun", "packages/runtime/scripts/codex-repository-skills.ts", "--stage")
+          argv = List("bun", "pkg/runtime/scripts/codex-repository-skills.ts", "--stage")
         }
       }
       ["versions"] {
@@ -69,10 +69,10 @@ hooks {
         check = new Command {
           argv = List(
             "git", "add", "--",
-            "packages/core/package.json",
-            "packages/runtime/package.json",
-            "packages/integrations/claude/package.json",
-            "packages/integrations/pi/package.json",
+            "pkg/core/package.json",
+            "pkg/runtime/package.json",
+            "pkg/integrations/claude/package.json",
+            "pkg/integrations/pi/package.json",
             "bun.lock",
           )
         }
@@ -85,8 +85,8 @@ hooks {
       ["attribution"] {
         check = new Command {
           argv = List(
-            "bun", "--no-env-file", "--config=packages/integrations/claude/dist/holyagent/scripts/empty-bunfig.toml",
-            "packages/integrations/claude/dist/holyagent/scripts/holyagent.js", "hook", "commit-msg", "{{commit_msg_file}}",
+            "bun", "--no-env-file", "--config=pkg/integrations/claude/dist/holyagent/scripts/empty-bunfig.toml",
+            "pkg/integrations/claude/dist/holyagent/scripts/holyagent.js", "hook", "commit-msg", "{{commit_msg_file}}",
           )
         }
       }

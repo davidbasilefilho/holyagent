@@ -1,6 +1,6 @@
 ---
 description: A change across three independent handlers with tests and a required review goes to specialists through recorded Assignments.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

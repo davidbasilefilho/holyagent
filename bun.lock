@@ -18,16 +18,7 @@
         "vite-plus": "^1.0.0",
       },
     },
-    "packages/core": {
-      "name": "@holyagent/core",
-      "version": "0.5.3",
-      "dependencies": {
-        "@toon-format/toon": "^4.0.0",
-        "effect": "^4.0.0",
-        "smol-toml": "^1.0.0",
-      },
-    },
-    "packages/designbench-app": {
+    "apps/designbench-app": {
       "name": "@holyagent/designbench-app",
       "dependencies": {
         "@base-ui/react": "^1.0.0",
@@ -67,14 +58,23 @@
         "wrangler": "^4.0.0",
       },
     },
-    "packages/integrations/claude": {
+    "pkg/core": {
+      "name": "@holyagent/core",
+      "version": "0.5.3",
+      "dependencies": {
+        "@toon-format/toon": "^4.0.0",
+        "effect": "^4.0.0",
+        "smol-toml": "^1.0.0",
+      },
+    },
+    "pkg/integrations/claude": {
       "name": "@holyagent/claude",
       "version": "0.5.3",
       "dependencies": {
         "@holyagent/core": "*",
       },
     },
-    "packages/integrations/pi": {
+    "pkg/integrations/pi": {
       "name": "@holyagent/pi",
       "version": "0.5.3",
       "dependencies": {
@@ -91,7 +91,7 @@
         "typebox": "*",
       },
     },
-    "packages/runtime": {
+    "pkg/runtime": {
       "name": "@holyagent/runtime",
       "version": "0.5.3",
       "dependencies": {
@@ -385,15 +385,15 @@
 
     "@google/genai": ["@google/genai@3.6.1", "", { "dependencies": { "google-auth-library": "^10.3.0", "p-retry": "^4.6.2", "protobufjs": "^7.6.5", "ws": "^8.21.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": "^1.25.2" }, "optionalPeers": ["@modelcontextprotocol/sdk"] }, "sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg=="],
 
-    "@holyagent/claude": ["@holyagent/claude@workspace:packages/integrations/claude"],
+    "@holyagent/claude": ["@holyagent/claude@workspace:pkg/integrations/claude"],
 
-    "@holyagent/core": ["@holyagent/core@workspace:packages/core"],
+    "@holyagent/core": ["@holyagent/core@workspace:pkg/core"],
 
-    "@holyagent/designbench-app": ["@holyagent/designbench-app@workspace:packages/designbench-app"],
+    "@holyagent/designbench-app": ["@holyagent/designbench-app@workspace:apps/designbench-app"],
 
-    "@holyagent/pi": ["@holyagent/pi@workspace:packages/integrations/pi"],
+    "@holyagent/pi": ["@holyagent/pi@workspace:pkg/integrations/pi"],
 
-    "@holyagent/runtime": ["@holyagent/runtime@workspace:packages/runtime"],
+    "@holyagent/runtime": ["@holyagent/runtime@workspace:pkg/runtime"],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 

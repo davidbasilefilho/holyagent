@@ -1,6 +1,6 @@
 ---
 description: Which license a project takes is the user's decision, so the root asks through the question tool before writing one.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

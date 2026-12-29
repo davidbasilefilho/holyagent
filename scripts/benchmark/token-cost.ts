@@ -1,5 +1,5 @@
-import type { Price } from "../../packages/core/src/pricing/prices.ts"
-import { pricesOf } from "../../packages/core/src/pricing/prices.ts"
+import type { Price } from "../../pkg/core/src/pricing/prices.ts"
+import { pricesOf } from "../../pkg/core/src/pricing/prices.ts"
 import type { ModelSpend } from "./schema.ts"
 
 /** What each kind of token of a session costs at API prices, in dollars, every model together. */

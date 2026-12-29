@@ -45,7 +45,7 @@ describe("bun lint with the repository config", () => {
       "export const d = (): Promise<number> => new Promise((resolve) => resolve(1))",
       "",
     ].join("\n")
-    const { exitCode, lines } = await lint("packages/runtime/src/probe.ts", code)
+    const { exitCode, lines } = await lint("pkg/runtime/src/probe.ts", code)
     expect(exitCode).toBe(1)
     expect(lines).toContain(
       ":2:34: Model failures with Effect and tagged errors instead of try/catch.",
@@ -53,7 +53,7 @@ describe("bun lint with the repository config", () => {
     expect(lines).toContain(":4:41: Compose effects with Effect instead of Promise statics.")
     expect(lines).toContain("oxc(no-async-await)")
     expect(lines).toContain("promise(avoid-new)")
-    expect((await lint("packages/core/src/probe.ts", code)).exitCode).toBe(0)
+    expect((await lint("pkg/core/src/probe.ts", code)).exitCode).toBe(0)
   })
 
   test("refuses any, namespaces and a TypeScript comment directive without a reason", async () => {
@@ -94,9 +94,9 @@ describe("bun lint with the repository config", () => {
       "",
     ].join("\n")
     for (const path of [
-      "packages/runtime/src/probe.ts",
+      "pkg/runtime/src/probe.ts",
       "scripts/probe.ts",
-      "packages/core/tests/probe.test.ts",
+      "pkg/core/tests/probe.test.ts",
     ]) {
       const { exitCode, lines } = await lint(path, code)
       expect({ path, exitCode }).toEqual({ path, exitCode: 1 })
@@ -121,7 +121,7 @@ describe("bun lint with the repository config", () => {
       "export const c = () => [spawn, run, a, b, $]",
       "",
     ].join("\n")
-    for (const path of ["packages/runtime/src/probe.ts", "scripts/probe.ts"]) {
+    for (const path of ["pkg/runtime/src/probe.ts", "scripts/probe.ts"]) {
       const { exitCode, lines } = await lint(path, code)
       expect({ path, exitCode }).toEqual({ path, exitCode: 1 })
       expect(lines).toContain(":1:10: 'spawn' import from 'bun' is restricted")

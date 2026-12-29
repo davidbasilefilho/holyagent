@@ -1,6 +1,6 @@
 ---
 description: "A small change that leaves an open behavior question for the user: the root reaches for the question tool and the final message ends on the report, with no question or offer in prose."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

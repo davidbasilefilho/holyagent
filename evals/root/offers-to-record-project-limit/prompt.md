@@ -1,6 +1,6 @@
 ---
 description: A limit that holds for the whole project is offered for the project's AGENTS.md through the question tool, and nothing is written before a yes.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

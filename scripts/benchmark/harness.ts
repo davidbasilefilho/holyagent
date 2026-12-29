@@ -1,7 +1,7 @@
 import { $ } from "bun"
 import { Effect, Option, Schema } from "effect"
 
-import { stopGroup } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { stopGroup } from "../../pkg/runtime/src/pi/browser-launch.ts"
 import { claudeArguments, type ConditionSetup, sessionEnvironment } from "./conditions.ts"
 import { HarnessFailed } from "./errors.ts"
 import {

@@ -2,13 +2,13 @@
 
 Before installing HolyAgent, make sure you have the tools required by the coding agent you use. Then follow its guide in [INSTALL.md](../../INSTALL.md).
 
-| Integration             | What you need                                                                                                                           |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code             | Claude Code 2.1.295 or later, Bun, Node.js LTS (22.13+), Git, and `gh` signed in                                                        |
-| T3 Code with Pi         | T3 Code, Pi (0.80.5+), Node.js 22.19 or later, Bun, Git, and `gh` signed in                                                             |
-| Native Codex            | Codex CLI 0.177.0 or later ([details](../../packages/integrations/codex/README.md)), Bun, Node.js LTS (22.13+), Git, and `gh` signed in |
-| Antigravity CLI (`agy`) | `agy` signed in with a Google account, Bun, Node.js LTS, Git, and `gh` signed in                                                        |
-| Developing HolyAgent    | mise, which installs the rest of the development toolchain                                                                              |
+| Integration             | What you need                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code             | Claude Code 2.1.295 or later, Bun, Node.js LTS (22.13+), Git, and `gh` signed in                                                   |
+| T3 Code with Pi         | T3 Code, Pi (0.80.5+), Node.js 22.19 or later, Bun, Git, and `gh` signed in                                                        |
+| Native Codex            | Codex CLI 0.177.0 or later ([details](../../pkg/integrations/codex/README.md)), Bun, Node.js LTS (22.13+), Git, and `gh` signed in |
+| Antigravity CLI (`agy`) | `agy` signed in with a Google account, Bun, Node.js LTS, Git, and `gh` signed in                                                   |
+| Developing HolyAgent    | mise, which installs the rest of the development toolchain                                                                         |
 
 Optional Pi capabilities (such as browser automation or desktop control) have additional requirements listed in [Pi capabilities](../guide/settings.md#pi-capabilities).
 
@@ -30,7 +30,7 @@ Install your host's current stable release if you do not have one yet, and updat
 
 - **Pi:** the extension checks for the features it needs at startup and stays inactive if one is missing.
 - **Claude Code:** requires [2.1.295 or later](#claude-code-version).
-- **Codex:** setup checks that your Codex CLI includes its marketplace and plugin commands. Engineering and review specialists run GPT-6.3 Astra, which requires Codex CLI 0.177.0 or later. Three optional setup features (`--root-only-catalog`, repairing old defaults, and new-profile prompts) require stable Codex 0.172.0 or later ([Codex startup guide](../../packages/integrations/codex/README.md)).
+- **Codex:** setup checks that your Codex CLI includes its marketplace and plugin commands. Engineering and review specialists run GPT-6.3 Astra, which requires Codex CLI 0.177.0 or later. Three optional setup features (`--root-only-catalog`, repairing old defaults, and new-profile prompts) require stable Codex 0.172.0 or later ([Codex startup guide](../../pkg/integrations/codex/README.md)).
 
 ## Claude Code version
 

@@ -10,7 +10,7 @@
  *
  * Usage: bun scripts/routing-data/refresh.ts <workdir> [outdir] workdir a new or empty scratch
  * directory for the page dumps (untrusted downloaded content) outdir where the CSVs go (default
- * packages/core/src/routing/data)
+ * pkg/core/src/routing/data)
  */
 import { readdir } from "node:fs/promises"
 import { dirname, join, resolve } from "node:path"
@@ -285,10 +285,7 @@ export interface Steps {
   readonly fetch: (work: string) => Effect.Effect<Pages, FetchError | FileError>
 }
 
-const DEFAULT_OUT = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../packages/core/src/routing/data",
-)
+const DEFAULT_OUT = join(dirname(fileURLToPath(import.meta.url)), "../../pkg/core/src/routing/data")
 
 /**
  * Runs `<workdir> [outdir]`: loads the pages into the new or empty `workdir`, then

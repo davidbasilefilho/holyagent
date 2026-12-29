@@ -325,7 +325,7 @@ const exactVersion = (branch: PrereleaseChannel, commit: string) =>
 const rebuild = (directory: string, commit: string, version: string) =>
   Effect.gen(function* () {
     const staging = join(directory, "pack")
-    const tree = `${commit}:packages/integrations/pi/dist`
+    const tree = `${commit}:pkg/integrations/pi/dist`
     const modes = (yield* local(
       $`git ls-tree -r ${"--format=%(objectmode)"} ${tree}`,
       "Cannot read the committed Pi tree",

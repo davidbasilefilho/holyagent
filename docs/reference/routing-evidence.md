@@ -86,7 +86,7 @@ Where this ranking and the data disagree, the ranking wins.
 
 ## Claude Code
 
-Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `packages/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22, and moved heavy from high to the root's effort on 2026-12-26:
+Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `pkg/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22, and moved heavy from high to the root's effort on 2026-12-26:
 
 | Tier    | Model and effort | Index (E13) | Plan cost per task (E2) |
 | ------- | ---------------- | ----------- | ----------------------- |
@@ -148,7 +148,7 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 
 ### The root's effort
 
-You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `packages/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
+You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `pkg/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
 
 <!-- generated:root start -->
 
@@ -189,7 +189,7 @@ On native Codex the file of an agent (`agents/holyagent-<tier>-<kind>.toml`) fix
 
 **Three roles run on another row than on Pi.** `Reviewer.audit` goes to `light-reader`, as on Claude Code, and so to Sol at medium. `Librarian.research` and `Reviewer.artifact` share `default-reader` with the code reviews, and so run Astra and not Terra. On Pi each launch names its model, so all three keep their own rows there.
 
-**The root-only mode is different.** This optional mode (`CODEX_ROOT_ONLY_MODEL` and `CODEX_ROOT_ONLY_EFFORT`) runs `gpt-6.2-sol` at `xhigh`. Its audited catalog, 0.172.0, lists Sol and not Astra. It stays on Sol until the catalog is audited again on Codex 0.177.0 or later ([Codex setup](../../packages/integrations/codex/README.md)). The root boards do show that effort matters there: Terra has 1240 at max against 1119 at medium, and GPT-6.1 Sol 1282 against 1222.
+**The root-only mode is different.** This optional mode (`CODEX_ROOT_ONLY_MODEL` and `CODEX_ROOT_ONLY_EFFORT`) runs `gpt-6.2-sol` at `xhigh`. Its audited catalog, 0.172.0, lists Sol and not Astra. It stays on Sol until the catalog is audited again on Codex 0.177.0 or later ([Codex setup](../../pkg/integrations/codex/README.md)). The root boards do show that effort matters there: Terra has 1240 at max against 1119 at medium, and GPT-6.1 Sol 1282 against 1222.
 
 **Considered and left out:**
 
@@ -226,7 +226,7 @@ It gets the instructions of the `gpt-6.2` family, which serve both Astra and Sol
 
 ## Per-domain provider orders
 
-T3 Code uses these orders to choose the provider of each specialist (`packages/core/src/domain/t3-room.ts`), and a Pi session uses `orchestrationOrder` to choose its default provider when `pi.providers` lists several. The orders are `DOMAIN_ORDER` in `packages/core/src/pi/domains.ts`.
+T3 Code uses these orders to choose the provider of each specialist (`pkg/core/src/domain/t3-room.ts`), and a Pi session uses `orchestrationOrder` to choose its default provider when `pi.providers` lists several. The orders are `DOMAIN_ORDER` in `pkg/core/src/pi/domains.ts`.
 
 Each entry below gives its basis: a point `(1)` to `(3)` of [the maintainer's ranking](#the-maintainers-ranking), or a row of evidence.
 
@@ -527,7 +527,7 @@ A source is **primary** when it is the benchmark's own publisher, and only a pri
 
 The pages were read with a headless Chromium (`scripts/routing-data/`), except arena.ai. It asks such browsers to prove they are human, so its boards were read in the maintainer's own Chrome.
 
-**Where the data is kept.** Five CSV files in `packages/core/src/routing/data/` hold each score and cost with its URL and the day it was read. `packages/core/src/routing/primary-data.ts` reads them, `packages/core/src/routing/coding-index.ts` computes the index and marks estimates, and `packages/core/src/pi/role-evidence.ts` derives the rows. A test keeps the tables on this page equal to them.
+**Where the data is kept.** Five CSV files in `pkg/core/src/routing/data/` hold each score and cost with its URL and the day it was read. `pkg/core/src/routing/primary-data.ts` reads them, `pkg/core/src/routing/coding-index.ts` computes the index and marks estimates, and `pkg/core/src/pi/role-evidence.ts` derives the rows. A test keeps the tables on this page equal to them.
 
 ## Data
 

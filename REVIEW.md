@@ -8,9 +8,9 @@ Report these, and hold the PR until each is fixed or answered:
 
 - Behavior that is wrong or incomplete for the case the PR claims to handle, an error path left unhandled, or existing behavior that breaks.
 - A fix with no regression test that fails without it, or a test weakened, skipped or deleted to get green. When an existing test changes, the PR says why.
-- A Bun-specific path in code that also runs on Node (the runtime layer in `packages/core/src/platform/`, the Pi bundle, the CLI) with no `*.node.test.ts` case that runs it on both runtimes.
+- A Bun-specific path in code that also runs on Node (the runtime layer in `pkg/core/src/platform/`, the Pi bundle, the CLI) with no `*.node.test.ts` case that runs it on both runtimes.
 - Runtime or CLI source that handles failures with try/catch, `new Promise`, Promise statics or async functions instead of Effect and tagged errors, or a data boundary decoded without Effect Schema and `onExcessProperty: "error"`.
-- A change to a published skill or the instructions HolyAgent distributes made in one integration instead of the shared text in `packages/runtime/src/instructions/shared/`, or shipped without the rebuilt plugin.
+- A change to a published skill or the instructions HolyAgent distributes made in one integration instead of the shared text in `pkg/runtime/src/instructions/shared/`, or shipped without the rebuilt plugin.
 - A hand edit of something only a tool may write: the version outside the root `package.json`, `bun.lock` or `mise.lock`, a dependency pin, the routing data or the API price table.
 - A workflow that runs untrusted input with write access, an external action not pinned to a full commit SHA, or `contents: write` given to a job that does not tag or release.
 - A security problem: a secret in the tree, a token or credential reaching a log or a third party, a check that can be bypassed, or a write outside the place the code means to write.

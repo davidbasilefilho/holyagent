@@ -20,7 +20,7 @@ if (
 const root = join(import.meta.dir, "..")
 const claude = join(root, "node_modules", ".bin", "claude")
 // Every built plugin is a sibling folder below dist, and the marketplace sits at the repository root.
-const dist = join(root, "packages", "integrations", "claude", "dist")
+const dist = join(root, "pkg", "integrations", "claude", "dist")
 const plugins = readdirSync(dist, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => join(dist, entry.name))

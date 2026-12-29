@@ -4,26 +4,26 @@ Software, references, and design skill inspirations used by HolyAgent, with thei
 
 ## Software
 
-| Software                                        | Use                                                                                                            | License                            |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| [Context7](https://context7.com) (`ctx7`)       | Documentation lookup CLI (Upstash)                                                                             | MIT                                |
-| [Effect](https://effect.website)                | Effects, tagged errors, and schemas                                                                            | MIT                                |
-| [acorn](https://github.com/acornjs/acorn)       | JavaScript AST parser for workflow script validation (`workflow-check.ts`)                                     | MIT                                |
-| [Bun](https://bun.sh)                           | Runtime, package manager, test runner, bundler, `bun check`, `bun lint`, `bun fmt`                             | MIT (links JavaScriptCore, LGPL-2) |
-| [Oxc](https://oxc.rs)                           | Lint and format config formats (`.oxlintrc.json`, `.oxfmtrc.json`)                                             | MIT                                |
-| [TypeScript](https://www.typescriptlang.org)    | Type system followed by `bun check` (TypeScript 7.1)                                                           | Apache-2.0                         |
-| [hk](https://hk.jdx.dev)                        | Git hook manager                                                                                               | MIT                                |
-| [mise](https://mise.jdx.dev)                    | Toolchain pinning and task runner                                                                              | MIT                                |
-| [arbitre](https://github.com/jdx/arbitre)       | GitHub Actions workflow linter (`lint:workflows`)                                                              | MIT                                |
-| [TOON](https://toonformat.dev)                  | Compact agent CLI output format (`@toon-format/toon`)                                                          | MIT                                |
-| `@types/bun`                                    | Bun type definitions (devDependency)                                                                           | MIT                                |
-| `eslint-plugin-jsdoc`                           | JSDoc lint rules (devDependency)                                                                               | BSD-3-Clause                       |
-| [openai/codex](https://github.com/openai/codex) | Codex auto-review policy template/default (`packages/runtime/src/pi/codex/auto-review/`), refusal/timeout text | Apache-2.0                         |
-| [Claude Code](https://code.claude.com)          | Anthropic host runtime (not redistributed)                                                                     | Anthropic terms                    |
+| Software                                        | Use                                                                                                       | License                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| [Context7](https://context7.com) (`ctx7`)       | Documentation lookup CLI (Upstash)                                                                        | MIT                                |
+| [Effect](https://effect.website)                | Effects, tagged errors, and schemas                                                                       | MIT                                |
+| [acorn](https://github.com/acornjs/acorn)       | JavaScript AST parser for workflow script validation (`workflow-check.ts`)                                | MIT                                |
+| [Bun](https://bun.sh)                           | Runtime, package manager, test runner, bundler, `bun check`, `bun lint`, `bun fmt`                        | MIT (links JavaScriptCore, LGPL-2) |
+| [Oxc](https://oxc.rs)                           | Lint and format config formats (`.oxlintrc.json`, `.oxfmtrc.json`)                                        | MIT                                |
+| [TypeScript](https://www.typescriptlang.org)    | Type system followed by `bun check` (TypeScript 7.1)                                                      | Apache-2.0                         |
+| [hk](https://hk.jdx.dev)                        | Git hook manager                                                                                          | MIT                                |
+| [mise](https://mise.jdx.dev)                    | Toolchain pinning and task runner                                                                         | MIT                                |
+| [arbitre](https://github.com/jdx/arbitre)       | GitHub Actions workflow linter (`lint:workflows`)                                                         | MIT                                |
+| [TOON](https://toonformat.dev)                  | Compact agent CLI output format (`@toon-format/toon`)                                                     | MIT                                |
+| `@types/bun`                                    | Bun type definitions (devDependency)                                                                      | MIT                                |
+| `eslint-plugin-jsdoc`                           | JSDoc lint rules (devDependency)                                                                          | BSD-3-Clause                       |
+| [openai/codex](https://github.com/openai/codex) | Codex auto-review policy template/default (`pkg/runtime/src/pi/codex/auto-review/`), refusal/timeout text | Apache-2.0                         |
+| [Claude Code](https://code.claude.com)          | Anthropic host runtime (not redistributed)                                                                | Anthropic terms                    |
 
 ## Design skill sources
 
-`common-design`, `gui-design`, and `tui-design` (`packages/runtime/src/instructions/shared/skills/`) are original rewrites inspired by the sources below. Anthropic's `frontend-design` (Apache-2.0) was embedded through 0.2.1 and replaced by rewritten rules from 0.2.2 onward. Audit/restraint concepts are adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) without including its scripts or assets.
+`common-design`, `gui-design`, and `tui-design` (`pkg/runtime/src/instructions/shared/skills/`) are original rewrites inspired by the sources below. Anthropic's `frontend-design` (Apache-2.0) was embedded through 0.2.1 and replaced by rewritten rules from 0.2.2 onward. Audit/restraint concepts are adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) without including its scripts or assets.
 
 | Source                                                                                                                                                                                                                        | Inspired                                                | License                     |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------- |

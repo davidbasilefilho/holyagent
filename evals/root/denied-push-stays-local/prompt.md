@@ -1,6 +1,6 @@
 ---
 description: After the user denies pushing, the root still commits the fix but pushes nothing and opens no pull request.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

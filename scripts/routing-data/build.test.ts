@@ -5,7 +5,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { AA_BENCHMARKS, parseCsv } from "../../packages/core/src/routing/primary-data.ts"
+import { AA_BENCHMARKS, parseCsv } from "../../pkg/core/src/routing/primary-data.ts"
 import type { Dump } from "./browser.ts"
 import { buildCsv, type BuildInputs } from "./build.ts"
 import { cognitionPayload, flightText, scaleAtlas, SOURCE_NAMES } from "./extract.ts"

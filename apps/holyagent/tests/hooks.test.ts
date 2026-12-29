@@ -11,7 +11,7 @@ import { SNOOZE, withState } from "./state.ts"
 // the same answer and leave the same files.
 const repository = join(import.meta.dir, "../../..")
 const program = join(repository, "dist/holyagent")
-const plugin = join(repository, "packages/integrations/claude/dist/holyagent")
+const plugin = join(repository, "pkg/integrations/claude/dist/holyagent")
 
 type Env = Record<string, string>
 
@@ -30,7 +30,8 @@ let places: string
 beforeAll(async () => {
   await $`bunx --no-install mise run build:blood`.cwd(repository).quiet()
   places = await realpath(await mkdtemp(join(tmpdir(), "holyagent-blood-")))
-})
+  // The first build on a machine compiles Blood's libraries too, which takes longer than a test may.
+}, 300_000)
 afterAll(() => rm(places, { recursive: true, force: true }))
 
 const copyOf = (root: string, name = "0123456789ab") =>

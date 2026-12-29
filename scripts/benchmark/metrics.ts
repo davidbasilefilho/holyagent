@@ -1,6 +1,6 @@
 import { Effect, Option, Schema } from "effect"
 
-import { requestCost } from "../../packages/core/src/pricing/prices.ts"
+import { requestCost } from "../../pkg/core/src/pricing/prices.ts"
 import { RecordInvalid } from "./errors.ts"
 import { Calls, ModelSpend, type StreamSlice, Tokens, VISION_COUNT } from "./schema.ts"
 
