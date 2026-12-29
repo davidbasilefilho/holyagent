@@ -239,7 +239,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./k43wen6k.js";
+} from "./92ra5ch1.js";
 import {
   SetupFailure,
   errorMessage
@@ -305,7 +305,7 @@ import {
 } from "./zpjn4dhb.js";
 import {
   package_default
-} from "./yj4j2j7z.js";
+} from "./xzkq80ek.js";
 import {
   looksLikeAgent,
   inCloudSession,
@@ -10904,7 +10904,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./9eybp2ew.js"));
+var setupCommands = () => promise(() => import("./caaxbpfp.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
