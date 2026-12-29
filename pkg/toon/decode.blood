@@ -1,0 +1,275 @@
+/// Reads TOON strictly: declared counts, two-space indentation and unique keys are all checked.
+namespace toon
+
+/// Why `decode` stopped, and on which line, counted from 1.
+@derive(Eq, Show)
+pub struct Error { pub line: u64, pub message: str }
+
+/// How many levels of indentation, or of field groups in a header, a document may have: each is a recursive call.
+pub const MAX_DEPTH: u64 = std.json.MAX_DEPTH
+
+/// Decodes a TOON document. A number too large for `f64` stays text, and an empty document is an empty object.
+pub fn decode(text: str) -> Value fails { Error } {
+    let doc = Document.scan(text)
+    let at: u64 = 0
+    let .Some(first) = doc.peek(at)? else { return .Object(Map.new()) }
+    if first.depth > 0 { fail over_indented(first) }
+    if first.text == "[]" {
+        at += 1
+        doc.finish(at)?
+        return .Array([])
+    }
+    if first.text.starts_with("[") && read_header(first)? is .Some(header) {
+        at += 1
+        let value = doc.block(mut at, header, first)?
+        doc.finish(at)?
+        return value
+    }
+    if find_unquoted(first.text, 0, ':') is .None {
+        at += 1
+        if doc.peek(at)? is .Some(_) { fail Error { line: first.number, message: "missing colon after key" } }
+        return read_scalar(first.text, first.number)?
+    }
+    .Object(doc.fields(mut at, 0, Map.new())?)
+}
+
+/// A line without its indentation and trailing spaces. `depth` is the level its content counts as, and `gap` the number
+/// of the first blank line between it and the line before, or 0.
+@derive(Copy)
+priv struct Line { number: u64, depth: u64, text: view str, gap: u64 = 0 }
+
+/// The lines of a document without its comments and blank lines, up to the first that breaks the indentation rules.
+/// Reading goes through a position in `lines`, which each function moves past what it read.
+priv struct Document { lines: Vec<Line>, fault: Option<Error> }
+
+priv fn Document.scan(text: view str) -> Document from { text } {
+    let doc = Document { lines: [], fault: .None }
+    let number: u64 = 0
+    let gap: u64 = 0
+    let from: u64 = 0
+    while from <= text.len() {
+        let end = text.find_from("\n", from) ?? text.len()
+        number += 1
+        let raw = without_marks(text[from..end], number == 1)
+        from = end + 1
+        let content = trim_spaces(raw)
+        if content.is_empty() {
+            if gap == 0 { gap = number }
+        } else if !content.starts_with("#") {
+            try { doc.lines.push(Line { gap, ..read_line(raw, number)? }) } catch {
+                Error { line, message } => {
+                    doc.fault = .Some(Error { line, message })
+                    return doc
+                }
+            }
+            gap = 0
+        }
+    }
+    doc
+}
+
+/// The line at `at`, or none past the last one.
+priv fn Document.peek(doc: Document, at: u64) -> Option<Line> from { doc } fails { Error } {
+    if at < doc.lines.len() { return .Some(doc.lines[at]) }
+    if doc.fault is .Some(fault) { fail Error { line: fault.line, message: fault.message.clone() } }
+    .None
+}
+
+/// A line without the CR of its CRLF, and the first one without a byte-order mark.
+priv fn without_marks(raw: view str, is_first: bool) -> view str from { raw } {
+    let from: u64 = if is_first && raw.starts_with("\u{feff}") { 3 } else { 0 }
+    raw[from..if raw.ends_with("\r") { raw.len() - 1 } else { raw.len() }]
+}
+
+priv fn read_line(raw: view str, number: u64) -> Line from { raw } fails { Error } {
+    let indent = raw.skip_bytes(0, { b => b == ' ' })
+    if raw.byte(indent) == '\t' { fail Error { line: number, message: "tab in indentation" } }
+    if indent % 2 != 0 {
+        fail Error { line: number, message: "indentation of $indent spaces is not a multiple of 2" }
+    }
+    if indent / 2 > MAX_DEPTH { fail Error { line: number, message: "more than $MAX_DEPTH levels deep" } }
+    Line { number, depth: indent / 2, text: trim_spaces(raw) }
+}
+
+priv fn Document.finish(doc: Document, at: u64) fails { Error } {
+    if doc.peek(at)? is .Some(line) {
+        fail Error { line: line.number, message: "content after the end of the document's value" }
+    }
+}
+
+/// Adds the fields at `depth` to `entries`.
+priv fn Document.fields(
+    doc: Document, mut at: u64, depth: u64, move entries: Map<str, Value>,
+) -> Map<str, Value> fails { Error } {
+    while doc.peek(at)? is .Some(line) && line.depth >= depth {
+        if line.depth > depth { fail over_indented(line) }
+        at += 1
+        doc.field(mut at, line, mut entries)?
+    }
+    entries
+}
+
+priv fn Document.field(doc: Document, mut at: u64, line: Line, mut entries: Map<str, Value>) fails { Error } {
+    if read_header(line)? is .Some(header) {
+        let .Some(key) = header.key else {
+            fail Error { line: line.number, message: "header without a key inside an object" }
+        }
+        refuse_repeat(entries, key, line.number)?
+        entries.insert(key.clone(), doc.block(mut at, header, line)?)
+        return
+    }
+    let (key, end) = read_key(line)?
+    refuse_repeat(entries, key, line.number)?
+    let rest = trim_spaces(line.text[end..])
+    let value: Value = if rest.is_empty() {
+        .Object(doc.fields(mut at, line.depth + 1, Map.new())?)
+    } else if rest == "[]" {
+        .Array([])
+    } else {
+        read_scalar(rest, line.number)?
+    }
+    entries.insert(key, value)
+}
+
+/// Reads what `header`, on `line`, announces.
+priv fn Document.block(doc: Document, mut at: u64, header: Header, line: Line) -> Value fails { Error } {
+    if header.is_keyed { return .Object(doc.keyed(mut at, header, line)?) }
+    if !header.columns.is_empty() { return .Array(doc.table(mut at, header, line)?) }
+    if header.inline.is_empty() { return .Array(doc.list(mut at, header, line)?) }
+    let items: Vec<Value> = []
+    let cells = Cells.new(header.inline, header.delimiter, line.number)
+    while cells.next()? is .Some(value) { items.push(value) }
+    expect_count(header, items.len(), "values", line.number)?
+    .Array(items)
+}
+
+priv fn Document.keyed(doc: Document, mut at: u64, header: Header, opening: Line) -> Map<str, Value> fails { Error } {
+    let entries: Map<str, Value> = Map.new()
+    let start = at
+    while doc.peek(at)? is .Some(line) && line.depth > opening.depth {
+        if line.depth > opening.depth + 1 { fail over_indented(line) }
+        let (key, end) = read_key(line)?
+        refuse_repeat(entries, key, line.number)?
+        entries.insert(key, read_row(header, trim_spaces(line.text[end..]), line.number)?)
+        at += 1
+    }
+    expect_count(header, entries.len(), "entries", doc.lines[at - 1].number)?
+    doc.refuse_gaps(start, at)?
+    entries
+}
+
+priv fn Document.table(doc: Document, mut at: u64, header: Header, opening: Line) -> Vec<Value> fails { Error } {
+    let rows: Vec<Value> = []
+    let start = at
+    while rows.len() < header.count && doc.peek(at)? is .Some(line) && line.depth > opening.depth {
+        if line.depth > opening.depth + 1 { fail over_indented(line) }
+        if !is_row(line.text, header.delimiter) { break }
+        rows.push(read_row(header, line.text, line.number)?)
+        at += 1
+    }
+    expect_count(header, rows.len(), "rows", doc.lines[at - 1].number)?
+    doc.refuse_gaps(start, at)?
+    doc.refuse_more(at, opening.depth, "rows", header.count)?
+    rows
+}
+
+priv fn Document.list(doc: Document, mut at: u64, header: Header, opening: Line) -> Vec<Value> fails { Error } {
+    let items: Vec<Value> = []
+    let start = at
+    while items.len() < header.count && doc.peek(at)? is .Some(line) && line.depth > opening.depth {
+        if line.depth > opening.depth + 1 { fail over_indented(line) }
+        if line.text != "-" && !line.text.starts_with("- ") { break }
+        at += 1
+        items.push(doc.item(mut at, line)?)
+    }
+    expect_count(header, items.len(), "items", doc.lines[at - 1].number)?
+    doc.refuse_gaps(start, at)?
+    doc.refuse_more(at, opening.depth, "items", header.count)?
+    items
+}
+
+priv fn Document.item(doc: Document, mut at: u64, line: Line) -> Value fails { Error } {
+    let text = trim_spaces(line.text[1..])
+    if text.is_empty() { return .Object(Map.new()) }
+    if text == "[]" { return .Array([]) }
+    let content = Line { text, ..line }
+    if text.starts_with("[") && read_header(content)? is .Some(header) {
+        if !header.columns.is_empty() {
+            fail Error { line: line.number, message: "header with fields but no key inside a list" }
+        }
+        return doc.block(mut at, header, content)?
+    }
+    if find_unquoted(text, 0, ':') is .None { return read_scalar(text, line.number)? }
+    // The first field stands on the hyphen's line, one level deeper than it.
+    let entries: Map<str, Value> = Map.new()
+    doc.field(mut at, Line { depth: line.depth + 1, ..content }, mut entries)?
+    .Object(doc.fields(mut at, line.depth + 1, move entries)?)
+}
+
+/// Refuses a blank line between the lines from `start` up to `end`.
+priv fn Document.refuse_gaps(doc: Document, start: u64, end: u64) fails { Error } {
+    for i in (start + 1)..end {
+        let gap = doc.lines[i].gap
+        if gap > 0 { fail Error { line: gap, message: "blank line inside an array or table" } }
+    }
+}
+
+priv fn Document.refuse_more(doc: Document, at: u64, depth: u64, what: str, count: u64) fails { Error } {
+    if doc.peek(at)? is .Some(line) && line.depth > depth {
+        fail Error { line: line.number, message: "expected $count $what, found more" }
+    }
+}
+
+priv fn over_indented(line: Line) -> Error {
+    Error { line: line.number, message: "indented deeper than its place allows" }
+}
+
+priv fn refuse_repeat(entries: Map<str, Value>, key: str, line: u64) fails { Error } {
+    if entries.contains(key) { fail Error { line, message: "repeated key \"$key\"" } }
+}
+
+/// Whether a line under a table is a row, not a field: a delimiter comes before any colon.
+priv fn is_row(text: str, delimiter: u8) -> bool {
+    let .Some(colon) = find_unquoted(text, 0, ':') else { return true }
+    find_unquoted(text, 0, delimiter) is .Some(at) && at < colon
+}
+
+priv fn read_row(header: Header, text: view str, line: u64) -> Value fails { Error } {
+    let cells = Cells.new(text, header.delimiter, line)
+    let row = fill(header.columns, mut cells)?
+    if cells.next()? is .Some(_) { fail Error { line, message: "more cells than the header has fields" } }
+    row
+}
+
+priv fn fill(columns: Vec<Column>, mut cells: Cells) -> Value fails { Error } {
+    let entries: Map<str, Value> = Map.new()
+    for i in 0..columns.len() {
+        let value = if columns[i].parts.is_empty() { cells.expect_next()? } else { fill(columns[i].parts, mut cells)? }
+        entries.insert(columns[i].name.clone(), value)
+    }
+    .Object(entries)
+}
+
+/// The values of a delimited line, one at a time.
+@derive(Copy)
+priv struct Cells { text: view str, delimiter: u8, line: u64, at: u64 }
+
+/// An empty `text` has no cells.
+priv fn Cells.new(text: view str, delimiter: u8, line: u64) -> Cells from { text } {
+    Cells { text, delimiter, line, at: if text.is_empty() { 1 } else { 0 } }
+}
+
+priv fn Cells.next(mut c: Cells) -> Option<Value> fails { Error } {
+    if c.at > c.text.len() { return .None }
+    let end = find_unquoted(c.text, c.at, c.delimiter) ?? c.text.len()
+    let value = read_scalar(trim_spaces(c.text[c.at..end]), c.line)?
+    c.at = end + 1
+    .Some(value)
+}
+
+priv fn Cells.expect_next(mut c: Cells) -> Value fails { Error } {
+    let .Some(value) = c.next()? else {
+        fail Error { line: c.line, message: "fewer cells than the header has fields" }
+    }
+    value
+}

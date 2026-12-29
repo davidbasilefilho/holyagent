@@ -1,0 +1,71 @@
+/// Runs the specification's own cases, copied from the tag v4.4.0 of github.com/toon-format/spec.
+namespace toon
+
+priv const FIXTURES: str = "pkg/toon/fixtures"
+
+/// Reads a fixture file's cases, without those that need an option this package leaves out.
+priv fn load_cases(
+    path: str,
+) -> Vec<Value> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let cases: Vec<Value> = []
+    let file = Value.from_json(std.sys.Fs.read_text(path)?)?
+    if file is .Object(entries) && entries.get_view("tests") is .Some(.Array(tests)) {
+        for t in tests {
+            if uses_defaults(t) { cases.push(t.clone()) }
+        }
+    }
+    cases
+}
+
+/// Whether a case runs in strict mode, with two spaces a level and, for the encoder, commas.
+priv fn uses_defaults(t: Value) -> bool {
+    let .Object(options) = member(t, "options") else { return true }
+    !(options.get_view("strict") is .Some(.Bool(false)))
+        && !(options.get_view("indentSize") is .Some(.Number(size)) && size != 2.0)
+        && !(options.get_view("delimiter") is .Some(.Text(delimiter)) && delimiter != ",")
+}
+
+priv fn member(t: Value, key: str) -> Value {
+    if t is .Object(entries) && entries.get_view(key) is .Some(value) { value.to_owned() } else { .Null }
+}
+
+priv fn text_member(t: Value, key: str) -> str { if member(t, key) is .Text(text) { text.clone() } else { "" } }
+
+/// Runs every file of `kind` and gives how many cases ran and the ones that do not hold.
+priv fn run_cases(
+    kind: str, run: Value -> str,
+) -> (u64, str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let ran: u64 = 0
+    let failures = ""
+    for file in std.sys.Fs.list("$FIXTURES/$kind")? {
+        for t in load_cases("$FIXTURES/$kind/${file.name}")? {
+            ran += 1
+            let expected = member(t, "expected")
+            let want = if member(t, "shouldError") is .Bool(true) { "error" }
+                else if kind == "encode" { text_member(t, "expected") }
+                else { expected.to_json() }
+            let got = run(member(t, "input"))
+            if got != want { failures.push("\n${file.name}: ${text_member(t, "name")}\nwant $want\ngot  $got") }
+        }
+    }
+    (ran, failures)
+}
+
+test "encodes the specification's cases" {
+    provide { std.sys.SystemFs } {
+        let (ran, failures) = run_cases("encode") { input => encode(input) }?
+        assert failures == ""
+        assert ran == 139
+    }
+}
+
+test "decodes the specification's cases" {
+    provide { std.sys.SystemFs } {
+        let (ran, failures) = run_cases("decode") { input =>
+            let text = if input is .Text(text) { text.clone() } else { "" }
+            try { decode(text)?.to_json() } catch { Error { .. } => "error" }
+        }?
+        assert failures == ""
+        assert ran == 348
+    }
+}

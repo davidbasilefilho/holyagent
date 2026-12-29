@@ -1,0 +1,38 @@
+/// What the specification's cases leave out.
+namespace toon
+
+priv fn error_line(text: str) -> u64 { try { decode(text)?; 0 } catch { Error { line, .. } => line } }
+
+test "numbers read and write as in JavaScript" {
+    let plain = Value.from_json("[1e20,123456789012345680000,0.000001,1.50,-0,9007199254740993,1E3]")?
+    assert encode(plain) == "[7]: 100000000000000000000,123456789012345680000,0.000001,1.5,0,9007199254740992,1000"
+    assert encode(Value.from_json("[1e21,1e-7,-1.5e-7,5e-324,1e999]")?) == "[5]: 1e+21,1e-7,-1.5e-7,5e-324,null"
+    assert decode("[4]: -0,05,+1,1e999")?.to_json() == r#"[0,"05","+1","1e999"]"#
+}
+
+test "a repeated JSON key keeps its first place and last value" {
+    assert Value.from_json(r#"{"a":1,"b":2,"a":3}"#)?.to_json() == r#"{"a":3,"b":2}"#
+}
+
+test "encode_printable escapes DEL and C1 controls, and nothing past them" {
+    let value = Value.from_json("{\"\u{9b}k\":\"\u{7f}\",\"b\":\"x\u{85}\",\"c\":\"\u{a0}é\"}")?
+    let text = encode_printable(value)
+    assert text == "\"\\u009bk\": \"\\u007f\"\nb: \"x\\u0085\"\nc: \u{a0}é"
+    assert decode(text)?.to_json() == value.to_json()
+}
+
+test "a fault names its line" {
+    assert error_line("a: 1\n\n# note\na: 2") == 4
+    assert error_line("a: 1\n b: 2") == 2
+    assert error_line("a[2]: 1,2\nb[2]:\n  - 1\n") == 3
+    assert error_line("a[2]{x}:\n  1\n\n  2") == 3
+    assert error_line("a: \"\\q\"\n b: 2") == 1
+}
+
+test "a document nested too deep is refused" {
+    let deep = "[1]{${std.text.repeat("a{", 200)}b${std.text.repeat("}", 200)}}:\n  1"
+    assert error_line(deep) == 1
+    let lines = ""
+    for i in 0..200 { lines.push("${std.text.repeat("  ", i)}a:\n") }
+    assert error_line(lines) == 130
+}
