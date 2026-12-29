@@ -27924,7 +27924,7 @@ var DEFAULT_PHRASES = [
   "Claude Fable"
 ];
 var cleanMessage = (text) => text.split(`
-`).filter((line) => !isAttribution(line)).flatMap((line) => {
+`).filter((line) => !isAttribution(line.trimEnd())).flatMap((line) => {
   const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "");
   return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()];
 }).join(`
