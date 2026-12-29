@@ -46,7 +46,7 @@ import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { putOnPath } from "./plugin-root.ts"
 import { pushReply } from "./push-hook.ts"
-import { isMainThread, rootFileReadable, rootLead, rootRulesReply } from "./root-rules-hook.ts"
+import { isMainThread, rootLead, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
   CLOUD_IDENTITY,
@@ -229,11 +229,11 @@ const delegated = (response: unknown) => {
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file, or the root text itself when that file cannot be read; the root gets neither), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
-      const start = (lead: string | undefined, rootReadable: boolean) =>
+      const start = (lead: string | undefined) =>
         Effect.gen(function* () {
           // Reads files and looks commands up; it installs and writes nothing (`holyagent setup` does).
           const incomplete = yield* setupNotice(
@@ -247,11 +247,8 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             yield* pluginNotice(call),
             yield* scheduleNotice(call.env),
             yield* cloudCheckoutNotice(call),
-            // Last, so the T3 Code rules never stand between two lines the root must act on, and left
-            // out where the root text takes the room, since a longer context is cut by the host.
-            inT3Thread("claude", call.env) && (lead === undefined || rootReadable)
-              ? T3_RULES
-              : undefined,
+            // Last, so the T3 Code rules never stand between two lines the root must act on.
+            inT3Thread("claude", call.env) ? T3_RULES : undefined,
           ]
           const resumed = RESUMED.has(payload.source)
           // The lines about the record show only with no Intent in use. Reading the state mode spawns
@@ -376,14 +373,13 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
             hookEventName: "SessionStart",
             additionalContext: specialistLead(task, folder),
           })
-        const readable = yield* rootFileReadable(call.env)
-        return yield* start(rootLead(payload, call.env, readable), readable)
+        return yield* start(rootLead(payload, call.env))
       })
     },
   ),
   hook(
     "root-rules",
-    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the core root rules with the takeover line as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
+    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
     (payload, call) =>
       rootRulesReply(payload, call.env).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),

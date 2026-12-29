@@ -78,6 +78,7 @@ import {
   launchOfAssignment,
   runnerOf,
   IMMUTABLE_ASSIGNMENT_FIELDS,
+  heavyMemory,
   heavySlots,
   raiseTier,
   conversationOf,
@@ -87,8 +88,8 @@ import {
   orderLine,
   reserveTurn,
   cancelTurn,
-  lastDuration,
-  recordDuration,
+  lastTook,
+  recordTook,
   diskWaitPercent,
   temporaryFilesInMemory,
   readMachine,
@@ -202,7 +203,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/dgrq9rpg.js";
+} from "./chunks/1x5hg3d2.js";
 import"./chunks/vfyccvnn.js";
 import {
   detectForm
@@ -214,6 +215,7 @@ import {
   fileExists2,
   readStdin,
   spawnProcess,
+  spawnProcessSync,
   which,
   mainScript
 } from "./chunks/mk8j8s3d.js";
@@ -236,7 +238,7 @@ import"./chunks/jjybrc76.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
-} from "./chunks/p3ybqw29.js";
+} from "./chunks/3f7zegmh.js";
 import"./chunks/9xenhq6m.js";
 import {
   savedRemoteProblem,
@@ -249,7 +251,7 @@ import"./chunks/ra8kx305.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/qzbc0r83.js";
+} from "./chunks/pd0k5g53.js";
 import {
   shellLive
 } from "./chunks/63r6f3x2.js";
@@ -262,7 +264,7 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/qx1rkw1v.js";
+} from "./chunks/skjc76cm.js";
 import {
   inCloudSession
 } from "./chunks/9hmxey9x.js";
@@ -341,6 +343,7 @@ import {
   provide,
   provideService,
   acquireUseRelease,
+  ensuring,
   uninterruptible,
   runPromise
 } from "./chunks/7dbqpggx.js";
@@ -1362,14 +1365,14 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nAn answer normally comes with a visual (`html_render`), just as it normally has Markdown; how and how much are what vary, because clutter is as unreadable as none. Open `t3code-design` first, check the visual with `html_preview`, and render it from the thread talking with the person (if a specialist created the HTML file, the parent thread calls `html_render`).\n\nUse `send_to_user` to send an answer or update while longer work keeps running. On Claude Code and `agy`, plain text emitted right before a tool call can collapse to one line (on Codex, a normal message reaches the person intact); before asking, use `send_to_user` only for what does not fit in the question\u2014such as a draft or a whole block of code\u2014and still say in the question what it is.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nTo wait on checks, call `watch_pull_request` and end your turn\u2014never poll or sleep\u2014and call `unwatch_pull_request` before handing back. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
+var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: always cite another thread by its verbatim `link`. Message a thread with `t3_thread_send` leaving `mode` out so it follows the person's T3 Code setting (steer or queue); if the target thread is waiting on a question and refuses with `thread_not_sendable`, treat queueing (`mode: \"queue\"`) as a last resort rather than a routine choice\u2014it leaves the message unread behind a whole turn, and `t3_queue` with `promote_to_steer` delivers it as soon as the thread runs again.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated), and settle, snooze, or release threads with `t3_thread_organize`\u2014never delete them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n- **Updating `agy` inside T3 Code**: when `holyagent doctor` flags T3 Code's Antigravity plugin folders, run `holyagent setup agy --t3-code true`.\n";
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
   "# T3 Code",
   "You are working inside",
   "## Visuals",
-  "An answer normally",
+  "Show a drawn or interactive",
   "- **Browser and devices**"
 ];
 var PI_T3_RULES = PI_PARTS.map((opening) => {
@@ -2811,7 +2814,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/7q1y2n28.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/0evtry7y.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2834,7 +2837,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/5gwqcxr9.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/7m6mafn2.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4053,23 +4056,41 @@ import { existsSync, readFileSync } from "fs";
 import { freemem, totalmem } from "os";
 import { join as join9 } from "path";
 var GIB = 1024 ** 3;
-var MOST = 0.75;
 var KEPT_BYTES = 2 * GIB;
+var swapOf = (total) => Math.floor(total / 4);
 var limitsOf = ({ total, free }, measure) => {
-  const most = Math.floor(total * MOST);
-  const [memory, swap] = measure ? [most, 0] : [Math.min(most, Math.max(KEPT_BYTES, free - KEPT_BYTES)), Math.floor(total / 4)];
+  const most = heavyMemory(total);
+  const [memory, swap] = measure ? [most, 0] : [Math.min(most, Math.max(KEPT_BYTES, free - KEPT_BYTES)), swapOf(total)];
   return ["TasksMax=4096", `MemoryMax=${memory}`, `MemorySwapMax=${swap}`];
 };
-var underUserSystemd = () => existsSync("/proc/self/cgroup") && /\/user@\d+\.service\//.test(readFileSync("/proc/self/cgroup", "utf8"));
+var groupOf = (pid) => {
+  try {
+    return /^0::(.*)$/m.exec(readFileSync(`/proc/${pid}/cgroup`, "utf8"))?.[1];
+  } catch {
+    return;
+  }
+};
+var ownUnit = () => /\/user@\d+\.service\/(?:.*\/)?([^/]+\.(?:scope|service))(?:\/|$)/.exec(groupOf("self") ?? "")?.[1];
+var SLICE = "app-holyagent.slice";
+var setSliceCeiling = (systemctl, env) => {
+  const total = totalmem();
+  const limits = [`MemoryMax=${heavyMemory(total)}`, `MemorySwapMax=${swapOf(total)}`];
+  const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
+  return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
+};
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
-  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || !underUserSystemd())
+  const caller = ownUnit();
+  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
     return argv;
   const systemd = which("systemd-run", { PATH });
-  if (systemd === null || which(program, { PATH, cwd: call.cwd }) === null)
+  const systemctl = which("systemctl", { PATH });
+  if (systemd === null || systemctl === null || which(program, { PATH, cwd: call.cwd }) === null)
+    return argv;
+  if (!setSliceCeiling(systemctl, call.env))
     return argv;
   return [
     systemd,
@@ -4077,7 +4098,9 @@ var withCeiling = (argv, call) => {
     "--scope",
     "--quiet",
     "--collect",
-    "--slice-inherit",
+    `--slice=${SLICE}`,
+    "-p",
+    `BindsTo=${caller}`,
     ...limitsOf({ total: totalmem(), free: freemem() }, call.measure).flatMap((limit) => [
       "-p",
       limit
@@ -4085,6 +4108,29 @@ var withCeiling = (argv, call) => {
     "--",
     ...argv
   ];
+};
+var heldBy = (group) => {
+  const folder = join9("/sys/fs/cgroup", group);
+  const stat = readFileSync(join9(folder, "memory.stat"), "utf8");
+  const held = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].map(([, bytes]) => Number(bytes));
+  const swapped = Number(readFileSync(join9(folder, "memory.swap.current"), "utf8"));
+  return held.reduce((sum, bytes) => sum + bytes, swapped);
+};
+var SAMPLE_MS = 1000;
+var watchMemory = (pid) => {
+  let most;
+  const timer = setInterval(() => {
+    const group = groupOf(pid);
+    if (group?.includes(`/${SLICE}/`) !== true)
+      return;
+    try {
+      most = Math.max(most ?? 0, heldBy(group));
+    } catch {}
+  }, SAMPLE_MS);
+  return () => {
+    clearInterval(timer);
+    return most;
+  };
 };
 
 import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
@@ -4200,6 +4246,7 @@ var shortened = (command) => {
   const line = command.replace(/\s+/g, " ");
   return line.length > 120 ? `${line.slice(0, 119)}\u2026` : line;
 };
+var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
 var traits = (job) => ({
   ...job.first ? { first: true } : {},
   ...job.measure === true ? { measuring: true } : {},
@@ -4207,7 +4254,8 @@ var traits = (job) => ({
   ...job.disk === true ? { disk: true } : {},
   ...job.minutes === undefined ? {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
-  }
+  },
+  ...job.memory === undefined ? {} : { memoryLastTimeGiB: gib(job.memory / 1024 ** 2) }
 });
 var runningRow = (job) => job === undefined ? { command: "(not described)" } : {
   command: job.command,
@@ -4223,7 +4271,6 @@ var waitingRow = (job) => ({
   ...traits(job),
   ...job.until === undefined ? {} : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60000) }
 });
-var gib = (mebibytes) => Number((mebibytes / 1024).toFixed(1));
 var leaseStatus = {
   path: ["lease", "status"],
   usage: "lease status",
@@ -4305,7 +4352,8 @@ var leaseRun = {
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
-    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB and at most 75% of the machine's. Past it the command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it is 75% and no swap, whatever is free",
+    "on Linux, in a session the user's systemd started, the command has a ceiling of its own: 4096 processes and threads, and the memory that is free as it starts less 2 GiB for the user's programs, at least 2 GiB. All heavy commands together get half of the machine's memory (all but 8 GiB from 16 GiB on), the files they read included, so the user's programs keep the rest. Past it a command's own memory goes to swap, up to a quarter of the machine's memory, and then it is killed (exit code 137, or the failure of the part that was killed): run it with fewer parallel jobs then. With --measure it has that whole half and no swap, whatever is free",
+    "the memory a command used here the last time is kept, and it starts beside others only when what they need fits together; a command not seen before counts as 2 GiB",
     "the exit code is the command's (127 when it cannot start). Its stdout and stderr are this command's own, as it writes them, on the agent CLI too",
     "a `lease run` started by the command of another (a repository gate that wraps its own steps in `lease run`) runs inside the outer lease instead of waiting for a second slot, so wrapping such a gate cannot deadlock it"
   ],
@@ -4325,25 +4373,40 @@ var leaseRun = {
       });
     const onWait = (text) => sync3(() => void process.stderr.write(`holyagent: ${text}
 `));
-    const run = (lease, group) => {
+    const run = (lease, group, onStart) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") });
-      const onStart = first || switches.has("measure") ? undefined : giveWay;
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
-      return inherited(command, { cwd: call.cwd, env, stdin, onStart }, group).pipe(map3((code) => new Passed(code)));
+      const started = (pid) => {
+        if (!first && !switches.has("measure"))
+          giveWay(pid);
+        onStart?.(pid);
+      };
+      return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map3((code) => new Passed(code)));
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
     const inside = held !== "" && dirname4(resolve2(held)) === resolve2(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
     const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
-    const last = said ?? (inside ? undefined : yield* lastDuration(directory, named));
+    const took = inside ? {} : yield* lastTook(directory, named);
+    const last = said ?? took.minutes;
     const timed = (lease, group) => gen(function* () {
       const started = Date.now();
-      const result = yield* run(lease, group);
+      let mostMemory = () => {
+        return;
+      };
+      const result = yield* run(lease, group, (pid) => {
+        mostMemory = watchMemory(pid);
+      }).pipe(ensuring(sync3(() => void mostMemory())));
       const minutes = (Date.now() - started) / 60000;
-      if (result.code === 0 && minutes >= RECORDED_FROM_MINUTES)
-        yield* recordDuration(directory, named, Number(minutes.toFixed(1)));
+      const memory = mostMemory() ?? took.memory;
+      const spent = result.code === 0 ? Number(minutes.toFixed(1)) : took.minutes;
+      if (minutes >= RECORDED_FROM_MINUTES)
+        yield* recordTook(directory, named, {
+          ...spent === undefined ? {} : { minutes: spent },
+          ...memory === undefined ? {} : { memory }
+        });
       return result;
     });
     const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => timed(lease, group), {
@@ -4356,7 +4419,8 @@ var leaseRun = {
         ...switches.has("card") ? { card: true } : {},
         ...switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {},
         ...last === undefined ? {} : { minutes: last },
-        ...last === undefined || said !== undefined ? {} : { asLastTime: true }
+        ...last === undefined || said !== undefined ? {} : { asLastTime: true },
+        ...took.memory === undefined ? {} : { memory: took.memory }
       }
     });
     return yield* endingOnSignals2(directory, starting);
@@ -5345,7 +5409,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/4tsctd86.js")),
   promise(() => import("./chunks/f7g8drte.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/0c6pz229.js"));
+var meterModule = () => promise(() => import("./chunks/gy9dgzsg.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

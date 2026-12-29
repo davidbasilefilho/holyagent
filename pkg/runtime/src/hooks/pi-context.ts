@@ -2,7 +2,6 @@ import { Data, Effect, Schema } from "effect"
 
 import {
   bareContext,
-  CONTEXT_BUDGET,
   type IntentRequirements,
   legacyContext,
   sessionContext,
@@ -35,10 +34,9 @@ const defaultFamily: PiFamily = "kimi-k3.1"
 
 /**
  * The family's root text with its installed agent CLI command and paths filled in. The command is
- * written out once, above the text, because the context a session starts with is held to
- * {@link CONTEXT_BUDGET} and the plain form repeats a long install path at each command. `node`
- * names the Node that runs the CLI when no Bun is found, and `bun` the full path of a Bun that a
- * shell would not find by its name (see {@link fillPackageRoot}).
+ * written out once, above the text, because the plain form repeats a long install path at each
+ * command. `node` names the Node that runs the CLI when no Bun is found, and `bun` the full path of
+ * a Bun that a shell would not find by its name (see {@link fillPackageRoot}).
  */
 export const piRootText = (
   piRoot: string,
@@ -94,16 +92,16 @@ export interface ProjectState {
 
 /**
  * The context a Pi session gets at its start or after a compaction, as the Claude `session-start`
- * hook builds it and within its character budget: the status, the Running rows of the reconcile
- * result and the requirements of the Intent in use when given, led by the root text for a `session`
- * role. A project with no state folder (`state` undefined) gets nothing, except that a `session`
- * role still gets the root text, as the Claude hook gives it to a main thread that is not the root,
- * and that a root or `session` role in a project that holds only `legacy` state folders is told to
- * run `migrate`. A `session` role whose root text leaves no room for the requirements within the
- * budget gets the context without them. A `specialist` gets no legacy notice, since the root
- * converts the state. `piRoot` fills the text's placeholder. `runtime.node` names the Node that
- * runs the agent CLI in the text's commands when no Bun is found, and `runtime.bun` the full path
- * of a Bun that the model's shell would not find by its name.
+ * hook builds it: the status, the Running rows of the reconcile result and the requirements of the
+ * Intent in use when given, within `CONTEXT_BUDGET`, led by the root text for a `session` role. The
+ * root text is not counted: Pi cuts no message, so the text never takes the room of the state. A
+ * project with no state folder (`state` undefined) gets nothing, except that a `session` role still
+ * gets the root text, as the Claude hook gives it to a main thread that is not the root, and that a
+ * root or `session` role in a project that holds only `legacy` state folders is told to run
+ * `migrate`. A `specialist` gets no legacy notice, since the root converts the state. `piRoot`
+ * fills the text's placeholder. `runtime.node` names the Node that runs the agent CLI in the text's
+ * commands when no Bun is found, and `runtime.bun` the full path of a Bun that the model's shell
+ * would not find by its name.
  */
 export const piContext = (
   role: PiRole,
@@ -119,12 +117,8 @@ export const piContext = (
     if (legacy.length > 0 && role !== "specialist") return legacyContext(lead)
     return lead === undefined ? undefined : bareContext(lead)
   }
-  const build = (requirements: IntentRequirements | undefined) =>
-    sessionContext(state.status, lead, state.reconcile, requirements)
   // A specialist never gets the requirements: they restate the root's work, whoever calls this.
   const requirements = role === "specialist" ? undefined : state.requirements
-  const text = build(requirements)
-  // A root text that leaves no room for even the head of the requirements gets the context it would
-  // have without them: the budget holds before the requirements do.
-  return text.length > CONTEXT_BUDGET && requirements !== undefined ? build(undefined) : text
+  const text = sessionContext(state.status, undefined, state.reconcile, requirements)
+  return lead === undefined ? text : `${lead}\n\n${text}`
 }

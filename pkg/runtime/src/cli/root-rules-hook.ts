@@ -1,10 +1,10 @@
 import { tmpdir } from "node:os"
-import { dirname, join } from "node:path"
+import { dirname } from "node:path"
 
 import { t3ChildThread } from "@holyagent/core/domain/t3.ts"
 import { conversationOf, noteSpoken } from "@holyagent/core/lease/conversation.ts"
 import { leaseDirectory } from "@holyagent/core/lease/lease.ts"
-import { fileExists, fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
+import { fileSize, readByteRange } from "@holyagent/core/platform/index.ts"
 import {
   cachePlace,
   copyName,
@@ -24,7 +24,7 @@ import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
-import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER, ROOT_TEXT } from "./sessioncontext.ts"
+import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
 import { specialistLead, takeThreadTask, threadDenial, threadTask } from "./t3-child.ts"
 
 /** The agent types of the root: the plugin's `agent` setting applied, with or without namespace. */
@@ -45,37 +45,19 @@ export const isMainThread = (payload: typeof Payload.Type): boolean =>
   payload.agent_id === undefined && !isSpecialist(payload.agent_type)
 
 /**
- * True when the root agent file the takeover line sends the thread to can be read: the plugin
- * folder is known and holds `agents/holyagent.md`. A failure reads as false, so the thread gets the
- * root text instead of a line that sends it to a file it cannot open.
- */
-export const rootFileReadable = (
-  env: Readonly<Record<string, string | undefined>>,
-): Effect.Effect<boolean> => {
-  const root = env.CLAUDE_PLUGIN_ROOT
-  if (root === undefined || root === "") return Effect.succeed(false)
-  const file = join(root, "agents", "holyagent.md")
-  return Effect.tryPromise(() => fileExists(file)).pipe(Effect.orElseSucceed(() => false))
-}
-
-/**
- * What makes a main thread the root: the takeover line with the plugin's folder filled in or, where
- * the root file is not `readable`, the root text itself. Undefined for the root, which has the text
- * as its prompt.
+ * What makes a main thread the root: the takeover line with the plugin's folder filled in.
+ * Undefined for the root, which has the text as its prompt.
  */
 export const rootLead = (
   payload: typeof Payload.Type,
   env: Readonly<Record<string, string | undefined>>,
-  readable: boolean,
 ): string | undefined =>
   ROOT_AGENTS.has(payload.agent_type)
     ? undefined
-    : readable
-      ? ROOT_TAKEOVER.replaceAll(
-          "${CLAUDE_PLUGIN_ROOT}",
-          () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
-        )
-      : ROOT_TEXT
+    : ROOT_TAKEOVER.replaceAll(
+        "${CLAUDE_PLUGIN_ROOT}",
+        () => env.CLAUDE_PLUGIN_ROOT ?? "${CLAUDE_PLUGIN_ROOT}",
+      )
 
 const reply = (event: string, additionalContext: string): string =>
   `${JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext } })}\n`
@@ -201,7 +183,7 @@ const threadReply = (
       Effect.orElseSucceed(() => true),
     )
     if (!first) return ""
-    const lead = rootLead(payload, env, yield* rootFileReadable(env))
+    const lead = rootLead(payload, env)
     return reply("UserPromptSubmit", lead === undefined ? T3_RULES : `${lead}\n\n${T3_RULES}`)
   })
 
@@ -240,7 +222,7 @@ export const rootRulesReply = (
     const lead =
       !ROOT_AGENTS.has(payload.agent_type) &&
       (yield* claimRulesDelivery(sessionId).pipe(Effect.orElseSucceed(() => false)))
-        ? rootLead(payload, env, yield* rootFileReadable(env))
+        ? rootLead(payload, env)
         : undefined
     const notices =
       event === "UserPromptSubmit"
