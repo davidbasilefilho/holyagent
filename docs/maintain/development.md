@@ -151,11 +151,19 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 
 ## Branches, CI, and releases
 
-| Branch | Purpose                                                     | npm channel |
-| ------ | ----------------------------------------------------------- | ----------- |
-| `dev`  | Next release in development                                 | `dev`       |
-| `next` | Current release being finalized (fixes and required pieces) | `next`      |
-| `main` | Released code                                               | `latest`    |
+| Branch | Purpose                                           | npm channel |
+| ------ | ------------------------------------------------- | ----------- |
+| `dev`  | The newest version                                | `dev`       |
+| `next` | One version behind `dev`; the next stable release | `next`      |
+| `main` | One version behind `next`; the stable release     | `latest`    |
+
+Every new version moves all three branches, in this order, so each stays one version behind the one before it:
+
+1. Merge the release pull request from `next` to `main`, once the version on `next` has been in use and its checks passed.
+2. `next` moves to the version on `dev` by itself (see [Reconciling after a squash](#reconciling-after-a-squash)).
+3. Merge the new version into `dev`.
+
+Merged into `dev` first, the new version would make `next` skip one.
 
 ### Validation
 

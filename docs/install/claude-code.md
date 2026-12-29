@@ -42,7 +42,7 @@ Because Claude Code tracks the plugin by Git commit, every push to the tracked b
 
 ### Track `next` or `dev`
 
-If you want to test upcoming changes before they reach `main`, `next` holds the release being finalized and `dev` holds work for the release after it. Append `#next` or `#dev` when adding the marketplace:
+If you want to test upcoming changes before they reach `main`, `dev` has the newest version and `next` the one before it, which becomes the next stable release. Append `#next` or `#dev` when adding the marketplace:
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent#next
@@ -113,8 +113,8 @@ You can choose which HolyAgent release channel your cloud setup line runs on eac
 | Channel  | Package run                           | Meaning                                          |
 | -------- | ------------------------------------- | ------------------------------------------------ |
 | `latest` | `holyagent@latest`                    | Newest stable release (recommended default)      |
-| `next`   | `holyagent@next`                      | Release currently being finalized                |
-| `dev`    | `holyagent@dev`                       | Development branch for the following release     |
+| `next`   | `holyagent@next`                      | One version ahead of `latest`                    |
+| `dev`    | `holyagent@dev`                       | The newest version, one ahead of `next`          |
 | `0.6.0`  | `holyagent@0.6.0 ... --channel 0.6.0` | Pinned exact release until you update the script |
 
 Following `latest`, `next`, or `dev` runs new releases on that channel automatically without per-release review. Pin an exact version if you prefer a fixed build.
