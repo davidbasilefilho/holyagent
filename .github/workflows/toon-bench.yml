@@ -1,0 +1,45 @@
+name: TOON benchmark
+
+# Times pkg/toon beside @toon-format/toon on Node.js and Bun when a pull request changes one of them
+# or a runtime. The tables are in the summary of the run. No time makes it fail, since the runners
+# differ from one run to the next; an answer that differs between the three does.
+on:
+  pull_request:
+    paths:
+      - pkg/toon/**
+      - apps/toon-bench/**
+      - mise.toml
+      - mise.lock
+      - .github/workflows/toon-bench.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toon-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Compare on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up tools
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Compare the three
+        run: mise run bench:toon
