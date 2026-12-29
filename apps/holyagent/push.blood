@@ -32,37 +32,37 @@ priv fn folder_of(word: str, from: str) -> Option<str> {
     .Some(std.path.normalize(std.path.join(from, plain)))
 }
 
-/// A `git push` in a command: where it starts, the folders its `-C` names, and its arguments.
-priv struct Push { start: u64, folders: Vec<str>, rest: str }
+/// A call of git in a command, such as `git push`: where it starts, the folders its `-C` names, and what follows the word.
+priv struct GitCall { start: u64, folders: Vec<str>, rest: str }
 
-/// The `git push` whose `git` is at `start`, with any `-C <folder>` and `-c <setting>` before `push`.
-priv fn push_at(command: str, start: u64) -> Option<Push> {
+/// The `git <word>` whose `git` is at `start`, with any `-C <folder>` and `-c <setting>` before the word.
+priv fn git_call_at(command: str, start: u64, word: str) -> Option<GitCall> {
     let folders: Vec<str> = []
     let at = start + 3
     loop {
         let next = command.skip_bytes(at, is_space)
         if next == at { return .None }
-        if is_word_at(command, next, "push") {
-            let from = next + 4
+        if is_word_at(command, next, word) {
+            let from = next + word.len()
             let end = command.find_byte_from(from, is_command_end) ?? command.len()
-            return .Some(Push { start, folders, rest: command[from..end].clone() })
+            return .Some(GitCall { start, folders, rest: command[from..end].clone() })
         }
         let is_folder = is_word_at(command, next, "-C")
         if !is_folder && !is_word_at(command, next, "-c") { return .None }
-        let word = command.skip_bytes(next + 2, is_space)
-        let end = word_end(command, word)
-        if word == next + 2 || end == word { return .None }
-        if is_folder { folders.push(command[word..end].clone()) }
+        let value = command.skip_bytes(next + 2, is_space)
+        let end = word_end(command, value)
+        if value == next + 2 || end == value { return .None }
+        if is_folder { folders.push(command[value..end].clone()) }
         at = end
     }
 }
 
-/// The first `git push` in a command.
-priv fn first_push(command: str) -> Option<Push> {
-    let from: u64 = 0
+/// The first `git <word>` in a command after `start`.
+priv fn next_git_call(command: str, word: str, start: u64) -> Option<GitCall> {
+    let from = start
     loop {
         let at = command.find_from("git", from) catch { std.NotFound { .. } => return .None }
-        if (at == 0 || !is_word(command.byte(at - 1))) && push_at(command, at) is .Some(push) { return .Some(push) }
+        if (at == 0 || !is_word(command.byte(at - 1))) && git_call_at(command, at, word) is .Some(call) { return .Some(call) }
         from = at + 3
     }
 }
@@ -92,20 +92,25 @@ priv fn folder_after(commands: str, cwd: str) -> Option<str> {
     .Some(folder)
 }
 
-/// The folder a command pushes from: where the last `cd` before the `git push` leaves it and then
-/// what `git -C` names. Nothing when the command pushes nothing, only tries a push, or names the
-/// folder in a way that only the shell can read.
-priv fn push_folder(command: str, cwd: str) -> Option<str> {
-    let .Some(push) = first_push(command) else { return .None }
-    for word in push.rest.split_whitespace() {
-        if word == "--dry-run" || word == "-n" { return .None }
-    }
-    let .Some(folder) = folder_after(command[..push.start], cwd) else { return .None }
-    for word in push.folders {
+/// The folder a call of git works in: where the last `cd` before it leaves the command and then what `git -C` names.
+/// Nothing when only the shell can read it.
+priv fn call_folder(command: str, call: GitCall, cwd: str) -> Option<str> {
+    let .Some(folder) = folder_after(command[..call.start], cwd) else { return .None }
+    for word in call.folders {
         let .Some(next) = folder_of(word, folder) else { return .None }
         folder = next
     }
     .Some(folder)
+}
+
+/// The folder a command pushes from. Nothing when the command pushes nothing, only tries a push, or names the
+/// folder in a way that only the shell can read.
+priv fn push_folder(command: str, cwd: str) -> Option<str> {
+    let .Some(push) = next_git_call(command, "push", 0) else { return .None }
+    for word in push.rest.split_whitespace() {
+        if word == "--dry-run" || word == "-n" { return .None }
+    }
+    call_folder(command, push, cwd)
 }
 
 @derive(std.Json)

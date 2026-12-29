@@ -12629,7 +12629,7 @@ var init_sync_interval = __esm(() => {
   SYNC_INTERVAL_RULE = `a number of minutes the scheduler can repeat evenly on Linux and macOS: ${SYNC_INTERVALS.join(", ")}`;
 });
 
-var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
+var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(value))), VcsSettings, IntentSettings, LeftoversSettings, T3Settings, CouncilMember, CouncilSettings, PiProvider, Thinking, ModelId, PROVIDER_ROUTES, defaultRootRoute = (provider) => PROVIDER_ROUTES[provider].root, profileRoute = (provider, key, profile) => key === "root" || profile !== "fast" ? PROVIDER_ROUTES[provider][key] : fastRoute(provider, key, PROVIDER_ROUTES[provider][key]), route = () => defaulted(Struct({
   provider: optionalKey2(PiProvider),
   model: optionalKey2(ModelId),
   thinking: optionalKey2(Thinking)
@@ -12674,6 +12674,9 @@ var init_schema = __esm(() => {
   });
   IntentSettings = Struct({
     requireShip: defaulted(Boolean3, false)
+  });
+  LeftoversSettings = Struct({
+    enable: defaulted(Boolean3, true)
   });
   T3Settings = Struct({
     plans: defaulted(Record(String6, Finite.check(isGreaterThan2(0))), {})
@@ -12771,6 +12774,7 @@ var init_schema = __esm(() => {
     releaseChannel: optionalKey2(ReleaseChannel),
     vcs: defaulted(VcsSettings, {}),
     intents: defaulted(IntentSettings, {}),
+    leftovers: defaulted(LeftoversSettings, {}),
     council: defaulted(CouncilSettings, {}),
     t3: defaulted(T3Settings, {}),
     telemetry: defaulted(TelemetrySettings, {}),
@@ -12866,7 +12870,8 @@ var init_load = __esm(() => {
     ["codex", "enable"],
     ["agy", "enable"],
     ["council"],
-    ["t3"]
+    ["t3"],
+    ["leftovers"]
   ];
   JsonValue = fromJsonString2(Unknown2);
 });
@@ -33133,6 +33138,7 @@ var init_settings6 = __esm(() => {
     { name: "agy", title: "Antigravity CLI: the integration switch" },
     { name: "vcs", title: "Version control: commit and state settings" },
     { name: "intents", title: "Intents: whether they need a ship timing" },
+    { name: "leftovers", title: "Leftovers: the daily removal of what sessions left on the disk" },
     { name: "council", title: "Council: other integrations' models, used only when you turn it on" }
   ];
   HIDDEN = new Set(["vcs.api"]);
@@ -33174,6 +33180,10 @@ var init_settings6 = __esm(() => {
     [
       "intents.requireShip",
       "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+    ],
+    [
+      "leftovers.enable",
+      "Whether what agent sessions left on the disk is removed once a day (work trees that agents made, once GitHub merged their pull request and nothing is only in them, and what tools make again, such as node_modules, in the scratch folders of ended sessions); true by default, and only your own config decides it"
     ],
     [
       "council.enable",
@@ -57403,6 +57413,7 @@ var HOOK_COMMANDS = [
   }),
   hook("root-rules", "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one", (payload, call) => rootRulesReply(payload, call.env).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
   hook("push-check", "PreToolUse for a shell command that runs `git push`: when the branch has an open pull request on GitHub with labels, set to merge by itself or with a comment of another person of the project, a denial that lists them, once per session for the same facts, so that the agent reads who has the pull request in hand before it sends anything and the same push then goes through; nothing for any other command, without such a pull request, or when `gh` does not answer within 8 seconds", (payload, call) => pushReply(payload, call).pipe(map5((stdout) => stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))), true),
+  hook("work-tree", "PostToolUse for a shell command that runs `git worktree add`: the program in Blood writes down the work tree, so that it can be removed once nothing needs it; without that program nothing is removed, so this one does nothing", () => succeed6(NOTHING), true),
   hook("agent-launch", "PostToolUse for Agent and T3 Code's delegate_task: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch", (payload, call) => {
     const task = payload.tool_input?.task;
     const launch = DELEGATE_TOOL.test(payload.tool_name ?? "") ? {

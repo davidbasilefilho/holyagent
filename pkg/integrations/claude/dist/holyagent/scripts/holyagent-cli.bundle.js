@@ -52,7 +52,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/ar7w5xe1.js";
+} from "./chunks/12k03f46.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -206,11 +206,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/xc9ea6ew.js";
-import"./chunks/tzrd9f9w.js";
+} from "./chunks/5bchxk10.js";
+import"./chunks/nc489tez.js";
 import {
   detectForm
-} from "./chunks/j1ybzq3c.js";
+} from "./chunks/vggrykej.js";
 import"./chunks/thgc8btc.js";
 import {
   isSemver,
@@ -236,8 +236,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/rxdxd5fk.js";
-import"./chunks/d5cp5y9a.js";
+} from "./chunks/0mvc4291.js";
+import"./chunks/2qdamksf.js";
 import {
   oneLine,
   AGY_MESSAGE_BYTES
@@ -2868,7 +2868,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/67y96fs9.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/96y3qfr0.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4731,7 +4731,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/rp67jkfh.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/f4xmvnxg.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5447,7 +5447,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/7qb2ae14.js")),
+  promise(() => import("./chunks/w1a8spbb.js")),
   promise(() => import("./chunks/f7g8drte.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/cjf6sdfr.js"));

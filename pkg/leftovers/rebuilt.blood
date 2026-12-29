@@ -1,0 +1,17 @@
+/// The folders that a tool makes again without anybody's work.
+namespace leftovers
+
+/// Only names count. A `CACHEDIR.TAG` says no more than to leave a folder out of backups: uv writes one in an environment
+/// of any name, which can have scripts beside it, and Cargo in a `target` with results.
+priv fn is_rebuilt(path: str) -> bool needs { std.sys.Fs } {
+    if !is_folder(path) { return false }
+    let name = std.path.file_name(path) ?? return false
+    if name == "node_modules" || name == "__pycache__" { return true }
+    (name == ".venv" || name == "venv") && kind_at(std.path.join(path, "pyvenv.cfg")) is .Some(.File)
+}
+
+/// The one at `path` as something to remove, unless a repository is in it or it changed in the last days.
+priv fn rebuilt_item(path: str) -> Option<Item> needs { std.sys.Fs, std.sys.Clock } {
+    let extent = (try extent_of(path)).ok() ?? return .None
+    if extent.repositories == 0 && is_quiet(extent.newest) { .Some(Item { path: path.clone(), own: "", extent }) } else { .None }
+}

@@ -4,5 +4,5 @@ Package {
     caps: [.Fs, .Process, .Env, .Stdio, .Clock, .Random],
     // For the owner of a folder, which std.sys.Stat does not tell, and for the calls of the package lease.
     ffi: Ffi {},
-    deps: [Dep { name: "core" }, Dep { name: "state" }, Dep { name: "route" }, Dep { name: "lease", allow_ffi: true }, Dep { name: "toon" }, Dep { name: "vcs" }, Dep { name: "usage" }],
+    deps: [Dep { name: "core" }, Dep { name: "state" }, Dep { name: "route" }, Dep { name: "lease", allow_ffi: true }, Dep { name: "toon" }, Dep { name: "vcs" }, Dep { name: "usage" }, Dep { name: "leftovers" }],
 }

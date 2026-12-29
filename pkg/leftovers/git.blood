@@ -1,0 +1,34 @@
+/// Git and `gh`, asked by a program nobody sees: git changes nothing, reaches no network and starts no
+/// program but the filter of Git LFS.
+namespace leftovers
+
+/// Variables that would make git work on another repository.
+priv const REPOSITORY_VARIABLES: [str; 6] = [
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+]
+
+/// What `program` printed in `folder`, or none when it failed.
+priv fn answer(program: str, folder: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let command = std.sys.command(program)
+    command.args = args.clone()
+    std.sys.in_dir(mut command, folder)
+    std.sys.timeout(mut command, 60_000_000_000)
+    let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if !REPOSITORY_VARIABLES.any { name => name == key }]
+    // Of two with the same name the last one counts.
+    variables.append_cloned(["LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_TERMINAL_PROMPT=0", "GH_PROMPT_DISABLED=1"])
+    command.env = .Some(variables)
+    let ran = std.sys.Process.run_status(command) catch { std.sys.IoError { .. } => return .None }
+    if ran.status is .Code(0) && !ran.timed_out { .Some(ran.stdout) } else { .None }
+}
+
+/// `--no-optional-locks` keeps `git status` from writing the index, which would count as a change.
+priv fn git(folder: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let all: Vec<str> = ["--no-optional-locks", "-c", "core.fsmonitor=false"]
+    all.append_cloned(args)
+    answer("git", folder, all)
+}
+
+/// Whether git says something, and it is nothing.
+priv fn has_none(folder: str, args: Vec<str>) -> bool needs { std.sys.Process, std.sys.Env } {
+    git(folder, args) is .Some(said) && said.trim().is_empty()
+}
