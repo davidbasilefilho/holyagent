@@ -3,6 +3,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
+import { CHILD_THREAD } from "@holyagent/core/domain/t3.ts"
 import { $ } from "bun"
 
 import { toPosix } from "../../../core/src/domain/paths.ts"
