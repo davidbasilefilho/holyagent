@@ -9434,7 +9434,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.6";
+var version = "0.6.7";
 var package_default = {
   name: "holyagent",
   version,

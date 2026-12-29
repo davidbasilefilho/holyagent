@@ -27,8 +27,8 @@ const SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"]
  * says it was checked and runs here. The package's build puts them in; the source has none.
  */
 const PROGRAM = [
-  "plugins/data/holyagent-holyagent/aot/1.5.0-51a1b2d25ac9.{system}-native.aot",
-  "plugins/data/holyagent-holyagent/aot/1.5.0-51a1b2d25ac9.{system}-native.aot.any.ok",
+  "plugins/data/holyagent-holyagent/aot/1.5.0-7dfd0077bb64.{system}-native.aot",
+  "plugins/data/holyagent-holyagent/aot/1.5.0-7dfd0077bb64.{system}-native.aot.any.ok",
 ]
 
 /**
