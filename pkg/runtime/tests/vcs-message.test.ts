@@ -25,6 +25,14 @@ describe("cleaning", () => {
     expect(cleanMessage(dirty)).toBe("Fix the parser\n\nHandle nested input.")
   })
 
+  test("a text with CRLF loses the agent's trailers as well", () => {
+    expect(
+      cleanMessage(
+        "Fix it\r\n\r\nCo-authored-by: Codex <noreply@openai.com>\r\nCo-authored-by: Dana <dana@example.com>\r\n",
+      ),
+    ).toBe("Fix it\r\n\r\nCo-authored-by: Dana <dana@example.com>")
+  })
+
   test("human co-authors stay, the agent's are removed whatever its display name", () => {
     const text = [
       "Fix it",

@@ -25458,7 +25458,7 @@ var SESSION_TRAILER, GENERATED_FOOTER, PI_GENERATED_FOOTER, CODEX_GENERATED_FOOT
   const coAuthor = CO_AUTHOR.exec(line);
   return coAuthor !== null && namesAgent(coAuthor[1] ?? "");
 }, DEFAULT_PHRASES, cleanMessage = (text) => text.split(`
-`).filter((line) => !isAttribution(line)).flatMap((line) => {
+`).filter((line) => !isAttribution(line.trimEnd())).flatMap((line) => {
   const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "");
   return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()];
 }).join(`

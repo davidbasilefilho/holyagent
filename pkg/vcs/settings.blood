@@ -1,0 +1,105 @@
+/// What a project and a person set about messages, and the notice about a change of where the records go.
+namespace vcs
+
+/// The project's settings, in the folder of its records. They are no record themselves.
+priv const CONFIG: str = ".holyagent/config.json"
+
+/// The sections of the file, where `routing` is of an older version and ignored.
+priv const SECTIONS: [str; 11] = [
+    "releaseChannel", "vcs", "intents", "council", "t3", "telemetry", "pi", "claude", "codex", "agy", "routing",
+]
+
+/// The words of the message check that one file allows, or none when it does not say.
+priv fn words_in(path: str) -> Option<Vec<str>> needs { std.sys.Fs } fails { HandOver } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { kind: .NotFound, .. } => return .None
+        _ => fail HandOver { reason: "$path cannot be read" }
+    }
+    let file = std.json.Value.parse(text) catch { std.json.Bad { .. } => fail HandOver { reason: "$path is no JSON" } }
+    let .Object { keys, .. } = file else { fail HandOver { reason: "$path holds no settings" } }
+    for i in 0..keys.len() {
+        if !SECTIONS.any({ it => it == keys[i] }) { fail HandOver { reason: "$path has a setting nobody knows" } }
+    }
+    let .Some(section) = file.get_view("vcs") else { return .None }
+    if section.is_null() { return .None }
+    let .Object { keys: names, values } = section else { fail HandOver { reason: "vcs in $path holds no settings" } }
+    let words: Option<Vec<str>> = .None
+    for i in 0..names.len() {
+        let value = values[i].clone()
+        let is_valid = match names[i] {
+            "api" => value.is_bool()
+            "stateBranch" => value.is_str()
+            "stateMode" => value.as_str() is .Some(mode) && (mode == "branch" || mode == "work" || mode == "local")
+            "allowWords" => {
+                let said: Vec<str> = []
+                for j in 0..value.len() {
+                    if value.at_view(j) is .Some(item) && item.as_str() is .Some(word) { said.push(word) }
+                }
+                let is_list = value.is_array() && said.len() == value.len()
+                words = .Some(said)
+                is_list
+            }
+            _ => false
+        }
+        if !is_valid { fail HandOver { reason: "vcs.${names[i]} in $path is not valid" } }
+    }
+    words
+}
+
+/// The phrases the message check lets pass: the project's, else the person's. The other sections of the two files are
+/// not checked.
+pub fn allowed_words(root: str) -> Vec<str> needs { std.sys.Env, std.sys.Fs } fails { HandOver } {
+    let own = trimmed(std.sys.Env.var("HOLYAGENT_HOME") ?? "")
+    let home = if own.is_empty() { std.sys.Env.var("HOME") ?? "" } else { own }
+    if home.is_empty() { fail HandOver { reason: "no variable has the home folder" } }
+    let person = words_in(std.path.join(home, CONFIG))?
+    let project = words_in(std.path.join(root, CONFIG))?
+    project ?? person ?? []
+}
+
+/// The default branch as the clone knows it.
+priv const DEFAULT_BRANCH: str = "refs/remotes/origin/HEAD"
+
+/// The settings that decide where every clone keeps the records.
+priv const WATCHED: [str; 2] = ["stateMode", "stateBranch"]
+
+/// The most of a value the notice quotes: whoever wrote the branch wrote it, and it must not speak for the notice.
+priv const QUOTED: u64 = 80
+
+/// Which copy of the settings a branch has: that of the commit being made, or of its last one.
+@derive(Copy, Eq)
+priv enum Copy { Index, Head }
+
+/// The watched settings in a file as they are written, so a wrong value shows too.
+priv fn watched_in(text: Option<str>) -> Vec<str> fails { HandOver } {
+    let unset = ["unset" for _ in WATCHED]
+    let .Some(said) = text else { return unset }
+    if said.is_empty() { return unset }
+    let file = std.json.Value.parse(said) catch { std.json.Bad { .. } => fail HandOver { reason: "$CONFIG is no JSON" } }
+    let .Some(section) = file.get_view("vcs") else { return unset }
+    let values: Vec<str> = []
+    for key in WATCHED {
+        let .Some(value) = section.get_view(key) else { values.push("unset"); continue }
+        values.push(value.as_str() ?? value.encode())
+    }
+    values
+}
+
+/// What to say when a branch changes where the records go against the default branch. The change is the user's to decide,
+/// and the notice carries that rule itself.
+priv fn settings_notice(root: str, copy: Copy) -> Option<str> needs { std.sys.Process } fails { HandOver } {
+    let base = answer(root, ["symbolic-ref", "-q", "--short", DEFAULT_BRANCH.clone()]) ?? ""
+    if base.is_empty() { return .None }
+    let old = watched_in(answer(root, ["show", "$DEFAULT_BRANCH:$CONFIG"]))?
+    let new = watched_in(answer(root, ["show", if copy == .Index { ":$CONFIG" } else { "HEAD:$CONFIG" }]))?
+    let changes: Vec<str> = []
+    for i in 0..WATCHED.len() {
+        if old[i] != new[i] { changes.push("${WATCHED[i]}: ${clip(old[i], QUOTED)} -> ${clip(new[i], QUOTED)}") }
+    }
+    if changes.is_empty() { return .None }
+    let decision = match copy {
+        .Index => "if it came along with a larger request, ask the user before including it; if it is accidental, restore $base's version of the file, keep it out of this commit or pull request, and report it in one line"
+        .Head => "the pull request is already open with it: if it came along with a larger request, tell the user now and ask whether to keep it; if it is accidental, restore $base's version of the file in a new commit on this branch, push it, and report it in one line"
+    }
+    .Some("this branch changes the project's state settings in $CONFIG against $base (${std.text.join(changes, "; ")}). They decide where every clone keeps state, so treat the change as a decision: if the user explicitly asked for it, continue; $decision")
+}

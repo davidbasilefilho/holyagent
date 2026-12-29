@@ -1,0 +1,91 @@
+/// Why a step was refused or failed, as the person or the agent reads it.
+namespace vcs
+
+@derive(Eq, Show)
+pub enum Error {
+    /// The request itself is wrong.
+    Usage { message: str, hint: str }
+    /// Git ended with a failure. `code` is -1 after a signal.
+    GitFailed { args: Vec<str>, code: i64, output: str }
+    /// GitHub refused a call, or answered with something else than asked.
+    GitHubFailed { what: str, status: Option<u64>, reason: str }
+    /// Git would commit as an agent.
+    AgentIdentity { identity: str }
+    /// In a cloud session, where the committer is the platform's: the author is missing or an agent.
+    CloudAuthor { author: str }
+    /// A text speaks of the user or of the agent.
+    MessageRefused { phrases: Vec<str> }
+    NothingToCommit { paths: Vec<str> }
+    /// The index holds changes the request did not name.
+    StagedOutsideScope { paths: Vec<str> }
+    RemoteMismatch { reason: str }
+    DetachedHead
+}
+
+/// The request needs something only the TypeScript version reads: settings with a fault, or of an older version. No
+/// commit was made and nothing was sent, so that version can do the whole request.
+@derive(Eq, Show)
+pub struct HandOver { pub reason: str }
+
+/// The name of the failure, which every version of HolyAgent shares.
+pub fn Error.tag(it: Error) -> str {
+    match it {
+        .Usage { .. } => "Usage"
+        .GitFailed { .. } => "GitFailed"
+        .GitHubFailed { .. } => "GitHubFailed"
+        .AgentIdentity(_) => "AgentIdentity"
+        .CloudAuthor(_) => "CloudAuthor"
+        .MessageRefused(_) => "MessageRefused"
+        .NothingToCommit(_) => "NothingToCommit"
+        .StagedOutsideScope(_) => "StagedOutsideScope"
+        .RemoteMismatch(_) => "RemoteMismatch"
+        .DetachedHead => "DetachedHead"
+    }
+}
+
+/// What happened. It may have several lines, and what Git printed may have control characters.
+pub fn Error.message(it: Error) -> str {
+    match it {
+        .Usage { message, .. } => message.clone()
+        .GitFailed { args, code, output } => "git ${std.text.join(args, " ")} exited $code: $output"
+        .GitHubFailed { what, status, reason } => {
+            let answer = if status is .Some(number) { " (HTTP $number)" } else { "" }
+            "GitHub $what failed$answer: $reason"
+        }
+        .AgentIdentity(identity) => "The git identity $identity is the agent's own, so the commit would not be the user's"
+        .CloudAuthor(author) => "The commit author $author is missing or is the agent's own identity, so the commit would not be the user's"
+        .MessageRefused(phrases) => {
+            let quoted = ["\"$phrase\"" for phrase in phrases]
+            "The message contains ${std.text.join(quoted, ", ")}; a commit message describes the change, not who asked for it or how it was made"
+        }
+        .NothingToCommit(paths) => "Nothing changed in ${std.text.join(paths, ", ")}"
+        .StagedOutsideScope(paths) => "Staged changes outside the named paths would join the commit: ${std.text.join(paths, ", ")}"
+        .RemoteMismatch(reason) => reason.clone()
+        .DetachedHead => "HEAD is detached, so there is no branch to commit to"
+    }
+}
+
+/// What to do about it.
+pub fn Error.hint(it: Error) -> str {
+    match it {
+        .Usage { hint, .. } => hint.clone()
+        .GitFailed { .. } => "Fix what git reports above (a failing commit hook included), then run the command again."
+        .GitHubFailed { .. } => "Check `gh auth status`, the repository's access and that the branch is pushed; the message names the call."
+        .AgentIdentity(_) => "Set the user's own identity for this repository: `git config user.name <name>` and `git config user.email <email>`, then commit again."
+        .CloudAuthor(_) => "Set the user as the author of this clone, once: call the GitHub connector's get_me (mcp__github__get_me), run `holyagent-cli vcs identity --name <name> --email <id>+<login>@users.noreply.github.com` with the name, id and login it returns (the login when the name is empty), then commit again. The committer stays Claude, which keeps the branch commits Verified."
+        .MessageRefused(_) => "Reword the message to say what changed and why; where the project uses the word itself, allow it on this machine with `holyagent-cli settings set vcs.allowWords <words> --scope user`, which needs the user's ok and works in a repository that is not theirs, or for everybody in vcs.allowWords of .holyagent/config.json."
+        .NothingToCommit(_) => "Check the paths; commit only after the files changed."
+        .StagedOutsideScope(_) => "Unstage them with `git restore --staged <path>` or name them in the commit."
+        .RemoteMismatch(_) => "Set origin to the GitHub repository (`git remote add origin <url>`) and retry."
+        .DetachedHead => "Check out a branch: in a cloud session, work in a git worktree (`git worktree add -b <name> <path>`), not the primary checkout; otherwise `git switch -c <name>`."
+    }
+}
+
+/// The status a command ends with: 2 for a wrong request, 3 for a refused step, 4 for a failure.
+pub fn Error.exit_code(it: Error) -> u8 {
+    match it {
+        .Usage { .. } => 2
+        .GitFailed { .. } | .GitHubFailed { .. } => 4
+        _ => 3
+    }
+}
