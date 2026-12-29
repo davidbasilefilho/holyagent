@@ -9434,7 +9434,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.9";
+var version = "0.6.10";
 var package_default = {
   name: "holyagent",
   version,
@@ -11184,6 +11184,8 @@ var readMarker = (file, bytes) => ensureMarkers().pipe(andThen2(io(file, () => r
 var startedOf = (sessionId) => markerOf(`${sessionId}.started`);
 var STARTED_BYTES = 80;
 var readStartedVersion = (sessionId) => readMarker(startedOf(sessionId), STARTED_BYTES);
+var pausedOf = (sessionId) => markerOf(`${sessionId}.paused`);
+var endPause = (sessionId) => io(pausedOf(sessionId), () => rm2(pausedOf(sessionId), { force: true })).pipe(ignore2);
 var threadOf = (threadId) => markerOf(`${createHash2("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
 var THREAD_BYTES = 8192;
 var briefOf = (assignmentId) => markerOf(`${assignmentId}.brief`);
@@ -17738,6 +17740,7 @@ var rootRulesReply = (payload, env, cwd = process.cwd()) => {
   if (event !== "UserPromptSubmit" || !isMainThread(payload) || !isSessionId(sessionId))
     return succeed6("");
   return gen2(function* () {
+    yield* endPause(sessionId);
     yield* noteMessage(payload, env);
     const lead = !ROOT_AGENTS.has(payload.agent_type) && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? rootLead(payload, env) : undefined;
     const notices = [

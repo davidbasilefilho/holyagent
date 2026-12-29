@@ -14,6 +14,7 @@ import {
 } from "@holyagent/core/setup/plugin-copy.ts"
 import {
   claimRulesDelivery,
+  endPause,
   isSessionId,
   readStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
@@ -198,8 +199,9 @@ const threadReply = (
  * says nothing, for later prompts, a subagent, a payload with no usable session id and a root with
  * neither line to add. A thread `delegate_task` opened in T3 Code is answered by
  * {@link threadReply} instead, before a tool too. A prompt the person wrote is noted for the line
- * of the heavy work (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's
- * small entry (`root-rules-main.ts`) answer through here, so they cannot differ.
+ * of the heavy work (see {@link noteMessage}). Any prompt ends the pause of `session pause`. Both
+ * the CLI's `hook root-rules` and the plugin's small entry (`root-rules-main.ts`) answer through
+ * here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
@@ -213,6 +215,7 @@ export const rootRulesReply = (
   if (event !== "UserPromptSubmit" || !isMainThread(payload) || !isSessionId(sessionId))
     return Effect.succeed("")
   return Effect.gen(function* () {
+    yield* endPause(sessionId)
     yield* noteMessage(payload, env)
     // The late delivery is for a main thread that is not the root, once per session. A marker folder
     // that cannot be used (another account's, a link, read-only or full) must not fail each prompt:

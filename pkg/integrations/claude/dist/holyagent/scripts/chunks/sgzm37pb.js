@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./b2qrr0zw.js";
+} from "./p3psqpp5.js";
 import {
   enabledPiProviders
 } from "./0116s4gp.js";
@@ -142,7 +142,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./y36e7x7g.js";
+} from "./22wt9adg.js";
 import {
   Usage
 } from "./50z7ngqw.js";
@@ -176,11 +176,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./545t8y9f.js";
+} from "./5bd59eva.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./graxyt3j.js";
+} from "./0721x25q.js";
 import"./0vmwh0k5.js";
 import"./zgf5gqcc.js";
 import {
@@ -188,11 +188,11 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./gvmr8y19.js";
+} from "./5y91304g.js";
 import"./jn5dztv4.js";
 import {
   reconcileSchedule2
-} from "./rbmx2f7x.js";
+} from "./heye350x.js";
 import"./b0103m1r.js";
 import {
   telemetryDecided,
@@ -201,21 +201,21 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./fsw5sch4.js";
+} from "./0s6a0dac.js";
 import {
   shellLive
 } from "./b6kgavgf.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./f6yvjbgc.js";
+} from "./e40f1grw.js";
 import {
   AGY_PLUGIN,
   agyUserTarget,
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./ndq2fxvr.js";
+} from "./dyertpy4.js";
 import {
   HARNESSES,
   harnessOf,
@@ -224,7 +224,7 @@ import {
 } from "./1vjp7q43.js";
 import {
   version
-} from "./feas4wwa.js";
+} from "./k2720z2h.js";
 import {
   is,
   decodeUnknownEffect,
@@ -457,7 +457,7 @@ var councilDoctorLines = (env, cwd) => gen(function* () {
 import { lstat, realpath, rm, rmdir } from "fs/promises";
 import { basename, dirname as dirname2, join as join3 } from "path";
 
-var setup_skill_default = "---\nname: setup\ndescription: Use when the user asks to finish, repair or review HolyAgent's setup for the Antigravity CLI (for example the root instructions are missing from a session or from a T3 Code thread), or to undo it. Previews and applies `holyagent setup agy`.\n---\n\nRun HolyAgent's Antigravity CLI setup with the installed `holyagent` command. It writes the HolyAgent plugin into the Antigravity configuration folder and records what it wrote. It never installs `agy`, never touches the account, the permissions or another plugin, and never changes a running session.\n\n1. Preview first, always: `holyagent setup agy --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, `-` is removed and `!` is a failed step.\n2. T3 Code gives each Antigravity account a folder of its own, which the plugin in `~/.gemini` does not reach. When the preview says such a folder exists without the plugin, ask the user whether to install it there too, and pass `--t3-code true` only when they choose it.\n3. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`.\n4. Report in one or two lines what changed and say that a new conversation is needed: the plugin does not change one that is already open. In a terminal, `agy --agent holyagent` starts with the root's own instructions; any other conversation is told to read them first.\n5. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy.\n\nT3 Code's own settings: when a report the user asked for ends with a `~ t3 settings:` line, run `holyagent setup t3-code`, which lists the settings and writes nothing. Ask which ones to write with `ask_question`, several at once, with none chosen for them and with `cleanup` described by what it deletes. Then run it with `--settings <name>,<name>`; when they want none, say that nothing was written. `--undo` takes them back. In a repair the user did not ask for, leave the line alone.\n\nState that setup is complete only from the output of `holyagent doctor` run in this session. To undo, run `holyagent settings set agy.enable false` when the user asks: it removes the files setup recorded while they are unchanged and names each one it keeps.\n";
+var setup_skill_default = "---\nname: setup\ndescription: Finish, repair, review, or undo HolyAgent setup for the Antigravity CLI (`agy`). Open this skill when setup needs attention, for example when the root instructions are missing from a session or a T3 Code thread.\n---\n\n# Antigravity CLI setup\n\n`holyagent setup agy` writes the HolyAgent plugin into Antigravity's configuration folder and records what it wrote. It does not install `agy`, touch the account, permissions, or other plugins, or change a running session. If `holyagent` is not on the PATH, tell the person to install the package from its install guide and run no other copy.\n\n## Preview and apply\n\nStart with `--dry-run`: it writes nothing and shows what would change. Lines begin with `+` (a change), `=` (in place), `~` (kept or needs the person), `-` (removed), and `!` (failed). When the person asked for setup or a repair, run the same command without `--dry-run`, then reply in a line or two with what changed and that it holds from the next conversation. In a terminal, `agy --agent holyagent` starts with the root agent's instructions; any other conversation must be told to read them first. Setup counts as done only when `holyagent doctor` says so in this session.\n\n## T3 Code\n\nT3 Code gives each Antigravity account its own folder, which the plugin in `~/.gemini` does not reach. If the preview shows one without the plugin, ask the person; `--t3-code true` writes it there too.\n\nWhen a report the person asked for has a `~ t3 settings:` line, `holyagent setup t3-code` lists T3 Code settings without writing anything, `--settings <name>,<name>` writes those the person chooses, and `--undo` reverses them. Choose none for them, and describe `cleanup` by what it deletes. Leave `~ t3 settings:` alone in a repair the person did not ask for.\n\n## Undo\n\nWhen the person asks to undo setup, `holyagent settings set agy.enable false` removes files that setup recorded and nobody changed, and names each one kept.\n";
 
 var skills_generated_default = [];
 
@@ -5155,7 +5155,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./9czjb6q9.js"));
+var repository = () => promise(() => import("./my8131zg.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

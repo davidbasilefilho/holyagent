@@ -295,6 +295,14 @@ const THREAD = {
   },
 }
 
+/** A place whose session was paused with `holyagent-cli session pause`. */
+const paused = (prepare?: (root: string) => Promise<unknown>) => async (root: string) => {
+  await prepare?.(root)
+  const folder = join(root, "tmp", `holyagent-sessions-${process.getuid?.()}`)
+  await mkdir(folder, { recursive: true, mode: 0o700 })
+  await Bun.write(join(folder, "s1.paused"), "paused")
+}
+
 const STOPS: Record<string, Omit<Case, "hook">> = {
   "a stop with work left running, twice": {
     payload: stopping(),
@@ -500,6 +508,7 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
     payload: stopping({ background_tasks: [{ id: "x" }] }),
     prepare: withState(),
   },
+  "a stop of a session its agent paused": { payload: stopping(), prepare: paused(withState()) },
   "a stop a reminder caused": {
     payload: stopping({ stop_hook_active: true }),
     prepare: withState(),
@@ -555,6 +564,18 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
             side.files[file] = text.replaceAll(/[0-9a-f]{12}/g, "KEY")
       expect(ours).toEqual(theirs!)
     })
+})
+
+test("a paused session gets no reminder until its next message", async () => {
+  const root = await place("paused")
+  await paused(withState())(root)
+  const stop = async () =>
+    (await run(root, true, { hook: "stop-reminder", payload: stopping() })).stdout
+  expect(await stop()).toBe("")
+  await run(root, true, {
+    payload: { hook_event_name: "UserPromptSubmit", session_id: "s1", prompt: "go on" },
+  })
+  expect(await stop()).toContain("additionalContext")
 })
 
 test("names the branches that wait only where the person keeps versions small", async () => {

@@ -292,6 +292,10 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     kind: "unsupported",
     reason: "It sets the line of `lease run`, which runs from the host's shell.",
   },
+  "session pause": {
+    kind: "unsupported",
+    reason: "It names the session by the host's shell it runs from.",
+  },
   "note add": {
     kind: "unsupported",
     reason: "Notes of this machine are kept from the host's shell, and `intent show` lists them.",

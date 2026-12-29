@@ -10,6 +10,7 @@ import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { NOTE_COMMANDS } from "./note.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { RENDER_COMMANDS } from "./render.ts"
+import { SESSION_COMMANDS } from "./session.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
 import { SETUP_STATUS } from "./setup-status.ts"
 import { HARNESS_SETUP_COMMANDS, SETUP_COMMANDS } from "./setup.ts"
@@ -25,6 +26,7 @@ export const COMMANDS: ReadonlyArray<Command> = [
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
   ...NOTE_COMMANDS,
+  ...SESSION_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MACHINE_COMMANDS,

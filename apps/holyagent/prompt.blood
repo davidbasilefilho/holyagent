@@ -47,6 +47,7 @@ priv struct Reply { hookSpecificOutput: Added }
 priv fn prompt_reply(payload: Payload, root: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.os.Libc } {
     if payload.hook_event_name != "UserPromptSubmit" || !is_main_thread(payload) || !is_session_id(payload.session_id) { return .None }
+    end_pause(payload.session_id)
     let parts: Vec<str> = []
     if payload.prompt is .Some(prompt) && is_from_person(prompt) {
         let folder = std.sys.Env.var("CLAUDE_PROJECT_DIR") ?? payload.cwd.clone() ?? "."

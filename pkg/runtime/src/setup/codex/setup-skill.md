@@ -1,17 +1,30 @@
 ---
 name: setup
-description: Use when the user asks to finish, repair or review HolyAgent's Codex setup for a profile (for example the root instructions are missing from a session), or to undo HolyAgent's Codex settings. Previews and applies `holyagent setup codex` for the selected Codex profile, and tells the user what to remove for an undo.
+description: Manage HolyAgent's setup for a Codex profile. Open this skill when a Codex profile's setup is to be finished, repaired, reviewed, or undone, for example because the root instructions are missing from a session.
 ---
 
-Run HolyAgent's native Codex setup with the installed `holyagent` command. It prepares the selected Codex profile and installs the HolyAgent plugin; it never installs Codex, never touches credentials, sandbox or approvals, and never changes a running session.
+# Codex setup
 
-The profile is `--codex-home <absolute path>` when the user chose one, otherwise `CODEX_HOME`, otherwise `~/.codex`. Pass the same `--codex-home` to every command below.
+`holyagent setup codex` prepares one Codex profile and installs the HolyAgent plugin there. It does not install Codex, does not touch credentials, the sandbox, or approvals, and does not change a running session. Use `--codex-home <absolute path>` when the person chose a profile, else `CODEX_HOME`, else `~/.codex`, and pass the same one to every command.
 
-1. Preview first, always: `holyagent setup codex --non-interactive --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, and `!` is a failed step.
-2. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`. Add `--force` only when the user explicitly chooses to replace a conflicting `AGENTS.md` (the original is saved as a recovery backup) or to repair verified legacy HolyAgent delegation keys. Without it, setup keeps the user's existing instructions and settings and fails on an ambiguous `AGENTS.md` without writing.
-3. Report in one or two lines what changed and say that Codex must be restarted on this profile: registration cannot activate a running session. Do not claim activation from the report; it is proven only when a new Codex process lists the HolyAgent plugin and loads the profile's `AGENTS.md`. A `!` line is a failed step: name it and stop.
-4. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy. In a managed Codex Cloud task, setup belongs to the environment's Install script, either the pinned one-line `holyagent setup codex --cloud --non-interactive` or the installer, both in the managed Codex Cloud guide: report that and run nothing here.
+When `holyagent` is not on the PATH, tell the person to install the package from its install guide and run no other copy. In a Codex Cloud task, run nothing because setup belongs in the environment's Install script (`holyagent setup codex --cloud --non-interactive` or the installer, as the Codex Cloud guide says).
 
-T3 Code's own settings: when a report the user asked for ends with a `~ t3 settings:` line, run `holyagent setup t3-code`, which lists the settings and writes nothing. Ask which ones to write, several at once, with none chosen for them and with `cleanup` described by what it deletes. Then run it with `--settings <name>,<name>`; when they want none, say that nothing was written. `--undo` takes them back. In a repair the user did not ask for, leave the line alone.
+## Dry run and apply
 
-To review settings, run step 1 and explain the report; apply nothing. State that setup is complete only from the output of `holyagent doctor` run in this session, never from the absence of a notice. To undo, run `holyagent settings set codex.enable false` when the user asks: it removes the files setup recorded in `holyagent/setup-v1.json` while they are unchanged and reports what it keeps (replaced files stay in `holyagent/setup-backups`). It leaves `config.toml` alone, so tell the user what else to remove, and remove it only when asked: the `holyagent` plugin and its `holyagent-local` marketplace through Codex's own plugin commands (`codex plugin --help`), and the block between `<!-- holyagent:managed-root:start -->` and `<!-- holyagent:managed-root:end -->` in the profile's `AGENTS.md`, and the `HOLYAGENT_HOST = "codex"` line setup added under `[shell_environment_policy.set]` in the profile's `config.toml` (and the table's header only when no other key is left under it). Leave every other setting as it is.
+`holyagent setup codex --non-interactive --dry-run` comes first; it writes nothing and shows what would change. Lines start with `+` (a change), `=` (in place), `~` (kept, or needs the person), or `!` (failed). For a review, explain that report and apply nothing.
+
+When the person asked for setup or a repair, run the same command without `--dry-run`. Without `--force`, setup keeps what is there and stops without writing on an `AGENTS.md` it cannot place. Use `--force` only when the person chose to replace an `AGENTS.md` in the way (the old one is kept as a backup) or to repair old HolyAgent keys.
+
+Setup counts as done only when `holyagent doctor` says so in this session. The report does not prove that HolyAgent is active; Codex must be started again on that profile so a new Codex process lists the plugin and loads the profile's `AGENTS.md`.
+
+## T3 Code settings
+
+After a `~ t3 settings:` line in a report the person asked for, `holyagent setup t3-code` lists T3 Code settings without writing, `--settings <name>,<name>` writes those the person chose, and `--undo` takes them back. Choose none for them, and describe `cleanup` by what it deletes. Leave that line alone in a repair the person did not ask for.
+
+## Undo
+
+When the person asks to undo setup, `holyagent settings set codex.enable false` removes unchanged files recorded in `holyagent/setup-v1.json`, names the rest, leaves replaced files in `holyagent/setup-backups`, and does not touch `config.toml`. Tell the person what remains and remove these only when they ask:
+
+- The plugin `holyagent` and its marketplace `holyagent-local`, through `codex plugin`.
+- The block between `<!-- holyagent:managed-root:start -->` and `<!-- holyagent:managed-root:end -->` in the profile's `AGENTS.md`.
+- `HOLYAGENT_HOST = "codex"` under `[shell_environment_policy.set]` in its `config.toml`, with the heading only when nothing else is under it.

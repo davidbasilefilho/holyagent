@@ -85,6 +85,18 @@ priv fn started_with(session: str) -> Option<str> needs { std.sys.Env, std.sys.F
     marker_text("$session.started", 80)
 }
 
+/// Whether the agent of a session paused it with `holyagent-cli session pause`.
+priv fn is_paused(session: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    marker_text("$session.paused", 80).is_some()
+}
+
+/// Ends the pause of a session, if it has one, because a message reached it.
+priv fn end_pause(session: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    if !is_paused(session) { return }
+    let folder = markers() catch { NoMarkers {} => return }
+    let _ = (try std.sys.Fs.remove(std.path.join(folder, "$session.paused"))).ok()
+}
+
 /// What the marker `name` says in its first `longest` bytes, or nothing when it is missing or empty.
 priv fn marker_text(name: str, longest: u64) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let folder = markers() catch { NoMarkers {} => return .None }
