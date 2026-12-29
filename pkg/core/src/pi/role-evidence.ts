@@ -7,6 +7,8 @@ import {
   type EffortIndex,
 } from "../routing/coding-index.ts"
 import {
+  ARENA_ROWS,
+  type ArenaDatasetBoard,
   BENCHMARKS,
   COMPONENT_ROWS,
   COST_ROWS,
@@ -22,13 +24,12 @@ import { DOMAIN_ORDER, ROLE_DOMAIN, type Basis, type Domain } from "./domains.ts
 /**
  * The evidence behind each role's model and effort and documented in
  * docs/reference/routing-evidence.md: the routing dataset (`../routing/primary-data.ts`, read
- * 2026-12-22: the Coding Agent Index at max and FrontierCode 2.0 per level from their publishers,
+ * 2026-12-29: the Coding Agent Index at max and FrontierCode 2.0 per level from their publishers,
  * MyPriors' subscription cost per task), the index at every effort with its estimates marked
  * (`../routing/coding-index.ts`, which picks the effort of the Claude Code tiers), the arena.ai
- * boards (read 2026-12-07) and the board each role is judged on. The arena rows are the models
- * routed when the boards were read plus GPT-6.1 Sol, which the conflicts cite; the boards have not
- * been read again for Opus 5.6 and Sonnet 5.6, so those have no row. The full boards are in the
- * docs.
+ * boards and the board each role is judged on. The arena rows are the routed models and the ones
+ * the conflicts cite; the two boards read by hand hold no row of the newest of them. The full
+ * boards are in the docs.
  */
 
 /**
@@ -49,22 +50,29 @@ export interface Board {
 /** The arena.ai boards, by evidence label. */
 export type ArenaBoardId = Exclude<BoardId, "E1" | "E12">
 
+/** The day the pages of the boards outside the dataset were last read. */
+const READ_BY_HAND = "2026-12-07"
+
+/** The date the dataset gives a board, or none before a refresh has read it. */
+const arenaDate = (board: ArenaDatasetBoard): string =>
+  ARENA_ROWS.find((candidate) => candidate.board === board)?.published ?? "none"
+
 /** The quality boards, by evidence label. */
 export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E1: {
     name: "Coding Agent Index at max (AA's method on the components' primary sources)",
     url: "https://artificialanalysis.ai/methodology/coding-agents-benchmarking",
-    date: "2026-12-22",
+    date: "2026-12-29",
   },
   E12: {
     name: "FrontierCode 2.0 per reasoning level (1 of 3 components of E1)",
     url: "https://cognition.com/frontiercode",
-    date: "2026-12-22",
+    date: "2026-12-29",
   },
   E5: {
     name: "arena.ai WebDev",
     url: "https://arena.ai/leaderboard/code/webdev",
-    date: "2026-12-04",
+    date: arenaDate("E5"),
   },
   E6: {
     name: "arena.ai WebDev 3D",
@@ -74,7 +82,7 @@ export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E7: {
     name: "arena.ai Agent Task Outcome Index",
     url: "https://arena.ai/leaderboard/agent/task-feedback",
-    date: "2026-12-03",
+    date: arenaDate("E7"),
   },
   E8: {
     name: "arena.ai Agent Steering Index",
@@ -84,17 +92,17 @@ export const BOARDS: Readonly<Record<BoardId, Board>> = {
   E9: {
     name: "arena.ai Vision (style control)",
     url: "https://arena.ai/leaderboard/chat/vision",
-    date: "2026-11-25",
+    date: arenaDate("E9"),
   },
   E10: {
     name: "arena.ai Text, Creative Writing (style control)",
     url: "https://arena.ai/leaderboard/chat/text/creative-writing",
-    date: "2026-11-22",
+    date: arenaDate("E10"),
   },
   E11: {
     name: "arena.ai Text, Coding (style control)",
     url: "https://arena.ai/leaderboard/chat/text/coding",
-    date: "2026-11-22",
+    date: arenaDate("E11"),
   },
 }
 
@@ -110,34 +118,19 @@ export interface Row {
 }
 
 const row = (
-  board: ArenaBoardId,
+  board: "E6" | "E8",
   model: string,
   effort: string,
   score: number,
-  interval?: readonly [number, number],
-): Row =>
-  interval === undefined
-    ? { board, model, effort, score }
-    : { board, model, effort, score, interval }
+  interval: readonly [number, number],
+): Row => ({ board, model, effort, score, interval })
 
 /**
- * The arena.ai rows of the models routed on 2026-12-07 (E5 to E11, dated 2026-11-22 to 2026-12-04).
- * They hold the 5.5 Claude models, which no tier runs now, and none of the 5.6 ones.
+ * The rows of the two boards arena.ai leaves out of its dataset, WebDev 3D and the Agent Steering
+ * Index, as its pages showed them on {@link READ_BY_HAND}. The pages refuse the refresh, so neither
+ * holds a row of the models published since.
  */
-export const ROWS: ReadonlyArray<Row> = [
-  row("E5", "GPT-6.2 Sol", "max", 1752, [1740, 1764]),
-  row("E5", "GPT-6.1 Sol", "max", 1747, [1738, 1756]),
-  row("E5", "GPT-6.1 Terra", "max", 1691, [1682, 1699]),
-  row("E5", "GPT-6 Luna", "max", 1578, [1572, 1583]),
-  row("E5", "Claude Sonnet 5.5", "xhigh", 1772, [1764, 1781]),
-  row("E5", "Claude Sonnet 5.5", "high", 1713, [1706, 1721]),
-  row("E5", "Claude Haiku 5.5", "high", 1593, [1586, 1601]),
-  row("E5", "MiniMax-M4", "default", 1731, [1713, 1748]),
-  row("E5", "MiniMax-M3.1-Flash", "default", 1584, [1576, 1593]),
-  row("E5", "GLM-5.4", "max", 1691, [1676, 1707]),
-  row("E5", "GLM-5.3-Flash", "default", 1613, [1607, 1619]),
-  row("E5", "Kimi K3.1 Pro", "max", 1681, [1672, 1689]),
-  row("E6", "GPT-6.2 Sol", "max", 1865, [1840, 1890]),
+const HAND_ROWS: ReadonlyArray<Row> = [
   row("E6", "GPT-6.1 Sol", "max", 1805, [1787, 1822]),
   row("E6", "GPT-6.1 Terra", "max", 1742, [1725, 1759]),
   row("E6", "GPT-6 Luna", "max", 1585, [1577, 1593]),
@@ -148,22 +141,6 @@ export const ROWS: ReadonlyArray<Row> = [
   row("E6", "GLM-5.4", "max", 1731, [1698, 1763]),
   row("E6", "GLM-5.3-Flash", "default", 1607, [1598, 1616]),
   row("E6", "Kimi K3.1 Pro", "max", 1706, [1690, 1721]),
-  row("E7", "GPT-6.2 Sol", "max", 1244, [1185, 1303]),
-  row("E7", "GPT-6.1 Sol", "max", 1282, [1257, 1307]),
-  row("E7", "GPT-6.1 Sol", "medium", 1222, [1201, 1243]),
-  row("E7", "GPT-6.1 Terra", "max", 1240, [1216, 1263]),
-  row("E7", "GPT-6.1 Terra", "medium", 1119, [1107, 1130]),
-  row("E7", "GPT-6 Luna", "max", 1072, [1062, 1081]),
-  row("E7", "GPT-6 Luna", "medium", 1024, [1016, 1032]),
-  row("E7", "Claude Sonnet 5.5", "max", 1321, [1257, 1386]),
-  row("E7", "Claude Sonnet 5.5", "high", 1203, [1160, 1245]),
-  row("E7", "Claude Haiku 5.5", "high", 1088, [1066, 1110]),
-  row("E7", "MiniMax-M4", "default", 1226, [1187, 1264]),
-  row("E7", "MiniMax-M3.1-Flash", "default", 1038, [1011, 1066]),
-  row("E7", "GLM-5.4", "max", 1170, [1127, 1213]),
-  row("E7", "GLM-5.3-Flash", "default", 1078, [1062, 1094]),
-  row("E7", "Kimi K3.1 Pro", "max", 1153, [1130, 1176]),
-  row("E8", "GPT-6.2 Sol", "max", 1208, [1180, 1236]),
   row("E8", "GPT-6.1 Sol", "max", 1194, [1181, 1207]),
   row("E8", "GPT-6.1 Sol", "medium", 1205, [1195, 1215]),
   row("E8", "GPT-6.1 Terra", "max", 1219, [1207, 1231]),
@@ -178,27 +155,18 @@ export const ROWS: ReadonlyArray<Row> = [
   row("E8", "GLM-5.4", "max", 1153, [1128, 1178]),
   row("E8", "GLM-5.3-Flash", "default", 1030, [1017, 1042]),
   row("E8", "Kimi K3.1 Pro", "max", 1132, [1118, 1146]),
-  row("E9", "GPT-6.1 Sol", "max", 1289, [1280, 1299]),
-  row("E9", "GPT-6.1 Terra", "max", 1266, [1254, 1278]),
-  row("E9", "GPT-6 Luna", "max", 1235, [1227, 1244]),
-  row("E9", "Claude Sonnet 5.5", "xhigh", 1264, [1254, 1273]),
-  row("E9", "GLM-5.3-Flash", "default", 1274, [1269, 1279]),
-  row("E10", "GPT-6.2 Sol", "max", 1436, [1417, 1455]),
-  row("E10", "GPT-6.1 Sol", "max", 1452, [1441, 1464]),
-  row("E10", "GPT-6.1 Terra", "max", 1450, [1435, 1465]),
-  row("E10", "GPT-6 Luna", "max", 1409, [1403, 1415]),
-  row("E10", "Claude Sonnet 5.5", "xhigh", 1461, [1451, 1472]),
-  row("E10", "Claude Haiku 5.5", "high", 1360, [1349, 1370]),
-  row("E10", "GLM-5.3-Flash", "default", 1437, [1430, 1444]),
-  row("E10", "Kimi K3.1 Pro", "max", 1451, [1435, 1466]),
-  row("E11", "GPT-6.2 Sol", "max", 1514, [1497, 1531]),
-  row("E11", "GPT-6.1 Sol", "max", 1544, [1533, 1556]),
-  row("E11", "GPT-6.1 Terra", "max", 1541, [1526, 1555]),
-  row("E11", "GPT-6 Luna", "max", 1504, [1498, 1510]),
-  row("E11", "Claude Sonnet 5.5", "xhigh", 1516, [1506, 1526]),
-  row("E11", "Claude Haiku 5.5", "high", 1488, [1478, 1498]),
-  row("E11", "GLM-5.3-Flash", "default", 1527, [1521, 1533]),
-  row("E11", "Kimi K3.1 Pro", "max", 1535, [1520, 1550]),
+]
+
+/** Every arena.ai row: the boards of the dataset, as the refresh wrote them, and the two others. */
+export const ROWS: ReadonlyArray<Row> = [
+  ...ARENA_ROWS.map(({ board, model, effort, score, lower, upper }): Row => ({
+    board,
+    model,
+    effort,
+    score,
+    interval: [lower, upper],
+  })),
+  ...HAND_ROWS,
 ]
 
 /** The efforts MyPriors prices, from the highest. */
@@ -217,14 +185,13 @@ export interface DatasetModel {
 /**
  * The routed and cited models as the dataset (`../routing/data/`) names them. A model absent here
  * has no dataset row at all (MiniMax M3.1 Flash, GLM-5.4): its quality and cost are unknown, never
- * estimated. Kimi K3.1 Pro, GLM-5.3-Flash and MiniMax M4 are present for their cost rows, which are
- * `missing` at most efforts, and have no harness: no harness holds all three components of the
+ * estimated. The Kimi models, GLM-5.3-Flash and MiniMax M4 are present for their cost rows, which
+ * are `missing` at most efforts, and have no harness: no harness holds all three components of the
  * index for them. Fable 5.2 and the 5.5 Claude models are not routed; they are here for the root's
  * effort (`ROOT_EFFORTS`) and for the comparison with the tiers before the 5.6 models.
  */
 export const DATASET: Readonly<Record<string, DatasetModel>> = {
   "GPT-6.3 Astra": { model: "GPT-6.3 Astra", harness: "Codex" },
-  "GPT-6.2 Sol": { model: "GPT-6.2 Sol", harness: "Codex" },
   "GPT-6.1 Sol": { model: "GPT-6.1 Sol", harness: "Codex" },
   "GPT-6.1 Terra": { model: "GPT-6.1 Terra", harness: "Codex" },
   "GPT-6 Luna": { model: "GPT-6 Luna", harness: "Codex" },
@@ -236,6 +203,7 @@ export const DATASET: Readonly<Record<string, DatasetModel>> = {
   "Claude Fable 5.2": { model: "Fable 5.2", harness: "Claude Code" },
   "GLM-5.3-Flash": { model: "GLM-5.3-Flash" },
   "Kimi K3.1 Pro": { model: "Kimi K3.1 Pro" },
+  "Kimi K3.2 Flash": { model: "Kimi K3.2 Flash" },
   "MiniMax-M4": { model: "MiniMax M4" },
 }
 
@@ -248,6 +216,21 @@ export const DATASET: Readonly<Record<string, DatasetModel>> = {
 export const indexAtMax = (model: string): number | undefined => {
   const found = DATASET[model]
   return found?.harness === undefined ? undefined : computedIndex(found.harness, found.model, "max")
+}
+
+/**
+ * What the model's index at max is at the least: the index itself, or, while a publisher lacks a
+ * component, the mean with that component at zero. It is no estimate of the index: it only proves
+ * that a model reaches {@link QUALITY_FLOOR}.
+ */
+export const indexAtLeast = (model: string): number | undefined => {
+  const found = DATASET[model]
+  if (found?.harness === undefined) return undefined
+  const { harness, model: name } = found
+  const scores = COMPONENTS.map((part) => componentScore(harness, name, "max", BENCHMARKS[part]))
+  return scores.every((score) => score === undefined)
+    ? undefined
+    : shown(scores.reduce<number>((sum, score) => sum + (score ?? 0), 0) / scores.length)
 }
 
 /**
@@ -286,7 +269,6 @@ export const costAt = (model: string, effort: string): number | undefined => {
 /** The route model ids and aliases, as the rows name the model. `undefined` models have no row. */
 export const MODEL_NAME: Readonly<Record<string, string>> = {
   "gpt-6.3-astra": "GPT-6.3 Astra",
-  "gpt-6.2-sol": "GPT-6.2 Sol",
   "gpt-6.1-terra": "GPT-6.1 Terra",
   "gpt-6-luna": "GPT-6 Luna",
   opus: "Claude Opus 5.6",
@@ -298,6 +280,7 @@ export const MODEL_NAME: Readonly<Record<string, string>> = {
   "glm-5.4": "GLM-5.4",
   "glm-5.3-flash": "GLM-5.3-Flash",
   "k3.1-pro": "Kimi K3.1 Pro",
+  "k3.2-flash": "Kimi K3.2 Flash",
 }
 
 /**
@@ -342,13 +325,11 @@ export const LIGHT_ROLES: ReadonlyArray<RouteKey> = [
 ]
 
 /**
- * The index at max (E1) a light role's model must reach to be a candidate. It is a threshold on
- * this dataset's own computed index, not on AA's published scale (the two differ by up to 14
- * points, see routing-evidence.md). 30 still works because the computed values nearest to it are
- * GPT-6 Luna's 29.57 below and GPT-6.2 Sol's 55.52 above, the lowest index a routed model has on
- * its harness, so any floor above 29.57 and up to 55.52 keeps the same candidates. A refresh that
- * moves Luna past the floor fails the "GPT-6 Luna is below the index floor" test in
- * routing-evidence.test.ts; move the floor then.
+ * The index at max (E1) a light role's model must reach to be a candidate ({@link indexAtLeast}).
+ * It is a threshold on this dataset's own computed index, not on AA's published scale (the two
+ * differ by up to 14 points, see routing-evidence.md). 30 leaves GPT-6 Luna out, at 29.57. A
+ * refresh that moves Luna past the floor fails the light-role test in routing-evidence.test.ts;
+ * move the floor then.
  */
 export const QUALITY_FLOOR = 30
 
@@ -395,6 +376,7 @@ export const rowAt = (
 
 const dollars = (value: number): string => `$${value}`
 const grouped = (value: number): string => Math.round(value).toLocaleString("en-US")
+/** A score with two decimals at most. */
 const shown = (value: number): number => Number(value.toFixed(2))
 
 /** The three evidence strings of one route. */
@@ -603,9 +585,9 @@ export const tierChoice = (tier: Tier, model: string): EffortChoice | undefined 
  * - Otherwise E12 decides, over {@link EFFORT_CHOICES} (never max): FrontierCode 2.0 at the level,
  *   the only component any publisher measures at every level, crossed with E2. It is one of the
  *   index's three components, labelled so wherever it is shown. A light role, whose model's index
- *   at max (E1) reaches {@link QUALITY_FLOOR}, starts at the cheapest effort and steps up while
- *   each step's extra points per extra dollar are at least the model's own best points per dollar.
- *   Any other role takes the cheapest effort within {@link NEAR_TIE} of the best score
+ *   at max (E1) surely reaches {@link QUALITY_FLOOR}, starts at the cheapest effort and steps up
+ *   while each step's extra points per extra dollar are at least the model's own best points per
+ *   dollar. Any other role takes the cheapest effort within {@link NEAR_TIE} of the best score
  *   ({@link heavyChoice}).
  */
 export const effortChoice = (key: RouteKey, model: string): EffortChoice | undefined => {
@@ -643,14 +625,14 @@ export const effortChoice = (key: RouteKey, model: string): EffortChoice | undef
   }
   if (options.length < 2) return undefined
   if (LIGHT_ROLES.includes(key)) {
-    const index = indexAtMax(model)
+    const index = indexAtLeast(model)
     if (index === undefined || index < QUALITY_FLOOR) return undefined
     const found = stepChoice(options)
     return found === undefined
       ? undefined
       : {
           effort: found.effort,
-          rule: `light: step up while a step buys at least ${grouped(found.price)} FrontierCode points (1 of 3 components) per dollar, ${model}'s best (${found.steps.join(", ")}); index at max ${index} reaches the floor ${QUALITY_FLOOR}`,
+          rule: `light: step up while a step buys at least ${grouped(found.price)} FrontierCode points (1 of 3 components) per dollar, ${model}'s best (${found.steps.join(", ")}); index at max of at least ${index} reaches the floor ${QUALITY_FLOOR}`,
         }
   }
   return heavyChoice(options)
@@ -726,13 +708,14 @@ export const ARENA_BOARDS: ReadonlyArray<ArenaBoardId> = [
 export const renderBoards = (): string =>
   ARENA_BOARDS.map((id) => {
     const { name, url, date } = BOARDS[id]
+    const read = ARENA_ROWS.find((candidate) => candidate.board === id)?.retrieved ?? READ_BY_HAND
     const rows = ROWS.filter((candidate) => candidate.board === id).toSorted(
       (a, b) => b.score - a.score,
     )
     return [
       `#### ${id}: ${name}`,
       "",
-      `${url}, dated ${date}, read 2026-12-07.`,
+      `${url}, dated ${date}, read ${read}.`,
       "",
       "| Model | Effort | Score | Interval |",
       "| --- | --- | --- | --- |",

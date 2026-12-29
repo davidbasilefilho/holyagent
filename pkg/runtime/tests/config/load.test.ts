@@ -72,11 +72,33 @@ describe("loading the config", () => {
     )
     expect(config.pi.routes.root).toEqual({ model: "other-model", thinking: "max" })
     expect(config.pi.routes["Reviewer.code"]).toEqual({
-      model: "kimi-for-coding",
+      model: "k3.2-flash",
       thinking: "high",
     })
     expect(config.pi.routes["Worker.visual"]).toEqual(DEFAULT_CONFIG.pi.routes["Worker.visual"])
     expect(config.pi.features).toMatchObject({ web: "pi-web-kit", processes: false, todo: true })
+  })
+
+  test("a route that names a retired model runs its successor, with the provider prefix it wrote", async () => {
+    const routes = {
+      root: { provider: "openai-codex", model: "gpt-6.2-sol", thinking: "high" },
+      "Explorer.map": { provider: "openai-codex", model: "openai-codex/gpt-6.2-astra" },
+      "Worker.debugging": { model: "kimi-for-coding" },
+      "Worker.mechanical": { model: "kimi-coding/kimi-for-coding" },
+      "Reviewer.code": { model: "gpt-6.2-of-mine" },
+    }
+    const config = await load(
+      await setup({
+        user: JSON.stringify({ pi: { routes } }),
+        project: JSON.stringify({ pi: { routes: { "Reviewer.audit": { model: "gpt-6.2" } } } }),
+      }),
+    )
+    expect(config.pi.routes.root).toMatchObject({ model: "gpt-6.3-astra", thinking: "high" })
+    expect(config.pi.routes["Explorer.map"].model).toBe("openai-codex/gpt-6.3-astra")
+    expect(config.pi.routes["Worker.debugging"].model).toBe("k3.2-flash")
+    expect(config.pi.routes["Worker.mechanical"].model).toBe("kimi-coding/k3.2-flash")
+    expect(config.pi.routes["Reviewer.audit"].model).toBe("gpt-6.3-astra")
+    expect(config.pi.routes["Reviewer.code"].model).toBe("gpt-6.2-of-mine")
   })
 
   test("a list in the project replaces the user's list wholesale", async () => {

@@ -36,8 +36,8 @@ Skills may include `references/` (read conditionally) and `scripts/` (determinis
 | Host        | Family                                                   | Package path                              |
 | ----------- | -------------------------------------------------------- | ----------------------------------------- |
 | Claude Code | `claude-5.6`                                             | `skills/<name>/SKILL.md` (with `setup`)   |
-| Pi & T3     | `kimi-k3.1`, `gpt-6`, `gpt-6.2`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md`         |
-| Codex       | `gpt-6.2`                                                | `skills/<name>/SKILL.md` in native plugin |
+| Pi & T3     | `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4` | `skills/<family>/<name>/SKILL.md`         |
+| Codex       | `gpt-6.3`                                                | `skills/<name>/SKILL.md` in native plugin |
 | Antigravity | `gemini-4`                                               | Written by `holyagent setup agy`          |
 
 ## Standalone skills

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 
+import type { RouteKey } from "@holyagent/core/config/schema.ts"
 import {
   BASE_AGENTS,
   ROOT_EFFORTS,
@@ -10,8 +11,10 @@ import {
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
 import * as evidence from "@holyagent/core/pi/role-evidence.ts"
 import {
+  type CostEffort,
+  derivedEffort,
   effortChoice,
-  indexAtMax,
+  indexAtLeast,
   LIGHT_ROLES,
   MODEL_NAME,
   pointsPerDollar,
@@ -103,27 +106,36 @@ describe("docs/reference/routing-evidence.md", () => {
     }
     const shown = (model: string, effort: string) =>
       rows.find((cells) => cells[2] === model && cells[3] === effort)?.[7]
-    expect(shown("Opus 5.6", "low")).toBe("63.2 est.")
+    expect(shown("Opus 5.6", "low")).toBe("63.5 est.")
     expect(shown("Haiku 5.5", "xhigh")).toBe("37.9 est.")
     expect(shown("Haiku 5.5", "max")).toBe("43.68")
   })
 })
 
 describe("the Codex rows follow the stated rules over the collected data", () => {
-  const sol = "GPT-6.2 Sol"
+  const astra = "GPT-6.3 Astra"
 
   test("a light role takes the best FrontierCode points per dollar among runnable levels of models above the index floor", () => {
     const candidates = Object.values(MODEL_NAME)
       .filter((name) => evidence.DATASET[name]?.harness === "Codex")
-      .filter((name) => (indexAtMax(name) ?? 0) >= QUALITY_FLOOR)
+      .filter((name) => (indexAtLeast(name) ?? 0) >= QUALITY_FLOOR)
       .flatMap((name) =>
         efforts.map((effort) => ({ name, effort, value: pointsPerDollar(name, effort) })),
       )
       .filter((candidate) => candidate.value !== undefined)
       .toSorted((a, b) => (b.value ?? 0) - (a.value ?? 0))
-    expect(candidates[0]).toMatchObject({ name: sol, effort: "medium" })
+    expect(candidates[0]).toMatchObject({ name: astra, effort: "medium" })
+    // GPT-6 Luna has better value, and the floor is what keeps it out.
+    expect(indexAtLeast("GPT-6 Luna")).toBeLessThan(QUALITY_FLOOR)
     for (const key of LIGHT_ROLES)
-      expect(CODEX_ROUTES[key]).toEqual({ model: "gpt-6.2-sol", thinking: "medium" })
+      expect(CODEX_ROUTES[key]).toEqual({ model: "gpt-6.3-astra", thinking: "medium" })
+  })
+
+  test("every row runs GPT-6.3 Astra at the effort the evidence derives for the role", () => {
+    for (const [key, { model, thinking }] of Object.entries(CODEX_ROUTES)) {
+      expect(model, key).toBe("gpt-6.3-astra")
+      expect(derivedEffort(key as RouteKey, astra), key).toBe(thinking as CostEffort)
+    }
   })
 })
 

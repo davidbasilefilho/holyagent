@@ -2,11 +2,10 @@ import { familyText } from "../../../runtime/src/instructions/text.ts"
 import { specialistFiles } from "../../claude/src/agents.ts"
 
 /**
- * The family a Codex profile carries, since Codex runs the GPT models: the one Pi gives a GPT-6.2
- * root and its specialists. The text applies to GPT-6.2 Sol and to GPT-6.3 Astra, the model of the
- * Codex root, which Pi's `codexFamily` maps to it as well.
+ * The family a Codex profile carries: that of GPT-6.3 Astra, the model of the Codex root and its
+ * specialists, which Pi's `codexFamily` gives it as well.
  */
-export const CODEX_FAMILY = "gpt-6.2"
+export const CODEX_FAMILY = "gpt-6.3"
 
 /**
  * What every thread but the user-facing root reads first in the profile's `AGENTS.md`: Codex loads

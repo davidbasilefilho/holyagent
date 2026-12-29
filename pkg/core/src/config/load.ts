@@ -7,6 +7,7 @@ import { hasCode, io } from "../state/files.ts"
 import { CONFIG_FILE } from "../state/layout.ts"
 import type { Env } from "./environment.ts"
 import { ConfigInvalid } from "./errors.ts"
+import { currentModel } from "./retired-models.ts"
 import { Config, ConfigFile } from "./schema.ts"
 import { userConfigFile } from "./user-file.ts"
 
@@ -178,9 +179,20 @@ const withLegacyWords = (value: unknown): unknown =>
     ? setAt(value, ["pi", "features", "web"], false)
     : value
 
+/** Reads a route that names a retired model as its successor. The file itself is not rewritten. */
+const withCurrentModels = (value: unknown): unknown => {
+  const routes = valueAt(value, ["pi", "routes"])
+  if (!isRecord(routes)) return value
+  const read = Object.entries(routes).map(([key, route]) => {
+    const model = valueAt(route, ["model"])
+    return [key, typeof model === "string" ? setAt(route, ["model"], currentModel(model)) : route]
+  })
+  return setAt(value, ["pi", "routes"], Object.fromEntries(read))
+}
+
 // What a config file holds, read as the schema takes it: older spellings made current.
 const current = (value: unknown): unknown =>
-  withLegacyWords(withoutNullVcs(withoutRemovedSettings(value)))
+  withCurrentModels(withLegacyWords(withoutNullVcs(withoutRemovedSettings(value))))
 
 /**
  * Reads one config file and decodes it strictly: an unknown key or an invalid value, at any depth,

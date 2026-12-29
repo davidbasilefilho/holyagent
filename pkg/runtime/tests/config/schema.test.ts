@@ -15,9 +15,9 @@ describe("a route's model id", () => {
     )
 
   test.each([
-    "kimi-for-coding",
+    "k3.2-flash",
     "k3.1-pro",
-    "kimi-coding/kimi-for-coding",
+    "kimi-coding/k3.2-flash",
     "anthropic.claude-sonnet-v1:0",
     "meta-llama/Llama-3.1-70B:free",
     "gpt_5",

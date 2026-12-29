@@ -19,25 +19,25 @@ const standalonePayload = "pkg/runtime/src/setup/codex/standalone.generated.json
 const instructionsFolder = "pkg/runtime/src/setup/codex/instructions"
 const root = join(import.meta.dir, "../../..")
 const note = (path: string) => generatedNote(source, path)
-const skills = await Effect.runPromise(skillFiles("gpt-6.2", note))
+const skills = await Effect.runPromise(skillFiles("gpt-6.3", note))
 validateOwnedSkills(skills)
 const files = skills.map(({ path, content }) => ({ path: `skills/${path}`, content }))
 
-// The payload is the plugin's `skills/<name>/SKILL.md` tree, so it must hold exactly the GPT-6.2
+// The payload is the plugin's `skills/<name>/SKILL.md` tree, so it must hold exactly the GPT-6.3
 // family's skill files before it is written.
 await Effect.runPromise(
   verifyDistribution(
     "Codex",
-    await Effect.runPromise(expectedSkillFiles("gpt-6.2", "skills")),
+    await Effect.runPromise(expectedSkillFiles("gpt-6.3", "skills")),
     files.map(({ path }) => path),
     ["skills"],
   ),
 )
 
-// The standalone plugins hold each category's skills, derived from the same GPT-6.2 sources with the
+// The standalone plugins hold each category's skills, derived from the same GPT-6.3 sources with the
 // HolyAgent-only text dropped, below `<category>/skills/`.
 const categories = await Effect.runPromise(skillCategories())
-const standalone = await Effect.runPromise(standaloneSkillFiles("gpt-6.2", note))
+const standalone = await Effect.runPromise(standaloneSkillFiles("gpt-6.3", note))
 const categoryOf = (path: string) =>
   categories.find(({ skills: members }) => members.includes(path.split("/")[0] ?? ""))?.name ?? ""
 const standaloneFiles = standalone.map(({ path, content }) => ({
@@ -58,7 +58,7 @@ await Effect.runPromise(
 )
 
 // The root text of the profile's `AGENTS.md` and the instructions of each specialist's profile, built
-// from the same GPT-6.2 sources with Codex's own words. Each is a Markdown file, so a change to the
+// from the same GPT-6.3 sources with Codex's own words. Each is a Markdown file, so a change to the
 // text reads as a diff.
 const instructions = codexInstructionFiles()
 

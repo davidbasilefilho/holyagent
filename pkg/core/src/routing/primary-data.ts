@@ -1,6 +1,7 @@
 import { Schema, SchemaTransformation } from "effect"
 
 import aaComponentsCsv from "./data/aa-components.csv" with { type: "text" }
+import arenaCsv from "./data/arena.csv" with { type: "text" }
 import componentsCsv from "./data/components.csv" with { type: "text" }
 import costCsv from "./data/cost.csv" with { type: "text" }
 import indexCsv from "./data/index.csv" with { type: "text" }
@@ -8,8 +9,8 @@ import joinedCsv from "./data/joined.csv" with { type: "text" }
 
 /**
  * The routing dataset: scores from each Coding Agent Index component's own publisher, computed by
- * the index's method, joined with MyPriors' subscription cost per task. The five CSVs next to this
- * file are the record, written only by `scripts/routing-data/`
+ * the index's method, joined with MyPriors' subscription cost per task, and the arena.ai boards.
+ * The six CSVs next to this file are the record, written only by `scripts/routing-data/`
  * (docs/maintain/routing-data-refresh.md); every score and cost row carries its source URL and
  * retrieval date, and a value a source does not publish is `missing`. No estimate is stored here:
  * `aa-components.csv` holds Artificial Analysis' (AA's) own runs, apart from the publishers'
@@ -90,6 +91,26 @@ const CostRow = Schema.Struct({
   subscription_cost_usd: valueOr(Schema.Literal(MISSING)),
   source_url: Schema.String,
   retrieved: Schema.String,
+})
+
+/** The dataset arena.ai publishes its boards in, on Hugging Face. */
+export const ARENA_DATASET = "lmarena-ai/leaderboard-dataset"
+
+const ArenaBoard = Schema.Literals(["E5", "E7", "E9", "E10", "E11"])
+
+/** An arena.ai board the dataset has, by its label in docs/reference/routing-evidence.md. */
+export type ArenaDatasetBoard = typeof ArenaBoard.Type
+
+const ArenaCsvRow = Schema.Struct({
+  board: ArenaBoard,
+  model: Schema.NonEmptyString,
+  effort: Schema.NonEmptyString,
+  score: NumberCell,
+  lower: NumberCell,
+  upper: NumberCell,
+  published: Schema.NonEmptyString,
+  source_url: Schema.NonEmptyString,
+  retrieved: Schema.NonEmptyString,
 })
 
 const JoinedRow = Schema.Struct({
@@ -274,6 +295,9 @@ export const JOINED_ROWS: ReadonlyArray<JoinedValue> = decode(JoinedRow, joinedC
   cost: row.cost,
   pointsPerDollar: row.points_per_dollar,
 }))
+
+/** Every row of `arena.csv`: one model at one effort on one arena.ai board, with its interval. */
+export const ARENA_ROWS = decode(ArenaCsvRow, arenaCsv)
 
 const key = (...parts: ReadonlyArray<string>): string => parts.join("|")
 
