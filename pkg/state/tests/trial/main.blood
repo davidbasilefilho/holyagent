@@ -118,13 +118,18 @@ priv fn answer(w: state.Writer, name: str, input: str) -> str needs { Host } {
     }
 }
 
-/// `<change> <input> [times]` with a line for each answer, `#` being the number of each, or `roles <names>`.
+/// `<change> <input> [times]` with a line for each answer, `#` being the number of each, or `roles <names>`, or
+/// `place <change> <input>`.
 pub fn main() -> u8 needs { Host } fails { std.sys.IoError, state.NoPlace } {
     let words = std.os.args()
     if words[0] == "roles" {
         let roles = std.json.decode<Vec<state.RoleTask>>(words[1]) ?? []
         let rows = [Role { role, kind: role.kind(), tier: role.tier(), model: role.tier().model(), effort: role.tier().effort() } for role in roles]
         std.sys.Stdio.write_out("${std.json.encode(rows)}\n")?
+        return 0
+    }
+    if words[0] == "place" {
+        std.sys.Stdio.write_out("${place_answer(std.sys.Env.var("PWD") ?? "", std.sys.Env.var("HOME") ?? "", words[1], words[2])}\n")?
         return 0
     }
     let place = state.find_place(std.sys.Env.var("PWD") ?? "")?

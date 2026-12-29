@@ -32,6 +32,11 @@ pub enum Refused {
     /// No Intent is in use, with the open ones: their ids and objectives.
     NoActiveIntent { open: Vec<OpenIntent> }
     NoReopenTarget
+    UnknownHillclimb { name: str, known: Vec<str> }
+    /// Somebody else wrote the record, or changed it since, so its text may not become instructions yet.
+    HillclimbPending { name: str }
+    /// A person wrote the file of a skill, or changed the one that was made.
+    SkillKept { path: str, is_edited: bool }
 }
 
 @derive(Eq, Show)
@@ -82,5 +87,15 @@ pub fn Refused.message(it: Refused) -> str {
             "${open.len()} Intents are open and none is in use: ${std.text.join(listed, "; ")}"
         }
         .NoReopenTarget => "No Intent is in use, so there is none to reopen"
+        .UnknownHillclimb { name, known } => {
+            let saved = if known.is_empty() { "" } else { "; saved: ${std.text.join(known, ", ")}" }
+            "No hillclimb named $name is saved$saved"
+        }
+        .HillclimbPending { name } =>
+            "Hillclimb $name is not approved on this clone: it was saved elsewhere or changed since, and its text would become instructions the model follows"
+        .SkillKept { path, is_edited } => {
+            let why = if is_edited { "was edited by hand after it was generated" } else { "is a skill this clone did not generate" }
+            "$path $why, so it is not overwritten"
+        }
     }
 }
