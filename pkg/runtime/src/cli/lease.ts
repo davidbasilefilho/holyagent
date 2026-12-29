@@ -1,4 +1,4 @@
-import { tmpdir } from "node:os"
+import { availableParallelism, tmpdir } from "node:os"
 import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
@@ -6,6 +6,7 @@ import { watchMemory, withCeiling } from "@holyagent/core/lease/ceiling.ts"
 import { conversationOf } from "@holyagent/core/lease/conversation.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
+  busyCoresBetween,
   cancelTurn,
   diskWaitPercent,
   giveWay,
@@ -22,11 +23,13 @@ import {
   releaseOwnLeasesSync,
   reserveTurn,
   signalGroup,
+  systemCpuTimes,
   temporaryFilesInMemory,
   type WaitingJob,
   withLease,
 } from "@holyagent/core/lease/lease.ts"
-import { spawnProcess } from "@holyagent/core/platform/index.ts"
+import { busyUnder } from "@holyagent/core/lease/usage.ts"
+import { spawnProcess, type Subprocess } from "@holyagent/core/platform/index.ts"
 import { definedEnv } from "@holyagent/core/setup/environment.ts"
 import { Effect } from "effect"
 
@@ -105,7 +108,7 @@ const inherited = (
     env: Record<string, string>
     /** An agent's open pipe is ignored, since a command that reads it would never end. */
     stdin: "inherit" | "ignore"
-    onStart: ((pid: number) => void) | undefined
+    onStart: (child: Subprocess) => void
   },
   group: Group,
 ) =>
@@ -119,7 +122,7 @@ const inherited = (
       stderr: "inherit",
       detached: true,
     })
-    call.onStart?.(child.pid)
+    call.onStart(child)
     // SIGTERM for every ending: a command started in the background of a script ignores SIGINT.
     const stop = () => signalGroup(child.pid, "SIGTERM")
     group.stop = stop
@@ -153,22 +156,28 @@ const traits = (job: HeavyJob) => ({
   ...(job.card === true ? { graphicsCard: true } : {}),
   ...(job.disk === true ? { disk: true } : {}),
   ...(job.minutes === undefined
-    ? {}
+    ? job.until === undefined
+      ? { expected: "unknown, as it was started without --minutes" }
+      : {}
     : {
         expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`,
       }),
   ...(job.memory === undefined ? {} : { memoryLastTimeGiB: gib(job.memory / 1024 ** 2) }),
 })
 
-const runningRow = (job: HeavyJob | undefined) =>
-  job === undefined
-    ? { command: "(not described)" }
+/** A running job, with the cores it kept busy where they were watched. */
+const runningRow = (job: HeavyJob | undefined, busy?: number) => {
+  const busyCores = busy === undefined ? {} : { busyCores: Number(busy.toFixed(1)) }
+  return job === undefined
+    ? { command: "(not described)", ...busyCores }
     : {
         command: job.command,
         folder: job.folder,
         minutes: minutesSince(job.since),
+        ...busyCores,
         ...traits(job),
       }
+}
 
 const waitingRow = (job: WaitingJob) => ({
   id: job.id,
@@ -187,7 +196,7 @@ const leaseStatus: Command = {
   summary:
     "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
-    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take, which --minutes says; busyCores of a running one is how many cores its processes kept busy for a second just now, so one that shows 0 each time you look does nothing on the processor and may be stuck; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
     "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux and macOS, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card",
@@ -198,14 +207,15 @@ const leaseStatus: Command = {
   run: (call) =>
     Effect.gen(function* () {
       const directory = leaseDirectory(call.env, tmpdir())
-      const [work, machine, cards] = yield* Effect.all(
-        [heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))],
+      const work = yield* heavyWork(directory)
+      const [busy, machine, cards] = yield* Effect.all(
+        [busyUnder(work.holders), readMachine(directory), graphicsCards(definedEnv(call.env))],
         { concurrency: "unbounded" },
       )
       const diskWait = diskWaitPercent()
       const inMemory = Object.entries(temporaryFilesInMemory())
       return {
-        running: work.running.map(runningRow),
+        running: work.running.map((job, i) => runningRow(job, busy[i])),
         waiting: work.waiting.map(waitingRow),
         ...(work.order === undefined
           ? {}
@@ -298,7 +308,7 @@ const leaseRun: Command = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "the line, whatever session or repository a job is from: what the person ordered with `lease order`, then --first, then the longest wait against the time the job takes, so a short job passes a long one and a long one still gets its turn; a wait counts four times for the repository or session the person wrote to last (known in Claude Code only). What runs is left to finish",
-    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
+    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. At its end, stderr says how many cores programs outside the lease used meanwhile. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
@@ -325,9 +335,13 @@ const leaseRun: Command = {
           hint: `Usage: holyagent-cli ${RUN_USAGE}`,
         })
       // Said at once, so a caller watching a long wait sees why it waits.
-      const onWait = (text: string) =>
+      const say = (text: string) =>
         Effect.sync(() => void process.stderr.write(`holyagent: ${text}\n`))
-      const run = (lease: Lease | undefined, group: Group, onStart?: (pid: number) => void) => {
+      const run = (
+        lease: Lease | undefined,
+        group: Group,
+        onStart?: (child: Subprocess) => void,
+      ) => {
         const env = definedEnv(
           lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path },
         )
@@ -337,9 +351,9 @@ const leaseRun: Command = {
             ? argv
             : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") })
         const stdin = call.surface === "agent" ? "ignore" : "inherit"
-        const started = (pid: number) => {
-          if (!first && !switches.has("measure")) giveWay(pid)
-          onStart?.(pid)
+        const started = (child: Subprocess) => {
+          if (!first && !switches.has("measure")) giveWay(child.pid)
+          onStart?.(child)
         }
         return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(
           Effect.map((code) => new Passed(code)),
@@ -360,11 +374,22 @@ const leaseRun: Command = {
       const timed = (lease: Lease, group: Group) =>
         Effect.gen(function* () {
           const started = Date.now()
+          const before = systemCpuTimes()
           let mostMemory = (): number | undefined => undefined
-          const result = yield* run(lease, group, (pid) => {
-            mostMemory = watchMemory(pid)
+          let ownSeconds = (): number | undefined => undefined
+          const result = yield* run(lease, group, (child) => {
+            mostMemory = watchMemory(child.pid)
+            ownSeconds = child.cpuSeconds
           }).pipe(Effect.ensuring(Effect.sync(() => void mostMemory())))
-          const minutes = (Date.now() - started) / 60_000
+          const seconds = (Date.now() - started) / 1000
+          const minutes = seconds / 60
+          const cores = availableParallelism()
+          const busy = busyCoresBetween(before, systemCpuTimes(), cores)
+          const own = ownSeconds()
+          if (switches.has("measure") && busy !== undefined && own !== undefined) {
+            const others = Math.max(0, busy - own / seconds).toFixed(1)
+            yield* say(`other programs used ${others} of ${cores} cores while this measured`)
+          }
           const memory = mostMemory() ?? took.memory
           // One that failed says nothing of its length, but the memory it reached was needed.
           const spent = result.code === 0 ? Number(minutes.toFixed(1)) : took.minutes
@@ -379,7 +404,7 @@ const leaseRun: Command = {
         inside
           ? run(undefined, group)
           : withLease(directory, (lease) => timed(lease, group), {
-              onWait,
+              onWait: say,
               first,
               job: {
                 ...named,
@@ -476,7 +501,7 @@ const leaseReserve: Command = {
       return {
         id,
         keptForMinutes: minutes,
-        running: running.map(runningRow),
+        running: running.map((job) => runningRow(job)),
         ahead: waiting.slice(
           0,
           waiting.findIndex((job) => job.id === id),

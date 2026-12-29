@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
+import { chmod, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 
@@ -154,6 +154,33 @@ describe("the launcher's choice of runtime", () => {
         })
         if (run === undefined) return
         expect(run).toEqual({ stdout: "fake-bun --no-env-file\n", stderr: "", code: 0 })
+      } finally {
+        await removeTemporary(root)
+      }
+    },
+    PROCESS_TIMEOUT_MS,
+  )
+
+  test(
+    "the commands run where mise refuses to start its shims",
+    async () => {
+      const found = Bun.which("node")
+      if (found === null) return
+      const node = Bun.spawnSync([found, "-p", "process.execPath"]).stdout.toString().trim()
+      const root = await mkdtemp(join(tmpdir(), "holyagent-launcher-"))
+      try {
+        const mise = join(root, "mise")
+        await writeFile(
+          mise,
+          `#!/bin/sh\ncase "$*" in "-C / which node") echo '${node}' ;; "-C / which bun") echo '${process.execPath}' ;; *) exit 1 ;; esac\n`,
+        )
+        await chmod(mise, 0o755)
+        await mkdir(join(root, "shims"))
+        for (const name of ["node", "bun"]) await symlink(mise, join(root, "shims", name))
+        const { stdout } = Bun.spawnSync([join(scripts, "holyagent-public-bin.js"), "--version"], {
+          env: { PATH: `${join(root, "shims")}:/usr/bin:/bin`, BUN_INSTALL: root },
+        })
+        expect(stdout.toString()).toBe(`${packageJson.version}\n`)
       } finally {
         await removeTemporary(root)
       }

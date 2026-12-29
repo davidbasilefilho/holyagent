@@ -180,13 +180,14 @@ priv fn without_tree(row: Assignment) -> Assignment {
 /// Everything a change writes, in the order it is written.
 priv fn drafts_of(
     w: Writer, opened: Opened, change: Change,
-) -> Vec<Draft> needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
+) -> Vec<Draft> needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged, Refused, HandOver } {
     let directory = w.place.directory
     let intents = change.intents.clone()
     intents.append_cloned(opened.project.intents)
     let drafts: Vec<Draft> = []
     for intent in change.intents {
         drafts.push(draft_of<Intent>(std.path.join(directory, "intents/${folder_names(intent).now}/intent.json"), intent, opened.person)?)
+        if status_time_draft(directory, intent, opened.project.intents.find({ it => it.id == intent.id })) is .Some(draft) { drafts.push(draft) }
     }
     for row in change.assignments { drafts.push(part_draft<Assignment>(directory, "assignments", intents, without_tree(row), opened.person)?) }
     for row in change.branches { drafts.push(part_draft<Branch>(directory, "branches", intents, row, opened.person)?) }

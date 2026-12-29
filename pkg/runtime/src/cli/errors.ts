@@ -97,7 +97,7 @@ const REFUSED_ERRORS = new Set([
 ])
 
 const insufficientAcceptanceHint = (words: HostWords, id: string) =>
-  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded, unaccepted Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
+  `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`
 
 const HINTS: Readonly<Record<string, string>> = {
   StdinMissing:

@@ -66,9 +66,15 @@ const coverageProblem = (
  * Accepts a Succeeded Assignment at the Intent's live revision. The support must cover every
  * blocking criterion, every required evidence label and every goal criterion the Assignment serves
  * (and the Intent still holds); blank support is refused as invalid input. Work done at an earlier
- * revision (or accepted at one) is accepted only with `carryForward`, which the record notes.
+ * revision (or accepted at one) is accepted only with `carryForward`, which the record notes. One
+ * accepted at the live revision already is refused, unless `again` says that its report is new.
  */
-export const acceptOn = (assignment: Assignment, intent: Intent, raw: AcceptanceInput) =>
+export const acceptOn = (
+  assignment: Assignment,
+  intent: Intent,
+  raw: AcceptanceInput,
+  again = false,
+) =>
   Effect.gen(function* () {
     const input = yield* decodeInput(AcceptanceInput, raw)
     if (assignment.state !== "Succeeded")
@@ -81,7 +87,7 @@ export const acceptOn = (assignment: Assignment, intent: Intent, raw: Acceptance
     const from = assignment.acceptance?.revision ?? assignment.intentRevision
     // A repeated carry-forward still points at the revision the work was done at.
     const workedAt = assignment.acceptance?.carriedFrom ?? from
-    if (from === intent.revision && assignment.acceptance !== undefined)
+    if (!again && from === intent.revision && assignment.acceptance !== undefined)
       return yield* new InvalidTransition({
         id: assignment.id,
         state: "accepted at the live revision",
@@ -94,7 +100,7 @@ export const acceptOn = (assignment: Assignment, intent: Intent, raw: Acceptance
       return yield* new InsufficientAcceptance({ id: assignment.id, detail: problem })
     const acceptance: Acceptance = {
       revision: intent.revision,
-      ...(from === intent.revision ? {} : { carriedFrom: workedAt }),
+      ...(workedAt === intent.revision ? {} : { carriedFrom: workedAt }),
       rationale: input.rationale,
       criteria: input.criteria,
       evidence: input.evidence,

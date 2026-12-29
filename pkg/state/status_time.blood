@@ -1,0 +1,26 @@
+/// When the status of an Intent was written.
+namespace state
+
+/// It lies among the notes of the Intent and not in its record, because versions before it refuse a record with a field
+/// they do not know. They change a status without it, so the time counts only for the status that `of` names.
+@derive(std.Json)
+priv struct StatusTime { at: str, of: str }
+
+priv fn status_time_path(directory: str, intent: Intent) -> str {
+    std.path.join(directory, "intents/${folder_names(intent).now}/notes/status.json")
+}
+
+/// The file to write with an Intent whose status is new, or none when `before` had the same one.
+priv fn status_time_draft(directory: str, intent: Intent, before: Option<Intent>) -> Option<Draft> needs { std.sys.Clock } {
+    let status = intent.status.clone()?
+    if before is .Some(it) && it.status == .Some(status.clone()) { return .None }
+    .Some(Draft { path: status_time_path(directory, intent), text: text_in_file(StatusTime { at: now_text(), of: sha1_start(status, 16) }) })
+}
+
+/// When the Intent got the status it has, or none for one that a version before this wrote.
+pub fn Place.status_time(place: Place, intent: Intent) -> Option<str> needs { std.sys.Fs } {
+    let status = intent.status.clone()?
+    // One that nobody can read says no time.
+    let written = (read_json<StatusTime>(status_time_path(place.directory, intent)) ?? Option<StatusTime>.None)?
+    if written.of == sha1_start(status, 16) { .Some(written.at.clone()) } else { .None }
+}

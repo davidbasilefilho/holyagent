@@ -1,0 +1,97 @@
+/// The time of the processor that some processes took, which tells a slow job from a stuck one.
+namespace lease
+
+/// The C `struct rusage`: the time in the programs and in the system, and what else it counts.
+@repr(C)
+priv struct Usage { user: i64, user_part: i64, system: i64, system_part: i64, rest: [i64; 14] }
+
+pub extern service Usages {
+    fn usage(who: i32, mut into: Usage) -> i32 = "getrusage"
+}
+
+/// Asks for the children that ended, with all they waited for themselves.
+priv const CHILDREN: i32 = -1
+
+/// The processor time of the commands this process ran, in seconds.
+priv fn children_seconds() -> f64 needs { Usages } {
+    let into = Usage { user: 0, user_part: 0, system: 0, system_part: 0, rest: [0; 14] }
+    let _ = Usages.usage(CHILDREN, mut into)
+    // macOS writes the millionths in half of their place and nothing in the other.
+    let parts = (into.user_part & 0xffff_ffff) + (into.system_part & 0xffff_ffff)
+    (into.user + into.system).to_f64() + parts.to_f64() / 1_000_000.0
+}
+
+/// A process, who started it and the processor time it and its ended children took, in seconds.
+@derive(Copy, Eq, Show)
+priv struct Spent { pid: u64, parent: u64, seconds: f64 }
+
+/// Reads `/proc/<pid>/stat`, whose second field is a name with any character in it.
+priv fn linux_spent(pid: u64, stat: str) -> Option<Spent> {
+    let name_end = (try stat.rfind(")")).ok()?
+    let words = stat[name_end + 1..].split_whitespace()
+    let ticks: u64 = 0
+    // utime, stime, cutime and cstime, in the hundredths of a second Linux shows programs.
+    for i in 11..15 { ticks += figure(words.get_cloned(i)?)? }
+    .Some(Spent { pid, parent: figure(words.get_cloned(1)?)?, seconds: ticks.to_f64() / 100.0 })
+}
+
+/// Reads a line of `ps -A -o pid=,ppid=,time=`, whose time is minutes and seconds.
+priv fn mac_spent(line: str) -> Option<Spent> {
+    let words = line.split_whitespace()
+    let seconds: f64 = 0.0
+    for part in (words.get_cloned(2)?).split(":") { seconds = seconds * 60.0 + (try std.num.parse_f64(part)).ok()? }
+    .Some(Spent { pid: figure(words[0])?, parent: figure(words[1])?, seconds })
+}
+
+priv fn all_spent() -> Vec<Spent> needs { std.sys.Fs, std.sys.Process } {
+    let found: Vec<Spent> = []
+    if std.os.target() is .MacOs {
+        for line in (printed(["/bin/ps", "-A", "-o", "pid=,ppid=,time="]) ?? "").lines() {
+            if mac_spent(line) is .Some(one) { found.push(one) }
+        }
+        return found
+    }
+    for entry in std.sys.Fs.list("/proc") ?? [] {
+        let pid = figure(entry.name) ?? continue
+        if linux_spent(pid, system_text("/proc/$pid/stat")) is .Some(one) { found.push(one) }
+    }
+    found
+}
+
+/// The time of all that `holder` started, without its own. None for one that has nothing running.
+priv fn spent_under(holder: u64, all: [Spent]) -> Option<f64> {
+    let family: Vec<u64> = [holder]
+    let seconds: f64 = 0.0
+    let at: u64 = 0
+    while at < family.len() {
+        for one in all {
+            if one.parent != family[at] || family.contains(one.pid) { continue }
+            family.push(one.pid)
+            seconds += one.seconds
+        }
+        at += 1
+    }
+    if family.len() == 1 { .None } else { .Some(seconds) }
+}
+
+/// How long the jobs are watched, which the caller waits for. A process that sleeps between two steps shows in it.
+priv const JOBS_WATCH_NS: u64 = 1_000_000_000
+
+/// The cores that what each of `holders` started keeps busy, watched for a second. None where the system does not say.
+pub fn busy_under(holders: [Option<u64>]) -> Vec<Option<f64>> needs { std.sys.Fs, std.sys.Clock, std.sys.Process } {
+    if holders.is_empty() { return [] }
+    let start = std.sys.Clock.now()
+    let before = all_spent()
+    std.sys.Clock.sleep(std.time.nanos(JOBS_WATCH_NS))
+    let after = all_spent()
+    let seconds = (std.sys.Clock.now() - start).to_f64() / 1_000_000_000.0
+    let busy: Vec<Option<f64>> = []
+    for holder in holders {
+        let took: Option<f64> = if holder is .Some(pid) && spent_under(pid, before) is .Some(first) && spent_under(pid, after) is .Some(last) {
+            // A child that ended takes its time with it on macOS.
+            .Some(std.f64.max(0.0, last - first) / seconds)
+        } else { .None }
+        busy.push(took)
+    }
+    busy
+}

@@ -106,16 +106,24 @@ priv fn add_traits(mut row: Vec<(str, toon.Value)>, job: lease.Job) {
     if job.minutes is .Some(minutes) {
         let whose = if job.as_last_time { "what it took the last time" } else { "as its session said" }
         row.push(("expected", .Text("${toon.Value.Number(minutes).to_json()} min, $whose")))
+    } else if job.until.is_none() {
+        row.push(("expected", .Text("unknown, as it was started without --minutes")))
     }
     if job.memory is .Some(bytes) { row.push(("memoryLastTimeGiB", gib(bytes))) }
 }
 
-priv fn running_row(job: Option<lease.Job>) -> toon.Value needs { std.sys.Clock } {
-    let .Some(known) = job else { return record_of([("command", .Text("(not described)"))]) }
+/// A running job, with the cores it kept busy where they were watched.
+priv fn running_row(job: Option<lease.Job>, busy: Option<f64>) -> toon.Value needs { std.sys.Clock } {
+    let .Some(known) = job else {
+        let row: Vec<(str, toon.Value)> = [("command", .Text("(not described)"))]
+        if busy is .Some(cores) { row.push(("busyCores", tenths(cores))) }
+        return record_of(move row)
+    }
     let row: Vec<(str, toon.Value)> = [
         ("command", .Text(known.command.clone())), ("folder", .Text(known.folder.clone())),
         ("minutes", number(lease.minutes_since(known.since))),
     ]
+    if busy is .Some(cores) { row.push(("busyCores", tenths(cores))) }
     add_traits(mut row, known)
     record_of(move row)
 }
@@ -135,7 +143,7 @@ priv fn waiting_row(place: lease.Place) -> toon.Value needs { std.sys.Clock } {
     record_of(move row)
 }
 
-priv fn running_rows(line: lease.Line) -> toon.Value needs { std.sys.Clock } { .Array([running_row(job) for job in line.running]) }
+priv fn running_rows(line: lease.Line) -> toon.Value needs { std.sys.Clock } { .Array([running_row(job, .None) for job in line.running]) }
 
 priv fn waiting_rows(line: lease.Line) -> toon.Value needs { std.sys.Clock } { .Array([waiting_row(place) for place in line.waiting]) }
 
@@ -148,10 +156,11 @@ priv fn card_row(card: lease.Card) -> toon.Value {
 }
 
 /// The line, and the machine as a whole.
-priv fn status_of(line: lease.Line, machine: lease.Reading) -> toon.Value needs { std.sys.Clock } fails { core.NotHere } {
+priv fn status_of(line: lease.Line, busy_by: Vec<Option<f64>>, machine: lease.Reading) -> toon.Value needs { std.sys.Clock } fails { core.NotHere } {
     // Without the time of the cores JavaScript shows the load.
     let busy = machine.busy ?? fail core.NotHere {}
-    let all: Vec<(str, toon.Value)> = [("running", running_rows(line)), ("waiting", waiting_rows(line))]
+    let running = [running_row(line.running[i], busy_by[i]) for i in 0..line.running.len()]
+    let all: Vec<(str, toon.Value)> = [("running", .Array(running)), ("waiting", waiting_rows(line))]
     if line.order is .Some(order) {
         all.push(("order", record_of([("said", .Text(order.said.clone())), ("minutesAgo", number(lease.minutes_since(order.at)))])))
     }
@@ -235,7 +244,10 @@ priv fn lease_answer(arguments: Vec<str>) -> Answer needs { CommandHost } fails 
     try {
         match arguments[1] {
             "run" => run_heavy(words, directory, folder, lease.conversation_of(folder, env_text("CLAUDE_CODE_SESSION_ID")))?,
-            "status" if words.is_empty() => .Printed(status_of(lease.read_line(directory)?, lease.read_machine())?),
+            "status" if words.is_empty() => {
+                let line = lease.read_line(directory)?
+                .Printed(status_of(line, lease.busy_under(line.holders), lease.read_machine())?)
+            },
             "reserve" => .Printed(reserve(words, directory, folder, lease.conversation_of(folder, env_text("CLAUDE_CODE_SESSION_ID")))?),
             "order" => {
                 let (ids, said) = order_call(words)?

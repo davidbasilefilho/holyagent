@@ -9,7 +9,12 @@ pub fn Context.status(context: Context) -> state.Status
     let place = context.place()?
     let found = context.read(place, .Open)?
     let status = found.project.status(found.local, requires_ship(place.root))
-    for row in mut status.intents { row.spend = found.project.spend(row.id) }
+    for row in mut status.intents {
+        row.spend = found.project.spend(row.id)
+        let .Some(text) = row.status else { continue }
+        row.status = .Some(state.first_lines(text, state.STATUS_CHARS))
+        row.status_at = place.status_time(found.project.open_intent(row.id) ?? continue)
+    }
     if !status.stale_ready.is_empty() { status.next = .Some(LEFT_NEXT) }
     status
 }

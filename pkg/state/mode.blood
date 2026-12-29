@@ -124,18 +124,17 @@ priv fn require_plain(directory: str, path: str) -> () needs { std.sys.Fs } fail
     }
 }
 
-/// Copies the records of the branch into the work tree at `root`. The branch keeps its own. A record that is there and
-/// says something else stops it before the first is written, unless git has that one.
-priv fn copy_records(
+/// The records of the branch as files of the work tree at `root`. Fails when a record that is there says something else,
+/// unless git has that one.
+priv fn copies_for(
     root: str, tree: str,
-) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle, ModeRefused } {
+) -> Vec<Draft> needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle, ModeRefused } {
     let from = std.path.join(tree, ".holyagent")
     let to = std.path.join(root, ".holyagent")
-    if !is_folder(from) { return }
     let paths = [path.clone() for path in record_files(from)? if path != "config.json"]
     paths.append_move([
         path.clone() for path in files_below(from)?
-        if path == "local/specialists.json" || path == "local/work-trees.json" || (path.starts_with("local/active-intent/") && path.ends_with(".json"))
+        if path == "local/.gitignore" || path == "local/specialists.json" || path == "local/work-trees.json" || (path.starts_with("local/active-intent/") && path.ends_with(".json"))
     ])
     paths.sort_by { a, b => std.Ord.cmp(a, b) }
     let kept = asked(root, ["ls-files", "-z", "--", ".holyagent"])?.split("\0")
@@ -151,9 +150,32 @@ priv fn copy_records(
         let name = ".holyagent/$path"
         let is_in_git = kept.contains(name) && !changed.any { row => row.ends_with(" $name") }
         if !is_in_git && !path.starts_with("local/") && std.sys.Fs.exists(target)? && (std.sys.Fs.read_text(target) ?? "") != text {
-            fail ModeRefused.Rule("$name of this work tree differs from the record on the state branch; keep the one that is right, then change the mode")
+            fail ModeRefused.Rule("$name of the work tree $root differs from the record on the state branch; keep the one that is right, then change the mode")
         }
         drafts.push(Draft { path: target, text })
+    }
+    drafts
+}
+
+/// Whether the mode `local` puts the records into the work tree at `path` too, which has its own there: not where git has
+/// some already, and not in the bare repository that git lists first.
+priv fn takes_copies(path: str) -> bool needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle } {
+    std.sys.Fs.exists(std.path.join(path, ".git"))? && asked(path, ["ls-files", "--", ".holyagent", ":(exclude).holyagent/config.json"])?.is_empty()
+}
+
+/// Copies the records of the branch into the work trees `roots`. The branch keeps its own. All are checked before the
+/// first is written. Each gets a mark of the commit it was copied from, by which the TypeScript version tells what
+/// nobody changed when the records go back.
+priv fn copy_records(
+    roots: Vec<str>, tree: str, common: str,
+) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError, Obstacle, ModeRefused } {
+    if !is_folder(std.path.join(tree, ".holyagent")) { return }
+    let drafts: Vec<Draft> = []
+    let commit = asked(tree, ["rev-parse", "HEAD"])?
+    for root in roots {
+        let mark = std.path.join(common, "holyagent/copied/${sha1_start(std.sys.Fs.resolve(root)?, 16)}")
+        drafts.push(Draft { path: mark, text: commit.clone() })
+        drafts.append_move(copies_for(root, tree)?)
     }
     for draft in drafts {
         std.sys.Fs.make_dir_all(std.path.parent(draft.path) ?? ".")?
@@ -192,7 +214,12 @@ priv fn change_mode(
     }
     if effective == .Local { exclude(root, common, .Hide)? }
     if previous == .Branch && effective != .Branch && is_usable && trees.find({ tree => tree.branch == "refs/heads/$branch" }) is .Some(tree) {
-        copy_records(root, tree.path)?
+        // In the mode `local` each work tree has its own records.
+        let roots: Vec<str> = [root.clone()]
+        for other in trees {
+            if effective == .Local && other.path != root && other.path != tree.path && takes_copies(other.path)? { roots.push(other.path.clone()) }
+        }
+        copy_records(roots, tree.path, common)?
     }
     if is_joining {
         let moved = std.path.join(common, "holyagent/migrated")
@@ -217,7 +244,7 @@ priv fn change_mode(
 }
 
 /// Chooses how the project that `folder` is in keeps its records. They go with the choice: from the branch into this
-/// work tree, where the branch keeps its own as well. Records of work trees that have to go into the branch are for
+/// work tree, and into every other one for `local`, where the branch keeps its own as well. Records of work trees that have to go into the branch are for
 /// the TypeScript version, which `HandOver` says before anything is changed.
 pub fn set_mode(
     folder: str, mode: Mode, scope: Whose,

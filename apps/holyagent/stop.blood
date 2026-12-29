@@ -31,12 +31,13 @@ priv fn waits_on_thread(place: state.Place, row: state.Assignment) -> bool needs
     is_thread && !is_there(place.report_path(row.id))
 }
 
-/// The session whose choices the state folder keeps apart, as every host names it.
+/// The session whose choices the state folder keeps apart, as every host names it, else the thread of T3 Code, whose id
+/// has characters no file name may have.
 priv fn session_in_use() -> Option<str> needs { std.sys.Env } {
     for name in ["CLAUDE_CODE_SESSION_ID", "PI_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"] {
         if env_trimmed(name) is .Some(id) && is_session_id(id) { return .Some(id) }
     }
-    .None
+    .Some("t3-${std.enc.hex_str(std.crypto.sha1(env_trimmed("T3CODE_THREAD_ID")?))[..16]}")
 }
 
 /// The Running Assignments the session used and left, which nobody may be working on.

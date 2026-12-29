@@ -107,7 +107,9 @@ priv fn obstacle(job: Job, running: [Option<Job>], ahead: [Option<Job>], offer: 
     let taken: u64 = 0
     for other in running { taken += memory_of(other) }
     for other in ahead { taken += memory_of(other) }
-    let left = std.num.min(offer.memory.free, heavy_memory(offer.memory.total).saturating_sub(taken))
+    // What a job on the card holds is mostly on the card, so for it only the memory that is free now counts.
+    let shared = if job.card { offer.memory.free } else { heavy_memory(offer.memory.total).saturating_sub(taken) }
+    let left = std.num.min(offer.memory.free, shared)
     if !running.is_empty() && memory_of(.Some(job.clone())) > left { return .Some(.Memory) }
     if clashes(job, running) || clashes(job, ahead) { .Some(.Slot) } else { .None }
 }
@@ -142,6 +144,8 @@ priv fn described(job: Job) -> str needs { std.sys.Clock } {
     if job.minutes is .Some(minutes) {
         let left = std.f64.ceil(minutes - ran.to_f64())
         facts.push(if left > 0.0 { "about ${left.to_u64()} left" } else { "longer than expected" })
+    } else {
+        facts.push("length unknown, as it was started without --minutes")
     }
     "${job.command} (${std.text.join(facts, ", ")})"
 }

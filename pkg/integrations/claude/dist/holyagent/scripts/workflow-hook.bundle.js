@@ -6778,9 +6778,19 @@ var fileSize = (path) => {
     return 0;
   }
 };
-var readStdin = () => {
+var readStdin = async (signal) => {
   const bun = bunRuntime();
-  return bun === undefined ? text(process.stdin) : bun.stdin.text();
+  if (bun === undefined) {
+    signal?.addEventListener("abort", () => process.stdin.destroy());
+    return text(process.stdin);
+  }
+  const reader = bun.stdin.stream().getReader();
+  signal?.addEventListener("abort", () => void reader.cancel());
+  const decoder = new TextDecoder;
+  let read = "";
+  for (let part = await reader.read();!part.done; part = await reader.read())
+    read += decoder.decode(part.value, { stream: true });
+  return read + decoder.decode();
 };
 import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
@@ -7112,6 +7122,10 @@ var spawnProcess = (options) => {
       stdout: streamOf(child.stdout),
       stderr: streamOf(child.stderr),
       kill: (signal) => child.kill(signal),
+      cpuSeconds: () => {
+        const took = child.resourceUsage()?.cpuTime.total;
+        return took === undefined ? undefined : Number(took) / 1e6;
+      },
       unref: () => child.unref()
     };
   }
@@ -7141,6 +7155,9 @@ var spawnProcess = (options) => {
     stderr: child.stderr === null ? empty3() : streamOf(Readable.toWeb(child.stderr)),
     kill: (signal) => {
       child.kill(signal);
+    },
+    cpuSeconds: () => {
+      return;
     },
     unref: () => child.unref()
   };
@@ -8238,7 +8255,7 @@ var REFUSED_ERRORS = new Set([
   "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded, unaccepted Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
@@ -8328,7 +8345,7 @@ var Payload = Struct({
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
-  try: () => readStdin(),
+  try: (signal) => readStdin(signal),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail2(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));

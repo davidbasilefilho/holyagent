@@ -72,6 +72,7 @@ export const OVERVIEW_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Summarize the open Intents and the work waiting on the root: the Running, unaccepted and stale Ready Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
     notes: [
+      "the Intent in use shows the first lines of its status and, as `statusAt`, when it was written; `intent show --status` prints all of it",
       "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)",
     ],
     flags: {},

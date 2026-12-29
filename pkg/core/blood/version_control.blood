@@ -65,7 +65,12 @@ fn Context.record(context: Context, place: state.Place, step: Step) -> (Option<s
     let why = try {
         let writer = context.writer_at(place)
         let found = place.read(context.session, .Open)?
-        if found.project.in_use(found.local).is_some() {
+        if found.project.in_use(found.local) is .Some(only) {
+            // The only one open may be the work of another session, which its record would then mix.
+            if found.project.chosen_open(found.local).is_none() && state.is_session_intent(place.directory, only.id) {
+                let why = "another session uses the only open Intent, so only this conversation knows of this work. Run `intent use ${only.id}` if the work is for it, or `intent create`"
+                return (.None, .Some(why))
+            }
             let intent = match step {
                 .Commit { branch, commit } => writer.record_commit(branch, commit)?,
                 .Pull(draft) => writer.record_pull(draft)?,

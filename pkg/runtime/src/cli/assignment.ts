@@ -297,7 +297,7 @@ export const ASSIGNMENT_COMMANDS: ReadonlyArray<Command> = [
     summary:
       "Accept a Succeeded Assignment later from its stored report, or from a corrected report on stdin with --report, or carry its acceptance forward to a newer revision",
     notes: [
-      "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, for a Succeeded Assignment that was not accepted yet; nothing is stored if the evidence is still short",
+      "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, also for an Assignment that was accepted already; nothing is stored if the evidence is short",
       "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why",
       "when a later change touched the files it established, a bounded validation Assignment reassesses it first",
     ],

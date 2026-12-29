@@ -20,6 +20,7 @@ import { InvalidDraft } from "@holyagent/core/domain/errors.ts"
 import type { AgentHost } from "@holyagent/core/domain/host.ts"
 import { wordsFor } from "@holyagent/core/domain/host.ts"
 import { problemsOf } from "@holyagent/core/domain/input.ts"
+import { STATUS_CHARS } from "@holyagent/core/domain/project-data.ts"
 import { AgentKind, LaunchEffort } from "@holyagent/core/domain/route.ts"
 import type { T3Place } from "@holyagent/core/domain/t3-room.ts"
 import { inT3Thread } from "@holyagent/core/domain/t3.ts"
@@ -41,6 +42,7 @@ import { agentHostOf } from "./config.ts"
 import { describeFailure, Usage } from "./errors.ts"
 import { claudeRootOf, methodsFolder } from "./plugin-root.ts"
 import { cloudCheckoutNotice } from "./status.ts"
+import { ifGiven } from "./stdin.ts"
 import { OUTCOMES, readOutcome } from "./synonyms.ts"
 import { Bare, type Call, WithTrailer } from "./types.ts"
 import {
@@ -216,16 +218,20 @@ export const coreCommand = (name: string) => (call: Call) =>
       }
       case "intent show": {
         const found = yield* intent.show(context, id === "" ? {} : { id })
-        if (booleanFlag(call.args, "status"))
+        if (booleanFlag(call.args, "status")) {
+          // Not among the lines of the status, which a caller may edit and give back.
+          if (found.statusAt !== undefined)
+            process.stderr.write(`holyagent: this status is from ${found.statusAt}\n`)
           return new Bare(
             found.status === undefined ? "no status recorded" : found.status.trimEnd(),
           )
+        }
         // A note nobody can read must not hide the Intent.
         const notes = (yield* readNotes(call.env).pipe(Effect.orElseSucceed(() => [])))
           .filter((note) => note.intent === found.id)
           .map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }))
         return {
-          ...intentView(found, found.links, found.spend),
+          ...intentView(found, found.links, found.spend, found.statusAt),
           ...(notes.length === 0 ? {} : { notesOnThisMachine: notes }),
         }
       }
@@ -466,11 +472,11 @@ export const coreCommand = (name: string) => (call: Call) =>
             ? undefined
             : outcome === "success"
               ? yield* call.text
-              : yield* call.text.pipe(Effect.orElseSucceed(() => ""))
+              : ((yield* ifGiven(call.text)) ?? "")
         const json = jsonMode
           ? outcome === "success"
             ? yield* call.input(Schema.Unknown)
-            : yield* call.input(Schema.Unknown).pipe(Effect.orElseSucceed(() => undefined))
+            : yield* ifGiven(call.input(Schema.Unknown))
           : undefined
         const found = yield* assignment.close(context, {
           id,
@@ -581,7 +587,12 @@ export const coreCommand = (name: string) => (call: Call) =>
       case "status": {
         const snapshot = yield* status(context, {})
         const notice = yield* cloudCheckoutNotice(call)
-        const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip })
+        const view = statusFrom(snapshot, {
+          spend: true,
+          requireShip: snapshot.requireShip,
+          statusChars: STATUS_CHARS,
+          statusAt: snapshot.statusAt,
+        })
         const shown = notice === undefined ? view : { ...view, notice }
         // Codex runs no hook of HolyAgent, and its root asks for the status when a session starts.
         return host === "codex" && inT3Thread(host, call.env)

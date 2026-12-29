@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { readdir, rm, stat } from "node:fs/promises"
 import { join } from "node:path"
 
@@ -28,7 +29,8 @@ const SESSION_VARIABLES: ReadonlyArray<string> = [
  * The id of the session a command runs in: `CLAUDE_CODE_SESSION_ID`, which Claude Code sets in
  * every Bash tool process and hook to the `session_id` of the hook payloads, else `PI_SESSION_ID`,
  * which Pi's bash tool sets to the session id its extensions see, else the id Codex or `agy` sets
- * in the shells of a conversation. Undefined when none holds a usable id.
+ * in the shells of a conversation, else one for the T3 Code thread, whatever host it runs. That
+ * thread's own id has characters no file name may have. Undefined when none holds a usable id.
  */
 export const sessionOf = (
   env: Readonly<Record<string, string | undefined>>,
@@ -37,7 +39,10 @@ export const sessionOf = (
     const value = env[name]?.trim()
     if (isSessionId(value)) return value
   }
-  return undefined
+  const thread = env["T3CODE_THREAD_ID"]?.trim()
+  return thread === undefined || thread === ""
+    ? undefined
+    : `t3-${createHash("sha1").update(thread).digest("hex").slice(0, 16)}`
 }
 
 const TouchedFile = Schema.Struct({
