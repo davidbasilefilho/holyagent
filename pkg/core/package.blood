@@ -1,0 +1,9 @@
+/// The operations of HolyAgent, which its command line and the tools of its hosts share: what each does to the records
+/// and version control, and what comes of it. The TypeScript of the same name is in `src`.
+Package {
+    name: "core"
+    // Blood reads no folder with symbolic links in it, as the node_modules beside this file.
+    src: "blood"
+    caps: []
+    deps: [Dep { name: "state" }, Dep { name: "vcs" }]
+}

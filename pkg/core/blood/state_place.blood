@@ -1,0 +1,71 @@
+/// Where a project keeps its records, and their way to other clones.
+namespace core
+
+/// How the records are kept, or the choice of it.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct ModeInput { pub mode: Option<state.Mode>, pub scope: state.Whose = .User }
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct BranchInput { pub branch: Option<str>, pub scope: state.Whose = .User }
+
+/// What is in effect now, and the change that was asked for, if any. A choice for this clone holds also when something
+/// else keeps the state from being found: `unresolved` says what.
+@derive(Eq, Show, std.Json)
+pub struct ModeResult { pub view: Option<state.ModeView>, pub unresolved: Option<str>, pub change: Option<state.ModeChange> }
+
+@derive(Eq, Show, std.Json)
+pub struct BranchResult { pub view: Option<state.BranchView>, pub unresolved: Option<str>, pub change: Option<state.BranchChange> }
+
+priv fn unread(path: str, kind: std.sys.IoKind) -> Failure { Failure.from_state(path, kind.message()) }
+
+/// Reads or chooses where the records are.
+pub fn Context.state_mode(context: Context, input: ModeInput) -> ModeResult
+    needs { Disk } fails { Failure, std.sys.IoError, state.NoPlace, state.Locked, state.HandOver, state.Obstacle } {
+    let .Some(mode) = input.mode else { return ModeResult { view: .Some(state.read_mode(context.folder)?), unresolved: .None, change: .None } }
+    let change = state.set_mode(context.folder, mode, input.scope) catch {
+        std.sys.IoError { path, kind } => fail unread(path, kind),
+        state.Obstacle { path, reason } => fail Failure.from_state(path, reason),
+        state.NoPlace { reason } => fail state.NoPlace { reason },
+        state.Locked { path } => fail state.Locked { path },
+        state.HandOver { path, reason } => fail state.HandOver { path, reason },
+        refused => fail Failure.from_choice(refused),
+    }
+    try { ModeResult { view: .Some(state.read_mode(context.folder)?), unresolved: .None, change: .Some(change) } } catch {
+        state.Obstacle { path, reason } if input.scope == .Clone => ModeResult { view: .None, unresolved: .Some((state.Obstacle { path, reason }).message()), change: .Some(change) },
+        state.Obstacle { path, reason } => fail Failure.from_state(path, reason),
+        std.sys.IoError { path, kind } => fail unread(path, kind),
+        state.NoPlace { reason } => fail Failure.from_state(context.folder, reason),
+    }
+}
+
+/// Reads or chooses the branch of the records.
+pub fn Context.state_branch(context: Context, input: BranchInput) -> BranchResult
+    needs { Disk } fails { Failure, std.sys.IoError, state.NoPlace, state.Locked, state.Obstacle } {
+    let .Some(name) = input.branch else { return BranchResult { view: .Some(state.read_branch(context.folder)?), unresolved: .None, change: .None } }
+    let change = state.set_branch(context.folder, name, input.scope) catch {
+        std.sys.IoError { path, kind } => fail unread(path, kind),
+        state.Obstacle { path, reason } => fail Failure.from_state(path, reason),
+        state.NoPlace { reason } => fail state.NoPlace { reason },
+        state.Locked { path } => fail state.Locked { path },
+        refused => fail Failure.from_choice(refused),
+    }
+    try { BranchResult { view: .Some(state.read_branch(context.folder)?), unresolved: .None, change: .Some(change) } } catch {
+        state.Obstacle { path, reason } if input.scope == .Clone => BranchResult { view: .None, unresolved: .Some((state.Obstacle { path, reason }).message()), change: .Some(change) },
+        state.Obstacle { path, reason } => fail Failure.from_state(path, reason),
+        std.sys.IoError { path, kind } => fail unread(path, kind),
+        state.NoPlace { reason } => fail Failure.from_state(context.folder, reason),
+    }
+}
+
+/// Carries the branch of the records to and from its remote. What keeps it from that may have come after a step.
+pub fn Context.sync_state(context: Context) -> state.Synced
+    needs { Disk } fails { Failure, state.NoPlace, state.Locked, state.HandOver, state.NoCommit } {
+    state.sync(context.folder) catch {
+        state.NotSynced { reason } => fail Failure.from_sync(state.NotSynced { reason }),
+        state.Obstacle { path, reason } => fail Failure.from_state(path, reason),
+        std.sys.IoError { path, kind } => fail unread(path, kind),
+        _ => ?,
+    }
+}

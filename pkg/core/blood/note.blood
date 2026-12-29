@@ -1,0 +1,33 @@
+/// What only this machine needs to know.
+namespace core
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct NoteInput { pub text: str, pub path: Option<str> }
+
+/// Keeps a note, with the project and the Intent in use. `path` is relative to the folder of the call.
+pub fn Context.add_note(context: Context, input: NoteInput) -> state.MachineNote
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.HandOver } {
+    let home = home_folder() ?? fail NotHere {}
+    let place = context.place()?
+    let intent: Option<str> = try {
+        let found = place.read(context.session, .Open)?
+        found.project.in_use(found.local).map({ move intent => intent.id.clone() })
+    } catch {
+        state.HandOver { path, reason } => fail state.HandOver { path, reason },
+        // Records nobody can read keep no note back.
+        state.Damaged { .. } | std.sys.IoError { .. } => .None,
+    }
+    let path = input.path.clone().map({ move path => std.path.normalize(std.path.join(context.folder, path)) })
+    state.add_note(home, state.stripped(input.text), place.root, path, intent)?
+}
+
+/// The notes of the machine, of every project.
+pub fn list_notes() -> Vec<state.MachineNote> needs { std.sys.Fs, std.sys.Env } fails { NotHere, std.sys.IoError, state.Damaged } {
+    state.machine_notes(home_folder() ?? fail NotHere {})?
+}
+
+/// Removes a note. Fails with `NotHere` when there is none with the id.
+pub fn remove_note(input: Reference) -> () needs { std.sys.Fs, std.sys.Env } fails { NotHere, std.sys.IoError } {
+    if !state.remove_note(home_folder() ?? fail NotHere {}, input.id)? { fail NotHere {} }
+}

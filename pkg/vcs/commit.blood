@@ -60,17 +60,17 @@ priv fn first_part(path: str) -> str { path.split("/")[0].clone() }
 
 priv fn listed(text: str) -> Vec<str> { [path.clone() for path in text.split("\0") if !path.is_empty()] }
 
-priv fn staged_paths(root: str) -> Vec<str> needs { std.sys.Process } fails { Error } {
+priv fn staged_paths(root: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { Error } {
     listed(git(root, ["diff", "--cached", "--name-only", "--no-renames", "-z"])?)
 }
 
 /// Whether git lists the path in the index or as an untracked entry of the work tree.
-priv fn is_in_work_tree(root: str, path: str) -> bool needs { std.sys.Process } fails { Error } {
+priv fn is_in_work_tree(root: str, path: str) -> bool needs { std.sys.Process, std.sys.Env } fails { Error } {
     !git_on(root, ["ls-files", "-z", "--cached", "--others", "--directory"], [path.clone()])?.is_empty()
 }
 
 /// Whether the last commit has the path, as it has one whose removal is staged.
-priv fn is_in_head(root: str, path: str) -> bool needs { std.sys.Process } {
+priv fn is_in_head(root: str, path: str) -> bool needs { std.sys.Process, std.sys.Env } {
     let found = answer(root, ["--literal-pathspecs", "ls-tree", "--name-only", "HEAD", "--", path.clone()]) ?? ""
     !found.is_empty()
 }
@@ -123,7 +123,7 @@ priv fn scope_of(path: str, records: Records, ignores_case: bool, real: Vec<str>
 }
 
 /// The records git sees changed, without the project's settings, which a commit has only when they are named.
-priv fn changed_records(root: str) -> Vec<str> needs { std.sys.Process } fails { Error } {
+priv fn changed_records(root: str) -> Vec<str> needs { std.sys.Process, std.sys.Env } fails { Error } {
     let args: Vec<str> = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", FOLDER.clone(), ":(exclude)$CONFIG"]
     // The status before a path may start with a space, so nothing is trimmed here.
     let ran = run_git(root, args)

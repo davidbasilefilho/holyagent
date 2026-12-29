@@ -1,0 +1,176 @@
+/// What is done with Intents.
+namespace core
+
+priv bundle Disk = { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Env }
+
+/// The Intent with the id, else the one in use.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Choice { pub id: Option<str> }
+
+/// A record with the id.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct Reference { pub id: str }
+
+/// `cancel` is why the work that is still open is dropped.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct IntentClosing { pub reason: str, pub cancel: Option<str> }
+
+/// Another time to remind of an Intent or an Assignment, in the person's own words.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Snoozing { pub id: Option<str>, pub stops: u64, pub user_answer: str }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Parking { pub id: Option<str>, pub reason: str, pub user_answer: str }
+
+@derive(Eq, Show, std.Json)
+pub struct CreatedIntent {
+    pub intent: state.Intent
+    /// What has to be decided, when nobody chose yet where the records are kept.
+    pub notice: Option<str>
+}
+
+/// The pull request an Intent has, as it was recorded last.
+@derive(Eq, Show, std.Json)
+pub struct PullRow {
+    pub number: u64
+    pub url: str
+    pub branch: str
+    @std.Json(omit_empty)
+    pub base: Option<str>
+}
+
+/// A note of this machine that was written while the Intent was in use.
+@derive(Eq, Show, std.Json)
+pub struct IntentNote { pub id: str, pub text: str, pub path: str }
+
+/// An Intent with all that belongs to it.
+@derive(Eq, Show, std.Json)
+pub struct WholeIntent {
+    pub intent: state.Intent
+    pub spend: Option<state.Spend>
+    /// The branches it has commits on, the first one first.
+    pub branches: Vec<str>
+    /// By number.
+    pub pulls: Vec<PullRow>
+    pub notes: Vec<IntentNote>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct IntentList { pub intents: Vec<state.Intent>, pub active_intent: Option<str> }
+
+priv fn branches_of(project: state.Project, intent: str) -> Vec<str> {
+    let links = [row.clone() for row in project.branches if row.intent_id == intent]
+    links.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    let names: Vec<str> = []
+    for row in links { if !names.contains(row.branch) { names.push(row.branch.clone()) } }
+    names
+}
+
+/// A record without a base leaves the one an earlier record named.
+priv fn pulls_of(project: state.Project, intent: str) -> Vec<PullRow> {
+    let links = [row.clone() for row in project.pulls if row.intent_id == intent]
+    links.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    let rows: Vec<PullRow> = []
+    for link in links {
+        let row = PullRow { number: link.number, url: link.url.clone(), branch: link.branch.clone(), base: link.base.clone() }
+        let .Some(i) = rows.find_index({ other => other.number == link.number }) else {
+            rows.push(row)
+            continue
+        }
+        if row.base.is_none() { row.base = rows[i].base.clone() }
+        rows[i] = row
+    }
+    rows.sort_by { a, b => std.Ord.cmp(a.number, b.number) }
+    rows
+}
+
+/// The notes of this machine for an Intent. One nobody can read hides none of the Intent.
+priv fn notes_for(intent: str) -> Vec<IntentNote> needs { std.sys.Fs, std.sys.Env } {
+    let notes = (try state.machine_notes(home_folder() ?? return [])).ok() ?? []
+    [IntentNote { id: note.id.clone(), text: note.text.clone(), path: note.path.clone() ?? "" } for note in notes if note.intent == .Some(intent.clone())]
+}
+
+/// Creates an Intent, which is in use then.
+pub fn Context.create_intent(context: Context, draft: state.IntentDraft) -> CreatedIntent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let place = context.place()?
+    let intent = context.writer_at(place).create_intent(draft)?
+    let notice: Option<str> = .None
+    // The Intent is there whatever becomes of the notice, which only the first one of a project has.
+    if !place.is_chosen && place.git.is_some() && (try place.read(context.session)).ok() is .Some(found) && found.project.intents.len() == 1 {
+        notice = .Some("State mode is unset. Open `state-mode` before creating an Intent.")
+    }
+    CreatedIntent { intent, notice }
+}
+
+pub fn Context.show_intent(context: Context, input: Choice) -> WholeIntent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    let found = context.read(context.place()?)?
+    let intent = found.project.chosen(found.local, input.id)?
+    WholeIntent {
+        spend: found.project.spend(intent.id), branches: branches_of(found.project, intent.id), pulls: pulls_of(found.project, intent.id),
+        notes: notes_for(intent.id), intent,
+    }
+}
+
+/// Every Intent by its id, and the one in use.
+pub fn Context.list_intents(context: Context) -> IntentList
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    let found = context.read(context.place()?)?
+    let intents = found.project.intents.clone()
+    intents.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    IntentList { intents, active_intent: found.project.in_use(found.local).map({ move intent => intent.id.clone() }) }
+}
+
+/// Changes an Intent. A material change moves its revision.
+pub fn Context.update_intent(context: Context, update: state.IntentUpdate) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.update_intent(update)?
+}
+
+/// Records where the work stands before it begins.
+pub fn Context.record_baseline(context: Context, draft: state.BaselineDraft) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.record_baseline(draft)?
+}
+
+/// Closes the Intent in use, with the ids of the work that was dropped and what was left on the disk.
+pub fn Context.close_intent(context: Context, input: IntentClosing) -> state.ClosedIntent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.close_intent(input.reason, input.cancel)?
+}
+
+/// Opens a closed Intent, the one in use when none is named, and puts it in use.
+pub fn Context.reopen_intent(context: Context, input: Choice) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.reopen_intent(input.id)?
+}
+
+/// Puts an open Intent in use.
+pub fn Context.use_intent(context: Context, input: Reference) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.use_intent(input.id)?
+}
+
+/// Leaves an Intent out of the reminders for some idle stops.
+pub fn Context.snooze_intent(context: Context, input: Snoozing) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.snooze_intent(input.id, input.stops, input.user_answer)?
+}
+
+/// Leaves an Intent out of the reminders until it is resumed.
+pub fn Context.park_intent(context: Context, input: Parking) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.park_intent(input.id, input.reason, input.user_answer)?
+}
+
+pub fn Context.resume_intent(context: Context, input: Choice) -> state.Intent
+    needs { Disk } fails { std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    context.writer()?.resume_intent(input.id)?
+}

@@ -51,8 +51,8 @@ pub struct BaselineDraft {
     pub sha: Option<str>
 }
 
-/// A closed Intent, and why files of its Assignments could not be removed.
-pub struct ClosedIntent { pub intent: Intent, pub unremoved: Vec<str> }
+/// A closed Intent, the Assignments that were dropped with it, and why files of its Assignments could not be removed.
+pub struct ClosedIntent { pub intent: Intent, pub dropped: Vec<str>, pub unremoved: Vec<str> }
 
 /// The fields of a new Intent or an update that are text, without local paths.
 fn Folders.criteria(it: Folders, given: Vec<NewCriterion>) -> Vec<NewCriterion> {
@@ -215,6 +215,7 @@ pub fn Writer.close_intent(
     intent.snooze = .None
     intent.parked = .None
     intent.status = .None
+    let ids = [row.id.clone() for row in dropped]
     w.save(opened, Change { intents: [intent.clone()], assignments: dropped, registry: .Some(registry) })?
     let unremoved: Vec<str> = []
     for row in own {
@@ -222,7 +223,7 @@ pub fn Writer.close_intent(
             try { let _ = remove(path)? } catch { std.sys.IoError { path, kind } => unremoved.push("$path: ${kind.message()}") }
         }
     }
-    ClosedIntent { intent, unremoved }
+    ClosedIntent { intent, dropped: ids, unremoved }
 }
 
 /// Opens a closed Intent, the one last in use when `id` is absent, at the next revision, and puts it in use.

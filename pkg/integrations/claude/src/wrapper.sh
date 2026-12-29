@@ -36,11 +36,11 @@ if [ -z "$bun" ] || [ ! -f "$here/${self##*/}.js" ]; then
   printf 'error: BunMissing: Bun or %s.js was not found.\nhint: Install Bun from https://bun.sh, then run the command again.\n' "${self##*/}" >&2
   exit 127
 fi
-# The program in Blood answers `lease` when it is ready, and is given the command of the script for
-# what it cannot answer: a command that waits its turn then keeps no Bun in memory. That command is
-# the one at the end of this file.
+# The program in Blood answers these groups when it is ready, in a few milliseconds and with no Bun in
+# memory, and is given the command of the script for what it cannot answer. That command is the one at
+# the end of this file.
 case ${self##*/}/${1-} in
-  holyagent-cli/lease)
+  holyagent-cli/lease | holyagent-cli/status | holyagent-cli/reconcile | holyagent-cli/intent | holyagent-cli/assignment | holyagent-cli/state | holyagent-cli/note | holyagent-cli/vcs)
     ha_data=${CLAUDE_PLUGIN_DATA-}
     # The shell of a session has no such variable. The copy in Claude Code's cache is at
     # <claude>/plugins/cache/<marketplace>/<plugin>/<version>/scripts (plugin-data.ts).

@@ -1,0 +1,38 @@
+/// The commands of `holyagent-cli note`.
+namespace holyagent
+
+@derive(std.Json)
+priv struct NoteRow { id: str, text: str, path: str, project: str, intent: str, at: str }
+
+@derive(std.Json)
+priv struct NoteRows { notes: Vec<NoteRow> }
+
+@derive(std.Json)
+priv struct RemovedNote { removed: str }
+
+priv fn note_row(it: state.MachineNote) -> NoteRow {
+    NoteRow { id: it.id.clone(), text: it.text.clone(), path: it.path.clone() ?? "", project: it.project.clone(), intent: it.intent.clone() ?? "", at: it.at.clone() }
+}
+
+/// Answers a call of `holyagent-cli note`. `words` are the ones after `name`.
+priv fn note_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver } {
+    match name {
+        "add" => {
+            let it = read_arguments(words, Takes { one: ["path"] }, 1)?
+            let text = it.id()?
+            if state.stripped(text).is_empty() { fail core.NotHere {} }
+            .Printed(toon_of(note_row(context.add_note(core.NoteInput { text, path: it.value("path") })?)))
+        },
+        "list" => {
+            let _ = read_arguments(words, Takes {})?
+            .Printed(toon_of(NoteRows { notes: [note_row(note) for note in core.list_notes()?] }))
+        },
+        "remove" => {
+            let id = read_arguments(words, Takes {}, 1)?.id()?
+            core.remove_note(core.Reference { id: id.clone() })?
+            .Printed(toon_of(RemovedNote { removed: id }))
+        },
+        _ => fail core.NotHere {},
+    }
+}

@@ -1,9 +1,9 @@
 /// The commits that carry the records on the branch of the records.
 namespace state
 
-/// Git did not commit the records, which are written. The next change commits them too.
+/// The records are written, at least in part, but the change did not get into a commit. The next one commits them too.
 @derive(Eq, Show)
-pub struct NoCommit { pub reason: str }
+pub struct NoCommit { pub path: str, pub reason: str }
 
 /// How long git may take to put a change into a commit, in nanoseconds: a large repository on a slow disk takes a while.
 priv const COMMIT_NS: u64 = 60_000_000_000
@@ -13,7 +13,7 @@ priv fn do_git(
     tree: str, args: Vec<str>, more: Vec<str> = [],
 ) -> () needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError, NoCommit } {
     let ran = std.sys.Process.run_status(git_command(tree, args, COMMIT_NS, more))?
-    if !(ran.status is .Code(0)) { fail NoCommit { reason: "git ${args[0]}: ${ran.stderr.trim()}" } }
+    if !(ran.status is .Code(0)) { fail NoCommit { path: tree.clone(), reason: why_failed(args, ran) } }
 }
 
 /// The files of a folder that hold a record, below the state folder.
@@ -76,7 +76,7 @@ priv fn stage(tree: str, files: Vec<str>) -> () needs { std.sys.Process, std.sys
     for file in files { names.push(".holyagent/$file\0") }
     let written = try child.write_all(names)
     let ran = child.close()?
-    if !(ran.status is .Code(0)) { fail NoCommit { reason: "git add: ${ran.stderr.trim()}" } }
+    if !(ran.status is .Code(0)) { fail NoCommit { path: tree.clone(), reason: why_failed(args, ran) } }
     let _ = written?
     do_git(tree, ["add", "-u", "--", ".holyagent", ":(exclude).holyagent/local"])?
 }
@@ -92,9 +92,9 @@ fn Place.commit(place: Place, subject: str) -> () needs { std.sys.Fs, std.sys.Pr
     let who = identity(tree)?
     let args: Vec<str> = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "commit", "-q", "--no-verify", "-m", subject.clone(), "--", ".holyagent"]
     try { do_git(tree, args, who)? } catch {
-        NoCommit { reason } => {
+        NoCommit { path, reason } => {
             // The same records again are no change.
-            if answer(tree, ["diff", "--cached", "--quiet", "--", ".holyagent"])?.is_none() { fail NoCommit { reason } }
+            if answer(tree, ["diff", "--cached", "--quiet", "--", ".holyagent"])?.is_none() { fail NoCommit { path, reason } }
         }
         _ => ?
     }

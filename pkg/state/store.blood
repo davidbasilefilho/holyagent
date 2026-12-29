@@ -15,6 +15,18 @@ pub struct Writer {
 
 priv bundle Disk = { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Env }
 
+/// The records of a place with what the clone keeps for a work tree and a session.
+pub struct Reading { pub project: Project, pub local: Local }
+
+/// Reads the records as a change would find them, launches that were only noted included. Fails with `HandOver` where
+/// the TypeScript version has to go first.
+pub fn Place.read(
+    place: Place, session: Option<str>, scope: Scope = .All,
+) -> Reading needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged, HandOver } {
+    let opened = read_opened(place, session, scope)?
+    Reading { project: opened.project, local: opened.local }
+}
+
 /// The records while the lock is held.
 struct Opened {
     token: str
@@ -41,7 +53,7 @@ fn Project.intent(project: Project, id: str) -> Intent fails { Refused } {
     found
 }
 
-fn Project.assignment(project: Project, id: str) -> Assignment fails { Refused } {
+pub fn Project.assignment(project: Project, id: str) -> Assignment fails { Refused } {
     let .Some(found) = project.assignments.find({ row => row.id == id }) else { fail Refused.UnknownRecord { kind: "assignment", id: id.clone() } }
     found
 }
@@ -51,15 +63,36 @@ priv fn require_open(intent: Intent) -> () fails { Refused } {
 }
 
 /// The Intent with the id, else the one in use.
-fn Opened.chosen(it: Opened, id: Option<str>) -> Intent fails { Refused } {
-    if id is .Some(named) { return it.project.intent(named)? }
-    if it.project.in_use(it.local) is .Some(intent) { return intent }
-    let open = [OpenIntent { id: intent.id.clone(), objective: one_line(intent.objective) } for intent in it.project.intents if intent.state == .Open]
+pub fn Project.chosen(project: Project, local: Local, id: Option<str>) -> Intent fails { Refused } {
+    if id is .Some(named) { return project.intent(named)? }
+    if project.in_use(local) is .Some(intent) { return intent }
+    let open = [OpenIntent { id: intent.id.clone(), objective: one_line(intent.objective) } for intent in project.intents if intent.state == .Open]
     open.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
     fail Refused.NoActiveIntent { open }
 }
 
+fn Opened.chosen(it: Opened, id: Option<str>) -> Intent fails { Refused } { it.project.chosen(it.local, id)? }
+
 fn Writer.lock_path(w: Writer) -> str { local_path(w.place.directory, "lock") }
+
+/// The records with no lock, and the noted launches laid over them.
+priv fn read_opened(
+    place: Place, session: Option<str>, scope: Scope,
+) -> Opened needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged, HandOver } {
+    let directory = place.directory
+    if !place.is_prepared()? { fail HandOver { path: directory.clone(), reason: "the place of the records is not prepared" } }
+    let project = read_project(directory, scope)?
+    if project.has_old_names { fail HandOver { path: directory.clone(), reason: "records have the names of an earlier version" } }
+    let local = read_local(directory, place.root, session)?
+    for row in mut project.assignments {
+        if row.state == .Running && row.specialist is .Some(who) && local.work_trees.get_cloned(row.id) is .Some(tree) {
+            row.specialist = .Some(Specialist { work_tree: .Some(tree), ..who.clone() })
+        }
+    }
+    let opened = Opened { token: "", project, local, notes: read_notes(directory)?, noted: [] }
+    opened.lay_notes()
+    opened
+}
 
 /// Takes the lock and reads what is there. Fails with `HandOver` where the TypeScript version has to go first.
 fn Writer.open(w: Writer) -> Opened needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver } {
@@ -68,17 +101,8 @@ fn Writer.open(w: Writer) -> Opened needs { Disk } fails { std.sys.IoError, Dama
     ensure_local(directory)?
     let token = take_lock(w.lock_path())?
     errdefer give_lock(w.lock_path(), token)
-    let project = read_project(directory)?
-    if project.has_old_names { fail HandOver { path: directory.clone(), reason: "records have the names of an earlier version" } }
-    let local = read_local(directory, w.place.root, w.session)?
-    for row in mut project.assignments {
-        if row.state == .Running && row.specialist is .Some(who) && local.work_trees.get_cloned(row.id) is .Some(tree) {
-            row.specialist = .Some(Specialist { work_tree: .Some(tree), ..who.clone() })
-        }
-    }
-    let opened = Opened { token: token.clone(), project, local, notes: read_notes(directory)?, noted: [] }
-    opened.lay_notes()
-    w.follow(opened)
+    let opened = Opened { token: token.clone(), ..read_opened(w.place, w.session, .All)? }
+    w.place.follow(w.session, opened.project, opened.local)
     opened
 }
 
@@ -86,13 +110,12 @@ fn Writer.close(w: Writer, opened: Opened) -> () needs { std.sys.Fs } { give_loc
 
 /// Gives the session the Intent chosen in the work tree when the one it had is not open, so that its work stays on it
 /// in another work tree. Without it that work tree only has no Intent in use.
-fn Writer.follow(w: Writer, opened: Opened) -> () needs { std.sys.Fs } {
-    let local = opened.local
-    let .Some(session) = w.session else { return }
+pub fn Place.follow(place: Place, session: Option<str>, project: Project, local: Local) -> () needs { std.sys.Fs } {
+    let .Some(name) = session else { return }
     let .Some(chosen) = local.intent else { return }
-    let has_own = local.session_intent is .Some(own) && opened.project.open_intent(own).is_some()
-    if has_own || opened.project.open_intent(chosen).is_none() { return }
-    let _ = (try keep_session_intent(w.place.directory, session, chosen)).ok()
+    let has_own = local.session_intent is .Some(own) && project.open_intent(own).is_some()
+    if has_own || project.open_intent(chosen).is_none() { return }
+    let _ = (try keep_session_intent(place.directory, name, chosen)).ok()
 }
 
 /// A file to write, as text, so that everything is known to be right before the first is written.
@@ -178,7 +201,8 @@ priv fn subject_of(change: Change) -> str {
 }
 
 /// Writes a change with the launches that were only noted before, and commits it. A process that ends in the middle
-/// leaves whole files, and the next change commits what it left.
+/// leaves whole files, and the next change commits what it left. A failure after the first file is a `NoCommit`, so
+/// every other one says that nothing was written.
 fn Writer.save(
     w: Writer, opened: Opened, change: Change,
 ) -> () needs { Disk } fails { std.sys.IoError, Damaged, Refused, HandOver, NoCommit } {
@@ -188,11 +212,19 @@ fn Writer.save(
         registry: if change.registry.is_none() && !opened.noted.is_empty() { .Some(opened.local.specialists.clone()) } else { change.registry.clone() },
     }
     whole.assignments.append_cloned(change.assignments)
-    for draft in drafts_of(w, opened, whole)? {
-        std.sys.Fs.make_dir_all(std.path.parent(draft.path) ?? ".")?
-        std.sys.Fs.write_atomic(draft.path, draft.text)?
+    let drafts = drafts_of(w, opened, whole)?
+    let is_begun = false
+    try {
+        for draft in drafts {
+            std.sys.Fs.make_dir_all(std.path.parent(draft.path) ?? ".")?
+            std.sys.Fs.write_atomic(draft.path, draft.text)?
+            is_begun = true
+        }
+        if whole.intents.len() + whole.assignments.len() + whole.branches.len() + whole.pulls.len() > 0 { w.place.commit(subject_of(whole))? }
+    } catch {
+        std.sys.IoError { kind, path } if is_begun => fail NoCommit { path, reason: kind.message() }
+        _ => ?
     }
-    if whole.intents.len() + whole.assignments.len() + whole.branches.len() + whole.pulls.len() > 0 { w.place.commit(subject_of(whole))? }
     drop_notes(w.place.directory, opened.notes)
     if w.session is .Some(session) { touch(w.place.directory, session, change) }
 }

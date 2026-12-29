@@ -21,7 +21,12 @@ export const programSource = bundleModule(join(REPOSITORY, PROGRAM), {
 export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as const
 
 /** The Blood sources, one pattern each: Bun's scan finds no file through braces that hold a `/`. */
-const NATIVE_SOURCES = ["workspace.blood", "apps/holyagent/*.blood", "pkg/*/*.blood"]
+const NATIVE_SOURCES = [
+  "workspace.blood",
+  "apps/holyagent/*.blood",
+  "pkg/*/*.blood",
+  "pkg/*/blood/*.blood",
+]
 
 /** The paths of the sources the program in Blood is made from, in a fixed order. */
 export const nativePaths = (): ReadonlyArray<string> =>

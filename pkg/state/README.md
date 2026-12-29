@@ -61,6 +61,7 @@ work in every version at once: they take the same locks and leave the same files
 | Function                                          | Gives                                                       |
 | ------------------------------------------------- | ----------------------------------------------------------- |
 | `read_project(directory, scope)`                  | The `Project`, of the `.Open` Intents or `.All`             |
+| `Place.read(session, scope)`                      | The `Reading` as a change finds it: `project` and `local`   |
 | `read_hillclimbs(directory)`                      | The saved hillclimbs, by name                               |
 | `read_local(directory, tree, session)`            | The Intent in use, the known specialists and the work trees |
 | `has_launch_note(directory, assignment)`          | Whether a launch waits to be put into the record            |
@@ -68,7 +69,9 @@ work in every version at once: they take the same locks and leave the same files
 | `keep_session_intent(directory, session, intent)` | Nothing: it keeps the Intent the session chose last         |
 
 A record with a field nobody knows, of the wrong kind or in the wrong place fails with `Damaged`, which has the path and
-the reason. `read_project` reads again a few times first, because a writer takes no notice of readers. The limits a
+the reason. `read_project` reads again a few times first, because a writer takes no notice of readers. `Place.read` also puts noted
+launches into the records and fails with `HandOver` where a change would. `Place.follow` then keeps the Intent in use as the
+one of the session, as each change does. The limits a
 hillclimb has only when it is saved (the lengths of its texts, equal criteria, paths in a home folder) are not checked.
 
 Every type of a record is `std.Json`, with its fields in the order the files have, and says in `Record.fault` what else
@@ -109,10 +112,13 @@ change commits. The records say the same as those that TypeScript writes, byte f
 | `HandOver` | TypeScript has to go first: the state is not ready, records are as an older version left them, or an Assignment has paths outside the repository to check. Nothing was written |
 | `Locked`   | Another process kept the lock for 30 seconds                                                                                                                                   |
 | `Damaged`  | A record cannot be read                                                                                                                                                        |
-| `NoCommit` | The records are written, but git did not commit them. The next change does                                                                                                     |
+| `NoCommit` | The records are written, at least in part, but did not get into a commit: `path` and `reason` say where and why. The next change commits them                                  |
+
+`Writer.acceptance_from` reads the evidence at the end of a report into an `AcceptanceDraft`. It fails with `Unclear` where
+a criterion has no line or is named in other words, which TypeScript matches by meaning.
 
 The caller still does what is about more than the records: the brief and the choice of the agent, how many writers the
-machine has room for, reading a report into an `AcceptanceDraft`, measuring what an agent spent, and the check that a
+machine has room for, measuring what an agent spent, and the check that a
 session's name can be part of a file's name.
 
 The name of a folder folds letters of the Latin blocks and ligatures to ASCII. Other forms that TypeScript folds, such
