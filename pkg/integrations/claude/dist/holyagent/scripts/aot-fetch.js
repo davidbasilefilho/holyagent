@@ -6499,7 +6499,7 @@ import {
   readFileSync,
   rmSync as rmSync2
 } from "fs";
-import { basename as basename2, join as join3 } from "path";
+import { basename as basename2, join as join4 } from "path";
 import { gunzipSync } from "zlib";
 
 var bunRuntime = () => globalThis.Bun;
@@ -6920,13 +6920,16 @@ var approval = (program) => {
 `)).toString(36)}.ok`;
 };
 
+import { join as join3 } from "path";
+
 import { join as join2 } from "path";
 var SYSTEM = `${process.platform}-${process.arch}`;
 var NATIVE = `${SYSTEM}-native`;
-var PROBE = "probe";
 var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
 var nativeApproval = (program) => `${program}.any.ok`;
-var recordFile = (folder, id) => join2(folder, `${id}.json`);
+
+var PROBE = "probe";
+var recordFile = (folder, id) => join3(folder, `${id}.json`);
 var isStored = (name) => /^\d+\.\d+\.\d+-[0-9a-f]{12}\.(?:[0-9a-z]+-[0-9a-z]+(?:-native)?\.aot(?:\.[0-9a-z]+\.ok)?|json)(?:\.\d+\.[0-9a-f]{8})?$/.test(name);
 
 class AotUnavailable extends TaggedError2("AotUnavailable") {
@@ -7020,7 +7023,7 @@ var disapprove = (folder, program) => attempt("cannot remove an approval", () =>
     return;
   for (const name of readdirSync2(folder))
     if (isStored(name) && name.startsWith(basename2(program)) && name.endsWith(".ok"))
-      rmSync2(join3(folder, name), { force: true });
+      rmSync2(join4(folder, name), { force: true });
 });
 var flush = (file) => attempt("cannot flush the build", () => {
   const open = openSync(file, "r+");
@@ -7034,7 +7037,7 @@ var removeOld = (folder, id) => attempt("cannot remove an old build", () => {
   for (const name of readdirSync2(folder)) {
     if (!isStored(name) || name.startsWith(id))
       continue;
-    const path = join3(folder, name);
+    const path = join4(folder, name);
     const file = lstatSync2(path);
     if (file.isFile() && Date.now() - file.mtimeMs > KEEP_MS)
       rmSync2(path, { force: true });
@@ -7078,7 +7081,7 @@ var makeReady = (folder, id, site = GITHUB) => gen2(function* () {
   yield* removeOld(folder, id);
 });
 
-await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-1c850402866c", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
+await runPromise2(makeReady(process.argv[2] ?? "", "1.5.0-494676cdca71", { records: "https://raw.githubusercontent.com/davidbasilefilho/holyagent", releases: "https://github.com/davidbasilefilho/holyagent/releases/download" }).pipe(catch_2((error) => sync2(() => {
   console.error(`error: ${error._tag}: ${"reason" in error ? error.reason : error.message}`);
   process.exitCode = 1;
 }))));

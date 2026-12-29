@@ -6,6 +6,8 @@ A build also holds the program written in Blood (`apps/holyagent`), which needs 
 
 When no matching AOT build is ready, scripts fall back transparently to JavaScript with identical output. Codex and the npm CLI always run JavaScript.
 
+The JavaScript asks it for two things it cannot do itself: `holyagent collect` reads the sessions for `telemetry collect` and the background sync, and `holyagent pages` makes the pages of the telemetry again after a merge ([telemetry v2](telemetry-v2.md)). For that the launcher tells the bundle the name of its build, and `readyProgram` (`pkg/runtime/src/native/aot.ts`) finds the program; Pi's package holds the name itself.
+
 Pi's native tools use the program in Blood too. Pi's package names the build it belongs to, and its tools use that build's program when the Claude Code plugin has downloaded and checked it on this machine; Pi downloads nothing itself. They run `holyagent operation pi <name>`, with the input of the tool as JSON on stdin and one answer as JSON on stdout: `done` with the result, `failed` for a failure after a step that may have written, or `unknown` when nothing was changed, and then the tool does the work in JavaScript. Every refusal is `unknown`, so its words come from one place. Without the program, and with `HOLYAGENT_AOT=off`, the tools do all of it in JavaScript.
 
 ## Startup and fallback

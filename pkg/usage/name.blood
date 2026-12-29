@@ -2,7 +2,7 @@
 namespace usage
 
 /// What stands for a name that is missing or unfit.
-priv const UNKNOWN: str = "unknown"
+pub const UNKNOWN: str = "unknown"
 
 priv fn is_name_char(c: u8) -> bool { std.text.is_ascii_alnum(c) || c == '_' || c == '-' }
 
@@ -30,7 +30,7 @@ priv fn is_model(text: str) -> bool {
 
 /// Whether `text` looks like a key or a token: it starts as those of a common service do, or has 24 letters and digits in
 /// a row. The same rule as `looksLikeCredential` in pkg/core/src/config/credential.ts.
-priv fn is_secret(text: str) -> bool {
+pub fn is_secret(text: str) -> bool {
     let run: u64 = 0
     for c in std.bytes.of_str(text) {
         run = if std.text.is_ascii_alnum(c) { run + 1 } else { 0 }
@@ -43,6 +43,6 @@ priv fn is_secret(text: str) -> bool {
 }
 
 /// `name` when it is fit to print, which nothing else that a file has in its place is.
-priv fn fit_name(name: Option<str>) -> str {
+pub fn fit_name(name: Option<str>) -> str {
     if name is .Some(text) && is_model(text) && !is_secret(text) { text.clone() } else { UNKNOWN.clone() }
 }

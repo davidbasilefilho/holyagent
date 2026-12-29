@@ -1,0 +1,1155 @@
+{
+  "agents": {
+    "byType": {
+      "default-writer": 5,
+      "explore": 4,
+      "general-purpose": 5,
+      "heavy-reader": 3,
+      "light-reader": 3
+    },
+    "completed": 6,
+    "failed": 3,
+    "spawned": 20,
+    "stopped": 7,
+    "unfinished": 4
+  },
+  "before": {
+    "prompts": 2,
+    "usage": {
+      "cacheRead": 377319,
+      "cacheWrite": 10915,
+      "cacheWrite1h": 5763,
+      "calls": 7,
+      "costMicros": 2059278,
+      "output": 7607,
+      "partialCalls": 0,
+      "pricedCalls": 5,
+      "uncachedInput": 8439,
+      "unpricedCalls": 2
+    }
+  },
+  "byDay": {
+    "2026-10-14": {
+      "prompts": 1,
+      "usage": {
+        "cacheRead": 191522,
+        "cacheWrite": 6650,
+        "cacheWrite1h": 2980,
+        "calls": 3,
+        "costMicros": 916038,
+        "output": 6255,
+        "partialCalls": 1,
+        "pricedCalls": 1,
+        "uncachedInput": 2028,
+        "unpricedCalls": 1
+      }
+    },
+    "2026-11-14": {
+      "prompts": 1,
+      "usage": {
+        "cacheRead": 84343,
+        "cacheWrite": 4672,
+        "cacheWrite1h": 3117,
+        "calls": 2,
+        "costMicros": 147896,
+        "output": 726,
+        "partialCalls": 0,
+        "pricedCalls": 1,
+        "uncachedInput": 1298,
+        "unpricedCalls": 1
+      }
+    },
+    "2026-12-03": {
+      "prompts": 6,
+      "usage": {
+        "cacheRead": 714231,
+        "cacheWrite": 38703,
+        "cacheWrite1h": 19851,
+        "calls": 17,
+        "costMicros": 6043920,
+        "output": 23885,
+        "partialCalls": 4,
+        "pricedCalls": 10,
+        "uncachedInput": 24998,
+        "unpricedCalls": 3
+      }
+    },
+    "2026-12-05": {
+      "prompts": 3,
+      "usage": {
+        "cacheRead": 704895,
+        "cacheWrite": 34478,
+        "cacheWrite1h": 17113,
+        "calls": 15,
+        "costMicros": 4931052,
+        "output": 17037,
+        "partialCalls": 2,
+        "pricedCalls": 10,
+        "uncachedInput": 20050,
+        "unpricedCalls": 3
+      }
+    },
+    "2026-12-08": {
+      "prompts": 4,
+      "usage": {
+        "cacheRead": 466521,
+        "cacheWrite": 24004,
+        "cacheWrite1h": 3822,
+        "calls": 11,
+        "costMicros": 3545131,
+        "output": 11311,
+        "partialCalls": 3,
+        "pricedCalls": 7,
+        "uncachedInput": 15317,
+        "unpricedCalls": 1
+      }
+    },
+    "2026-12-12": {
+      "prompts": 1,
+      "usage": {
+        "cacheRead": 247263,
+        "cacheWrite": 9041,
+        "cacheWrite1h": 7089,
+        "calls": 4,
+        "costMicros": 824458,
+        "output": 3542,
+        "partialCalls": 1,
+        "pricedCalls": 3,
+        "uncachedInput": 4687,
+        "unpricedCalls": 0
+      }
+    },
+    "2026-12-13": {
+      "prompts": 3,
+      "usage": {
+        "cacheRead": 347357,
+        "cacheWrite": 14996,
+        "cacheWrite1h": 7292,
+        "calls": 8,
+        "costMicros": 4233152,
+        "output": 10975,
+        "partialCalls": 2,
+        "pricedCalls": 4,
+        "uncachedInput": 14613,
+        "unpricedCalls": 2
+      }
+    },
+    "2026-12-14": {
+      "prompts": 1,
+      "usage": {
+        "cacheRead": 188909,
+        "cacheWrite": 4776,
+        "cacheWrite1h": 2490,
+        "calls": 3,
+        "costMicros": 2295394,
+        "output": 494,
+        "partialCalls": 0,
+        "pricedCalls": 3,
+        "uncachedInput": 5830,
+        "unpricedCalls": 0
+      }
+    }
+  },
+  "byHarness": {
+    "agy": {
+      "prompts": 1,
+      "sessions": 1,
+      "steering": 0,
+      "usage": {
+        "cacheRead": 247263,
+        "cacheWrite": 9041,
+        "cacheWrite1h": 7089,
+        "calls": 4,
+        "costMicros": 824458,
+        "output": 3542,
+        "partialCalls": 1,
+        "pricedCalls": 3,
+        "uncachedInput": 4687,
+        "unpricedCalls": 0
+      }
+    },
+    "claude": {
+      "prompts": 13,
+      "sessions": 4,
+      "steering": 5,
+      "usage": {
+        "cacheRead": 1528109,
+        "cacheWrite": 77703,
+        "cacheWrite1h": 30965,
+        "calls": 36,
+        "costMicros": 13822203,
+        "output": 46171,
+        "partialCalls": 9,
+        "pricedCalls": 21,
+        "uncachedInput": 54928,
+        "unpricedCalls": 6
+      }
+    },
+    "codex": {
+      "prompts": 3,
+      "sessions": 1,
+      "steering": 3,
+      "usage": {
+        "cacheRead": 704895,
+        "cacheWrite": 34478,
+        "cacheWrite1h": 17113,
+        "calls": 15,
+        "costMicros": 4931052,
+        "output": 17037,
+        "partialCalls": 2,
+        "pricedCalls": 10,
+        "uncachedInput": 20050,
+        "unpricedCalls": 3
+      }
+    },
+    "pi": {
+      "prompts": 5,
+      "sessions": 1,
+      "steering": 2,
+      "usage": {
+        "cacheRead": 842093,
+        "cacheWrite": 27013,
+        "cacheWrite1h": 14350,
+        "calls": 15,
+        "costMicros": 5418606,
+        "output": 15082,
+        "partialCalls": 1,
+        "pricedCalls": 10,
+        "uncachedInput": 17595,
+        "unpricedCalls": 4
+      }
+    }
+  },
+  "byModel": {
+    "claude-haiku-5-5": {
+      "cacheRead": 222208,
+      "cacheWrite": 9031,
+      "cacheWrite1h": 6766,
+      "calls": 5,
+      "costMicros": 1704849,
+      "output": 4730,
+      "partialCalls": 0,
+      "pricedCalls": 4,
+      "uncachedInput": 3315,
+      "unpricedCalls": 1
+    },
+    "claude-opus-5-6": {
+      "cacheRead": 298654,
+      "cacheWrite": 15306,
+      "cacheWrite1h": 7025,
+      "calls": 6,
+      "costMicros": 2211636,
+      "output": 6524,
+      "partialCalls": 1,
+      "pricedCalls": 5,
+      "uncachedInput": 7436,
+      "unpricedCalls": 0
+    },
+    "gemini-25": {
+      "cacheRead": 274046,
+      "cacheWrite": 8429,
+      "cacheWrite1h": 4438,
+      "calls": 5,
+      "costMicros": 2043741,
+      "output": 6835,
+      "partialCalls": 0,
+      "pricedCalls": 4,
+      "uncachedInput": 4983,
+      "unpricedCalls": 1
+    },
+    "gemini-2@001": {
+      "cacheRead": 302450,
+      "cacheWrite": 12010,
+      "cacheWrite1h": 6306,
+      "calls": 8,
+      "costMicros": 3184126,
+      "output": 7324,
+      "partialCalls": 4,
+      "pricedCalls": 2,
+      "uncachedInput": 12178,
+      "unpricedCalls": 2
+    },
+    "gpt-6-sol": {
+      "cacheRead": 524305,
+      "cacheWrite": 26413,
+      "cacheWrite1h": 10027,
+      "calls": 10,
+      "costMicros": 3620933,
+      "output": 17754,
+      "partialCalls": 2,
+      "pricedCalls": 6,
+      "uncachedInput": 16262,
+      "unpricedCalls": 2
+    },
+    "k3.2-flash": {
+      "cacheRead": 266537,
+      "cacheWrite": 12013,
+      "cacheWrite1h": 5736,
+      "calls": 6,
+      "costMicros": 1932961,
+      "output": 6173,
+      "partialCalls": 1,
+      "pricedCalls": 4,
+      "uncachedInput": 5371,
+      "unpricedCalls": 1
+    },
+    "o3-mini": {
+      "cacheRead": 229540,
+      "cacheWrite": 12552,
+      "cacheWrite1h": 7248,
+      "calls": 5,
+      "costMicros": 1451680,
+      "output": 6577,
+      "partialCalls": 1,
+      "pricedCalls": 2,
+      "uncachedInput": 9436,
+      "unpricedCalls": 2
+    },
+    "other": {
+      "cacheRead": 855522,
+      "cacheWrite": 43608,
+      "cacheWrite1h": 19486,
+      "calls": 18,
+      "costMicros": 5595704,
+      "output": 21094,
+      "partialCalls": 4,
+      "pricedCalls": 11,
+      "uncachedInput": 26351,
+      "unpricedCalls": 3
+    },
+    "unknown": {
+      "cacheRead": 349098,
+      "cacheWrite": 8873,
+      "cacheWrite1h": 2485,
+      "calls": 7,
+      "costMicros": 3250689,
+      "output": 4821,
+      "partialCalls": 0,
+      "pricedCalls": 6,
+      "uncachedInput": 11928,
+      "unpricedCalls": 1
+    }
+  },
+  "counts": {
+    "compactions": 5,
+    "hookRuns": {
+      "other": 1,
+      "preToolUse": 2,
+      "sessionStart": 4,
+      "stop": 5,
+      "userPromptSubmit": 1
+    },
+    "interrupts": 1,
+    "toolCalls": {
+      "agent": 5,
+      "edit": 2,
+      "mcp": 5,
+      "other": 8,
+      "read": 3,
+      "shell": 5,
+      "todo": 3,
+      "toolSearch": 6,
+      "web": 1
+    },
+    "toolErrors": {
+      "agent": 3,
+      "shell": 2
+    }
+  },
+  "histograms": {
+    "promptAutonomousTurns": {
+      "counts": [
+        11,
+        11,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "count"
+    },
+    "promptCacheHit": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        4,
+        17,
+        0
+      ],
+      "scale": "ratio"
+    },
+    "promptCostMicros": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        2,
+        5,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "usd"
+    },
+    "promptMs": {
+      "counts": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        2,
+        6,
+        7,
+        5,
+        0,
+        0,
+        0
+      ],
+      "scale": "ms"
+    },
+    "promptTokens": {
+      "counts": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        4,
+        13,
+        3,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "tokens"
+    },
+    "promptToolCalls": {
+      "counts": [
+        3,
+        8,
+        7,
+        3,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "scale": "count"
+    }
+  },
+  "keys": [
+    {
+      "calls": 11,
+      "harness": "claude",
+      "key": "17c049a0d09235d1",
+      "lastAt": "2026-12-08T08:25:17.706Z",
+      "machine": "ba9876543210",
+      "state": "final"
+    },
+    {
+      "calls": 3,
+      "harness": "claude",
+      "key": "18c4407f26196e87",
+      "lastAt": "2026-12-13T08:04:32.008Z",
+      "machine": "00000000000d",
+      "state": "final"
+    },
+    {
+      "calls": 15,
+      "harness": "pi",
+      "key": "498942e3101b2c30",
+      "lastAt": "2026-12-14T01:12:35.422Z",
+      "machine": "0123456789ab",
+      "state": "final"
+    },
+    {
+      "calls": 15,
+      "harness": "codex",
+      "key": "66ccf865fe69ae12",
+      "lastAt": "2026-12-05T08:35:23.667Z",
+      "machine": "0123456789ab",
+      "state": "final"
+    },
+    {
+      "calls": 5,
+      "harness": "claude",
+      "key": "9c263bd9607fce63",
+      "lastAt": "2026-12-13T08:25:29.486Z",
+      "machine": "00000000000c",
+      "state": "open"
+    },
+    {
+      "calls": 17,
+      "harness": "claude",
+      "key": "9d5a16a5f83300b0",
+      "lastAt": "2026-12-03T08:52:57.755Z",
+      "machine": "0123456789ab",
+      "state": "open"
+    },
+    {
+      "calls": 4,
+      "harness": "agy",
+      "key": "e98d1e20c87644aa",
+      "lastAt": "2026-12-12T08:07:19.957Z",
+      "machine": "ba9876543210",
+      "state": "final"
+    }
+  ],
+  "latency": {
+    "agent": {
+      "count": 16,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          1,
+          5,
+          6,
+          2,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 378942,
+      "sources": [
+        "rollout",
+        "transcript"
+      ],
+      "sumMs": 2501184
+    },
+    "firstToken": {
+      "count": 3,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 3864,
+      "sources": [
+        "rollout"
+      ],
+      "sumMs": 10369
+    },
+    "hook": {
+      "count": 13,
+      "histogram": {
+        "counts": [
+          0,
+          1,
+          2,
+          2,
+          3,
+          5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 2798,
+      "sources": [
+        "rollout",
+        "transcript"
+      ],
+      "sumMs": 18960
+    },
+    "hookByEvent": {
+      "other": {
+        "count": 1,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 1511,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 1511
+      },
+      "preToolUse": {
+        "count": 2,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 2641,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 3059
+      },
+      "sessionStart": {
+        "count": 4,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            2,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 2798,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 6436
+      },
+      "stop": {
+        "count": 5,
+        "histogram": {
+          "counts": [
+            0,
+            1,
+            1,
+            0,
+            2,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 2096,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 5734
+      },
+      "userPromptSubmit": {
+        "count": 1,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 2220,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 2220
+      }
+    },
+    "prompt": {
+      "count": 22,
+      "histogram": {
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          2,
+          6,
+          7,
+          5,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 536644,
+      "sources": [
+        "rollout",
+        "transcript"
+      ],
+      "sumMs": 4441689
+    },
+    "tool": {
+      "count": 33,
+      "histogram": {
+        "counts": [
+          1,
+          0,
+          1,
+          2,
+          2,
+          8,
+          1,
+          6,
+          8,
+          4,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "scale": "ms"
+      },
+      "maxMs": 67433,
+      "sources": [
+        "hook",
+        "rollout",
+        "signal",
+        "transcript"
+      ],
+      "sumMs": 786380
+    },
+    "toolByKind": {
+      "agent": {
+        "count": 4,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            2,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 65737,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 155802
+      },
+      "edit": {
+        "count": 2,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 22446,
+        "sources": [
+          "hook",
+          "rollout"
+        ],
+        "sumMs": 26752
+      },
+      "mcp": {
+        "count": 5,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 60787,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 136406
+      },
+      "other": {
+        "count": 7,
+        "histogram": {
+          "counts": [
+            1,
+            0,
+            0,
+            0,
+            1,
+            3,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 55144,
+        "sources": [
+          "hook",
+          "signal",
+          "transcript"
+        ],
+        "sumMs": 89568
+      },
+      "read": {
+        "count": 3,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 64859,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 122873
+      },
+      "shell": {
+        "count": 5,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 67433,
+        "sources": [
+          "rollout",
+          "transcript"
+        ],
+        "sumMs": 137329
+      },
+      "todo": {
+        "count": 2,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 4337,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 7191
+      },
+      "toolSearch": {
+        "count": 4,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            1,
+            1,
+            0,
+            1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 58517,
+        "sources": [
+          "hook",
+          "signal",
+          "transcript"
+        ],
+        "sumMs": 61946
+      },
+      "web": {
+        "count": 1,
+        "histogram": {
+          "counts": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "scale": "ms"
+        },
+        "maxMs": 48513,
+        "sources": [
+          "transcript"
+        ],
+        "sumMs": 48513
+      }
+    }
+  },
+  "machines": [
+    "00000000000c",
+    "00000000000d",
+    "0123456789ab",
+    "ba9876543210"
+  ],
+  "period": {
+    "from": "2026-07-16T08:00:04.274Z",
+    "to": "2026-12-14T01:12:35.422Z"
+  },
+  "prompts": {
+    "autonomousTurns": 11,
+    "first": {
+      "autonomousTurns": 4,
+      "count": 7,
+      "ms": 797602,
+      "steering": 1,
+      "toolCalls": 12,
+      "usage": {
+        "cacheRead": 1077704,
+        "cacheWrite": 44120,
+        "cacheWrite1h": 21917,
+        "calls": 21,
+        "costMicros": 6749293,
+        "output": 25525,
+        "partialCalls": 6,
+        "pricedCalls": 10,
+        "uncachedInput": 29662,
+        "unpricedCalls": 5
+      }
+    },
+    "followUp": {
+      "autonomousTurns": 7,
+      "count": 15,
+      "ms": 3644087,
+      "steering": 9,
+      "toolCalls": 26,
+      "usage": {
+        "cacheRead": 2130355,
+        "cacheWrite": 97224,
+        "cacheWrite1h": 45056,
+        "calls": 46,
+        "costMicros": 17859692,
+        "output": 54918,
+        "partialCalls": 7,
+        "pricedCalls": 32,
+        "uncachedInput": 63664,
+        "unpricedCalls": 7
+      }
+    },
+    "steering": 10
+  },
+  "schema": 2,
+  "scope": "all",
+  "sessions": {
+    "all": 7,
+    "byEnvironment": {
+      "cloud": 2,
+      "local": 5
+    },
+    "byHarness": {
+      "agy": 1,
+      "claude": 4,
+      "codex": 1,
+      "pi": 1
+    },
+    "open": 2
+  },
+  "usage": {
+    "cacheRead": 3322360,
+    "cacheWrite": 148235,
+    "cacheWrite1h": 69517,
+    "calls": 70,
+    "costMicros": 24996319,
+    "output": 81832,
+    "partialCalls": 13,
+    "pricedCalls": 44,
+    "uncachedInput": 97260,
+    "unpricedCalls": 13
+  }
+}

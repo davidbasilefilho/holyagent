@@ -24,5 +24,7 @@ A transcript can have hundreds of megabytes, so no file is held as a whole: the 
 line that cannot matter is skipped before it is read as JSON. The report is found from the end of the file. The overview
 keeps the tokens of each call, but none of the text.
 
+`pkg/telemetry` reads the same transcripts through this package, so that both count the same.
+
 Everything fails with `Unclear` where only the TypeScript version tells what a file means, such as half a token, a time in
 another form or a result that is no text. `tests/both.test.ts` holds what is read, and every price, against that version.

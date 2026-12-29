@@ -1,0 +1,147 @@
+/// The pages that show the records and summaries of a telemetry repository on the site that hosts it.
+namespace telemetry
+
+/// How many sessions the page of a machine lists. The page of a month lists all of it.
+priv const LATEST_SESSIONS: u64 = 50
+
+/// How many prompts the page of a session lists.
+priv const SHOWN_PROMPTS: u64 = 100
+
+/// The name of a machine: the one its person gave it when that is fit to share, else its id. `isMachineName` in
+/// pkg/core/src/config/machine-name.ts is the same rule for the file that has the name.
+priv fn machine_label(id: str, name: Option<str>) -> str {
+    let .Some(said) = name else { return id.clone() }
+    let is_fit = !said.is_empty() && said.len() <= 40 && std.text.is_ascii_alnum(said.byte(0)) && !usage.is_secret(said)
+        && said.skip_bytes(0, { c => std.text.is_ascii_alnum(c) || c is ' ' | '.' | '_' | '-' }) == said.len()
+    if is_fit { plain(said) } else { id.clone() }
+}
+
+/// What the lists of sessions show of one.
+struct Listed { name: str, started_at: str, cells: Vec<str> }
+
+fn Session.listed(it: Session) -> Listed {
+    let cells: Vec<str> = [
+        it.started_at.clone(), it.harness.name(), it.environment.name(), it.state.name(), whole(it.prompts.first + it.prompts.follow_up)
+        whole(it.prompts.steering), whole(it.usage.tokens()), cost(it.usage),
+    ]
+    Listed { name: it.file_name(), started_at: it.started_at.clone(), cells }
+}
+
+/// Puts the newest sessions first.
+priv fn sort_newest(mut sessions: Vec<Listed>) {
+    sessions.sort_by { a, b => if a.started_at == b.started_at { a.name.cmp(b.name) } else { b.started_at.cmp(a.started_at) } }
+}
+
+/// The table of `sessions`, whose pages are in the folder that `folder_of` gives for each.
+priv fn sessions_table(mut page: str, sessions: [Listed], folder_of: Listed -> str) {
+    let rows: Vec<Vec<str>> = []
+    for it in sessions { rows.push(joined(["[${it.name}](${folder_of(it)}${it.name}.md)"], it.cells)) }
+    table(mut page, ["Session", "Started (UTC)", "Harness", "Environment", "State", "Prompts", "Steering", "Tokens", "Cost"], rows)
+    page.push("\n")
+}
+
+/// The page of a session.
+fn Session.page(it: Session) -> str {
+    let summary = it.summary()
+    let page = "# Session ${it.file_name()}\n\n[Machine](../../$PAGE)\n\n"
+    table(mut page, ["Fact", "Value"], [
+        ["Harness", it.harness.name()], ["Environment", it.environment.name()], ["OS", it.os.name()], ["HolyAgent version", it.versions.holyagent.clone()]
+        ["Harness version", it.versions.host.clone() ?? "not recorded"], ["State", it.state.name()], ["Started (UTC)", it.started_at.clone()]
+        ["Last entry (UTC)", it.last_at.clone()], ["Collected (UTC)", it.collected_at.clone()], ["Price table", it.prices.retrieved.clone() ?? "none used"],
+    ])
+    page.push("\n")
+    totals_section(mut page, summary, true)
+    tokens_section(mut page, summary)
+    prompts_section(mut page, summary)
+    let shown = std.num.min(it.prompt_rows.len(), SHOWN_PROMPTS)
+    let rows: Vec<Vec<str>> = []
+    for i in 0..shown {
+        let prompt = it.prompt_rows[i]
+        rows.push([
+            "${i + 1}", prompt.at.clone(), if prompt.kind == .First { "first" } else { "follow-up" }, duration(prompt.ms), whole(prompt.steering)
+            whole(prompt.autonomous_turns), whole(prompt.calls), whole(prompt.tool_calls), whole(prompt.tokens.uncached_input), whole(prompt.tokens.cache_read)
+            whole(prompt.tokens.cache_write), whole(prompt.tokens.output), dollars(prompt.cost_micros),
+        ])
+    }
+    page.push("## Prompts\n\n")
+    table(mut page, [
+        "#", "Started (UTC)", "Kind", "Duration", "Steering", "Autonomous", "Requests", "Tool calls", "Uncached input", "Cache read", "Cache write", "Output", "Cost",
+    ], rows)
+    page.push("\n")
+    let hidden = it.prompt_rows.len() - shown + it.prompt_rows_dropped
+    if hidden > 0 { page.push("${whole(hidden)} more prompts are counted but not listed.\n\n") }
+    models_section(mut page, summary)
+    latency_section(mut page, summary, "not measured by this harness")
+    counts_section(mut page, summary)
+    spreads_section(mut page, summary)
+    page.push(FOOTER)
+    page
+}
+
+/// The page of the sessions of a machine that started in `month`.
+priv fn month_page(month: str, label: str, sessions: Vec<Listed>) -> str {
+    let page = "# Sessions of $month on $label\n\n[Machine](../../$PAGE)\n\n"
+    sessions_table(mut page, sessions) { _ => "" }
+    page.push(FOOTER)
+    page
+}
+
+/// The page of a machine, whose `sessions` are the newest first.
+priv fn machine_page(id: str, label: str, summary: Summary, sessions: Vec<Listed>) -> str {
+    let page = "# Machine $label\n\n[All machines](../$PAGE) · machine id `$id`\n\n${summary.period_line()}\n\n"
+    totals_section(mut page, summary, false)
+    use_sections(mut page, summary)
+    page.push("## Latest sessions\n\n")
+    sessions_table(mut page, sessions.slice(0, std.num.min(sessions.len(), LATEST_SESSIONS))) { it => "$SESSIONS/${month_of(it.started_at)}/" }
+    page.push("## Sessions by month\n\n")
+    let last = ""
+    for it in sessions {
+        let month = month_of(it.started_at)
+        if month != last { page.push("- [$month]($SESSIONS/$month/$PAGE)\n") }
+        last = month
+    }
+    page.push("\n$FOOTER")
+    page
+}
+
+/// A machine as the page of all machines lists it.
+struct Shown { id: str, label: str, summary: Summary }
+
+/// Whether every session of a machine ran in the cloud, where each container is a machine.
+fn Shown.is_container(it: Shown) -> bool {
+    it.summary.sessions.all > 0 && (it.summary.sessions.by_environment.get_cloned("cloud") ?? 0) == it.summary.sessions.all
+}
+
+/// The row of one machine, or of several together.
+priv fn machines_row(name: str, machines: Vec<Shown>) -> Vec<str> {
+    let harnesses: Vec<str> = []
+    let sessions: u64 = 0
+    let prompts: u64 = 0
+    let spent = NOTHING_SPENT
+    for it in machines {
+        for harness in it.summary.sessions.by_harness.keys() { if !harnesses.contains(harness) { harnesses.push(harness.clone()) } }
+        sessions += it.summary.sessions.all
+        prompts += it.summary.prompt_count()
+        spent = spent.plus(it.summary.usage)
+    }
+    harnesses.sort()
+    let names = if harnesses.is_empty() { NO_VALUE.clone() } else { std.text.join(harnesses, ", ") }
+    [name.clone(), names, whole(sessions), whole(prompts), whole(spent.tokens()), cost(spent)]
+}
+
+/// The page of all machines. The containers of the cloud share a row, or they would bury the computers.
+priv fn root_page(summary: Summary, machines: Vec<Shown>) -> str {
+    let containers = [it.clone() for it in machines if it.is_container()]
+    let is_folded = containers.len() > 1
+    let rows: Vec<Vec<str>> = []
+    for it in machines { if !is_folded || !it.is_container() { rows.push(machines_row("[${it.label}](${it.id}/$PAGE)", [it.clone()])) } }
+    if is_folded { rows.push(machines_row("${whole(containers.len())} cloud containers", containers)) }
+    let page = "# HolyAgent telemetry\n\n${summary.period_line()}\n\n"
+    totals_section(mut page, summary, false)
+    page.push("## Machines\n\n")
+    table(mut page, ["Machine", "Harnesses", "Sessions", "Prompts", "Tokens", "Cost"], rows)
+    page.push("\n")
+    use_sections(mut page, summary)
+    page.push(FOOTER)
+    page
+}

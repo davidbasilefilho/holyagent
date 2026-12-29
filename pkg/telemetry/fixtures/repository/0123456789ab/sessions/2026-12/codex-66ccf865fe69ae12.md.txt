@@ -1,0 +1,182 @@
+# Session codex-66ccf865fe69ae12
+
+[Machine](../../README.md)
+
+| Fact | Value |
+| --- | ---: |
+| Harness | codex |
+| Environment | local |
+| OS | linux |
+| HolyAgent version | 0.5.3 |
+| Harness version | not recorded |
+| State | final |
+| Started (UTC) | 2026-12-05T08:00:03.495Z |
+| Last entry (UTC) | 2026-12-05T08:35:23.667Z |
+| Collected (UTC) | 2027-06-23T08:00:00.000Z |
+| Price table | 2026-12-29 |
+
+## Totals
+
+| Measure | Value |
+| --- | ---: |
+| Prompts | 3 |
+| First prompts | 1 |
+| Follow-up prompts | 2 |
+| Steering messages (not prompts) | 3 |
+| Autonomous turns | 1 |
+| Model requests | 15 |
+| Tokens | 776,460 |
+| API-equivalent cost | $4.93 (2 partial, 3 unpriced) |
+| Priced requests | 10 |
+| Partly priced requests | 2 |
+| Unpriced requests | 3 |
+
+## Tokens by type
+
+Mean per prompt divides by the number of prompts; steering messages are not prompts, so their tokens count in the prompt they steered.
+
+| Type | Tokens | Share | Mean per prompt | Mean per first prompt | Mean per follow-up |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Uncached input | 20,050 | 2.6% | 6,339 | 6,652 | 6,183 |
+| Cache read | 704,895 | 90.8% | 205,352 | 294,164 | 160,946 |
+| Cache write | 34,478 | 4.4% | 10,615 | 13,126 | 9,360 |
+| Output | 17,037 | 2.2% | 5,607 | 5,843 | 5,490 |
+| All types | 776,460 | 100.0% | 227,914 | 319,785 | 181,978 |
+
+One-hour cache writes: 17,113 of the cache-write tokens.
+
+Token mix:
+
+```text
+Uncached input  █                               2.6%
+Cache read      ██████████████████████████████  90.8%
+Cache write     █                               4.4%
+Output          █                               2.2%
+```
+
+## Mean per prompt
+
+| Prompts | Count | Tokens | Cost | Duration | Tool calls | Steering |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| All | 3 | 227,914 | $1.52 | 6.6 min | 3.7 | 1.0 |
+| First | 1 | 319,785 | $1.51 | 2.2 min | 2.0 | 0.0 |
+| Follow-up | 2 | 181,978 | $1.53 | 8.9 min | 4.5 | 1.5 |
+
+## Prompts
+
+| # | Started (UTC) | Kind | Duration | Steering | Autonomous | Requests | Tool calls | Uncached input | Cache read | Cache write | Output | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2026-12-05T08:02:01.714Z | first | 2.2 min | 0 | 1 | 5 | 2 | 6,652 | 294,164 | 13,126 | 5,843 | $1.51 |
+| 2 | 2026-12-05T08:08:12.984Z | follow-up | 8.8 min | 1 | 0 | 5 | 5 | 3,843 | 135,507 | 13,703 | 5,512 | $2.08 |
+| 3 | 2026-12-05T08:26:27.023Z | follow-up | 8.9 min | 2 | 0 | 4 | 4 | 8,523 | 186,384 | 5,017 | 5,467 | $0.9754 |
+
+## By model
+
+| Model | Requests | Uncached input | Cache read | Cache write | Output | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `claude-opus-5-6` | 3 | 4,551 | 105,121 | 7,147 | 2,165 | $0.5930 (1 partial, 0 unpriced) |
+| `gemini-25` | 2 | 1,631 | 167,671 | 5,015 | 2,255 | $0.3715 (0 partial, 1 unpriced) |
+| `gemini-2@001` | 1 | 1,790 | 40,652 | 3,018 | 379 | $0.2717 |
+| `gpt-6-sol` | 2 | 2,386 | 73,786 | 2,579 | 3,703 | $0.6584 (0 partial, 1 unpriced) |
+| `o3-mini` | 2 | 4,319 | 159,376 | 6,698 | 3,127 | $0.8800 (1 partial, 1 unpriced) |
+| `other` | 3 | 3,421 | 144,578 | 5,561 | 5,312 | $1.06 |
+| `unknown` | 2 | 1,952 | 13,711 | 4,460 | 96 | $1.09 |
+
+## Latency
+
+Percentiles are the upper bound of the histogram bucket they fall in.
+
+| Step | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Whole prompt | 3 | 6.6 min | ≤ 10.0 min | ≤ 10.0 min | 8.9 min | rollout |
+| Tool call | 9 | 22.2 s | ≤ 30.0 s | ≤ 2.0 min | 1.1 min | hook, rollout, signal |
+| Hook run | 3 | 1.5 s | ≤ 2.0 s | ≤ 5.0 s | 2.1 s | rollout |
+| Subagent | 5 | 2.6 min | ≤ 5.0 min | ≤ 5.0 min | 4.2 min | rollout |
+| First token | 3 | 3.5 s | ≤ 5.0 s | ≤ 5.0 s | 3.9 s | rollout |
+
+Tool calls by kind:
+
+| Tool kind | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| agent | 2 | 34.3 s | ≤ 1.0 min | ≤ 1.0 min | 35.9 s | rollout |
+| edit | 1 | 22.4 s | ≤ 30.0 s | ≤ 30.0 s | 22.4 s | rollout |
+| mcp | 1 | 1.1 s | ≤ 2.0 s | ≤ 2.0 s | 1.1 s | rollout |
+| other | 2 | 1.9 s | ≤ 2.0 s | ≤ 5.0 s | 2.5 s | hook, signal |
+| read | 1 | 36.0 s | ≤ 1.0 min | ≤ 1.0 min | 36.0 s | rollout |
+| shell | 1 | 1.1 min | ≤ 2.0 min | ≤ 2.0 min | 1.1 min | rollout |
+| toolSearch | 1 | 499 ms | ≤ 500 ms | ≤ 500 ms | 499 ms | hook |
+
+Hook runs by event:
+
+| Hook event | Count | Mean | p50 | p95 | Max | Source |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| preToolUse | 1 | 418 ms | ≤ 500 ms | ≤ 500 ms | 418 ms | rollout |
+| sessionStart | 1 | 2.1 s | ≤ 5.0 s | ≤ 5.0 s | 2.1 s | rollout |
+| stop | 1 | 1.8 s | ≤ 2.0 s | ≤ 2.0 s | 1.8 s | rollout |
+
+## Subagents and other counts
+
+| Measure | Value |
+| --- | ---: |
+| Subagents launched | 5 |
+| Completed | 1 |
+| Failed | 1 |
+| Stopped | 3 |
+| Unfinished | 0 |
+| Compactions | 1 |
+| Interrupts | 0 |
+
+| Agent type | Launches |
+| --- | ---: |
+| default-writer | 2 |
+| explore | 2 |
+| general-purpose | 1 |
+
+| Tool kind | Calls | Errors |
+| --- | ---: | ---: |
+| agent | 3 | 1 |
+| edit | 1 | 0 |
+| mcp | 1 | 0 |
+| other | 2 | 0 |
+| read | 1 | 0 |
+| shell | 1 | 0 |
+| toolSearch | 2 | 0 |
+
+## Distributions per prompt
+
+Tokens per prompt (the four types together):
+
+```text
+≤ 250k  ██████████████████████████████  2 (66.7%)
+≤ 500k  ███████████████                 1 (33.3%)
+```
+
+API-equivalent cost per prompt (fully priced prompts only):
+
+Nothing counted yet.
+
+Duration per prompt:
+
+```text
+≤ 5.0 min   ███████████████                 1 (33.3%)
+≤ 10.0 min  ██████████████████████████████  2 (66.7%)
+```
+
+Cache hit per prompt (cache reads over all input):
+
+```text
+≤ 90.0%   ███████████████                 1 (33.3%)
+≤ 100.0%  ██████████████████████████████  2 (66.7%)
+```
+
+Tool calls per prompt:
+
+```text
+≤ 2  ██████████████████████████████  1 (33.3%)
+≤ 4  ██████████████████████████████  1 (33.3%)
+≤ 8  ██████████████████████████████  1 (33.3%)
+```
+
+---
+
+Generated by HolyAgent telemetry from the session files. Do not edit: the next sync regenerates it.

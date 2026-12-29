@@ -208,6 +208,11 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
     reason:
       "The scheduled sync is the operating system's job pushing telemetry, a remote publication without a native approval contract.",
   },
+  "telemetry collect": {
+    kind: "unsupported",
+    reason:
+      "Reading the sessions of this machine writes to the owner's telemetry repository, which the background job does and the owner can start through the CLI.",
+  },
   "telemetry report": {
     kind: "unsupported",
     reason:

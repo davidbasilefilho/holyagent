@@ -1,0 +1,253 @@
+/// What many sessions add up to: those of a machine, or of all. Every number is a sum or a maximum, so that the summaries of
+/// machines add up to the exact one of all their sessions.
+namespace telemetry
+
+/// How many days a summary keeps one by one. The older ones are one sum.
+priv const SUMMARY_DAYS: u64 = 90
+
+/// A session that a summary counts, with what decides between two copies of it.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Counted { calls: u64, harness: Harness, key: str, last_at: str, machine: str, state: State }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+priv enum Scope { Machine, All }
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Period { from: str, to: str }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct HarnessTotals { prompts: u64, sessions: u64, steering: u64, usage: Spent }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct SessionCounts { all: u64, by_environment: Map<str, u64>, by_harness: Map<str, u64>, open: u64 }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+priv struct SummaryPrompts { autonomous_turns: u64, first: PromptTotals, follow_up: PromptTotals, steering: u64 }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct Summary {
+    agents: Agents
+    before: DayTotals
+    by_day: Map<str, DayTotals>
+    by_harness: Map<str, HarnessTotals>
+    by_model: Map<str, Spent>
+    counts: Counts
+    histograms: Spreads
+    keys: Vec<Counted>
+    latency: Latency
+    machines: Vec<str>
+    period: Option<Period>
+    prompts: SummaryPrompts
+    schema: u64
+    scope: Scope
+    sessions: SessionCounts
+    usage: Spent
+}
+
+/// The summary of no session, for `machines`.
+priv fn empty_summary(scope: Scope, machines: Vec<str>) -> Summary {
+    Summary {
+        agents: NO_AGENTS, before: EMPTY_DAY, by_day: Map.new(), by_harness: Map.new(), by_model: Map.new(), counts: NO_COUNTS, histograms: empty_spreads()
+        keys: [], latency: NO_LATENCY, machines: machines.clone(), period: .None
+        prompts: SummaryPrompts { autonomous_turns: 0, first: NO_PROMPTS, follow_up: NO_PROMPTS, steering: 0 }, schema: SCHEMA, scope
+        sessions: SessionCounts { all: 0, by_environment: Map.new(), by_harness: Map.new(), open: 0 }, usage: NOTHING_SPENT
+    }
+}
+
+priv fn add_counts(mut all: Map<str, u64>, more: Map<str, u64>) {
+    more.for_each { name, count => let _ = all.update_or_insert_str(name, { => count }) { known => known += count } }
+}
+
+priv fn add_all_times(mut all: Map<str, Times>, more: Map<str, Times>) { more.for_each { name, times => add_times_to(mut all, name, times) } }
+
+priv fn add_some_times(mut all: Option<Times>, more: Option<Times>) { if more is .Some(times) { add_times(mut all, times) } }
+
+fn Agents.add(mut it: Agents, more: Agents) {
+    add_counts(mut it.by_type, more.by_type)
+    it.completed += more.completed
+    it.failed += more.failed
+    it.spawned += more.spawned
+    it.stopped += more.stopped
+    it.unfinished += more.unfinished
+}
+
+fn Counts.add(mut it: Counts, more: Counts) {
+    it.compactions += more.compactions
+    add_counts(mut it.hook_runs, more.hook_runs)
+    it.interrupts += more.interrupts
+    add_counts(mut it.tool_calls, more.tool_calls)
+    add_counts(mut it.tool_errors, more.tool_errors)
+}
+
+fn Latency.add(mut it: Latency, more: Latency) {
+    add_some_times(mut it.agent, more.agent)
+    add_some_times(mut it.first_token, more.first_token)
+    add_some_times(mut it.hook, more.hook)
+    add_all_times(mut it.hook_by_event, more.hook_by_event)
+    add_some_times(mut it.prompt, more.prompt)
+    add_some_times(mut it.tool, more.tool)
+    add_all_times(mut it.tool_by_kind, more.tool_by_kind)
+}
+
+fn Spreads.add(mut it: Spreads, more: Spreads) {
+    it.prompt_autonomous_turns.add(more.prompt_autonomous_turns)
+    it.prompt_cache_hit.add(more.prompt_cache_hit)
+    it.prompt_cost_micros.add(more.prompt_cost_micros)
+    it.prompt_ms.add(more.prompt_ms)
+    it.prompt_tokens.add(more.prompt_tokens)
+    it.prompt_tool_calls.add(more.prompt_tool_calls)
+}
+
+fn Summary.widen(mut it: Summary, from: str, to: str) {
+    if it.period is .Some(known) {
+        it.period = .Some(Period { from: std.num.min(known.from.clone(), from.clone()), to: std.num.max(known.to.clone(), to.clone()) })
+    } else { it.period = .Some(Period { from: from.clone(), to: to.clone() }) }
+}
+
+fn Summary.add_spent(mut it: Summary, models: Map<str, Spent>, days: Map<str, DayTotals>) {
+    models.for_each { name, spent => it.by_model.insert(name.clone(), (it.by_model.get_cloned(name) ?? NOTHING_SPENT).plus(spent)) }
+    days.for_each { day, totals => add_day(mut it.by_day, day, totals) }
+}
+
+fn Summary.add_harness(mut it: Summary, name: str, more: HarnessTotals) {
+    let known = it.by_harness.get_cloned(name) ?? HarnessTotals { prompts: 0, sessions: 0, steering: 0, usage: NOTHING_SPENT }
+    it.by_harness.insert(name.clone(), HarnessTotals {
+        prompts: known.prompts + more.prompts, sessions: known.sessions + more.sessions, steering: known.steering + more.steering, usage: known.usage.plus(more.usage)
+    })
+}
+
+fn Summary.add_session(mut it: Summary, session: Session) {
+    it.agents.add(session.agents)
+    it.add_spent(session.models, session.by_day)
+    it.add_harness(session.harness.name(), HarnessTotals {
+        prompts: session.prompts.first + session.prompts.follow_up, sessions: 1, steering: session.prompts.steering, usage: session.usage
+    })
+    it.counts.add(session.counts)
+    it.histograms.add(session.histograms)
+    it.keys.push(session.counted())
+    it.latency.add(session.latency)
+    it.widen(session.started_at, session.last_at)
+    it.prompts = SummaryPrompts {
+        autonomous_turns: it.prompts.autonomous_turns + session.prompts.autonomous_turns, first: it.prompts.first.plus(session.prompt_totals.first)
+        follow_up: it.prompts.follow_up.plus(session.prompt_totals.follow_up), steering: it.prompts.steering + session.prompts.steering
+    }
+    it.sessions.all += 1
+    count_in(mut it.sessions.by_environment, session.environment.name())
+    count_in(mut it.sessions.by_harness, session.harness.name())
+    if session.state == .Open { it.sessions.open += 1 }
+    it.usage = it.usage.plus(session.usage)
+}
+
+fn Summary.add(mut it: Summary, more: Summary) {
+    it.agents.add(more.agents)
+    it.before = it.before.plus(more.before)
+    it.add_spent(more.by_model, more.by_day)
+    more.by_harness.for_each { name, totals => it.add_harness(name, totals) }
+    it.counts.add(more.counts)
+    it.histograms.add(more.histograms)
+    it.keys.append_cloned(more.keys)
+    it.latency.add(more.latency)
+    for machine in more.machines { if !it.machines.contains(machine) { it.machines.push(machine.clone()) } }
+    if more.period is .Some(period) { it.widen(period.from, period.to) }
+    it.prompts = SummaryPrompts {
+        autonomous_turns: it.prompts.autonomous_turns + more.prompts.autonomous_turns, first: it.prompts.first.plus(more.prompts.first)
+        follow_up: it.prompts.follow_up.plus(more.prompts.follow_up), steering: it.prompts.steering + more.prompts.steering
+    }
+    it.sessions.all += more.sessions.all
+    add_counts(mut it.sessions.by_environment, more.sessions.by_environment)
+    add_counts(mut it.sessions.by_harness, more.sessions.by_harness)
+    it.sessions.open += more.sessions.open
+    it.usage = it.usage.plus(more.usage)
+}
+
+/// Folds the days that are too old, and puts everything in its order, after the last session or summary was added.
+fn Summary.finish(mut it: Summary) {
+    let days = it.by_day.keys()
+    if !days.is_empty() {
+        days.sort()
+        let first = day_before(days[days.len() - 1], SUMMARY_DAYS - 1)
+        for day in days { if day < first && it.by_day.remove(day) is .Some(old) { it.before = it.before.plus(old) } }
+    }
+    it.agents.sort()
+    it.by_day = in_order(it.by_day)
+    it.by_harness = in_order(it.by_harness)
+    it.by_model = in_order(it.by_model)
+    it.counts.sort()
+    it.keys.sort_by { a, b => if a.key == b.key { a.machine.cmp(b.machine) } else { a.key.cmp(b.key) } }
+    it.latency.sort()
+    it.machines.sort()
+    it.sessions.by_environment = in_order(it.sessions.by_environment)
+    it.sessions.by_harness = in_order(it.sessions.by_harness)
+}
+
+/// The summary of `session` alone.
+fn Session.summary(it: Session) -> Summary {
+    let summary = empty_summary(.Machine, [it.machine.clone()])
+    summary.add_session(it)
+    summary.finish()
+    summary
+}
+
+fn Session.counted(it: Session) -> Counted {
+    Counted { calls: it.usage.calls, harness: it.harness, key: it.key.clone(), last_at: it.last_at.clone(), machine: it.machine.clone(), state: it.state }
+}
+
+/// Whether of two copies of a session `a` is the one that counts: the one that goes on for longer, then the one with more
+/// calls, then a final one. The id of the machine decides when all are the same, so that the order of the copies never does.
+/// The sync settles its conflicts by the same rule, `compareCopies` in pkg/runtime/src/telemetry/copies.ts.
+fn Counted.beats(a: Counted, b: Counted) -> bool {
+    if a.last_at != b.last_at { return a.last_at > b.last_at }
+    if a.calls != b.calls { return a.calls > b.calls }
+    if a.state != b.state { return a.state == .Final }
+    a.machine > b.machine
+}
+
+/// What a machine must leave out so that every session counts once: the keys of its copies that do not count, by its id.
+priv fn losing_copies(summaries: Vec<Summary>) -> Map<str, Set<str>> {
+    let best: Map<str, Counted> = Map.new()
+    let losers: Map<str, Set<str>> = Map.new()
+    for summary in summaries {
+        for copy in summary.keys {
+            let known = best.get_cloned(copy.key)
+            let winner = copy.clone()
+            let loser = known.clone()
+            if known is .Some(other) && !copy.beats(other) {
+                winner = other.clone()
+                loser = .Some(copy.clone())
+            }
+            best.insert(copy.key.clone(), winner.clone())
+            if loser is .Some(lost) && lost.machine != winner.machine {
+                let keys = losers.remove(lost.machine) ?? Set.new()
+                let _ = keys.insert(lost.key.clone())
+                losers.insert(lost.machine.clone(), keys)
+            }
+        }
+    }
+    losers
+}
+
+fn Summary.is_sound(it: Summary) -> bool {
+    let has_period = it.period is .None || it.period is .Some(period) && is_moment(period.from) && is_moment(period.to)
+    let has_usage = it.usage.is_sound() && it.before.usage.is_sound() && it.prompts.first.usage.is_sound() && it.prompts.follow_up.usage.is_sound()
+    let has_names = has_only(it.by_harness, is_harness) && has_only(it.sessions.by_harness, is_harness) && has_only(it.sessions.by_environment, is_environment)
+    it.schema == SCHEMA && has_period && has_usage && has_names && it.machines.all(is_machine) && it.sessions.all == it.keys.len()
+        && it.by_harness.values_view().all({ totals => totals.usage.is_sound() }) && are_models(it.by_model) && are_days(it.by_day)
+        && it.agents.is_sound() && it.counts.is_sound() && it.latency.is_sound() && it.histograms.is_sound()
+        && it.keys.all { copy => is_hex(copy.key, 16, 16) && is_machine(copy.machine) && is_moment(copy.last_at) }
+}
+
+fn Summary.text(it: Summary) -> str { "${std.json.encode_pretty(it)}\n" }
+
+/// The summary in `text`.
+priv fn summary_in(text: [u8]) -> Summary fails { Unsound } {
+    if is_odd_text(text) { fail Unsound {} }
+    let it = std.json.decode_bytes<Summary>(text) catch { std.json.Bad { .. } => fail Unsound {} }
+    if it.is_sound() { it } else { fail Unsound {} }
+}

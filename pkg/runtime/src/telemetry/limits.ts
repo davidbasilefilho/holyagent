@@ -73,8 +73,5 @@ export const MAX_TREE_FILES = 100_000
  */
 export const MAX_TREE_BYTES = 1024 * 1024 * 1024
 
-/** The most bytes of the summary of one other machine that is added to the pages at the root. */
-export const MAX_SUMMARY_BYTES = 8 * 1024 * 1024
-
-/** The most bytes of the summaries of all the other machines together. */
-export const MAX_SUMMARIES_BYTES = 64 * 1024 * 1024
+/** The largest record of a session, `MAX_RECORD` in pkg/telemetry/record.blood (512 KiB). */
+export const MAX_SESSION_RECORD_BYTES = 512 * 1024

@@ -4,7 +4,6 @@ import { appendFile, mkdir, readdir, readFile, rename, rm, writeFile } from "nod
 import { dirname, join } from "node:path"
 
 import { $ } from "bun"
-import { Effect } from "effect"
 
 import {
   MAX_MACHINE_FILES,
@@ -13,10 +12,7 @@ import {
   MAX_TREE_FILES,
 } from "../src/telemetry/limits.ts"
 import { misplacedPaths, treeProblem } from "../src/telemetry/tree.ts"
-import { aggregate, decodeSummary, encodeSummary } from "../src/telemetry/v2/aggregate.ts"
-import { buildSession } from "../src/telemetry/v2/build.ts"
-import { sessionFilePath } from "../src/telemetry/v2/layout.ts"
-import { encodeSession, type Session } from "../src/telemetry/v2/session.ts"
+import { makeReady, prompt, runProgram, transcript, useProgram } from "./telemetry-program.ts"
 import {
   type Machine,
   appears,
@@ -28,7 +24,7 @@ import {
   gitThatFails,
   gitThatRuns,
   idOf,
-  machine,
+  machine as bareMachine,
   protect,
   record,
   recordAt,
@@ -43,53 +39,60 @@ import {
 } from "./telemetry-sync-fixture.ts"
 
 await useRemote()
+useProgram()
 
-/** A made-up session of a machine with `prompts` prompts, a minute apart. */
-const session = (hostSessionId: string, on: string, prompts = 1): Session => {
-  const at = (minute: number, second = 0) =>
-    new Date(Date.UTC(2026, 11, 3, 8, minute, second)).toISOString()
-  return Effect.runSync(
-    buildSession({
-      harness: "claude",
-      hostSessionId,
-      machine: on,
-      environment: "local",
-      os: "linux",
-      versions: { holyagent: "0.5.3" },
-      collectedAt: at(59),
-      price: () => ({ status: "priced", costMicros: 1000 }),
-      events: Array.from({ length: prompts }, (_, minute) => [
-        { at: at(minute), kind: "input", delivery: "idle" } as const,
-        {
-          at: at(minute, 1),
-          kind: "request",
-          id: `r${minute}`,
-          model: "claude-opus-5-5",
-          tokens: { uncachedInput: 10, cacheRead: 20, cacheWrite: 0, output: 5 },
-          cacheWrite1h: 0,
-          agent: false,
-        } as const,
-        { at: at(minute, 2), kind: "stop" } as const,
-      ]).flat(),
-    }),
+/** A machine whose program is ready. */
+const machine = async (name: string) => {
+  const on = await bareMachine(name)
+  await makeReady(join(on.home, "data"))
+  return on
+}
+
+/** The record of a session, with its path and the summary of a machine that has only it. */
+interface Session {
+  readonly path: string
+  readonly text: string
+  readonly summary: string
+}
+
+/** The record of a made-up session of a machine with `prompts` prompts, a minute apart. */
+const session = async (name: string, on: string, prompts = 1): Promise<Session> => {
+  const made = join(root, crypto.randomUUID())
+  const lines = Array.from({ length: prompts }, (_, minute) =>
+    prompt(`${name}${minute}`, Date.UTC(2026, 11, 3, 8, minute)),
   )
+  await Bun.write(join(made, "in", `${name}.jsonl`), transcript(name, lines.flat()))
+  const out = join(made, "out")
+  await runProgram(
+    "collect",
+    "claude",
+    join(made, "in"),
+    out,
+    join(made, "memory"),
+    on,
+    "local",
+    "0.5.3",
+    "60",
+  )
+  const [path = ""] = await Array.fromAsync(new Bun.Glob("*/sessions/*/*.json").scan(out))
+  const [text, summary] = await Promise.all([
+    readFile(join(out, path), "utf8"),
+    readFile(join(out, on, "summary.json"), "utf8"),
+  ])
+  await rm(made, { recursive: true })
+  return { path, text, summary }
 }
 
 const place = async (folder: string, held: Session) => {
-  const file = join(folder, sessionFilePath(held))
-  await mkdir(dirname(file), { recursive: true })
-  await writeFile(file, await Effect.runPromise(encodeSession(held)))
+  await Bun.write(join(folder, held.path), held.text)
 }
-
-/** The summary of one session, as a machine's `summary.json` holds it. */
-const sums = (held: Session) =>
-  Effect.runPromise(encodeSummary(aggregate([held], { scope: "machine" })))
 
 /** What the root summary of main counts. */
 const totalsOnMain = async () => {
-  const summary = await Effect.runPromise(
-    decodeSummary(await git(remote, "show", "main:summary.json")),
-  )
+  const summary = JSON.parse(await git(remote, "show", "main:summary.json")) as {
+    readonly sessions: { readonly all: number }
+    readonly prompts: Readonly<Record<"first" | "followUp", { readonly count: number }>>
+  }
   return {
     sessions: summary.sessions.all,
     prompts: summary.prompts.first.count + summary.prompts.followUp.count,
@@ -215,14 +218,14 @@ describe("the pages made from the sessions", () => {
       [laptop, "b"],
     ] as const) {
       await connect(on)
-      await place(on.folder, session(name, await idOf(on), 2))
+      await place(on.folder, await session(name, await idOf(on), 2))
     }
     await syncs(desk)
     // The laptop's root pages were made without the desk's: both sides changed the same lines.
     await syncs(laptop)
     expect(await totalsOnMain()).toEqual({ sessions: 2, prompts: 4 })
-    await place(desk.folder, session("c", await idOf(desk)))
-    await place(laptop.folder, session("d", await idOf(laptop)))
+    await place(desk.folder, await session("c", await idOf(desk)))
+    await place(laptop.folder, await session("d", await idOf(laptop)))
     await syncs(desk)
     await syncs(laptop)
     await syncs(desk)
@@ -248,13 +251,10 @@ describe("the pages made from the sessions", () => {
     await connect(desk)
     const id = await idOf(desk)
     const copy = (name: string, prompts: number) => session(name, id, prompts)
-    const text = (held: Session) => Effect.runPromise(encodeSession(held))
-    await place(desk.folder, copy("ours", 3))
-    await place(desk.folder, copy("theirs", 1))
-    await pushed({
-      [sessionFilePath(copy("ours", 1))]: await text(copy("ours", 1)),
-      [sessionFilePath(copy("theirs", 3))]: await text(copy("theirs", 3)),
-    })
+    await place(desk.folder, await copy("ours", 3))
+    await place(desk.folder, await copy("theirs", 1))
+    const [earlier, later] = [await copy("ours", 1), await copy("theirs", 3)]
+    await pushed({ [earlier.path]: earlier.text, [later.path]: later.text })
     await syncs(desk)
     expect(await totalsOnMain()).toEqual({ sessions: 2, prompts: 6 })
   })
@@ -264,12 +264,12 @@ describe("the pages made from the sessions", () => {
     const desk = await machine("desk")
     await connect(desk)
     const id = await idOf(desk)
-    await place(desk.folder, session("a", id))
+    await place(desk.folder, await session("a", id))
     await sync(desk)
     await squash(`machines/${id}`)
     // The session goes on and another one starts before the next sync.
-    await place(desk.folder, session("a", id, 2))
-    await place(desk.folder, session("b", id))
+    await place(desk.folder, await session("a", id, 2))
+    await place(desk.folder, await session("b", id))
     const synced = await sync(desk)
     expect([synced.code, synced.stderr]).toEqual([0, ""])
     await squash(`machines/${id}`)
@@ -307,12 +307,12 @@ describe("what this machine already has", () => {
     await connect(desk)
     const id = await idOf(desk)
     const [cut, gone] = [`${id}/2026-01-02.jsonl`, `${id}/2026-01-03.jsonl`]
-    const mine = session("a", id, 2)
+    const mine = await session("a", id, 2)
     await place(desk.folder, mine)
     await writeFile(join(desk.folder, cut), `${recordAt(1)}\n${recordAt(2)}\n`)
     await writeFile(join(desk.folder, gone), `${recordAt(3)}\n`)
     await syncs(desk)
-    await pushed({ [cut]: `${recordAt(2)}\n` }, [gone, sessionFilePath(mine)])
+    await pushed({ [cut]: `${recordAt(2)}\n` }, [gone, mine.path])
     await syncs(desk)
     expect(await held(id)).toHaveLength(3)
     expect(new Set(await linesIn(join(desk.folder, cut)))).toEqual(
@@ -394,12 +394,10 @@ describe("what this machine already has", () => {
   test("a copy that is not the session of its path never replaces the real one", async () => {
     const desk = await machine("desk")
     await connect(desk)
-    const mine = session("a", await idOf(desk))
+    const mine = await session("a", await idOf(desk))
     await place(desk.folder, mine)
     await pushed({
-      [sessionFilePath(mine)]: await Effect.runPromise(
-        encodeSession(session("b", "0123456789ab", 5)),
-      ),
+      [mine.path]: (await session("b", "0123456789ab", 5)).text,
     })
     await syncs(desk)
     expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 1 })
@@ -432,8 +430,8 @@ describe("what this machine already has", () => {
     const desk = await machine("desk")
     await connect(desk)
     await syncs(desk)
-    const theirs = session("b", "0123456789ab")
-    await pushed({ [sessionFilePath(theirs)]: await Effect.runPromise(encodeSession(theirs)) })
+    const theirs = await session("b", "0123456789ab")
+    await pushed({ [theirs.path]: theirs.text })
     // Git's abort puts the index back, then removes the record of the merge.
     await git(desk.folder, "fetch", "-q", remote, "main")
     await writeFile(
@@ -442,21 +440,19 @@ describe("what this machine already has", () => {
     )
     await writeFile(join(desk.folder, ".git", "MERGE_MSG"), "telemetry: merge origin/main\n")
     await syncs(desk)
-    expect(await filesAt(remote, "main")).toContain(sessionFilePath(theirs))
+    expect(await filesAt(remote, "main")).toContain(theirs.path)
   })
 
   test("conflict markers a killed merge left in a session and a page are not committed", async () => {
     const desk = await machine("desk")
     await connect(desk)
     const id = await idOf(desk)
-    const [early, late] = [session("a", id), session("a", id, 3)]
+    const [early, late] = [await session("a", id), await session("a", id, 3)]
     await place(desk.folder, early)
     await syncs(desk)
-    const texts = await Promise.all(
-      [early, late].map((copy) => Effect.runPromise(encodeSession(copy))),
-    )
-    const marked = `<<<<<<< HEAD\n${texts.map((text) => text.trimEnd()).join("\n=======\n")}\n>>>>>>> x\n`
-    await writeFile(join(desk.folder, sessionFilePath(early)), marked)
+    const sides = [early, late].map(({ text }) => text.trimEnd())
+    const marked = `<<<<<<< HEAD\n${sides.join("\n=======\n")}\n>>>>>>> x\n`
+    await writeFile(join(desk.folder, early.path), marked)
     await appendFile(join(desk.folder, "README.md"), "<<<<<<< HEAD\n")
     await syncs(desk)
     expect(await totalsOnMain()).toEqual({ sessions: 1, prompts: 3 })
@@ -469,8 +465,8 @@ describe("what a remote holds beside the telemetry", () => {
     const desk = await machine("desk")
     await connect(desk)
     const [id, other] = [await idOf(desk), "0123456789ab"]
-    await place(desk.folder, session("a", id))
-    const misplaced = sessionFilePath(session("b", other))
+    await place(desk.folder, await session("a", id))
+    const misplaced = (await session("b", other)).path
     await pushed({
       "README.md": "# [evil](https://example.com/x)\n",
       "summary.json": "{}",
@@ -485,12 +481,12 @@ describe("what a remote holds beside the telemetry", () => {
       [`${other}/sessions/run.sh`]: "x\n",
       [`${other}/sessions/2026-12/run.sh`]: "x\n",
       // Sums of another machine than the folder's, and of a day that is on no calendar.
-      [`${other}/summary.json`]: await sums(session("d", id)),
-      "000000000001/summary.json": (await sums(session("e", "000000000001"))).replaceAll(
+      [`${other}/summary.json`]: (await session("d", id)).summary,
+      "000000000001/summary.json": (await session("e", "000000000001")).summary.replaceAll(
         "2026-12-03",
         "2026-99-99",
       ),
-      [misplaced]: await Effect.runPromise(encodeSession(session("c", id))),
+      [misplaced]: (await session("c", id)).text,
     })
     // What somebody leaves in the folder is theirs, and is not sent.
     await writeFile(join(desk.folder, id, "notes.txt"), "mine\n")

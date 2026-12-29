@@ -1,6 +1,6 @@
 # Telemetry
 
-HolyAgent can keep a local performance log of its own commands and hooks—recording how fast they run and when they fail—in a Git repository on your machine, completely outside your projects. Nothing ever leaves your machine unless you give it a Git remote, and automatic background syncing stays off until you turn it on.
+HolyAgent can keep a local performance log of its own commands and hooks—recording how fast they run and when they fail—and of what your Claude Code sessions used, in a Git repository on your machine, completely outside your projects. Nothing ever leaves your machine unless you give it a Git remote, and automatic background syncing stays off until you turn it on.
 
 ## Quick reference
 
@@ -10,6 +10,7 @@ HolyAgent can keep a local performance log of its own commands and hooks—recor
 | View speed and failure report           | `holyagent-cli telemetry report [--top N] [--machine <id\|name>] [--json]` |
 | View Claude Code and Pi token usage     | `holyagent-cli telemetry usage [--json]`                                   |
 | Check startup context size              | `holyagent-cli telemetry context [--json]`                                 |
+| Add your latest sessions now            | `holyagent-cli telemetry collect`                                          |
 | Turn recording off                      | `holyagent settings set telemetry.enable false`                            |
 | Share records with a Git remote         | `holyagent-cli telemetry remote <url>`                                     |
 | Stop sharing with a remote              | `holyagent setup <claude\|pi\|codex> --telemetry-remote none`              |
@@ -25,6 +26,27 @@ Each time a HolyAgent hook or `holyagent-cli` command runs, HolyAgent appends on
 - Your HolyAgent version, which coding agent ran it (`claude`, `pi`, or `codex`), your operating system, and a random 12-character machine id.
 
 No prompts, replies, command arguments, file paths, hostnames, usernames, environment variables, or command output are ever recorded. The `holyagent` setup CLI and Pi's in-process hooks are not recorded; Codex records only `holyagent-cli` calls.
+
+### Your Claude Code sessions
+
+With background sync on, HolyAgent also reads the Claude Code transcripts of this machine (subagents included) before each sync, and writes one record and one readable page per session, plus pages for the month, the machine, and all your machines together. `holyagent-cli telemetry collect` does the same whenever you like, without sending anything.
+
+A session record holds only numbers, times, and names from fixed lists:
+
+- Prompts, model requests, tokens by type, and what they would cost at API prices, per model and per day.
+- How long prompts, tools, hooks, and subagents took, as far as the transcript tells.
+- How many tools of each kind (`shell`, `edit`, `mcp`, ...), subagents of each type, compactions, and interruptions there were.
+- The start and end time, the versions of HolyAgent and Claude Code, the operating system, your machine id, and a hash that stands for the session id.
+
+No prompt, reply, command, path, project, branch, server, or person's name is ever written. A tool, model, or agent that is not on HolyAgent's lists is counted as `other`.
+
+Reading runs at the lowest priority and only looks at sessions that changed. It needs HolyAgent's own program for your system (Linux x64 or macOS arm64), which the Claude Code plugin downloads at the start of a session; without it, no session is read and the command says so. Files over 128 MB are left out. Sessions of Pi, Codex, and Antigravity are not read yet.
+
+To get the same files for one folder of transcripts, apart from your telemetry and with no Git or network, name both folders:
+
+```sh
+holyagent-cli telemetry collect --from <sessions> --to <folder>
+```
 
 ## Turning recording off and deleting records
 
@@ -94,7 +116,7 @@ holyagent-cli telemetry sync
 
 ### Background sync
 
-Once you have a remote configured, you can let one background job sync the records of all your agents (Claude Code, Pi, and Codex) automatically every 30 minutes:
+Once you have a remote configured, you can let one background job sync the records of all your agents (Claude Code, Pi, and Codex) automatically every 30 minutes. It adds [your latest Claude Code sessions](#your-claude-code-sessions) first:
 
 ```sh
 holyagent settings set telemetry.autosync true   # turn background sync on
@@ -137,6 +159,7 @@ These details matter mainly if you are auditing, troubleshooting, or contributin
 
 - **Storage folders:** Claude Code stores its telemetry repository in `${CLAUDE_PLUGIN_DATA}/telemetry` (falling back to `~/.claude/plugins/data/holyagent/telemetry`), Pi in `~/.pi/agent/holyagent/telemetry`, and Codex in `~/.codex/holyagent/telemetry`.
 - **Background launcher:** `Bun.cron` registers one job (`holyagent-telemetry-sync`) running `~/.holyagent/telemetry/sync.ts`. On each tick it locates the newest installed HolyAgent CLI under your account's real home (`~/.claude`, `~/.pi/agent`, `~/.bun`, or the saved `cli` path in `schedule.json`) and verifies that the launcher, `schedule.json`, the CLI folder (up to 2,000 files), and all parent folders up to your home are non-symlinks owned by your account and not writable by others or a shared group before running `telemetry scheduled`.
-- **Repository layout:** each machine writes under `<machine id>/` (`meta.json`, `<UTC day>.jsonl`, and—once session collection ships—`sessions/<YYYY-MM>/` plus generated `README.md` and `summary.json`; see [Telemetry v2](../maintain/telemetry-v2.md)). Pre-0.5.3 `events/<machine id>/` folders migrate automatically on the first sync, and pre-0.4.5 flat `events/` files appear as `legacy`. Upgrade all machines sharing a remote together.
+- **Repository layout:** each machine writes under `<machine id>/` (`meta.json`, `<UTC day>.jsonl`, and `sessions/<YYYY-MM>/` plus generated `README.md` and `summary.json`; see [Telemetry v2](../maintain/telemetry-v2.md)). Pre-0.5.3 `events/<machine id>/` folders migrate automatically on the first sync, and pre-0.4.5 flat `events/` files appear as `legacy`. Upgrade all machines sharing a remote together.
 - **Safety caps:** sync enforces repository limits (40,000 files or 256 MiB per machine; 100,000 files or 1 GiB total), refuses symlinks, submodules, and unexpected paths, preserves every local line on merge conflicts, and cleans up stale Git locks older than one hour or interrupted merges automatically. `telemetry report` skips lines over 4,096 characters, files over 16 MiB, more than 20,000 files, or more than 256 MiB total, and never follows symlinks.
+- **What was read:** which sessions were read, and which one a copied message belongs to, is kept as hashes in `.git/holyagent-collect` of the telemetry repository and never sent. Deleting that folder makes the next run read everything again, with the same result.
 - **Error tags:** failed runs record only error names listed in `pkg/runtime/src/telemetry/errors.ts`, mapping any unlisted error to a placeholder.

@@ -1,0 +1,60 @@
+/// What the requests of a session, a prompt or a day used, and what that costs through the API.
+namespace telemetry
+
+/// Tokens and cost of some requests. The four kinds of tokens never overlap, and `cache_write_1h` is a part of
+/// `cache_write`. The cost is in whole millionths of a dollar, so that sums are exact, and of the priced part alone.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Spent {
+    pub cache_read: u64
+    pub cache_write: u64
+    @std.Json(rename: "cacheWrite1h")
+    pub cache_write_1h: u64
+    pub calls: u64
+    pub cost_micros: u64
+    pub output: u64
+    pub partial_calls: u64
+    pub priced_calls: u64
+    pub uncached_input: u64
+    pub unpriced_calls: u64
+}
+
+priv const NOTHING_SPENT: Spent = Spent {
+    cache_read: 0, cache_write: 0, cache_write_1h: 0, calls: 0, cost_micros: 0, output: 0, partial_calls: 0, priced_calls: 0, uncached_input: 0, unpriced_calls: 0
+}
+
+fn Spent.plus(a: Spent, b: Spent) -> Spent {
+    Spent {
+        cache_read: a.cache_read + b.cache_read, cache_write: a.cache_write + b.cache_write, cache_write_1h: a.cache_write_1h + b.cache_write_1h
+        calls: a.calls + b.calls, cost_micros: a.cost_micros + b.cost_micros, output: a.output + b.output
+        partial_calls: a.partial_calls + b.partial_calls, priced_calls: a.priced_calls + b.priced_calls
+        uncached_input: a.uncached_input + b.uncached_input, unpriced_calls: a.unpriced_calls + b.unpriced_calls
+    }
+}
+
+fn Spent.tokens(it: Spent) -> u64 { it.uncached_input + it.cache_read + it.cache_write + it.output }
+
+fn Spent.is_sound(it: Spent) -> bool { it.calls == it.priced_calls + it.partial_calls + it.unpriced_calls && it.cache_write_1h <= it.cache_write }
+
+/// The prompts of one kind, and everything that happened in them.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct PromptTotals { autonomous_turns: u64, count: u64, ms: u64, steering: u64, tool_calls: u64, usage: Spent }
+
+priv const NO_PROMPTS: PromptTotals = PromptTotals { autonomous_turns: 0, count: 0, ms: 0, steering: 0, tool_calls: 0, usage: NOTHING_SPENT }
+
+fn PromptTotals.plus(a: PromptTotals, b: PromptTotals) -> PromptTotals {
+    PromptTotals {
+        autonomous_turns: a.autonomous_turns + b.autonomous_turns, count: a.count + b.count, ms: a.ms + b.ms, steering: a.steering + b.steering
+        tool_calls: a.tool_calls + b.tool_calls, usage: a.usage.plus(b.usage)
+    }
+}
+
+/// A day in UTC. What a prompt used counts on the day it started.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+struct DayTotals { prompts: u64, usage: Spent }
+
+priv const EMPTY_DAY: DayTotals = DayTotals { prompts: 0, usage: NOTHING_SPENT }
+
+fn DayTotals.plus(a: DayTotals, b: DayTotals) -> DayTotals { DayTotals { prompts: a.prompts + b.prompts, usage: a.usage.plus(b.usage) } }
