@@ -42,7 +42,7 @@ It orders jobs: the session the person wrote to last counts more, short jobs pas
 
 ## Your report
 
-State only what you actually observed as fact—including the version checked and whether it was actually run or only read in the source—and say plainly what you did not check. Keep private details and unnecessary local machine paths out of your report, since the root may carry your findings into public records.
+State only what you actually observed as fact—including the version checked and whether it was actually run or only read in the source—and say plainly what you did not check. Because the root agent carries your findings into public records, keep your report about the project with paths relative to the repository, and leave out what only describes the person or their computer unless the root needs it to act—in which case, say that it is private.
 
 End with a plain-text report, one field per line as `name: value`, in this exact order:
 

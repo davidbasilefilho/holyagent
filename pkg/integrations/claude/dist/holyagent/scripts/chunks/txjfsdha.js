@@ -12,7 +12,7 @@ import {
 import {
   launchedAgent,
   hostInstructions
-} from "./skjc76cm.js";
+} from "./n5080mvy.js";
 import {
   version
 } from "./yj4j2j7z.js";
@@ -636,7 +636,7 @@ A running session keeps the version of HolyAgent it started with until a new ses
 
 Start with \`holyagent doctor\` to see what is installed, behind, or misconfigured (\`ok\`, \`FAIL\`, \`~\`; exits \`1\` on failure). Note that \`CLAUDE_CODE_EFFORT_LEVEL\` overrides fail without auto-fix, and \`--fix\` never installs Bun, Pi, Node, or Pi packages.
 
-Discover active and stopped HolyAgent sessions through the host (falling back to the current session and open Intents, and reporting any sessions you could not see). Read stopped sessions' transcripts directly\u2014never wake a stopped session just to ask it for a summary. Record all open work, including unpushed changes and followed pull requests, into state, and run \`holyagent-cli state sync\` in every project using \`branch\` mode.
+Discover active and stopped HolyAgent sessions through the host (falling back to the current session and open Intents, and reporting any sessions you could not see). Read stopped sessions' transcripts directly\u2014never wake a stopped session just to ask it for a summary. Before closing sessions for an update, save all their open work: put what belongs to each project (such as unpushed changes and pull requests being followed) into its records, then run \`holyagent-cli state sync\` in each project that keeps its records on a branch. Put what is about this computer (such as which sessions to reopen and steps still to do on it) into local notes.
 
 ## Update only what is enabled
 
