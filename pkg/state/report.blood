@@ -1,0 +1,252 @@
+/// The evidence at the end of a specialist's report, as the acceptance of its Assignment.
+namespace state
+
+/// A line of the report names a criterion in other words, or a criterion has no line. What such a line means is for
+/// the TypeScript version to say, which compares the meaning of words.
+@derive(Copy, Eq, Show)
+pub struct Unclear {}
+
+/// A line of the evidence without the mark of its list. `after_gap` is whether an empty line comes before it.
+priv struct EvidenceLine { text: str, is_item: bool, after_gap: bool }
+
+/// What a line can name, by its `normalized_key`. One name may stand for several.
+priv struct Spoken { by_key: Map<str, Vec<str>> }
+
+priv struct Claim { names: Vec<str>, support: str }
+
+/// `line` without the bullets, numbers and boxes it starts with, each with space after it.
+priv fn without_marks(line: str) -> str {
+    let chars = [c for c in line.chars()]
+    let at: u64 = 0
+    loop {
+        let end = at
+        while end < chars.len() && chars[end] >= '0' && chars[end] <= '9' { end += 1 }
+        if end > at {
+            if end >= chars.len() || !is_one_of(chars[end], ".)") { break }
+            end += 1
+        } else if at < chars.len() && is_one_of(chars[at], "-*+•") {
+            end = at + 1
+        } else if at + 2 < chars.len() && chars[at] == '[' && is_one_of(chars[at + 1], " xX") && chars[at + 2] == ']' {
+            end = at + 3
+        } else { break }
+        let mark = end
+        while end < chars.len() && is_space(chars[end]) { end += 1 }
+        if end == mark { break }
+        at = end
+    }
+    text_of(chars.slice(at, chars.len()))
+}
+
+priv fn indent_of(line: str) -> u64 {
+    let count: u64 = 0
+    for c in line.chars() {
+        if !is_space(c) { break }
+        count += 1
+    }
+    count
+}
+
+/// The lines after the last `evidence:` of a report. A line that is set in further than the first one goes on with the
+/// line above it.
+priv fn evidence_lines(report: str) -> Vec<EvidenceLine> {
+    let lines = report.split("\n")
+    let start: Option<u64> = .None
+    for i in 0..lines.len() {
+        if std.text.eq_ignore_ascii_case(stripped(lines[i]), "evidence:") { start = .Some(i + 1) }
+    }
+    let .Some(first) = start else { return [] }
+    let found: Vec<EvidenceLine> = []
+    let base: Option<u64> = .None
+    let after_gap = false
+    for line in lines.slice(first, lines.len()) {
+        let words = stripped(line)
+        if words.is_empty() {
+            after_gap = true
+            continue
+        }
+        let indent = indent_of(line)
+        let text = without_marks(words)
+        if base.is_none() { base = .Some(indent) }
+        if indent > (base ?? 0) && !found.is_empty() && !after_gap {
+            let above = found.len() - 1
+            found[above].text.push(if found[above].text.ends_with(":") { " " } else { "; " })
+            found[above].text.push(text)
+        } else {
+            found.push(EvidenceLine { is_item: text != words, text, after_gap })
+        }
+        after_gap = false
+    }
+    found
+}
+
+/// Whether a support says something, which marks and punctuation alone do not.
+priv fn has_words(text: str) -> bool fails { Unclear } {
+    let is_foreign = false
+    for c in text.chars() {
+        if c > 127 { is_foreign = true } else if is_word(c.to_u8()) && c != '_' { return true }
+    }
+    // Whether those are letters needs the tables of Unicode.
+    if is_foreign { fail Unclear {} }
+    false
+}
+
+/// The number in `1 (the criterion)`, which says the criterion again in brackets.
+priv fn number_of(head: str) -> Option<str> {
+    let text = stripped(head)
+    let open = text.find("(") ?? return .None
+    if !text.ends_with(")") { return .None }
+    let number = stripped(text[..open])
+    let digits = number.clone()
+    for word in ["criterion", "criteria"] {
+        if !std.text.lower(number).starts_with(word) { continue }
+        let rest = number[word.len()..].clone()
+        if indent_of(rest) > 0 { digits = stripped(rest) }
+    }
+    if digits.starts_with("#") { digits = digits[1..].clone() }
+    if !digits.is_empty() && digits.skip_bytes(0, std.text.is_ascii_digit) == digits.len() { .Some(number) } else { .None }
+}
+
+fn Spoken.add(mut it: Spoken, text: str, name: str) -> () {
+    let key = normalized_key(text)
+    let names = it.by_key.get_cloned(key) ?? []
+    if !names.contains(name) { names.push(name.clone()) }
+    it.by_key.insert(key, names)
+}
+
+/// What a line names before one of its colons, and what it says of it. The longest name with a support counts.
+priv fn claim_of(line: str, known: Spoken) -> Option<Claim> fails { Unclear } {
+    let bare: Option<Claim> = .None
+    let at = line.len()
+    while at > 1 {
+        at -= 1
+        if line.byte(at) != ':' { continue }
+        let head = line[..at].clone()
+        let names = known.by_key.get_cloned(normalized_key(head))
+        if names.is_none() && number_of(head) is .Some(number) { names = known.by_key.get_cloned(normalized_key(number)) }
+        let .Some(named) = names else { continue }
+        let support = stripped(line[at + 1..])
+        if has_words(support)? { return .Some(Claim { names: named, support }) }
+        if bare.is_none() { bare = .Some(Claim { names: named, support: "" }) }
+    }
+    bare
+}
+
+/// How the name of a goal criterion differs from the text of a criterion or a label.
+priv fn goal_name(id: str) -> str { "\0goal:$id" }
+
+/// A text as it was declared and as the report has it.
+priv fn Folders.forms(it: Folders, text: str) -> Vec<str> { [text.clone(), it.portable(text)] }
+
+/// Every name for the criteria and labels of `row`, and for the goal criteria it serves.
+priv fn names_for(row: Assignment, goal: Vec<GoalCriterion>, folders: Folders) -> Spoken {
+    let known = Spoken { by_key: Map.new() }
+    let texts = [criterion.text.clone() for criterion in row.criteria]
+    for text in texts { for form in folders.forms(text) { known.add(form, text) } }
+    for label in row.evidence { for form in folders.forms(label) { known.add(form, label) } }
+    // What comes before the first colon names a criterion too, unless two begin alike.
+    let labels = Spoken { by_key: Map.new() }
+    for text in texts {
+        for form in folders.forms(text) {
+            let colon = form.find(":") ?? 0
+            let label = if colon > 0 { form[..colon].clone() } else { form.clone() }
+            if !normalized_key(label).is_empty() { labels.add(label, text) }
+        }
+    }
+    let keys: [str] = labels.by_key.keys_view()
+    for key in keys {
+        let named = labels.by_key.get_cloned(key) ?? []
+        if named.len() != 1 { continue }
+        let all = known.by_key.get_cloned(key) ?? []
+        if !all.contains(named[0]) { all.push(named[0].clone()) }
+        known.by_key.insert(key.clone(), all)
+    }
+    for it in goal {
+        for alias in [it.id.clone(), "criterion ${it.id}", "goal criterion ${it.id}"] { known.add(alias, goal_name(it.id)) }
+    }
+    for it in goal {
+        for form in folders.forms(it.text) {
+            // One line never speaks for a goal criterion and a criterion of the Assignment.
+            if !known.by_key.contains(normalized_key(form)) { known.add(form, goal_name(it.id)) }
+        }
+    }
+    for i in 0..texts.len() {
+        let n = i + 1
+        for alias in ["$n", "#$n", "criterion $n", "criterion #$n", "criteria $n", "criteria #$n"] { known.add(alias, texts[i]) }
+    }
+    known
+}
+
+priv fn keep(mut found: Map<str, str>, names: Vec<str>, support: str) -> () {
+    for name in names {
+        if !found.contains(name) { found.insert(name.clone(), support.clone()) }
+    }
+}
+
+/// What each name is said to rest on. The first line with a support for it counts.
+priv fn supports_in(lines: Vec<EvidenceLine>, known: Spoken, wanted: Vec<str>) -> Map<str, str> fails { Unclear } {
+    let claims: Vec<Option<Claim>> = []
+    let named: Set<str> = Set.new()
+    for line in lines {
+        let claim = claim_of(line.text, known)?
+        if claim is .Some(it) { for name in it.names { named.insert(name.clone()) } }
+        claims.push(claim)
+    }
+    let has_all = wanted.all { name => named.contains(name) }
+    let found: Map<str, str> = Map.new()
+    // A name with nothing after it, and the items below it.
+    let open: Option<(Vec<str>, Vec<str>)> = .None
+    for i in 0..lines.len() {
+        let line = lines[i]
+        let goes_on = open.is_some() && line.is_item && !line.after_gap
+        if claims[i].is_none() && goes_on && open is .Some((names, items)) {
+            let more = items.clone()
+            more.push(line.text.clone())
+            open = .Some((names.clone(), more))
+            continue
+        }
+        // Other words may stand for a criterion that no line names.
+        if claims[i].is_none() && !has_all && line.text.contains(":") { fail Unclear {} }
+        if open is .Some((names, items)) {
+            let support = std.text.join(items, "; ")
+            if has_words(support)? { keep(mut found, names, support) }
+        }
+        open = .None
+        if claims[i] is .Some(claim) {
+            if claim.support.is_empty() { open = .Some((claim.names.clone(), [])) } else { keep(mut found, claim.names, claim.support) }
+        }
+    }
+    if open is .Some((names, items)) {
+        let support = std.text.join(items, "; ")
+        if has_words(support)? { keep(mut found, names, support) }
+    }
+    found
+}
+
+/// The acceptance of `row` that its report gives: for every criterion, label and goal criterion it serves, what the
+/// line that names it says. A criterion that is only advisory may have none.
+pub fn Writer.acceptance_from(
+    w: Writer, project: Project, row: Assignment, report: str, rationale: str, carry_forward: bool = false,
+) -> AcceptanceDraft fails { Unclear } {
+    let folders = w.folders()
+    let served = row.serves.clone() ?? []
+    let goal: Vec<GoalCriterion> = []
+    if project.intents.find({ intent => intent.id == row.intent_id }) is .Some(intent) && intent.goal is .Some(held) {
+        for it in held.criteria { if served.contains(it.id) { goal.push(it.clone()) } }
+    }
+    let wanted = [criterion.text.clone() for criterion in row.criteria]
+    wanted.append_cloned(row.evidence)
+    let found = supports_in(evidence_lines(folders.portable(report)), names_for(row, goal, folders), wanted)?
+    let draft = AcceptanceDraft { rationale: folders.portable(rationale), carry_forward }
+    for criterion in row.criteria {
+        if found.get_cloned(criterion.text) is .Some(support) {
+            draft.criteria.push(CriterionSupport { criterion: criterion.text.clone(), support })
+        } else if criterion.blocking { fail Unclear {} }
+    }
+    for label in row.evidence {
+        draft.evidence.push(EvidenceSupport { label: label.clone(), support: found.get_cloned(label) ?? fail Unclear {} })
+    }
+    for it in goal {
+        draft.goal.push(CriterionSupport { criterion: it.id.clone(), support: found.get_cloned(goal_name(it.id)) ?? fail Unclear {} })
+    }
+    draft
+}

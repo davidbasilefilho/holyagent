@@ -1,23 +1,5 @@
 namespace holyagent
 
-/// The settings of a config that say how Intents are made.
-@derive(Copy, std.Json)
-@std.Json(rename_all: "camelCase")
-priv struct IntentRules { require_ship: Option<bool> }
-
-@derive(Copy, std.Json)
-priv struct IntentConfig { intents: Option<IntentRules> }
-
-/// Whether the project wants a ship timing on each Intent: what its own config says, else the person's.
-priv fn requires_ship(root: str) -> bool needs { std.sys.Env, std.sys.Fs } {
-    for folder in [std.path.join(root, ".holyagent"), user_folder() ?? ""] {
-        let .Some(text) = text_of(std.path.join(folder, "config.json")) else { continue }
-        let config = std.json.decode<IntentConfig>(text) catch { std.json.Bad { .. } => return false }
-        if config.intents is .Some(rules) && rules.require_ship is .Some(answer) { return answer }
-    }
-    false
-}
-
 /// The agent and the Assignment that the first message of this thread of T3 Code named, when it is a specialist's.
 priv fn specialist_line(root: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
     let thread = env_text("T3CODE_THREAD_ID") ?? return .None
@@ -80,7 +62,7 @@ priv fn project_text(place: state.Place, project: state.Project, local: state.Lo
     let is_empty = project.intents.is_empty() && has_no_intent(place.directory)?
     if in_use.is_none() && (is_empty || is_resumed) { head.append_move(move record_lines(place, is_empty, is_resumed)) }
     let used: Vec<str> = if is_session_id(session) { (try state.read_touched(place.directory, session)).ok().map({ move it => it.intents }) ?? [] } else { [] }
-    let rule = requires_ship(place.root)
+    let rule = core.requires_ship(place.root)
     let status = project.status(local, rule)
     let has_status = false
     if in_use is .Some(intent) {

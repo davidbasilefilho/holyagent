@@ -111,7 +111,7 @@ priv fn answer(w: state.Writer, name: str, input: str) -> str needs { Host } {
         state.HandOver { reason, .. } => "hand-over $reason"
         state.Damaged { path, reason } => "damaged $path: $reason"
         state.Locked { path } => "locked $path"
-        state.NoCommit { reason } => "no-commit $reason"
+        state.NoCommit { reason, .. } => "no-commit $reason"
         std.json.Bad { .. } => "refused the input"
         std.sys.IoError { path, kind } => "failed $path: ${kind.message()}"
         why => "refused ${why.message()}"

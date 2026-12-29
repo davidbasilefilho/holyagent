@@ -1,0 +1,74 @@
+/// The end of an Assignment, and the check of what its specialist reports.
+namespace core
+
+/// How the work on an Assignment ended, and why its report is accepted when it is.
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct AssignmentClosing { pub id: str, pub outcome: state.Outcome, pub accept: Option<str>, pub report: Option<str> }
+
+/// Why work that succeeded is accepted, with a better `report` when there is one.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Accepting { pub id: str, pub rationale: str, pub carry_forward: bool = false, pub report: Option<str> }
+
+/// The most folders of sessions that are searched for the transcript of an agent.
+priv const MAX_SESSIONS: u64 = 5000
+
+priv fn names_in(folder: str) -> Vec<str> needs { std.sys.Fs } {
+    [entry.name.clone() for entry in (try std.sys.Fs.list(folder)).ok() ?? []]
+}
+
+/// Whether Claude Code may have kept what `agent` did, by which the TypeScript version tells what it spent.
+priv fn has_transcript(agent: str) -> bool needs { std.sys.Fs, std.sys.Env } {
+    let projects = std.path.join(variable("CLAUDE_CONFIG_DIR") ?? std.path.join(variable("HOME") ?? "", ".claude"), "projects")
+    let seen: u64 = 0
+    for folder in names_in(projects) {
+        let project = std.path.join(projects, folder)
+        for session in names_in(project) {
+            if session.ends_with(".jsonl") { continue }
+            seen += 1
+            let is_there = std.sys.Fs.exists(std.path.join(project, "$session/subagents/agent-$agent.jsonl")) ?? true
+            if seen > MAX_SESSIONS || is_there { return true }
+        }
+    }
+    false
+}
+
+/// Whether the end of `row` has to say what its agent spent.
+priv fn is_measured(context: Context, row: state.Assignment) -> bool needs { std.sys.Fs, std.sys.Env } {
+    let .Some(who) = row.specialist else { return false }
+    let .Some(agent) = who.agent_id else { return false }
+    context.host == .Claude && row.usage.is_none() && !agent.contains(":") && !agent.contains("/") && has_transcript(agent)
+}
+
+/// Ends an Assignment, and accepts it in the same step when asked. Fails with `NotHere` where only the meaning of the
+/// report tells what it is evidence for, where evidence is missing, and where the spend of an agent is measured.
+pub fn Context.close_assignment(context: Context, input: AssignmentClosing) -> state.Assignment
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let place = context.place()?
+    let found = context.read(place)?
+    let row = found.project.assignment(input.id)?
+    if is_measured(context, row) { fail NotHere {} }
+    let writer = context.writer_at(place)
+    let report = input.report.clone() ?? ""
+    let accept: Option<state.AcceptanceDraft> = .None
+    if input.accept is .Some(why) {
+        accept = .Some(writer.acceptance_from(found.project, row, report, why) catch { state.Unclear {} => fail NotHere {} })
+    }
+    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, usage: .None })?
+}
+
+/// Accepts work that succeeded, by the report it has or a better one.
+pub fn Context.accept_assignment(context: Context, input: Accepting) -> state.Assignment
+    needs { Disk } fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    if input.report.is_some() && !input.carry_forward {
+        return context.close_assignment(AssignmentClosing { id: input.id.clone(), outcome: .Success, accept: .Some(input.rationale.clone()), report: input.report.clone() })?
+    }
+    if input.report.is_some() { fail NotHere {} }
+    let place = context.place()?
+    let found = context.read(place)?
+    let row = found.project.assignment(input.id)?
+    let writer = context.writer_at(place)
+    let draft = writer.acceptance_from(found.project, row, row.result.clone() ?? "", input.rationale, input.carry_forward) catch { state.Unclear {} => fail NotHere {} }
+    writer.accept_assignment(input.id, draft)?
+}

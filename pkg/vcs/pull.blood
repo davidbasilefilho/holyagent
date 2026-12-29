@@ -63,7 +63,7 @@ priv fn refused(file: str, why: str) -> Error {
 
 /// The text of a file that gets published: a small file inside the project that git does not ignore, so nothing private
 /// goes out. The path is resolved first and what is opened is no link, so it cannot be swapped for another file.
-priv fn read_body(root: str, file: str) -> str needs { std.sys.Process, std.sys.Fs } fails { Error, HandOver } {
+priv fn read_body(root: str, file: str) -> str needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { Error, HandOver } {
     if path_problem(file) is .Some(problem) { fail refused(file, "is not a project path ($problem)") }
     if is_in_git(file) { fail refused(file, "is inside .git") }
     try {

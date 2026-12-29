@@ -11,8 +11,18 @@ priv fn is_blank(text: str) -> bool {
     true
 }
 
+/// `text` without what JavaScript takes for space at its ends.
+pub fn stripped(text: str) -> str {
+    let chars = [c for c in text.chars()]
+    let from: u64 = 0
+    let end = chars.len()
+    while from < end && is_space(chars[from]) { from += 1 }
+    while end > from && is_space(chars[end - 1]) { end -= 1 }
+    text_of(chars.slice(from, end))
+}
+
 /// `text` in one line, with a single space for each run of what JavaScript takes for space.
-priv fn one_line(text: str) -> str {
+pub fn one_line(text: str) -> str {
     let spaced = ""
     for c in text.chars() {
         if is_space(c) { spaced.push(" ") } else { spaced.push_scalar(c) }
