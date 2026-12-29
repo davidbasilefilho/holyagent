@@ -44,8 +44,7 @@ export interface SessionBrowser {
   readonly readable: ReadonlyArray<string>
 }
 
-const HEADLESS_SHELL =
-  process.platform === "win32" ? "chrome-headless-shell.exe" : "chrome-headless-shell"
+const HEADLESS_SHELL = "chrome-headless-shell"
 
 /**
  * The executable Playwright manages for headless runs: its headless shell when one of the same

@@ -1,45 +1,56 @@
 # Antigravity CLI
 
-Use this guide for `agy`, Google's Antigravity CLI. HolyAgent's support for it is new. It works from setup to a finished Assignment, and [the list of what is missing](../../packages/integrations/agy/README.md#what-is-missing-compared-with-claude-code) says what Claude Code has and `agy` does not.
-
-It was tried with `agy` 1.6.4 on Linux, in a terminal and in T3 Code, with a signed-in account. [What was checked](../../packages/integrations/agy/README.md#what-was-checked) says what was not, macOS and Windows among it.
+Use this guide to set up HolyAgent with `agy`, Google's Antigravity CLI. This is an initial integration tested with `agy` 1.6.4 on Linux (in both the terminal and T3 Code) using a signed-in Google account. macOS has not been verified yet; see [what is missing compared with Claude Code](../../pkg/integrations/agy/README.md#what-is-missing-compared-with-claude-code) and [what was checked](../../pkg/integrations/agy/README.md#what-was-checked).
 
 ## Install
 
-1. Install `agy` and sign in with your Google account, with [Google's instructions](https://antigravity.google/docs/). HolyAgent does neither. It runs on your own plan and needs no API key.
-2. Install HolyAgent and look at what setup would write:
+1. Install `agy` and sign in with your Google account ([Google's Antigravity docs](https://antigravity.google/docs/)). No API key is needed.
+2. Install HolyAgent and preview what setup will write:
 
    ```sh
    npm install -g holyagent@latest
    holyagent setup agy --dry-run
    ```
 
-3. If you agree, run `holyagent setup agy`. It writes one plugin folder, `~/.gemini/config/plugins/holyagent`.
-4. Allow `holyagent-cli`. `agy` asks before each of its commands, because they need files its sandbox hides. To stop the questions, add the rule setup prints to `~/.gemini/antigravity-cli/settings.json`:
+3. Run `holyagent setup agy`. Setup writes the plugin to `~/.gemini/config/plugins/holyagent`.
+4. Let `agy` run `holyagent-cli` outside its sandbox by adding this permission rule to `~/.gemini/antigravity-cli/settings.json` (setup prints this snippet for you and never modifies your permission rules itself):
 
    ```json
    { "permissions": { "allow": ["command(holyagent-cli)"] } }
    ```
 
-5. Start a new conversation. `agy plugin list` shows `holyagent`, and `holyagent doctor` has a line for it.
+5. Start a new conversation, then confirm the install with `agy plugin list` and `holyagent doctor`.
 
-**With mise.** If `node` comes from [mise](https://mise.jdx.dev), it does not run in a folder whose `mise.toml` you have not trusted, and neither does `holyagent-cli`. A conversation there starts without HolyAgent's rules, in a new worktree too. To trust every project in a folder of yours, run `mise settings add trusted_config_paths ~/dev` with the folder where you keep them. `holyagent doctor` reminds you.
+In a terminal, the session-start hook points new conversations to HolyAgent's root instructions (you can also start the root directly with `agy --agent holyagent`).
 
-In a terminal, any conversation is told to read the root's rules first; in T3 Code it gets them at the start. `agy --agent holyagent` starts with them.
+### Using `agy` in T3 Code
+
+T3 Code stores each Antigravity account in its own separate folder, outside `~/.gemini`. After adding your Antigravity account in T3 Code, run:
+
+```sh
+holyagent setup agy --t3-code true
+```
+
+In a T3 Code thread, the session-start hook delivers both the root instructions and [HolyAgent's T3 Code rules](../guide/t3-code.md), and later setup runs keep the T3 Code copy up to date.
+
+### If you install Node.js with mise
+
+When `node` comes from [mise](https://mise.jdx.dev), untrusted directories—including newly created Git worktrees—block `node` and `holyagent-cli`. Trust the parent directory where you keep your repositories once:
+
+```sh
+mise settings add trusted_config_paths <projects-dir>
+```
+
+`holyagent doctor` warns you if this is needed.
 
 ## Models
 
-Pick **Gemini Neon** for the conversation: `agy --agent holyagent --model gemini-4-neon`, or `/model` inside it. The `light` and `default` agents run on Gemini Helium, and the `heavy` ones on the model you picked ([how](../../packages/integrations/agy/README.md#models)). Google keeps Gemini Carbon for work of many hours and for a problem Neon is stuck on: pick it with `/model` when that happens. The `heavy` agents then run on it too.
+Pick **Gemini Neon** for your main conversation (`agy --agent holyagent --model gemini-4-neon`, or switch with `/model`). HolyAgent runs `light` and `default` specialists on Gemini Helium (`model: pro`), while `heavy` specialists inherit your main conversation's model ([model details](../../pkg/integrations/agy/README.md#models)). For multi-hour or stuck tasks, switch your conversation to Gemini Carbon with `/model`; `heavy` specialists will inherit Carbon as well.
 
-**In T3 Code**, add `--t3-code true` to the setup command, because each account there has a folder of its own ([T3 Code](../guide/t3-code.md)).
-
-## Update
+## Update and uninstall
 
 ```sh
-npm install -g holyagent@latest
-holyagent setup agy
+npm install -g holyagent@latest && holyagent setup agy   # update the plugin files
+holyagent setup agy --undo                               # remove unchanged plugin files
+holyagent settings set agy.enable false                  # undo and turn off doctor checks
 ```
-
-## Take it out
-
-`holyagent setup agy --undo` removes the files setup wrote and nobody changed, in every folder. `holyagent settings set agy.enable false` does the same and keeps doctor from checking it.

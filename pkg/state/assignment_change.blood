@@ -1,0 +1,216 @@
+/// How an Assignment is planned.
+namespace state
+
+/// A piece of work for one specialist. `role` is what the root calls the role, `<name> for <focus>`.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct AssignmentDraft {
+    /// The Intent in use when absent.
+    pub intent_id: Option<str>
+    /// The revision it is planned at, the live one when absent.
+    pub intent_revision: Option<u64>
+    pub role_task: RoleTask
+    pub role: Option<str>
+    pub objective: str
+    pub scope: Vec<str> = []
+    pub constraints: Vec<str> = []
+    pub criteria: Vec<Criterion>
+    pub evidence: Vec<str> = []
+    pub ownership_paths: Vec<str> = []
+    pub dependencies: Vec<str> = []
+    pub independent_from: Vec<str> = []
+    pub follow_up_of: Option<str>
+    pub serves: Vec<str> = []
+    pub screen: bool = false
+}
+
+/// Other values for an Assignment that has not started. One that ended only takes other words.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct AssignmentUpdate {
+    pub id: str
+    pub objective: Option<str>
+    pub role: Option<str>
+    pub scope: Option<ListEdit<str>>
+    pub constraints: Option<ListEdit<str>>
+    pub criteria: Option<ListEdit<Criterion>>
+    pub evidence: Option<ListEdit<str>>
+    pub ownership_paths: Option<ListEdit<str>>
+    pub dependencies: Option<ListEdit<str>>
+    pub independent_from: Option<ListEdit<str>>
+    pub serves: Option<ListEdit<str>>
+    pub follow_up_of: Option<str>
+    /// Whether it follows up nothing any more.
+    pub clears_follow_up: bool = false
+    pub screen: Option<bool>
+}
+
+/// A path as the record has it: a folder may be given with `/` or `/**` after it, which its ownership means anyway.
+priv fn plain_path(path: str) -> str {
+    let end = if path.ends_with("/**") { path.len() - 3 } else if path.ends_with("/") { path.len() - 1 } else { path.len() }
+    if end == 0 { path.clone() } else { path[..end].clone() }
+}
+
+/// Why an Assignment cannot own `path`, if it cannot.
+priv fn path_fault(path: str) -> Option<str> {
+    if path == "." || is_portable(path) { return .None }
+    if path.starts_with("/") {
+        return .Some("absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it")
+    }
+    for part in path.split("/") {
+        if part.is_empty() { return .Some("empty segment") }
+        if part == "." || part == ".." { return .Some("\"$part\" segment") }
+        if !is_portable(part) && (part.ends_with(".") || part.ends_with(" ")) { return .Some("trailing dot or space") }
+    }
+    .Some("character that is not portable")
+}
+
+/// Refuses an Assignment that breaks a rule of its Intent or of its own. Several faults are told together.
+fn Project.check_plan(project: Project, intent: Intent, row: Assignment) -> () fails { Refused } {
+    let faults: Vec<Refused> = []
+    if row.role_task.is_writer() && row.ownership_paths.is_empty() && targets_of(row).is_empty() {
+        faults.push(Refused.MissingOwnership { role_task: word_of(row.role_task) })
+    }
+    for path in row.ownership_paths {
+        if path_fault(path) is .Some(reason) { faults.push(Refused.InvalidPath { path: path.clone(), reason }) }
+    }
+    if repeated([criterion.text.clone() for criterion in row.criteria]) is .Some(text) { faults.push(Refused.InvalidDraft("Duplicate criterion: $text")) }
+    if repeated(row.evidence) is .Some(label) { faults.push(Refused.InvalidDraft("Duplicate evidence label: $label")) }
+    let served = row.serves.clone() ?? []
+    if repeated(served) is .Some(id) { faults.push(Refused.InvalidDraft("Duplicate served criterion: $id")) }
+    let known = criterion_ids(intent.goal)
+    let missing = [id.clone() for id in served if !known.contains(id)]
+    if !missing.is_empty() { faults.push(Refused.UnknownCriterion { intent_id: intent.id.clone(), ids: missing, known }) }
+    let stranger = related_ids(row).find { id => !project.assignments.any { other => other.id == id && other.intent_id == intent.id } }
+    if stranger is .Some(id) { faults.push(Refused.UnknownRecord { kind: "assignment", id }) }
+    if faults.is_empty() { return }
+    if faults.len() == 1 { fail faults[0].clone() }
+    fail Refused.InvalidDraft(std.text.join([fault.message() for fault in faults], "; "))
+}
+
+priv fn some_of(list: Vec<str>) -> Option<Vec<str>> { if list.is_empty() { .None } else { .Some(list.clone()) } }
+
+/// The Ready Assignment that `draft` says, which is not in the records yet.
+fn Opened.planned(it: Opened, draft: AssignmentDraft) -> Assignment needs { std.sys.Clock, std.sys.Random } fails { std.sys.IoError, Refused } {
+    let intent = it.chosen(draft.intent_id)?
+    let revision = draft.intent_revision ?? intent.revision
+    require_open(intent)?
+    if revision != intent.revision { fail Refused.StaleRevision { given: revision, live: intent.revision } }
+    let row = Assignment {
+        id: new_id("assignment")?, intent_id: intent.id.clone(), intent_revision: revision, role_task: draft.role_task,
+        role: .Some(role_of(draft.role_task, draft.role)), slug: slug_of(draft.objective), objective: draft.objective.clone(), state: .Ready,
+        scope: draft.scope.clone(), constraints: draft.constraints.clone(), criteria: draft.criteria.clone(), evidence: draft.evidence.clone(),
+        ownership_paths: [plain_path(path) for path in draft.ownership_paths], operational_resources: .None,
+        dependencies: draft.dependencies.clone(), independent_from: draft.independent_from.clone(), follow_up_of: draft.follow_up_of.clone(),
+        serves: some_of(draft.serves), screen: if draft.screen { .Some(true) } else { .None }, specialist: .None, result: .None,
+        acceptance: .None, usage: .None, snooze: .None, council: .None, created_at: now_text(),
+    }
+    it.project.check_plan(intent, row)?
+    row
+}
+
+/// Plans an Assignment, which is Ready then.
+pub fn Writer.create_assignment(
+    w: Writer, draft: AssignmentDraft,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.planned(draft)?
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}
+
+priv fn frozen(row: Assignment, why: str) -> Refused {
+    Refused.InvalidTransition { id: row.id.clone(), state: "${word_of(row.state)} ($why)", action: "edit" }
+}
+
+/// Whether an update only puts other words in the objective, the scope and the constraints.
+priv fn is_rewording(update: AssignmentUpdate) -> bool {
+    let has_other = update.role.is_some() || update.criteria.is_some() || update.evidence.is_some() || update.ownership_paths.is_some()
+        || update.dependencies.is_some() || update.independent_from.is_some() || update.serves.is_some() || update.follow_up_of.is_some()
+        || update.clears_follow_up || update.screen.is_some()
+    if has_other { return false }
+    for list in [update.scope.clone(), update.constraints.clone()] {
+        if list is .Some(edit) && edit.add.len() + edit.remove.len() > 0 { return false }
+    }
+    true
+}
+
+/// Whether the Assignment `from` waits for `target`, also through others.
+fn Project.is_waiting(project: Project, from: str, target: str) -> bool {
+    let waiting: Vec<str> = [from.clone()]
+    let at: u64 = 0
+    while at < waiting.len() {
+        if project.assignments.find({ row => row.id == waiting[at] }) is .Some(row) {
+            for id in row.dependencies {
+                if id == target { return true }
+                if !waiting.contains(id) { waiting.push(id.clone()) }
+            }
+        }
+        at += 1
+    }
+    false
+}
+
+/// Changes an Assignment that is Ready at the live revision, or the words of one that ended.
+pub fn Writer.update_assignment(
+    w: Writer, update: AssignmentUpdate,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    if is_rewording(update) && update.objective.is_none() && update.scope.is_none() && update.constraints.is_none() {
+        fail Refused.InvalidDraft("Nothing to edit: give at least one field to change")
+    }
+    let opened = w.open()?
+    defer w.close(opened)
+    let now = opened.project.assignment(update.id)?
+    if now.state == .Running {
+        fail frozen(now, "it is under way, and its brief and criteria are what its work is judged against; stop it with assignment close --outcome stopped and plan a follow-up with followUpOf")
+    }
+    if now.state != .Ready && !is_rewording(update) {
+        fail frozen(now, "it records what was dispatched and what came back, so only the wording of its objective, scope and constraints can be replaced; plan a follow-up with followUpOf instead")
+    }
+    let next = now.clone()
+    next.objective = either(update.objective, .Some(now.objective.clone())) ?? ""
+    next.scope = edited_texts("scope", now.scope, update.scope)?
+    next.constraints = edited_texts("constraints", now.constraints, update.constraints)?
+    if now.state == .Ready { opened.project.replan(mut next, update)? }
+    w.save(opened, Change { assignments: [next.clone()] })?
+    next
+}
+
+/// Puts the rest of an update into a Ready Assignment.
+fn Project.replan(project: Project, mut row: Assignment, update: AssignmentUpdate) -> () fails { Refused } {
+    let intent = project.intent(row.intent_id)?
+    require_open(intent)?
+    if intent.revision != row.intent_revision {
+        fail Refused.InvalidTransition {
+            id: row.id.clone(), action: "edit"
+            state: "stale (planned against revision ${row.intent_revision}, the Intent is at ${intent.revision}; it can no longer be dispatched, so stop it with assignment close --outcome stopped and plan a new one)"
+        }
+    }
+    row.criteria = edited<Criterion>("criteria", row.criteria, update.criteria, { criterion => criterion.text.clone() })?
+    if row.criteria.is_empty() { fail Refused.InvalidDraft("criteria: an Assignment needs at least one criterion") }
+    row.evidence = edited_texts("evidence", row.evidence, update.evidence)?
+    let paths = update.ownership_paths.clone()
+    if paths is .Some(edit) {
+        paths = .Some(ListEdit<str> {
+            add: [plain_path(path) for path in edit.add], remove: edit.remove.clone(),
+            replace: [Replacement<str> { at: swap.at, item: plain_path(swap.item) } for swap in edit.replace],
+        })
+    }
+    row.ownership_paths = edited_texts("ownershipPaths", row.ownership_paths, paths)?
+    row.dependencies = edited_texts("dependencies", row.dependencies, update.dependencies)?
+    row.independent_from = edited_texts("independentFrom", row.independent_from, update.independent_from)?
+    row.serves = some_of(edited_texts("serves", row.serves.clone() ?? [], update.serves)?)
+    if update.clears_follow_up { row.follow_up_of = .None } else { row.follow_up_of = either(update.follow_up_of, row.follow_up_of) }
+    if update.role.is_some() { row.role = .Some(role_of(row.role_task, update.role)) }
+    if update.screen is .Some(has_screen) { row.screen = if has_screen { .Some(true) } else { .None } }
+    project.check_plan(intent, row)?
+    if related_ids(row).contains(row.id) {
+        fail Refused.InvalidDraft("${row.id} cannot name itself as a dependency, an independentFrom or a followUpOf")
+    }
+    for id in row.dependencies {
+        if project.is_waiting(id, row.id) {
+            fail Refused.InvalidDraft("dependencies: $id already depends on ${row.id}, directly or through others, so neither could start")
+        }
+    }
+}

@@ -22,7 +22,7 @@ import { parseArgs } from "node:util"
 import { $ } from "bun"
 import { Console, Effect, Schema } from "effect"
 
-import { liveHost } from "../../packages/runtime/src/pi/browser-launch.ts"
+import { liveHost } from "../../pkg/runtime/src/pi/browser-launch.ts"
 import { agreementCommand } from "./agreement.ts"
 import {
   buildIdentity,
@@ -140,7 +140,7 @@ const detach = (argv: ReadonlyArray<string>, out: string, round: string) =>
           stdin: "ignore",
           stdout: Bun.file(join(folder, RUNNER_OUTPUT_FILE)),
           stderr: Bun.file(join(folder, RUNNER_OUTPUT_FILE)),
-          detached: process.platform !== "win32",
+          detached: true,
         }),
       catch: (cause) => usage(`cannot start the detached round: ${String(cause)}`),
     })

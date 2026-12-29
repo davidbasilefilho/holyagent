@@ -56,7 +56,7 @@ describe("packed npm publication", () => {
       const valid = {
         type: "git",
         url: "https://github.com/owner/repo",
-        directory: "packages/integrations/pi/dist",
+        directory: "pkg/integrations/pi/dist",
       }
       for (const repository of [
         undefined,
@@ -106,7 +106,7 @@ describe("packed npm publication", () => {
           repository: {
             type: "git",
             url: "https://github.com/owner/repo",
-            directory: "packages/integrations/pi/dist",
+            directory: "pkg/integrations/pi/dist",
           },
         }),
       )
@@ -403,7 +403,7 @@ describe("the standalone skills package", () => {
     repository: {
       type: "git",
       url: "https://github.com/owner/repo",
-      directory: "packages/integrations/pi/dist-standalone",
+      directory: "pkg/integrations/pi/dist-standalone",
     },
   }
   const missing = fail(JSON.stringify({ error: { code: "E404" } }))
@@ -518,7 +518,7 @@ describe("protected dev publication recovery", () => {
         repository: {
           type: "git",
           url: `https://github.com/${devContext.repository}`,
-          directory: "packages/integrations/pi/dist",
+          directory: "pkg/integrations/pi/dist",
         },
       }
       writeFileSync(join(dir, "package.json"), JSON.stringify(manifest))

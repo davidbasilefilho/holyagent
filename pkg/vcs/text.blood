@@ -1,0 +1,103 @@
+/// Text as the rules of a message read it: by character, with the space and the words JavaScript knows, so every
+/// version of HolyAgent finds the same.
+namespace vcs
+
+priv fn is_space(c: std.text.Char) -> bool { (std.text.is_whitespace(c) && c != 0x85) || c == 0xFEFF }
+
+/// Whether `c` ends a line, past which a pattern does not look.
+priv fn is_line_end(c: std.text.Char) -> bool { c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029 }
+
+priv fn is_word(c: std.text.Char) -> bool { c < 128 && (std.text.is_ascii_alnum(c.to_u8()) || c == '_') }
+
+priv fn letters_of(text: str) -> Vec<std.text.Char> { [c for c in text.chars()] }
+
+priv fn text_of(letters: [std.text.Char]) -> str {
+    let text = ""
+    for c in letters { text.push_scalar(c) }
+    text
+}
+
+/// The bytes of `c` in a text.
+priv fn width(c: std.text.Char) -> u64 { if c < 0x80 { 1 } else if c < 0x800 { 2 } else if c < 0x10000 { 3 } else { 4 } }
+
+/// The characters `c` is to JavaScript, where one past U+FFFF is two.
+priv fn units(c: std.text.Char) -> u64 { if c > 0xFFFF { 2 } else { 1 } }
+
+priv fn trimmed_end(text: str) -> str {
+    let end: u64 = 0
+    let at: u64 = 0
+    for c in text.chars() {
+        at += width(c)
+        if !is_space(c) { end = at }
+    }
+    text[..end].clone()
+}
+
+/// `text` without the space around it.
+priv fn trimmed(text: str) -> str {
+    let end = trimmed_end(text)
+    let at: u64 = 0
+    for c in end.chars() {
+        if !is_space(c) { break }
+        at += width(c)
+    }
+    end[at..].clone()
+}
+
+priv fn is_blank(text: str) -> bool { trimmed_end(text).is_empty() }
+
+priv fn skip_space(letters: [std.text.Char], from: u64) -> u64 {
+    let at = from
+    while at < letters.len() && is_space(letters[at]) { at += 1 }
+    at
+}
+
+/// The place after `word`, in ASCII letters of any case, when it is at `from`.
+priv fn after(letters: [std.text.Char], from: u64, word: str) -> Option<u64> {
+    if from + word.len() > letters.len() { return .None }
+    for i in 0..word.len() {
+        let c = letters[from + i]
+        if c >= 128 || std.text.ascii_lower(c.to_u8()) != std.text.ascii_lower(word.byte(i)) { return .None }
+    }
+    .Some(from + word.len())
+}
+
+/// The place after `words`, with any space between two, when they are at `from`.
+priv fn after_words(letters: [std.text.Char], from: u64, words: Vec<str>) -> Option<u64> {
+    let at = from
+    for i in 0..words.len() {
+        if i > 0 {
+            let next = skip_space(letters, at)
+            if next == at { return .None }
+            at = next
+        }
+        let .Some(end) = after(letters, at, words[i]) else { return .None }
+        at = end
+    }
+    .Some(at)
+}
+
+/// Whether no word goes on at `at`, the place after or before one.
+priv fn is_edge(letters: [std.text.Char], at: u64) -> bool { at >= letters.len() || !is_word(letters[at]) }
+
+/// Whether `text` has a character that no line of a terminal or a file name shows.
+priv fn has_control(text: str) -> bool {
+    for c in text.chars() {
+        if c < 32 || (c >= 127 && c < 160) { return true }
+    }
+    false
+}
+
+/// `text` with at most `most` characters as JavaScript counts them, where one past U+FFFF is two. The last one is an
+/// ellipsis when some are cut.
+priv fn clip(text: str, most: u64) -> str {
+    let short = ""
+    let length: u64 = 0
+    for c in text.chars() {
+        if length + units(c) < most { short.push_scalar(c) }
+        // Half of a character is left, which nothing can show.
+        else if length + 1 < most { short.push_scalar(0xFFFD) }
+        length += units(c)
+    }
+    if length > most { "$short…" } else { text.clone() }
+}

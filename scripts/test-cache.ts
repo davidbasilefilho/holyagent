@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { $ } from "bun"
 
 /**
- * Where Vite+ keeps the results it can give again. The `tests` and `windows-tests` jobs of
- * `.github/workflows/validation.yml` save and restore this folder.
+ * Where Vite+ keeps the results it can give again. The `tests` job of
+ * `.github/workflows/validation.yml` saves and restores this folder.
  */
 export const RESULTS = "node_modules/.vite/task-cache"
 

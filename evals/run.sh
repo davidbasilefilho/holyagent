@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the root eval suite against the Claude plugin built at
-# packages/integrations/claude/dist/holyagent (run `mise run build` first).
+# pkg/integrations/claude/dist/holyagent (run `mise run build` first).
 #
 #   evals/run.sh [<checkout>] [claude plugin eval options...]
 #
@@ -22,6 +22,11 @@ fi
 # sockets live below it too and a socket path has a length limit, so the folder is short.
 export TMPDIR="${HOLYAGENT_EVAL_TMPDIR:-$repo/.e}"
 mkdir -p "$TMPDIR"
+
+# A version manager's shim of Bun needs the user's home folder, which the run's sandbox hides, so the
+# folder of the real program goes first; the HolyAgent CLI and the fixtures' projects run on it.
+PATH="$(dirname "$(bun -p process.execPath)"):$PATH"
+export PATH
 
 cd "$checkout"
 claude plugin eval . \

@@ -421,7 +421,7 @@ const publicPackages = () =>
   ["dist", "dist-standalone"].map(
     (dir) =>
       (
-        JSON.parse(read(`packages/integrations/pi/${dir}/package.json`)) as {
+        JSON.parse(read(`pkg/integrations/pi/${dir}/package.json`)) as {
           name: string
         }
       ).name,
@@ -742,7 +742,7 @@ describe("validation.yml", () => {
       .flatMap(({ rules }) => rules)
       .flatMap(({ parameters }) => parameters?.required_status_checks ?? [])
       .map(({ context }) => context)
-    const ids = ["check", "windows", "installers", "branch-model", "version"]
+    const ids = ["check", "installers", "branch-model", "version"]
     expect([...new Set(required)].sort()).toEqual(ids.sort())
     for (const id of ids) {
       expect(validation.jobs[id], id).toBeDefined()
@@ -765,66 +765,56 @@ describe("validation.yml", () => {
     return { exitCode: result.exitCode, written }
   }
 
-  test.skipIf(process.platform === "win32")(
-    "check and windows pass only when every part passed, and only a full run of every shard records",
-    async () => {
-      expect(validation.jobs["check"]?.needs).toEqual(["reuse", "static", "tests"])
-      expect(validation.jobs["windows"]?.needs).toEqual(["reuse", "windows-tests"])
-      const full = "full full full full"
-      expect(await requireParts("check", { RESULTS: "success success", MODES: full })).toEqual({
+  test("check passes only when every part passed, and only a full run of every shard records", async () => {
+    expect(validation.jobs["check"]?.needs).toEqual(["reuse", "static", "tests"])
+    const full = "full full full full"
+    expect(await requireParts("check", { RESULTS: "success success", MODES: full })).toEqual({
+      exitCode: 0,
+      written: "mode=full\n",
+    })
+    // A run that chose tests, fell back after a failure, or wrote no mode proves less.
+    for (const MODES of [
+      "impact impact impact impact",
+      "full full fallback full",
+      "full full  full",
+    ])
+      expect(await requireParts("check", { RESULTS: "success success", MODES })).toEqual({
         exitCode: 0,
-        written: "mode=full\n",
+        written: "",
       })
-      // A run that chose tests, fell back after a failure, or wrote no mode proves less.
-      for (const MODES of [
-        "impact impact impact impact",
-        "full full fallback full",
-        "full full  full",
-      ])
-        expect(await requireParts("check", { RESULTS: "success success", MODES })).toEqual({
-          exitCode: 0,
-          written: "",
-        })
-      for (const RESULTS of [
-        "success failure",
-        "failure success",
-        "success cancelled",
-        "success skipped",
-      ])
-        expect(await requireParts("check", { RESULTS, MODES: full }), RESULTS).toEqual({
-          exitCode: 1,
-          written: "",
-        })
-      expect((await requireParts("windows", { RESULT: "success" })).exitCode).toBe(0)
-      expect((await requireParts("windows", { RESULT: "failure" })).exitCode).toBe(1)
-    },
-  )
+    for (const RESULTS of [
+      "success failure",
+      "failure success",
+      "success cancelled",
+      "success skipped",
+    ])
+      expect(await requireParts("check", { RESULTS, MODES: full }), RESULTS).toEqual({
+        exitCode: 1,
+        written: "",
+      })
+  })
 
   test("saved test results are restored only for a pull request that is not into main, from its own pushes", () => {
-    for (const id of ["tests", "windows-tests"]) {
-      const steps = validation.jobs[id]?.steps ?? []
-      const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
-      expect(restore?.if, id).toBe(
-        "github.event_name == 'pull_request' && github.base_ref != 'main'",
-      )
-      expect(restore?.with?.["restore-keys"], id).toBe(
-        `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
-      )
-      expect(
-        others.map((step) => step.with?.["key"]),
-        id,
-      ).toEqual(["${{ steps.results.outputs.cache-primary-key }}"])
-    }
+    const id = "tests"
+    const steps = validation.jobs[id]?.steps ?? []
+    const [restore, ...others] = steps.filter((step) => step.uses?.includes("actions/cache"))
+    expect(restore?.if, id).toBe("github.event_name == 'pull_request' && github.base_ref != 'main'")
+    expect(restore?.with?.["restore-keys"], id).toBe(
+      `${id}-\${{ matrix.shard }}-\${{ github.event.pull_request.number }}-`,
+    )
+    expect(
+      others.map((step) => step.with?.["key"]),
+      id,
+    ).toEqual(["${{ steps.results.outputs.cache-primary-key }}"])
   })
 
   test("the shards count from 1 without a gap, and check reads the mode of each", () => {
-    for (const id of ["tests", "windows-tests"]) {
-      const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
-      expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
-      expect(failFast, id).toBe(false)
-      const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
-      expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
-    }
+    const id = "tests"
+    const { matrix, "fail-fast": failFast } = validation.jobs[id]?.strategy ?? {}
+    expect(matrix?.shard, id).toEqual((matrix?.shard ?? []).map((_, index) => index + 1))
+    expect(failFast, id).toBe(false)
+    const run = validation.jobs[id]?.steps?.find((step) => step.run?.includes("--reuse"))
+    expect(run?.env, id).toEqual({ SHARD: "${{ matrix.shard }}/${{ strategy.job-total }}" })
     const shards = validation.jobs["tests"]?.strategy?.matrix.shard ?? []
     expect(validation.jobs["tests"]?.outputs).toEqual(
       Object.fromEntries(
@@ -946,7 +936,7 @@ describe("aot.yml", () => {
     >
     const script = jobs["release"]?.steps.at(-1)?.run ?? ""
     const ID = "1.5.0-0123456789ab"
-    const systems = ["darwin-arm64", "linux-x64", "win32-x64"]
+    const systems = ["darwin-arm64", "linux-x64"]
     // GitHub as files: `tag` is the commit of the tag, `blob` what a commit holds, `assets` the
     // release. A tag that exists is refused, as the ruleset and the API do.
     const stub = `
@@ -1044,7 +1034,7 @@ gh() {
 
     const mine = made("mine")
     const other = made("other")
-    const [first, second, third] = mine.map(({ file }) => file)
+    const [first, second] = mine.map(({ file }) => file)
     const uploaded = (...names: Array<string | undefined>) => names.map((name) => `builds/${name}`)
 
     test("records and publishes a new build", () => {
@@ -1054,12 +1044,12 @@ gh() {
     })
 
     test.each([
-      ["after the tag", undefined, [first, second, third]],
-      ["after the release", {}, [first, second, third]],
+      ["after the tag", undefined, [first, second]],
+      ["after the release", {}, [first, second]],
       [
         "during the uploads",
         { [first ?? ""]: mine[0]?.packed, [second ?? ""]: Bun.gzipSync("cut") },
-        [second, third],
+        [second],
       ],
       ["after the last upload", files(mine), []],
     ])("finishes a run that stopped %s, on the same record", (_, assets, missing) => {

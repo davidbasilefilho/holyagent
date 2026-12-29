@@ -1,0 +1,230 @@
+/// The commands of `holyagent-cli assignment`.
+namespace holyagent
+
+/// What `assignment update` changed.
+@derive(std.Json)
+priv struct AssignmentChange { id: str, state: state.AssignmentState, revision: u64, changed: Vec<str> }
+
+/// An Assignment after a step, with what the step is about.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct AssignmentStep {
+    id: str,
+    state: state.AssignmentState,
+    @std.Json(omit_empty)
+    agent: Option<str>,
+    @std.Json(omit_empty)
+    already_recorded: Option<bool>,
+    @std.Json(omit_empty)
+    dispatched_tier: Option<state.Tier>,
+    @std.Json(omit_empty)
+    raise_reason: Option<str>,
+    @std.Json(omit_empty)
+    accepted: Option<bool>,
+    @std.Json(omit_empty)
+    revision: Option<u64>,
+    @std.Json(omit_empty)
+    carried_from: Option<u64>,
+    @std.Json(omit_empty)
+    notice: Option<str>,
+}
+
+priv fn step_of(it: state.Assignment) -> AssignmentStep {
+    AssignmentStep {
+        id: it.id.clone(), state: it.state, agent: .None, already_recorded: .None, dispatched_tier: .None, raise_reason: .None, accepted: .None,
+        revision: .None, carried_from: .None, notice: .None,
+    }
+}
+
+@derive(std.Json)
+priv struct AssignmentRows { assignments: Vec<AssignmentRow> }
+
+@derive(std.Json)
+priv struct AssignmentViews { assignments: Vec<AssignmentView> }
+
+/// A criterion as it is typed: `blocking:behavior:<text>`.
+priv fn assignment_criterion(raw: str) -> state.Criterion fails { core.NotHere } {
+    let first = raw.find(":") ?? fail core.NotHere {}
+    let rest = raw[first + 1..].clone()
+    let second = rest.find(":") ?? fail core.NotHere {}
+    let weight = std.text.lower(raw[..first])
+    let text = rest[second + 1..].clone()
+    if (weight != "blocking" && weight != "advisory") || state.stripped(text).is_empty() { fail core.NotHere {} }
+    state.Criterion { text, blocking: weight == "blocking", dimension: named_as<state.Dimension>(rest[..second])? }
+}
+
+/// The ids in values that may have several with commas between.
+priv fn ids_in(values: Vec<str>) -> Vec<str> {
+    let ids: Vec<str> = []
+    for value in values { for id in parts_of(value, true) { if !id.is_empty() { ids.push(id.clone()) } } }
+    ids
+}
+
+/// The flags that say what a new Assignment is.
+priv fn draft_flags() -> Takes {
+    Takes {
+        one: ["role-task", "role", "objective", "intent-id", "intent-revision", "follow-up-of"], switches: ["screen"],
+        many: ["scope", "constraint", "criterion", "evidence", "ownership-path", "dependency", "independent-from", "serves"],
+    }
+}
+
+/// The new Assignment that `it` says.
+priv fn draft_in(it: Arguments) -> state.AssignmentDraft fails { core.NotHere } {
+    let criteria: Vec<state.Criterion> = []
+    for raw in it.all("criterion") { criteria.push(assignment_criterion(raw)?) }
+    if criteria.is_empty() { fail core.NotHere {} }
+    let revision: Option<u64> = .None
+    if it.value("intent-revision") is .Some(text) { revision = .Some(count_in(text)?) }
+    state.AssignmentDraft {
+        intent_id: it.value("intent-id"), intent_revision: revision, role_task: named_as<state.RoleTask>(it.said("role-task")?)?, role: it.value("role"),
+        objective: it.said("objective")?, scope: it.all("scope"), constraints: it.all("constraint"), criteria, evidence: it.all("evidence"),
+        ownership_paths: it.all("ownership-path"), dependencies: it.all("dependency"), independent_from: it.all("independent-from"),
+        follow_up_of: it.value("follow-up-of"), serves: ids_in(it.all("serves")), screen: it.has("screen"),
+    }
+}
+
+priv fn plan_assignment(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let takes = draft_flags()
+    takes.switches.push("id-only")
+    let it = read_arguments(words, takes)?
+    let made = context.create_assignment(draft_in(it)?)?
+    if it.has("id-only") { .Plain(made.id) } else { .Printed(toon_of(step_of(made))) }
+}
+
+/// An edit of the criteria, whose items are typed as those of a new Assignment.
+priv fn criteria_edit(it: Arguments) -> Option<state.ListEdit<state.Criterion>> fails { core.NotHere } {
+    let texts = it.edit("criterion")? ?? return .None
+    let edit = state.ListEdit<state.Criterion> { add: [], remove: texts.remove.clone(), replace: [] }
+    for raw in texts.add { edit.add.push(assignment_criterion(raw)?) }
+    for swap in texts.replace { edit.replace.push(state.Replacement<state.Criterion> { at: swap.at, item: assignment_criterion(swap.item)? }) }
+    .Some(edit)
+}
+
+priv fn update_assignment(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let many: Vec<str> = []
+    for list in ["scope", "constraint", "criterion", "evidence", "ownership-path", "dependency", "independent-from", "serves"] { many.append_move(move item_flags(list)) }
+    let it = read_arguments(words, Takes { one: ["objective", "role", "follow-up-of"], many, switches: ["clear-follow-up-of", "screen", "no-screen", "full"] }, 1)?
+    let clears = it.has("clear-follow-up-of")
+    if (clears && it.value("follow-up-of").is_some()) || (it.has("screen") && it.has("no-screen")) { fail core.NotHere {} }
+    let update = state.AssignmentUpdate {
+        id: it.id()?, objective: it.value("objective"), role: it.value("role"), scope: it.edit("scope")?, constraints: it.edit("constraint")?,
+        criteria: criteria_edit(it)?, evidence: it.edit("evidence")?, ownership_paths: it.edit("ownership-path")?, dependencies: it.edit("dependency")?,
+        independent_from: it.edit("independent-from")?, serves: it.edit("serves", true)?, follow_up_of: it.value("follow-up-of"), clears_follow_up: clears,
+        screen: if it.has("screen") { .Some(true) } else if it.has("no-screen") { .Some(false) } else { .None },
+    }
+    let changed = named_changes([
+        ("objective", update.objective.is_some()), ("role", update.role.is_some()), ("scope", update.scope.is_some()),
+        ("constraints", update.constraints.is_some()), ("criteria", update.criteria.is_some()), ("evidence", update.evidence.is_some()),
+        ("ownershipPaths", update.ownership_paths.is_some()), ("dependencies", update.dependencies.is_some()),
+        ("independentFrom", update.independent_from.is_some()), ("serves", update.serves.is_some()),
+        ("followUpOf", clears || update.follow_up_of.is_some()), ("screen", update.screen.is_some()),
+    ])
+    if changed.is_empty() { fail core.NotHere {} }
+    let row = context.update_assignment(update)?
+    if it.has("full") { return .Printed(toon_of(assignment_view(row)?)) }
+    .Printed(toon_of(AssignmentChange { id: row.id.clone(), state: row.state, revision: row.intent_revision, changed }))
+}
+
+/// The text of a report in the file `path`. Its faults are for the JavaScript to tell, as is a file that is the standard
+/// input, which this version leaves alone.
+priv fn report_in(context: core.Context, path: str) -> str needs { std.sys.Fs } fails { core.NotHere } {
+    if path == "-" || state.stripped(path).is_empty() { fail core.NotHere {} }
+    let file = std.sys.Fs.resolve(std.path.join(context.folder, path)) ?? fail core.NotHere {}
+    let info = std.sys.Fs.stat(file) ?? fail core.NotHere {}
+    if info.kind != .File || file.starts_with("/dev/") || file.starts_with("/proc/") { fail core.NotHere {} }
+    let text = text_of(file) ?? fail core.NotHere {}
+    if state.stripped(text).is_empty() { fail core.NotHere {} }
+    text
+}
+
+priv fn close_assignment(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let it = read_arguments(words, Takes { one: ["outcome", "accept", "report-file"], switches: ["from-agent"] }, 1)?
+    let outcome = named_as<state.Outcome>(std.text.lower(it.said("outcome")?))?
+    let accept = it.value("accept")
+    if accept.is_some() { let _ = it.said("accept")? }
+    let report: Option<str> = .None
+    if it.value("report-file") is .Some(path) { report = .Some(report_in(context, path)?) }
+    let from_agent = it.has("from-agent")
+    if outcome == .Success { if report.is_none() && !from_agent { fail core.NotHere {} } } else if accept.is_some() { fail core.NotHere {} }
+    let ended = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report, from_agent })?
+    .Printed(toon_of(AssignmentStep { accepted: .Some(ended.assignment.acceptance.is_some()), notice: ended.notice.clone(), ..step_of(ended.assignment) }))
+}
+
+priv fn accept_assignment(context: core.Context, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    let it = read_arguments(words, Takes { one: ["rationale", "report-file"], switches: ["carry-forward"] }, 1)?
+    let report: Option<str> = .None
+    if it.value("report-file") is .Some(path) { report = .Some(report_in(context, path)?) }
+    let ended = context.accept_assignment(core.Accepting { id: it.id()?, rationale: it.said("rationale")?, carry_forward: it.has("carry-forward"), report })?
+    let step = AssignmentStep { accepted: .Some(true), notice: ended.notice.clone(), ..step_of(ended.assignment) }
+    if ended.assignment.acceptance is .Some(acceptance) {
+        step.revision = .Some(acceptance.revision)
+        step.carried_from = acceptance.carried_from
+    }
+    .Printed(toon_of(step))
+}
+
+priv fn show_assignments(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.HandOver, state.Refused } {
+    if name == "show" {
+        let it = read_arguments(words, Takes { switches: ["full"] }, 1)?
+        let row = context.show_assignment(core.Reference { id: it.id()? })?
+        if it.has("full") { return .Printed(toon_of(assignment_view(row)?)) }
+        return .Printed(toon_of(AssignmentRows { assignments: [AssignmentRow { spend: row.usage.clone(), ..assignment_row(row) }] }))
+    }
+    let it = read_arguments(words, Takes { one: ["state", "role", "kind"], switches: ["all", "full"] })?
+    let filter = core.AssignmentFilter { state: .None, all: it.has("all"), role: it.value("role"), kind: .None }
+    if it.value("state") is .Some(word) { filter.state = .Some(named_as<state.AssignmentState>(word)?) }
+    if it.value("kind") is .Some(word) { filter.kind = .Some(named_as<state.AgentKind>(word)?) }
+    let found = context.list_assignments(filter)?
+    if !it.has("full") { return .Printed(toon_of(AssignmentRows { assignments: [assignment_row(row) for row in found] })) }
+    let views: Vec<AssignmentView> = []
+    for row in found { views.push(assignment_view(row)?) }
+    .Printed(toon_of(AssignmentViews { assignments: views }))
+}
+
+/// Answers a call of `holyagent-cli assignment`. `words` are the ones after `name`.
+priv fn assignment_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { CommandHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
+    match name {
+        "create" => plan_assignment(context, words)?,
+        "update" => update_assignment(context, words)?,
+        "dispatch" => dispatch_answer(context, words)?,
+        "brief" => .Plain(context.brief(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?.trim_end()),
+        "close" => close_assignment(context, words)?,
+        "accept" => accept_assignment(context, words)?,
+        "reports" => .Printed(toon_of(context.save_reports(core.Journal { source: read_arguments(words, Takes {}, 1)?.id()? })?)),
+        "show" | "list" => show_assignments(context, name, words)?,
+        "start" => {
+            let it = read_arguments(words, Takes { one: ["work-tree"] }, 1)?
+            let row = context.start_assignment(core.DirectStart { id: it.id()?, work_tree: it.value("work-tree") })?
+            .Printed(toon_of(AssignmentStep { agent: row.runner(), ..step_of(row) }))
+        },
+        "record" => {
+            let it = read_arguments(words, Takes { one: ["agent"], switches: ["failed"] }, 1)?
+            if it.value("agent").is_some() { let _ = it.said("agent")? }
+            let done = context.record_launch(core.LaunchRecord { id: it.id()?, agent: it.value("agent"), failed: it.has("failed") })?
+            let known: Option<bool> = if done.is_known { .Some(true) } else { .None }
+            .Printed(toon_of(AssignmentStep { agent: done.assignment.runner(), already_recorded: known, ..step_of(done.assignment) }))
+        },
+        "raise" => {
+            let it = read_arguments(words, Takes { one: ["reason"] }, 1)?
+            let row = context.raise_assignment(core.Raise { id: it.id()?, reason: it.said("reason")? })?
+            let step = step_of(row)
+            if row.specialist is .Some(who) {
+                step.dispatched_tier = who.dispatched_tier
+                step.raise_reason = who.raise_reason.clone()
+            }
+            .Printed(toon_of(step))
+        },
+        "snooze" => {
+            let it = read_arguments(words, Takes { one: ["stops", "user-answer"] }, 1)?
+            let _ = it.id()?
+            .Printed(toon_of(assignment_view(context.snooze_assignment(snoozing(it)?)?)?))
+        },
+        _ => fail core.NotHere {},
+    }
+}

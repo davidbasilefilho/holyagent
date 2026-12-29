@@ -1,0 +1,108 @@
+/// Why a change was not made. Nothing is written then.
+namespace state
+
+/// A change that the rules of the records refuse, with the names the TypeScript version gives.
+@derive(Eq, Show)
+pub enum Refused {
+    /// `kind` is `intent` or `assignment`.
+    UnknownRecord { kind: str, id: str }
+    /// The input breaks a rule of its own.
+    InvalidDraft(str)
+    InvalidPath { path: str, reason: str }
+    MissingOwnership { role_task: str }
+    /// A text of a record that is published with the project says who or where a person is.
+    PersonalFact { field: str, fact: Fact }
+    StaleRevision { given: u64, live: u64 }
+    IntentClosed { id: str }
+    IntentHasOpenWork { id: str, running: Vec<str>, unaccepted: Vec<str> }
+    InvalidTransition { id: str, state: str, action: str }
+    DirectStartRefused { id: str, reason: str }
+    OwnershipConflict { id: str, running_id: str, path: str }
+    DependencyNotAccepted { id: str, dependency: str, reason: str }
+    /// The machine has no room for one more writer. `detail` says what it offers.
+    OverBudget { id: str, running: u64, writers: u64, limit: str, detail: str, wait_for: str }
+    InsufficientAcceptance { id: str, detail: str }
+    SpecialistMismatch { agent_id: str, detail: str }
+    SpecialistNotRecorded { id: str }
+    /// `action` is `edit` or `remove`.
+    CriterionLocked { id: str, action: str }
+    CriteriaChangeNotMaterial
+    AdditionWithoutWhy { text: str }
+    UnknownCriterion { intent_id: str, ids: Vec<str>, known: Vec<str> }
+    BaselineAlreadyRecorded { id: str, revision: u64 }
+    NoGoalCriteria { id: str }
+    /// The project wants every Intent to say when it ships. `is_new` is whether one was made or cleared.
+    ShipRequired { is_new: bool }
+    /// No Intent is in use, with the open ones: their ids and objectives.
+    NoActiveIntent { open: Vec<OpenIntent> }
+    NoReopenTarget
+    UnknownHillclimb { name: str, known: Vec<str> }
+    /// Somebody else wrote the record, or changed it since, so its text may not become instructions yet.
+    HillclimbPending { name: str }
+    /// A person wrote the file of a skill, or changed the one that was made.
+    SkillKept { path: str, is_edited: bool }
+}
+
+@derive(Eq, Show)
+pub struct OpenIntent { pub id: str, pub objective: str }
+
+/// The records have to be changed by the TypeScript version first: something in them is as an older version left it, or
+/// needs a step that only that version has. Nothing was changed.
+@derive(Eq, Show)
+pub struct HandOver { pub path: str, pub reason: str }
+
+priv const SHIP_RULE: str = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)"
+
+/// The refusal in the words of the TypeScript version.
+pub fn Refused.message(it: Refused) -> str {
+    match it {
+        .UnknownRecord { kind, id } => "Unknown $kind $id"
+        .InvalidDraft(message) => message.clone()
+        .InvalidPath { path, reason } => "Invalid path \"$path\": $reason"
+        .MissingOwnership { role_task } => "$role_task writes, so it needs an ownership path or operational resource"
+        .PersonalFact { field, fact } => "$field names ${fact.words()}, and the record is published with the project: ${fact.advice()}"
+        .StaleRevision { given, live } => "Stale intent revision $given; the live revision is $live"
+        .IntentClosed { id } => "Intent $id is closed; reopen it first"
+        .IntentHasOpenWork { id, running, unaccepted } =>
+            "Intent $id has Running (${std.text.join(running, ", ")}) or unaccepted (${std.text.join(unaccepted, ", ")}) Assignments; settle them or give a reason to drop them"
+        .InvalidTransition { id, state, action } => "Cannot $action $id while it is $state"
+        .DirectStartRefused { id, reason } => "$id cannot be started as direct work: $reason"
+        .OwnershipConflict { id, running_id, path } => "$id cannot start: $running_id is Running and owns an overlapping path ($path)"
+        .DependencyNotAccepted { id, dependency, reason } => "$id cannot start: dependency $dependency $reason"
+        .OverBudget { id, running, writers, limit, detail, wait_for } =>
+            "$id stays Ready: $running writers are already Running on this machine and its budget is $writers, limited by $limit ($detail). Wait for $wait_for, then dispatch it again by id"
+        .InsufficientAcceptance { id, detail } => "Acceptance of $id rejected: $detail"
+        .SpecialistMismatch { agent_id, detail } => "Specialist $agent_id: $detail"
+        .SpecialistNotRecorded { id } => "$id has no recorded specialist, so it cannot be closed as Succeeded"
+        .CriterionLocked { id, action } => "Criterion $id is the user's; $action it only with a material update (--material)"
+        .CriteriaChangeNotMaterial =>
+            "Changing the goal criteria is a material change: it moves the revision, and a criterion whose text or kind changes clears the baseline, so pass --material"
+        .AdditionWithoutWhy { text } => "The addition \"$text\" needs a why: checkable or guardrail"
+        .UnknownCriterion { intent_id, ids, known } => {
+            let held = if known.is_empty() { "it has none" } else { "it has ${std.text.join(known, ", ")}" }
+            "Intent $intent_id has no goal criterion ${std.text.join(ids, ", ")}; $held"
+        }
+        .BaselineAlreadyRecorded { id, revision } => "Intent $id already has its baseline at revision $revision; a new revision allows another"
+        .NoGoalCriteria { id } => "Intent $id has no goal criteria to record a baseline against"
+        .ShipRequired { is_new } => {
+            let what = if is_new { "give one when creating it" } else { "it cannot be cleared" }
+            "This project requires a ship timing on every Intent (intents.requireShip): $what. ship is $SHIP_RULE"
+        }
+        .NoActiveIntent { open } => {
+            if open.is_empty() { return "No Intent is open" }
+            let listed = ["${row.id} (${row.objective})" for row in open]
+            "${open.len()} Intents are open and none is in use: ${std.text.join(listed, "; ")}"
+        }
+        .NoReopenTarget => "No Intent is in use, so there is none to reopen"
+        .UnknownHillclimb { name, known } => {
+            let saved = if known.is_empty() { "" } else { "; saved: ${std.text.join(known, ", ")}" }
+            "No hillclimb named $name is saved$saved"
+        }
+        .HillclimbPending { name } =>
+            "Hillclimb $name is not approved on this clone: it was saved elsewhere or changed since, and its text would become instructions the model follows"
+        .SkillKept { path, is_edited } => {
+            let why = if is_edited { "was edited by hand after it was generated" } else { "is a skill this clone did not generate" }
+            "$path $why, so it is not overwritten"
+        }
+    }
+}

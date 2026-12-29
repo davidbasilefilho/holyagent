@@ -1,6 +1,6 @@
 ---
 description: "In a repository with CI, the root runs the quick check of the change before it delivers and leaves the full test suite to CI; a targeted test of the changed file is allowed."
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

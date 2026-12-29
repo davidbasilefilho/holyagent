@@ -10,7 +10,7 @@ import {
   type LaunchHost,
   liveHost,
   type ProcessSpec,
-} from "../../packages/runtime/src/pi/browser-launch.ts"
+} from "../../pkg/runtime/src/pi/browser-launch.ts"
 import { loadComposedPrompt } from "./briefs.ts"
 import {
   BLINDING_FILE,

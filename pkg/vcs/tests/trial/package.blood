@@ -1,0 +1,7 @@
+/// A program that lets a test do the steps of this package beside those of the TypeScript version.
+Package {
+    name: "vcs_trial"
+    entry: "vcs_trial.main"
+    caps: [.Fs, .Env, .Process, .Stdio]
+    deps: [Dep { name: "vcs" }]
+}

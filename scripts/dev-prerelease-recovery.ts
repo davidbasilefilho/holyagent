@@ -125,7 +125,6 @@ export const verifyOriginalDevRun = (
       return yield* fail("The signed attempt does not match the official dev push and its jobs")
     for (const [name, allowed] of [
       ["validation / check", ["success"]],
-      ["validation / windows", ["success"]],
       ["validation / macos", ["success"]],
       ["validation / installers", ["success"]],
       ["publish", ["success", "failure"]],
@@ -326,7 +325,7 @@ const exactVersion = (branch: PrereleaseChannel, commit: string) =>
 const rebuild = (directory: string, commit: string, version: string) =>
   Effect.gen(function* () {
     const staging = join(directory, "pack")
-    const tree = `${commit}:packages/integrations/pi/dist`
+    const tree = `${commit}:pkg/integrations/pi/dist`
     const modes = (yield* local(
       $`git ls-tree -r ${"--format=%(objectmode)"} ${tree}`,
       "Cannot read the committed Pi tree",

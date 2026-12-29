@@ -5,8 +5,8 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { setupLacks } from "../../packages/core/src/setup/check.ts"
-import { PLUGIN_ID } from "../../packages/core/src/setup/settings.ts"
+import { setupLacks } from "../../pkg/core/src/setup/check.ts"
+import { PLUGIN_ID } from "../../pkg/core/src/setup/settings.ts"
 import {
   baselineSetup,
   claudeArguments,

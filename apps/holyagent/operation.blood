@@ -1,0 +1,19 @@
+/// The operations for the tools of a host, which hand over their input as JSON and are told in JSON what came of it.
+namespace holyagent
+
+/// `holyagent operation <host> <name>`: does the operation `name` with the JSON object on the standard input, for the
+/// agent of `host`. Answers `{"done":…}`, `{"failed":…}` for one that began and did not get through, or
+/// `{"unknown":true}`, after which nothing was changed and the TypeScript version of it is the one to ask.
+priv fn run_operation(host: str, name: str) -> u8 needs { CommandHost } fails { std.sys.IoError } {
+    let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+    let answer = try { records_answer(named_as<route.AgentHost>(host)?, .None, "operation", ["operation", name.clone(), input.to_str() ?? ""])? } catch {
+        core.NotHere {} => .Printed(.Null)
+    }
+    let text = match answer {
+        .Plain(result) => "{\"done\":$result}"
+        .Failed(failure) => "{\"failed\":${std.json.encode(failure)}}"
+        _ => "{\"unknown\":true}"
+    }
+    let _ = is_printed(text)?
+    0
+}

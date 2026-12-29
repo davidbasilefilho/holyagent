@@ -1,0 +1,68 @@
+namespace holyagent
+
+/// The shortest wait worth a line, in milliseconds: a shorter one changes nothing the model does.
+priv const PAUSE_MS: i64 = 300_000
+
+/// How much of the end of a transcript is read for the last reply. The reply ends a turn, so only
+/// a few short lines follow it.
+priv const TRANSCRIPT_TAIL: u64 = 262_144
+
+priv fn counted(count: i64, unit: str) -> str {
+    if count == 1 { "$count $unit" } else { "$count ${unit}s" }
+}
+
+/// A length of time in its two largest units: `7 minutes`, `3 hours 5 minutes`.
+priv fn span_text(ms: i64) -> str {
+    let minutes = ms / 60_000
+    let days = minutes / 1440
+    let hours = minutes / 60 % 24
+    let rest = minutes % 60
+    let units: [(i64, str); 3] = [(days, "day"), (hours, "hour"), (rest, "minute")]
+    let first: u64 = if days > 0 { 0 } else if hours > 0 { 1 } else { 2 }
+    let words: Vec<str> = []
+    for i in first..3 {
+        if i < first + 2 && (units[i].0 > 0 || first == 2) { words.push(counted(units[i].0, units[i].1)) }
+    }
+    std.text.join(words, " ")
+}
+
+priv fn two(value: i64) -> str { if value < 10 { "0$value" } else { "$value" } }
+
+/// A moment on this machine's clock with its distance from UTC: `2026-12-27 14:33 (UTC-03:00)`.
+/// `offset` is that distance in seconds.
+priv fn clock_text(at: std.time.Timestamp, offset: i64) -> str {
+    let civil = std.time.at_offset(at, offset)
+    let minutes = if offset < 0 { -offset / 60 } else { offset / 60 }
+    let sign = if offset < 0 { "-" } else { "+" }
+    "${std.time.format_civil(civil, "%Y-%m-%d %H:%M")} (UTC$sign${two(minutes / 60)}:${two(minutes % 60)})"
+}
+
+/// A line of a transcript.
+@derive(std.Json)
+priv struct Entry { @std.Json(rename: "type") kind: str = "", timestamp: Option<str> }
+
+/// When the last reply in the end of a transcript was written.
+priv fn last_reply(tail: str) -> Option<std.time.Timestamp> {
+    let lines = tail.lines()
+    let i = lines.len()
+    while i > 0 {
+        i -= 1
+        if !lines[i].contains("\"assistant\"") { continue }
+        let entry = std.json.decode<Entry>(lines[i]) catch { std.json.Bad { .. } => continue }
+        if entry.kind != "assistant" { continue }
+        if entry.timestamp is .Some(text) { return (try std.time.parse_rfc3339(text)).ok() }
+    }
+    .None
+}
+
+/// The line for a message that comes a while after the last reply of the transcript, since the
+/// host does not say how long the person was away. Nothing when it was no while or is not known.
+priv fn pause_line(transcript: str) -> Option<str> needs { std.sys.Fs, std.sys.Clock } {
+    let tail = tail_of(transcript, TRANSCRIPT_TAIL) catch { std.sys.IoError { .. } => return .None }
+    let .Some(replied) = last_reply(tail) else { return .None }
+    let now = std.sys.Clock.wall()
+    let waited = now.ns / 1_000_000 - replied.ns / 1_000_000
+    if waited < PAUSE_MS { return .None }
+    let .Some(offset) = (try std.sys.Clock.zone_offset(now)).ok() else { return .None }
+    .Some("Now ${clock_text(now, offset)} (${span_text(waited)} since last reply).")
+}

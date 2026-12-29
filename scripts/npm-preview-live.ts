@@ -209,7 +209,6 @@ export const readPreviewEvidence = (
           const required = [
             "branch-model",
             "check",
-            "windows",
             "installers",
             "macos",
             ...(p.base.ref === "main" ? ["version"] : []),

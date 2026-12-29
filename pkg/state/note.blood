@@ -1,0 +1,57 @@
+/// What only this machine needs to know, such as the folder a piece of work keeps its builds in. The records travel and
+/// name no folder of a machine, so these notes stay in the person's own folder, a file for each.
+namespace state
+
+@derive(Eq, Show, std.Json)
+@std.Json(deny_unknown_fields)
+pub struct MachineNote {
+    pub id: str
+    pub text: str
+    /// The folder or file it is about.
+    @std.Json(omit_empty)
+    pub path: Option<str>
+    /// The folder of the project whose session wrote it.
+    pub project: str
+    /// The Intent that was in use.
+    @std.Json(omit_empty)
+    pub intent: Option<str>
+    pub at: str
+}
+
+/// The folder of the notes in `home`, the person's home folder or the one that is set in its place.
+priv fn notes_folder(home: str) -> str { std.path.join(home, ".holyagent/notes") }
+
+priv fn is_note(id: str) -> bool { id.starts_with("note-") && id.len() > 5 && id.skip_bytes(5, is_lower_or_digit) == id.len() }
+
+/// Every note of the machine, the oldest first.
+pub fn machine_notes(home: str) -> Vec<MachineNote> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let folder = notes_folder(home)
+    let notes: Vec<MachineNote> = []
+    for entry in entries(folder)? {
+        if !entry.name.ends_with(".json") || !is_note(entry.name[..entry.name.len() - 5]) { continue }
+        if read_json<MachineNote>(std.path.join(folder, entry.name))? is .Some(note) { notes.push(note) }
+    }
+    notes.sort_by { a, b => std.Ord.cmp(a.at, b.at) }
+    notes
+}
+
+/// Keeps a note about `path`, if it is about a place, for every session of the machine.
+pub fn add_note(
+    home: str, text: str, project: str, path: Option<str> = Option.None, intent: Option<str> = Option.None,
+) -> MachineNote needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError } {
+    let least: u64 = 60_466_176
+    let rest = least + (try { std.rand.below(35 * least)? } catch { std.os.Errno { code } => fail std.sys.io_of(code, "random bytes") })
+    let digits = ""
+    while rest > 0 {
+        digits = "${DIGITS[rest % 36..rest % 36 + 1]}$digits"
+        rest = rest / 36
+    }
+    let note = MachineNote { id: "note-$digits", text: text.clone(), path: path.clone(), project: project.clone(), intent: intent.clone(), at: now_text() }
+    write_json(std.path.join(notes_folder(home), "${note.id}.json"), note)?
+    note
+}
+
+/// Removes a note, or answers false when there is none with the id.
+pub fn remove_note(home: str, id: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    is_note(id) && remove(std.path.join(notes_folder(home), "$id.json"))?
+}

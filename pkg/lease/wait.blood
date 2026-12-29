@@ -1,0 +1,241 @@
+/// Sleeping until something happens, and the wait for a slot.
+namespace lease
+
+/// A descriptor that can be read once something happened, and the one it needs open under it.
+priv linear struct Bell { fd: std.os.Fd, under: Option<std.os.Fd> }
+
+priv fn close_bell(move bell: Bell) -> () needs { std.sys.Fs } {
+    let Bell { fd, under } = move bell
+    std.sys.Fs.close_quiet(move fd)
+    if move under is .Some(other) { std.sys.Fs.close_quiet(move other) }
+}
+
+/// Rings when a name appears in a folder or goes. The touches that keep a file alive ring nothing.
+priv fn watch_folder(directory: str) -> Bell needs { std.sys.Fs, System } fails { std.sys.IoError } {
+    if std.os.target() is .Linux { linux_watch_folder(directory)? } else { mac_watch_folder(directory)? }
+}
+
+/// Rings when a process ends.
+priv fn watch_process(pid: u32) -> Bell needs { System } fails { std.sys.IoError } {
+    if std.os.target() is .Linux { linux_watch_process(pid)? } else { mac_watch_process(pid)? }
+}
+
+priv fn quiet(bell: Bell) -> () needs { std.sys.Fs, System } { if std.os.target() is .Linux { linux_quiet(bell) } else { mac_quiet(bell) } }
+
+/// The signals that end a job, held back while there is a sleeper so that none ends the process with a file left.
+priv linear struct Sleeper { queue: std.sys.Poller, ready: Vec<std.sys.PollEvent>, signals: std.sys.SignalWatcher }
+
+/// Why a sleeper woke.
+@derive(Copy, Eq)
+priv enum Wake { Signal(std.sys.Signal), Bell, Time }
+
+pub fn Sleeper.open() -> Sleeper needs { std.sys.Poll, std.sys.Signals } fails { std.sys.IoError } {
+    let signals = std.sys.Signals.open([.Int, .Term, .Hup])?
+    errdefer { let _ = (try std.sys.Signals.close(move signals)).ok() }
+    let queue = std.sys.Poll.open()?
+    if std.sys.Signals.poll_fd(signals) is .Some(fd) { std.sys.Poll.register_fd(mut queue, fd, std.sys.Token { raw: 0 }, std.sys.Interest.of(.Readable))? }
+    Sleeper { queue, ready: [], signals }
+}
+
+pub fn Sleeper.close(move sleeper: Sleeper) -> () needs { std.sys.Poll, std.sys.Signals } {
+    let Sleeper { queue, ready: _, signals } = move sleeper
+    let _ = (try std.sys.Poll.close(mut queue)).ok()
+    let _ = (try std.sys.Signals.close(move signals)).ok()
+}
+
+/// Wakes for `bell` too from now on, until it is closed.
+pub fn Sleeper.hear(mut sleeper: Sleeper, bell: Bell) -> () needs { std.sys.Poll } fails { std.sys.IoError } {
+    std.sys.Poll.register_fd(mut sleeper.queue, bell.fd.borrow(), std.sys.Token { raw: 1 }, std.sys.Interest.of(.Readable))?
+}
+
+/// Stops waking for `bell`.
+pub fn Sleeper.forget(mut sleeper: Sleeper, bell: Bell) -> () needs { std.sys.Poll } fails { std.sys.IoError } {
+    std.sys.Poll.deregister_fd(mut sleeper.queue, bell.fd.borrow())?
+}
+
+/// Sleeps for `ns` at most. A signal goes before all else.
+pub fn Sleeper.sleep(mut sleeper: Sleeper, ns: u64) -> Wake needs { std.sys.Poll, std.sys.Signals } fails { std.sys.IoError } {
+    let woken = std.sys.Poll.wait(mut sleeper.queue, mut sleeper.ready, .Some(ns))?
+    if std.sys.Signals.try_recv(sleeper.signals)? is .Some(signal) { return .Signal(signal) }
+    if woken > 0 { .Bell } else { .Time }
+}
+
+/// From this share of time spent waiting on the disk, one more job makes the machine hard to use.
+priv const DISK_BUSY: f64 = 50.0
+
+/// What keeps a job from starting.
+@derive(Copy, Eq)
+priv enum Obstacle { Disk, Memory, Slot }
+
+/// Whether `job` may not run beside `others`: a measurement runs alone, and the card and the disk have one job each.
+priv fn clashes(job: Job, others: [Option<Job>]) -> bool {
+    others.any { other =>
+        other is .Some(it) && (it.measure || (job.card && it.card) || (job.disk && it.disk)) || job.measure
+    }
+}
+
+/// How many of the jobs take a slot of the processor. One for the graphics card takes none.
+priv fn on_processor(jobs: [Option<Job>]) -> u64 {
+    let count: u64 = 0
+    for job in jobs {
+        if !(job is .Some(it) && it.card) { count += 1 }
+    }
+    count
+}
+
+/// The memory a job is known to need.
+priv fn memory_of(job: Option<Job>) -> u64 {
+    if job is .Some(it) { it.memory ?? USUAL_MEMORY } else { USUAL_MEMORY }
+}
+
+/// What the machine offers a job now.
+@derive(Copy)
+priv struct Offer { cores: u64, slots: u64, memory: Memory, is_disk_busy: bool }
+
+priv fn offer() -> Offer needs { Machine } {
+    let cores = Machine.cores()
+    let memory = Machine.memory()
+    Offer { cores, slots: slots(cores, memory.free), memory, is_disk_busy: (Machine.disk_wait() ?? 0.0) >= DISK_BUSY }
+}
+
+/// What keeps `job` from starting beside what runs and what goes before it.
+priv fn obstacle(job: Job, running: [Option<Job>], ahead: [Option<Job>], offer: Offer) -> Option<Obstacle> {
+    // Alone it always may start: it meets the ceiling of its own, and another program may keep the disk busy forever.
+    if !running.is_empty() && offer.is_disk_busy { return .Some(.Disk) }
+    let is_free = job.card || on_processor(running) + on_processor(ahead) < offer.slots
+    if !is_free { return .Some(.Slot) }
+    let taken: u64 = 0
+    for other in running { taken += memory_of(other) }
+    for other in ahead { taken += memory_of(other) }
+    let left = std.num.min(offer.memory.free, heavy_memory(offer.memory.total).saturating_sub(taken))
+    if !running.is_empty() && memory_of(.Some(job.clone())) > left { return .Some(.Memory) }
+    if clashes(job, running) || clashes(job, ahead) { .Some(.Slot) } else { .None }
+}
+
+/// Takes the first free slot, or answers none. Jobs on the graphics card hold a file too, beside the slots.
+priv fn take_slot(
+    directory: str, job: Job, running: [Option<Job>], slots: u64,
+) -> Option<str> needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let files = if job.card { std.num.max(slots, running.len()) + 1 } else { slots + running.len() - on_processor(running) }
+    for slot in 0..files {
+        let path = std.path.join(directory, "heavy-$slot.lease")
+        if !take(path, job)? { continue }
+        // One that started at the same moment did not see this one, nor this one it. Both step back, and their places in
+        // line then say who goes first.
+        let beside = [job_in(file) for file in entries(directory)? if file.kind == .Slot && file.name != "heavy-$slot.lease"]
+        if !clashes(job, beside) { return .Some(path) }
+        release(path)?
+        return .None
+    }
+    .None
+}
+
+/// How long ago `since` was, in whole minutes.
+pub fn minutes_since(since: f64) -> u64 needs { std.sys.Clock } { std.f64.max(0.0, (now_ms() - since) / MINUTE_MS).to_u64() }
+
+/// A running job as a waiting one names it, with what is left of it where that is known.
+priv fn described(job: Job) -> str needs { std.sys.Clock } {
+    let ran = minutes_since(job.since)
+    let facts: Vec<str> = [std.path.file_name(job.folder) ?? job.folder.clone()]
+    if job.measure { facts.push("measuring, so nothing else heavy runs") }
+    facts.push("$ran min")
+    if job.minutes is .Some(minutes) {
+        let left = std.f64.ceil(minutes - ran.to_f64())
+        facts.push(if left > 0.0 { "about ${left.to_u64()} left" } else { "longer than expected" })
+    }
+    "${job.command} (${std.text.join(facts, ", ")})"
+}
+
+/// Why a job waits, for the person or the agent that started it.
+priv fn reason(job: Job, why: Obstacle, running: [Option<Job>], ahead: u64, offer: Offer) -> str needs { std.sys.Clock } {
+    let parts: Vec<str> = [match why {
+        .Disk => "waiting for the disk, which what runs keeps busy"
+        .Memory => "waiting for memory: what this command needs does not fit beside what runs"
+        .Slot => if job.card { "waiting for the graphics card, or for the measurement that keeps it" } else {
+            "waiting for a heavy-check slot: ${on_processor(running)} of ${offer.slots} in use on ${offer.cores} cores"
+        }
+    }]
+    let names: Vec<str> = []
+    for other in running {
+        if other is .Some(it) { names.push(described(it)) }
+    }
+    if !names.is_empty() { parts.push("running: ${std.text.join(names, ", ")}") }
+    if ahead > 0 { parts.push("$ahead ahead in line") }
+    parts.push("light work needs no slot and can go on meanwhile")
+    std.text.join(parts, "; ")
+}
+
+/// How a wait ended.
+priv enum Turn { Taken(str), Stopped(std.sys.Signal) }
+
+/// Waits for a slot for `job` and takes it. `on_wait` hears the reason once when there is none at first.
+///
+/// Jobs are served in the order of `serve`: one that has to wait leaves a file that says so, and the ones after it start
+/// only when something is left for them. A turn kept for the folder is taken over with its place. The process sleeps
+/// until the line changes, and looks again by itself only as often as it shows that it is alive, since a holder that
+/// died cannot say so.
+priv fn wait_turn(
+    mut sleeper: Sleeper, directory: str, move job: Job, on_wait: str -> (),
+) -> Turn needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Poll, std.sys.Signals, System, Machine } fails { std.sys.IoError } {
+    ensure_folder(directory)?
+    let bell = watch_folder(directory)?
+    defer close_bell(move bell)
+    sleeper.hear(bell)?
+    defer { let _ = (try sleeper.forget(bell)).ok() }
+    let files = entries(directory)?
+    if kept_turn(files, job.folder, now_ms()) is .Some(kept) {
+        job.turn = .Some(kept.id.clone())
+        job.since = kept.job.since
+        job.first = job.first || kept.job.first
+    }
+    let id = "${std.sys.Process.pid()}-1"
+    let place = std.path.join(directory, "waiting-$id.wait")
+    defer { let _ = (try remove(place)).ok() }
+    let mine = job.turn.clone() ?? id.clone()
+    let is_waiting = false
+    let beat_at = std.sys.Clock.now() + BEAT_NS
+    loop {
+        let now = now_ms()
+        // The place it has already and the turn it took over are its own.
+        let places = places_in(files, now).filter { place => place.id != mine }
+        places.push(Place { id: mine.clone(), job: job.clone() })
+        serve(mut places, ids_in(order_in(files)), last_spoken(directory)?, now)
+        let ahead: Vec<Option<Job>> = []
+        for other in places {
+            if other.id == mine { break }
+            ahead.push(.Some(other.job.clone()))
+        }
+        let running = running_in(files)
+        let offered = offer()
+        let why = obstacle(job, running, ahead, offered)
+        if why.is_none() {
+            let started = Job { since: now, ..job.clone() }
+            if take_slot(directory, started, running, offered.slots)? is .Some(path) {
+                if job.turn is .Some(turn) { remove(std.path.join(directory, "reserved-$turn.hold"))? }
+                return .Taken(path)
+            }
+        }
+        if !is_waiting {
+            is_waiting = true
+            let _ = create(place, .Some(job.clone()))?
+            // A job that took a slot in between is counted.
+            on_wait(reason(job, why ?? .Slot, running_in(entries(directory)?), ahead.len(), offered))
+        }
+        loop {
+            let wake = sleeper.sleep(beat_at.saturating_sub(std.sys.Clock.now()))?
+            if wake is .Signal(signal) { return .Stopped(signal) }
+            if wake is .Bell { quiet(bell) }
+            // The drafts of others ring too, and change nothing.
+            let next = entries(directory)?
+            let is_time = std.sys.Clock.now() >= beat_at
+            if is_time {
+                beat(place)
+                beat_at = std.sys.Clock.now() + BEAT_NS
+            }
+            if is_time || next != files {
+                files = next
+                break
+            }
+        }
+    }
+}

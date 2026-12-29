@@ -1,0 +1,145 @@
+/// What a person asked for.
+namespace state
+
+@derive(Copy, Eq, Show, std.Json)
+pub enum IntentState { Open, Closed }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Source { User, Addition }
+
+/// Why the root added a criterion.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Why { Checkable, Guardrail }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Judged { Metric, Check, Rubric, Observation }
+
+/// A criterion of a goal. Up to 0.5.1 the target was called `threshold`.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct GoalCriterion {
+    pub id: str
+    pub text: str
+    pub source: Source
+    @std.Json(omit_empty)
+    pub why: Option<Why>
+    pub kind: Judged
+    @std.Json(omit_empty, alias: "threshold")
+    pub target: Option<str>
+    @std.Json(omit_empty)
+    pub stretch: Option<str>
+}
+
+/// Where the work stood before it began, at one revision.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Baseline {
+    pub summary: str
+    pub evidence: str
+    @std.Json(omit_empty)
+    pub sha: Option<str>
+    pub revision: u64
+    pub at: str
+}
+
+/// What "better" means for an Intent. `issued` counts the ids ever given, so none is given twice.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Goal {
+    pub criteria: Vec<GoalCriterion>
+    pub issued: u64
+    pub assumptions: Vec<str>
+    @std.Json(omit_empty)
+    pub baseline: Option<Baseline>
+}
+
+/// The person's word to leave a record out of the reminders for a number of idle stops.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Snooze {
+    pub stops: u64
+    pub user_answer: str
+    pub at: str
+}
+
+/// The person's word to leave an Intent open and never remind of it.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Parked {
+    pub reason: str
+    pub user_answer: str
+    pub at: str
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Intent {
+    pub id: str
+    pub slug: str
+    pub objective: str
+    pub requirements: Vec<str>
+    pub revision: u64
+    pub state: IntentState
+    @std.Json(omit_empty)
+    pub close_reason: Option<str>
+    @std.Json(omit_empty)
+    pub status: Option<str>
+    @std.Json(omit_empty)
+    pub ship: Option<str>
+    @std.Json(omit_empty)
+    pub goal: Option<Goal>
+    @std.Json(omit_empty)
+    pub snooze: Option<Snooze>
+    @std.Json(omit_empty)
+    pub parked: Option<Parked>
+    @std.Json(omit_empty)
+    pub council: Option<Vec<CouncilStep>>
+    pub created_at: str
+}
+
+priv fn snooze_fault(snooze: Option<Snooze>) -> Option<str> {
+    let .Some(it) = snooze else { return .None }
+    if it.stops < 1 || it.stops > 100 || is_blank(it.user_answer) || !is_moment(it.at) { return .Some("the snooze is not valid") }
+    .None
+}
+
+priv fn goal_fault(goal: Option<Goal>) -> Option<str> {
+    let .Some(it) = goal else { return .None }
+    let ids: Set<str> = Set.new()
+    for criterion in it.criteria {
+        if !is_numbered('c', criterion.id) || (std.num.parse_u64(criterion.id[1..]) ?? std.u64.MAX) > it.issued {
+            return .Some("a goal criterion has an id that was never given")
+        }
+        if !ids.insert(criterion.id.clone()) { return .Some("two goal criteria have one id") }
+        if (criterion.source == .Addition) != criterion.why.is_some() { return .Some("only an addition says why it was added") }
+        if criterion.stretch.is_some() && criterion.target.is_none() { return .Some("a stretch goes with a target") }
+        let is_unsaid = (criterion.target is .Some(target) && is_blank(target)) || (criterion.stretch is .Some(stretch) && is_blank(stretch))
+        if is_blank(criterion.text) || is_unsaid { return .Some("a text of a goal criterion is blank") }
+    }
+    if is_any_blank(it.assumptions) { return .Some("an assumption is blank") }
+    if it.baseline is .Some(baseline) {
+        let is_unsaid = is_blank(baseline.summary) || is_blank(baseline.evidence) || (baseline.sha is .Some(sha) && is_blank(sha))
+        if is_unsaid || baseline.revision < 1 || !is_moment(baseline.at) { return .Some("the baseline is not valid") }
+    }
+    .None
+}
+
+impl Record for Intent {
+    fn fault(it: Intent) -> Option<str> {
+        if !is_id("intent", it.id) || !is_slug(it.slug) { return .Some("the id or the slug is not valid") }
+        if is_blank(it.objective) || is_any_blank(it.requirements) { return .Some("a text is blank") }
+        if (it.close_reason is .Some(reason) && is_blank(reason)) || (it.status is .Some(status) && is_blank(status)) { return .Some("a text is blank") }
+        if (it.state == .Closed) != it.close_reason.is_some() { return .Some("a closed Intent says why it closed, and an open one does not") }
+        if it.revision < 1 || !is_moment(it.created_at) { return .Some("the revision or the time is not valid") }
+        if it.ship is .Some(ship) && !is_ship(ship) { return .Some("ship is no version, future or whenever") }
+        if it.parked is .Some(parked) && (is_blank(parked.reason) || is_blank(parked.user_answer) || !is_moment(parked.at)) {
+            return .Some("the park is not valid")
+        }
+        if goal_fault(it.goal) is .Some(why) { return .Some(why) }
+        if snooze_fault(it.snooze) is .Some(why) { return .Some(why) }
+        council_fault(it.council)
+    }
+}

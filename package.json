@@ -1,16 +1,17 @@
 {
   "name": "holyagent",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "private": true,
   "description": "HolyAgent: a root agent that plans work as Intents and Assignments and delegates it to specialists.",
   "license": "Apache-2.0",
   "bin": {
-    "holyagent": "./packages/integrations/pi/dist/scripts/holyagent-public-bin.js",
-    "holyagent-cli": "./packages/integrations/pi/dist/scripts/holyagent-cli-bin.js"
+    "holyagent": "./pkg/integrations/pi/dist/scripts/holyagent-public-bin.js",
+    "holyagent-cli": "./pkg/integrations/pi/dist/scripts/holyagent-cli-bin.js"
   },
   "workspaces": [
-    "packages/*",
-    "packages/integrations/*"
+    "apps/*",
+    "pkg/*",
+    "pkg/integrations/*"
   ],
   "type": "module",
   "scripts": {
@@ -41,14 +42,14 @@
   },
   "pi": {
     "extensions": [
-      "./packages/integrations/pi/dist/extensions"
+      "./pkg/integrations/pi/dist/extensions"
     ],
     "prompts": [
-      "./packages/integrations/pi/dist/prompts"
+      "./pkg/integrations/pi/dist/prompts"
     ],
     "subagents": {
       "agents": [
-        "./packages/integrations/pi/dist/agents"
+        "./pkg/integrations/pi/dist/agents"
       ]
     }
   },

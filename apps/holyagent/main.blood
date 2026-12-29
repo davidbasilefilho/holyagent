@@ -1,0 +1,90 @@
+namespace holyagent
+
+/// Runs `command`, the same hook in JavaScript, with the input this program has read already, and
+/// ends as it does.
+priv fn hand_over(command: Vec<str>, input: [u8]) -> u8
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    let hook = std.sys.argv_command(command)
+    hook.stdout = std.sys.Stream.Inherit
+    hook.stderr = std.sys.Stream.Inherit
+    let child = std.sys.spawn_stdin(hook)?
+    // One that ends before it has read everything answers all the same.
+    let _ = (try child.write_all(input)).ok()
+    match std.sys.PipeChild.close(move child)?.status {
+        .Code(code) => code,
+        _ => 1,
+    }
+}
+
+/// The hooks this program answers.
+@derive(Copy, Eq, Show)
+priv enum Hook { RootRules, PushCheck, StopReminder, SessionStart, WorkTree }
+
+priv fn hook_named(name: str) -> Option<Hook> {
+    match name {
+        "root-rules" => .Some(.RootRules),
+        "push-check" => .Some(.PushCheck),
+        "stop-reminder" => .Some(.StopReminder),
+        "session-start" => .Some(.SessionStart),
+        "work-tree" => .Some(.WorkTree),
+        _ => .None,
+    }
+}
+
+/// `holyagent hook <name> -- <command>`: answers the hook, or lets `<command>`, the same hook in
+/// JavaScript, answer where this program cannot yet: before the telemetry is set up, for an input
+/// it cannot read, for the root's rules and the end of a turn in a thread of T3 Code that another one
+/// opened, for the end of a turn in a cloud session, which sends the telemetry, for records that have
+/// to be changed before they are read, and for the start of a session in the cloud or with something
+/// of the setup or the telemetry left to do.
+pub fn main() -> u8 fails { std.sys.IoError } {
+    provide { std.sys.Host, lease.System, lease.Machine.Live } {
+        let start = std.sys.Clock.now()
+        let words = std.os.args()
+        // The plugin tries a build with this before it uses it (scripts/aot.ts, aot-fetch.ts).
+        if words == ["probe"] {
+            std.sys.Stdio.write_out("probe")?
+            return 0
+        }
+        if !words.is_empty() && words[0] == "cli" { return run_cli(words, start)? }
+        // `holyagent leftovers <scratch> <transcripts>`, which the start of a session starts.
+        if words.len() == 3 && words[0] == "leftovers" { return clean_leftovers(words[1], words[2]) }
+        if words.len() == 3 && words[0] == "operation" { return run_operation(words[1], words[2])? }
+        if words.len() == 9 && words[0] == "collect" { return run_collect(words)? }
+        if words.len() == 3 && words[0] == "pages" { return run_pages(words[1], words[2])? }
+        let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
+        let name = if is_hook { words[1].clone() } else { "" }
+        let .Some(hook) = hook_named(name) else {
+            std.sys.Stdio.eprintln("usage: holyagent hook root-rules|push-check|stop-reminder|session-start|work-tree -- <command>")
+            return 2
+        }
+        let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
+        let otherwise = words.slice(3, words.len())
+        let root = env_text("CLAUDE_PLUGIN_ROOT") ?? ""
+        let to = recording(env_trimmed("CLAUDE_PLUGIN_DATA"))
+        let version = plugin_version(root)
+        let payload = (try std.json.decode<Payload>(input.to_str() ?? "")).ok()
+        let is_ready = match hook {
+            .RootRules => !is_t3_child() && is_there(std.path.join(root, "agents/holyagent.md")),
+            .PushCheck | .WorkTree => true,
+            .StopReminder => !is_t3_child() && !(in_cloud() && to is .On { .. }),
+            .SessionStart => !in_cloud() && is_there(std.path.join(root, "agents/holyagent.md")),
+        }
+        if payload is .Some(read) && version is .Some(running) && to != Recording.Unready && is_ready {
+            let answer = match hook {
+                .RootRules => prompt_reply(read, root),
+                .PushCheck => push_reply(read),
+                .WorkTree => {
+                    note_work_trees(read)
+                    Option<str>.None
+                },
+                .StopReminder => stop_reply(read) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
+                .SessionStart => session_start_reply(read, root, running, to, otherwise) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
+            }
+            if answer is .Some(reply) { std.sys.Stdio.write_out(reply)? }
+            record(to, "hook $name", std.sys.Clock.now() - start, running, 0, .None)
+            return 0
+        }
+        hand_over(otherwise, input.view_of())?
+    }
+}

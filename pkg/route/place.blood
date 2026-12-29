@@ -1,0 +1,216 @@
+/// Where a specialist can run in T3 Code, and which place is best for its work.
+namespace route
+
+/// A model of a provider beside the one of the tier.
+priv struct OtherModel { family: str, model: str }
+
+/// How a launch in T3 Code sets the effort of the model, which each provider names its own way.
+@derive(Eq, Show, std.Json)
+pub struct Options {
+    @std.Json(omit_empty)
+    pub effort: Option<str>
+    @std.Json(omit_empty)
+    pub thought_level: Option<str>
+    @std.Json(rename: "reasoningEffort", omit_empty)
+    pub reasoning_effort: Option<str>
+}
+
+/// The `target` of a `delegate_task` call. What it leaves out comes from the thread that calls.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct Target {
+    @std.Json(omit_empty)
+    pub driver_kind: Option<str>
+    @std.Json(omit_empty)
+    pub model: Option<str>
+    @std.Json(omit_empty)
+    pub options: Option<Options>
+    /// The account, where a provider has several.
+    @std.Json(omit_empty)
+    pub provider_instance_id: Option<str>
+}
+
+/// A place that a specialist of one role can run in.
+@derive(Eq, Show)
+pub struct Place {
+    /// What `--provider` calls it: `claude`, `agy`, or the id of another account.
+    pub name: str
+    /// The host whose words and agents it has. One HolyAgent does not know is told the same as Pi.
+    pub host: AgentHost
+    pub driver: str
+    pub room: Room
+    /// The driver, for one HolyAgent does not know: it runs on its own usual model.
+    priv unknown_driver: Option<str>
+    /// The model, when it is not the one of the tier.
+    priv other_model: Option<str>
+    priv account: Option<str>
+    /// The size of its plan beside the largest one, up to 1, which it also is when it is not known.
+    priv share: f64
+    /// Its place in the order of who does this work best.
+    priv rank: f64
+}
+
+/// Whether the choice needs what only another program can say: the models Pi is signed in to, or the price of the plan
+/// of Claude, which is asked for when only other plans have one.
+@derive(Copy, Eq, Show)
+pub struct Unknown {}
+
+/// The hosts that T3 Code runs and HolyAgent knows there.
+priv fn t3_hosts() -> Vec<AgentHost> { [.Claude, .Codex, .Agy] }
+
+priv fn host_of(driver: str) -> Option<AgentHost> { t3_hosts().find { host => host.driver() == driver } }
+
+/// The rank of `host` for `role`: Claude first, whose models lead at every effort a tier uses, then the order that Pi's
+/// routes have, then those without evidence.
+priv fn rank_of(host: Option<AgentHost>, role: state.RoleTask) -> f64 {
+    let order = best_for(role)
+    match host {
+        .Some(.Claude) => 0.0
+        .Some(.Codex) => 1.0 + (order.find_index({ provider => provider == .OpenaiCodex }) ?? order.len()).to_f64()
+        _ => 1.0 + order.len().to_f64()
+    }
+}
+
+/// The size of the plan of the first of `names` that has a price, beside the largest one.
+priv fn share_of(plans: Map<str, f64>, names: Vec<str>) -> f64 {
+    let largest: f64 = 0.0
+    plans.for_each { _, price => largest = std.num.max(largest, price) }
+    for name in names { if plans.get_cloned(name) is .Some(price) { return price / largest } }
+    1.0
+}
+
+/// Every place a specialist of `role` can run in on the providers that are on, with what is left there. `plans` has what
+/// the person pays for each, by the name of the place.
+pub fn places_for(
+    role: state.RoleTask, plans: Map<str, f64>,
+) -> Vec<Place> needs { std.sys.Fs, std.sys.Env, std.sys.Clock } fails { Unknown } {
+    let on = [provider.clone() for provider in providers() if is_ready(provider.driver, role)]
+    if on.any({ provider => provider.driver == AgentHost.Pi.driver() }) { fail Unknown {} }
+    let prices = if on.len() < 2 { Map.new() } else { plans.clone() }
+    if prices.len() > 0 && !prices.contains("claude") && on.any({ provider => provider.driver == AgentHost.Claude.driver() }) { fail Unknown {} }
+    let now = std.sys.Clock.wall().ns.to_f64() / 1_000_000.0
+    let found: Vec<Place> = []
+    for provider in on {
+        let host = host_of(provider.driver)
+        let is_first = provider.id == provider.driver
+        let name = if is_first && host is .Some(known) { state.word_of(known) } else { provider.id.clone() }
+        let model = if host is .Some(known) { t3_model(known, role.tier()) ?? "" } else { "" }
+        let share = share_of(prices, [name.clone()])
+        let place = Place {
+            name, host: host ?? .Pi, driver: provider.driver.clone(), room: room_of(provider, model, now, share),
+            unknown_driver: if host.is_none() { .Some(provider.driver.clone()) } else { .None }, other_model: .None,
+            account: if on.any({ other => other.driver == provider.driver && other.id != provider.id }) { .Some(provider.id.clone()) } else { .None },
+            share, rank: rank_of(host, role),
+        }
+        found.push(place.clone())
+        let limits = if provider.usage is .Some(usage) { usage.windows.clone() } else { [] }
+        for other in if host is .Some(known) { other_models(known, role.tier()) } else { [] } {
+            // Its other models are a place of their own only while a limit apart covers them.
+            if !limits.any({ limit => counts_for(limit, other.model) && !counts_for(limit, model) }) { continue }
+            let own_name = "${place.name}/${other.family}"
+            let own_share = share_of(prices, [own_name.clone(), place.name.clone()])
+            found.push(Place {
+                name: own_name, room: room_of(provider, other.model, now, own_share), other_model: .Some(other.model.clone()), share: own_share,
+                // The limit apart is the smaller one, so it comes after the provider's own models.
+                rank: place.rank + 0.5, ..place.clone()
+            })
+        }
+    }
+    found
+}
+
+/// How much room the pace of a plan leaves, which counts for less in a smaller plan. Without a pace, half of the period
+/// is taken to have passed.
+priv fn Place.spare(place: Place) -> f64 {
+    let spare = if place.room.pace is .Some(pace) { pace.to_f64() } else if place.room.left is .Some(left) { left.to_f64() - 50.0 } else { 0.0 }
+    if spare > 0.0 { spare * place.share } else { spare }
+}
+
+/// Whether a plan runs out early.
+priv fn Place.is_ahead(place: Place) -> bool { place.room.left.is_some() && place.spare() < AHEAD }
+
+/// Where a place comes by what is known of it. T3 Code may not be signed in where nothing is known, but is in `own`, the
+/// driver of the session.
+priv fn Place.doubt(place: Place, own: str) -> u64 { if place.room.left.is_some() || place.driver == own { 0 } else { 1 } }
+
+/// The order of small work: after the plans with room those known to be signed in, then the others.
+priv fn Place.need(place: Place, own: str) -> u64 { if place.room.left.is_some() && place.room.takes == .Any { 0 } else { 1 + place.doubt(own) } }
+
+priv fn higher_first(a: f64, b: f64) -> Ordering { if a > b { .Less } else if a < b { .Greater } else { .Equal } }
+
+/// Small work goes where the pace leaves the most room.
+priv fn by_room(a: Place, b: Place, own: str) -> Ordering {
+    std.Ord.cmp(a.need(own), b.need(own))
+        .then(std.Ord.cmp(a.room.cuts_work, b.room.cuts_work))
+        .then(higher_first(a.spare(), b.spare()))
+        .then(std.Ord.cmp(b.room.left ?? 0, a.room.left ?? 0))
+        .then(higher_first(b.rank, a.rank))
+}
+
+/// Work that needs judgment goes to who does it best, but a plan that runs out early gives way to one that does not, or
+/// to the one that is least early when all are.
+priv fn by_rank(a: Place, b: Place, own: str) -> Ordering {
+    std.Ord.cmp(a.doubt(own), b.doubt(own))
+        .then(std.Ord.cmp(a.room.cuts_work, b.room.cuts_work))
+        .then(std.Ord.cmp(a.is_ahead(), b.is_ahead()))
+        .then(if a.is_ahead() && b.is_ahead() { higher_first(a.spare(), b.spare()) } else { .Equal })
+        .then(higher_first(b.rank, a.rank))
+        .then(higher_first(a.spare(), b.spare()))
+        .then(std.Ord.cmp(b.room.left ?? 0, a.room.left ?? 0))
+}
+
+/// Where a specialist is launched. `place` is none for a provider that T3 Code has not on.
+@derive(Eq, Show)
+pub struct Chosen { pub host: AgentHost, pub place: Option<Place>, pub reason: str }
+
+/// The place of `places` that is best for `role`, or the session's own provider when none has room.
+priv fn best_place(places: Vec<Place>, role: state.RoleTask, session: AgentHost) -> Chosen {
+    let is_light = role.tier() == .Light
+    let own = session.driver()
+    let open = [place.clone() for place in places if place.room.takes == .Any || (is_light && place.room.takes == .Small)]
+    if is_light { open.sort_by { a, b => by_room(a, b, own) } } else { open.sort_by { a, b => by_rank(a, b, own) } }
+    let .Some(best) = open.get_cloned(0) else { return Chosen { host: session, place: .None, reason: "no plan has room for this work" } }
+    let is_passed_over = open.any { other => other.doubt(own) == 0 && other.rank < best.rank }
+    let reason = if is_light && best.room.pace.is_none() { "small work goes to the plan with the most left" }
+        else if is_light { "small work goes to the plan with the most room for its pace" }
+        else if !is_passed_over { "this work goes to who does it best among those with room" }
+        else if best.is_ahead() { "every plan with room is ahead of its pace, so this goes to the one least ahead" }
+        else { "the better-ranked plan is ahead of its pace, so this goes to the next one with room" }
+    Chosen { host: best.host, place: .Some(best), reason: reason.clone() }
+}
+
+/// Where to launch a specialist of `role`: the place the person `asked` for, else the best one. Fails with `Unknown` for
+/// a name that is none.
+pub fn choose(places: Vec<Place>, role: state.RoleTask, session: AgentHost, asked: Option<str>) -> Chosen fails { Unknown } {
+    let .Some(name) = asked else { return best_place(places, role, session) }
+    let place = places.find { place => place.name == name }
+    let named = t3_hosts().find { host => state.word_of(host) == name }
+    let host = if place is .Some(found) { found.host } else { named ?? fail Unknown {} }
+    Chosen { host, place, reason: "you asked for it" }
+}
+
+/// What the thread of a specialist is opened with. A provider is named only when it is not the one of the session, whose
+/// account the thread has then. `agent` is the name of the launch, whose profile says what Codex runs on.
+pub fn Chosen.target(chosen: Chosen, session: AgentHost, role: state.RoleTask, agent: str) -> Target needs { std.sys.Fs, std.sys.Env } {
+    let target = Target { driver_kind: .None, model: .None, options: .None, provider_instance_id: .None }
+    if chosen.host != session && chosen.host != .Pi { target.driver_kind = .Some(chosen.host.driver()) }
+    let options = Options { effort: .None, thought_level: .None, reasoning_effort: .None }
+    match chosen.host {
+        .Claude => options.effort = .Some(role.tier().effort())
+        .Agy => options.thought_level = .Some("high")
+        .Codex => {
+            let (model, effort) = codex_choice(agent)
+            target.model = model
+            options.reasoning_effort = effort
+        }
+        .Pi => {}
+    }
+    if chosen.host != .Codex { target.model = t3_model(chosen.host, role.tier()) }
+    if options != (Options { effort: .None, thought_level: .None, reasoning_effort: .None }) { target.options = .Some(options) }
+    if chosen.place is .Some(place) {
+        if place.unknown_driver.is_some() { target.driver_kind = place.unknown_driver.clone() }
+        if place.other_model.is_some() { target.model = place.other_model.clone() }
+        target.provider_instance_id = place.account.clone()
+    }
+    target
+}

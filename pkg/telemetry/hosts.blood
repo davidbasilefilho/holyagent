@@ -1,0 +1,22 @@
+/// What is different for each host: which session a file is of, and how it is read. A host that is to be read as well is
+/// added to these three, and nothing else has to know of it.
+namespace telemetry
+
+/// Whether this package can read the sessions of a host yet.
+pub fn Harness.is_read(harness: Harness) -> bool { harness == .Claude }
+
+/// The id of the session that the file at `path` in the folder of a host is of, and whether it is of a subagent.
+priv fn session_at(harness: Harness, path: str) -> (str, bool) {
+    match harness {
+        .Claude => claude_session_at(path)
+        _ => (path.clone(), false)
+    }
+}
+
+/// Tells `story` what happened in a file of a session.
+priv fn read_transcript(harness: Harness, mut story: Story, file: Transcript) -> () needs { std.sys.Fs } fails { usage.Unreadable } {
+    match harness {
+        .Claude => read_claude(mut story, file.path, file.is_agent)?
+        _ => fail usage.Unreadable {}
+    }
+}

@@ -1,0 +1,254 @@
+/// The operations by name, for the tools of a host: JSON in, JSON out. A command reads its arguments into the same
+/// requests and calls the same functions.
+namespace core
+
+/// An Intent with what is recorded beside it.
+@derive(std.Json)
+priv struct RecordsBeside {
+    links: state.Links
+    @std.Json(omit_empty)
+    spend: Option<state.Spend>
+}
+
+/// The records that the end of an Intent changed, beside it.
+@derive(std.Json)
+priv struct ClosedRecords {
+    intent: state.Intent
+    intents: Vec<state.Intent>
+    assignments: Vec<state.Assignment>
+    registry: Vec<state.KnownSpecialist>
+    owned: Vec<str>
+    unremoved: Vec<str>
+}
+
+/// The Intents, without `activeIntent` when none is in use.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct ListedIntents {
+    intents: Vec<state.Intent>
+    @std.Json(omit_empty)
+    active_intent: Option<str>
+}
+
+@derive(std.Json)
+priv struct Noticed {
+    @std.Json(omit_empty)
+    notice: Option<str>
+}
+
+/// Where a dispatch works and what it launches, beside the Assignment.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct DispatchPlace { id: Option<str>, work_tree: Option<str>, provider: Option<str> }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct PlaceJson {
+    root: str
+    @std.Json(omit_empty)
+    branch: Option<str>
+    threads_own: bool
+}
+
+/// What the launch of a host gets. `directive` is what the tier of the role stands for.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct DispatchJson {
+    assignment: state.Assignment
+    directive: Directive
+    assignments: Vec<state.Assignment>
+    brief_path: str
+    work_tree: PlaceJson
+    prompt: str
+    agent: str
+    launch: LaunchModel
+    @std.Json(omit_empty)
+    note: Option<str>
+}
+
+@derive(std.Json)
+priv struct Directive { agent: str, model: str, effort: str }
+
+@derive(std.Json)
+priv struct LaunchModel {
+    @std.Json(omit_empty)
+    model: Option<str>
+    @std.Json(omit_empty)
+    effort: Option<str>
+}
+
+/// The work that `input` says to start: an Assignment by its id, or a new one.
+priv fn dispatch_in(input: std.json.Value) -> Dispatch fails { NotHere } {
+    let it = request<DispatchPlace>(input)?
+    let rest = without(without(input, "workTree"), "provider")
+    let work: state.Work = if it.id.is_some() { .Planned(request<Reference>(rest)?.id) } else { .New(request<state.AssignmentDraft>(rest)?) }
+    Dispatch { work, work_tree: it.work_tree, provider: it.provider }
+}
+
+priv fn dispatch_json(it: Dispatched) -> DispatchJson {
+    let role = it.assignment.role_task
+    let launch = it.launch
+    let tier = role.tier()
+    let model = if launch.model is .Some(choice) { LaunchModel { model: .Some(choice.model.clone()), effort: .Some(choice.effort.clone()) } } else {
+        LaunchModel { model: .None, effort: .None }
+    }
+    DispatchJson {
+        assignment: it.assignment.clone(), directive: Directive { agent: route.agent_for(role), model: tier.model(), effort: tier.effort() }
+        assignments: [it.assignment.clone()], brief_path: launch.brief_path.clone(), prompt: launch.prompt.clone(), agent: launch.agent.clone()
+        work_tree: PlaceJson { root: launch.where.root.clone(), branch: launch.where.branch.clone(), threads_own: launch.where.known.is_some() }
+        launch: model, note: launch.note.clone()
+    }
+}
+
+/// An input without fields.
+@derive(Copy, std.Json)
+@std.Json(deny_unknown_fields)
+priv struct Nothing {}
+
+/// Which file to save a hillclimb from.
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
+priv struct FromFile { from: str }
+
+@derive(Copy, std.Json)
+priv struct Forced { force: bool = false }
+
+/// Whether `value` says `null` anywhere.
+priv fn says_null(value: std.json.Value) -> bool {
+    match value {
+        .Null => return true
+        .List { items } => { for i in 0..items.len() { if says_null(items[i]) { return true } } }
+        .Object { values, .. } => { for i in 0..values.len() { if says_null(values[i]) { return true } } }
+        _ => {}
+    }
+    false
+}
+
+/// `object` without the field `key`.
+priv fn without(object: std.json.Value, key: str) -> std.json.Value {
+    let .Object { keys, values } = object else { return object.clone() }
+    let fields = ["${std.json.encode(keys[i])}:${values[i].encode()}" for i in 0..keys.len() if keys[i] != key]
+    std.json.Value.parse("{${std.text.join(fields, ",")}}") ?? .Null
+}
+
+/// The request that `input` says. A `null` is no value of a field, though an `Option` would take it for an absent one.
+priv fn request<T: std.Json>(input: std.json.Value) -> T fails { NotHere } {
+    if says_null(input) { fail NotHere {} }
+    std.json.decode<T>(input.encode()) catch { std.json.Bad { .. } => fail NotHere {} }
+}
+
+/// `input` where `null` clears the field `key`, and whether it does. The request says so in a field of its own, `flag`,
+/// which no caller gives.
+priv fn cleared(input: std.json.Value, key: str, flag: str) -> (std.json.Value, bool) fails { NotHere } {
+    if input.get_view(flag).is_some() { fail NotHere {} }
+    if input.get_view(key) is .Some(value) && value.is_null() { return (without(input, key), true) }
+    (input.clone(), false)
+}
+
+/// The fields of two objects in one.
+priv fn joined<A: std.Json, B: std.Json>(a: A, b: B) -> str {
+    let first = std.json.encode(a)
+    let more = std.json.encode(b)
+    if more == "{}" { first } else { "${first[..first.len() - 1]},${more[1..]}" }
+}
+
+priv fn hillclimb_to_save(input: std.json.Value) -> (HillclimbSource, bool) fails { NotHere } {
+    let force = std.json.decode<Forced>(input.encode()) catch { std.json.Bad { .. } => fail NotHere {} }
+    let said = without(input, "force")
+    let source: HillclimbSource = if said.get_view("from").is_some() { .File(request<FromFile>(said)?.from) } else { .Written(request<state.HillclimbDraft>(said)?) }
+    (source, force.force)
+}
+
+/// Does the operation `name` with `input`, a JSON object, and answers JSON. Fails with `NotHere` for a name or an input
+/// it does not know. A choice of where the records are and the words of a person need an approval that a tool cannot
+/// show, so only the command line takes them.
+pub fn Context.operate(context: Context, name: str, input: str) -> str
+    needs { Disk, lease.Machine, lease.System } fails { NotHere, std.sys.IoError, std.Malformed, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Obstacle, state.Refused, state.NoCommit, Failure } {
+    let given = std.json.Value.parse(input) catch { std.json.Bad { .. } => fail NotHere {} }
+    match name {
+        "intent create" => {
+            let created = context.create_intent(request<state.IntentDraft>(given)?)?
+            joined(created.intent, Noticed { notice: created.notice })
+        }
+        "intent show" => {
+            let found = context.show_intent(request<Choice>(given)?)?
+            joined(found.intent, RecordsBeside { links: found.links, spend: found.spend })
+        }
+        "intent list" => {
+            let _ = request<Nothing>(given)?
+            let found = context.list_intents()?
+            std.json.encode(ListedIntents { intents: found.intents, active_intent: found.active_intent })
+        }
+        "intent update" => {
+            let (said, clears_ship) = cleared(given, "ship", "clearsShip")?
+            std.json.encode(context.update_intent(state.IntentUpdate { clears_ship, ..request<state.IntentUpdate>(said)? })?)
+        }
+        "intent baseline" => std.json.encode(context.record_baseline(request<state.BaselineDraft>(given)?)?)
+        "intent close" => {
+            let closed = context.close_intent(request<IntentClosing>(given)?)?
+            std.json.encode(ClosedRecords {
+                intents: [closed.intent.clone()], intent: closed.intent, assignments: closed.dropped, registry: closed.registry,
+                owned: closed.owned, unremoved: closed.unremoved,
+            })
+        }
+        "intent reopen" => std.json.encode(context.reopen_intent(request<Choice>(given)?)?)
+        "intent use" => std.json.encode(context.use_intent(request<Reference>(given)?)?)
+        "assignment create" => std.json.encode(context.create_assignment(request<state.AssignmentDraft>(given)?)?)
+        "assignment update" => {
+            let (said, clears_follow_up) = cleared(given, "followUpOf", "clearsFollowUp")?
+            std.json.encode(context.update_assignment(state.AssignmentUpdate { clears_follow_up, ..request<state.AssignmentUpdate>(said)? })?)
+        }
+        // In a thread of T3 Code more is told, which only the command line prints.
+        "assignment dispatch" => {
+            if context.host.is_in_thread() { fail NotHere {} }
+            std.json.encode(dispatch_json(context.dispatch(dispatch_in(given)?)?))
+        }
+        "assignment start" => std.json.encode(context.start_assignment(request<DirectStart>(given)?)?)
+        "assignment record" => std.json.encode(context.record_launch(request<LaunchRecord>(given)?)?.assignment)
+        "assignment show" => std.json.encode(context.show_assignment(request<Reference>(given)?)?)
+        "assignment list" => std.json.encode(context.list_assignments(request<AssignmentFilter>(given)?)?)
+        "assignment close" => {
+            let ended = context.close_assignment(request<AssignmentClosing>(given)?)?
+            joined(ended.assignment, Noticed { notice: ended.notice })
+        }
+        "assignment accept" => {
+            let ended = context.accept_assignment(request<Accepting>(given)?)?
+            joined(ended.assignment, Noticed { notice: ended.notice })
+        }
+        "assignment reports" => std.json.encode(context.save_reports(request<Journal>(given)?)?)
+        "hillclimb save" => {
+            let (source, is_forced) = hillclimb_to_save(given)?
+            std.json.encode(context.save_hillclimb(source, is_forced)?)
+        }
+        "hillclimb list" => {
+            let _ = request<Nothing>(given)?
+            std.json.encode(context.list_hillclimbs()?)
+        }
+        "hillclimb show" => std.json.encode(context.show_hillclimb(request<HillclimbName>(given)?)?)
+        "hillclimb remove" => std.json.encode(context.remove_hillclimb(request<HillclimbChange>(given)?)?)
+        "hillclimb start" => std.json.encode(context.start_hillclimb(request<HillclimbChange>(given)?)?)
+        "plan" => {
+            let _ = request<Nothing>(given)?
+            std.json.encode(context.plan()?)
+        }
+        "status" => {
+            let _ = request<Nothing>(given)?
+            std.json.encode(context.status()?)
+        }
+        "reconcile" => {
+            let _ = request<Nothing>(given)?
+            std.json.encode(context.reconcile()?)
+        }
+        "state mode" => {
+            let it = request<ModeInput>(given)?
+            if it.mode.is_some() { fail NotHere {} }
+            std.json.encode(context.state_mode(it)?.view)
+        }
+        "state branch" => {
+            let it = request<BranchInput>(given)?
+            if it.branch.is_some() { fail NotHere {} }
+            std.json.encode(context.state_branch(it)?.view)
+        }
+        _ => fail NotHere {}
+    }
+}

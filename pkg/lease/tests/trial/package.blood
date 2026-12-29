@@ -1,0 +1,8 @@
+/// A program that lets a test start jobs of this package beside those of the JavaScript version.
+Package {
+    name: "lease_trial"
+    entry: "lease_trial.main"
+    caps: [.Fs, .Clock, .Env, .Process, .Stdio]
+    ffi: Ffi {}
+    deps: [Dep { name: "lease", allow_ffi: true }]
+}

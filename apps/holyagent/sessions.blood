@@ -1,0 +1,72 @@
+namespace holyagent
+
+/// What a file that says something about a session could not be made for.
+@derive(Copy, Eq, Show)
+priv struct NoMarkers {}
+
+/// Whether `id` can be the name of a file: letters, digits, `_`, `.` and `-`, at most 80 and not
+/// dots alone.
+priv fn is_session_id(id: str) -> bool {
+    let dots = true
+    for c in std.bytes.of_str(id) {
+        if !is_word(c) && c != '.' && c != '-' { return false }
+        if c != '.' { dots = false }
+    }
+    id.len() > 0 && id.len() <= 80 && !dots
+}
+
+/// The folder of the markers, made private when it is missing. It is in the temporary folder,
+/// which other accounts can write to, so a folder that is a link, is another account's or is open
+/// to others is refused.
+priv fn markers() -> str needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
+    let uid = std.os.current_euid() ?? 0
+    let folder = std.path.join(temporary_folder(["TMPDIR", "TMP", "TEMP"]), "holyagent-sessions-$uid")
+    // One that is there already is checked as a new one is, and one that could not be made is not there.
+    let _ = (try std.sys.Fs.create_dir_mode(folder, 0o700)).ok()
+    let .Some(found) = (try std.os.lstat(folder)).ok() else { fail NoMarkers {} }
+    let mode = std.sys.stat_mode(found)
+    let folder_kind: u16 = 0o040000
+    let kinds: u16 = 0o170000
+    let others: u16 = 0o022
+    if mode & kinds != folder_kind || mode & others != 0 || std.sys.stat_uid(found) != uid { fail NoMarkers {} }
+    folder
+}
+
+/// Makes the marker `name`: true for the one call that made it, also when several race.
+priv fn claim(name: str) -> bool needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers } {
+    let file = std.path.join(markers()?, name)
+    try {
+        let fd = std.sys.Fs.open(file, std.sys.OpenHow.CreateNew)?
+        std.sys.Fs.close_quiet(move fd)
+        true
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.Exists, .. } => false,
+        std.sys.IoError { .. } => fail NoMarkers {},
+    }
+}
+
+/// Writes down the version or the folder a session started with, for `started_with`.
+priv fn mark_started(session: str, copy: str) -> () needs { std.sys.Env, std.sys.Fs, std.os.Libc } fails { NoMarkers, std.sys.IoError } {
+    let file = std.path.join(markers()?, "$session.started")
+    if std.sys.Fs.exists(file)? { std.sys.Fs.remove(file)? }
+    let fd = std.sys.Fs.open(file, std.sys.OpenHow.CreateNew)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, copy)?
+}
+
+/// The version or the folder a session started with, as its start wrote it down.
+priv fn started_with(session: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    marker_text("$session.started", 80)
+}
+
+/// What the marker `name` says in its first `longest` bytes, or nothing when it is missing or empty.
+priv fn marker_text(name: str, longest: u64) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    let folder = markers() catch { NoMarkers {} => return .None }
+    let file = std.path.join(folder, name)
+    let fd = std.sys.Fs.open(file, std.sys.OpenHow.Read) catch { std.sys.IoError { .. } => return .None }
+    defer std.sys.Fs.close_quiet(move fd)
+    let bytes = std.bytes.Bytes.new()
+    let _ = std.sys.Fs.read_at(fd, 0, longest, mut bytes) catch { std.sys.IoError { .. } => return .None }
+    let text = std.text.from_utf8_lossy(bytes.view_of())
+    if text.trim().is_empty() { .None } else { .Some(text.trim().clone()) }
+}

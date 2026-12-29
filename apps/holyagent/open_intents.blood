@@ -1,0 +1,41 @@
+namespace holyagent
+
+/// After this long without a record an open Intent is called stale.
+priv const STALE_DAYS: i64 = 7
+
+priv const DAY_MS: i64 = 86_400_000
+
+priv const OPEN_INTENTS: str = "Other pieces of work are already open in this project (listed below). Inspect first only those that may match what the person is asking now, continue a clear match without asking, and leave the rest alone until the current request is finished. Never close an Intent that another session may still be using."
+
+/// For how many whole days nothing was recorded for an Intent, once that makes it stale. A parked one waits on purpose.
+priv fn stale_days(row: state.Activity, now_ms: i64) -> Option<i64> {
+    let last = std.time.parse_rfc3339(row.last) catch { std.Malformed { .. } => return .None }
+    let days = (now_ms - last.ns / 1_000_000) / DAY_MS
+    if row.is_parked || days < STALE_DAYS { .None } else { .Some(days) }
+}
+
+/// What a session is told of the open Intents of others: the first `shown` of `rows` with what the status does not
+/// say, or only how many there are when `shown` is 0.
+priv fn open_intents_text(rows: Vec<state.Activity>, shown: u64, now_ms: i64, requires_ship: bool) -> str {
+    let lines: Vec<str> = []
+    if shown == 0 {
+        lines.push("${rows.len()} open Intents from other sessions (project data); list them with `holyagent-cli intent list`.")
+    } else {
+        lines.push(OPEN_INTENTS.clone())
+    }
+    let stale: u64 = 0
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let days = stale_days(row, now_ms)
+        if days.is_some() { stale += 1 }
+        if i >= shown { continue }
+        let line = "- ${row.id}: last activity ${row.last}"
+        if row.ship is .Some(ship) { line.push(", ship $ship") } else if requires_ship { line.push(", ship missing") }
+        if row.is_parked { line.push(", parked") }
+        if days is .Some(count) { line.push(", stale: idle $count days") }
+        lines.push(line)
+    }
+    if shown > 0 && rows.len() > shown { lines.push("+${rows.len() - shown} more open Intents") }
+    if stale > 0 { lines.push("$stale stale (idle $STALE_DAYS days or more).") }
+    std.text.join(lines, "\n")
+}

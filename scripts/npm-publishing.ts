@@ -27,6 +27,12 @@ const RegistryVersion = open({
   version: Schema.String,
   dist: open({ integrity: Schema.String }),
 })
+// npm 12 answers `view --json` with a list, older ones with the version alone.
+const RegistryAnswer = Schema.fromJsonString(
+  Schema.Union([RegistryVersion, Schema.Tuple([RegistryVersion])]),
+)
+const registered = (answer: string) =>
+  Effect.map(decode(RegistryAnswer, answer), (found) => ("name" in found ? found : found[0]))
 const RegistryError = open({ error: open({ code: Schema.Literal("E404") }) })
 const GitObject = open({ object: open({ type: Schema.String, sha: Schema.String }) })
 const BranchHead = open({
@@ -48,14 +54,14 @@ const isPrereleaseChannel = Schema.is(PrereleaseChannel)
 export const readbackAttempts = 40
 
 /** The folder of the main package, `holyagent`, relative to the repository root. */
-export const MAIN_PACKAGE_DIRECTORY = "packages/integrations/pi/dist"
+export const MAIN_PACKAGE_DIRECTORY = "pkg/integrations/pi/dist"
 
 /**
  * The folder of the standalone skills package, relative to the repository root. It is published in
  * the same run as the main package, and unlike it has no dev channel history to resume from, so a
  * repeated run accepts an exact copy of what the registry already holds.
  */
-export const STANDALONE_PACKAGE_DIRECTORY = "packages/integrations/pi/dist-standalone"
+export const STANDALONE_PACKAGE_DIRECTORY = "pkg/integrations/pi/dist-standalone"
 
 /** The two packages one run publishes to a prerelease channel, always with the same version. */
 const DEV_CHANNEL_PACKAGES = ["pi-holyagent-skills", "holyagent"] as const
@@ -414,7 +420,7 @@ const observeStandalone = (
       if (attempt > 0) yield* waitForReadback
       const lookup = yield* run(["view", spec, "--json"])
       if (lookup.exitCode !== 0) continue
-      const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+      const found = yield* registered(lookup.stdout)
       return yield* confirmExistingPackage(path, manifest.name, manifest.version, found)
     }
     return yield* new PublishError({
@@ -546,7 +552,7 @@ export const publishArtifact = (
       }
       return true
     }
-    const found = yield* decode(Schema.fromJsonString(RegistryVersion), lookup.stdout)
+    const found = yield* registered(lookup.stdout)
     // A repeated run finds the standalone package already published: it is the same artifact when the
     // registry's integrity is the tarball's. Another run wrote it, so this call wrote nothing.
     if (standalone) {

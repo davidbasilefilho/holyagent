@@ -124,7 +124,7 @@ describe("HolyAgent at a named commit", () => {
       commit: "a".repeat(40),
       ref: "dev",
       channel: "release",
-      source: "packages/integrations/claude/dist/holyagent",
+      source: "pkg/integrations/claude/dist/holyagent",
       pluginHash: "b".repeat(64),
     })
     expect(buildIdentity({ ...build, version: "0.5.1-dev.20261215.1200.gabcdef1" }).channel).toBe(

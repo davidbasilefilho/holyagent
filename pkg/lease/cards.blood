@@ -1,0 +1,122 @@
+/// The graphics cards of the machine and how much of them is in use, as the system and its drivers say.
+namespace lease
+
+/// A figure the driver of a card does not give is none. Memory is in bytes.
+@derive(Eq, Show)
+pub struct Card {
+    pub name: str
+    pub used: Option<u64>
+    pub total: Option<u64>
+    /// In percent.
+    pub busy: Option<u64>
+}
+
+priv const MIB: u64 = 1024 * 1024
+
+/// How long a program may take to say what it knows of the cards.
+priv const ANSWER_NS: u64 = 10_000_000_000
+
+/// What a program prints, or none when it is missing, fails or takes too long.
+priv fn printed(words: Vec<str>) -> Option<str> needs { std.sys.Process } {
+    let command = std.sys.argv_command(words)
+    command.stdout = .Capture
+    command.stderr = .Null
+    command.timeout_ns = ANSWER_NS
+    let output = (try std.sys.Process.run_status(command)).ok()?
+    if output.status == .Code(0) { .Some(output.stdout.clone()) } else { .None }
+}
+
+priv fn figure(text: str) -> Option<u64> { (try std.num.parse_u64(text.trim())).ok() }
+
+/// Reads the answer of `nvidia-smi`: a name, which may have commas in it, and three figures on each line.
+priv fn nvidia_cards(said: str) -> Vec<Card> {
+    let cards: Vec<Card> = []
+    for line in said.lines() {
+        let parts = line.split(",")
+        if parts.len() < 4 { continue }
+        let end = parts.len() - 3
+        cards.push(Card {
+            name: std.text.join([part.trim() for part in parts.slice(0, end)], ", ")
+            used: figure(parts[end]).map { move mib => mib * MIB }
+            total: figure(parts[end + 1]).map { move mib => mib * MIB }
+            busy: figure(parts[end + 2])
+        })
+    }
+    cards
+}
+
+/// The maker of a card, by its number among those of all devices.
+priv fn maker(vendor: str) -> str {
+    match vendor {
+        "0x1002" => "AMD"
+        "0x8086" => "Intel"
+        "0x10de" => "NVIDIA"
+        _ => "Graphics"
+    }
+}
+
+/// The cards the Linux kernel lists in `folder`, without those of NVIDIA if its own tool has said more of them. The
+/// driver of AMD also says how much is in use; those of Intel and nouveau do not.
+priv fn kernel_cards(folder: str, has_nvidia: bool) -> Vec<Card> needs { std.sys.Fs } {
+    let names = [entry.name.clone() for entry in std.sys.Fs.list(folder) ?? []]
+    names.sort()
+    let cards: Vec<Card> = []
+    for name in names {
+        // A `card0-HDMI-A-1` is a connector of the card.
+        let is_card = name.starts_with("card") && name.len() > 4 && name.skip_bytes(4, std.text.is_ascii_digit) == name.len()
+        if !is_card { continue }
+        let device = std.path.join(folder, "$name/device")
+        let vendor = system_text("$device/vendor").trim()
+        if vendor.is_empty() || (has_nvidia && maker(vendor) == "NVIDIA") { continue }
+        let model = system_text("$device/device").trim()
+        cards.push(Card {
+            name: "${maker(vendor)} card ${"$vendor:$model".replace("0x", "")}"
+            used: figure(system_text("$device/mem_info_vram_used"))
+            total: figure(system_text("$device/mem_info_vram_total"))
+            busy: figure(system_text("$device/gpu_busy_percent"))
+        })
+    }
+    cards
+}
+
+/// What follows `"name" =` in a list of `ioreg`.
+priv fn value_after(entry: str, name: str) -> Option<str> {
+    let key = "\"$name\""
+    let start = (entry.find(key) ?? return .None) + key.len()
+    let rest = entry[start..].trim()
+    if rest.starts_with("=") { .Some(rest[1..].trim().clone()) } else { .None }
+}
+
+priv fn number_of(entry: str, name: str) -> Option<u64> {
+    let value = value_after(entry, name)?
+    figure(value[..value.skip_bytes(0, std.text.is_ascii_digit)])
+}
+
+/// Reads what `ioreg` prints of the graphics accelerators of a Mac. An Apple chip shares the memory of the machine, so
+/// it has a figure for what is in use and none for a total.
+priv fn mac_cards(said: str) -> Vec<Card> {
+    let cards: Vec<Card> = []
+    let entries = "\n$said".split("\n+-o ")
+    for entry in entries.slice(1, entries.len()) {
+        let quoted = (value_after(entry, "model") ?? "").split("\"")
+        let shared = number_of(entry, "In use system memory")
+        let own = number_of(entry, "vramUsedBytes")
+        cards.push(Card {
+            name: quoted.get_cloned(1) ?? entry.split_whitespace().get_cloned(0) ?? "Graphics"
+            used: if own.is_some() { own } else { shared }
+            total: number_of(entry, "VRAM,totalMB").map { move mib => mib * MIB }
+            busy: number_of(entry, "Device Utilization %")
+        })
+    }
+    cards
+}
+
+/// The cards of any maker. None where nothing answers, which does not say that there is no card.
+pub fn cards() -> Vec<Card> needs { std.sys.Fs, std.sys.Process } {
+    if std.os.target() is .MacOs { return mac_cards(printed(["/usr/sbin/ioreg", "-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"]) ?? "") }
+    let query: Vec<str> = ["nvidia-smi", "--query-gpu=name,memory.used,memory.total,utilization.gpu", "--format=csv,noheader,nounits"]
+    let found = nvidia_cards(printed(query) ?? "")
+    let others = kernel_cards("/sys/class/drm", !found.is_empty())
+    found.append_move(move others)
+    found
+}

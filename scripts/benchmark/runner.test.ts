@@ -6,7 +6,7 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { recordRun } from "../../packages/runtime/src/telemetry/record.ts"
+import { recordRun } from "../../pkg/runtime/src/telemetry/record.ts"
 import {
   baselineSetup,
   holyagentSetup,
@@ -993,7 +993,7 @@ describe("the preflight", () => {
         "socat is not installed; the sandbox on Linux and WSL2 needs bubblewrap and socat",
       ])
       const windows = await failure(rig, { preflight: { ...linux, platform: "win32" } })
-      expect(windows.problems[0]).toContain("native Windows has no sandbox")
+      expect(windows.problems[0]).toContain("Windows is not supported")
       const nobun = await failure(rig, {
         preflight: { ...linux, which: (name) => (name === "bun" ? null : "/x") },
       })
@@ -1114,7 +1114,7 @@ describe("telemetry of a run", () => {
             commit: "a".repeat(40),
             ref: "dev",
             channel: "release",
-            source: "packages/integrations/claude/dist/holyagent",
+            source: "pkg/integrations/claude/dist/holyagent",
             pluginHash: "e".repeat(64),
           },
         }
@@ -1140,7 +1140,7 @@ describe("telemetry of a run", () => {
           "intent show",
         ])
         expect((await readdir(join(dir, TELEMETRY_DIR))).toSorted()).toEqual([
-          "events",
+          expect.stringMatching(/^[0-9a-f]{12}$/),
           "machine.json",
         ])
         // The account's telemetry repository and home were not written.
@@ -1173,7 +1173,10 @@ describe("telemetry of a run", () => {
         ])
           expect(await exists(join(holyagent, name))).toBe(true)
         // The raw records and both summaries are in the copy; the transcript is not.
-        expect((await readdir(join(holyagent, "telemetry", "events"))).length).toBe(1)
+        const { id } = JSON.parse(
+          await readFile(join(holyagent, "telemetry", "machine.json"), "utf8"),
+        ) as { id: string }
+        expect((await readdir(join(holyagent, "telemetry", id))).length).toBe(1)
         expect(await exists(join(holyagent, SESSION_FILE))).toBe(false)
         const summary = await Effect.runPromise(
           decodeRoundTelemetry("t", await readFile(join(to, "r1", ROUND_TELEMETRY_FILE), "utf8")),

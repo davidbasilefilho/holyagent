@@ -1,95 +1,53 @@
 # What HolyAgent installs
 
-HolyAgent is a plugin or package for the coding tool you already use, plus a command line that sets it up and checks it. This page lists the pieces, where each one comes from, and what setup and doctor do with them.
+HolyAgent adds a host plugin or package plus two command-line tools: `holyagent` for you to run in your terminal, and `holyagent-cli` for your coding agents to run behind the scenes. HolyAgent never installs system prerequisites or coding hosts themselves.
 
-To install it, start from [INSTALL.md](../../INSTALL.md) or the [quickstart](usage.md#install).
+| Piece                                           | Who installs it                                                               |
+| ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| Node.js LTS, Bun, Git, and `gh`                 | You, via your platform installer ([requirements](../install/requirements.md)) |
+| Claude Code, Codex, T3 Code, Pi, and `agy`      | You, from each vendor                                                         |
+| [Claude Code plugin](../install/claude-code.md) | You, via `claude plugin marketplace add` and `claude plugin install`          |
+| npm `holyagent` CLI and Pi package              | You, via `npm`, `bun`, or `mise`; `holyagent setup pi` registers it with Pi   |
+| [The native program](#the-native-program)       | The Claude Code plugin, in the background at the start of a session           |
+| `ctx7` (Context7 documentation CLI)             | `holyagent setup`, unless you already have it installed                       |
+| Pi capability packages                          | `holyagent setup pi`                                                          |
 
-| Piece                                               | Who installs it                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Node.js, Bun, Git, the GitHub CLI                   | You, with your system's usual installer ([requirements](../install/requirements.md)) |
-| Claude Code, Codex, T3 Code, Pi                     | You, from each vendor                                                                |
-| The [Claude Code plugin](../install/claude-code.md) | You, with two `claude plugin` commands                                               |
-| The Pi package and the `holyagent` commands         | You, with npm, Bun or mise; `holyagent setup pi` registers it with Pi                |
-| ctx7, for looking up documentation                  | `holyagent setup`, unless you already have it                                        |
-| The packages behind Pi's capabilities               | `holyagent setup pi`                                                                 |
+Your personal defaults live in `~/.holyagent/config.json`, and individual projects can override permitted keys in `.holyagent/config.json` ([Settings](settings.md)).
 
-HolyAgent has no installer for the things it needs, and it never installs the coding tools themselves. If T3 Code runs on Windows and does not start Pi through WSL, install Pi and HolyAgent on Windows.
+## The native program
 
-Your defaults go in `~/.holyagent/config.json`, and a project can override them ([configuration](../pi/configuration.md#the-user-level-config)).
+HolyAgent has a program of its own, written in [Blood](https://github.com/anomalyco/blood), that answers most hooks and `holyagent-cli` commands in a few milliseconds without starting Bun. The Claude Code plugin downloads it, checks its checksum, and uses it from then on; Pi uses the same copy when it belongs to the same build. It exists for Linux on `x64` and macOS on Apple silicon.
 
-## mise, Node, Bun, gh
+Where it is missing, the same work runs in JavaScript with the same results. Only two features need it: [the daily cleanup](hooks.md#work-tree) and [reading your Claude Code sessions for telemetry](telemetry.md#your-claude-code-sessions). `HOLYAGENT_AOT=off` turns it off ([how it is built and checked](../maintain/aot-builds.md)).
 
-Use each platform's own installer:
+## Documentation lookup (`ctx7`)
 
-| Tool     | WSL Ubuntu                                                                                     | Windows                                                       |
-| -------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Node LTS | `apt`, from [NodeSource](https://github.com/nodesource/distributions)                          | `winget`                                                      |
-| `gh`     | `apt`, from [GitHub's repository](https://github.com/cli/cli/blob/trunk/docs/install_linux.md) | `winget`                                                      |
-| Bun      | The [official script](https://bun.com/install), into `~/.bun`                                  | The [official script](https://bun.com/install), into `~/.bun` |
+Local setup checks for `ctx7`, which lets agents look up version-pinned library documentation without relying on stale memory. If you already have `ctx7` installed on your `PATH`, in Bun's global bin folder, in `mise`, or in HolyAgent's tool folder, setup reuses it. Otherwise setup installs `ctx7` with Bun inside HolyAgent's own private tool folder without modifying your `PATH` or Bun globals.
 
-Pi needs Node 22.19 or newer, and ctx7 needs 22.13. Put Bun's global bin directory on your `PATH`.
+Setup then tests one anonymous public lookup to make sure documentation lookups work (pass `--skip-ctx7` if your network blocks npm or Context7). Setup never runs `ctx7 setup` and never asks for or stores a Context7 API key.
 
-You need mise only to [develop this repository](../maintain/development.md#getting-mise), not to use HolyAgent. Use stable Bun for both ([toolchain](../install/requirements.md#development-toolchain)).
+## Web tools and MCP servers
 
-## Web tools
-
-In Claude Code, HolyAgent searches the web with Claude Code's own `WebSearch` and `WebFetch`, so you need no extra connector or account. The root and every specialist have them, except the inspectors, which only look at the result on screen. The root looks up a fact itself and sends wider research to a reader. When a web tool is missing, denied or failing, a reader reports it as a blocker and does not guess.
-
-Setup never touches `permissions.deny`. A deny of `WebSearch` and `WebFetch` would reach all of them and every agent outside HolyAgent, so add one only if you send web work through an MCP server of your own. If an earlier setup left that deny, remove the two entries by hand or run `holyagent setup claude --undo`, which also takes back every other key it recorded in that file.
-
-Pi has [its own web tools](../pi/extensions.md#web-tools).
-
-### Your own MCP servers
-
-The root can use every MCP server in your session, yours included. Specialists cannot: each one lists the tools it may use. Readers and writers have only built-in tools. Visual agents and inspectors also have the browser and computer-use servers HolyAgent lists.
-
-The reason is cost. A writer that inherited every connector started at about 65k tokens of context, on every call, against 30k for a reader.
-
-## Context7 CLI
-
-`ctx7` looks up the current documentation of a library, and a local setup requires it. Setup uses the one you have, from your `PATH`, Bun's global folder, mise, or HolyAgent's own tool folder. If it finds none, it installs one with Bun in HolyAgent's tool folder and tells you the path without changing your `PATH`. If mise may have one but that cannot be verified, setup stops there and does not install a second copy.
-
-It then checks the version, one public library lookup and one documentation answer, in a throwaway profile with no account or key. If the service refuses or cannot be reached, that check fails. A preview or `--skip-ctx7` leaves it unchecked.
-
-Setup never runs `ctx7 setup`, signs in, or changes credentials you have. Plain `holyagent doctor` only checks that the command is there. ([Context7 CLI](https://context7.com/docs/clients/cli))
+- **Claude Code:** the root agent and every specialist except visual inspectors use Claude Code's built-in `WebSearch` and `WebFetch`. Setup never disables them.
+- **Your own MCP servers:** the root can use every MCP server configured in your session. Readers and writers receive only built-in tools—saving roughly 35,000 tokens of unused connector definitions per specialist call—while visual specialists and inspectors receive only HolyAgent's visual and screen tools.
+- **Pi:** web tools and provider MCP servers are controlled by `pi.features.web`, `pi.features.minimaxMcp`, and `pi.features.zaiMcp` ([Tools on Pi](pi.md#tools-and-reused-pi-packages)).
 
 ## What `holyagent setup` and `holyagent doctor` do
 
-Setup runs in steps. Each one looks at what is already there and changes only what is missing. A failed step is reported and the others still run.
+`holyagent setup <target>` runs only the steps needed for the host you picked (`pi`, `claude`, `codex`, `agy`, or `t3-code`), skipping anything already in place:
 
-1. **ctx7**, as above.
-2. **Pi capabilities.** `--<capability> true|false` writes `pi.features.<key>` to the config of the scope. `--form headless|normal` overrides what setup detects about the machine, and the form decides which packages each capability brings ([capabilities](../pi/configuration.md#capabilities)).
-3. **Pi packages.** Setup installs each package your config enables that Pi does not list at its pinned range, with `pi install npm:<name>@<pin>`. It removes one your config no longer selects, with `pi remove npm:<name>`, but only when setup installed it. Any other stays, with a `~` line that names the command.
-4. **Pi tool settings.** Setup writes the settings those packages read, only where a key is unset and differs from the package's default. A file that is not a JSON object is reported and left alone.
-5. **Claude Code settings.** Setup adds the missing [user settings](usage.md#user-settings).
+1. **`ctx7`:** reuses or installs `ctx7` and verifies an anonymous lookup.
+2. **Pi capabilities and packages (`setup pi`):** saves any `--<capability> true|false` choices, checks whether your machine has a desktop display, installs packages for enabled capabilities, and removes packages that setup previously installed for disabled ones.
+3. **Pi and T3 Code settings (`setup pi`, `setup t3-code`):** fills in missing defaults without overwriting settings you already customized.
+4. **Claude Code settings (`setup claude`):** fills in missing [Claude Code user settings](usage.md#user-settings).
+5. **Codex and Antigravity (`setup codex`, `setup agy`):** writes profile files, instructions, and local plugin files ([Native Codex](../install/codex-native.md), [Antigravity CLI](../install/antigravity.md)).
 
-Which of these run depends on what you set up. `holyagent setup pi` does the Pi steps and `holyagent setup claude` the Claude Code one. `holyagent setup agy` writes the plugin for the [Antigravity CLI](../install/antigravity.md), and `holyagent setup t3-code` the [T3 Code settings](t3-code.md#t3-codes-own-settings) you choose. The Pi steps are skipped in a claude.ai cloud session. While `pi.enable` is `false`, setup installs and removes nothing. Turning it off with `holyagent settings set pi.enable false` is what [takes back what setup recorded](usage.md#turning-an-integration-off).
+Passing `--undo` removes only unchanged settings that setup recorded adding (leaving `ctx7` and Pi packages in place). Turning an integration off with `holyagent settings set <integration>.enable false` removes both recorded settings and recorded Pi packages ([exact details](setup-surfaces.md#what-turning-an-integration-off-takes-back)).
 
-Setup does not install the Claude Code plugin or Pi. `--undo` takes back only settings, each while it still has the value setup wrote; ctx7 and the Pi packages stay.
+### Checking your setup with `doctor`
 
-### Scopes on Pi
+Run `holyagent doctor` (with optional `--scope user|project|local`, `--form headless|normal`, or `--fix`) to verify your environment. Each line starts with `ok`, `FAIL` (with the command to fix it), or `~` (an informational note), and the command exits 1 if any check fails:
 
-`--scope user` works on Pi's global settings and reads only your own config, so the repository you are in cannot remove a global package. `project` and `local` both work on the project's `.pi/settings.json`, with `-l`, in the project folder. They read its npm and Pi settings, so use them only in a repository you trust.
-
-In a project, a key that your global file already sets is left out, and a `.pi` folder or file that is a symlink is refused. Billion Context's setting exists only at user scope. The details are in [Pi installation](../pi/installation.md#what-setup-and-doctor-do), and the rules for picking a Claude Code scope are in [Install scopes](usage.md#which-scope-a-command-uses).
-
-### Doctor
-
-`holyagent doctor [--scope user|project|local] [--fix]` prints one line per check and exits 1 when any fails.
-
-| Check       | Passes when                                                                                                                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun`       | It is on `PATH`                                                                                                                                                                                               |
-| `ctx7`      | It is on `PATH`, or installed by Bun, mise or HolyAgent                                                                                                                                                       |
-| T3 Code, Pi | T3 Code has been opened once. `pi` is on `PATH` at the pinned version or newer, Node.js is 22.19 or newer, the HolyAgent package is in Pi's settings, and so is every package your config enables, at its pin |
-| `settings`  | The settings file of the scope has the keys setup writes                                                                                                                                                      |
-
-There are two doctors, and they look at different things. The one in your terminal expects T3 Code and Pi and does not read Claude Code's settings. The one in the Claude Code plugin, which the agent runs in a session, checks the settings, and looks at Pi only when Pi is in use (`HOLYAGENT_HOST=pi`, or `pi` on `PATH`). Otherwise it prints `~ pi: not in use` and nothing fails. In a cloud session it skips Pi. `pi.enable` set to `false` skips the Pi checks in both.
-
-You also get the form, a line per capability, and a `~ tool settings <file> lacks <keys>` hint for a Pi settings file that is missing something, which fails nothing.
-
-`--fix` runs the setup steps behind a failing check and checks again. It never installs Bun, Pi, Node.js or Pi packages; for those, the line shows the command.
-
-### In a Claude Code session
-
-You rarely run any of this by hand there. When ctx7 or a required key is missing, the [session-start hook](hooks.md) adds a line, and the root runs the setup skill (`/holyagent:setup`) before your task. In a cloud session with no compaction window, another line says that the session compacts at the model's default.
+- **Terminal `holyagent doctor`:** checks Bun, `ctx7`, T3 Code, Pi (including Node.js 22.19+, the HolyAgent package, capability packages, tool settings, and T3 settings), `agy` when enabled, and any enabled council members. It does not read Claude Code's settings.
+- **Claude Code plugin doctor:** checks Claude Code settings, plugin updates, `ctx7`, enabled council members, and Pi only when Pi is active (skipped in cloud sessions or when `pi.enable` is `false`).
+- **`--fix`:** runs setup steps to repair failed checks, but it never installs Bun, Pi, Node.js, or Pi packages automatically.

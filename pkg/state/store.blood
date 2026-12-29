@@ -1,0 +1,276 @@
+/// Changes of the records: under the lock, read, checked, written and committed.
+namespace state
+
+/// Changes the records of a place. Every function takes the lock, reads the records, and writes the whole change or
+/// nothing.
+pub struct Writer {
+    pub place: Place
+    /// The session the change is made in. It is part of a file's name, so the caller checks it.
+    pub session: Option<str>
+    /// The home folder of the person, which the records name `~`.
+    pub home: str
+    /// Whether the project wants every Intent to say when it ships.
+    pub requires_ship: bool
+}
+
+priv bundle Disk = { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Random, std.sys.Env }
+
+/// The records of a place with what the clone keeps for a work tree and a session.
+pub struct Reading { pub project: Project, pub local: Local }
+
+/// Reads the records as a change would find them, launches that were only noted included. Fails with `HandOver` where
+/// the TypeScript version has to go first.
+pub fn Place.read(
+    place: Place, session: Option<str>, scope: Scope = .All,
+) -> Reading needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged, HandOver } {
+    let opened = read_opened(place, session, scope)?
+    Reading { project: opened.project, local: opened.local }
+}
+
+/// The records while the lock is held.
+struct Opened {
+    token: str
+    project: Project
+    local: Local
+    /// The notes of launches that are laid over the project, and the Assignments they changed.
+    notes: Vec<Noted>
+    noted: Vec<Assignment>
+    /// Whose facts a change may not add, where the records are published.
+    person: Option<Person>
+}
+
+/// `text` of a report with neutral words for the facts about a person, which are added to `facts`. A report is long and
+/// its work is done, so it is not refused for them.
+fn Opened.neutral(it: Opened, text: str, mut facts: Vec<Fact>) -> str {
+    let person = it.person ?? return text.clone()
+    let (written, found) = person.neutral(text)
+    facts.append_cloned(found)
+    written
+}
+
+/// What to write. The records it does not have stay as they are.
+struct Change {
+    intents: Vec<Intent> = []
+    assignments: Vec<Assignment> = []
+    branches: Vec<Branch> = []
+    pulls: Vec<Pull> = []
+    registry: Option<Vec<KnownSpecialist>> = Option.None
+    /// The Intent to put in use.
+    in_use: Option<str> = Option.None
+}
+
+fn Project.intent(project: Project, id: str) -> Intent fails { Refused } {
+    let .Some(found) = project.intents.find({ intent => intent.id == id }) else { fail Refused.UnknownRecord { kind: "intent", id: id.clone() } }
+    found
+}
+
+pub fn Project.assignment(project: Project, id: str) -> Assignment fails { Refused } {
+    let .Some(found) = project.assignments.find({ row => row.id == id }) else { fail Refused.UnknownRecord { kind: "assignment", id: id.clone() } }
+    found
+}
+
+priv fn require_open(intent: Intent) -> () fails { Refused } {
+    if intent.state != .Open { fail Refused.IntentClosed { id: intent.id.clone() } }
+}
+
+/// The Intent with the id, else the one in use.
+pub fn Project.chosen(project: Project, local: Local, id: Option<str>) -> Intent fails { Refused } {
+    if id is .Some(named) { return project.intent(named)? }
+    if project.in_use(local) is .Some(intent) { return intent }
+    let open = [OpenIntent { id: intent.id.clone(), objective: one_line(intent.objective) } for intent in project.intents if intent.state == .Open]
+    open.sort_by { a, b => std.Ord.cmp(a.id, b.id) }
+    fail Refused.NoActiveIntent { open }
+}
+
+fn Opened.chosen(it: Opened, id: Option<str>) -> Intent fails { Refused } { it.project.chosen(it.local, id)? }
+
+fn Writer.lock_path(w: Writer) -> str { local_path(w.place.directory, "lock") }
+
+/// The records with no lock, and the noted launches laid over them.
+priv fn read_opened(
+    place: Place, session: Option<str>, scope: Scope,
+) -> Opened needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged, HandOver } {
+    let directory = place.directory
+    if !place.is_prepared()? { fail HandOver { path: directory.clone(), reason: "the place of the records is not prepared" } }
+    let project = read_project(directory, scope)?
+    if project.has_old_names { fail HandOver { path: directory.clone(), reason: "records have the names of an earlier version" } }
+    let local = read_local(directory, place.root, session)?
+    for row in mut project.assignments {
+        if row.state == .Running && row.specialist is .Some(who) && local.work_trees.get_cloned(row.id) is .Some(tree) {
+            row.specialist = .Some(Specialist { work_tree: .Some(tree), ..who.clone() })
+        }
+    }
+    let opened = Opened { token: "", project, local, notes: read_notes(directory)?, noted: [], person: .None }
+    opened.lay_notes()
+    opened
+}
+
+/// Takes the lock and reads what is there. Fails with `HandOver` where the TypeScript version has to go first.
+fn Writer.open(w: Writer) -> Opened needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver } {
+    let directory = w.place.directory
+    if !w.place.is_prepared()? { fail HandOver { path: directory.clone(), reason: "the place of the records is not prepared" } }
+    ensure_local(directory)?
+    let token = take_lock(w.lock_path())?
+    errdefer give_lock(w.lock_path(), token)
+    let opened = Opened { token: token.clone(), person: w.person()?, ..read_opened(w.place, w.session, .All)? }
+    w.place.follow(w.session, opened.project, opened.local)
+    opened
+}
+
+fn Writer.close(w: Writer, opened: Opened) -> () needs { std.sys.Fs } { give_lock(w.lock_path(), opened.token) }
+
+/// Gives the session the Intent chosen in the work tree when the one it had is not open, so that its work stays on it
+/// in another work tree. Without it that work tree only has no Intent in use.
+pub fn Place.follow(place: Place, session: Option<str>, project: Project, local: Local) -> () needs { std.sys.Fs } {
+    let .Some(name) = session else { return }
+    let .Some(chosen) = local.intent else { return }
+    let has_own = local.session_intent is .Some(own) && project.open_intent(own).is_some()
+    if has_own || project.open_intent(chosen).is_none() { return }
+    let _ = (try keep_session_intent(place.directory, name, chosen)).ok()
+}
+
+/// A file to write, as text, so that everything is known to be right before the first is written.
+struct Draft { path: str, text: str }
+
+/// The file of a record. One that is there has to be as this version writes it: else something in it would change that
+/// nobody asked for, and the TypeScript version knows what. A fact about `person` that the record has not had is refused.
+priv fn draft_of<T: std.Json + Record>(path: str, record: T, person: Option<Person>) -> Draft needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
+    if Record.fault<T>(record) is .Some(reason) { fail Refused.InvalidDraft(reason) }
+    let earlier = ""
+    if read_record<T>(path)? is .Some(before) {
+        earlier = text_in_file(before)
+        if (std.sys.Fs.read_text(path) ?? "") != earlier { fail HandOver { path: path.clone(), reason: "the record is written as an earlier version did" } }
+    }
+    let text = text_in_file(record)
+    if person is .Some(who) && who.added(earlier, text) is .Some((field, fact)) { fail Refused.PersonalFact { field, fact } }
+    Draft { path: path.clone(), text }
+}
+
+/// The file of a record that belongs to an Intent.
+priv fn part_draft<T: std.Json + Record + Part>(
+    directory: str, folder: str, intents: Vec<Intent>, record: T, person: Option<Person>,
+) -> Draft needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
+    let id = Part.intent_id<T>(record)
+    let .Some(intent) = intents.find({ row => row.id == id }) else { fail Refused.UnknownRecord { kind: "intent", id: id.to_owned() } }
+    draft_of<T>(std.path.join(directory, "intents/${folder_names(intent).now}/$folder/${Part.names<T>(record).now}.json"), record, person)?
+}
+
+/// The work trees of the Running Assignments after a change, in the order they had.
+priv fn next_trees(now: Map<str, str>, changed: Vec<Assignment>) -> Map<str, str> {
+    let next = now.clone()
+    for row in changed {
+        let tree = if row.state == .Running && row.specialist is .Some(who) { who.work_tree.clone() } else { Option<str>.None }
+        match tree {
+            .Some(path) => { let _ = next.insert(row.id.clone(), path) }
+            .None => { let _ = next.remove(row.id) }
+        }
+    }
+    next
+}
+
+/// An Assignment as its record has it: the work tree means nothing in another clone.
+priv fn without_tree(row: Assignment) -> Assignment {
+    let next = row.clone()
+    if row.specialist is .Some(who) { next.specialist = .Some(Specialist { work_tree: .None, ..who.clone() }) }
+    next
+}
+
+/// Everything a change writes, in the order it is written.
+priv fn drafts_of(
+    w: Writer, opened: Opened, change: Change,
+) -> Vec<Draft> needs { std.sys.Fs } fails { std.sys.IoError, Damaged, Refused, HandOver } {
+    let directory = w.place.directory
+    let intents = change.intents.clone()
+    intents.append_cloned(opened.project.intents)
+    let drafts: Vec<Draft> = []
+    for intent in change.intents {
+        drafts.push(draft_of<Intent>(std.path.join(directory, "intents/${folder_names(intent).now}/intent.json"), intent, opened.person)?)
+    }
+    for row in change.assignments { drafts.push(part_draft<Assignment>(directory, "assignments", intents, without_tree(row), opened.person)?) }
+    for row in change.branches { drafts.push(part_draft<Branch>(directory, "branches", intents, row, opened.person)?) }
+    for row in change.pulls { drafts.push(part_draft<Pull>(directory, "pulls", intents, row, opened.person)?) }
+    if change.in_use is .Some(id) {
+        let text = text_in_file(ChosenIntent { intent_id: id.clone() })
+        drafts.push(Draft { path: local_path(directory, "active-intent/${sha1_start(w.place.root, 16)}.json"), text: text.clone() })
+        if w.session is .Some(session) { drafts.push(Draft { path: local_path(directory, "active-intent/session-$session.json"), text }) }
+    }
+    if change.registry is .Some(specialists) {
+        drafts.push(Draft { path: local_path(directory, "specialists.json"), text: text_in_file(KnownSpecialists { specialists: specialists.clone() }) })
+    }
+    let trees = next_trees(opened.local.work_trees, change.assignments)
+    if trees != opened.local.work_trees {
+        drafts.push(Draft { path: local_path(directory, "work-trees.json"), text: text_in_file(WorkTrees { work_trees: trees }) })
+    }
+    drafts
+}
+
+/// The subject of the commit of a change: its first records.
+priv fn subject_of(change: Change) -> str {
+    let records = ["intent ${row.id}" for row in change.intents]
+    for row in change.assignments { records.push("assignment ${row.id} ${word_of(row.state)}") }
+    for row in change.branches { records.push("branch ${row.branch} of ${row.intent_id}") }
+    for row in change.pulls { records.push("pull request ${row.number} of ${row.intent_id}") }
+    let more = if records.len() > 4 { " and ${records.len() - 4} more" } else { "" }
+    records.truncate(std.num.min(records.len(), 4))
+    "chore(state): record ${std.text.join(records, ", ")}$more"
+}
+
+/// Writes a change with the launches that were only noted before, and commits it. A process that ends in the middle
+/// leaves whole files, and the next change commits what it left. A failure after the first file is a `NoCommit`, so
+/// every other one says that nothing was written.
+fn Writer.save(
+    w: Writer, opened: Opened, change: Change,
+) -> () needs { Disk } fails { std.sys.IoError, Damaged, Refused, HandOver, NoCommit } {
+    let whole = Change {
+        intents: change.intents.clone(), branches: change.branches.clone(), pulls: change.pulls.clone(), in_use: change.in_use.clone(),
+        assignments: [row.clone() for row in opened.noted if !change.assignments.any { own => own.id == row.id }],
+        registry: if change.registry.is_none() && !opened.noted.is_empty() { .Some(opened.local.specialists.clone()) } else { change.registry.clone() },
+    }
+    whole.assignments.append_cloned(change.assignments)
+    let drafts = drafts_of(w, opened, whole)?
+    let is_begun = false
+    try {
+        for draft in drafts {
+            std.sys.Fs.make_dir_all(std.path.parent(draft.path) ?? ".")?
+            std.sys.Fs.write_atomic(draft.path, draft.text)?
+            is_begun = true
+        }
+        if whole.intents.len() + whole.assignments.len() + whole.branches.len() + whole.pulls.len() > 0 { w.place.commit(subject_of(whole))? }
+    } catch {
+        std.sys.IoError { kind, path } if is_begun => fail NoCommit { path, reason: kind.message() }
+        _ => ?
+    }
+    drop_notes(w.place.directory, opened.notes)
+    if w.session is .Some(session) { touch(w.place.directory, session, change) }
+}
+
+/// Remembers what a session changed, for the reminders. The records are written by now, so a failure is none of them.
+priv fn touch(directory: str, session: str, change: Change) -> () needs { std.sys.Fs, std.sys.Clock } {
+    let touched = read_touched(directory, session) ?? Touched { intents: [], assignments: [] }
+    let intents = [row.id.clone() for row in change.intents]
+    for row in change.assignments { intents.push(row.intent_id.clone()) }
+    if change.in_use is .Some(id) { intents.push(id.clone()) }
+    if intents.is_empty() { return }
+    for id in intents {
+        if !touched.intents.contains(id) { touched.intents.push(id.clone()) }
+    }
+    for row in change.assignments {
+        if !touched.assignments.contains(row.id) { touched.assignments.push(row.id.clone()) }
+    }
+    let _ = (try write_json(reminder_path(directory, "touched/$session.json"), touched)).ok()
+    let _ = (try forget_sessions(directory)).ok()
+}
+
+/// How long the reminders of a session nobody hears of are kept.
+priv const SESSION_MS: i64 = 2_592_000_000
+
+priv fn forget_sessions(directory: str) -> () needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let now = now_ms()
+    for name in ["touched", "fired", "children"] {
+        let folder = reminder_path(directory, name)
+        for entry in entries(folder)? {
+            let path = std.path.join(folder, entry.name)
+            if now - std.sys.Fs.stat(path)?.modified.ns / 1_000_000 > SESSION_MS { std.sys.Fs.remove_tree(path)? }
+        }
+    }
+}

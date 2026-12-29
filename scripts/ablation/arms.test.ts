@@ -4,16 +4,13 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { generate } from "../../packages/integrations/claude/src/generate.ts"
-import {
-  SKILL_CATEGORIES,
-  skillCategories,
-} from "../../packages/runtime/src/instructions/skills.ts"
+import { generate } from "../../pkg/integrations/claude/src/generate.ts"
+import { SKILL_CATEGORIES, skillCategories } from "../../pkg/runtime/src/instructions/skills.ts"
 import { buildArm, buildArms, stageOneArms } from "./arms.ts"
 import { pluginFiles, withRepo, withScratch } from "./testing.ts"
 
 const generated = await generate()
-const DIST = "packages/integrations/claude/dist"
+const DIST = "pkg/integrations/claude/dist"
 
 const paths = (files: ReadonlyArray<{ readonly path: string }>) => files.map((file) => file.path)
 const built = (filter: "full" | "domain-only" | "minimal") =>

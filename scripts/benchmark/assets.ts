@@ -4,7 +4,7 @@ import { dirname, join, relative } from "node:path"
 import { $ } from "bun"
 import { Effect, Schema } from "effect"
 
-import { pluginVersion } from "../../packages/core/src/setup/plugin-copy.ts"
+import { pluginVersion } from "../../pkg/core/src/setup/plugin-copy.ts"
 import { AssetFailed } from "./errors.ts"
 import type { BuildIdentity } from "./schema.ts"
 import { typeSpecs } from "./types/registry.ts"
@@ -191,7 +191,7 @@ export const ensureFrontendDesign = (assets: string, fetchText = download) =>
   })
 
 /** The built Claude Code plugin of HolyAgent, as the repository commits it. */
-export const HOLYAGENT_PLUGIN_PATH = "packages/integrations/claude/dist/holyagent"
+export const HOLYAGENT_PLUGIN_PATH = "pkg/integrations/claude/dist/holyagent"
 
 /** HolyAgent at one commit: the plugin folder to load and what the cell records. */
 export interface HolyAgentBuild {

@@ -1,0 +1,26 @@
+/// Times as a record has them: in UTC and to the millisecond, always written anew and never copied from a transcript.
+namespace telemetry
+
+/// Milliseconds since 1970.
+priv fn moment_of(ms: u64) -> str { state.moment_text(std.time.Timestamp { ns: ms.to_i64() * 1_000_000 }) }
+
+/// The milliseconds of a time that a host or a record wrote.
+priv fn ms_of(text: str) -> Option<u64> {
+    let at = std.time.parse_rfc3339(text) catch { std.Malformed { .. } => return .None }
+    if at.ns < 0 { .None } else { .Some((at.ns / 1_000_000).to_u64()) }
+}
+
+/// The milliseconds of a time in a record that is sound.
+priv fn sure_ms(text: str) -> u64 { ms_of(text) ?? 0 }
+
+priv fn is_moment(text: str) -> bool { text.len() == 24 && ms_of(text) is .Some(ms) && moment_of(ms) == text }
+
+priv fn is_day(text: str) -> bool { is_moment("${text}T00:00:00.000Z") }
+
+priv const DAY_MS: u64 = 86_400_000
+
+/// The day that is `days` before `day`.
+priv fn day_before(day: str, days: u64) -> str {
+    let at = sure_ms("${day}T00:00:00.000Z")
+    moment_of(if at > days * DAY_MS { at - days * DAY_MS } else { 0 })[..10].clone()
+}

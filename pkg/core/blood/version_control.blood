@@ -1,0 +1,118 @@
+/// The steps of version control, which the Intent in use keeps a record of.
+namespace core
+
+/// `is_cloud` is whether Claude Code runs in a claude.ai cloud session, where the committer is the platform's.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct CommitInput { pub messages: Vec<str>, pub paths: Vec<str>, pub is_cloud: bool = false }
+
+/// A pull request to open, or the one with the number `update` to change.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct PullInput {
+    pub repo: Option<str>
+    pub base: Option<str>
+    pub title: Option<str>
+    pub body: Option<str>
+    pub body_file: Option<str>
+    pub update: Option<str>
+}
+
+/// A commit, and the Intent that has it now or why none has.
+@derive(Eq, Show, std.Json)
+pub struct CommitResult {
+    pub branch: str
+    pub commit: str
+    pub files: u64
+    @std.Json(omit_empty)
+    pub notice: Option<str>
+    @std.Json(omit_empty)
+    pub intent: Option<str>
+    @std.Json(omit_empty)
+    pub unrecorded: Option<str>
+}
+
+@derive(Eq, Show, std.Json)
+pub struct PullResult {
+    pub number: u64
+    pub url: str
+    pub created: bool
+    @std.Json(omit_empty)
+    pub intent: Option<str>
+    @std.Json(omit_empty)
+    pub unrecorded: Option<str>
+    @std.Json(omit_empty)
+    pub notice: Option<str>
+}
+
+/// A step to record.
+priv enum Step { Commit { branch: str, commit: str }, Pull(state.PullDraft) }
+
+/// The place of records that a step can be recorded in after it is done, when it is too late for another version.
+fn Context.recordable(context: Context) -> state.Place
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process, std.sys.Env } fails { NotHere, std.sys.IoError, state.NoPlace, state.HandOver } {
+    let place = context.place()?
+    let _ = place.read(context.session) catch {
+        state.Damaged { .. } => fail NotHere {},
+        _ => ?,
+    }
+    if state.has_launch_notes(place.directory)? { fail NotHere {} }
+    place
+}
+
+/// Records a step that is done, whatever becomes of it: the Intent that has it, or why none has.
+fn Context.record(context: Context, place: state.Place, step: Step) -> (Option<str>, Option<str>) needs { Disk } {
+    let why = try {
+        let writer = context.writer_at(place)
+        let found = place.read(context.session, .Open)?
+        if found.project.in_use(found.local).is_some() {
+            let intent = match step {
+                .Commit { branch, commit } => writer.record_commit(branch, commit)?,
+                .Pull(draft) => writer.record_pull(draft)?,
+            }
+            return (.Some(intent), .None)
+        }
+        let open = [intent.id.clone() for intent in found.project.intents if intent.state == .Open].len()
+        if open == 0 {
+            "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the state-mode skill and run `intent create`"
+        } else {
+            "no Intent is in use, so only this conversation knows of this work. $open open: run `intent use <id>` for the one that matches, or `intent create`"
+        }
+    } catch {
+        state.Locked { path } => (state.Locked { path }).message(),
+        state.NoCommit { path, reason } => Failure.from_state(path, reason).message.clone(),
+        state.HandOver { path, reason } => Failure.from_state(path, reason).message.clone(),
+        std.sys.IoError { path, kind } => unread(path, kind).message.clone(),
+        state.Damaged { path, reason } => "$path is not a valid state file: $reason",
+        refused => refused.message(),
+    }
+    (.None, .Some(state.one_line(why)))
+}
+
+/// Commits the named paths as the person, with the hooks and the signing of the repository, and records the commit.
+pub fn Context.commit(context: Context, input: CommitInput) -> CommitResult
+    needs { Disk } fails { NotHere, Failure, vcs.HandOver, std.sys.IoError, state.NoPlace, state.HandOver } {
+    let place = context.recordable()?
+    let made = vcs.commit(vcs.CommitRequest { root: place.root.clone(), messages: input.messages.clone(), paths: input.paths.clone(), is_cloud: input.is_cloud }) catch {
+        vcs.HandOver { reason } => fail vcs.HandOver { reason },
+        error => fail Failure.from_vcs(error),
+    }
+    let (intent, unrecorded) = context.record(place, .Commit { branch: made.branch.clone(), commit: made.commit.clone() })
+    CommitResult { branch: made.branch, commit: made.commit, files: made.files, notice: made.notice, intent, unrecorded }
+}
+
+/// Opens or changes a pull request on GitHub, and records it.
+pub fn Context.send_pull(context: Context, input: PullInput) -> PullResult
+    needs { Disk } fails { NotHere, Failure, vcs.HandOver, std.sys.IoError, state.NoPlace, state.HandOver } {
+    let place = context.recordable()?
+    let sent = vcs.send_pull(vcs.PullRequest {
+        root: place.root.clone(), update: input.update.clone(), base: input.base.clone(), title: input.title.clone(), body: input.body.clone(),
+        body_file: input.body_file.clone(), repo: input.repo.clone(),
+    }) catch {
+        vcs.HandOver { reason } => fail vcs.HandOver { reason },
+        error => fail Failure.from_vcs(error),
+    }
+    let draft = state.PullDraft { number: sent.number, url: sent.url.clone(), branch: sent.branch.clone(), base: sent.base.clone(), created: sent.is_created }
+    let (intent, unrecorded) = context.record(place, .Pull(draft))
+    PullResult { number: sent.number, url: sent.url, created: sent.is_created, intent, unrecorded, notice: sent.notice }
+}

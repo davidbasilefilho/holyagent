@@ -1,0 +1,77 @@
+/// The fields of a line of JSON, read as strictly as the TypeScript version does: a field may be missing, but one of
+/// another type, or `null` where that is no value of it, makes the whole line none. Hosts add fields from version to
+/// version, so the others are left alone.
+namespace usage
+
+/// The line is not what its host writes.
+@derive(Copy, Eq, Show)
+pub struct Odd {}
+
+/// The files say something whose meaning only the TypeScript version tells.
+@derive(Copy, Eq, Show)
+pub struct Unclear {}
+
+/// How deep a line may nest. It bounds nothing that a host writes, as the text a tool was given can hold anything.
+priv const MAX_DEPTH: u64 = 100_000
+
+/// More tokens than any call has, below which every sum of a machine's calls is exact.
+priv const MAX_COUNT: f64 = 1_000_000_000_000.0
+
+/// Reads `line` into `doc`, whose memory every line of a file shares.
+pub fn read_line(mut doc: std.json.Doc, line: [u8]) -> () fails { Odd } {
+    let options = std.json.ParseOptions { max_depth: MAX_DEPTH }
+    if (try doc.parse_bytes_into_with(line, options)).is_ok() { return }
+    // A character that was cut is replaced, and the rest of the line holds.
+    if std.bytes.is_valid_utf8(line) { fail Odd {} }
+    doc.parse_into_with(std.text.from_utf8_lossy(line), options) catch { std.json.Bad { .. } => fail Odd {} }
+}
+
+/// The field `key`, without a `null` where that says as much as no field.
+priv fn field(object: std.json.DocNode, key: str, takes_null: bool) -> Option<std.json.DocNode> from { object } {
+    let .Some(node) = object.get(key) else { return .None }
+    if takes_null && node.is_null() { .None } else { .Some(node) }
+}
+
+pub fn text_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<str> fails { Odd } {
+    let .Some(node) = field(object, key, takes_null) else { return .None }
+    .Some(node.as_str() ?? fail Odd {})
+}
+
+/// The field `type`, which every line has.
+pub fn kind_of(object: std.json.DocNode) -> str fails { Odd } {
+    if !object.is_object() { fail Odd {} }
+    text_at(object, "type")? ?? fail Odd {}
+}
+
+pub fn object_at(object: std.json.DocNode, key: str, takes_null: bool = false) -> Option<std.json.DocNode> from { object } fails { Odd } {
+    let .Some(node) = field(object, key, takes_null) else { return .None }
+    if !node.is_object() { fail Odd {} }
+    .Some(node)
+}
+
+pub fn list_at(object: std.json.DocNode, key: str) -> Option<std.json.DocNode> from { object } fails { Odd } {
+    let .Some(node) = object.get(key) else { return .None }
+    if !node.is_array() { fail Odd {} }
+    .Some(node)
+}
+
+pub fn is_set(object: std.json.DocNode, key: str) -> bool fails { Odd } {
+    let .Some(node) = object.get(key) else { return false }
+    node.as_bool() ?? fail Odd {}
+}
+
+/// A number of tokens. One that is missing, below zero or no finite number counts as none.
+pub fn count_at(object: std.json.DocNode, key: str) -> u64 fails { Odd, Unclear } {
+    let .Some(node) = field(object, key, true) else { return 0 }
+    if !node.is_number() { fail Odd {} }
+    let count = node.as_f64() ?? 0.0
+    if count <= 0.0 { return 0 }
+    if count > MAX_COUNT || std.f64.trunc(count) != count { fail Unclear {} }
+    count.to_u64()
+}
+
+/// `text` as its host wrote it. A half of a character, which only JavaScript keeps, was replaced when it was read.
+priv fn exact(text: str) -> str fails { Unclear } { if text.contains("\u{FFFD}") { fail Unclear {} } else { text.clone() } }
+
+/// Whether nothing is in `line` but what JavaScript takes for space.
+priv fn is_blank(line: [u8]) -> bool { !line.starts_with(b"{") && state.stripped(std.text.from_utf8_lossy(line)).is_empty() }

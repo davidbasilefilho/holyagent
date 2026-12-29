@@ -1,0 +1,256 @@
+/// A piece of an Intent's work that one specialist does.
+namespace state
+
+/// What a specialist is asked for.
+@derive(Copy, Eq, Show, std.Json)
+pub enum RoleTask {
+    @std.Json(rename: "Explorer.map")
+    ExplorerMap
+    @std.Json(rename: "Explorer.lookup")
+    ExplorerLookup
+    @std.Json(rename: "Explorer.trace")
+    ExplorerTrace
+    @std.Json(rename: "Librarian.lookup")
+    LibrarianLookup
+    @std.Json(rename: "Librarian.research")
+    LibrarianResearch
+    @std.Json(rename: "Worker.mechanical")
+    WorkerMechanical
+    @std.Json(rename: "Worker.implementation")
+    WorkerImplementation
+    @std.Json(rename: "Worker.integration")
+    WorkerIntegration
+    @std.Json(rename: "Worker.operations")
+    WorkerOperations
+    @std.Json(rename: "Worker.validation")
+    WorkerValidation
+    @std.Json(rename: "Worker.debugging")
+    WorkerDebugging
+    @std.Json(rename: "Worker.visual")
+    WorkerVisual
+    @std.Json(rename: "Reviewer.visual")
+    ReviewerVisual
+    @std.Json(rename: "Reviewer.code")
+    ReviewerCode
+    @std.Json(rename: "Reviewer.testing")
+    ReviewerTesting
+    @std.Json(rename: "Reviewer.audit")
+    ReviewerAudit
+    @std.Json(rename: "Reviewer.security")
+    ReviewerSecurity
+    @std.Json(rename: "Reviewer.artifact")
+    ReviewerArtifact
+}
+
+/// The role as the name of a file has it: `worker-implementation`.
+priv fn file_word(role: RoleTask) -> str {
+    std.text.lower(word_of(role).replace(".", "-"))
+}
+
+/// The role in the root's own words.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct AssignmentRole {
+    pub name: str
+    pub kind: AgentKind
+    @std.Json(omit_empty)
+    pub focus: Option<str>
+}
+
+/// `Succeeded` means the work was done; whether it is accepted is `acceptance`.
+@derive(Copy, Eq, Show, std.Json)
+pub enum AssignmentState { Ready, Running, Succeeded, Failed, Cancelled }
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum Dimension { Behavior, Regressions, Tests, Scope, Style, RepoStandards }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Criterion {
+    pub text: str
+    pub blocking: bool
+    pub dimension: Dimension
+}
+
+/// The only kind of resource outside the repository.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "kebab-case")
+pub enum ResourceKind { LocalPath }
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct OperationalResource {
+    pub kind: ResourceKind
+    pub target: str
+}
+
+/// What shows that a criterion holds.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct CriterionSupport {
+    pub criterion: str
+    pub support: str
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct EvidenceSupport {
+    pub label: str
+    pub support: str
+}
+
+/// The root's review of finished work, at a revision of the Intent.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Acceptance {
+    pub revision: u64
+    @std.Json(omit_empty)
+    pub carried_from: Option<u64>
+    pub rationale: str
+    pub criteria: Vec<CriterionSupport>
+    pub evidence: Vec<EvidenceSupport>
+    @std.Json(omit_empty)
+    pub goal: Option<Vec<CriterionSupport>>
+}
+
+/// What the specialist spent, in tokens, calls and what those cost through the API.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Usage {
+    pub input: u64
+    pub cache_read: u64
+    pub cache_write: u64
+    pub output: u64
+    pub calls: u64
+    @std.Json(omit_empty)
+    pub api_equivalent_usd: Option<f64>
+    @std.Json(omit_empty)
+    pub unpriced_calls: Option<u64>
+}
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Assignment {
+    pub id: str
+    pub intent_id: str
+    pub intent_revision: u64
+    pub role_task: RoleTask
+    @std.Json(omit_empty)
+    pub role: Option<AssignmentRole>
+    pub slug: str
+    pub objective: str
+    pub state: AssignmentState
+    pub scope: Vec<str>
+    pub constraints: Vec<str>
+    pub criteria: Vec<Criterion>
+    pub evidence: Vec<str>
+    pub ownership_paths: Vec<str>
+    @std.Json(omit_empty)
+    pub operational_resources: Option<Vec<OperationalResource>>
+    pub dependencies: Vec<str>
+    pub independent_from: Vec<str>
+    @std.Json(omit_empty)
+    pub follow_up_of: Option<str>
+    @std.Json(omit_empty)
+    pub serves: Option<Vec<str>>
+    @std.Json(omit_empty)
+    pub screen: Option<bool>
+    @std.Json(omit_empty)
+    pub specialist: Option<Specialist>
+    @std.Json(omit_empty)
+    pub result: Option<str>
+    @std.Json(omit_empty)
+    pub acceptance: Option<Acceptance>
+    @std.Json(omit_empty)
+    pub usage: Option<Usage>
+    @std.Json(omit_empty)
+    pub snooze: Option<Snooze>
+    @std.Json(omit_empty)
+    pub council: Option<Vec<CouncilStep>>
+    pub created_at: str
+}
+
+/// The role as the root said it, or `unknown` in a record from before it was kept.
+pub fn Assignment.role_name(it: Assignment) -> str {
+    let .Some(role) = it.role else { return "unknown" }
+    if role.focus is .Some(focus) { "${role.name} for $focus" } else { role.name.clone() }
+}
+
+/// Who runs it: the id of the agent, or `direct` for the root.
+pub fn Assignment.runner(it: Assignment) -> Option<str> {
+    let .Some(who) = it.specialist else { return .None }
+    if who.agent_id.is_some() { who.agent_id.clone() } else if who.direct is .Some(true) { .Some("direct") } else { .None }
+}
+
+/// What it was launched as: `heavy-writer opus high`, `direct` for the root, or nothing before it starts.
+pub fn Assignment.launch_name(it: Assignment) -> Option<str> {
+    let .Some(who) = it.specialist else { return .None }
+    .Some(launch_of(who))
+}
+
+/// What the state asks of the other fields.
+priv fn progress_fault(it: Assignment) -> Option<str> {
+    let has_outcome = it.result.is_some() || it.acceptance.is_some() || it.usage.is_some()
+    match it.state {
+        .Ready if it.specialist.is_some() || has_outcome => .Some("a Ready Assignment has no run yet")
+        .Running if has_outcome || !(it.specialist is .Some(who) && who.finished_at.is_none()) =>
+            .Some("a Running Assignment has a specialist at work and no result")
+        .Succeeded | .Failed | .Cancelled if it.result.is_none() => .Some("an Assignment that ended has a result")
+        .Failed | .Cancelled if it.acceptance.is_some() => .Some("only a Succeeded Assignment is accepted")
+        _ => .None
+    }
+}
+
+priv fn acceptance_fault(acceptance: Option<Acceptance>) -> Option<str> {
+    let .Some(it) = acceptance else { return .None }
+    if it.revision < 1 || (it.carried_from is .Some(from) && from < 1) { return .Some("a revision of the acceptance is not valid") }
+    let is_unsaid = is_blank(it.rationale)
+    for row in it.criteria { is_unsaid = is_unsaid || is_blank(row.criterion) || is_blank(row.support) }
+    for row in it.evidence { is_unsaid = is_unsaid || is_blank(row.label) || is_blank(row.support) }
+    if it.goal is .Some(rows) {
+        for row in rows { is_unsaid = is_unsaid || !is_numbered('c', row.criterion) || is_blank(row.support) }
+    }
+    if is_unsaid { .Some("a text of the acceptance is not valid") } else { .None }
+}
+
+/// What is wrong with the texts and the lists.
+priv fn contents_fault(it: Assignment) -> Option<str> {
+    if is_blank(it.objective) || is_any_blank(it.scope) || is_any_blank(it.constraints) || is_any_blank(it.evidence) { return .Some("a text is blank") }
+    if it.result is .Some(result) && is_blank(result) { return .Some("the result is blank") }
+    if it.role is .Some(role) && (is_blank(role.name) || (role.focus is .Some(focus) && is_blank(focus))) { return .Some("a text of the role is blank") }
+    if it.criteria.is_empty() { return .Some("it has no criteria") }
+    for criterion in it.criteria {
+        if is_blank(criterion.text) { return .Some("a criterion is blank") }
+    }
+    for path in it.ownership_paths {
+        if path != "." && !is_portable(path) { return .Some("a path is not inside the project") }
+    }
+    if it.operational_resources is .Some(resources) {
+        for resource in resources {
+            if is_blank(resource.target) { return .Some("a resource has no target") }
+        }
+    }
+    if it.serves is .Some(ids) {
+        for id in ids {
+            if !is_numbered('c', id) { return .Some("it serves something that is no goal criterion") }
+        }
+    }
+    .None
+}
+
+impl Record for Assignment {
+    fn fault(it: Assignment) -> Option<str> {
+        if !is_id("assignment", it.id) || !is_id("intent", it.intent_id) || !is_slug(it.slug) { return .Some("an id or the slug is not valid") }
+        let follows = it.follow_up_of is .Some(id) && !is_id("assignment", id)
+        if follows || !are_ids("assignment", it.dependencies) || !are_ids("assignment", it.independent_from) { return .Some("an id is no Assignment's") }
+        if it.intent_revision < 1 || !is_moment(it.created_at) { return .Some("the revision or the time is not valid") }
+        if it.usage is .Some(usage) && usage.api_equivalent_usd is .Some(usd) && usd < 0.0 { return .Some("the cost is below zero") }
+        if contents_fault(it) is .Some(why) { return .Some(why) }
+        if it.specialist is .Some(who) && specialist_fault(who) is .Some(why) { return .Some(why) }
+        if progress_fault(it) is .Some(why) { return .Some(why) }
+        if acceptance_fault(it.acceptance) is .Some(why) { return .Some(why) }
+        if snooze_fault(it.snooze) is .Some(why) { return .Some(why) }
+        council_fault(it.council)
+    }
+}

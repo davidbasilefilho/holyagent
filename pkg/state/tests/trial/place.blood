@@ -1,0 +1,128 @@
+/// Changes the place of the records, carries them, and changes hillclimbs and notes, with the answers as JSON.
+namespace state_trial
+
+@derive(std.Json)
+struct Choose { mode: state.Mode, scope: state.Whose }
+
+@derive(std.Json)
+struct Name { name: str, scope: state.Whose }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+struct Asked { scope: Option<state.Whose>, fork: Option<bool>, admin: Option<bool>, failed: Option<str> }
+
+@derive(std.Json)
+struct Saving { draft: Option<state.HillclimbDraft>, text: Option<str>, force: bool = false }
+
+@derive(std.Json)
+struct Named { name: str, answer: str = "", force: bool = false, intent: str = "", path: str = "" }
+
+@derive(std.Json)
+struct Noting { home: str, text: str = "", project: str = "", path: Option<str>, intent: Option<str>, id: str = "" }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+struct Ready { name: str, revision: u64, changed: bool, skill_changed: bool, skills: Vec<state.SkillFile>, approved: u64 }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+struct Saved { name: str, revision: u64, approved: bool, description: str, skills: Vec<state.SkillFile> }
+
+@derive(std.Json)
+struct Gone { removed: Vec<str>, kept: Vec<state.SkillFile> }
+
+priv fn ready(move it: state.HillclimbReady) -> str {
+    std.json.encode(Ready {
+        name: it.record.name, revision: it.record.revision, changed: it.is_changed, skill_changed: it.is_skill_changed,
+        skills: it.skills, approved: it.approved,
+    })
+}
+
+priv fn github(asked: Asked) -> Option<state.GitHubSays> {
+    if asked.failed is .Some(why) { return .Some(.Nothing(why.clone())) }
+    if asked.fork is .Some(is_fork) { .Some(.Repository { is_fork, is_admin: asked.admin }) } else { .None }
+}
+
+priv fn place_change(folder: str, home: str, name: str, input: str) -> str needs { Host } fails {
+    std.sys.IoError, std.json.Bad, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit,
+    state.Obstacle, state.ModeRefused, state.NotSynced,
+} {
+    match name {
+        "mode.set" => {
+            let asked = std.json.decode<Choose>(input)?
+            return std.json.encode(state.set_mode(folder, asked.mode, asked.scope)?)
+        }
+        "mode.read" => return std.json.encode(state.read_mode(folder)?)
+        "branch.set" => {
+            let asked = std.json.decode<Name>(input)?
+            return std.json.encode(state.set_branch(folder, asked.name, asked.scope)?)
+        }
+        "branch.read" => return std.json.encode(state.read_branch(folder)?)
+        "make" => return state.make_place(folder, .Always)?.directory
+        "make.kept" => return state.make_place(folder, .IfKept)?.directory
+        "sync" => return std.json.encode(state.sync(folder)?)
+        "ask" => return state.repository_to_ask(folder)? ?? ""
+        "choose" => {
+            let asked = std.json.decode<Asked>(input)?
+            return std.json.encode(state.choose_mode(folder, asked.scope, github(asked))?)
+        }
+        "note.add" => {
+            let asked = std.json.decode<Noting>(input)?
+            return std.json.encode(state.add_note(asked.home, asked.text, asked.project, asked.path, asked.intent)?)
+        }
+        "note.list" => return std.json.encode(state.machine_notes(std.json.decode<Noting>(input)?.home)?)
+        "note.remove" => {
+            let asked = std.json.decode<Noting>(input)?
+            return "${state.remove_note(asked.home, asked.id)?}"
+        }
+        _ => {}
+    }
+    let w = state.Writer { place: state.make_place(folder, .IfKept)?, session: .None, home: home.clone(), requires_ship: false }
+    if name == "hillclimb.save" {
+        let asked = std.json.decode<Saving>(input)?
+        let draft = if asked.text is .Some(text) { state.read_definition(text)? } else { asked.draft ?? fail state.Refused.InvalidDraft("the input is empty") }
+        if w.place.home is .Branch(.None) { w.place = state.make_place(folder, .Always)? }
+        return ready(w.save_hillclimb(draft, asked.force)?)
+    }
+    if name == "hillclimb.list" {
+        return std.json.encode([Saved {
+            name: row.record.name.clone(), revision: row.record.revision, approved: row.is_approved, description: row.record.description(),
+            skills: state.skill_files(w.place.root, row.record)?,
+        } for row in w.place.hillclimbs()?])
+    }
+    let asked = std.json.decode<Named>(input)?
+    match name {
+        "hillclimb.approve" => ready(w.approve_hillclimb(asked.name, asked.answer, asked.force)?)
+        "hillclimb.remove" => {
+            let gone = w.remove_hillclimb(asked.name, asked.force)?
+            std.json.encode(Gone { removed: gone.removed, kept: gone.kept })
+        }
+        "hillclimb.start" => {
+            let (made, intent) = w.start_hillclimb(asked.name, asked.force)?
+            "${ready(made)} ${std.json.encode(intent.requirements)}"
+        }
+        "hillclimb.goal" => {
+            let .Some(saved) = w.place.hillclimbs()?.find({ row => row.record.name == asked.name }) else { fail state.Refused.UnknownHillclimb { name: asked.name, known: [] } }
+            saved.record.goal_text(asked.intent, asked.path)
+        }
+        _ => fail state.Refused.InvalidDraft("no change has the name $name")
+    }
+}
+
+/// The answer to a change of the place, or why there is none, as `answer` gives it for a record.
+priv fn place_answer(folder: str, home: str, name: str, input: str) -> str needs { Host } {
+    try { "done ${place_change(folder, home, name, input)?}" } catch {
+        state.HandOver { reason, .. } => "hand-over $reason"
+        state.Damaged { path, reason } => "damaged $path: $reason"
+        state.Locked { path } => "locked $path"
+        state.NoCommit { reason, .. } => "no-commit $reason"
+        state.NoPlace { reason } => "no-place $reason"
+        std.json.Bad { .. } => "refused the input"
+        std.sys.IoError { path, kind } => "failed $path: ${kind.message()}"
+        state.Obstacle { path, reason } => "refused ${(state.Obstacle { path, reason }).message()}"
+        state.NotSynced { reason } => "refused ${(state.NotSynced { reason }).message()}"
+        state.ModeRefused.Rule(reason) => "refused ${state.ModeRefused.Rule(reason).message()}"
+        state.ModeRefused.ReadOnly { place, key, reason } => "refused ${(state.ModeRefused.ReadOnly { place, key, reason }).message()}"
+        why => "refused ${why.message()}"
+    }
+}

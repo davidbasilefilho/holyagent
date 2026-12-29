@@ -1,0 +1,200 @@
+/// The text of a commit or a pull request: it belongs to whoever owns the credential, so it names no agent, and it says
+/// what changed rather than who asked for it.
+namespace vcs
+
+/// Phrases that talk about the user in the third person, or about the agent.
+priv const PHRASES: [str; 11] = [
+    "the user", "user asked", "as requested", "the assistant", "this session", "subagent", "Claude Code", "Claude Opus",
+    "Claude Sonnet", "Claude Haiku", "Claude Fable",
+]
+
+/// The addresses and the names the agents put into Git. Codex has its own in its `Co-authored-by` trailer
+/// (codex-rs/ext/git-attribution).
+priv const AGENT_EMAILS: [str; 2] = ["noreply@anthropic.com", "noreply@openai.com"]
+priv const AGENT_NAMES: [str; 3] = ["claude", "claude code", "codex"]
+
+/// The letters in circles and squares, which Unicode calls alphabetic though they are symbols, as the first and the last
+/// of each run. One may stand before a footer as an emoji does.
+priv const SYMBOLS: [(u32, u32); 4] = [(0x24B6, 0x24E9), (0x1F130, 0x1F149), (0x1F150, 0x1F169), (0x1F170, 0x1F189)]
+
+/// Whether `c` is a letter or a number in any script.
+priv fn is_letter(c: std.text.Char) -> bool {
+    for (first, last) in SYMBOLS {
+        if c >= first && c <= last { return false }
+    }
+    std.text.is_alphanumeric(c)
+}
+
+/// `text` in one line, without space around it and with one for each run inside.
+priv fn one_line(text: str) -> str {
+    let line = ""
+    let is_gap = false
+    for c in text.chars() {
+        if is_space(c) { is_gap = true; continue }
+        if is_gap && !line.is_empty() { line.push(" ") }
+        line.push_scalar(c)
+        is_gap = false
+    }
+    line
+}
+
+/// Whether this is exactly the identity an agent commits with. A person whose name has one of the names in it, such as
+/// Claude Dupont, is a person.
+priv fn is_agent(name: str, email: str) -> bool {
+    let address = std.text.ascii_lower_str(trimmed(email))
+    let called = std.text.ascii_lower_str(one_line(name))
+    AGENT_EMAILS.any { it => it == address } || AGENT_NAMES.any { it => it == called }
+}
+
+/// The place after `name` as the host at `from`, or as a domain that host is under.
+priv fn after_host(letters: [std.text.Char], from: u64, name: str, is_whole: bool) -> Option<u64> {
+    let at = from
+    while true {
+        if after(letters, at, name) is .Some(end) && (!is_whole || is_edge(letters, end)) { return .Some(end) }
+        let dot = at
+        while dot < letters.len() && (is_word(letters[dot]) || letters[dot] == '-') { dot += 1 }
+        if dot == at || dot == letters.len() || letters[dot] != '.' { return .None }
+        at = dot + 1
+    }
+    .None
+}
+
+/// Whether a `Co-authored-by` trailer names an agent. "Pi" alone is a name a person can have, so it counts only with
+/// an address of pi.dev.
+priv fn names_agent(author: [std.text.Char]) -> bool {
+    let text = text_of(author)
+    let open = text.find("<") ?? text.len()
+    let name = text[..open].clone()
+    let email = ""
+    let rest = text[open..].clone()
+    for part in rest.split("<") {
+        if part.contains(">") { email = part.split(">")[0].clone(); break }
+    }
+    if is_agent(name, email) { return true }
+    for at in 0..author.len() {
+        if author[at] != '@' { continue }
+        if after_host(author, at + 1, "anthropic.com", true).is_some() || after_host(author, at + 1, "pi.dev", true).is_some() { return true }
+    }
+    let called = std.text.ascii_lower_str(one_line(name)).replace("-", " ")
+    called == "pi coding agent"
+}
+
+/// Whether the footer goes on at `at` as "pi", "pi coding agent" or "codex", in brackets and with a link or without,
+/// and says nothing more.
+priv fn ends_with_agent(line: [std.text.Char], at: u64) -> bool {
+    let from = if at < line.len() && line[at] == '[' { at + 1 } else { at }
+    let end: u64 = 0
+    if after(line, from, "codex") is .Some(after_codex) { end = after_codex }
+    else if after(line, from, "pi") is .Some(after_pi) {
+        end = after_pi
+        for word in ["coding", "agent"] {
+            if end < line.len() && (is_space(line[end]) || line[end] == '-') && after(line, end + 1, word) is .Some(next) { end = next }
+        }
+    } else { return false }
+    if end < line.len() && line[end] == ']' { end += 1 }
+    if end < line.len() && line[end] == '(' {
+        let close = link_end(line, end + 1)
+        if close < line.len() && line[close] == ')' { end = close + 1 }
+    }
+    for c in line[end..] {
+        if is_letter(c) { return false }
+    }
+    true
+}
+
+/// Whether a line is "Generated with" an agent, after an emoji or a bracket or nothing.
+priv fn is_footer(line: [std.text.Char]) -> bool {
+    let start: u64 = 0
+    while start < line.len() && !is_letter(line[start]) { start += 1 }
+    let .Some(end) = after_words(line, start, ["generated", "with"]) else { return false }
+    let name = skip_space(line, end)
+    if name > end && ends_with_agent(line, name) { return true }
+    for at in end..line.len() {
+        if is_line_end(line[at]) { return false }
+        if at > end && is_edge(line, at - 1) && after_words(line, at, ["claude", "code"]) is .Some(last) && is_edge(line, last) { return is_edge(line, end) }
+    }
+    false
+}
+
+/// The place after `name` and a colon, for a trailer at the start of a line.
+priv fn after_trailer(line: [std.text.Char], name: str) -> Option<u64> {
+    let .Some(end) = after(line, skip_space(line, 0), name) else { return .None }
+    let colon = skip_space(line, end)
+    if colon < line.len() && line[colon] == ':' { .Some(colon + 1) } else { .None }
+}
+
+priv fn is_attribution(line: [std.text.Char]) -> bool {
+    if after_trailer(line, "claude-session").is_some() || is_footer(line) { return true }
+    let .Some(at) = after_trailer(line, "co-authored-by") else { return false }
+    let author = line[skip_space(line, at)..]
+    !author.any { c => is_line_end(c) } && names_agent(author)
+}
+
+/// The place where a link ends that goes on at `from`. One in Markdown leaves its parenthesis.
+priv fn link_end(letters: [std.text.Char], from: u64) -> u64 {
+    let at = from
+    while at < letters.len() && !is_space(letters[at]) && letters[at] != ')' { at += 1 }
+    at
+}
+
+/// The place after a link to a session of an agent, when one starts at `from`.
+priv fn after_session_link(letters: [std.text.Char], from: u64) -> Option<u64> {
+    let host = after(letters, from, "https://") ?? after(letters, from, "http://") ?? return .None
+    let path = after(letters, host, "claude.ai/") ?? after_host(letters, host, "pi.dev/session/", false) ?? return .None
+    .Some(link_end(letters, path))
+}
+
+/// `line` without links to a session, or none when nothing else was in it.
+priv fn without_links(line: str) -> Option<str> {
+    if !line.contains("://") { return .Some(line.clone()) }
+    let letters = letters_of(line)
+    let kept: Vec<std.text.Char> = []
+    let at: u64 = 0
+    while at < letters.len() {
+        if after_session_link(letters, at) is .Some(end) { at = end } else { kept.push(letters[at]); at += 1 }
+    }
+    if kept.len() == letters.len() { return .Some(line.clone()) }
+    let rest = trimmed_end(text_of(kept))
+    if rest.is_empty() { .None } else { .Some(rest) }
+}
+
+/// `text` without what an agent adds to it: the trailers of its session, itself as co-author, the line "Generated with"
+/// and links to its sessions. Human co-authors stay.
+pub fn clean_message(text: str) -> str {
+    let kept = ""
+    let empty: u64 = 0
+    for line in text.split("\n") {
+        if is_attribution(letters_of(trimmed_end(line))) { continue }
+        let .Some(rest) = without_links(line) else { continue }
+        empty = if rest.is_empty() { empty + 1 } else { 0 }
+        // One empty line between two paragraphs, however many were around what is gone.
+        if empty < 2 { kept.push(rest); kept.push("\n") }
+    }
+    trimmed(kept)
+}
+
+/// The phrases about the user or the agent that `text` has as whole words, without the `allowed` ones.
+pub fn forbidden_phrases(text: str, allowed: Vec<str>) -> Vec<str> {
+    let letters = letters_of(text)
+    let allowed_here = [std.text.lower(trimmed(phrase)) for phrase in allowed]
+    let found: Vec<str> = []
+    for phrase in PHRASES {
+        if allowed_here.contains(std.text.lower(phrase)) { continue }
+        let words = phrase.split(" ")
+        for at in 0..letters.len() {
+            if (at == 0 || is_edge(letters, at - 1)) && after_words(letters, at, words) is .Some(end) && is_edge(letters, end) {
+                found.push(phrase.clone())
+                break
+            }
+        }
+    }
+    found
+}
+
+/// Cleans a text, then refuses one that talks about the user or the agent.
+priv fn checked(text: str, allowed: Vec<str>) -> str fails { Error } {
+    let clean = clean_message(text)
+    let phrases = forbidden_phrases(clean, allowed)
+    if !phrases.is_empty() { fail .MessageRefused { phrases } }
+    clean
+}

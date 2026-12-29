@@ -1,0 +1,260 @@
+import { expect, test } from "bun:test"
+
+import { RoleTask } from "../../../pkg/core/src/domain/route.ts"
+import { cliBundle } from "../../../pkg/runtime/tests/run-cli.ts"
+import { both, call, type Call, FIRST, handed, inProjects, root } from "./calls.ts"
+
+// What to start next and how: the agent, the model, the place in T3 Code, the brief and what is
+// printed. pkg/route/tests holds the choice of a place against the TypeScript for far more plans.
+inProjects(await cliBundle("agent"))
+
+const AMPLE = { HOLYAGENT_WRITER_BUDGET: "99" }
+const THREAD = {
+  T3CODE_THREAD_ID: "t1",
+  CLAUDE_CODE_ENTRYPOINT: "t3-code",
+  T3_ACP_MCP_ENDPOINT: "x",
+}
+
+const draft = (role: string, more = "") =>
+  `--role-task ${role} --objective 'Do it' --criterion blocking:behavior:works --criterion 'advisory:tests:it is tested' --evidence log ${
+    role.startsWith("Worker.") ? `--ownership-path src/${role} ` : ""
+  }${more}`
+
+/** A plugin with rules and methods, and each host set up in the home folder. */
+const setUp = (): NonNullable<Call["files"]> => ({
+  "../plugin/agents/holyagent.md": "root",
+  "../plugin/skills/methods/references/reviewing.md": "how to review",
+  ...Object.fromEntries(
+    ["light", "default", "heavy"].flatMap((tier) =>
+      ["reader", "writer", "visual", "inspector"].flatMap((kind) => [
+        [
+          `../home/.codex/agents/holyagent-${tier}-${kind}.toml`,
+          `name = "x"\nmodel = "model-of-${tier}"\nmodel_reasoning_effort = "high"\n`,
+        ],
+        [
+          `../home/.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents/holyagent-${tier}-${kind}.md`,
+          "agent",
+        ],
+      ]),
+    ),
+  ),
+})
+
+const plugin = () => ({ CLAUDE_PLUGIN_ROOT: `${root}/plugin` })
+
+/**
+ * T3 Code with these providers on, by what is used of each: a share of a weekly and of a five-hour
+ * limit.
+ */
+const t3 = (used: Readonly<Record<string, readonly [week: number, hours: number]>>, age = 0) => {
+  const now = Date.now()
+  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString()
+  return {
+    "../home/.t3/userdata/settings.json": JSON.stringify({
+      providerInstances: Object.fromEntries(
+        ["claudeAgent", "codex", "antigravity", "grok"].map((id) => [
+          id,
+          { driver: id, enabled: id in used },
+        ]),
+      ),
+    }),
+    ...Object.fromEntries(
+      Object.entries(used).map(([id, [week, hours]]) => [
+        `../home/.t3/caches/${id}.json`,
+        JSON.stringify({
+          usageLimits: {
+            checkedAt: at(-age),
+            windows: [
+              { label: "Weekly", usedPercent: week, resetsAt: at(100.1), kind: "weekly" },
+              { label: "5h limit", usedPercent: hours, resetsAt: at(2.6), windowDurationMins: 300 },
+            ],
+          },
+        }),
+      ]),
+    ),
+  }
+}
+
+test("starts a specialist of every role, by a draft and by its id", async () => {
+  const env = { ...plugin(), ...AMPLE }
+  const told = await both(
+    [
+      { ...FIRST, files: setUp() },
+      ...RoleTask.literals.map((role) => call(`assignment dispatch ${draft(role)}`, { env })),
+      call(`assignment create ${draft("Reviewer.code")}`, { as: "one" }),
+      call("plan", { env }),
+      call("assignment dispatch --id $one", { env }),
+      call("assignment brief $one", { env }),
+      call("plan", { env }),
+    ],
+    "local",
+  )
+  expect(told.told.at(-3)?.stdout).toContain("prompt")
+})
+
+test("the report that a thread of agy left in its transcript", async () => {
+  const env = { ...plugin(), ...AMPLE, ...THREAD }
+  const at = new Date(Date.now() + 60_000).toISOString()
+  const line = (type: string, content: string) =>
+    `${JSON.stringify({ type, content, created_at: at })}\n`
+  const account = `../home/.t3/userdata/providers/antigravity/${"a".repeat(64)}`
+  const { told } = await both(
+    [
+      { ...FIRST, files: { ...setUp(), ...t3({ antigravity: [3, 1] }) } },
+      call(`assignment dispatch ${draft("Worker.implementation", "--provider agy")}`, {
+        env,
+        as: "one",
+      }),
+      call("assignment record $one --agent thread:delegated-task:7", { env, handed: "either" }),
+      handed("assignment close $one --outcome success --from-agent", { env }),
+      call("assignment close $one --outcome success --from-agent --accept 'It works'", {
+        env,
+        files: {
+          [`${account}/antigravity-acp/brain/x/.system_generated/logs/transcript.jsonl`]:
+            line("USER_INPUT", "Role: Worker.implementation (x). Assignment: $one.\nGo.") +
+            line(
+              "PLANNER_RESPONSE",
+              "Done.\n\nevidence:\nworks: ran it\nit is tested: here\nlog: a.log",
+            ),
+        },
+      }),
+      call("assignment show $one --full"),
+    ],
+    "local",
+  )
+  expect(told.at(-1)?.stdout).toContain("ran it")
+})
+
+test("in a thread of T3 Code, by the room of each plan", async () => {
+  const env = { ...plugin(), ...AMPLE, ...THREAD }
+  const dispatch = (role: string, more = "") =>
+    call(`assignment dispatch ${draft(role, more)}`, { env })
+  await both(
+    [
+      {
+        ...FIRST,
+        files: {
+          ...setUp(),
+          ...t3({ claudeAgent: [40, 10], codex: [10, 5], antigravity: [3, 1] }),
+        },
+      },
+      dispatch("Worker.implementation"),
+      dispatch("Explorer.map"),
+      dispatch("Reviewer.code", "--provider codex"),
+      dispatch("Reviewer.security", "--provider agy"),
+      dispatch("Worker.visual", "--provider claude"),
+      {
+        ...handed("assignment dispatch"),
+        words: [...dispatch("Explorer.map").words.slice(0, 2), "--provider", "nobody"],
+        env,
+      },
+      call("plan", { env }),
+      // Used up, ahead of its pace, and read too long ago.
+      {
+        ...dispatch("Worker.debugging"),
+        files: t3({ claudeAgent: [98, 97], codex: [70, 90], antigravity: [55, 2] }),
+      },
+      { ...dispatch("Explorer.lookup"), files: t3({ claudeAgent: [98, 97], codex: [85, 20] }) },
+      { ...dispatch("Worker.integration"), files: t3({ claudeAgent: [99, 99], codex: [99, 99] }) },
+      { ...dispatch("Reviewer.testing"), files: t3({ claudeAgent: [98, 1], grok: [5, 5] }, 2) },
+      { ...dispatch("Reviewer.audit"), files: t3({ claudeAgent: [98, 1], grok: [5, 5] }) },
+      {
+        ...dispatch("Worker.mechanical"),
+        files: {
+          ...t3({ claudeAgent: [20, 10], codex: [50, 40] }),
+          "../home/.holyagent/config.json": JSON.stringify({
+            t3: { plans: { claude: 100, codex: 20 } },
+          }),
+        },
+      },
+    ],
+    "local",
+  )
+})
+
+test("the brief has all that the Assignment and its Intent say", async () => {
+  const env = plugin()
+  const told = await both(
+    [
+      call(
+        "intent create --objective 'Search is fast' --requirement 'keep the API' --criterion '[metric|p95 -10%|p95 -20%] p95 of /search' --criterion 'no errors'",
+        { files: setUp(), handed: "either" },
+      ),
+      call(
+        `assignment dispatch ${draft("Reviewer.visual", "--scope 'the page' --scope more --constraint 'no \"new\" tools' --serves c1,c2")}`,
+        { env, as: "one" },
+      ),
+      call("assignment brief $one"),
+      call(
+        `assignment dispatch ${draft("Worker.implementation").replace("src/Worker.implementation", ".")}`,
+        { env },
+      ),
+      handed("assignment brief assignment-nobody"),
+      handed("assignment dispatch"),
+      handed("assignment dispatch --id $one --role-task Explorer.map"),
+      handed(`assignment dispatch ${draft("Explorer.map")} --screen`),
+      handed(`assignment dispatch ${draft("Explorer.map")} --provider codex`),
+      handed(`assignment dispatch ${draft("Explorer.map")}`, {
+        env: { HOLYAGENT_ROUTING_PROFILE: "x" },
+      }),
+      handed(`assignment dispatch ${draft("Explorer.map")} --work-tree nowhere`),
+      handed("plan --all"),
+    ],
+    "local",
+  )
+  expect(told.told[2]?.stdout).toContain("then try for p95 -20%")
+})
+
+test("a full machine keeps a writer Ready, and several start in one call", async () => {
+  const env = { HOLYAGENT_WRITER_BUDGET: "1" }
+  const writer = (path: string, as: string) =>
+    call(
+      `assignment create --role-task Worker.implementation --objective x --criterion blocking:tests:y --ownership-path ${path}`,
+      { as },
+    )
+  await both(
+    [
+      FIRST,
+      writer("a", "one"),
+      writer("b", "two"),
+      writer("a/b", "three"),
+      call("plan"),
+      call("assignment dispatch --id $one --id $two --id $three --id $one", { env }),
+      call("assignment dispatch --id $two", { env }),
+      call(
+        "assignment dispatch --role-task Worker.debugging --objective x --criterion blocking:tests:y --ownership-path c",
+        { env },
+      ),
+      call("assignment list"),
+      handed("assignment dispatch --id $one --id assignment-nobody", { env }),
+      call("assignment dispatch --id $one --id $one", { env }),
+    ],
+    "branch",
+  )
+})
+
+test("the next work goes to a workflow where one can run", async () => {
+  const one = (role: string, as: string, more = "") =>
+    call(`assignment create ${draft(role, more)}`, { as })
+  await both(
+    [
+      FIRST,
+      call("plan"),
+      one("Worker.implementation", "one"),
+      call("plan"),
+      one("Reviewer.code", "two", "--independent-from $one"),
+      call("plan"),
+      one("Worker.debugging", "three", "--dependency $one"),
+      one("Explorer.map", "four"),
+      call("plan"),
+      call("plan", { env: { HOLYAGENT_WORKFLOWS: "0" } }),
+      handed("plan", { env: { HOLYAGENT_WORKFLOWS: "2" } }),
+      call("plan", { files: { ".claude/settings.json": '{"disableWorkflows":true}' } }),
+      call("plan", { files: { ".claude/settings.json": '{"enableWorkflows":true}' } }),
+      handed("plan", {
+        files: { "../home/.holyagent/config.json": '{"council":{"enable":true}}' },
+      }),
+    ],
+    "local",
+  )
+})

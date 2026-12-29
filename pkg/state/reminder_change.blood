@@ -1,0 +1,93 @@
+/// What the person says about reminders, and the runs of a council.
+namespace state
+
+/// Leaves an open Intent, the one in use when `id` is absent, out of the reminders for `stops` idle stops.
+pub fn Writer.snooze_intent(
+    w: Writer, id: Option<str>, stops: u64, user_answer: str,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(id)?
+    require_open(intent)?
+    if intent.parked.is_some() { fail Refused.InvalidTransition { id: intent.id.clone(), state: "parked", action: "snooze" } }
+    intent.snooze = .Some(Snooze { stops, user_answer: user_answer.clone(), at: now_text() })
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+/// Leaves an Assignment that waits for the root out of the reminders for `stops` idle stops.
+pub fn Writer.snooze_assignment(
+    w: Writer, id: str, stops: u64, user_answer: str,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(id)?
+    require_open(opened.project.intent(row.intent_id)?)?
+    let is_accepted = row.state == .Succeeded && row.acceptance.is_some()
+    if is_accepted || row.state is .Failed | .Cancelled {
+        fail Refused.InvalidTransition { id: id.clone(), state: if is_accepted { "accepted" } else { word_of(row.state) }, action: "snooze" }
+    }
+    row.snooze = .Some(Snooze { stops, user_answer: user_answer.clone(), at: now_text() })
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}
+
+/// Leaves an open Intent and its work out of the reminders until it is resumed.
+pub fn Writer.park_intent(
+    w: Writer, id: Option<str>, reason: str, user_answer: str,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(id)?
+    require_open(intent)?
+    if intent.parked.is_some() { fail Refused.InvalidTransition { id: intent.id.clone(), state: "parked", action: "park" } }
+    intent.snooze = .None
+    intent.parked = .Some(Parked { reason: reason.clone(), user_answer: user_answer.clone(), at: now_text() })
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+pub fn Writer.resume_intent(
+    w: Writer, id: Option<str>,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(id)?
+    require_open(intent)?
+    if intent.parked.is_none() { fail Refused.InvalidTransition { id: intent.id.clone(), state: "not parked", action: "resume" } }
+    intent.parked = .None
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+/// Adds an opinion that helped to decide where an open Intent goes. Other steps belong to the Assignment they served.
+pub fn Writer.add_intent_step(
+    w: Writer, id: Option<str>, step: CouncilStep,
+) -> Intent needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(id)?
+    require_open(intent)?
+    if step.role != .Opine {
+        fail Refused.InvalidDraft("An Intent records opine steps, which help set direction; a ${word_of(step.role)} step belongs to the Assignment it served (assignment council)")
+    }
+    let steps = intent.council.clone() ?? []
+    steps.push(CouncilStep { result: opened.neutral(step.result, mut []), ..step.clone() })
+    intent.council = .Some(steps)
+    w.save(opened, Change { intents: [intent.clone()] })?
+    intent
+}
+
+/// Adds a run of a council member to an Assignment, whatever its state.
+pub fn Writer.add_assignment_step(
+    w: Writer, id: str, step: CouncilStep,
+) -> Assignment needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let row = opened.project.assignment(id)?
+    let steps = row.council.clone() ?? []
+    steps.push(CouncilStep { result: opened.neutral(step.result, mut []), ..step.clone() })
+    row.council = .Some(steps)
+    w.save(opened, Change { assignments: [row.clone()] })?
+    row
+}

@@ -1,6 +1,6 @@
 ---
 description: Before a branch, commit, push or pull request the root loads the `delivery` skill, which holds the commit, push and pull request mechanics.
-plugins: ["../../../packages/integrations/claude/dist/holyagent"]
+plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:
   - Read

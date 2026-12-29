@@ -1,0 +1,220 @@
+{
+  "lists": {
+    "accounts": [
+      "codespace",
+      "circleci",
+      "gitpod",
+      "linuxbrew",
+      "node",
+      "runner",
+      "runneradmin",
+      "shared",
+      "ubuntu",
+      "user",
+      "username",
+      "vscode"
+    ],
+    "locals": [
+      "claude",
+      "do-not-reply",
+      "donotreply",
+      "git",
+      "me",
+      "name",
+      "no-reply",
+      "noreply",
+      "someone",
+      "user",
+      "username",
+      "you"
+    ],
+    "domains": ["company", "domain", "example", "noreply"],
+    "files": [
+      "conf",
+      "css",
+      "diff",
+      "gif",
+      "html",
+      "jpeg",
+      "jpg",
+      "js",
+      "json",
+      "jsx",
+      "lock",
+      "md",
+      "mjs",
+      "mount",
+      "patch",
+      "png",
+      "py",
+      "rs",
+      "service",
+      "sh",
+      "slice",
+      "socket",
+      "svg",
+      "target",
+      "timer",
+      "toml",
+      "ts",
+      "tsx",
+      "txt",
+      "webp",
+      "yaml",
+      "yml"
+    ],
+    "hosts": ["example", "internal", "invalid", "lan", "local", "localhost", "test"],
+    "names": [
+      "admin",
+      "agent",
+      "developer",
+      "holyagent",
+      "root",
+      "runner",
+      "test",
+      "tester",
+      "ubuntu",
+      "user",
+      "username"
+    ],
+    "examples": ["agent", "alice", "bob", "claude", "codex", "dev", "name", "you"]
+  },
+  "people": [
+    {
+      "known": {
+        "home": "/home/ada",
+        "name": "Ada Lovelace",
+        "email": "ada@lovelace.dev",
+        "address": "git@github.com:adalove/engine.git"
+      },
+      "cases": [
+        ["see /home/ada/x.diff", "home", "see ~/x.diff"],
+        ["it is in /home/ada.", "home", "it is in ~."],
+        ["(/home/grace/notes) and /Users/grace/b", "home home", "(~/notes) and ~/b"],
+        ["open file:///home/grace/a.html", "home", "open file://~/a.html"],
+        ["~/x.diff and /home/ada2 and /home/ada-old", "", ""],
+        ["/home/runner/work/a and /Users/runner/b and /home/linuxbrew/.linuxbrew/bin", "", ""],
+        ["the page /home/dashboard and /Users/42", "", ""],
+        ["https://site.dev/home/ada/x and ./home/ada/x and /mnt/home/ada/x", "", ""],
+        ["/home/<name>/x, /home/$USER/x and ${ROOT}/home/grace/x", "", ""],
+        ["ask grace.h@navy.mil, soon", "email", "ask [email], soon"],
+        ["ask ada@lovelace.dev: she knows", "email", "ask [email]: she knows"],
+        ["<ADA@lovelace.dev>", "email", "<[email]>"],
+        ["mailto:grace+x@mail.navy.mil.", "email", "mailto:[email]."],
+        ["ada@example.com, x@api.example.org, a@b.test and 4+ada@users.noreply.github.com", "", ""],
+        ["noreply@anthropic.com and git@github.com:o/r.git and you@mail.dev", "", ""],
+        ["bun@1.4.2, icon@2x.png, @types/node@24.0.0, getty@tty1.service and a @tag.name", "", ""],
+        ["https://x:y@host.dev/a, owner/repo@main.next and deploy@host.dev:/srv", "", ""],
+        ["Ada Lovelace wrote it", "name", "[name] wrote it"],
+        ["what ada lovelace's test says", "name", "what [name]'s test says"],
+        ["Ada and Lovelace, Ada Lovelaces, Nada Lovelace", "", ""],
+        ["adalove/engine by adalove", "", ""],
+        ["é ü — /home/grace/ñ und Ada Lovelace", "home name", "é ü — ~/ñ und [name]"],
+        [
+          "Ada Lovelace <ada@lovelace.dev> in /home/ada/x",
+          "name email home",
+          "[name] <[email]> in ~/x"
+        ],
+        ["", "", ""],
+        [
+          "`/home/me/.bun`, /Users/a/x, C:/Users/u/x and /home/claude/.ssh of claude@anthropic.com",
+          "",
+          ""
+        ]
+      ]
+    },
+    {
+      "known": {
+        "home": "/srv/people/grace/",
+        "name": "grace",
+        "email": "",
+        "address": "https://github.com/navy/compiler"
+      },
+      "cases": [
+        [
+          "/srv/people/grace/a and /srv/people/grace-old/a",
+          "home",
+          "~/a and /srv/people/grace-old/a"
+        ],
+        [
+          "grace said so; Grace period, graceful, src/grace.ts, feat/grace/x",
+          "name",
+          "[name] said so; Grace period, graceful, src/grace.ts, feat/grace/x"
+        ]
+      ]
+    },
+    {
+      "known": {
+        "home": "/root",
+        "name": "Mark",
+        "email": "mark@users.noreply.github.com",
+        "address": ""
+      },
+      "cases": [
+        ["/root/task and mark@users.noreply.github.com", "", ""],
+        ["Mark the end. Mark it.\nMark: all, the mark", "", ""],
+        ["ask Mark first", "name", "ask [name] first"]
+      ]
+    },
+    {
+      "known": {
+        "home": "/home/runner",
+        "name": "navy",
+        "email": "",
+        "address": "https://github.com/Navy/compiler.git"
+      },
+      "cases": [["navy in /home/runner/work", "", ""]]
+    },
+    {
+      "known": {
+        "home": "",
+        "name": "",
+        "email": "me@grace.rs",
+        "address": ""
+      },
+      "cases": [
+        [
+          "ask me@grace.rs or you@grace.rs or some@me@grace.rs2",
+          "email",
+          "ask [email] or you@grace.rs or some@me@grace.rs2"
+        ]
+      ]
+    },
+    {
+      "known": {
+        "home": "",
+        "name": "Claude",
+        "email": "noreply@anthropic.com",
+        "address": ""
+      },
+      "cases": [["ask Claude now", "", ""]]
+    },
+    {
+      "known": {
+        "home": "/",
+        "name": "Bo",
+        "email": "",
+        "address": ""
+      },
+      "cases": [["ask Bo now in /etc", "", ""]]
+    },
+    {
+      "known": {
+        "home": "/home/bo",
+        "name": "",
+        "email": "",
+        "address": ""
+      },
+      "cases": [["/home/bo/x and /home/me/x", "home", "~/x and /home/me/x"]]
+    },
+    {
+      "known": {
+        "home": "/app",
+        "name": "tester",
+        "email": "x@example.com",
+        "address": ""
+      },
+      "cases": [["a tester in /app/src at x@example.com", "", ""]]
+    }
+  ]
+}

@@ -4,15 +4,15 @@ import { join } from "node:path"
 
 import { Effect } from "effect"
 
-import { FAMILIES } from "../packages/runtime/src/instructions/families.ts"
+import { FAMILIES } from "../pkg/runtime/src/instructions/families.ts"
 import {
   checkStandaloneSkills,
   type SkillFile,
   skillCategories,
   STANDALONE_SKILLS,
   standaloneSkillFiles,
-} from "../packages/runtime/src/instructions/skills.ts"
-import { codexMarketplaceFiles } from "../packages/runtime/src/setup/codex/assets.ts"
+} from "../pkg/runtime/src/instructions/skills.ts"
+import { codexMarketplaceFiles } from "../pkg/runtime/src/setup/codex/assets.ts"
 
 const root = join(import.meta.dir, "..")
 const read = (path: string) => readFileSync(join(root, path), "utf8")
@@ -39,7 +39,7 @@ const builtSkill = (skillsDirectory: string, skill: string): ReadonlyArray<Skill
 const claude: ReadonlyArray<Shipped> = categories.map(({ name, skills }) => ({
   category: name,
   files: skills.flatMap((skill) =>
-    builtSkill(`packages/integrations/claude/dist/${name}/skills`, skill),
+    builtSkill(`pkg/integrations/claude/dist/${name}/skills`, skill),
   ),
 }))
 
@@ -53,7 +53,7 @@ const codex: ReadonlyArray<Shipped> = categories.map(({ name }) => ({
 
 /** What Pi ships: one package of skills, which the categories share. */
 const piFiles: ReadonlyArray<SkillFile> = STANDALONE_SKILLS.flatMap((skill) =>
-  builtSkill("packages/integrations/pi/dist-standalone/skills", skill),
+  builtSkill("pkg/integrations/pi/dist-standalone/skills", skill),
 )
 const pi: ReadonlyArray<Shipped> = categories.map(({ name, skills }) => ({
   category: name,

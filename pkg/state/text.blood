@@ -1,0 +1,105 @@
+/// The rules the texts of a record follow.
+namespace state
+
+/// Whether `c` is what JavaScript takes for space.
+priv fn is_space(c: std.text.Char) -> bool { (std.text.is_whitespace(c) && c != 0x85) || c == 0xFEFF }
+
+priv fn is_blank(text: str) -> bool {
+    for c in text.chars() {
+        if !is_space(c) { return false }
+    }
+    true
+}
+
+/// `text` without what JavaScript takes for space at its ends.
+pub fn stripped(text: str) -> str {
+    let chars = [c for c in text.chars()]
+    let from: u64 = 0
+    let end = chars.len()
+    while from < end && is_space(chars[from]) { from += 1 }
+    while end > from && is_space(chars[end - 1]) { end -= 1 }
+    text_of(chars.slice(from, end))
+}
+
+/// `text` in one line, with a single space for each run of what JavaScript takes for space.
+pub fn one_line(text: str) -> str {
+    let spaced = ""
+    for c in text.chars() {
+        if is_space(c) { spaced.push(" ") } else { spaced.push_scalar(c) }
+    }
+    std.text.join([word.clone() for word in spaced.split(" ") if !word.is_empty()], " ")
+}
+
+/// How many characters `text` has, as JavaScript counts them.
+pub fn length_of(text: str) -> u64 {
+    let units: u64 = 0
+    for c in text.chars() { units += if c > 0xFFFF { 2 } else { 1 } }
+    units
+}
+
+priv fn is_any_blank(texts: [str]) -> bool {
+    for text in texts {
+        if is_blank(text) { return true }
+    }
+    false
+}
+
+priv fn is_lower_or_digit(c: u8) -> bool { (c >= 'a' && c <= 'z') || std.text.is_ascii_digit(c) }
+
+/// Whether `text` is lower-case ASCII words with one hyphen between two, which every name of a file needs.
+priv fn is_words(text: str) -> bool {
+    let after_hyphen = true
+    for c in std.bytes.of_str(text) {
+        if c == '-' && after_hyphen { return false }
+        if c != '-' && !is_lower_or_digit(c) { return false }
+        after_hyphen = c == '-'
+    }
+    !after_hyphen
+}
+
+/// The part of a record's name that comes from its objective. An objective without ASCII letters gives none.
+priv fn is_slug(text: str) -> bool { text.is_empty() || is_words(text) }
+
+/// Whether `id` is `kind`, a hyphen and words: `intent-0mg8k2x1a-7f3q`.
+pub fn is_id(kind: str, id: str) -> bool {
+    id.starts_with(kind) && id.len() > kind.len() + 1 && id.byte(kind.len()) == '-' && is_words(id[kind.len() + 1..])
+}
+
+/// `id` without its kind, as the name of its file has it.
+priv fn short_id(kind: str, id: str) -> str { id[kind.len() + 1..].clone() }
+
+/// Whether `text` is a number without a zero before it.
+priv fn is_count(text: str) -> bool {
+    text.len() > 0 && text.skip_bytes(0, std.text.is_ascii_digit) == text.len() && (text == "0" || text.byte(0) != '0')
+}
+
+/// Whether `id` is `letter` and a number from 1: `c1`, `k12`.
+priv fn is_numbered(letter: u8, id: str) -> bool { id.len() > 1 && id.byte(0) == letter && id.byte(1) != '0' && is_count(id[1..]) }
+
+/// Whether `text` says when an Intent ships: a version, `future` or `whenever`.
+priv fn is_ship(text: str) -> bool {
+    if text == "future" || text == "whenever" { return true }
+    let parts = text.split(".")
+    for part in parts {
+        if !is_count(part) { return false }
+    }
+    parts.len() == 3
+}
+
+/// Whether `text` is a moment in UTC: `2026-01-02T03:04:05.000Z`.
+priv fn is_moment(text: str) -> bool {
+    let is_utc = text.len() >= 20 && text.byte(10) == 'T' && text.byte(17) != '6' && text.ends_with("Z")
+    is_utc && (try std.time.parse_rfc3339(text)).is_ok()
+}
+
+/// Whether `path` stays inside a project and has a name that every file system takes.
+priv fn is_portable(path: str) -> bool {
+    for c in path.chars() {
+        let is_control = c < 32 || (c >= 127 && c < 160)
+        if is_control || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' { return false }
+    }
+    for part in path.split("/") {
+        if part.is_empty() || part.ends_with(".") || part.ends_with(" ") { return false }
+    }
+    true
+}

@@ -1,0 +1,185 @@
+namespace holyagent
+
+/// What a command uses of the system.
+priv bundle CommandHost = {
+    std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Stdio, std.sys.Poll, std.sys.Signals,
+    lease.System, lease.Machine,
+}
+
+/// What a command about the records or version control uses of the system.
+priv bundle RecordHost = { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Random }
+
+/// What a call leaves for its caller. The command of a `lease run` prints by itself.
+priv enum Answer {
+    Printed(toon.Value),
+    /// A text that is printed as it is.
+    Plain(str),
+    /// A command ended with this exit code.
+    Ended(u8),
+    /// A signal to this process ended the call, which is not recorded.
+    Stopped(u8),
+    Failed(core.Failure),
+}
+
+/// The exit code for state that could not be read or written.
+priv const STATE_FAILURE: u8 = 4
+
+/// An object with these fields, in this order.
+priv fn record_of(move fields: Vec<(str, toon.Value)>) -> toon.Value {
+    let entries: Map<str, toon.Value> = Map.new()
+    for field in move fields { entries.insert(field.0.clone(), field.1.clone()) }
+    .Object(entries)
+}
+
+/// Prints `text` in a line of its own. False when nobody is left to read it.
+priv fn is_printed(text: str) -> bool needs { std.sys.Stdio, std.sys.Process } fails { std.sys.IoError } {
+    let guard = std.sys.ignore_sigpipe_scoped() catch { std.os.Errno { code } => fail std.sys.io_of(code, "<stdout>") }
+    defer std.sys.SigpipeGuard.restore(move guard)
+    try {
+        std.sys.Stdio.write_out("$text\n")?
+        true
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.BrokenPipe, .. } => false,
+        _ => ?,
+    }
+}
+
+/// `text` with the characters that steer a terminal written out, but for line breaks and tabs.
+priv fn plain_text(text: str) -> str {
+    let plain = ""
+    for c in text.chars() {
+        if (c < 32 && c != 9 && c != 10) || (c >= 127 && c <= 159) {
+            let hex = std.bytes.Bytes.new()
+            hex.push_hex(c.to_u64(), 4, .Lower)
+            plain.push("\\u${hex.to_str() ?? ""}")
+        } else { plain.push_scalar(c) }
+    }
+    plain
+}
+
+/// Tells the caller something while a command waits, which goes on when nobody is left to read it.
+priv fn note(text: str) needs { std.sys.Stdio, std.sys.Process } {
+    let guard = std.sys.ignore_sigpipe_scoped() catch { std.os.Errno { .. } => return }
+    std.sys.Stdio.eprintln("holyagent: $text")
+    std.sys.SigpipeGuard.restore(move guard)
+}
+
+/// Lets `script`, the command line of the same program in JavaScript, take over this process, so
+/// that its caller, its signals and its exit code are those of the script.
+priv fn become_script(script: Vec<str>) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.ProcSys } {
+    let program = std.sys.which(script[0], .BinaryOnly) ?? script[0].clone()
+    let failed = (try std.sys.exec_replace(program, script, std.sys.Env.snapshot())).err()
+    if failed is .Some(error) { std.sys.Stdio.eprintln("holyagent: cannot run $program: ${std.sys.io_of(error.code, program).kind.message()}") }
+    lease.NO_START
+}
+
+/// Whether the command `name` is one word long.
+priv fn is_alone(name: str) -> bool { name is "status" | "reconcile" | "plan" }
+
+/// The folder of the plugin that `script` is in, where it is one.
+priv fn plugin_folder(script: str) -> Option<str> needs { std.sys.Env, std.sys.Fs } {
+    if env_trimmed("CLAUDE_PLUGIN_ROOT") is .Some(folder) { return .Some(folder) }
+    let folder = above(above(script))
+    if std.sys.Fs.exists(std.path.join(folder, "agents/holyagent.md")) ?? false { .Some(folder) } else { .None }
+}
+
+/// Answers a call, or fails with `NotHere` before it did anything. `script` is the same program in JavaScript.
+priv fn answer_to(arguments: Vec<str>, script: str) -> Answer needs { CommandHost } fails { core.NotHere } {
+    if arguments.is_empty() || asks_for_help(arguments) { fail core.NotHere {} }
+    let group = arguments[0]
+    if group == "lease" { return lease_answer(arguments)? }
+    if group == "telemetry" { return telemetry_answer(arguments)? }
+    let is_known = is_alone(group) || (arguments.len() > 1 && (group is "intent" | "assignment" | "state" | "note" | "vcs" | "hillclimb"))
+    if !is_known { fail core.NotHere {} }
+    records_answer(.Claude, plugin_folder(script), group, arguments)?
+}
+
+/// Answers a call about the records or version control for the agent of `host`. What is wrong with a request that was not
+/// carried out is for the JavaScript to say, as it reads the same request with its own words for each fault.
+priv fn records_answer(host: route.AgentHost, plugin: Option<str>, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
+    // What git and its hooks run must ask nothing of an agent.
+    let patch = std.sys.EnvPatch.new()
+    for (key, value) in quiet_variables() { patch = std.sys.EnvPatch.set(move patch, key, value) catch { std.Malformed { .. } => fail core.NotHere {} } }
+    provide { std.sys.Env.Overlay(move patch) } { answer_in(host, plugin, group, arguments)? }
+}
+
+priv fn answer_in(host: route.AgentHost, plugin: Option<str>, group: str, arguments: Vec<str>) -> Answer needs { CommandHost } fails { core.NotHere } {
+    let words = arguments.slice(if is_alone(group) { 1 } else { 2 }, arguments.len())
+    let folder = std.sys.Fs.resolve(".") ?? fail core.NotHere {}
+    let context = core.Context { folder, session: session_in_use(), host, plugin: plugin.clone() }
+    try {
+        match group {
+            "intent" => intent_answer(context, arguments[1], words)?,
+            "assignment" => assignment_answer(context, arguments[1], words)?,
+            "state" => state_answer(context, arguments[1], words)?,
+            "note" => note_answer(context, arguments[1], words)?,
+            "vcs" => vcs_answer(context, arguments[1], words)?,
+            "hillclimb" => hillclimb_answer(context, arguments[1], words)?,
+            "operation" => .Plain(context.operate(arguments[1], words[0])?),
+            _ => overview_answer(context, group, words)?,
+        }
+    } catch {
+        core.NotHere {} => fail core.NotHere {},
+        std.sys.IoError { .. } => fail core.NotHere {},
+        state.NoPlace { .. } | state.Damaged { .. } | state.HandOver { .. } | state.Obstacle { .. } => fail core.NotHere {},
+        vcs.HandOver { .. } => fail core.NotHere {},
+        state.Locked { path } => .Failed(core.Failure.from_lock(state.Locked { path })),
+        state.NoCommit { path, reason } => .Failed(core.Failure.from_state(path, reason)),
+        core.Failure { tag, message, hint, code } => {
+            if tag == "Usage" { fail core.NotHere {} }
+            .Failed(core.Failure { tag, message, hint, code })
+        },
+        // The machine may have room a moment later, so the one that found none says so.
+        state.Refused.OverBudget { id, running, writers, limit, detail, wait_for } =>
+            .Failed(core.Failure.from_refusal(state.Refused.OverBudget { id, running, writers, limit, detail, wait_for }, host)),
+        // The JavaScript looks at the whole request before the records, so it may refuse it for another reason.
+        _ => fail core.NotHere {},
+    }
+}
+
+/// `holyagent cli <data folder> <script…> -- <arguments…>`: answers a call of `holyagent-cli`, or
+/// lets `<script…>`, which is the same program in JavaScript, answer what this one does not know:
+/// a wrong call, help, telemetry that is not set up, and most failures before something was done.
+priv fn run_cli(words: Vec<str>, start: u64) -> u8
+    needs { CommandHost } fails { std.sys.IoError } {
+    let end = words.find_index({ word => word == "--" }) ?? 0
+    if end < 3 {
+        std.sys.Stdio.eprintln("usage: holyagent cli <data folder> <script…> -- <arguments…>")
+        return 2
+    }
+    let data = words[1].clone()
+    let script = words.slice(2, end)
+    let program = script[script.len() - 1].clone()
+    let arguments = words.slice(end + 1, words.len())
+    let version = plugin_version(above(above(program)))
+    let to = recording(.Some(data.clone()))
+    // Runs outside the plugin's cache keep the folder of this name, and start the work of it too.
+    let is_recordable = to == Recording.Off || (to != Recording.Unready && version.is_some() && named(data) != "holyagent")
+    for word in arguments { script.push(word.clone()) }
+    if !is_recordable { return become_script(script) }
+    let answer = answer_to(arguments, program) catch { core.NotHere {} => return become_script(script) }
+    let code = match answer {
+        .Stopped(code) => return code,
+        .Ended(code) => code,
+        .Printed(value) => {
+            if !is_printed(toon.encode_printable(value))? { return 0 }
+            0
+        },
+        .Plain(text) => {
+            if !is_printed(plain_text(text))? { return 0 }
+            0
+        },
+        .Failed(failure) => {
+            let error = record_of([
+                ("tag", .Text(failure.tag.clone())), ("message", .Text(plain_text(state.one_line(failure.message)))),
+                ("hint", .Text(plain_text(failure.hint))), ("code", .Number(failure.code.to_f64())),
+            ])
+            if !is_printed(toon.encode_printable(record_of([("error", error)])))? { return 0 }
+            failure.code
+        },
+    }
+    let error: Option<str> = if answer is .Failed(failure) { .Some(failure.tag.clone()) } else { .None }
+    let name = if is_alone(arguments[0]) { arguments[0].clone() } else { "${arguments[0]} ${arguments[1]}" }
+    record(to, name, std.sys.Clock.now() - start, version ?? "", code, error)
+    code
+}

@@ -3,12 +3,11 @@ import { Effect, Schema } from "effect"
 
 import { type PreviewPackage, PreviewBlocked, previewVersion } from "./npm-preview.ts"
 
-const piRoot = "packages/integrations/pi"
+const piRoot = "pkg/integrations/pi"
 // Room above the 25 MB the Pi package holds, so a package that suddenly doubles is still refused.
 const bytesLimit = 32 * 1024 * 1024
 const fileLimit = 512
 const pattern = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
-const windowsDevice = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i
 const repoUrl = "https://github.com/davidbasilefilho/holyagent"
 const stable = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/
 const map = Schema.Record(Schema.String, Schema.Unknown)
@@ -100,8 +99,8 @@ const controls = [
   "scripts",
   "package.json",
   ":(glob)**/package.json",
-  ":(glob)packages/integrations/**/build.ts",
-  "packages/runtime/scripts/codex-repository-skills.ts",
+  ":(glob)pkg/integrations/**/build.ts",
+  "pkg/runtime/scripts/codex-repository-skills.ts",
 ]
 
 /** Reject a candidate's own CI, package, dependency, build or release-control changes. */
@@ -161,9 +160,7 @@ export const previewTree = (output: string, name: PreviewPackage): readonly Prev
       !original.startsWith(`${dist}/`) ||
       (path !== "package.json" && (segments.length < 2 || !directories.has(top))) ||
       path.length > 92 ||
-      segments.some(
-        (part) => !pattern.test(part) || part.endsWith(".") || windowsDevice.test(part),
-      ) ||
+      segments.some((part) => !pattern.test(part) || part.endsWith(".")) ||
       !Number.isSafeInteger(size) ||
       size > bytesLimit ||
       seen.has(path.toLowerCase())
@@ -273,7 +270,7 @@ export const packPreview = (
         name,
       )
       // These exact hashes and lengths have already passed the preview tree allowlist and bounds.
-      // One read-only Git process avoids starting hundreds of processes on Windows runners.
+      // One read-only Git process avoids starting hundreds of processes.
       const input = new Blob([entries.map(({ oid }) => `${oid}\n`).join("")])
       const batch = await $`git --no-replace-objects cat-file --batch < ${input}`.cwd(root).quiet()
       const contents = readBlobs(batch.stdout, entries)

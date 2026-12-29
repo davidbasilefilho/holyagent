@@ -1,0 +1,77 @@
+/// The programs an agent works in, and what each calls its own things.
+namespace route
+
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum AgentHost { Claude, Pi, Codex, Agy }
+
+/// The variable `name`, or nothing when it is absent or empty.
+priv fn variable(name: str) -> Option<str> needs { std.sys.Env } { std.sys.Env.var_non_empty(name) }
+
+/// Whether T3 Code runs the agent as one of its threads. Its terminal has the id of a thread as well.
+pub fn AgentHost.is_in_thread(host: AgentHost) -> bool needs { std.sys.Env } {
+    variable("T3CODE_THREAD_ID").is_some() && match host {
+        .Claude => variable("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code")
+        .Agy => variable("T3_ACP_MCP_ENDPOINT").is_some()
+        .Codex => true
+        .Pi => false
+    }
+}
+
+/// Whether the agent has a tool that starts others by a workflow.
+pub fn AgentHost.has_workflows(host: AgentHost) -> bool needs { std.sys.Env } { !host.names_models() && !host.is_in_thread() }
+
+/// Whether the files of its agents say what each runs on, so that a launch does not.
+pub fn AgentHost.names_models(host: AgentHost) -> bool { host is .Codex | .Agy }
+
+/// What tells the root that an agent is gone.
+pub fn AgentHost.sign_of_end(host: AgentHost) -> str needs { std.sys.Env } {
+    if host.is_in_thread() { return "task_status" }
+    match host {
+        .Claude => "SendMessage or transcript"
+        .Pi => "get_subagent_result or transcript"
+        .Codex => "wait_agent or transcript"
+        .Agy => "manage_subagents or transcript"
+    }
+}
+
+/// Why agents are started one by one and not by a workflow.
+pub fn AgentHost.no_workflows(host: AgentHost) -> str needs { std.sys.Env } {
+    if host.is_in_thread() { return "in a T3 Code thread each specialist is a thread the user can follow, which a workflow's agents are not" }
+    match host {
+        .Claude => "the Workflow tool is disabled or unavailable"
+        .Pi => "the subagent_workflow tool is disabled or unavailable"
+        .Codex => "Codex has no workflow tool"
+        .Agy => "agy's run_workflow takes no HolyAgent Assignment"
+    }
+}
+
+/// The name a launch gives the agent `name`, as `default-writer`.
+pub fn AgentHost.agent_name(host: AgentHost, name: str) -> str {
+    match host {
+        .Claude => "holyagent:$name"
+        .Pi => name.clone()
+        .Codex | .Agy => "holyagent-$name"
+    }
+}
+
+/// How the specialist of the Assignment `id` gets its brief, which is at `path`. `agy` lets nobody read that folder.
+pub fn AgentHost.brief_step(host: AgentHost, id: str, path: str) -> str {
+    let tool = match host {
+        .Claude => "Read"
+        .Pi => "read"
+        .Codex => "shell"
+        .Agy => return "Run `holyagent-cli assignment brief $id` with run_command and BypassSandbox true, and follow what it prints as your full task."
+    }
+    "Read the brief at $path with the $tool tool and follow it as your full task."
+}
+
+/// The host as a record has it, which names none for Claude Code.
+pub fn AgentHost.in_records(host: AgentHost) -> Option<state.Host> {
+    match host {
+        .Claude => .None
+        .Pi => .Some(.Pi)
+        .Codex => .Some(.Codex)
+        .Agy => .Some(.Agy)
+    }
+}

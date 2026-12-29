@@ -1,0 +1,88 @@
+/// Git and GitHub's own program as they are on this machine, with the environment, the hooks and the signing of the person.
+namespace vcs
+
+/// How a program ended and what it printed. `code` is -1 after a signal.
+priv struct Ran { code: i64, stdout: str, stderr: str }
+
+/// The code of a program that could not start, as a shell gives it.
+priv const NO_START: i64 = 127
+
+/// Runs a program in a session of its own, so it asks nothing of the terminal, and gives it `input` to read.
+priv fn run(command: std.sys.Command, input: str) -> Ran needs { std.sys.Process } {
+    let options = std.sys.SpawnOptions {
+        stdin: .Pipe, stdout: .Capture, stderr: .Capture, own_group: true, reset_sigpipe: true, detached: true,
+    }
+    try {
+        let child = std.sys.spawn_io(command, options)?
+        // One that ends before it read everything says why itself.
+        let _ = (try std.sys.IoChild.write_all(mut child, input)).ok()
+        let ran = std.sys.IoChild.close(move child)?
+        let code = if ran.status is .Code(number) { number.to_i64() } else { -1 }
+        Ran { code, stdout: if ran.stdout.starts_with("\u{FEFF}") { ran.stdout[3..].clone() } else { ran.stdout }, stderr: ran.stderr }
+    } catch {
+        std.sys.IoError { kind: .NotFound, .. } => Ran { code: NO_START, stdout: "", stderr: "Error: Executable not found in $$PATH: \"${command.program}\"" }
+        std.sys.IoError { kind, .. } => Ran { code: NO_START, stdout: "", stderr: "Error: ${kind.message()}" }
+    }
+}
+
+priv fn run_git(root: str, args: Vec<str>) -> Ran needs { std.sys.Process, std.sys.Env } {
+    let command = std.sys.command("git")
+    command.args = args.clone()
+    // The caller may have set variables for itself alone, which git would not see otherwise.
+    command.env = .Some(["$key=$value" for (key, value) in std.sys.Env.vars()])
+    std.sys.in_dir(mut command, root)
+    run(command, "")
+}
+
+/// What git printed, without the space around it. A failure tells the last 20 lines.
+priv fn git(root: str, args: Vec<str>) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let ran = run_git(root, args)
+    if ran.code == 0 { return trimmed(ran.stdout) }
+    let lines = trimmed("${ran.stderr}\n${ran.stdout}").split("\n")
+    let from = if lines.len() > 20 { lines.len() - 20 } else { 0 }
+    fail .GitFailed { args: args.clone(), code: ran.code, output: std.text.join(lines.slice(from, lines.len()), "\n") }
+}
+
+/// What git printed, or none when it failed.
+priv fn answer(root: str, args: Vec<str>) -> Option<str> needs { std.sys.Process, std.sys.Env } {
+    let ran = run_git(root, args)
+    if ran.code == 0 { .Some(trimmed(ran.stdout)) } else { .None }
+}
+
+/// Runs git on paths that mean what they say: one with a `*` is that file.
+priv fn git_on(root: str, args: Vec<str>, paths: Vec<str>) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let words: Vec<str> = ["--literal-pathspecs"]
+    words.append_cloned(args)
+    words.push("--")
+    words.append_cloned(paths)
+    git(root, words)?
+}
+
+/// The branch HEAD is on. A name with a dash first would be an option to git, and one with a plus would force a push.
+priv fn current_branch(root: str) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let name = answer(root, ["symbolic-ref", "--short", "-q", "HEAD"]) ?? ""
+    if name.is_empty() { fail .DetachedHead }
+    let is_plain = !name.starts_with("-") && !name.starts_with("+")
+    if is_plain && answer(root, ["check-ref-format", "--branch", name.clone()]) == .Some(name.clone()) { return name }
+    fail .Usage {
+        message: "\"$name\" is not a plain branch name"
+        hint: "Name branches without a leading dash or plus, such as feature/parser."
+    }
+}
+
+/// The `owner/name` that ends the address of a repository, in the forms of HTTPS, SSH and a proxy on this machine.
+priv fn slug_of(address: str) -> Option<str> {
+    let end = trimmed(address)
+    while end.ends_with("/") { end = end[..end.len() - 1].clone() }
+    let parts = end.split("/")
+    if parts.len() < 2 { return .None }
+    let name = parts[parts.len() - 1].clone()
+    if name.ends_with(".git") && name.len() > 4 { name = name[..name.len() - 4].clone() }
+    let before = parts[parts.len() - 2].split(":")
+    let owner = before[before.len() - 1].clone()
+    for part in [owner.clone(), name.clone()] {
+        let is_name = !part.is_empty() && part != "." && part != ".."
+        if !is_name || letters_of(part).any({ c => !is_word(c) && c != '.' && c != '-' }) { return .None }
+    }
+    .Some("$owner/$name")
+}

@@ -7,7 +7,7 @@
  */
 import { Data, Effect } from "effect"
 
-import { parseCsv } from "../../packages/core/src/routing/primary-data.ts"
+import { parseCsv } from "../../pkg/core/src/routing/primary-data.ts"
 
 /** A source did not answer, answered nothing, or no longer has a model the dataset has rows for. */
 export class SourceIncomplete extends Data.TaggedError("SourceIncomplete")<{
@@ -82,16 +82,23 @@ export interface Previous {
   readonly components?: string | undefined
   readonly aaComponents?: string | undefined
   readonly cost?: string | undefined
+  readonly arena?: string | undefined
 }
 
 /**
  * Fails when a model that has a value in the current CSVs (a publisher's or AA's score per
- * benchmark, or a cost) has none in the new ones: its source renamed it, dropped it or came back
- * incomplete. A source that really dropped a model is accepted by building into a new `outdir`.
+ * benchmark, a cost, or an arena.ai score per board) has none in the new ones: its source renamed
+ * it, dropped it or came back incomplete. A source that really dropped a model is accepted by
+ * building into a new `outdir`.
  */
 export const checkModelsKept = (
   previous: Previous,
-  next: { readonly components: string; readonly aaComponents: string; readonly cost: string },
+  next: {
+    readonly components: string
+    readonly aaComponents: string
+    readonly cost: string
+    readonly arena: string
+  },
 ): Effect.Effect<void, SourceIncomplete> => {
   const lost: Array<string> = []
   const compare = (
@@ -112,6 +119,7 @@ export const checkModelsKept = (
   compare("score", previous.components, next.components, "score", "benchmark")
   compare("AA score", previous.aaComponents, next.aaComponents, "score", "benchmark")
   compare("cost", previous.cost, next.cost, "subscription_cost_usd", undefined)
+  compare("arena.ai score", previous.arena, next.arena, "score", "board")
   if (lost.length === 0) return Effect.void
   return Effect.fail(
     new SourceIncomplete({

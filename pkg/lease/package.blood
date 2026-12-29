@@ -1,0 +1,13 @@
+/// The line in which the heavy work of every session waits its turn on a machine.
+Package {
+    name: "lease"
+    caps: []
+    test_caps: [.Fs, .Clock, .Env, .Process, .Stdio]
+    // For what the standard library has no call for, in linux.blood and macos.blood, and for the times of a file.
+    ffi: Ffi {
+        symbols: [
+            "getpriority", "setpriority", "statfs", "syscall", "mach_host_self", "host_statistics64", "sysctlbyname",
+            "getpagesize", "getloadavg",
+        ]
+    }
+}

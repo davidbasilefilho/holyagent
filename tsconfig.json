@@ -14,6 +14,6 @@
     "exactOptionalPropertyTypes": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["packages", "scripts"],
+  "include": ["apps", "pkg", "scripts"],
   "exclude": ["**/node_modules", "scripts/benchmark/starters", "scripts/benchmark/fixtures"]
 }

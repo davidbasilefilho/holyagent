@@ -2,7 +2,7 @@ name: Ahead-of-time build
 
 # Builds the scripts of the Claude Code plugin ahead of time, once for each system. The tag
 # `holyagent-aot-<id>` records their checksums and its release holds them, where the id names the
-# JavaScript, the Bun and the options they come from. A plugin that carries the same id downloads them by itself.
+# sources, the tools and the options they come from. A plugin that carries the same id downloads them by itself.
 # docs/maintain/aot-builds.md has the design.
 #
 # It runs on the two branches the plugin is installed from. They are also the only ones that get the
@@ -12,10 +12,11 @@ on:
     branches: [dev, main]
     # The scripts change exactly when what is compiled can, and mise.lock names the Bun.
     paths:
-      - packages/integrations/claude/dist/holyagent/scripts/**
-      - packages/integrations/claude/src/program.ts
-      - packages/integrations/claude/src/aot-source.ts
+      - pkg/integrations/claude/dist/holyagent/scripts/**
+      - pkg/integrations/claude/src/program.ts
+      - pkg/integrations/claude/src/aot-source.ts
       - scripts/aot.ts
+      - scripts/blood-program.ts
       - mise.lock
       - .github/workflows/aot.yml
   workflow_dispatch:
@@ -75,7 +76,7 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

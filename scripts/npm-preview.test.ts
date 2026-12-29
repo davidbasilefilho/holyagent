@@ -258,7 +258,7 @@ describe("preview channel evidence", () => {
 })
 
 describe("controlled exact-Git preview packaging", () => {
-  const prefix = "packages/integrations/pi/dist/"
+  const prefix = "pkg/integrations/pi/dist/"
   const blob = (path: string, mode = "100644", bytes = "10", root = prefix) =>
     `${mode} blob ${head} ${bytes}\t${root}${path}\x00`
   const entries =
@@ -271,7 +271,6 @@ describe("controlled exact-Git preview packaging", () => {
       blob("../script") + entries,
       blob("scripts/.npmrc") + entries,
       blob("scripts/alias.") + entries,
-      blob("scripts/CON.txt") + entries,
       blob("node_modules/pkg") + entries,
       blob("scripts/symlink", "120000") + entries,
       blob("scripts/release", "160000") + entries,
@@ -284,7 +283,7 @@ describe("controlled exact-Git preview packaging", () => {
   })
 
   test("the standalone skills package takes only its own tree and ships no executable or other directory", () => {
-    const standalone = "packages/integrations/pi/dist-standalone/"
+    const standalone = "pkg/integrations/pi/dist-standalone/"
     const skills =
       blob("package.json", "100644", "10", standalone) +
       blob("skills/a/SKILL.md", "100644", "10", standalone)
@@ -340,10 +339,10 @@ describe("controlled exact-Git preview packaging", () => {
         ".config/mise/conf.d/ci.toml",
         ".tool-versions",
         ".env",
-        "packages/runtime/.env.test",
-        "packages/runtime/.env.test.local",
-        "packages/runtime/.npmrc",
-        "packages/runtime/scripts/codex-repository-skills.ts",
+        "pkg/runtime/.env.test",
+        "pkg/runtime/.env.test.local",
+        "pkg/runtime/.npmrc",
+        "pkg/runtime/scripts/codex-repository-skills.ts",
       ]) {
         await Bun.write(join(directory, path), "# Fixture control change\n", { createPath: true })
         git("add", "-f", "--", path)
@@ -510,7 +509,6 @@ test("live read binds the exact HEAD and workflow attempt, and a newer fork neit
       const names = [
         "branch-model",
         "check",
-        "windows",
         "installers",
         "macos",
         ...(receipt === "missing" ? [] : [receiptName]),

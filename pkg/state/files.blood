@@ -1,0 +1,81 @@
+/// The files of the records.
+namespace state
+
+/// A file that holds something else than the record its place says.
+@derive(Eq, Show)
+pub struct Damaged { pub path: str, pub reason: str }
+
+/// What a record's fields have to be, past their types.
+pub trait Record {
+    /// Why `it` is no valid record, if it is none.
+    fn fault(it: Self) -> Option<str>
+}
+
+/// Whether a null is anywhere in a value. No record has one, and an `Option` would take it for a missing field.
+priv fn has_null(node: std.json.DocNode) -> bool {
+    match node.kind() {
+        .Null => true
+        .Array => {
+            let items = node.elems()
+            while items.next(node) is .Some(item) {
+                if has_null(item) { return true }
+            }
+            false
+        }
+        .Object => {
+            let fields = node.fields()
+            while fields.next(node) is .Some(field) {
+                if has_null(field.value) { return true }
+            }
+            false
+        }
+        _ => false
+    }
+}
+
+/// The value in a JSON file, or none when the file is missing.
+priv fn read_json<T: std.Json>(path: str) -> Option<T> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    try {
+        let text = std.sys.Fs.read_text(path)?
+        if text.contains("null") && has_null(std.json.Doc.parse(text)?.root()) { fail Damaged { path: path.clone(), reason: "it has a null" } }
+        .Some(std.json.decode<T>(text)?)
+    } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => .None
+        std.json.Bad { at, expected, .. } => fail Damaged { path: path.clone(), reason: "byte $at should be $expected" }
+        std.Malformed { .. } => fail Damaged { path: path.clone(), reason: "it is no text" }
+        _ => ?
+    }
+}
+
+priv fn read_record<T: std.Json + Record>(path: str) -> Option<T> needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let .Some(record) = read_json<T>(path)? else { return .None }
+    if Record.fault<T>(record) is .Some(reason) { fail Damaged { path: path.clone(), reason } }
+    .Some(record)
+}
+
+/// The word a value without fields is in a record.
+pub fn word_of<T: std.Json>(value: T) -> str { std.json.encode(value).replace("\"", "") }
+
+/// The text of a file with a value, as every version of HolyAgent writes it, so equal records are equal files.
+priv fn text_in_file<T: std.Json>(value: T) -> str { "${std.json.encode_pretty(value)}\n" }
+
+priv fn write_json<T: std.Json>(path: str, value: T) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+    std.sys.Fs.write_atomic(path, text_in_file(value))?
+}
+
+/// What a folder holds, in the order of the names. A folder that is missing holds nothing.
+priv fn entries(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { std.sys.Fs.list(folder)? } catch {
+        std.sys.IoError { kind: std.sys.IoKind.NotFound | std.sys.IoKind.NotDir, .. } => []
+        _ => ?
+    }
+}
+
+priv fn folders(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    [entry.name.clone() for entry in entries(folder)? if entry.kind == .Dir && !entry.name.starts_with(".")]
+}
+
+priv fn json_files(folder: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    [entry.name.clone() for entry in entries(folder)? if entry.kind == .File && !entry.name.starts_with(".") && entry.name.ends_with(".json")]
+}

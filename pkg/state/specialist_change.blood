@@ -1,0 +1,142 @@
+/// The specialists of this clone, as launches and ends change them, and the launches that a hook only noted.
+namespace state
+
+/// What a launch ran as. Without a `host`, `model` and `effort` are Claude Code's own names, and both are there.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Launch {
+    pub agent_id: str
+    pub host: Option<Host>
+    pub model: Option<str>
+    pub effort: Option<str>
+    /// The agent it ran as, when that is known.
+    pub tier: Option<Tier>
+    pub kind: Option<AgentKind>
+}
+
+/// A launch that a hook noted, as it could not wait for the lock.
+@derive(Eq, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+struct LaunchNote {
+    assignment_id: str
+    agent_id: str
+    host: Option<Host>
+    model: Option<str>
+    effort: Option<str>
+    tier: Option<Tier>
+    kind: Option<AgentKind>
+}
+
+/// A note with the text it was read as, which tells it from one that is written after.
+struct Noted { note: LaunchNote, text: str }
+
+priv fn note_path(directory: str, id: str) -> str { local_path(directory, "launches/$id.json") }
+
+/// The notes that wait, in the order of their Assignments. A file that is no note is left alone.
+priv fn read_notes(directory: str) -> Vec<Noted> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let notes: Vec<Noted> = []
+    for name in json_files(local_path(directory, "launches"))? {
+        let path = local_path(directory, "launches/$name")
+        let text = std.sys.Fs.read_text(path) ?? ""
+        if (try read_json<LaunchNote>(path)).ok() is .Some(.Some(note)) && name == "${note.assignment_id}.json" { notes.push(Noted { note, text }) }
+    }
+    notes
+}
+
+/// Removes the notes that are in the records now, but for one that was written again since.
+priv fn drop_notes(directory: str, notes: Vec<Noted>) -> () needs { std.sys.Fs } {
+    for noted in notes {
+        let path = note_path(directory, noted.note.assignment_id)
+        if (std.sys.Fs.read_text(path) ?? "") == noted.text { let _ = (try remove(path)).ok() }
+    }
+}
+
+/// Records the noted launches in what was read. A note of work that ended or is gone says nothing any more.
+fn Opened.lay_notes(mut it: Opened) -> () {
+    for noted in it.notes {
+        let note = noted.note
+        let launch = Launch {
+            agent_id: note.agent_id.clone(), host: note.host, model: note.model.clone(), effort: note.effort.clone(), tier: note.tier, kind: note.kind,
+        }
+        let bound = try launched(it.project, it.local.specialists, note.assignment_id, launch)
+        let .Ok(done) = bound else { continue }
+        for row in mut it.project.assignments {
+            if row.id == done.assignment.id { row = done.assignment.clone() }
+        }
+        it.local.specialists = done.registry.clone()
+        it.noted.push(done.assignment.clone())
+    }
+}
+
+/// The Assignments a new one builds on or has to be judged apart from.
+priv fn related_ids(row: Assignment) -> Vec<str> {
+    let ids = row.dependencies.clone()
+    ids.append_cloned(row.independent_from)
+    if row.follow_up_of is .Some(id) { ids.push(id.clone()) }
+    ids
+}
+
+priv fn union(a: Vec<str>, b: Vec<str>) -> Vec<str> {
+    let all = a.clone()
+    for text in b {
+        if !all.contains(text) { all.push(text.clone()) }
+    }
+    all
+}
+
+priv fn pins(model: Option<str>, effort: Option<str>) -> str { "${model.clone() ?? "unknown"}/${effort.clone() ?? "unknown"}" }
+
+/// Frees a specialist whose launch never happened or was replaced.
+priv fn released(registry: Vec<KnownSpecialist>, agent: str, assignment: str) -> Vec<KnownSpecialist> {
+    let next = registry.clone()
+    for known in mut next {
+        if known.agent_id != agent { continue }
+        known.running = false
+        known.assignments.retain { id => id != assignment }
+    }
+    next
+}
+
+/// The specialists with the one of `launch` at work on `row`. One that is known keeps its role, model and effort, and
+/// does one Assignment at a time.
+priv fn bound_to(registry: Vec<KnownSpecialist>, row: Assignment, launch: Launch) -> Vec<KnownSpecialist> fails { Refused } {
+    let wanted = if row.specialist is .Some(who) { who.intended_launch.clone() } else { Option<IntendedLaunch>.None }
+    let next = registry.clone()
+    let has_screen = row.screen == .Some(true)
+    let agent = launch.agent_id
+    let .Some(i) = next.find_index({ known => known.agent_id == agent }) else {
+        next.push(KnownSpecialist {
+            agent_id: agent.clone(), role_task: row.role_task, host: launch.host, model: launch.model.clone(), effort: launch.effort.clone(),
+            tier: launch.tier, intended_launch: wanted, assignments: [row.id.clone()], related: related_ids(row), paths: row.ownership_paths.clone(),
+            domains: .None, last_finished_at: .None, running: true, screen: if has_screen { .Some(true) } else { .None },
+        })
+        return next
+    }
+    let known = next[i].clone()
+    if wanted.is_some() && known.intended_launch != wanted {
+        fail Refused.SpecialistMismatch { agent_id: agent.clone(), detail: "the recorded intended launch identity is missing or differs" }
+    }
+    // A specialist from before the host was kept has a model that says nothing, so it takes what is known now.
+    let is_early = known.host.is_none() && launch.host.is_some()
+    let is_same_launch = is_early || (known.host == launch.host && known.model == launch.model && known.effort == launch.effort)
+    if known.role_task != row.role_task || !is_same_launch || (known.screen == .Some(true)) != has_screen {
+        let was = if known.screen == .Some(true) { " with the screen capability" } else { "" }
+        let is_now = if has_screen { " with the screen capability" } else { "" }
+        let detail = "registered as ${word_of(known.role_task)} on ${pins(known.model, known.effort)}$was, not ${word_of(row.role_task)} on ${pins(launch.model, launch.effort)}$is_now"
+        fail Refused.SpecialistMismatch { agent_id: agent.clone(), detail }
+    }
+    if known.running && !known.assignments.contains(row.id) {
+        fail Refused.SpecialistMismatch { agent_id: agent.clone(), detail: "it is still running another Assignment" }
+    }
+    if is_early {
+        known.host = launch.host
+        known.model = launch.model.clone()
+        known.effort = launch.effort.clone()
+    }
+    known.running = true
+    known.assignments = union(known.assignments, [row.id.clone()])
+    known.related = union(known.related, related_ids(row))
+    known.paths = union(known.paths, row.ownership_paths)
+    next[i] = known
+    next
+}

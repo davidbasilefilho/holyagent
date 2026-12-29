@@ -1,0 +1,46 @@
+/// What the encoder and the decoder both know about tokens and headers.
+namespace toon
+
+/// What separates the cells of a table's row and the values of an array on one line.
+@derive(Copy, Eq, Show)
+pub enum Delimiter { Comma, Tab, Pipe }
+
+pub fn Delimiter.byte(d: Delimiter) -> u8 {
+    match d {
+        .Comma => ','
+        .Tab => '\t'
+        .Pipe => '|'
+    }
+}
+
+/// How the lines inside a container read: `key: value`, `- item`, or a row of a table, after a key when the table is an
+/// object.
+@derive(Copy, Eq)
+priv enum Form { Fields, Items, Rows, KeyedRows }
+
+/// A field of a table: a cell, or a group of fields when `parts` has any.
+priv struct Column { name: str, parts: Vec<Column> }
+
+/// Whether `text` looks like a number, `+1` and `05` included.
+priv fn is_numeric_like(text: str) -> bool {
+    let t: [u8] = text
+    let at = skip_digits(text, if t.len() > 0 && (t[0] == '-' || t[0] == '+') { 1 } else { 0 })
+    if at == 0 || !std.text.is_ascii_digit(t[at - 1]) { return false }
+    if at < t.len() && t[at] == '.' {
+        let end = skip_digits(text, at + 1)
+        if end == at + 1 { return false }
+        at = end
+    }
+    if at < t.len() && (t[at] == 'e' || t[at] == 'E') {
+        at += 1
+        if at < t.len() && (t[at] == '-' || t[at] == '+') { at += 1 }
+        let end = skip_digits(text, at)
+        if end == at { return false }
+        at = end
+    }
+    at == t.len()
+}
+
+priv fn skip_digits(text: str, from: u64) -> u64 { text.skip_bytes(from, { b => std.text.is_ascii_digit(b) }) }
+
+priv fn is_literal(text: str) -> bool { text == "null" || text == "true" || text == "false" }

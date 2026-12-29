@@ -157,7 +157,7 @@ export const readPreflightStream = (text: string): PreflightStream => {
 /** Problems of the machine that no session is needed to find. */
 const machineProblems = (options: PreflightOptions) => [
   ...(options.platform === "win32"
-    ? ["native Windows has no sandbox; run the round on macOS, Linux or WSL2"]
+    ? ["Windows is not supported; run the round on macOS or Linux"]
     : []),
   ...(options.platform === "linux"
     ? ["bwrap", "socat"].flatMap((name) =>

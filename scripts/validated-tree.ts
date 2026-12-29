@@ -28,7 +28,7 @@ export class Usage extends Data.TaggedError("Usage")<{ readonly args: ReadonlyAr
 export const TREE = /^[a-f0-9]{40}$/
 
 /** The jobs a pull request run must have concluded successfully before its tree is trusted. */
-export const REQUIRED_JOBS = ["check", "windows", "macos", "installers", "branch-model"] as const
+export const REQUIRED_JOBS = ["check", "macos", "installers", "branch-model"] as const
 
 /** The most runs one lookup examines; a tree is validated a handful of times at most. */
 const MAX_RUNS = 10

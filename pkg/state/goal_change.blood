@@ -1,0 +1,131 @@
+/// How the goal of an Intent changes.
+namespace state
+
+/// A criterion as somebody gives it. `why` is for the ones the root adds.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct NewCriterion {
+    pub text: str
+    pub why: Option<Why>
+    pub kind: Judged = .Check
+    pub target: Option<str>
+    pub stretch: Option<str>
+}
+
+/// Other values for a criterion that is there.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct CriterionEdit {
+    pub id: str
+    pub text: Option<str>
+    pub kind: Option<Judged>
+    pub target: Option<str>
+    pub stretch: Option<str>
+}
+
+struct GoalChange {
+    criteria: Vec<NewCriterion>
+    additions: Vec<NewCriterion>
+    /// Assumptions for the end of the list.
+    assumptions: Vec<str>
+    edits: Vec<CriterionEdit> = []
+    removals: Vec<str> = []
+}
+
+priv fn criterion_ids(goal: Option<Goal>) -> Vec<str> {
+    if goal is .Some(it) { [criterion.id.clone() for criterion in it.criteria] } else { [] }
+}
+
+/// The text that is in `texts` a second time.
+priv fn repeated(texts: Vec<str>) -> Option<str> {
+    for i in 0..texts.len() {
+        if texts.find_index({ text => text == texts[i] }) != .Some(i) { return .Some(texts[i].clone()) }
+    }
+    .None
+}
+
+priv fn is_idle(edit: CriterionEdit, now: GoalCriterion) -> bool {
+    (edit.text.is_none() || edit.text == .Some(now.text.clone())) && (edit.kind.is_none() || edit.kind == .Some(now.kind))
+        && (edit.target.is_none() || edit.target == now.target) && (edit.stretch.is_none() || edit.stretch == now.stretch)
+}
+
+priv fn either(first: Option<str>, second: Option<str>) -> Option<str> { if first.is_some() { first.clone() } else { second.clone() } }
+
+/// Refuses edits and removals of criteria that are not there, are named twice or change nothing.
+priv fn check_edits(id: str, criteria: Vec<GoalCriterion>, change: GoalChange) -> () fails { Refused } {
+    let known = [criterion.id.clone() for criterion in criteria]
+    let named = [edit.id.clone() for edit in change.edits]
+    named.append_cloned(change.removals)
+    let unknown = [name.clone() for name in named if !known.contains(name)]
+    if !unknown.is_empty() { fail Refused.UnknownCriterion { intent_id: id.clone(), ids: unknown, known } }
+    if repeated(named) is .Some(name) { fail Refused.InvalidDraft("Criterion $name is edited or removed more than once") }
+    for edit in change.edits {
+        if criteria.any({ criterion => criterion.id == edit.id && is_idle(edit, criterion) }) {
+            fail Refused.InvalidDraft("The edit of criterion ${edit.id} changes nothing: give a text, kind, target or stretch that differs from its own")
+        }
+    }
+}
+
+/// Refuses a change of the criteria that nobody called material.
+priv fn refuse_immaterial(criteria: Vec<GoalCriterion>, change: GoalChange) -> () fails { Refused } {
+    for edit in change.edits {
+        if criteria.any({ criterion => criterion.id == edit.id && criterion.source == .User }) { fail Refused.CriterionLocked { id: edit.id.clone(), action: "edit" } }
+    }
+    for id in change.removals {
+        if criteria.any({ criterion => criterion.id == id && criterion.source == .User }) { fail Refused.CriterionLocked { id: id.clone(), action: "remove" } }
+    }
+    fail Refused.CriteriaChangeNotMaterial
+}
+
+/// Refuses criteria that cannot be together.
+priv fn check_criteria(criteria: Vec<GoalCriterion>) -> () fails { Refused } {
+    for criterion in criteria {
+        if criterion.stretch.is_some() && criterion.target.is_none() {
+            fail Refused.InvalidDraft("Criterion ${criterion.id} has a stretch and no target: give the target, which has to be met first")
+        }
+    }
+    let keys = [normalized_key(criterion.text) for criterion in criteria]
+    for i in 0..keys.len() {
+        if keys.find_index({ key => key == keys[i] }) != .Some(i) { fail Refused.InvalidDraft("Duplicate goal criterion: ${criteria[i].text}") }
+    }
+}
+
+/// The goal after `change`, or none while the Intent still has none. New criteria get ids that no other ever had. A
+/// change of the criteria has to be `material`. The baseline goes with what it measured: it stays while every
+/// criterion that is left has the text and the kind it had.
+priv fn changed_goal(id: str, current: Option<Goal>, change: GoalChange, material: bool) -> Option<Goal> fails { Refused } {
+    for addition in change.additions {
+        if addition.why.is_none() { fail Refused.AdditionWithoutWhy { text: addition.text.clone() } }
+    }
+    if change.criteria.any({ it => it.why.is_some() }) { fail Refused.InvalidDraft("only an addition has a why") }
+    let goal = current.clone() ?? Goal { criteria: [], issued: 0, assumptions: [], baseline: .None }
+    let before = goal.criteria.clone()
+    check_edits(id, before, change)?
+    let is_changed = change.criteria.len() + change.additions.len() + change.edits.len() + change.removals.len() > 0
+    if is_changed && !material { refuse_immaterial(before, change)? }
+    goal.assumptions.append_cloned(change.assumptions)
+    if !is_changed && current.is_none() && goal.assumptions.is_empty() { return .None }
+    goal.criteria = [criterion.clone() for criterion in before if !change.removals.contains(criterion.id)]
+    for criterion in mut goal.criteria {
+        if change.edits.find({ edit => edit.id == criterion.id }) is .Some(edit) {
+            criterion.text = edit.text.clone() ?? criterion.text.clone()
+            criterion.kind = edit.kind ?? criterion.kind
+            criterion.target = either(edit.target, criterion.target)
+            criterion.stretch = either(edit.stretch, criterion.stretch)
+        }
+    }
+    let is_measured = !goal.criteria.is_empty()
+        && goal.criteria.all { criterion => before.any { old => old.id == criterion.id && old.text == criterion.text && old.kind == criterion.kind } }
+    if is_changed && !is_measured { goal.baseline = .None }
+    for (source, given) in [(Source.User, change.criteria.clone()), (Source.Addition, change.additions.clone())] {
+        for it in given {
+            goal.issued += 1
+            goal.criteria.push(GoalCriterion {
+                id: "c${goal.issued}", text: it.text.clone(), source, why: if source == .Addition { it.why } else { .None },
+                kind: it.kind, target: it.target.clone(), stretch: it.stretch.clone(),
+            })
+        }
+    }
+    check_criteria(goal.criteria)?
+    .Some(goal)
+}

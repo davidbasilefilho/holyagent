@@ -55,12 +55,12 @@ jobs:
           set -euo pipefail
           version="$(jq -r .version package.json)"
           for dist in dist dist-standalone; do
-            test "$(jq -r .version "packages/integrations/pi/$dist/package.json")" = "$version"
+            test "$(jq -r .version "pkg/integrations/pi/$dist/package.json")" = "$version"
           done
           version="$(bash .github/actions/tag-release/dev-version.sh)"
           for dist in dist dist-standalone; do
             (
-              cd "packages/integrations/pi/$dist"
+              cd "pkg/integrations/pi/$dist"
               jq --arg version "$version" '.version = $version' package.json > "$RUNNER_TEMP/package.json"
               cp "$RUNNER_TEMP/package.json" package.json
               bun pm pack --destination "$RUNNER_TEMP"

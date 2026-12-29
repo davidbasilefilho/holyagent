@@ -175,15 +175,16 @@ const GITHUB = "https://github.com"
 /** The mise tools whose releases are tags of a GitHub repository. */
 export const MISE_SOURCES: Record<string, { repository: string; prefix: string }> = {
   arbitre: { repository: "jdx/arbitre", prefix: "v" },
+  blood: { repository: "anomalyco/blood", prefix: "v" },
   bun: { repository: "oven-sh/bun", prefix: "bun-v" },
   hk: { repository: "jdx/hk", prefix: "v" },
 }
 
 /** The file that holds the minimum version, a zeroed caret, of every Pi package HolyAgent enables. */
-export const PI_PACKAGE_PINS = "packages/core/src/config/pi-packages.json"
+export const PI_PACKAGE_PINS = "pkg/core/src/config/pi-packages.json"
 
 /** The file that holds the minimum version, a bounds pair, of every PyPI package HolyAgent runs. */
-export const PYPI_PACKAGE_PINS = "packages/core/src/config/pypi-packages.json"
+export const PYPI_PACKAGE_PINS = "pkg/core/src/config/pypi-packages.json"
 
 /** The workflow that downloads an exact npm CLI and compares its checksum before it uses it. */
 export const NPM_CLI_WORKFLOW = ".github/workflows/pr.yml"
@@ -475,7 +476,7 @@ export const manifestFiles = (root: string) =>
     return ["package.json", ...new Set(found.flat())].toSorted()
   })
 
-/** Removes the npm mise wrapper, whose Windows binary package does not exist; use native mise. */
+/** Removes the npm mise wrapper; use native mise. */
 export const withoutNpmMise = (
   manifest: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> => {

@@ -1,0 +1,129 @@
+import { expect, test } from "bun:test"
+import { lstat, mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+
+import { Effect, Layer, Option } from "effect"
+
+import { Shell } from "../../../core/src/setup/shell.ts"
+import { defaultCodexHome, setupCodex } from "../../../runtime/src/setup/codex/setup.ts"
+import { codexStartupConfig } from "../src/startup.ts"
+
+const fixture = async (f: (scratch: string) => Promise<void>) => {
+  const scratch = await mkdtemp(join(tmpdir(), "holyagent-public-codex-"))
+  try {
+    await f(scratch)
+  } finally {
+    await rm(scratch, { recursive: true, force: true })
+  }
+}
+
+const failOnRun = Layer.succeed(Shell, {
+  which: () => Effect.succeed(Option.some("codex")),
+  run: () => Effect.die("dry run must not invoke Codex"),
+})
+
+const plan = (home: string) =>
+  setupCodex({ HOME: dirname(home) }, { home, dryRun: true }).pipe(Effect.provide(failOnRun))
+
+test("the public preview is read-only and honors ambient CODEX_HOME before the native default", () =>
+  fixture(async (scratch) => {
+    const native = join(scratch, ".codex")
+    const scoped = defaultCodexHome({ HOME: scratch, CODEX_HOME: "custom" }, scratch)
+    const result = await Effect.runPromise(plan(scoped))
+    expect(result.lines).toContain(`~ Codex home: ${join(await realpath(scratch), "custom")}`)
+    expect(defaultCodexHome({ HOME: scratch, HOLYAGENT_HOME: scoped }, scratch)).toBe(native)
+    expect(result.lines.join("\n")).toContain("register the local marketplace")
+    await expect(lstat(scoped)).rejects.toMatchObject({ code: "ENOENT" })
+    await expect(lstat(native)).rejects.toMatchObject({ code: "ENOENT" })
+  }))
+
+test("the preview identifies a fresh session and quotes its dedicated profile path", () =>
+  fixture(async (scratch) => {
+    const home = join(await realpath(scratch), "profile's settings $HOME")
+    const result = await Effect.runPromise(plan(home))
+    const line = result.lines.find((value) => value.startsWith("~ Restart Codex"))
+    expect(line).toContain("Setup does not start or change a session.")
+    expect(line).toContain(
+      `Shell command: CODEX_HOME='${home.replace("profile's", "profile'\\''s")}' codex`,
+    )
+    expect(result.lines).toContain(
+      "~ Startup: native Codex delegation settings preserved (availability not verified)",
+    )
+    expect(result.lines.some((value) => value.includes("in this local profile (verified)"))).toBe(
+      false,
+    )
+    await expect(lstat(home)).rejects.toMatchObject({ code: "ENOENT" })
+  }))
+
+test("native setup preserves existing delegation and refuses a disabled plugin without writes", () =>
+  fixture(async (scratch) => {
+    const home = join(scratch, "profile")
+    const config = join(home, "config.toml")
+    await mkdir(home)
+    const existing = 'model = "gpt-6.2-sol"\n[agents]\nenabled = true\n'
+    await Bun.write(config, existing)
+    expect((await Effect.runPromise(plan(home))).lines.join("\n")).toContain(
+      "keeping existing settings",
+    )
+    expect(await Bun.file(config).text()).toBe(existing)
+    const disabled = `${codexStartupConfig()}\n[plugins."holyagent@holyagent-local"]\nenabled = false\n`
+    await Bun.write(config, disabled)
+    const problem = await Effect.runPromise(Effect.flip(plan(home)))
+    expect(problem.detail).toContain("disabled in this profile")
+    expect(await Bun.file(config).text()).toBe(disabled)
+    await expect(lstat(join(home, "holyagent"))).rejects.toMatchObject({ code: "ENOENT" })
+  }))
+
+test("an existing instruction override and extra marketplace content are kept out of setup", () =>
+  fixture(async (scratch) => {
+    const home = join(scratch, "profile")
+    const override = join(home, "AGENTS.override.md")
+    await mkdir(home)
+    await Bun.write(override, "Existing startup notes\n")
+    expect(await Effect.runPromise(Effect.flip(plan(home)))).toMatchObject({
+      detail: expect.stringContaining("would hide HolyAgent startup guidance"),
+    })
+    expect(await Bun.file(override).text()).toBe("Existing startup notes\n")
+    await rm(override)
+    const extra = join(home, "holyagent", "marketplace", "plugins", "holyagent", "extra.txt")
+    await Bun.write(extra, "Unowned content\n")
+    expect(await Effect.runPromise(Effect.flip(plan(home)))).toMatchObject({
+      detail: expect.stringContaining("unowned entry in Codex plugin"),
+    })
+    expect(await Bun.file(extra).text()).toBe("Unowned content\n")
+    expect(await Bun.file(join(home, "config.toml")).exists()).toBe(false)
+  }))
+
+test("apply refuses a change since review before starting the native runtime", () =>
+  fixture(async (scratch) => {
+    const home = join(scratch, "profile")
+    const first = await Effect.runPromise(plan(home))
+    const config = join(home, "config.toml")
+    const external = `# existing settings\n${codexStartupConfig()}`
+    await Bun.write(config, external)
+    const mutation = setupCodex(
+      { HOME: scratch },
+      {
+        home,
+        dryRun: false,
+        expectedPlan: first.fingerprint,
+      },
+    ).pipe(Effect.provide(failOnRun))
+    expect(await Effect.runPromise(Effect.flip(mutation))).toMatchObject({
+      detail: "The Codex profile changed after review. Open setup and review it again.",
+    })
+    expect(await Bun.file(config).text()).toBe(external)
+  }))
+
+test("setup rejects symlinked role directories", () =>
+  fixture(async (scratch) => {
+    const home = join(scratch, "profile")
+    await mkdir(home)
+    await symlink(scratch, join(home, "agents"), "dir")
+    const problem = await Effect.runPromise(Effect.flip(plan(home)))
+    expect(problem.detail).toContain(join(home, "agents"))
+    await expect(lstat(join(scratch, "holyagent-default-reader.toml"))).rejects.toMatchObject({
+      code: "ENOENT",
+    })
+  }))

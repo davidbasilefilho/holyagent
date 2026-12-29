@@ -1,0 +1,7 @@
+/// What the sessions of an agent used and how long they took, kept as records of numbers with pages to read them.
+Package {
+    name: "telemetry"
+    caps: []
+    test_caps: [.Fs, .Env, .Clock]
+    deps: [Dep { name: "state" }, Dep { name: "route" }, Dep { name: "usage" }]
+}

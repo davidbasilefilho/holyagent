@@ -1,0 +1,88 @@
+/// What an Intent left in version control. A link is written once and never changed.
+namespace state
+
+/// A commit made for an Intent.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Branch {
+    pub id: str
+    pub intent_id: str
+    pub branch: str
+    pub commit: str
+    pub committed_at: str
+}
+
+/// A pull request made or updated for an Intent.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct Pull {
+    pub id: str
+    pub intent_id: str
+    pub number: u64
+    pub url: str
+    pub branch: str
+    @std.Json(omit_empty)
+    pub base: Option<str>
+    pub created: bool
+    pub recorded_at: str
+}
+
+/// What all Intents left in version control.
+@derive(Eq, Show, std.Json)
+pub struct Links { pub branches: Vec<Branch>, pub pulls: Vec<Pull> }
+
+impl Record for Branch {
+    fn fault(it: Branch) -> Option<str> {
+        if !is_id("branch", it.id) || !is_id("intent", it.intent_id) { return .Some("an id is not valid") }
+        if is_blank(it.branch) || is_blank(it.commit) { return .Some("a text is blank") }
+        if !is_moment(it.committed_at) { return .Some("committedAt is no moment in UTC") }
+        .None
+    }
+}
+
+impl Record for Pull {
+    fn fault(it: Pull) -> Option<str> {
+        if !is_id("pull", it.id) || !is_id("intent", it.intent_id) { return .Some("an id is not valid") }
+        if is_blank(it.url) || is_blank(it.branch) || (it.base is .Some(base) && is_blank(base)) { return .Some("a text is blank") }
+        if it.number < 1 || !is_moment(it.recorded_at) { return .Some("the number or the time is not valid") }
+        .None
+    }
+}
+
+/// Records a commit on the Intent in use, and answers its id.
+pub fn Writer.record_commit(
+    w: Writer, branch: str, commit: str,
+) -> str needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(.None)?
+    let row = Branch { id: new_id("branch")?, intent_id: intent.id.clone(), branch: branch.clone(), commit: commit.clone(), committed_at: now_text() }
+    w.save(opened, Change { branches: [row] })?
+    intent.id.clone()
+}
+
+/// A pull request that was made or changed.
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct PullDraft {
+    pub number: u64
+    pub url: str
+    pub branch: str
+    pub base: Option<str>
+    pub created: bool
+}
+
+/// Records a pull request on the Intent in use, and answers its id.
+pub fn Writer.record_pull(
+    w: Writer, draft: PullDraft,
+) -> str needs { Disk } fails { std.sys.IoError, Damaged, Locked, HandOver, Refused, NoCommit } {
+    let opened = w.open()?
+    defer w.close(opened)
+    let intent = opened.chosen(.None)?
+    let row = Pull {
+        id: new_id("pull")?, intent_id: intent.id.clone(), number: draft.number, url: draft.url.clone(), branch: draft.branch.clone(),
+        base: draft.base.clone(), created: draft.created, recorded_at: now_text(),
+    }
+    w.save(opened, Change { pulls: [row] })?
+    intent.id.clone()
+}

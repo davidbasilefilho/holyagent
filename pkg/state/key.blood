@@ -1,0 +1,72 @@
+/// A criterion or a label as two of them are compared.
+namespace state
+
+priv fn is_one_of(c: std.text.Char, set: str) -> bool {
+    for other in set.chars() {
+        if other == c { return true }
+    }
+    false
+}
+
+priv fn text_of(chars: Vec<std.text.Char>) -> str {
+    let text = ""
+    for c in chars { text.push_scalar(c) }
+    text
+}
+
+/// The number of characters before what a list or an emphasis puts at the start of a text: bullets, numbers and boxes.
+priv fn lead_len(chars: Vec<std.text.Char>) -> u64 {
+    let at: u64 = 0
+    while at < chars.len() {
+        let start = at
+        while at < chars.len() && (is_space(chars[at]) || is_one_of(chars[at], "*_`>•+-")) { at += 1 }
+        let end = at
+        while end < chars.len() && chars[end] >= '0' && chars[end] <= '9' { end += 1 }
+        if end > at && end + 1 < chars.len() && is_one_of(chars[end], ".)") && is_space(chars[end + 1]) { at = end + 1 }
+        let is_box = at + 3 < chars.len() && chars[at] == '[' && is_one_of(chars[at + 1], " xX") && chars[at + 2] == ']' && is_space(chars[at + 3])
+        if is_box { at += 3 }
+        if at == start { break }
+    }
+    at
+}
+
+/// `text` without the spaces, punctuation and emphasis at its end.
+priv fn without_tail(text: str) -> str {
+    let chars = [c for c in text.chars()]
+    let end = chars.len()
+    while end > 0 && (is_space(chars[end - 1]) || is_one_of(chars[end - 1], ".,;:!?*_`")) { end -= 1 }
+    chars.truncate(end)
+    text_of(chars)
+}
+
+/// `text` as it is compared: in lower case, without list marks, `[blocking]`, a `(dimension)` at the end and
+/// punctuation there, and with one space for each run of spaces, hyphens and underscores.
+priv fn normalized_key(text: str) -> str {
+    let chars = [c for c in text.chars()]
+    let plain = text_of(chars.slice(lead_len(chars), chars.len()))
+    for marker in ["[blocking]", "[non-blocking]"] {
+        if std.text.lower(plain).starts_with(marker) {
+            plain = plain[marker.len()..].clone()
+            break
+        }
+    }
+    plain = without_tail(plain)
+    for dimension in ["(behavior)", "(regressions)", "(tests)", "(scope)", "(style)", "(repo-standards)"] {
+        if std.text.lower(plain).ends_with(dimension) {
+            plain = plain[..plain.len() - dimension.len()].clone()
+            break
+        }
+    }
+    let key = ""
+    let is_gap = false
+    let is_start = true
+    for c in without_tail(plain).chars() {
+        // Space after a marker is no part of the text, and a hyphen there is.
+        if is_start && is_space(c) { continue }
+        is_start = false
+        let is_space_here = is_space(c) || c == '-' || c == '_'
+        if !is_space_here { key.push_scalar(c) } else if !is_gap { key.push(" ") }
+        is_gap = is_space_here
+    }
+    std.text.lower(key)
+}

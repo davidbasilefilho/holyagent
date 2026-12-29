@@ -1,0 +1,183 @@
+namespace holyagent
+
+/// The agent and the Assignment that the first message of this thread of T3 Code named, when it is a specialist's.
+priv fn specialist_line(root: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    let thread = env_text("T3CODE_THREAD_ID") ?? return .None
+    let name = "${std.enc.hex_32(std.crypto.sha256(thread))[..32]}.thread"
+    let .Some(task) = marker_text(name, 8192) else { return .None }
+    let lines = task.split("\n")
+    if lines.len() < 2 { return .None }
+    let agent = if lines[0].starts_with("holyagent:") { lines[0][10..].clone() } else { lines[0].clone() }
+    let file = std.path.join(root, "agents/$agent.md")
+    .Some("You are a specialist on `${lines[1]}`, not the root. Follow `$file` and make your final message the plain-text report.")
+}
+
+/// What a project without an Intent in use is told of its records: that a session it had is gone, that nobody chose
+/// where they are kept, or that they have to be fetched. `is_empty` is whether the project has no Intent at all.
+priv fn record_lines(place: state.Place, is_empty: bool, is_resumed: bool) -> Vec<str>
+    needs { std.sys.Env, std.sys.Process } {
+    let lines: Vec<str> = []
+    if place.git.is_none() { return lines }
+    if is_resumed { lines.push("Session resumed with no active Intent. Run `holyagent-cli status` if ongoing work exists.") }
+    let is_branch = place.home is .Branch(_)
+    if !is_empty || (place.is_chosen && !is_branch) { return lines }
+    // What git cannot say is not said to anybody.
+    let is_fetched = (try place.is_branch_fetched()).ok() ?? return []
+    if place.is_chosen {
+        if !is_fetched { lines.push("State branch `${place.branch}` is not fetched locally. Run `holyagent-cli state sync`.") }
+    } else if is_fetched {
+        lines.push("`origin` already has state branch `${place.branch}`. Open `state-mode` to adopt it.")
+    } else {
+        lines.push("State mode is unset. Open `state-mode` before creating an Intent.")
+    }
+    lines
+}
+
+/// The records as they are now, or `NotYet` when a file has to be renamed, merged or named as damaged first.
+priv fn read_open(place: state.Place) -> (state.Project, state.Local)
+    needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { NotYet } {
+    try {
+        if state.has_launch_notes(place.directory)? { fail NotYet {} }
+        let project = state.read_project(place.directory, .Open)?
+        if project.has_old_names { fail NotYet {} }
+        (project, state.read_local(place.directory, place.root, session_in_use())?)
+    } catch {
+        std.sys.IoError { .. } => fail NotYet {},
+        state.Damaged { .. } => fail NotYet {},
+        _ => ?,
+    }
+}
+
+/// Whether the project has no Intent, closed ones included. One that cannot be read counts as one.
+priv fn has_no_intent(directory: str) -> bool needs { std.sys.Fs, std.sys.Clock } fails { NotYet } {
+    let project = (try state.read_project(directory, .All)).ok() ?? return false
+    if project.has_old_names { fail NotYet {} }
+    project.intents.is_empty()
+}
+
+/// What a session is told of the project `place` after `head`.
+priv fn project_text(place: state.Place, project: state.Project, local: state.Local, session: str, move head: Vec<str>, is_resumed: bool) -> str
+    needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } fails { NotYet } {
+    let in_use = project.in_use(local)
+    let is_empty = project.intents.is_empty() && has_no_intent(place.directory)?
+    if in_use.is_none() && (is_empty || is_resumed) { head.append_move(move record_lines(place, is_empty, is_resumed)) }
+    let used: Vec<str> = if is_session_id(session) { (try state.read_touched(place.directory, session)).ok().map({ move it => it.intents }) ?? [] } else { [] }
+    let rule = core.requires_ship(place.root)
+    let status = project.status(local, rule)
+    let has_status = false
+    if in_use is .Some(intent) {
+        used.push(intent.id.clone())
+        // First, so that a shorter list never leaves it out.
+        status.intents.sort_by_key { row => row.id != intent.id }
+        has_status = status.intents[0].status is .Some(text) && !text.is_empty()
+    }
+    let running = if is_resumed { project.reconcile_rows() } else { [] }
+    let records = Records {
+        status: toon_of(status),
+        running: if running.is_empty() { .None } else { .Some(toon_of(Reconcile { running })) },
+        wanted: if is_resumed && in_use is .Some(intent) && !intent.requirements.is_empty() { .Some(intent.clone()) } else { .None },
+        has_status,
+    }
+    let others = project.others(used)
+    if !others.is_empty() {
+        let now = std.sys.Clock.wall().ns / 1_000_000
+        // The records give way to the last of these, never this list to the records.
+        for shown in [5u64, 3, 1, 0] {
+            let listed = head.clone()
+            listed.push(open_intents_text(others, shown, now, rule))
+            let text = fitted(records, listed)
+            if length_of(text) <= BUDGET { return text }
+        }
+    }
+    fitted(records, head)
+}
+
+/// Puts the plugin's commands on the PATH of the session's shells, which run the file before each command.
+priv fn put_on_path(root: str) -> () needs { std.sys.Env, std.sys.Fs } {
+    let file = env_text("CLAUDE_ENV_FILE") ?? return
+    let folder = "'${"$root/scripts".replace("'", "'\\''")}'"
+    let _ = append(file, "case \":$$PATH:\" in *:$folder:*) ;; *) export PATH=$folder:\"$$PATH\" ;; esac\n")
+}
+
+/// Starts the check of the plugin's ahead-of-time builds, which downloads the ones that are missing. Nothing waits for
+/// it. `hook` is the command of the hook in JavaScript, which starts with the same Bun and the same settings.
+priv fn start_fetch(hook: Vec<str>, root: str) -> () needs { std.sys.Env, std.sys.Process } {
+    let options = env_text("BUN_OPTIONS") ?? ""
+    let is_off = std.text.eq_ignore_ascii_case(env_trimmed("HOLYAGENT_AOT") ?? "", "off")
+    let data = env_trimmed("CLAUDE_PLUGIN_DATA") ?? ""
+    let script = hook.find_index({ word => word.ends_with("/hook.js") }) ?? return
+    if is_off || !(options.is_empty() || options == "--smol") || !data.starts_with("/") { return }
+    let words = hook.slice(0, script)
+    words.push(std.path.join(root, "scripts/aot-fetch.js"))
+    words.push(std.path.join(data, "aot"))
+    start_apart(std.sys.argv_command(words))
+}
+
+/// Starts a program that nothing waits for and that outlives this one.
+priv fn start_apart(command: std.sys.Command) -> () needs { std.sys.Process } {
+    let how = std.sys.SpawnOptions { stdin: .Null, stdout: .Null, stderr: .Null, own_group: false, reset_sigpipe: true, detached: true }
+    let child = std.sys.spawn_io(command, how) catch { std.sys.IoError { .. } => return }
+    match move std.sys.IoChild.detach(move child) {
+        .Ok(_) => {}
+        // Only on Windows; the child is linear, so it has to end somewhere.
+        .Err(std.sys.IoDetachError { child: kept, .. }) => std.sys.IoChild.abort(move kept),
+    }
+}
+
+/// What a session is told as it starts, is resumed or lost its context: the root's instructions for a thread that is
+/// not the root, what of the plugin needs the person, and the open work of the project. Everything is read before
+/// anything is written, so that the hook in JavaScript, `hook`, can still take over.
+priv fn session_start_reply(payload: Payload, root: str, version: str, to: Recording, hook: Vec<str>) -> Option<str>
+    needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process, std.os.Libc } fails { NotYet } {
+    let session = payload.session_id
+    let is_resumed = payload.source is .Some(source) && (source == "resume" || source == "compact")
+    let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => fail NotYet {} }
+    let place = (try state.find_place(here)).ok() ?? fail NotYet {}
+    if !((try place.is_prepared()).ok() ?? false) { fail NotYet {} }
+
+    let is_child = is_t3_child()
+    let task = if is_child && is_resumed { specialist_line(root) } else { Option<str>.None }
+    // A thread that another one opened learns from its first message what it is.
+    let is_told = !is_child || (is_resumed && task.is_none())
+    let is_lead = is_told && !is_root(payload.agent_type)
+    let text = task.clone() ?? ""
+    let choice: Option<(str, str)> = .None
+    if is_told {
+        let config = user_config() ?? fail NotYet {}
+        if !is_set_up(config) || !is_synced(config, to) { fail NotYet {} }
+        let head: Vec<str> = []
+        if is_lead { head.push("Read `$root$TAKEOVER") }
+        if channel_line(root, here) is .Some(line) { head.push(line) }
+        if env_text("T3CODE_THREAD_ID").is_some() && env_text("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code") { head.push(T3_RULES.clone()) }
+        if is_there(place.directory) {
+            let (project, local) = read_open(place)?
+            text = project_text(place, project, local, session, move head, is_resumed)?
+            choice = choice_to_keep(project, local)
+        } else {
+            for old in [".holyclaude", ".holycodex"] {
+                if is_there(std.path.join(place.root, old)) { fail NotYet {} }
+            }
+            head.append_move(move record_lines(place, true, is_resumed))
+            text = std.text.join(head, "\n\n")
+        }
+    }
+
+    start_fetch(hook, root)
+    start_leftovers(payload)
+    if is_session_id(session) { let _ = (try mark_started(session, if cache_place(root) is .Some(copy) { copy.folder.clone() } else { version.clone() })).ok() }
+    put_on_path(root)
+    if choice is .Some(kept) { let _ = (try state.keep_session_intent(place.directory, kept.0, kept.1)).ok() }
+    // The first message would bring the instructions again.
+    if is_lead && is_session_id(session) { let _ = (try claim(session)).ok() }
+    if text.is_empty() { return .None }
+    let reply = Reply { hookSpecificOutput: Added { hookEventName: "SessionStart", additionalContext: text } }
+    .Some("${std.json.encode(reply)}\n")
+}
+
+/// The session and the Intent of its work tree, when the session has no open one of its own to keep.
+priv fn choice_to_keep(project: state.Project, local: state.Local) -> Option<(str, str)> needs { std.sys.Env } {
+    let .Some(session) = session_in_use() else { return .None }
+    let .Some(id) = local.intent else { return .None }
+    let has_own = local.session_intent is .Some(own) && project.open_intent(own).is_some()
+    if has_own || project.open_intent(id).is_none() { .None } else { .Some((session, id.clone())) }
+}
