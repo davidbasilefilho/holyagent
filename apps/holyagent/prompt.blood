@@ -43,7 +43,8 @@ priv struct Added { hookEventName: str, additionalContext: str }
 priv struct Reply { hookSpecificOutput: Added }
 
 /// What the hook answers to a message in the main thread, if anything: the root's instructions, once, for a
-/// thread that is not the root, how long the person was away, and that the plugin was updated.
+/// thread that is not the root, how long the person was away, how many longer
+/// answers had no visual, and that the plugin was updated.
 priv fn prompt_reply(payload: Payload, root: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.os.Libc } {
     if payload.hook_event_name != "UserPromptSubmit" || !is_main_thread(payload) || !is_session_id(payload.session_id) { return .None }
@@ -60,6 +61,7 @@ priv fn prompt_reply(payload: Payload, root: str) -> Option<str>
         if in_cloud() { parts.push(CLOUD_IDENTITY.clone()) }
     }
     if payload.transcript_path is .Some(transcript) && pause_line(transcript) is .Some(line) { parts.push(line) }
+    if payload.transcript_path is .Some(transcript) && visuals_line(transcript) is .Some(line) { parts.push(line) }
     if update_line(root, payload.session_id) is .Some(line) { parts.push(line) }
     if parts.is_empty() { return .None }
     let reply = Reply { hookSpecificOutput: Added { hookEventName: payload.hook_event_name.clone(), additionalContext: std.text.join(parts, "\n\n") } }

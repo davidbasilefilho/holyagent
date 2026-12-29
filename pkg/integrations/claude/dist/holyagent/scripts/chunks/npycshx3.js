@@ -72,7 +72,7 @@ import {
 } from "./0y1c0pt0.js";
 import {
   package_default
-} from "./1x7ejnas.js";
+} from "./80vb294a.js";
 import {
   is,
   decodeUnknownEffect,

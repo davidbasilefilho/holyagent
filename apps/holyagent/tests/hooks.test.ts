@@ -125,6 +125,21 @@ const message = (extra: Record<string, unknown> = {}) => ({
   prompt: "olá",
   ...extra,
 })
+const asked = { type: "user", message: { content: "e agora?" } }
+const said = (...content: ReadonlyArray<unknown>) => ({
+  type: "assistant",
+  timestamp: ago(MINUTE),
+  message: { content },
+})
+const long = { type: "text", text: "ção ".repeat(100) }
+const short = { type: "text", text: "ção ".repeat(99) }
+const render = { type: "tool_use", name: "mcp__t3-code__html_render", input: { height: 80 } }
+const sent = {
+  type: "tool_use",
+  name: "mcp__t3-code__send_to_user",
+  input: { message: "ção ".repeat(100) },
+}
+const inT3 = () => ({ T3CODE_THREAD_ID: "thread:1", CLAUDE_CODE_ENTRYPOINT: "t3-code" })
 const asRoot = { agent_type: "holyagent:holyagent" }
 
 /** A newer copy beside the running one, which Claude Code has marked as replaced. */
@@ -172,6 +187,33 @@ const CASES: Record<string, Case> = {
   "a message right after the reply": {
     payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
     prepare: transcript({ type: "assistant", timestamp: ago(4 * MINUTE) }),
+  },
+  "longer answers without a visual since the last one with it": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    env: inT3,
+    prepare: transcript(
+      asked,
+      said(render),
+      said(long),
+      asked,
+      said(long),
+      asked,
+      said(short),
+      asked,
+      said(sent),
+      { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } },
+      said(short),
+      asked,
+    ),
+  },
+  "a longer answer without a visual after one with it": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    env: inT3,
+    prepare: transcript(asked, said(long), asked, said(long), said(render), asked, said(long)),
+  },
+  "longer answers without a visual outside T3 Code": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    prepare: transcript(asked, said(long), asked, said(long), asked),
   },
   "a transcript that is not there": {
     payload: message({ ...asRoot, transcript_path: "$ROOT/none" }),

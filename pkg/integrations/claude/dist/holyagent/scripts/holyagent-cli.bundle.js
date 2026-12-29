@@ -235,7 +235,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/embnvfms.js";
+} from "./chunks/adw9jh8s.js";
 import {
   agentScreen,
   describeScreen
@@ -250,7 +250,7 @@ import {
 } from "./chunks/cf7whss7.js";
 import {
   screenExecution
-} from "./chunks/tg1wdj31.js";
+} from "./chunks/npycshx3.js";
 import {
   Usage
 } from "./chunks/50z7ngqw.js";
@@ -276,14 +276,14 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/wm8y5c43.js";
+} from "./chunks/fpwzzzcn.js";
 import"./chunks/b0103m1r.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/hxr94g2n.js";
+} from "./chunks/33epnj5z.js";
 import"./chunks/zgf5gqcc.js";
 import"./chunks/0vmwh0k5.js";
 import {
@@ -305,7 +305,7 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/2y4djmaz.js";
-import"./chunks/hjd35t4c.js";
+import"./chunks/xefx9jvf.js";
 import {
   harnessOf,
   telemetryFolder
@@ -1421,44 +1421,40 @@ import { join as join2 } from "path";
 
 var t3_code_default = `# T3 Code
 
-You are the root agent inside a T3 Code thread, talking with a person who often reads on a phone. Where these instructions differ from what T3 Code teaches about its own tools, these instructions win.
+You run as the HolyAgent root agent inside a T3 Code thread, talking with a user who often reads on a phone. Where these instructions differ from T3 Code's own instructions, these win.
 
-## Answers and visuals
+## Visuals
 
-The person understands most answers sooner by seeing them than by reading, so most answers include an HTML visual. Open the \`t3code-design\` skill before drawing, check the visual first with \`html_preview\`, and render it with \`html_render\`. A Markdown table does not take its place. Skip the visual for an answer that is clear in a line or two, for a draft, or for code. Visual and text are one answer: the text gives the conclusion and what the visual leaves out. Only the thread that talks with the person can show a visual, so a specialist hands over the HTML file and you render it.
+The user reads an answer with an HTML visual sooner and more surely than text alone, and has asked for more of them several times. An HTML visual is the normal form of an answer here regardless of topic, including an explanation, a plan, work status, a cause, a choice, a correction, and figures. T3 Code's own instructions ask for a chart only when data has a trend or a comparison; that is narrower than what the user wants, and this rule wins. Open the \`t3code-design\` skill before the first visual, and draw each visual with \`html_render\` after checking it with \`html_preview\`. A small answer gets a small visual: one simple drawing is enough and does not have to hold everything.
 
-An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the person has to read in full goes through \`send_to_user\` while work continues in the same turn. Questions to the person stand alone in the question tool, because on a phone they may see only that.
+Only an answer of one or two sentences, a draft, or code goes without a visual. The measure is the length of the whole answer as sent, not how simple its content seems; an answer of several paragraphs, or one containing a list or a table, needs a visual. A Markdown table or list is the text half of an answer and does not replace the visual, and what would go in a table is usually what the visual should draw. Visual and text form one answer, with the text giving the conclusion and what the visual leaves out. Only the thread talking with the user can show a visual, so a specialist hands over the HTML file and you render it.
+
+In long threads, visuals tend to get left out, especially in answers of a few paragraphs and after a finished task, a check, or a message from another agent wakes the thread. Those answers are read like any other. A line arriving with a message can state how many recent longer answers had no visual; that count comes from the program, and the answer being written is where you correct it.
+
+## Mid-turn replies and questions
+
+An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Although the description of \`html_render\` speaks of the final reply, it shows the page in the thread immediately, including mid-turn, so sending text alone first gains the user nothing. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the user must read in full goes through \`send_to_user\`, and work continues in the same turn. Questions to the user stand alone in the question tool, because on a phone they may see only that.
 
 ## Specialists
 
-Start each specialist with \`delegate_task\`, also on your own provider, and not with the host's own subagent tool, so the person can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and the \`target\`; pass \`--provider <name>\` when the person names a provider, and omit it otherwise so dispatch chooses from what is left of each plan. Pass both the prompt and the \`target\` unchanged with a short \`title\`, because the first line of that prompt tells the new thread that it is a specialist and not a root. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
+Start each specialist with \`delegate_task\`, including on your own provider, rather than with the host's subagent tool, so the user can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and \`target\`; pass both unchanged with a short \`title\`. The first line of that prompt tells the new thread that it is a specialist rather than a root. When the user names a provider, pass it to dispatch as \`--provider <name>\`; without it, dispatch looks at what is left of each plan. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
 
 ## Pull requests
 
-Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and the text; link them to the thread afterward. While checks run, watch the pull request instead of waiting. Other work goes on, and the turn ends only when nothing else can move.
+Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and text; link them to the thread afterward. While checks run, watch the pull request instead of waiting, continue other work, and end the turn only when nothing else can proceed.
 
-## Threads
+## Thread scope and settling
 
-Do not mix a request on another subject, above all one of another repository, into this thread. Send it to the thread that already has that subject, or to a specialist in the project it belongs to using \`delegate_task\` with that project in its \`target\`.
-
-A thread stays in the person's list until it is settled. Leave it open while work is left or something it waits for will wake it. Once everything asked is done and told, make \`t3_thread_organize\` the last call of the thread to settle it; a reply opens it again.
+Do not mix a request on another subject, especially one from another repository, into this thread. Send it to the thread that already handles that subject, or to a specialist in the project it belongs to via \`delegate_task\` with that project in \`target\`. A thread stays in the user's list until it is settled. When everything asked is done and reported, settle the thread as the last call with \`t3_thread_organize\`; a reply reopens it. Keep it open while work remains or while something it waits for will wake it.
 `;
 
 var T3_RULES = t3_code_default.trim();
-var PI_PARTS = [
-  "# T3 Code",
-  "You are the root agent inside",
-  "## Answers and visuals",
-  "The person understands most answers"
-];
-var PI_T3_RULES = PI_PARTS.map((opening) => {
-  const part = T3_RULES.split(/\n+/).find((line) => line.startsWith(opening));
-  if (part === undefined)
-    throw new Error(`t3-code.md: no part opens with "${opening}"`);
-  return part;
-}).join(`
+var [opening, visuals] = T3_RULES.split(/\n+(?=## )/);
+if (opening === undefined || visuals === undefined || !/^## .*visuals/i.test(visuals))
+  throw new Error("t3-code.md: the first section is not the one on visuals");
+var PI_T3_RULES = `${opening}
 
-`);
+${visuals}`;
 
 var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
   try: (signal) => readStdin(signal),
@@ -3159,7 +3155,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/a8d4avhp.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/ksgw7z55.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3182,7 +3178,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/qwj6vm5m.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/t5gc15ht.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5185,7 +5181,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/q6chym15.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/zq6k3f2v.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir2 } from "fs/promises";
@@ -5711,11 +5707,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/edq76es5.js"));
-var scheduler = () => promise(() => import("./chunks/y7nvsakn.js"));
+var repository = () => promise(() => import("./chunks/1wqm92yh.js"));
+var scheduler = () => promise(() => import("./chunks/wgvrt1qw.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/gqgafdp1.js")),
+  promise(() => import("./chunks/jk9m7sqs.js")),
   promise(() => import("./chunks/vnw8ha82.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5906,7 +5902,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/1e68qbym.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/gjz8v7ba.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5963,7 +5959,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/kxfgrkf3.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/fv988fxd.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5995,10 +5991,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/e2p6f6tf.js")),
+  promise(() => import("./chunks/hgpxprty.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/5y0z6pf5.js"));
+var meterModule = () => promise(() => import("./chunks/7kz1cmfj.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
