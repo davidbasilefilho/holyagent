@@ -167,9 +167,12 @@ export const failure = (status: number, reason: string) =>
 
 /**
  * A GitHub that records every call. `rest` answers by route; an answer that is a GitHubFailed fails
- * the call, anything else is the body, and none is a 404.
+ * the call, anything else is the body, and none is a 404. `view` is what `gh pr view` says of any
+ * pull request.
  */
-export const fakeGitHub = (options: { rest?: (request: RestRequest) => unknown } = {}) => {
+export const fakeGitHub = (
+  options: { rest?: (request: RestRequest) => unknown; view?: unknown } = {},
+) => {
   const calls: Array<Recorded> = []
   const layer = Layer.succeed(GitHub, {
     rest: (request) => {
@@ -180,6 +183,12 @@ export const fakeGitHub = (options: { rest?: (request: RestRequest) => unknown }
         : answer instanceof GitHubFailed
           ? Effect.fail(answer)
           : Effect.succeed(answer)
+    },
+    view: (repo, number) => {
+      calls.push({ route: `view ${repo}#${number}`, body: undefined })
+      return options.view === undefined
+        ? Effect.fail(failure(404, "Not Found"))
+        : Effect.succeed(options.view)
     },
   })
   return { layer, calls, routes: () => calls.map((call) => call.route) }

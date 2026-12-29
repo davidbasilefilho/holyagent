@@ -119,43 +119,6 @@ const retiredSkillDigests = {
   ],
 } as const satisfies Record<string, ReadonlyArray<string>>
 const pluginsRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins")
-const inPlugins = (plugins: ReadonlyArray<string>, skills: ReadonlyArray<string>) =>
-  plugins.flatMap((plugin) => skills.map((skill) => join(pluginsRoot, plugin, "skills", skill)))
-const pluginOf = (path: string) => relative(pluginsRoot, path).split(sep)[0]
-// How the marketplace of 0.5.1 differs from the one shipped now, so that setup recognizes it as
-// HolyAgent's when a profile moves to another folder.
-const since051 = {
-  added: [
-    ...inPlugins(["holyagent", "delivery"], [join("delivery", "SKILL.md")]),
-    ...inPlugins(["holyagent"], [join("documentation-lookup", "SKILL.md")]),
-    ...inPlugins(
-      ["holyagent", "design"],
-      [
-        join("common-design", "SKILL.md"),
-        join("gui-design", "SKILL.md"),
-        ...["desktop", "mobile", "web"].map((platform) =>
-          join("gui-design", "references", `${platform}.md`),
-        ),
-      ],
-    ),
-  ],
-  dropped: [
-    ...inPlugins(
-      ["holyagent", "delivery"],
-      [join("babysit", "SKILL.md"), join("version-control", "SKILL.md")],
-    ),
-    ...inPlugins(
-      ["holyagent", "design"],
-      ["desktop", "mobile", "web"].map((platform) => join(`${platform}-design`, "SKILL.md")),
-    ),
-    ...inPlugins(
-      ["holyagent"],
-      ["changes", "debugging", "instruction-text", "library-documentation", "research"].map(
-        (guide) => join("methods", "references", `${guide}.md`),
-      ),
-    ),
-  ],
-}
 const fail = (detail: string) => new StartupStageError({ detail })
 const installCodex =
   "If Codex is already installed, put it on PATH. For a new installation, use the official stable release with `npm install -g @openai/codex@latest`, then rerun setup."
@@ -392,90 +355,41 @@ const priorMarketplaceProof = Effect.fn("priorCodexMarketplaceProof")(function* 
   const receipt = yield* settledReceipt(oldHome, yield* receiptFor(snapshot))
   const pluginRoot = join(CODEX_STARTUP_MARKETPLACE, "plugins", "holyagent")
   const priorHillclimb = join(pluginRoot, "skills", "hillclimb-iteration", "SKILL.md")
-  const legacySkill = { path: priorHillclimb, content: "" }
-  // The workflow skill is retired: the layouts that shipped it name it without its content.
-  const retiredWorkflow = {
-    path: join(pluginRoot, "skills", "holyagent-workflow", "SKILL.md"),
-    content: "",
-  }
-  // Known older catalog layouts, for the marketplace as it ships now, as the first dev builds
-  // shipped it (two standalone plugins) and as releases before the standalone plugins shipped it.
-  // Never treat a similarly named marketplace or unknown sibling as owned. Each matching receipt
-  // below still has to name and hash every file in the layout.
-  const layoutsOf = (files: ReadonlyArray<CodexAsset>) => {
-    const current = files.map(({ path, content }) => ({
-      path: join(CODEX_STARTUP_MARKETPLACE, path),
-      content,
-    }))
-    const core = current.slice(0, 2)
-    const legacy = [
-      ...core,
-      ...current.slice(2).filter(({ path }) => legacySkillDigests.has(path)),
-      retiredWorkflow,
-      legacySkill,
-    ]
-    const previousWay = [
-      ...core,
-      ...["babysit", "hillclimb", "instruction-writing"].map((name) => ({
-        path: join(pluginRoot, "skills", name, "SKILL.md"),
-        content: "",
-      })),
-      retiredWorkflow,
-    ]
-    const of051 = [
-      ...current.filter(({ path }) => !since051.added.includes(path)),
-      ...since051.dropped
-        // A layout from before the standalone plugins never held their copies.
-        .filter((path) => current.some((file) => pluginOf(file.path) === pluginOf(path)))
-        .map((path) => ({ path, content: "" })),
-    ]
-    return [
-      current,
-      [...current, retiredWorkflow],
-      of051,
-      [...of051, retiredWorkflow],
-      legacy,
-      previousWay,
-    ]
-  }
-  // Normalize only for counting records; the ownership check uses each exact native key.
-  const recordedPaths = Object.keys(receipt.files).filter((path) =>
+  const retiredWorkflow = join(pluginRoot, "skills", "holyagent-workflow", "SKILL.md")
+  // The receipt names and hashes every file that setup wrote there, whichever release it was. The
+  // manifest on disk must also be one HolyAgent shipped, so a marketplace that only has the same
+  // name is never taken for its own. Paths keep the native separator of the receipt.
+  const installed = Object.keys(receipt.files).filter((path) =>
     path.replaceAll("\\", "/").startsWith(`${CODEX_STARTUP_MARKETPLACE}/`),
   )
-  // The marketplace manifest tells the two marketplaces apart: their older layouts name the same
-  // files, so the layout counts only when the manifest on disk is the one it ships.
-  const named = [
-    ...layoutsOf(codexMarketplaceFiles()),
-    ...layoutsOf(codexTwoCategoryMarketplaceFiles()).slice(0, 4),
-    ...layoutsOf(codexHolyAgentOnlyMarketplaceFiles()),
-  ].filter(
-    (layout) =>
-      recordedPaths.length === layout.length &&
-      layout.every(({ path }) => Object.hasOwn(receipt.files, path)),
-  )
-  let installed: (typeof named)[number] | undefined
-  for (const layout of named) {
-    const catalog = layout[0]
-    if (catalog !== undefined && (yield* read(oldHome, catalog.path)) === catalog.content) {
-      installed = layout
-      break
-    }
-  }
-  if (installed === undefined) return
+  const manifests = [
+    codexMarketplaceFiles(),
+    codexTwoCategoryMarketplaceFiles(),
+    codexHolyAgentOnlyMarketplaceFiles(),
+  ].flatMap((files) => files.slice(0, 1))
+  const [manifest] = manifests
+  if (manifest === undefined) return
+  const listing = join(CODEX_STARTUP_MARKETPLACE, manifest.path)
+  const listed = yield* read(oldHome, listing)
+  // A key written with the separator of another system could name a file a second time.
+  if (!installed.every((path) => path.startsWith(join(CODEX_STARTUP_MARKETPLACE, sep)))) return
+  if (!installed.includes(listing) || !manifests.some(({ content }) => content === listed)) return
   // Only the HolyAgent plugin's tree is checked: the standalone plugins are marketplace files
   // that the receipt covers file by file.
   yield* checkPluginTree(
     oldHome,
     pluginRoot,
-    installed.slice(1).filter(({ path }) => path.startsWith(`${pluginRoot}${sep}`)),
+    installed
+      .filter((path) => path.startsWith(`${pluginRoot}${sep}`))
+      .map((path) => ({ path, content: "" })),
     false,
   )
   // A retired skill is owned only while its recorded digest is one it shipped under.
   const retiredAt = new Map<string, keyof typeof retiredSkillDigests>([
     [priorHillclimb, "hillclimb-iteration"],
-    [retiredWorkflow.path, "holyagent-workflow"],
+    [retiredWorkflow, "holyagent-workflow"],
   ])
-  for (const { path } of installed) {
+  for (const path of installed) {
     const file = yield* read(oldHome, path)
     const retired = retiredAt.get(path)
     if (

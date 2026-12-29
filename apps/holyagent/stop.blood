@@ -44,7 +44,7 @@ priv fn session_in_use() -> Option<str> needs { std.sys.Env } {
 priv fn open_work(place: state.Place, session: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, state.Damaged, NotYet } {
     let directory = place.directory
-    if state.was_told(directory, session, OPEN_GAP_MS)? || state.has_running_child(directory, session)? { return .None }
+    if state.was_told(directory, session, OPEN_GAP_MS)? { return .None }
     let touched = state.read_touched(directory, session)?
     if touched.assignments.is_empty() { return .None }
     let project = state.read_project(directory, .Open)?

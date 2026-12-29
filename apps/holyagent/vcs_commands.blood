@@ -8,6 +8,7 @@ priv fn vcs_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
         "commit" => {
             let it = read_arguments(words, Takes { many: ["message"] }, words.len())?
             if it.all("message").is_empty() || it.positionals.is_empty() { fail core.NotHere {} }
+            note_work_tree()
             .Printed(toon_of(context.commit(core.CommitInput { messages: it.all("message"), paths: it.positionals.clone(), is_cloud: in_cloud() })?))
         },
         "pr" => {

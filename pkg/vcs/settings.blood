@@ -5,8 +5,8 @@ namespace vcs
 priv const CONFIG: str = ".holyagent/config.json"
 
 /// The sections of the file, where `routing` is of an older version and ignored.
-priv const SECTIONS: [str; 11] = [
-    "releaseChannel", "vcs", "intents", "council", "t3", "telemetry", "pi", "claude", "codex", "agy", "routing",
+priv const SECTIONS: [str; 12] = [
+    "releaseChannel", "vcs", "intents", "leftovers", "council", "t3", "telemetry", "pi", "claude", "codex", "agy", "routing",
 ]
 
 /// The words of the message check that one file allows, or none when it does not say.

@@ -152,12 +152,12 @@ Dry runs, `--undo`, and local setup runs do not write a cloud status file and ex
 
 If you only want selected HolyAgent skills in Claude Code—without the root agent, hooks, or settings changes—install one or more standalone plugins from the same marketplace:
 
-| Plugin      | Included skills                                           |
-| ----------- | --------------------------------------------------------- |
-| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                               |
-| `delivery`  | `delivery`                                                |
-| `prompting` | `instruction-writing`                                     |
+| Plugin      | Included skills                             |
+| ----------- | ------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design` |
+| `iteration` | `hillclimb`                                 |
+| `delivery`  | `commits-and-pull-requests`                 |
+| `prompting` | `instruction-writing`                       |
 
 ```sh
 claude plugin marketplace add davidbasilefilho/holyagent
@@ -173,6 +173,6 @@ Open a new Claude Code session and confirm four things in live use rather than j
 1. The plugin is enabled at the expected version.
 2. The session loads the HolyAgent root agent and at least one specialist.
 3. The `session-start` hook injected HolyAgent's context.
-4. The root agent can open a plugin skill such as `delivery`.
+4. The root agent can open a plugin skill such as `hillclimb`.
 
 For more details on how Claude Code plugins and hooks work, see [Claude Code's plugin overview](https://code.claude.com/docs/en/plugins/overview) and [Hooks](../guide/hooks.md).

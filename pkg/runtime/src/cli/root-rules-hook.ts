@@ -190,17 +190,16 @@ const threadReply = (
   })
 
 /**
- * The stdout of the `root-rules` hook for a payload: on the first event of a main thread that is
- * not the root and has not been given the rules (UserPromptSubmit, or PreToolUse in a claude.ai
- * cloud session), what {@link rootLead} gives as context, once per session; on a UserPromptSubmit
- * of any main thread, the root included, one line when the plugin was updated since the session
- * started, once per update (see {@link versionNoticeFor}), and one when the prompt comes a while
- * after the last reply (see {@link pauseNoticeFor}); the empty text, which says nothing, for later
- * events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id and
- * a root with neither line to add. A thread `delegate_task` opened in T3 Code is answered by
- * {@link threadReply} instead. A prompt the person wrote is noted for the line of the heavy work
- * (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's small entry
- * (`rules-gate.sh`) answer through here, so they cannot differ.
+ * The stdout of the `root-rules` hook for a payload: on the first prompt of a main thread that is
+ * not the root and has not been given the rules, what {@link rootLead} gives as context, once per
+ * session; on a prompt of any main thread, the root included, one line when the plugin was updated
+ * since the session started, once per update (see {@link versionNoticeFor}), and one when the
+ * prompt comes a while after the last reply (see {@link pauseNoticeFor}); the empty text, which
+ * says nothing, for later prompts, a subagent, a payload with no usable session id and a root with
+ * neither line to add. A thread `delegate_task` opened in T3 Code is answered by
+ * {@link threadReply} instead, before a tool too. A prompt the person wrote is noted for the line
+ * of the heavy work (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's
+ * small entry (`root-rules-main.ts`) answer through here, so they cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
@@ -210,29 +209,25 @@ export const rootRulesReply = (
   if (t3ChildThread(env) !== undefined && isMainThread(payload))
     return threadReply(payload, env, cwd)
   const event = payload.hook_event_name
-  const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined
   const sessionId = payload.session_id
-  if (
-    !(event === "UserPromptSubmit" || (event === "PreToolUse" && cloud !== undefined)) ||
-    !isMainThread(payload) ||
-    !isSessionId(sessionId)
-  )
+  if (event !== "UserPromptSubmit" || !isMainThread(payload) || !isSessionId(sessionId))
     return Effect.succeed("")
   return Effect.gen(function* () {
-    if (event === "UserPromptSubmit") yield* noteMessage(payload, env)
-    // The late delivery is for a main thread that is not the root, once per session. This can run
-    // on every tool call, so a marker folder that cannot be used (another account's, a link,
-    // read-only or full) must not fail each call: the late delivery is skipped quietly.
+    yield* noteMessage(payload, env)
+    // The late delivery is for a main thread that is not the root, once per session. A marker folder
+    // that cannot be used (another account's, a link, read-only or full) must not fail each prompt:
+    // the late delivery is skipped quietly.
     const lead =
       !ROOT_AGENTS.has(payload.agent_type) &&
       (yield* claimRulesDelivery(sessionId).pipe(Effect.orElseSucceed(() => false)))
         ? rootLead(payload, env)
         : undefined
-    const notices =
-      event === "UserPromptSubmit"
-        ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)]
-        : []
+    const notices = [
+      yield* pauseNoticeFor(payload.transcript_path),
+      yield* versionNoticeFor(sessionId, env),
+    ]
     const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined
+    const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined
     return lead !== undefined
       ? reply(event, bareContext(lead, cloud, notice))
       : notice === undefined

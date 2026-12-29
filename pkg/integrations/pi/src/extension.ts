@@ -352,7 +352,7 @@ export const refuseNonSpecialistWorkflow = (event: {
       ),
     )
   if (!present(script)) return Effect.succeed(refuse("No inline `script` given."))
-  return workflowRefusal(script, WORKFLOW_SPECIALISTS, "pi").pipe(
+  return workflowRefusal(script, WORKFLOW_SPECIALISTS).pipe(
     Effect.map((why) =>
       why === undefined
         ? undefined

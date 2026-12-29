@@ -220,7 +220,7 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   ],
   [
     "leftovers.enable",
-    "Whether what agent sessions left on the disk is removed once a day (work trees that agents made, once GitHub merged their pull request and nothing is only in them, and what tools make again, such as node_modules, in the scratch folders of ended sessions); true by default, and only your own config decides it",
+    "Whether what agent sessions left on the disk is removed once a day (work trees that agents committed in, once GitHub merged their pull request and nothing is only in them, and what tools make again, such as node_modules, in the scratch folders of ended sessions); true by default, and only your own config decides it",
   ],
   [
     "council.enable",

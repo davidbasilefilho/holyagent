@@ -8,8 +8,8 @@ import { $ } from "bun"
 import { bloodProgram } from "../../../scripts/blood-program.ts"
 import { start } from "./starts.ts"
 
-// The daily cleanup from the hooks on, as Claude Code starts them, with the built program: what an
-// agent's command made is written down, and the start of a later session removes it. What stays and
+// The daily cleanup from the commit on, with the built program: the work tree an agent makes a
+// commit in is written down, and the start of a later session removes it. What stays and
 // what goes is in pkg/leftovers/tests. Everything is below one temporary folder, HOME included.
 const plugin = join(import.meta.dir, "../../../pkg/integrations/claude/dist/holyagent")
 const OLD = "0190a0b0-1111-4222-8333-444455556666"
@@ -44,7 +44,7 @@ afterAll(() => rm(places, { recursive: true, force: true, maxRetries: 5 }))
 let root: string
 const at = (...names: ReadonlyArray<string>) => join(root, ...names)
 const scratch = (session: string) => at("scratch/-project", session, "scratchpad")
-const transcript = (session: string) => at("claude/projects/-project", `${session}.jsonl`)
+const transcript = (session: string) => at("home/.claude/projects/-project", `${session}.jsonl`)
 const tree = () => at("tree")
 
 beforeEach(async () => {
@@ -58,27 +58,31 @@ beforeEach(async () => {
   await copyFile(program, at("data/aot", name))
   await Bun.write(at("data/aot", `${name}.any.ok`), "")
   await mkdir(at("tmp"), { recursive: true })
+  await Bun.write(at("home/.gitconfig"), "[user]\n\tname = Octo\n\temail = octo@example.com\n")
   await $`git init -q --bare ${at("remote.git")} && git -C ${at("project")} remote add origin ${at("remote.git")} && git -C ${at("project")} push -q origin HEAD:refs/heads/main`.quiet()
   await Bun.write(transcript(OLD), "{}\n")
   await Bun.write(transcript(NEW), "{}\n")
-  await mkdir(at("claude/sessions"))
+  await mkdir(at("home/.claude/sessions"))
   await Bun.write(join(scratch(OLD), "app/node_modules/a.js"), "1")
   await Bun.write(join(scratch(OLD), "notes.md"), "mine")
 })
 
+const environment = () => ({
+  PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
+  HOME: at("home"),
+  TMPDIR: at("tmp"),
+  CLAUDE_CONFIG_DIR: at("home/.claude"),
+  HOLYAGENT_TELEMETRY: "off",
+})
 const hook = async (name: string, payload: object, isLater = false) => {
   const input = JSON.stringify({ session_id: NEW, cwd: at("project"), ...payload })
   const done =
     await $`sh ${join(plugin, "scripts/start-hook.sh")} hook.js ${name} < ${new Response(input)}`
       .cwd(at("project"))
       .env({
-        PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
-        HOME: at("home"),
-        TMPDIR: at("tmp"),
-        CLAUDE_CONFIG_DIR: at("home/.claude"),
+        ...environment(),
         CLAUDE_PLUGIN_ROOT: plugin,
         CLAUDE_PLUGIN_DATA: at("data"),
-        HOLYAGENT_TELEMETRY: "off",
         // With options for Bun that a build cannot take, no builds are downloaded.
         BUN_OPTIONS: "--no-install",
         ...(isLater && canShiftClock && { LD_PRELOAD: clock }),
@@ -98,8 +102,13 @@ const startSession = () =>
     true,
   )
 const addTree = async () => {
-  const command = `cd ${at("project")} && git worktree add -q -b work ${tree()}`
-  await $`sh -c ${command}`.quiet()
+  await $`git -C ${at("project")} worktree add -q -b work ${tree()}`.quiet()
+  await Bun.write(join(tree(), "mine.txt"), "mine")
+  const commit = ["vcs", "commit", "-m", "Add mine", "--", "mine.txt"]
+  await $`${program} cli ${at("data")} ${at("no-script")} -- ${commit}`
+    .cwd(tree())
+    .env({ ...environment(), CLAUDE_CODE_SESSION_ID: NEW })
+    .quiet()
   // GitHub merged what it has.
   const head = (await $`git -C ${tree()} rev-parse HEAD`.text()).trim()
   await Bun.write(
@@ -107,13 +116,6 @@ const addTree = async () => {
     `#!/bin/sh\ncase "$*" in *--base*) echo "[]";; *) echo '[{"headRefOid":"${head}"}]';; esac\n`,
   )
   await chmod(at("bin/gh"), 0o755)
-  await hook("work-tree", {
-    hook_event_name: "PostToolUse",
-    transcript_path: transcript(NEW),
-    tool_name: "Bash",
-    tool_input: { command },
-    duration_ms: 50,
-  })
 }
 const records = () => at("home/.holyagent/leftovers")
 /** Waits for it; what is there then is for the test to say. */
@@ -161,7 +163,7 @@ test("nothing is written down or removed once it is turned off", async () => {
   await addTree()
   await startSession()
   // What the hook would have started, called so that it has ended here.
-  await $`${program} leftovers ${at("scratch")} ${at("claude/projects")}`
+  await $`${program} leftovers ${at("scratch")} ${at("home/.claude/projects")}`
     .env({
       PATH: `${at("bin")}:${process.env["PATH"] ?? ""}`,
       HOME: at("home"),

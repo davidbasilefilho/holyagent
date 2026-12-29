@@ -163,29 +163,6 @@ test("a reviewer, and no writer, gets what the user asked for in its brief", asy
   expect((await dispatched("Worker.implementation", "claude")).brief).not.toContain("1 MB")
 })
 
-describe("the method line", () => {
-  const plugin = join(import.meta.dir, "../../../integrations/claude/dist/holyagent")
-  const method = (file: string) => join(plugin, "skills", "methods", "references", `${file}.md`)
-
-  test("under Claude Code names the method files of the role by path, below the objective", async () => {
-    const { brief } = await dispatched("Reviewer.code", "claude", { CLAUDE_PLUGIN_ROOT: plugin })
-    expect(brief).toContain(
-      `\nMethod: read ${method("code-review")} and ${method("reviewing")} together with your first calls.`,
-    )
-    expect(brief.indexOf("Objective:")).toBeLessThan(brief.indexOf("Method:"))
-  })
-
-  test("is absent for a role that needs none, outside Claude Code and when no plugin folder is found", async () => {
-    const env = { CLAUDE_PLUGIN_ROOT: plugin }
-    for (const { brief } of [
-      await dispatched("Worker.mechanical", "claude", env),
-      await dispatched("Reviewer.testing", "pi", env),
-      await dispatched("Reviewer.testing", "claude", { CLAUDE_PLUGIN_ROOT: home }),
-    ])
-      expect(brief).not.toContain("Method:")
-  })
-})
-
 describe("assignment dispatch", () => {
   test("under Pi writes the first-pass prompt at the start of a code or security reviewer's brief", async () => {
     const code = await dispatched("Reviewer.code", "pi")

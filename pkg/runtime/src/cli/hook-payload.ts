@@ -3,7 +3,6 @@ import { Schema } from "effect"
 /** What a hook reads from the host's payload; the other fields are of no use here. */
 export const Payload = Schema.Struct({
   tool_name: Schema.optionalKey(Schema.String),
-  tool_input: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   agent_type: Schema.optionalKey(Schema.String),
   agent_id: Schema.optionalKey(Schema.String),
   cwd: Schema.optionalKey(Schema.String),
@@ -13,9 +12,6 @@ export const Payload = Schema.Struct({
   source: Schema.optionalKey(Schema.String),
   prompt: Schema.optionalKey(Schema.String),
   last_assistant_message: Schema.optionalKey(Schema.Unknown),
-  // Read as it comes, so a host that changes its shape gets the question instead of a failed hook.
-  permission_mode: Schema.optionalKey(Schema.Unknown),
-  tool_response: Schema.optionalKey(Schema.Unknown),
   // The Stop fields that tell whether anything still runs. They are read as they come, so a host
   // that changes their shape leaves the stop hook silent instead of failing every other hook.
   stop_hook_active: Schema.optionalKey(Schema.Unknown),

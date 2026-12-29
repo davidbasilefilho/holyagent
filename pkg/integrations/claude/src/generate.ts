@@ -1,13 +1,12 @@
 import { join } from "node:path"
 
 import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
-import { CHILD_THREAD } from "@holyagent/core/domain/t3.ts"
+import { CHILD_THREAD, SPECIALIST_LOCK_MATCHER } from "@holyagent/core/domain/t3.ts"
 import { PLUGIN_VERSION_FILE } from "@holyagent/core/setup/plugin-copy.ts"
 import { CLOUD_SETUP_COMMAND } from "@holyagent/core/setup/settings.ts"
 import { Effect } from "effect"
 
 import { bundleModule } from "../../../runtime/src/bundle.ts"
-import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
 import {
   type SkillFile,
   skillFiles,
@@ -58,9 +57,6 @@ const AGENT_CLI_SOURCE = "pkg/runtime/src/cli/agent-main.ts"
 const ROOT_RULES_SOURCE = "pkg/runtime/src/cli/root-rules-main.ts"
 // The entry of the hooks that read the project: the hook commands of the CLI, without the rest.
 const HOOK_SOURCE = "pkg/runtime/src/cli/hook-main.ts"
-// The entry of the PreToolUse workflow hook: the same answer as the CLI's, with only what it needs.
-const WORKFLOW_HOOK_SOURCE = "pkg/runtime/src/cli/workflow-main.ts"
-
 /** The English words for the counts a specialist roster can have, indexed by the count. */
 const COUNT_WORDS: ReadonlyArray<string> = [
   "no",
@@ -148,92 +144,22 @@ const manifests = (categories: ReadonlyArray<Plugin>): ReadonlyArray<GeneratedFi
 
 const SCRIPTS = "${CLAUDE_PLUGIN_ROOT}/scripts"
 
-/**
- * One hook in exec form: Claude Code resolves `bun` on PATH and spawns it with these arguments, no
- * shell on any platform (https://code.claude.com/docs/en/hooks, "Exec form and shell form"). The
- * host substitutes `${CLAUDE_PLUGIN_ROOT}` into each argument as plain text, so a path with spaces
- * stays one argument. The flags are those of the `sh` wrapper: no `.env` and an empty config file,
- * so the project's `.env` and `bunfig.toml` cannot change the CLI.
- */
-const hookCommand = (
-  name: string,
-  extra: Readonly<Record<string, unknown>> = {},
-  script = "hook.js",
-) => ({
-  type: "command",
-  command: "bun",
-  args: [
-    "--no-env-file",
-    `--config=${SCRIPTS}/empty-bunfig.toml`,
-    `${SCRIPTS}/${script}`,
-    "hook",
-    name,
-  ],
-  timeout: 10,
-  ...extra,
-})
-
 /** One hook that the program in Blood answers, once it is ready (`start-hook.sh`). */
-const nativeHookCommand = (
-  name: string,
-  extra: Readonly<Record<string, unknown>> = {},
-  script = "hook.js",
-) => ({
+const nativeHookCommand = (name: string, script = "hook.js") => ({
   type: "command",
   command: "sh",
   args: [`${SCRIPTS}/start-hook.sh`, script, name],
   timeout: 10,
-  ...extra,
 })
 
 /**
- * The tools the `PreToolUse` rules hook skips. They observe, look up or keep a task list and change
- * nothing, so a main thread can take its late rules at the next tool that acts, and each call to
- * one saves a process, and in a cloud session a Bun start. A tool not named here, MCP tools and
- * tools added later included, still gets the hook.
- */
-export const RULES_GATE_SKIPPED_TOOLS: ReadonlyArray<string> = [
-  "Read",
-  "Grep",
-  "Glob",
-  "LSP",
-  "ToolSearch",
-  "WebFetch",
-  "WebSearch",
-  "TodoWrite",
-  "TaskCreate",
-  "TaskGet",
-  "TaskList",
-  "TaskUpdate",
-]
-
-/**
- * The matcher of the `PreToolUse` rules hook: every tool except those of
- * {@link RULES_GATE_SKIPPED_TOOLS}. The host tests a matcher with `RegExp.prototype.test`,
- * unanchored, once it holds a character beyond letters, digits, `_`, `-`, space, `,` and `|`
- * (https://code.claude.com/docs/en/hooks, "Matcher patterns"), so the `^` anchors the lookahead and
- * the `$` inside it makes each skipped name a whole one (`Read` does not skip
- * `ReadMcpResourceTool`).
- */
-export const RULES_GATE_MATCHER = `^(?!(?:${RULES_GATE_SKIPPED_TOOLS.join("|")})$)`
-
-/**
- * The eight hooks. The session hook adds the state of the project (and, after a resume or
+ * The four hooks. The session hook adds the state of the project (and, after a resume or
  * compaction, the reconcile result). The rules hook, on the first prompt of a main thread that did
  * not get the rules at its start (the session hook's output can arrive late or never), adds them
- * once; in a claude.ai cloud session, where the plugin's hooks can join after the first prompt, it
- * also runs before each tool that can act (the matcher leaves out the read-only ones), through the
- * gate that exits elsewhere without loading the CLI. Specialists already receive the
- * version-control rules in their agent file. The workflow hook runs `onFailure: block`, because a
- * failure there would let an unvetted workflow through unexamined. The PostToolUse hook for Agent
- * records the agent of a dispatched launch and reports its own failures to the root as context,
- * since it authorizes nothing; the one for the host's cloud-session tools notes each child cloud
- * session the root creates, and says nothing, so the Stop hook can wait for it. The push hook
- * starts only for a shell command that runs `git push` (the `if` rule, one tool each), so no other
- * command waits for it, and the hook after `git worktree add` in the same way: it writes down the
- * work tree for `pkg/leftovers`. The Stop hook reminds the root of the Assignments its session left
- * Running, only when the host reports nothing running; it blocks nothing and a failure in it is
- * silent, so it has no `onFailure`.
+ * once. Before a tool that a specialist may have no use for, it denies the tool in a thread T3 Code
+ * opened for one, through a script that ends at once everywhere else. The Stop hook reminds the
+ * root of the Assignments its session left Running, only when the host reports nothing running; it
+ * blocks nothing and a failure in it is silent.
  */
 const hooks = (): GeneratedFile => ({
   path: inPlugin("hooks/hooks.json"),
@@ -245,34 +171,18 @@ const hooks = (): GeneratedFile => ({
           hooks: [nativeHookCommand("session-start")],
         },
       ],
-      UserPromptSubmit: [{ hooks: [nativeHookCommand("root-rules", {}, "root-rules.js")] }],
+      UserPromptSubmit: [{ hooks: [nativeHookCommand("root-rules", "root-rules.js")] }],
       PreToolUse: [
         {
-          matcher: "Workflow",
-          hooks: [hookCommand("workflow", { onFailure: "block" }, "workflow-hook.js")],
-        },
-        {
-          matcher: RULES_GATE_MATCHER,
+          matcher: SPECIALIST_LOCK_MATCHER,
           hooks: [
             {
               type: "command",
               command: "sh",
-              args: [`${SCRIPTS}/rules-gate.sh`, "root-rules"],
+              args: [`${SCRIPTS}/specialist-lock.sh`, "root-rules"],
               timeout: 10,
             },
           ],
-        },
-        ...["Bash", "PowerShell"].map((tool) => ({
-          matcher: tool,
-          hooks: [nativeHookCommand("push-check", { if: `${tool}(git *push*)` })],
-        })),
-      ],
-      PostToolUse: [
-        { matcher: "Agent|mcp__t3-code__delegate_task", hooks: [hookCommand("agent-launch")] },
-        { matcher: CHILD_TOOL_MATCHER, hooks: [hookCommand("cloud-child")] },
-        {
-          matcher: "Bash",
-          hooks: [nativeHookCommand("work-tree", { if: "Bash(git *worktree add*)" })],
         },
       ],
       Stop: [{ hooks: [nativeHookCommand("stop-reminder")] }],
@@ -421,14 +331,10 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
     {
-      path: inPlugin("scripts/rules-gate.sh"),
-      content: (await shellScript("rules-gate.sh")).replace("{{CHILD_THREAD}}", CHILD_THREAD),
+      path: inPlugin("scripts/specialist-lock.sh"),
+      content: (await shellScript("specialist-lock.sh")).replace("{{CHILD_THREAD}}", CHILD_THREAD),
     },
     { path: inPlugin("scripts/root-rules.bundle.js"), content: await bundle(ROOT_RULES_SOURCE) },
-    {
-      path: inPlugin("scripts/workflow-hook.bundle.js"),
-      content: await bundle(WORKFLOW_HOOK_SOURCE),
-    },
     {
       path: inPlugin(`scripts/${TUI_BUNDLE}`),
       content: await Effect.runPromise(bundleSetupTui(REPOSITORY, generatedNote(TUI_SOURCE))),

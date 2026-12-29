@@ -82,13 +82,6 @@ priv fn Context.rules_line(context: Context, host: route.AgentHost, agent: str, 
     .Some("Unless a hook already gave you the rules of $agent, read $file before it: they are your rules here, and those of a HolyAgent root are not.")
 }
 
-/// The folder with the ways of working of Claude Code, whose tools they name.
-priv fn Context.methods(context: Context) -> Option<str> needs { std.sys.Fs } {
-    if context.host != .Claude { return .None }
-    let folder = std.path.join(context.plugin.clone() ?? return .None, "skills/methods/references")
-    if std.sys.Fs.exists(std.path.join(folder, "reviewing.md")) ?? false { .Some(folder) } else { .None }
-}
-
 /// Chooses what the specialist of `row` runs on and writes its brief, unless the machine has no room for it.
 priv fn Context.prepare(
     context: Context, place: state.Place, project: state.Project, row: state.Assignment, site: state.Site, provider: Option<str>,
@@ -111,7 +104,7 @@ priv fn Context.prepare(
     let shared_tree = row.role_task.is_writer() && project.assignments.any { running =>
         running.id != row.id && running.state == .Running && running.role_task.is_writer() && state.is_same_tree(running, site.root)
     }
-    let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None }, shared_tree)
+    let brief = brief_text(row, intent, it.name, where, shared_tree)
     if chosen.host == .Pi && route.first_pass(role) is .Some(first) { brief = "$first\n\n## Assignment\n\n$brief" }
     let brief_path = place.brief_path(row.id)
     save_text(brief_path, brief)?

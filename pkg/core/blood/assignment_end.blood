@@ -26,6 +26,36 @@ priv fn spend_at_end(context: Context, row: state.Assignment) -> Option<state.Us
     usage.spent_by(agent) catch { usage.Unclear {} => fail NotHere {} }
 }
 
+/// The levels of effort that a launch can pass.
+priv const EFFORTS: [str; 5] = ["low", "medium", "high", "xhigh", "max"]
+
+/// The agent that Claude Code launched for `row` and nobody recorded, as the record will have it. Fails with `NotHere` for
+/// one that cannot do the work of its role, which the JavaScript refuses.
+priv fn unrecorded_launch(context: Context, row: state.Assignment) -> Option<state.Launch>
+    needs { std.sys.Fs, std.sys.Env } fails { NotHere } {
+    let who = row.specialist?
+    if context.host != .Claude || row.state != .Running || who.agent_id.is_some() || who.direct == .Some(true) || who.host.is_some() { return .None }
+    let found = usage.launch_for(row.id, who.started_at)?
+    let kind = row.role_task.kind()
+    let tier: Option<state.Tier> = .None
+    if found.kind is .Some(name) {
+        let agent = if name.starts_with("holyagent:") { name[10..].clone() } else { name.clone() }
+        for each in [state.Tier.Light, .Default, .Heavy] { if agent == "${state.word_of(each)}-${state.word_of(kind)}" { tier = .Some(each) } }
+        if tier.is_none() { fail NotHere {} }
+    }
+    let ran_on = tier ?? row.role_task.tier()
+    let model = ran_on.model()
+    if found.model is .Some(said) {
+        for alias in ["haiku", "sonnet", "opus"] { if std.text.lower(said).contains(alias) { model = alias.clone() } }
+    }
+    let effort = found.effort.clone() ?? ""
+    .Some(state.Launch {
+        agent_id: found.agent, host: .None, model: .Some(model)
+        effort: .Some(if EFFORTS.any({ level => level == effort }) { effort } else { ran_on.effort() })
+        tier, kind: if tier.is_some() { .Some(kind) } else { .None }
+    })
+}
+
 /// The report that the agent of `row` ended with: the one its thread in T3 Code saved, or the end of its transcript.
 priv fn report_of_agent(context: Context, place: state.Place, row: state.Assignment) -> Option<str>
     needs { std.sys.Fs, std.sys.Env } fails { NotHere, std.sys.IoError } {
@@ -59,6 +89,10 @@ priv fn end_assignment(context: Context, input: AssignmentClosing, is_again: boo
     let found = context.read(place)?
     let row = found.project.assignment(input.id)?
     if input.from_agent && input.report.is_some() { fail NotHere {} }
+    let launch: Option<state.Launch> = if input.from_agent { unrecorded_launch(context, row)? } else { .None }
+    if launch is .Some(it) && row.specialist is .Some(who) {
+        row.specialist = .Some(state.Specialist { agent_id: .Some(it.agent_id.clone()), ..who.clone() })
+    }
     let given = if input.from_agent { report_of_agent(context, place, row)? } else { input.report.clone() }
     let report = given ?? ""
     if input.outcome == .Success && state.stripped(report).is_empty() { fail NotHere {} }
@@ -67,7 +101,9 @@ priv fn end_assignment(context: Context, input: AssignmentClosing, is_again: boo
     if input.accept is .Some(why) {
         accept = .Some(writer.acceptance_from(found.project, row, report, why) catch { state.Unclear {} => fail NotHere {} })
     }
-    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, is_again, usage: spend_at_end(context, row)? })?
+    let spent = spend_at_end(context, row)?
+    if launch.is_some() { let _ = writer.record_launch(input.id, launch)? }
+    writer.close_assignment(state.Closing { id: input.id.clone(), outcome: input.outcome, report, accept, is_again, usage: spent })?
 }
 
 /// Accepts work that succeeded, by the report it has or a better one.

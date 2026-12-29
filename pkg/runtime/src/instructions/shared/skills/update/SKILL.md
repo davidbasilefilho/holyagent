@@ -5,21 +5,20 @@ description: "@catalog"
 
 # Update HolyAgent
 
-A running session keeps the version of HolyAgent it started with until a new session begins or the host restarts it (in cloud sessions, starting a new session is the update). Never act on a newer-version notice on your own—an update can disturb other open sessions, so tell the person and update only when they ask. Updating or closing sessions before saving open work loses unpushed changes and followed pull requests, so preservation always comes first.
+## When to update
 
-## Check, then save every open session
+A notice of a newer version does not start an update on its own. Other open sessions may be in the middle of work, so tell the person and let them decide.
 
-Start with `holyagent doctor` to see what is installed, behind, or misconfigured (`ok`, `FAIL`, `~`; exits `1` on failure). Note that `CLAUDE_CODE_EFFORT_LEVEL` overrides fail without auto-fix, and `--fix` never installs Bun, Pi, Node, or Pi packages.
+A session keeps the version it started with until a new one begins. In a cloud session, starting a new session is the update.
 
-Discover active and stopped HolyAgent sessions through the host (falling back to the current session and open Intents, and reporting any sessions you could not see). Read stopped sessions' transcripts directly—never wake a stopped session just to ask it for a summary. Before closing sessions for an update, save all their open work: put what belongs to each project (such as unpushed changes and pull requests being followed) into its records, then run `holyagent-cli state sync` in each project that keeps its records on a branch. Put what is about this computer (such as which sessions to reopen and steps still to do on it) into local notes.
+## Saving open sessions
 
-## Update only what is enabled
+Before updating anything, save whatever open sessions hold only in themselves, such as unpushed changes, pull requests they follow, and steps still to do. Put project state into the project's records and run `holyagent-cli state sync`; put state tied to this computer into local notes. Read stopped sessions from their transcripts instead of waking them up to ask.
 
-Leave disabled integrations off and keep the person's release channel unchanged.
+## Running the update
 
-- Use `holyagent update` (`--version <0.x.y>` for an exact stable version, defaulting to `latest`; `--dry-run` to preview) for npm and Pi installs. It refuses downgrades, Git or local Pi sources, and duplicate Pi registrations.
-- Run the exact integration commands `holyagent doctor` reports for active hosts (such as `claude plugin update ...`, `holyagent setup agy`, or `holyagent setup codex`).
+`holyagent doctor` shows what is installed, behind, or wrongly set for each host, with the exact command for each. `holyagent update` updates npm and Pi installs, takes `--version` and `--dry-run`, and refuses to go back to an older version. Other hosts use the command `holyagent doctor` prints. Integrations that are off stay off, and the release channel stays as it is.
 
-## Verify before settling
+## After updating
 
-Re-run `holyagent doctor` to confirm the update succeeded. If any update step fails, settle no session. Keep open any session running a command, waiting on the person, or whose state save failed. Archive or settle the saved sessions (never delete them), and settle the current session last after reporting to the person.
+Run `holyagent doctor` again afterwards. Close sessions only when the update worked and their work is saved, keeping any session open if it is running something or waiting for the person. Close your own session last.

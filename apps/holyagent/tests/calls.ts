@@ -104,7 +104,7 @@ export const make = async (mode?: Mode) => {
   }
   await Bun.write(
     join(root, "bin/gh"),
-    `#!/bin/sh\nprintf '%s ' "$@" >> ${root}/gh-calls\ncat >> ${root}/gh-calls\necho '${JSON.stringify(pull)}'\n`,
+    `#!/bin/sh\nprintf '%s ' "$@" >> ${root}/gh-calls\ncat >> ${root}/gh-calls\necho '${JSON.stringify({ ...pull, state: "OPEN", labels: [{ name: "hold" }], autoMergeRequest: null, comments: [] })}'\n`,
   )
   await chmod(join(root, "bin/gh"), 0o755)
   await Bun.write(

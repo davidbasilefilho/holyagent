@@ -108,7 +108,7 @@ pub fn Context.create_intent(context: Context, draft: state.IntentDraft) -> Crea
     let notice: Option<str> = .None
     // The Intent is there whatever becomes of the notice, which only the first one of a project has.
     if !place.is_chosen && place.git.is_some() && (try place.read(context.session)).ok() is .Some(found) && found.project.intents.len() == 1 {
-        notice = .Some("State mode is unset. Open `state-mode` before creating an Intent.")
+        notice = .Some("State mode is unset. Open `project-records` before creating an Intent.")
     }
     CreatedIntent { intent, notice }
 }

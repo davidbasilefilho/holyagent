@@ -46,6 +46,7 @@ const github = (input: Input) =>
             fork: input.fork,
             ...(input.admin === undefined ? {} : { permissions: { admin: input.admin } }),
           }),
+    view: () => Effect.die("no pull request is looked at here"),
   })
 
 const ready = (made: Input, approved: number) => ({

@@ -28,6 +28,8 @@ pub struct Pulled {
     pub is_created: bool
     /// What has to be decided: the branch changes where the records are kept.
     pub notice: Option<str>
+    /// Who else may have it in hand. A new one is nobody else's yet.
+    pub in_hand: Option<InHand>
 }
 
 priv const PULL_HINT: str = "Usage: holyagent vcs pr --base <b> --title <t> [--body <text> | --body-file <f>] [--update <n>] [--repo <owner/name>]"
@@ -104,16 +106,21 @@ priv fn status_in(text: str) -> Option<u64> {
     .None
 }
 
-/// Sends one call to GitHub and gives the text of its answer.
-priv fn call_github(root: str, method: str, path: str, fields: Fields) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+/// A call of `gh` that asks nothing.
+priv fn gh_command(root: str, args: Vec<str>) -> std.sys.Command needs { std.sys.Env } {
     let command = std.sys.command("gh")
-    command.args = ["api", "-X", method.clone(), path.clone(), "--input", "-"]
+    command.args = args.clone()
     std.sys.in_dir(mut command, root)
     let variables = ["$key=$value" for (key, value) in std.sys.Env.vars() if key != "GH_PROMPT_DISABLED" && key != "NO_COLOR"]
     variables.push("GH_PROMPT_DISABLED=1")
     variables.push("NO_COLOR=1")
     command.env = .Some(variables)
-    let ran = run(command, std.json.encode(fields))
+    command
+}
+
+/// Sends one call to GitHub and gives the text of its answer.
+priv fn call_github(root: str, method: str, path: str, fields: Fields) -> str needs { std.sys.Process, std.sys.Env } fails { Error } {
+    let ran = run(gh_command(root, ["api", "-X", method.clone(), path.clone(), "--input", "-"]), std.json.encode(fields))
     if ran.code == 0 { return ran.stdout }
     let said = trimmed(ran.stderr)
     if said.is_empty() { said = trimmed(ran.stdout) }
@@ -203,12 +210,14 @@ pub fn send_pull(
             std.json.Bad { .. } => fail .GitHubFailed { what: "$method $path", status: .None, reason: "the answer is not JSON" }
         }
     }
+    let number = number_at(pull)?
     Pulled {
-        number: number_at(pull)?
+        number
         url: text_at(pull, ["html_url"])?
         branch: text_at(pull, ["head", "ref"])?
         base: request.base.clone()
         is_created: request.update.is_none()
         notice
+        in_hand: if request.update.is_some() { in_hand(root, repo, number) } else { .None }
     }
 }

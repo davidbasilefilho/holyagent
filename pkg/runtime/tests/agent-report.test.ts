@@ -134,8 +134,8 @@ const data = (output: Result): Record<string, unknown> => {
   return decode(output.stdout) as Record<string, unknown>
 }
 
-const writeTranscript = async (id: string, lines: ReadonlyArray<string>) => {
-  const directory = join(home, ".claude", "projects", "-work-project", SESSION, "subagents")
+const writeTranscript = async (id: string, lines: ReadonlyArray<string>, session = SESSION) => {
+  const directory = join(home, ".claude", "projects", "-work-project", session, "subagents")
   await mkdir(directory, { recursive: true })
   await Bun.write(join(directory, `agent-${id}.jsonl`), lines.join("\n"))
 }
@@ -202,6 +202,58 @@ describe("assignment close --from-agent", () => {
     expect(refused.code).not.toBe(0)
     expect(refused.stdout).toContain("InsufficientAcceptance")
     expect(await shown(id)).toMatchObject({ state: "Running" })
+  })
+
+  /** An agent that Claude Code launched with the prompt of `id`, which nobody recorded. */
+  const launched = async (
+    agentId: string,
+    id: string,
+    { session = SESSION, type = "holyagent:heavy-reader", at = 1000 } = {},
+  ) => {
+    const prompt = `Role: Reviewer.security (${type}). Assignment: ${id}.\nRead the brief.`
+    const first = JSON.stringify({
+      type: "user",
+      timestamp: new Date(Date.now() + at).toISOString(),
+      message: { role: "user", content: prompt },
+    })
+    await writeTranscript(agentId, [first, line("m1", text(REPORT))], session)
+    const folder = join(home, ".claude/projects/-work-project", session, "subagents")
+    await Bun.write(
+      join(folder, `agent-${agentId}.meta.json`),
+      JSON.stringify({ agentType: type, model: "claude-opus-5-6", effort: "high" }),
+    )
+  }
+  const close = (id: string, outcome = "success") =>
+    agent(["assignment", "close", id, `--outcome=${outcome}`, "--from-agent"])
+
+  test("finds and records the agent of a launch nobody recorded, the last one since the dispatch", async () => {
+    const id = await running(undefined)
+    await launched("before", id, { at: -60_000 })
+    await launched("first", id)
+    await launched("last", id, { at: 2000 })
+    await launched("other", "assignment-0mg8k2x1a-0001", { at: 3000 })
+
+    expect(data(await close(id))).toMatchObject({ state: "Succeeded" })
+    expect(await shown(id)).toMatchObject({
+      agent: "last",
+      launch: { model: "opus", effort: "high", tier: "heavy" },
+      result: REPORT,
+    })
+  })
+
+  test("finds it in another session, and leaves out one of another kind", async () => {
+    const id = await running(undefined)
+    await launched("wrong", id, { type: "holyagent:default-writer" })
+    const refused = await close(id)
+    expect(refused.code).not.toBe(0)
+    expect(refused.stdout).toContain("not an agent that can run Reviewer.security")
+    expect(data(await close(id, "errored"))).toMatchObject({ state: "Failed" })
+    expect(await shown(id)).not.toHaveProperty("agent")
+
+    const second = await running(undefined)
+    await launched("elsewhere", second, { session: "an-earlier-session" })
+    expect(data(await close(second))).toMatchObject({ state: "Succeeded" })
+    expect(await shown(second)).toMatchObject({ agent: "elsewhere" })
   })
 
   test("says why when there is nothing to read, and records nothing", async () => {

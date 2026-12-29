@@ -144,19 +144,17 @@ const removed = async () => {
     .map((line) => JSON.parse(line) as { what: string; path: string; bytes: number; at: string })
 }
 
-const note = (since: number) =>
-  $`${trial} note ${records()} ${at(TREE)} ${MAKER} ${at("claude/projects")} ${since}`
-    .env(env())
-    .quiet()
+const note = () =>
+  $`${trial} note ${records()} ${at(TREE)} ${MAKER} ${at("claude/projects")}`.env(env()).quiet()
 const merge = async () =>
   Bun.write(
     at("merged.json"),
     JSON.stringify([{ headRefOid: await git(TREE, "rev-parse", "HEAD") }]),
   )
-/** Makes a work tree as an agent does, which the hook writes down, with a commit that GitHub merged. */
+/** Makes a work tree as an agent does, which is written down, with a commit that GitHub merged. */
 const tree = async () => {
   await git("project", "worktree", "add", "-q", "-b", "work", at(TREE))
-  await note(Date.now() - 60_000)
+  await note()
   await commit(TREE, "mine")
   await merge()
 }
@@ -288,11 +286,9 @@ describe("a work tree stays with", () => {
       await staysAfter(at(TREE))
     })
 
-  test("no agent that made it, or an age above that of the command that names it", async () => {
+  test("no agent that worked in it", async () => {
     await git("project", "worktree", "add", "-q", "-b", "work", at(TREE))
     await merge()
-    await staysAfter(at(TREE))
-    await note(Date.now() + 60_000)
     await staysAfter(at(TREE))
   })
 
@@ -494,19 +490,17 @@ rm "${at("worker")}"`,
   test("a work tree, which is not even written down", async () => {
     const path = join(pad, "tree")
     await git("project", "worktree", "add", "-q", "-b", "work", path)
-    await $`${trial} note ${records()} ${path} ${MAKER} ${at("claude/projects")} 0`
-      .env(env())
-      .quiet()
+    await $`${trial} note ${records()} ${path} ${MAKER} ${at("claude/projects")}`.env(env()).quiet()
     // The same for one elsewhere, of a repository that is in a scratch folder.
     await $`git clone -q ${at("remote.git")} ${join(pad, "clone")}`.env(env()).quiet()
     await $`git worktree add -q -b work ${at(TREE)}`.cwd(join(pad, "clone")).env(env()).quiet()
-    await note(0)
+    await note()
     expect(await readdir(records())).toEqual(["last-run"])
   })
 
   test("a work tree in the folder of T3 Code, which removes its own", async () => {
     await git("project", "worktree", "add", "-q", "-b", "work", at(".t3/worktrees/project/work"))
-    await $`${trial} note ${records()} ${at(".t3/worktrees/project/work")} ${MAKER} ${at("claude/projects")} 0`
+    await $`${trial} note ${records()} ${at(".t3/worktrees/project/work")} ${MAKER} ${at("claude/projects")}`
       .env(env())
       .quiet()
     expect(await readdir(records()).catch(() => [])).not.toContain("made")

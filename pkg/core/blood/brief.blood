@@ -40,14 +40,10 @@ priv fn goal_line(it: state.GoalCriterion) -> str {
     "${it.id} [${state.word_of(it.kind)}$target$stretch] ${it.text}"
 }
 
-/// The brief of `agent` for the Assignment `row` of `intent`. `methods` is the folder with the ways of working of the
-/// host, when the specialist can use them. `shared_tree` is true when another writer runs in the same work tree.
-fn brief_text(row: state.Assignment, intent: state.Intent, agent: str, where: WorkPlace, methods: Option<str>, shared_tree: bool) -> str {
+/// The brief of `agent` for the Assignment `row` of `intent`. `shared_tree` is true when
+/// another writer runs in the same work tree.
+fn brief_text(row: state.Assignment, intent: state.Intent, agent: str, where: WorkPlace, shared_tree: bool) -> str {
     let lines: Vec<str> = [role_line(row, agent), "Intent: ${row.intent_id}", "Objective: ${row.objective}"]
-    let ways = route.methods_of(row.role_task)
-    if methods is .Some(folder) && !ways.is_empty() {
-        lines.push("Method: read ${std.text.join([std.path.join(folder, "$way.md") for way in ways], " and ")} together with your first calls.")
-    }
     lines.append_cloned(where.lines())
     if state.word_of(row.role_task).starts_with("Reviewer.") { add_section(mut lines, REQUESTED, intent.requirements) }
     add_section(mut lines, "Scope", row.scope)

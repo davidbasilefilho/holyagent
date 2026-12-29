@@ -11,11 +11,17 @@ export interface RestRequest {
   readonly body?: unknown
 }
 
-/** The GitHub REST API as the credential of `gh` sees it. Answers are untyped JSON until decoded. */
+/** GitHub as the credential of `gh` sees it. Answers are untyped JSON until decoded. */
 export class GitHub extends Context.Service<
   GitHub,
   {
     readonly rest: (request: RestRequest) => Effect.Effect<unknown, GitHubFailed>
+    /** The named fields of a pull request, some of which the REST API does not have. */
+    readonly view: (
+      repo: string,
+      number: number,
+      fields: ReadonlyArray<string>,
+    ) => Effect.Effect<unknown, GitHubFailed>
   }
 >()("holyagent/vcs/GitHub") {}
 
@@ -72,6 +78,18 @@ export const githubLive = (cwd: string, env: Env) =>
         ["api", "-X", method, path, ...(body === undefined ? [] : ["--input", "-"])],
         body === undefined ? undefined : JSON.stringify(body),
       ).pipe(Effect.flatMap((text) => parse(what, text)))
+    },
+    view: (repo, number, fields) => {
+      const what = `view ${repo}#${number}`
+      return gh(cwd, env, what, [
+        "pr",
+        "view",
+        String(number),
+        "--repo",
+        repo,
+        "--json",
+        fields.join(","),
+      ]).pipe(Effect.flatMap((text) => parse(what, text)))
     },
   })
 

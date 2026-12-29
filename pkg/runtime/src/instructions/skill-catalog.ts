@@ -1,33 +1,29 @@
 /** The description of each skill, which every integration publishes and a model finds the skill by. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   "catch-up":
-    "Reconcile open HolyAgent Intents, open pull requests, and leftover worktrees against the real repository so finished or superseded work is closed with evidence and the highest-priority runnable work resumes, with what changed in the outside projects that matter to this one. Open when checking how earlier work stands or settling leftover project work.",
+    "Bring HolyAgent Intents, pull requests, and work trees back in line with the live repository and forge, then continue with what remains. Open this to catch up on a project after other sessions or people have changed it.",
+  "commits-and-pull-requests":
+    "Rules for commits, branches, pull requests, merges, and releases. Open this skill before committing, pushing, opening or updating a pull request, working with stacked pull requests, or deleting merged branches.",
   "common-design":
-    "Shared visual taste, design judgment, and capture-based review protocol for any rendered interface on web, desktop, mobile, or terminal. Open alongside gui-design or tui-design whenever creating, changing, or judging anything a person sees or interacts with.",
-  delivery:
-    "Take a change from a branch through clean commits, pull requests, review and check follow-up, merge, and post-merge verification. Open for any work that creates or changes branches, worktrees, commits, stacks, or pull requests, or follows an open pull request or publication until it finishes.",
-  "dev-server":
-    "Coordinate one shared, capturable render target per platform across visual work, including target records, renderer discovery, blocked-target evidence, and stop ownership. Open whenever visual work needs a live server, static host, terminal multiplexer, desktop display, or mobile emulator to capture from.",
+    "Taste, interaction judgment, and visual review standards for everything a person sees or uses on the web, desktop, phone, or terminal. Open whenever designing, changing, or reviewing an interface, together with `gui-design` or `tui-design`.",
   "documentation-lookup":
-    "Look up version-pinned documentation for external libraries, frameworks, tools, and services using Context7 (ctx7) or primary vendor sources without leaking private details or credentials. Open whenever work depends on external APIs, flags, defaults, versions, or limits that makers may have changed.",
+    "Look up documentation for outside libraries, tools, and services at the exact version the project uses. Open this skill when you need to check an external dependency's API, options, or behaviour.",
   "gui-design":
-    "Platform craft standards, numeric targets, interaction rules, and capture checklists for graphical interfaces on web, desktop, and mobile. Open alongside common-design whenever building, changing, or reviewing a web, desktop, or mobile GUI.",
+    "Platform-specific UI rules and visual checks for web, desktop, and phone apps. Open this alongside `common-design` when designing or reviewing graphical interfaces.",
   hillclimb:
-    "Improve a measured, verifiable, comparable, or observable target through locked criteria, a recorded baseline, reversible trials, and evidence-backed keep-or-revert decisions, plus reusable saved hillclimbs. Open when something must end up demonstrably better than it starts and comparing trials reveals what achieves that.",
+    "Make something demonstrably better by comparing trials against a starting point. Open this skill when only comparison shows what helps, not when building or fixing something once.",
   "instruction-writing":
-    "Writing instructions for agents. Open before creating, editing, moving, or removing any model-facing instruction text.",
-  methods:
-    "Assignment-specific procedures for code, test, requirements, security, and artifact reviews, visual builds and reviews, and operational or validation work. Open when carrying out a specialist assignment and the brief does not link the reference directly.",
-  orchestration:
-    "Plan, dispatch, track, review, and close delegated work through holyagent-cli, including specialist routing, writer budgets, heavy-work leases, workflow scripts, and council runs. Open whenever creating or managing Assignments, coordinating parallel specialists, or recording permanent project limits.",
-  "state-mode":
-    "Choose, switch, read, and sync where HolyAgent stores persistent Intent, Assignment, and hillclimb records (branch, work, or local). Open before creating the first Intent in an unset repository, when switching storage modes, or when syncing state with a remote.",
+    "Principles for writing and updating text that agents read. Open when writing or revising instructions, skills, briefs, records, or command output, help, and error messages.",
+  "project-records":
+    "Covers how HolyAgent stores, syncs, and filters project records (Intents, Assignments, and saved hillclimbs). Open before creating an Intent in a repository without a mode, changing or syncing record storage, or writing records and local notes.",
+  "running-specialists":
+    "Dispatch, launch, close, and reconcile specialist Assignments with `holyagent-cli`, and run heavy commands under leases. Open this skill when giving work to specialists, closing their results, or checking running Assignments after a restart or compaction.",
   "t3code-design":
-    "Craft standards, layout geometry, theme contrast, and preview checks for inline HTML and SVG visuals rendered inside a T3 Code thread. Open alongside common-design whenever drawing a still or interactive visual for a T3 Code reply.",
+    "Design HTML visuals rendered inside a T3 Code thread on desktop and phone. Open this skill with `common-design` when drawing a visual reply with `html_render`; use chart skills only for form, data, and colour checks.",
   "tui-design":
-    "Terminal craft standards, width and locale rules, color precedence, terminal hygiene, and capture checks for TUIs and CLIs. Open alongside common-design whenever building, changing, or reviewing terminal output or interactive terminal interfaces.",
+    "Design and verification standards for terminal interfaces and command-line programs. Open alongside `common-design` when building or modifying a terminal interface or command-line tool.",
   update:
-    "Check installed HolyAgent versions, save open work from active and stopped sessions into durable state, update enabled integrations without losing work or changing channels, and verify the result. Open when checking for a new HolyAgent version, updating HolyAgent itself, or moving sessions onto an installed version.",
+    "Updates HolyAgent across installed hosts, preserving open session state and closing sessions safely afterwards. Open this skill when asked to update HolyAgent or when a newer version is noticed.",
 }
 
 /** Fills the `"@catalog"` description in the frontmatter of the skill `name`. */

@@ -164,7 +164,7 @@ const play = async (
   const said: Array<string> = []
   for (const [index, [name, input, label]] of steps.entries()) {
     if (name === "note") {
-      // What the launch hook leaves when it cannot wait for the lock.
+      // What a launch leaves when it cannot wait for the lock.
       const note = filled(input, ids)
       await write(join(stateOf(mode), `local/launches/${note.assignmentId}.json`), note)
       continue

@@ -11,13 +11,14 @@ priv fn answers(words: Vec<str>) -> Vec<str> needs { std.sys.Fs, std.sys.Env } f
             for agent in words.slice(1, words.len()) { lines.push(std.json.encode(Read { spent: usage.spent_by(agent)?, report: usage.report_by(agent)? })) }
             lines
         }
+        "launch" => [std.json.encode(usage.launch_for(words[1], words[2]))]
         "thread" => [std.json.encode(usage.thread_report(words[1], words[2])?)]
         "json" => [std.json.encode(std.json.encode_pretty(usage.overview()?))]
         _ => [std.json.encode(usage.overview()?.text())]
     }
 }
 
-/// `agents <ids…>`, `thread <assignment> <start>`, `json` or `text`: a line of JSON for each answer, or `"unclear"`.
+/// `agents <ids…>`, `launch <assignment> <start>`, `thread <assignment> <start>`, `json` or `text`: a line of JSON for each answer, or `"unclear"`.
 pub fn main() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
     let unclear: Vec<str> = ["\"unclear\""]
     let lines = answers(std.os.args()) catch { usage.Unclear {} => unclear }

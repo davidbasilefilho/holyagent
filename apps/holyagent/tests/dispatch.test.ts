@@ -20,10 +20,9 @@ const draft = (role: string, more = "") =>
     role.startsWith("Worker.") ? `--ownership-path src/${role} ` : ""
   }${more}`
 
-/** A plugin with rules and methods, and each host set up in the home folder. */
+/** A plugin with rules, and each host set up in the home folder. */
 const setUp = (): NonNullable<Call["files"]> => ({
   "../plugin/agents/holyagent.md": "root",
-  "../plugin/skills/methods/references/reviewing.md": "how to review",
   ...Object.fromEntries(
     ["light", "default", "heavy"].flatMap((tier) =>
       ["reader", "writer", "visual", "inspector"].flatMap((kind) => [

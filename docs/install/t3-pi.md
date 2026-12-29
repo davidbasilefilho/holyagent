@@ -98,7 +98,7 @@ If you only want HolyAgent's reusable skills on Pi—without the root agent, ext
 pi install npm:pi-holyagent-skills
 ```
 
-It includes seven skills (`common-design`, `gui-design`, `tui-design`, `dev-server`, `hillclimb`, `delivery`, and `instruction-writing`) written in the Kimi K3.1 wording. Install either `holyagent` or `pi-holyagent-skills`, not both, or every skill will appear twice.
+It includes six skills (`common-design`, `gui-design`, `tui-design`, `hillclimb`, `commits-and-pull-requests`, and `instruction-writing`) written in the Kimi K3.1 wording. Install either `holyagent` or `pi-holyagent-skills`, not both, or every skill will appear twice.
 
 ## Official Pi installers and common notes
 

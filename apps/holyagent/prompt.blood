@@ -1,9 +1,5 @@
 namespace holyagent
 
-/// The input of a tool, of which only the command of a shell is read.
-@derive(std.Json)
-priv struct ToolInput { command: Option<str> }
-
 /// What the hooks read from the host, by the names the host gives.
 @derive(std.Json)
 priv struct Payload {
@@ -14,10 +10,8 @@ priv struct Payload {
     cwd: Option<str>,
     transcript_path: Option<str>,
     scratchpad_dir: Option<str>,
-    duration_ms: Option<f64>,
     prompt: Option<str>,
     source: Option<str>,
-    tool_input: Option<ToolInput>,
     stop_hook_active: Option<std.json.Value>,
     background_tasks: Option<std.json.Value>,
     session_crons: Option<std.json.Value>,
@@ -48,30 +42,24 @@ priv struct Added { hookEventName: str, additionalContext: str }
 @derive(std.Json)
 priv struct Reply { hookSpecificOutput: Added }
 
-/// What the hook answers in the main thread, if anything. On a message: the root's instructions, once, for a
+/// What the hook answers to a message in the main thread, if anything: the root's instructions, once, for a
 /// thread that is not the root, how long the person was away, and that the plugin was updated.
-/// Before a tool in a cloud session: the instructions, if no message brought them.
 priv fn prompt_reply(payload: Payload, root: str) -> Option<str>
     needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.os.Libc } {
-    let is_message = payload.hook_event_name == "UserPromptSubmit"
-    let cloud = in_cloud()
-    if !(is_message || (payload.hook_event_name == "PreToolUse" && cloud)) { return .None }
-    if !is_main_thread(payload) || !is_session_id(payload.session_id) { return .None }
+    if payload.hook_event_name != "UserPromptSubmit" || !is_main_thread(payload) || !is_session_id(payload.session_id) { return .None }
     let parts: Vec<str> = []
-    if is_message && payload.prompt is .Some(prompt) && is_from_person(prompt) {
+    if payload.prompt is .Some(prompt) && is_from_person(prompt) {
         let folder = std.sys.Env.var("CLAUDE_PROJECT_DIR") ?? payload.cwd.clone() ?? "."
         note_spoken(std.sys.Fs.resolve(folder) ?? folder.clone(), payload.session_id)
     }
-    // A folder of markers that cannot be used must not fail every message and tool call.
+    // A folder of markers that cannot be used must not fail every message.
     let is_first = !is_root(payload.agent_type) && (claim(payload.session_id) ?? false)
     if is_first {
         parts.push("Read `$root$TAKEOVER")
-        if cloud { parts.push(CLOUD_IDENTITY.clone()) }
+        if in_cloud() { parts.push(CLOUD_IDENTITY.clone()) }
     }
-    if is_message {
-        if payload.transcript_path is .Some(transcript) && pause_line(transcript) is .Some(line) { parts.push(line) }
-        if update_line(root, payload.session_id) is .Some(line) { parts.push(line) }
-    }
+    if payload.transcript_path is .Some(transcript) && pause_line(transcript) is .Some(line) { parts.push(line) }
+    if update_line(root, payload.session_id) is .Some(line) { parts.push(line) }
     if parts.is_empty() { return .None }
     let reply = Reply { hookSpecificOutput: Added { hookEventName: payload.hook_event_name.clone(), additionalContext: std.text.join(parts, "\n\n") } }
     .Some("${std.json.encode(reply)}\n")

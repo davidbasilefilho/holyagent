@@ -75,6 +75,50 @@ test("an Assignment closed with the report of its agent", async () => {
   expect(shown).toContain("I stopped half way.")
 })
 
+test("an Assignment closed with the report of an agent that nobody recorded", async () => {
+  const launched = (agent: string, name: string, meta?: object, session = "s1") => ({
+    [transcript(agent, session)]: lines(
+      {
+        type: "user",
+        timestamp: "2999-01-01T00:00:00.000Z",
+        message: {
+          content: `Role: Reviewer.code (holyagent:default-reader). Assignment: $${name}.\nRead it.`,
+        },
+      },
+      answer("a", REPORT),
+    ),
+    ...(meta && { [transcript(agent, session).replace(".jsonl", ".meta.json")]: lines(meta) }),
+  })
+  const waiting = (name: string) => work(name).slice(0, 2)
+  const reader = { agentType: "holyagent:default-reader", model: "claude-opus-5-6" }
+  const { told } = await both(
+    [
+      FIRST,
+      ...["found", "raised", "bare", "wrong", "none"].flatMap(waiting),
+      call("assignment close $found --outcome success --from-agent --accept 'It works'", {
+        files: launched("f", "found", { ...reader, effort: "high" }),
+      }),
+      call("assignment close $raised --outcome success --from-agent", {
+        files: launched("r", "raised", { agentType: "holyagent:heavy-reader" }, "s0"),
+      }),
+      call("assignment close $bare --outcome stopped --from-agent", {
+        files: launched("b", "bare"),
+      }),
+      handed("assignment close $wrong --outcome success --from-agent", {
+        files: launched("w", "wrong", { agentType: "holyagent:default-writer" }),
+      }),
+      handed("assignment close $wrong --outcome errored --from-agent"),
+      call("assignment close $none --outcome interrupted --from-agent"),
+      call("assignment list --full --all"),
+    ],
+    "local",
+  )
+  const shown = told.at(-1)?.stdout ?? ""
+  for (const agent of ["f", "r", "b"]) expect(shown).toContain(`agent: ${agent}`)
+  expect(shown).not.toContain("agent: w")
+  expect(shown).toContain("apiEquivalentUsd")
+})
+
 test("an Assignment closed with the report that its thread saved", () =>
   both(
     [

@@ -1,15 +1,12 @@
-import { BASE_AGENTS } from "@holyagent/core/domain/route.ts"
 import { parse } from "acorn"
 import { Effect } from "effect"
 
 // The Workflow tool runs a script the root writes inline, and the only way that script starts an
-// agent is the global `agent()`. The PreToolUse hook lets such a script run without a prompt when
-// it is plain: it is parsed (acorn) and every node must be of a closed set of types, every name
+// agent is the global `agent()`. Pi runs such a script only when it is plain: it is parsed (acorn) and every node must be of a closed set of types, every name
 // must resolve to something the script declared or to a global of the workflow, and every
 // `agent()` call must name one of our specialists with a string literal. Whatever else a script
 // does (a node outside the set, a name that resolves to nothing known, a computed member access,
-// a parse error, a script too large or too deep) is a refusal, and a refusal only means the normal
-// permission flow. A script that could hang or exhaust memory is not plain either: a loop must be a
+// a parse error, a script too large or too deep) is a refusal. A script that could hang or exhaust memory is not plain either: a loop must be a
 // counted `for` over literal bounds, `repeat` repeats a short literal a small literal number of
 // times and `padStart` and `padEnd` take a small literal count, no function calls itself (directly,
 // through other functions or through a function value), a value is not built from itself twice
@@ -365,20 +362,6 @@ const AGENT_OPTIONS: ReadonlySet<string> = new Set([
   "label",
   "phase",
 ])
-
-// Kept here, not imported from assignment.ts: the Pi extension runs this check on Node, and that
-// module reads state through Bun.
-const PLUGIN_NAMESPACE = "holyagent"
-
-/**
- * The `agentType` values of the Claude plugin's specialists, which the host knows under the plugin
- * namespace: the ten base agents (`holyagent:default-writer`). The plugin ships no agent under an
- * old role name (`holyagent:worker-implementation`), so a script that names one gets the host's own
- * answer.
- */
-export const CLAUDE_SPECIALISTS: ReadonlySet<string> = new Set(
-  BASE_AGENTS.map(({ name }) => `${PLUGIN_NAMESPACE}:${name}`),
-)
 
 const UNARY: ReadonlySet<string> = new Set(["!", "-", "+", "~", "typeof", "void"])
 
@@ -1101,27 +1084,13 @@ const workerProgram = (
 
 /**
  * Why a script is not plain (the first reason found), or undefined when it is: the script parsed as
- * a module with top-level await (or, when `classic`, as the program the Pi package runs, see
- * {@link workerProgram}), every node of a type in the closed set, every name resolved, every
- * `agent()` call vetted and at least one of them. A parse error or an overflow throws; the caller
- * turns that into a refusal.
+ * the program the Pi package runs (see {@link workerProgram}), every node of a type in the closed
+ * set, every name resolved, every `agent()` call vetted and at least one of them. A parse error or
+ * an overflow throws; the caller turns that into a refusal.
  */
-const inspect = (
-  script: string,
-  specialists: ReadonlySet<string>,
-  classic: boolean,
-): string | undefined => {
+const inspect = (script: string, specialists: ReadonlySet<string>): string | undefined => {
   if (script.length > MAX_WORKFLOW_SCRIPT) return "the script is too large"
-  const parsed = classic
-    ? workerProgram(script)
-    : {
-        program: parse(script, {
-          ecmaVersion: "latest",
-          sourceType: "module",
-          allowAwaitOutsideFunction: true,
-          allowReturnOutsideFunction: true,
-        }) as unknown as JsNode,
-      }
+  const parsed = workerProgram(script)
   if ("refusal" in parsed) return parsed.refusal
   const { program } = parsed
   let refusal: string | undefined
@@ -1790,10 +1759,10 @@ const inspect = (
       case "VariableDeclaration":
         return variableDeclaration(node, scope, depth)
       case "FunctionDeclaration": {
-        // A classic script hoists a function declared in a block to the function around it, a
-        // module keeps it in the block; under Pi no name may mean two things, so only a function
-        // body (or the script) declares functions.
-        if (classic && !scope.isFunction) refuse("declares a function inside a block")
+        // The script runs as a classic one, which hoists a function declared in a block to the
+        // function around it. No name may mean two things, so only a function body (or the
+        // script) declares functions.
+        if (!scope.isFunction) refuse("declares a function inside a block")
         const name = nameOf(nodeAt(node, "id")) ?? ""
         declare(scope, name, "unsafe")
         scope.names.get(name)?.functions.add(node)
@@ -2550,21 +2519,17 @@ const inspect = (
 }
 
 /**
- * Why the hook does not let an inline Workflow script run without a prompt, or undefined when it
- * does: the script is plain (see the top of this file) and every `agent()` call in it starts one of
- * this plugin's specialists by a string-literal `agentType`. It never fails: whatever goes wrong
- * while reading the script (a syntax error, a tree too deep for the stack) is a refusal.
- * `specialists` is the set of `agentType` values that count as specialists: the Claude plugin's by
- * default, or the bare names the Pi package ships them under. `host` "pi" checks the program
- * `@tintinweb/pi-subagents` runs, meta fragment included (see {@link workerProgram}), where "claude"
- * checks the script as a module.
+ * Why Pi does not run an inline workflow script, or undefined when it does: the script is plain
+ * (see the top of this file), as the program `@tintinweb/pi-subagents` runs with its meta fragment
+ * included (see {@link workerProgram}), and every `agent()` call in it starts one of `specialists`
+ * by a string-literal `agentType`. It never fails: whatever goes wrong while reading the script (a
+ * syntax error, a tree too deep for the stack) is a refusal.
  */
 export const workflowRefusal = (
   script: string,
-  specialists: ReadonlySet<string> = CLAUDE_SPECIALISTS,
-  host: "claude" | "pi" = "claude",
+  specialists: ReadonlySet<string>,
 ): Effect.Effect<string | undefined> =>
   Effect.try({
-    try: () => inspect(script, specialists, host === "pi"),
+    try: () => inspect(script, specialists),
     catch: (cause) => `cannot read the script: ${String(cause)}`,
   }).pipe(Effect.catch((reason) => Effect.succeed<string | undefined>(reason)))

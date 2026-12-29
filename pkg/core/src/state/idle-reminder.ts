@@ -5,14 +5,7 @@ import { remind, reminderText, type SnoozeCounts, snoozeKeys } from "../domain/r
 import { isT3Child } from "../domain/t3.ts"
 import { artifactFile } from "./artifacts.ts"
 import { exists } from "./files.ts"
-import {
-  countStops,
-  firedWithin,
-  markFired,
-  readCounts,
-  readTouched,
-  runningChildren,
-} from "./reminders.ts"
+import { countStops, firedWithin, markFired, readCounts, readTouched } from "./reminders.ts"
 import { readOpenState } from "./store.ts"
 import type { Environment, StateTree } from "./tree.ts"
 
@@ -35,18 +28,13 @@ const waitsOnThread = (tree: StateTree, env: Environment, { id, specialist }: As
  * that has no live agent now (see {@link remind}); open records that are not Running are left to the
  * session-start status. It counts the stop against each live snooze that kept an item out, and
  * records that the session was reminded, so a second stop within `gapMs` stays silent whatever the
- * host says about continuations. A child cloud session the session created that is not known to
- * have ended keeps it silent (see {@link runningChildren}), and a T3 Code thread that still works
- * keeps its Assignment out (see {@link waitsOnThread}). Any failure reads as nothing to say: the
- * reminder never blocks a stop.
+ * host says about continuations. A T3 Code thread that still works keeps its Assignment out (see
+ * {@link waitsOnThread}). Any failure reads as nothing to say: the reminder never blocks a stop.
  */
 export const idleReminder = (tree: StateTree, env: Environment, sessionId: string, gapMs: number) =>
   Effect.gen(function* () {
     const { directory } = tree
     if (gapMs > 0 && (yield* firedWithin(directory, sessionId, gapMs))) return undefined
-    // A child cloud session this session created is still working, so the session waits on it and
-    // is not idle; the stop counts against no snooze either.
-    if ((yield* runningChildren(directory, sessionId)).length > 0) return undefined
     const touched = yield* readTouched(directory, sessionId)
     if (touched.assignments.length === 0) return undefined
     const { project } = yield* readOpenState(directory)

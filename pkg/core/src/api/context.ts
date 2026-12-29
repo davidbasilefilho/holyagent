@@ -79,11 +79,6 @@ export interface Context {
   /** Host-provided prompt text assets; missing Pi first-pass templates fail closed. */
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
   /**
-   * The folder of the host's method references, which a brief sends its role to by path. Absent, a
-   * brief names none.
-   */
-  readonly methods?: string
-  /**
    * The folder of the host's agent files, which a specialist that runs on another provider's model
    * is sent to for its rules.
    */

@@ -105,6 +105,54 @@ describe("vcs pr", () => {
     expect(patch?.body).toEqual({ title: "Better title" })
   })
 
+  test("--update tells who else may have the pull request in hand, and holds nothing back", async () => {
+    const dir = await withOrigin()
+    const said = (login: string, body: string, more: object = {}) => ({
+      author: { login },
+      authorAssociation: "MEMBER",
+      body,
+      createdAt: "2026-12-01T10:00:00Z",
+      viewerDidAuthor: false,
+      ...more,
+    })
+    const update = async (view: unknown) =>
+      toon(
+        await vcs(
+          dir,
+          ["vcs", "pr", "--update", "7", "--title", "x"],
+          fakeGitHub({ rest: () => PULL, view }).layer,
+        ),
+      )
+    const view = {
+      state: "OPEN",
+      labels: [{ name: "hold" }, { name: "docs" }],
+      autoMergeRequest: { enabledBy: { login: "ana" } },
+      comments: [
+        said("one", "Too old."),
+        said("two", "I take\n\nthis one."),
+        said("me", "Mine.", { viewerDidAuthor: true }),
+        said("passer", "Nice.", { authorAssociation: "NONE" }),
+        said("three", "🎉".repeat(201)),
+        said("four", "Wait."),
+      ],
+    }
+    expect(await update(view)).toMatchObject({
+      number: 7,
+      inHand: {
+        facts: [
+          "labels: hold, docs",
+          "set to merge by itself, by ana",
+          "two wrote on 2026-12-01T10:00:00Z: I take this one.",
+          `three wrote on 2026-12-01T10:00:00Z: ${"🎉".repeat(199)}…`,
+          "four wrote on 2026-12-01T10:00:00Z: Wait.",
+        ],
+      },
+    })
+    const free = { ...view, labels: [], autoMergeRequest: null, comments: [] }
+    for (const quiet of [{ ...view, state: "MERGED" }, free, { state: "OPEN" }, undefined])
+      expect(await update(quiet)).not.toHaveProperty("inHand")
+  })
+
   test("--update records the head GitHub reports, from any branch or a detached HEAD", async () => {
     const dir = await withOrigin()
     const gh = prGithub()

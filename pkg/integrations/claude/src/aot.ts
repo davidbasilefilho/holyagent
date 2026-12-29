@@ -12,7 +12,7 @@ export {
 export const PROBE = "probe"
 
 /** The scripts that start through the launcher; the JavaScript of each is `<name>.bundle.js`. */
-export const LAUNCHED = ["hook", "holyagent", "holyagent-cli", "root-rules", "workflow-hook"]
+export const LAUNCHED = ["hook", "holyagent", "holyagent-cli", "root-rules"]
 
 /** Where the record that program is checked with is kept below `folder`. */
 export const recordFile = (folder: string, id: string): string => join(folder, `${id}.json`)

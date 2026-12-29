@@ -49,9 +49,9 @@ var start = () => {
       stdio: ["ignore", "ignore", "ignore"],
       detached: true
     }).unref();
-  if (!fitsBun("1.5.0-7dfd0077bb64"))
+  if (!fitsBun("1.5.0-bca168ca91bc"))
     return;
-  const program = programFile(folder, "1.5.0-7dfd0077bb64");
+  const program = programFile(folder, "1.5.0-bca168ca91bc");
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
     return;
@@ -70,5 +70,5 @@ var start = () => {
 try {
   start();
 } catch {}
-Object.assign(globalThis, { AOT_ID: "1.5.0-7dfd0077bb64" });
+Object.assign(globalThis, { AOT_ID: "1.5.0-bca168ca91bc" });
 await import(new URL(`./${name}.bundle.js`, import.meta.url).href);

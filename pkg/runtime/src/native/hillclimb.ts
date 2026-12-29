@@ -11,7 +11,7 @@ import { stateModeUnset } from "../hooks/state-mode-notice.ts"
  * does.
  */
 export const HILLCLIMB_STATE_MODE_NOTICE =
-  "The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the state-mode skill to choose where state lives."
+  "The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the project-records skill to choose where state lives."
 
 /**
  * Saves a hillclimb (see `hillclimb.save`) and, while the state mode is unset, adds the notice to

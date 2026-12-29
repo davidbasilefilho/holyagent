@@ -1,6 +1,6 @@
 {
   "name": "@holyagent/pi",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "The holyagent integration for Pi: generates the Pi package from the runtime.",
   "license": "Apache-2.0",
   "type": "module",

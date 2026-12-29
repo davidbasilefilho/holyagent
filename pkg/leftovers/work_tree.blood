@@ -1,17 +1,17 @@
-/// The work trees that agents made. Only one that was written down as it was made is ever looked at.
+/// The work trees that agents worked in. Only one that was written down is ever looked at.
 namespace leftovers
 
-/// The session that made a work tree, and the folder with the transcripts of its Claude Code, of which one person can
+/// The session that last made a commit in a work tree, and the folder with the transcripts of its Claude Code, of which one person can
 /// have several.
 @derive(std.Json)
 pub struct Maker { pub session: str, pub transcripts: str }
 
-/// A work tree, when its `.git` was written, which tells it from another one that later has the same path, and who made
-/// it.
+/// A work tree, when its `.git` was written, which tells it from another one that later has the same path, and who worked
+/// in it.
 @derive(std.Json)
 priv struct Made { path: str, at: i64, by: Maker }
 
-/// Whether the session that made a work tree is still open.
+/// Whether the session that worked in a work tree is still open.
 priv fn Made.is_wanted(made: Made) -> bool needs { std.sys.Fs } { is_open(open_sessions(made.by.transcripts), made.by.session) }
 
 /// What git keeps for a work tree that is locked, has submodules, or has something under way.
@@ -55,17 +55,16 @@ priv fn own_folder(path: str) -> Option<str> needs { std.sys.Fs } {
     if (std.path.parent(own) ?? "").ends_with("/worktrees") { .Some(own) } else { .None }
 }
 
-/// Writes down that an agent made the work tree at `path`, if one is there that is not older than `since`. A command
-/// that names the person's own work tree and fails leaves an older one. One in a scratch folder, or of a repository in
+/// Writes down that an agent works in the work tree at `path`, if it is one beside a repository. One in a scratch folder, or of a repository in
 /// one, is left out: git never runs there, since anything can have been unpacked in it. So is one in the folder of T3 Code,
 /// which removes its own.
 pub fn note_work_tree(
-    folder: str, path: str, by: Maker, since: std.time.Timestamp,
+    folder: str, path: str, by: Maker,
 ) -> () needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let real = std.sys.Fs.resolve(path)?
     let at = made_at(real) ?? return
     let own = own_folder(real) ?? return
-    if at < since.ns || real.contains("/.t3/") { return }
+    if real.contains("/.t3/") { return }
     if real.contains("/scratchpad/") || own.contains("/scratchpad/") { return }
     let made = made_folder(place_of(folder) catch { Unknown {} => return })
     std.sys.Fs.make_dir_all(made)?

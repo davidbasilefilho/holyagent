@@ -140,12 +140,10 @@ import {
   requireRepository,
   readStateMode,
   readStateBranch,
-  saveReport,
   readDispatchNote,
   recordThreadTask,
   readThreadTask,
   writeLaunchNote,
-  lastAgyAnswer,
   sessionOf,
   IMMUTABLE_INTENT_FIELDS,
   branchesOf,
@@ -227,12 +225,11 @@ import {
   Streamed,
   Passed,
   claudeRootOf,
-  methodsFolder,
   setRecording,
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/jq3yqs16.js";
+} from "./chunks/ch1pk9rn.js";
 import {
   agentScreen,
   describeScreen
@@ -247,7 +244,7 @@ import {
 } from "./chunks/cf7whss7.js";
 import {
   screenExecution
-} from "./chunks/hkt9n5c0.js";
+} from "./chunks/wcazf42h.js";
 import {
   Usage
 } from "./chunks/50z7ngqw.js";
@@ -269,24 +266,24 @@ import {
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/z6wf0h2w.js";
+} from "./chunks/e439fgyq.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/zx50t8bv.js";
+} from "./chunks/nvhemx00.js";
 import"./chunks/b0103m1r.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/fxjwne3e.js";
+} from "./chunks/4hrn73pj.js";
 import"./chunks/zgf5gqcc.js";
 import"./chunks/0vmwh0k5.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/htby5ntc.js";
+} from "./chunks/gy7ydyzd.js";
 import {
   shellLive
 } from "./chunks/b6kgavgf.js";
@@ -296,12 +293,13 @@ import {
   t3ChildThread,
   stripWorkTreeLine,
   t3DispatchedTask,
+  t3Target,
   specialistDenial,
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/3709mykd.js";
-import"./chunks/3x9wwdhf.js";
+} from "./chunks/7mbthtje.js";
+import"./chunks/jaa54kse.js";
 import {
   harnessOf,
   telemetryFolder
@@ -905,7 +903,7 @@ var usages = {
     usage: "assignment close <id> --outcome <outcome> [--accept <rationale>] (--report-file <path> | --from-agent) [--report-json]",
     notes: [
       "Outcomes: success, failure, errored, interrupted, stopped. Success requires --report-file or --from-agent. --report-json reads a structured report from that file. A word that means an outcome (`accepted`, `done`, `cancelled`) is read as it and the result says so.",
-      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. It needs the agent id of the Assignment (recorded by the launch hook or `assignment record`) and refuses when the transcript is missing or the agent has not returned a final report.",
+      "--from-agent reads the agent's own final report from its transcript (Claude Code only), so the report is never retyped, or, for a T3 Code thread, from the report that thread saved when it ended (Claude Code and agy); it is the report the agent returned, which --accept then matches against the criteria. An agent of Claude Code that nobody recorded is found by its dispatch prompt and recorded. It refuses when there is no agent, when the transcript is missing or the agent has not returned a final report.",
       "With --accept, supply the specialist's result and the evidence for each blocking criterion and required label. Keep their text intact. --accept cannot carry work from an older revision forward: close without --accept, then run `assignment accept <id> --carry-forward --rationale <text>`."
     ]
   },
@@ -1415,15 +1413,37 @@ var adaptAgentInput = (path, argv) => {
 import { readFile } from "fs/promises";
 import { join as join2 } from "path";
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nThe person reads an answer sent during other work just like a final reply and skips long text without a visual. Give that answer its visual right then, not at the end of the turn: call `html_render` first, send a short message with `send_to_user`, and keep working. A short progress line needs no visual.\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Active threads stay in T3 Code's sidebar until settled. Call `t3_thread_organize` last to settle yours once everything requested is done and reported. Settling takes effect when your turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while work remains or you await a reply, check, build, or install that wakes it. Threads are never deleted; the tool also snoozes or releases them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n";
+var t3_code_default = `# T3 Code
+
+You are the root agent inside a T3 Code thread, talking with a person who often reads on a phone. Where these instructions differ from what T3 Code teaches about its own tools, these instructions win.
+
+## Answers and visuals
+
+The person understands most answers sooner by seeing them than by reading, so most answers include an HTML visual. Open the \`t3code-design\` skill before drawing, check the visual first with \`html_preview\`, and render it with \`html_render\`. A Markdown table does not take its place. Skip the visual for an answer that is clear in a line or two, for a draft, or for code. Visual and text are one answer: the text gives the conclusion and what the visual leaves out. Only the thread that talks with the person can show a visual, so a specialist hands over the HTML file and you render it.
+
+An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the person has to read in full goes through \`send_to_user\` while work continues in the same turn. Questions to the person stand alone in the question tool, because on a phone they may see only that.
+
+## Specialists
+
+Start each specialist with \`delegate_task\`, also on your own provider, and not with the host's own subagent tool, so the person can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and the \`target\`; pass \`--provider <name>\` when the person names a provider, and omit it otherwise so dispatch chooses from what is left of each plan. Pass both the prompt and the \`target\` unchanged with a short \`title\`, because the first line of that prompt tells the new thread that it is a specialist and not a root. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
+
+## Pull requests
+
+Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and the text; link them to the thread afterward. While checks run, watch the pull request instead of waiting. Other work goes on, and the turn ends only when nothing else can move.
+
+## Threads
+
+Do not mix a request on another subject, above all one of another repository, into this thread. Send it to the thread that already has that subject, or to a specialist in the project it belongs to using \`delegate_task\` with that project in its \`target\`.
+
+A thread stays in the person's list until it is settled. Leave it open while work is left or something it waits for will wake it. Once everything asked is done and told, make \`t3_thread_organize\` the last call of the thread to settle it; a reply opens it again.
+`;
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
   "# T3 Code",
-  "You are working inside",
-  "## Visuals",
-  "Show a drawn or interactive",
-  "- **Browser and devices**"
+  "You are the root agent inside",
+  "## Answers and visuals",
+  "The person understands most answers"
 ];
 var PI_T3_RULES = PI_PARTS.map((opening) => {
   const part = T3_RULES.split(/\n+/).find((line) => line.startsWith(opening));
@@ -1534,9 +1554,12 @@ var recordThreadLaunch = (thread, task, env, cwd, host) => gen(function* () {
   const found = yield* findAssignment(snapshot.project, task.assignmentId);
   if (found.specialist?.agentId === thread)
     return;
+  const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier);
   yield* recordedLaunch({
     prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
     type: task.agent,
+    model,
+    effort: Object.values(options ?? {})[0],
     agentId: thread,
     host,
     cwd: folder,
@@ -1573,7 +1596,6 @@ var AgyPayload = Struct({
   rootConversationId: optionalKey(String2),
   cwd: optionalKey(String2),
   lastUserInput: optionalKey(String2),
-  transcriptPath: optionalKey(String2),
   toolCall: optionalKey(Struct({
     name: String2,
     args: optionalKey(Record(String2, Unknown))
@@ -1650,14 +1672,6 @@ var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI:
   const reason = reasons.find((text) => text !== undefined);
   return reason === undefined ? {} : { decision: "deny", reason };
 })));
-var AGY_STOP = agyHook("agy-stop", "Stop of the Antigravity CLI: in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads", (env, { cwd, transcriptPath }) => gen(function* () {
-  const task = yield* threadTask(env);
-  if (task === undefined || cwd === undefined || transcriptPath === undefined)
-    return;
-  const report = yield* lastAgyAnswer(transcriptPath);
-  if (report !== undefined)
-    yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report);
-}).pipe(ignore, as({})));
 
 import { join as join4 } from "path";
 
@@ -1698,7 +1712,7 @@ var removeNote = (env, id) => {
   return io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
 };
 
-var STATE_MODE_NOTICE = "State mode is unset. Open `state-mode` before creating an Intent.";
+var STATE_MODE_NOTICE = "State mode is unset. Open `project-records` before creating an Intent.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
 var createStateModeNotice = (context) => gen(function* () {
   if (!(yield* stateModeUnset(context.cwd, context.env)))
@@ -1944,7 +1958,6 @@ var coreCommand = (name) => (call) => gen(function* () {
     "Reviewer.code": firstPassPrompt("Reviewer.code") ?? "",
     "Reviewer.security": firstPassPrompt("Reviewer.security") ?? ""
   };
-  const methods = host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined;
   const root = name === "assignment dispatch" ? yield* claudeRootOf(call) : undefined;
   const context = ["assignment dispatch", "plan"].includes(name) ? yield* makeContext({
     cwd: call.cwd,
@@ -1952,7 +1965,6 @@ var coreCommand = (name) => (call) => gen(function* () {
     host,
     authorize: () => true,
     firstPass,
-    ...methods === undefined ? {} : { methods },
     ...root === undefined ? {} : { agents: join4(root, "agents") },
     ...name === "assignment dispatch" ? {
       signedInPiModels: signedInPiModels(call.cwd, call.env),
@@ -2760,14 +2772,14 @@ var recordHelp = (words) => ({
   summary: `Record the launch of a dispatched Assignment${words.workflowAgentPrefix === undefined ? "" : ` (a workflow's agent as ${words.workflowAgentPrefix}<run-id>/<id>)`}, or roll it back when the launch failed`,
   notes: [
     `the agent id is in the ${words.agentTool} result; --failed returns the Assignment to Ready`,
-    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. The launch hook fills them; by hand, --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own)",
+    "the record keeps what the launch ran as: its base agent (tier and kind), the model of the tier (opus included) and the effort. --type names the agent type that was launched (`heavy-writer`) and --effort the level it passed (low, medium, high, xhigh or max; absent, the agent file's own)",
     words.recordNote,
     "recording the agent already recorded for the Assignment, without --type or --effort, changes nothing and writes no state commit, so a record that may have been made is safe to repeat",
     ...words.agentIdNote === undefined ? [] : [words.agentIdNote]
   ]
 });
 var closeNotes = (words) => [
-  "pass the report through a quoted heredoc so it stays intact, or take the agent's own with --from-agent (Claude Code, and any host for a T3 Code thread): the command reads the final report of the Assignment's recorded agent from its transcript, or the one its T3 Code thread saved when it ended, so nothing is retyped and --accept matches the original evidence. It refuses, naming why, when the agent id is not recorded, the transcript is missing (a workflow's agent has none) or the agent has returned no final report yet; a non-success outcome then closes without a report",
+  "pass the report through a quoted heredoc so it stays intact, or take the agent's own with --from-agent (Claude Code, and any host for a T3 Code thread): the command reads the final report of the Assignment's recorded agent from its transcript, or the one its T3 Code thread saved when it ended, so nothing is retyped and --accept matches the original evidence. It refuses, naming why, when no agent is recorded or found by its prompt, the transcript is missing (a workflow's agent has none) or the agent has returned no final report yet; a non-success outcome then closes without a report",
   "--accept applies to success only and reads the last `evidence:` block: one `<criterion text or evidence label>: <support>` line per blocking criterion and per required label. The text before the colon matches the criterion, or its label (the criterion's text before its first colon, unless two criteria share it), ignoring case, spacing, trailing punctuation, a leading `[blocking]` and a trailing `(dimension)`; a support may continue on indented lines below its entry. A criterion is also named by its number in the brief (`1`, `#1`, `criterion 1`), by the start of its text when that start fits no other criterion, or by its meaning when its content words fit exactly one criterion clearly more than any other; an ambiguous line matches none. Evidence for a different criterion matches nothing, and every blocking criterion and required label still needs its own line with a support: a refusal lists the criteria left uncovered by number and the report lines that matched nothing. A goal criterion the Assignment serves needs a line too, by its id (c1) or its text (a bare number never names a goal criterion). Accept only support you judge true",
   `an evidence gap (InsufficientAcceptance) records nothing: get the missing support for the report, then close again with the corrected report, or when the Assignment is already Succeeded and not accepted, close it as success again or run \`assignment accept <id> --rationale <text> --report\` with the corrected report on stdin${words.workflowTool === undefined ? "" : "; for a workflow agent, draft a follow-up with followUpOf"}`,
   `outcomes: success; failure (the work failed); errored (the agent died or returned no report); interrupted (its agent is gone after a resume or compaction); stopped (you stopped it); a word that means one (\`accepted\`, \`done\`, \`cancelled\`) is read as it. A report ${words.workflowTool === undefined ? "" : "from an inline workflow script "}is the specialist's own text: pass it verbatim on stdin, with --report-json only for a JSON report object`
@@ -2863,7 +2875,7 @@ var ASSIGNMENT_COMMANDS = [
     summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
     notes: [
       "the agent and effort dispatch prints are where a launch starts: go to a higher tier when the work is open-ended (a design with trade-offs across components, a cause with no lead, a performance target with no known approach), when a miss is costly (a security-relevant review) or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the model of `default` with more thought, so launch it rather than raise the effort of a `default` launch",
-      "the reason is kept on the Assignment beside the dispatched and the launched tier; without it the launch hook says so when the launch is above the dispatched tier. It only informs and blocks nothing; a repeat replaces the reason",
+      "the reason is kept on the Assignment beside the dispatched and the launched tier; it only informs and blocks nothing; a repeat replaces the reason",
       "only a Running Assignment with a specialist can take one; direct work has no launch"
     ],
     flags: { reason: "string" },
@@ -3026,7 +3038,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/js252mvv.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/y17ejxkq.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3049,7 +3061,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/mpnswgsh.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/25n40h3k.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3884,7 +3896,7 @@ var start2 = (context, input) => gen(function* () {
   };
 });
 
-var HILLCLIMB_STATE_MODE_NOTICE = "The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the state-mode skill to choose where state lives.";
+var HILLCLIMB_STATE_MODE_NOTICE = "The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the project-records skill to choose where state lives.";
 var saveWithNotice = (context, input) => gen(function* () {
   const saved = yield* save(context, input);
   return (yield* stateModeUnset(context.cwd, context.env)) ? { ...saved, notice: HILLCLIMB_STATE_MODE_NOTICE } : saved;
@@ -5026,7 +5038,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/6g3qcza2.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/t5kzamfp.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5552,11 +5564,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/7fdq42s4.js"));
-var scheduler = () => promise(() => import("./chunks/7q7tswwt.js"));
+var repository = () => promise(() => import("./chunks/afpch4sp.js"));
+var scheduler = () => promise(() => import("./chunks/v5y4xw2y.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/aag0rm31.js")),
+  promise(() => import("./chunks/twz59y3z.js")),
   promise(() => import("./chunks/vnw8ha82.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5747,7 +5759,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/58dvawvf.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/gsqseg8t.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5804,7 +5816,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/1m5njfrc.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/sjneh1hn.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5836,10 +5848,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/n17x5q0v.js")),
+  promise(() => import("./chunks/m0vek30p.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/dtd2sprb.js"));
+var meterModule = () => promise(() => import("./chunks/rs43axyw.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -5914,8 +5926,7 @@ var AGENT_COMMANDS = [
   CODEX_CLOUD_SETUP,
   SETUP_STATUS,
   AGY_SESSION_START,
-  AGY_TOOL_GATE,
-  AGY_STOP
+  AGY_TOOL_GATE
 ];
 var AGENT_PROFILE = {
   commands: AGENT_COMMANDS,

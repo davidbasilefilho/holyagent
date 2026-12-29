@@ -167,7 +167,6 @@ export const agyPluginFiles = (assetVersion = version): ReadonlyArray<AgyAsset> 
             hooks: [{ type: "command", command: "holyagent-cli hook agy-tool-gate" }],
           },
         ],
-        Stop: [{ type: "command", command: "holyagent-cli hook agy-stop" }],
       },
     }),
   },
