@@ -166,6 +166,48 @@ describe("breaking a stale lock", () => {
     }
   })
 
+  test("a lock claimed right after the last one was given back stays", async () => {
+    const file = join(await scratch(), "worktree.lock")
+    // The contender finds a lock in the way, which is given back before it reads the owner. Once it
+    // has looked at the empty place, another process makes its lock there and has yet to write it.
+    const [open, stat] = [filesystem.open, filesystem.stat]
+    let given = false
+    const openSpy = spyOn(filesystem, "open").mockImplementation(
+      async (...args: Parameters<typeof open>) => {
+        if (args[0] === file && args[1] === "wx" && !given) {
+          given = true
+          throw Object.assign(new Error("EEXIST: file already exists"), { code: "EEXIST" })
+        }
+        return open(...args)
+      },
+    )
+    const statSpy = spyOn(filesystem, "stat").mockImplementation((async (
+      ...args: Parameters<typeof stat>
+    ) => {
+      try {
+        return await stat(...args)
+      } catch (cause) {
+        if (args[0] === file) writeFileSync(file, "")
+        throw cause
+      }
+    }) as typeof stat)
+    try {
+      const failure = await Effect.runPromise(
+        Effect.flip(
+          deadlineIn(400).pipe(
+            Effect.flatMap((deadline) => withFileLock(file, Effect.succeed("ran"), deadline)),
+          ),
+        ),
+      )
+
+      expect(failure._tag).toBe("StateLocked")
+      expect(await readFile(file, "utf8")).toBe("")
+    } finally {
+      openSpy.mockRestore()
+      statSpy.mockRestore()
+    }
+  })
+
   test("a lock of a dead process is broken and taken", async () => {
     const file = join(await scratch(), "worktree.lock")
     const dead = await deadPid()

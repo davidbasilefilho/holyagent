@@ -218,11 +218,21 @@ priv fn Person.find(it: Person, text: str) -> Vec<Found> {
 }
 
 /// `text` with a neutral word for each fact, and which facts those were.
-fn Person.neutral(it: Person, text: str) -> (str, Vec<Fact>) {
+fn Person.neutral(it: Person, text: str) -> (str, Vec<Fact>) { without(text, it.find(text)) }
+
+/// The same for the text of a file with records, or lines of one. A line break in a JSON text is `\n` there, which would
+/// make a word of what stands after it.
+fn Person.neutral_file(it: Person, text: str) -> (str, Vec<Fact>) {
+    let spaced = text.clone()
+    for escape in ["\\\\", "\\n", "\\r", "\\t"] { spaced = spaced.replace(escape, "  ") }
+    without(text, it.find(spaced))
+}
+
+priv fn without(text: str, found: Vec<Found>) -> (str, Vec<Fact>) {
     let written = ""
     let facts: Vec<Fact> = []
     let from: u64 = 0
-    for one in it.find(text) {
+    for one in found {
         written.push(text[from..one.from])
         written.push(match one.fact { .HomeFolder => "~", .Email => "[email]", .Name => "[name]" })
         from = one.to
@@ -283,9 +293,14 @@ fn Person.added(it: Person, before: str, now: str) -> Option<(str, Fact)> {
 /// What the answer to a change says about the facts that were taken out of a report.
 priv fn replaced_notice(facts: Vec<Fact>) -> Option<str> {
     if facts.is_empty() { return .None }
+    .Some("The report named ${words_of(facts)}; the record is published with the project, so it has a neutral word there")
+}
+
+/// The kinds of `facts`, each once.
+priv fn words_of(facts: Vec<Fact>) -> str {
     let kinds: Vec<str> = []
     for fact in facts { if !kinds.contains(fact.words()) { kinds.push(fact.words()) } }
-    .Some("The report named ${std.text.join(kinds, " and ")}; the record is published with the project, so it has a neutral word there")
+    std.text.join(kinds, " and ")
 }
 
 fn Fact.words(it: Fact) -> str {
@@ -306,9 +321,12 @@ fn Fact.advice(it: Fact) -> str {
 }
 
 /// Whom this machine works for, where the records are published with the project. In the others any text may stand.
-fn Writer.person(w: Writer) -> Option<Person> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
-    if !(w.place.home is .Work | .Branch(_)) { return .None }
-    let config = answer(w.place.root, ["config", "-z", "--get-regexp", "^(user\\.(name|email)|remote\\.origin\\.url)$$"])? ?? ""
+fn Writer.person(w: Writer) -> Option<Person> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } { w.place.person(w.home)? }
+
+/// The same for a place, and the `home` folder of the person.
+fn Place.person(place: Place, home: str) -> Option<Person> needs { std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
+    if !(place.home is .Work | .Branch(_)) { return .None }
+    let config = answer(place.root, ["config", "-z", "--get-regexp", "^(user\\.(name|email)|remote\\.origin\\.url)$$"])? ?? ""
     let settings: Map<str, str> = Map.new()
     for each in config.split("\0") {
         let end = each.find("\n") ?? continue
@@ -316,5 +334,5 @@ fn Writer.person(w: Writer) -> Option<Person> needs { std.sys.Process, std.sys.E
     }
     let name = std.sys.Env.var_non_empty("GIT_AUTHOR_NAME") ?? settings.get_cloned("user.name") ?? ""
     let email = std.sys.Env.var_non_empty("GIT_AUTHOR_EMAIL") ?? settings.get_cloned("user.email") ?? ""
-    .Some(Known { home: w.home.clone(), name, email, address: settings.get_cloned("remote.origin.url") ?? "" }.person())
+    .Some(Known { home: home.clone(), name, email, address: settings.get_cloned("remote.origin.url") ?? "" }.person())
 }

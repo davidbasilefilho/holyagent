@@ -30,7 +30,8 @@ In `branch` mode, run `holyagent-cli state sync` to synchronize your state branc
 1. Commits any pending state changes locally (stops if unrelated dirty files are present in the state worktree).
 2. Fetches `origin/<stateBranch>` (on a fresh clone, checks out the shared state worktree automatically).
 3. Fast-forwards or merges incoming remote commits, aborting cleanly and listing conflicting files (exit code 3) if a conflict occurs.
-4. Pushes new commits without `--force` and without triggering repository hooks (exits 3 on remote rejection, or 4 on network or auth failure).
+4. Takes [facts about people](#what-stays-out-of-shared-records) out of the commits `origin` lacks.
+5. Pushes new commits without `--force` and without triggering repository hooks (exits 3 on remote rejection, or 4 on network or auth failure).
 
 In `work` and `local` modes, `state sync` reports that nothing needs syncing and exits 0.
 
@@ -49,8 +50,9 @@ In the modes `branch` and `work` your records are published with the project, so
 
 - **Text you or an agent writes** is refused before anything is saved, with the field, the kind of fact, and what to write instead.
 - **Reports of specialists** are kept: a home folder becomes `~` and the rest a neutral word, and the answer says so.
+- **`state sync` looks once more** at the commits it is about to send, whoever wrote them, paths of operational resources included. A fact it finds becomes a neutral word, and those commits become a single one, so none of them publishes it. The answer names what it replaced.
 
-Older records that hold such a fact stay readable and editable. Records in the mode `local` and machine notes (`note add`) are never checked. Records that `state mode` moves out of `local`, and those that `state sync` sends, go as they are, so read them first if they may hold something private. The paths of operational resources (`--operational-path`) are saved as given.
+Older records that hold such a fact stay readable and editable. Records in the mode `local` and machine notes (`note add`) are never checked. Only these three facts are recognized: read records that `state mode` moves out of `local` before you send them, as they may say something else that is private.
 
 ## Council records
 

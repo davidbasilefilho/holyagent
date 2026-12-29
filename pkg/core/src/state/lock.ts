@@ -72,12 +72,14 @@ const breakIfStale = <E, R>(file: string, authorize: Effect.Effect<void, E, R>) 
     const owner = yield* readOwner(file)
     const stale = owner
       ? !(yield* processAlive(owner.pid))
-      : (yield* Clock.currentTimeMillis) -
-          (yield* io(file, () => stat(file)).pipe(
-            Effect.map((item) => item.mtimeMs),
-            Effect.orElseSucceed(() => 0),
-          )) >
-        UNREADABLE_STALE_MS
+      : yield* io(file, () => stat(file)).pipe(
+          Effect.zipWith(
+            Clock.currentTimeMillis,
+            (item, now) => now - item.mtimeMs > UNREADABLE_STALE_MS,
+          ),
+          // Gone since the read: its holder gave it back, and what is there next is somebody's.
+          Effect.orElseSucceed(() => false),
+        )
     if (!stale) return
     yield* authorize
     const taken = `${file}.stale-${crypto.randomUUID()}`

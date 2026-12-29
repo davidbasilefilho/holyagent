@@ -241,9 +241,7 @@ const find = (person: Person, text: string): ReadonlyArray<Found> => {
   return found
 }
 
-/** A text with a neutral word for each fact, and which facts those were. */
-export const neutral = (person: Person, text: string) => {
-  const found = find(person, text)
+const without = (text: string, found: ReadonlyArray<Found>) => {
   let written = ""
   let from = 0
   for (const one of found) {
@@ -252,6 +250,20 @@ export const neutral = (person: Person, text: string) => {
   }
   return { text: written + text.slice(from), facts: found.map(({ fact }) => fact) }
 }
+
+/** A text with a neutral word for each fact, and which facts those were. */
+export const neutral = (person: Person, text: string) => without(text, find(person, text))
+
+/**
+ * The same for the text of a file with records, or lines of one. A line break in a JSON text is
+ * `\n` there, which would make a word of what stands after it.
+ */
+export const neutralFile = (person: Person, text: string) =>
+  without(text, find(person, text.replaceAll(/\\[\\nrt]/g, "  ")))
+
+/** The kinds of facts in words, each once. */
+export const factWords = (facts: Iterable<Fact>) =>
+  [...new Set(facts)].map((fact) => FACT_WORDS[fact]).join(" and ")
 
 /** Fields that hold paths HolyAgent works with, and the name that is made from an objective. */
 const UNJUDGED: ReadonlySet<string> = new Set(["operationalResources", "ownershipPaths", "slug"])
@@ -313,6 +325,6 @@ export const reportsFor = (person: Person | undefined): Reports => {
     notice: () =>
       seen.size === 0
         ? undefined
-        : `The report named ${[...seen].map((fact) => FACT_WORDS[fact]).join(" and ")}; the record is published with the project, so it has a neutral word there`,
+        : `The report named ${factWords(seen)}; the record is published with the project, so it has a neutral word there`,
   }
 }

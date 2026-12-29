@@ -417,6 +417,41 @@ const REMOTES: ReadonlyArray<Step> = [
   ["a", "make"],
 ]
 
+/** A record as a hand or an older version writes it, which no command would. */
+const personal = (folder: string, name: string, text: string): Step => [
+  folder,
+  "write",
+  `${TREE}/.holyagent/intents/${name}/intent.json`,
+  `${JSON.stringify({ id: `intent-${name}`, objective: text }, null, 2)}\n`,
+]
+
+const FACTS: ReadonlyArray<Step> = [
+  ["a", ...set("branch")],
+  ["a", "make"],
+  personal("a", "first", "See:\n@world/home/dev/other and /home/carolina/x"),
+  ["a", "sync"],
+  ["a", "sync"],
+  record("a", "x-1"),
+  personal("a", "second", "Ask carolina@mail.com, on C:\\new"),
+  ["a", "git", "-C", TREE, "add", "."],
+  ["a", "git", "-C", TREE, "commit", "-q", "-m", "one"],
+  personal("a", "second", "Ask the maintainer"),
+  ["a", "git", "-C", TREE, "commit", "-q", "-a", "-m", "two"],
+  ["b", ...set("branch")],
+  ["b", "sync"],
+  record("b", "y-1"),
+  ["b", "sync"],
+  ["a", "sync"],
+  ["b", "sync"],
+]
+
+test("a sync publishes no personal fact, in no commit", async () => {
+  await compare(FACTS)
+  const published = await git("origin.git", "log", "-p", "--format=%s", "holyagent/state").text()
+  expect(published).toContain("~/dev/other and ~/x")
+  expect(published).not.toMatch(/carolina|\/home\//)
+}, 120_000)
+
 test.each([
   ["both ways", SYNC],
   ["remotes that refuse", REMOTES],
