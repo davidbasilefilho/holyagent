@@ -5,6 +5,7 @@ import { join } from "node:path"
 
 import { createEventBus, type ExtensionAPI } from "@earendil-works/pi-coding-agent"
 import { piPackageSource } from "@holyagent/core/config/pi-packages.ts"
+import { pauseSession } from "@holyagent/core/state/delivery.ts"
 import { Effect } from "effect"
 
 import { StdinMissing } from "../../../runtime/src/cli/errors.ts"
@@ -233,6 +234,17 @@ describe("the Pi reminder", () => {
     await pi.fire("input", { type: "input", text: "hi", source: "interactive" })
     await pi.settle()
     expect(pi.sent).toHaveLength(2)
+  })
+
+  test("a session its agent paused gets none until the next input", async () => {
+    await runningWork("pi-session-a")
+    const pi = session()
+    await Effect.runPromise(pauseSession("pi-session-a"))
+    await pi.settle()
+    expect(pi.sent).toHaveLength(0)
+    await pi.fire("input", { type: "input", text: "hi", source: "interactive" })
+    await pi.settle()
+    expect(pi.sent).toHaveLength(1)
   })
 
   test("a failing state read is no reminder and no error", async () => {

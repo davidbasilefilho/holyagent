@@ -261,7 +261,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./y36e7x7g.js";
+} from "./22wt9adg.js";
 import {
   Usage
 } from "./50z7ngqw.js";
@@ -289,7 +289,7 @@ import {
 import {
   oneLine,
   decode2
-} from "./graxyt3j.js";
+} from "./0721x25q.js";
 import {
   DEFAULT_CONFIG,
   PI_WORKFLOW_AGENT_PREFIX,
@@ -309,12 +309,12 @@ import {
   wordsFor,
   pinsAgents,
   launchedAgent
-} from "./f6yvjbgc.js";
+} from "./e40f1grw.js";
 import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./ndq2fxvr.js";
+} from "./dyertpy4.js";
 import {
   HARNESSES,
   harnessOf,
@@ -322,7 +322,7 @@ import {
 } from "./1vjp7q43.js";
 import {
   package_default
-} from "./feas4wwa.js";
+} from "./k2720z2h.js";
 import {
   passthrough,
   transform,
@@ -4775,6 +4775,8 @@ var writeMarker = (file, text) => ensureMarkers().pipe(andThen(io(file, () => rm
 var readMarker = (file, bytes) => ensureMarkers().pipe(andThen(io(file, () => readTextPrefix(file, bytes))), map3((text) => text.trim() || undefined), orElseSucceed(() => {
   return;
 }));
+var pausedOf = (sessionId) => markerOf(`${sessionId}.paused`);
+var pauseSession = (sessionId) => writeMarker(pausedOf(sessionId), "paused");
 var threadOf = (threadId) => markerOf(`${createHash8("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`);
 var THREAD_BYTES = 8192;
 var briefOf = (assignmentId) => markerOf(`${assignmentId}.brief`);
@@ -11214,7 +11216,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./r91aprb5.js"));
+var setupCommands = () => promise(() => import("./sgzm37pb.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
@@ -11479,4 +11481,4 @@ var setRecording = (env, harness, folder, on) => on ? writeTelemetrySetting(env,
   hint: `${errorMessage(error)}. Recording is stopped with a marker file instead; fix the config, then run \`holyagent-cli telemetry on\`.`
 }))));
 
-export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, goalsToSet, briefNow, timeTaken, IntentId, AssignmentId, agentTypeName, launchedModel, ranOn, launchProfile, unexplainedRaise, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, record, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, systemCpuTimes, busyCoresBetween, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, readDispatchNote, recordThreadTask, readThreadTask, writeLaunchNote, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, personHere, requireImpersonal, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, hostRoute, dispatchedAssignment, renderPrompt, schemas, create, update, dispatch, start, record2, close, accept, show, brief, launchPending, list, reports, schemas2, requiresStretch, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };
+export { currentTimeMillis, nextIntBetween, normalizedKey, CriterionKind, AdditionWhy, goalsToSet, briefNow, timeTaken, IntentId, AssignmentId, agentTypeName, launchedModel, ranOn, launchProfile, unexplainedRaise, pathProblem, MAX_SNOOZE_STOPS, snoozeIntent, snoozeAssignment, parkIntent, resumeIntent, UNKNOWN, sumUsage, usageView, Dimension, AssignmentState, roleOfAssignment, launchOfAssignment, runnerOf, IMMUTABLE_ASSIGNMENT_FIELDS, heavyMemory, heavySlots, record, raiseTier, conversationOf, isLiveLease, leaseDirectory, heavyWork, orderLine, reserveTurn, cancelTurn, lastTook, recordTook, systemCpuTimes, busyCoresBetween, diskWaitPercent, temporaryFilesInMemory, readMachine, minutesSince, releaseOwnLeasesSync, signalGroup, giveWay, withLease, withAnswers, WorkTree, Session, requireRealDirectory, ensureLocalDirectory, STATE_PATIENCE, withFileLock, withStateLock, scanMatching, git, BOOKKEEPING, cloneFolder, excludeGenerated, committing, fetchEnvironment, fetchRemoteBranch, commitState, resolveState, requireRepository, readStateMode, readStateBranch, isSessionId, pauseSession, readDispatchNote, recordThreadTask, readThreadTask, writeLaunchNote, sessionOf, IMMUTABLE_INTENT_FIELDS, branchesOf, pullsOf, personHere, requireImpersonal, readState, readOpenState, updateState, decode, withState, intentInUse, resolveIntent, memberLaunch, hostRoute, dispatchedAssignment, renderPrompt, schemas, create, update, dispatch, start, record2, close, accept, show, brief, launchPending, list, reports, schemas2, requiresStretch, create2, show2, list2, update2, baseline, close2, reopen, use, gitLive, gitMaybe, repoSlug, IDENTITY_USAGE, GitHub, githubLive, decodeAnswer, commit, identity, pr, bunxReleaseChannel, packageRunner, PiRegistrationReview, installCtx7, asStep, setup, turnOff, doctor, StateScope, plan, status, reconcileSnapshot, stateMode, stateBranch, migrate, executionConfig, makeContext, StdinMissing, AgentIdMissing, StateFolderMissing, AgentMismatch, plainText, describeFailure, INPUT_FLAG, scanFlags, readFlags, parseArgs, stringFlag, userAnswerFlag, booleanFlag, requiredFlag, choiceFlag, WithTrailer, Bare, Verbatim, Presented, Streamed, Passed, claudeRootOf, loadSettings, writeTelemetrySetting, setRecording, printable, userApproval, clearSwitch, writeSwitchOff, SETTINGS_COMMANDS };

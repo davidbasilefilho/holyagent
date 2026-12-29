@@ -29,6 +29,7 @@ When the main agent finishes a turn while idle (no active background tasks or se
 
 In a T3 Code specialist thread, `stop-reminder` silently saves the specialist's final message so `assignment close --from-agent` can read it.
 
+- **Pause a session:** the agent runs `holyagent-cli session pause` when you tell it to stop or wait. No reminder wakes the session until its next message, which ends the pause.
 - **Snooze reminders for an Assignment:** `holyagent-cli assignment snooze <id> --stops <1..100> --user-answer <words>`.
 - **Park an Intent until later:** `holyagent-cli intent park [id] --reason <text> --user-answer <words>` (resume with `intent resume [id]`).
 

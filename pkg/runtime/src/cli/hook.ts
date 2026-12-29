@@ -16,6 +16,7 @@ import { cachePlace } from "@holyagent/core/setup/plugin-copy.ts"
 import { Shell } from "@holyagent/core/setup/shell.ts"
 import { saveReport } from "@holyagent/core/state/artifacts.ts"
 import {
+  isPaused,
   isSessionId,
   markRulesDelivered,
   recordStartedVersion,
@@ -338,7 +339,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "root-rules",
-    "UserPromptSubmit, and PreToolUse in a thread T3 Code's delegate_task opened: on the first prompt of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later prompts, a subagent, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
+    "UserPromptSubmit, and PreToolUse in a thread T3 Code's delegate_task opened: on the first prompt of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, end the pause of `session pause`, and note for `lease run` which conversation the person wrote to last; nothing for later prompts, a subagent, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
     (payload, call) =>
       rootRulesReply(payload, call.env, call.cwd).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
@@ -347,7 +348,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, nothing in a session paused with `session pause`, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
     (payload, call) => {
       const report = payload.last_assistant_message
       if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
@@ -363,6 +364,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
       if (!isIdleStop(payload) || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
       // Nothing here may stop the session from ending: every failure reads as nothing to say.
       return Effect.gen(function* () {
+        if (yield* isPaused(sessionId)) return NOTHING
         const tree = yield* resolveState(
           call.cwd,
           call.env,

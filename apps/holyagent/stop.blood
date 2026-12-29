@@ -138,9 +138,9 @@ priv fn unsent(place: state.Place, session: str) -> Option<str>
 /// not record and the records it did not send. Each part that fails is left out, because nothing here may keep a
 /// session from stopping.
 priv fn stop_reply(payload: Payload) -> Option<str>
-    needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } fails { NotYet } {
+    needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process, std.os.Libc } fails { NotYet } {
     let session = payload.session_id
-    if !is_idle(payload) || !is_session_id(session) { return .None }
+    if !is_idle(payload) || !is_session_id(session) || is_paused(session) { return .None }
     let here = std.sys.Fs.resolve(".") catch { std.sys.IoError { .. } => return .None }
     let .Some(place) = (try state.find_place(here)).ok() else { return .None }
     if !is_there(place.directory) { return .None }
