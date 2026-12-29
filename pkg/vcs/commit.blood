@@ -1,0 +1,196 @@
+/// A commit of exactly the paths it was asked for.
+namespace vcs
+
+/// What to commit in the work tree whose top folder is `root`.
+pub struct CommitRequest {
+    pub root: str
+    /// The headline and the paragraphs after it, as the `-m` of Git.
+    pub messages: Vec<str>
+    /// Files and folders of the project, relative to `root`.
+    pub paths: Vec<str>
+    /// Whether Claude Code runs in a claude.ai cloud session, where the committer is the platform's.
+    pub is_cloud: bool
+}
+
+/// The commit that was made: what an Intent records of it, and what the caller tells.
+@derive(Eq, Show)
+pub struct Committed {
+    pub branch: str
+    pub commit: str
+    pub files: u64
+    /// What has to be decided before the work goes on: the commit changes where the records are kept.
+    pub notice: Option<str>
+}
+
+priv const COMMIT_HINT: str = "Usage: holyagent vcs commit -m <headline> [-m <body>] -- <paths…>"
+
+/// The folder of the records.
+priv const FOLDER: str = ".holyagent"
+
+/// Why `path` is no path inside a project that every file system takes, if it is none.
+priv fn path_problem(path: str) -> Option<str> {
+    if path.starts_with("/") { return .Some("absolute path") }
+    let is_portable = !has_control(path) && !letters_of(path).any({ c => c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|' })
+    if !is_portable { return .Some("character that is not portable") }
+    for part in path.split("/") {
+        if part.is_empty() { return .Some("empty segment") }
+        if part == "." || part == ".." { return .Some("\"$part\" segment") }
+        if part.ends_with(".") || part.ends_with(" ") { return .Some("trailing dot or space") }
+    }
+    .None
+}
+
+/// Whether `path` is `folder` or inside it.
+priv fn is_under(path: str, folder: str) -> bool { path == folder || path.starts_with("$folder/") }
+
+/// Whether `path` is of the records in any case: a file system may take `.HolyAgent` for the same folder and not say so.
+priv fn is_record(path: str) -> bool { is_under(std.text.lower(path), FOLDER) && !is_config(path) }
+
+priv fn is_config(path: str) -> bool { std.text.lower(path) == CONFIG }
+
+/// Whether `name` has the form of the short name Windows gives a file: up to six characters, `~` and digits.
+priv fn is_short_name(name: str) -> bool {
+    let at = name.find("~") ?? return false
+    let length: u64 = 0
+    for c in name[..at].chars() { length += units(c) }
+    length >= 1 && length <= 6 && is_digits(name[at + 1..])
+}
+
+priv fn first_part(path: str) -> str { path.split("/")[0].clone() }
+
+priv fn listed(text: str) -> Vec<str> { [path.clone() for path in text.split("\0") if !path.is_empty()] }
+
+priv fn staged_paths(root: str) -> Vec<str> needs { std.sys.Process } fails { Error } {
+    listed(git(root, ["diff", "--cached", "--name-only", "--no-renames", "-z"])?)
+}
+
+/// Whether git lists the path in the index or as an untracked entry of the work tree.
+priv fn is_in_work_tree(root: str, path: str) -> bool needs { std.sys.Process } fails { Error } {
+    !git_on(root, ["ls-files", "-z", "--cached", "--others", "--directory"], [path.clone()])?.is_empty()
+}
+
+/// Whether the last commit has the path, as it has one whose removal is staged.
+priv fn is_in_head(root: str, path: str) -> bool needs { std.sys.Process } {
+    let found = answer(root, ["--literal-pathspecs", "ls-tree", "--name-only", "HEAD", "--", path.clone()]) ?? ""
+    !found.is_empty()
+}
+
+/// Where the project keeps its records, as far as a commit cares.
+@derive(Copy, Eq)
+priv enum Records { Work, Local, Branch }
+
+priv fn records_of(root: str) -> Records needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { HandOver } {
+    let place = state.find_place(root) catch {
+        state.NoPlace { reason } => fail HandOver { reason }
+        std.sys.IoError { kind, .. } => fail HandOver { reason: "the place of the records is not known: ${kind.message()}" }
+    }
+    match place.home {
+        .Work => .Work
+        .Local | .Folder => .Local
+        .Branch(_) => .Branch
+    }
+}
+
+/// A named path as git has it. A path of the records is refused where no work commit carries them, and so is one that
+/// could be their folder by its short name, unless `is_real` knows an entry of that name.
+priv fn scope_of(path: str, records: Records, ignores_case: bool, real: Vec<str>) -> str fails { Error } {
+    let clean = path.clone()
+    while clean.ends_with("/") { clean = clean[..clean.len() - 1].clone() }
+    if path_problem(clean) is .Some(problem) {
+        fail .Usage { message: "Invalid path \"$path\": $problem", hint: "Name files or folders relative to the project root." }
+    }
+    let first = first_part(clean)
+    if is_short_name(first) && !real.contains(first) {
+        fail .Usage {
+            message: "Invalid path \"$path\": \"$first\" looks like the Windows short name of a folder, which could be the $FOLDER state folder"
+            hint: "Name the folder by its full name, or leave Intent state out of `vcs commit`."
+        }
+    }
+    if clean == CONFIG || (ignores_case && is_config(clean)) { return CONFIG.clone() }
+    let folded = if ignores_case || records != .Work { std.text.lower(clean) } else { clean.clone() }
+    if !is_under(folded, FOLDER) { return clean }
+    match records {
+        .Work => "$FOLDER${clean[FOLDER.len()..]}"
+        .Local => fail .Usage {
+            message: "\"$path\" is Intent state, which this clone keeps out of git (state mode local)"
+            hint: "Commit only work files with `vcs commit`; `holyagent-cli state mode work` would put the state in the work commits."
+        }
+        .Branch => fail .Usage {
+            message: "\"$path\" is Intent state, which is committed on the state branch by the holyagent commands"
+            hint: "Commit only work files with `vcs commit`; Intent state never goes on a work branch in the branch mode."
+        }
+    }
+}
+
+/// The records git sees changed, without the project's settings, which a commit has only when they are named.
+priv fn changed_records(root: str) -> Vec<str> needs { std.sys.Process } fails { Error } {
+    let args: Vec<str> = ["status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--", FOLDER.clone(), ":(exclude)$CONFIG"]
+    // The status before a path may start with a space, so nothing is trimmed here.
+    let ran = run_git(root, args)
+    if ran.code != 0 { fail .GitFailed { args, code: ran.code, output: trimmed(ran.stderr) } }
+    [entry[3..].clone() for entry in ran.stdout.split("\0") if entry.len() > 3]
+}
+
+/// Whether a path of the index is one the commit was asked for.
+priv fn is_in_scope(path: str, scope: Vec<str>, ignores_case: bool) -> bool {
+    scope.any { entry => if ignores_case { is_under(std.text.lower(path), std.text.lower(entry)) } else { is_under(path, entry) } }
+}
+
+/// Commits the named paths and nothing else, as the person Git is set up for. The hooks of the repository run and its
+/// signing applies. In the mode `work` the changed records go with the work.
+pub fn commit(
+    request: CommitRequest,
+) -> Committed needs { std.sys.Process, std.sys.Env, std.sys.Fs } fails { Error, HandOver } {
+    let root = request.root.clone()
+    if request.messages.is_empty() { fail .Usage { message: "Missing -m <headline>", hint: COMMIT_HINT.clone() } }
+    if request.paths.is_empty() { fail .Usage { message: "Name the paths to commit after --", hint: COMMIT_HINT.clone() } }
+    let message = checked(std.text.join(request.messages, "\n\n"), allowed_words(root)?)?
+    if message.is_empty() {
+        fail .Usage { message: "The message is empty after removing attribution", hint: "Give a headline with -m <headline>." }
+    }
+    check_identity(root, request.is_cloud)?
+
+    let records = records_of(root)?
+    let ignores_case = answer(root, ["config", "--type=bool", "--get", "core.ignorecase"]) == .Some("true")
+    let real: Vec<str> = []
+    for path in request.paths {
+        let name = first_part(path)
+        if is_short_name(name) && !real.contains(name) && (is_in_work_tree(root, name)? || is_in_head(root, name)) { real.push(name) }
+    }
+    let scope: Vec<str> = []
+    for path in request.paths { scope.push(scope_of(path, records, ignores_case, real)?) }
+    if records == .Work && !scope.contains(FOLDER) { scope.append_cloned(changed_records(root)?) }
+
+    let before = staged_paths(root)?
+    let tracked = before.filter { path => is_record(path) }
+    if records == .Local && !tracked.is_empty() {
+        fail .Usage {
+            message: "files under $FOLDER/ are staged (${std.text.join(tracked, ", ")}), which state mode local cannot keep out of a commit"
+            hint: "Unstage them with `git restore --staged`. The repository tracks state: use local only after removing the tracked state from git, work only in a repository its owner controls, or ask the owner (docs/guide/usage.md)."
+        }
+    }
+    let outside = before.filter { path => !is_in_scope(path, scope, ignores_case) }
+    if !outside.is_empty() { fail .StagedOutsideScope { paths: outside } }
+
+    let has_config = false
+    let others: Vec<str> = []
+    for path in scope {
+        // A removal that is staged already is nowhere for `git add` to find.
+        if !is_in_work_tree(root, path)? && is_in_head(root, path) { continue }
+        if path == CONFIG { has_config = true } else { others.push(path.clone()) }
+    }
+    if !others.is_empty() { git_on(root, ["add", "-A"], others)? }
+    // It is named on purpose, and the mode `local` hides its folder from git.
+    if has_config { git_on(root, ["add", "-A", "-f"], [CONFIG.clone()])? }
+    let staged = staged_paths(root)?
+    if staged.is_empty() { fail .NothingToCommit { paths: scope } }
+    let notice: Option<str> = if staged.any({ path => is_config(path) }) { settings_notice(root, .Index)? } else { .None }
+
+    let branch = current_branch(root)?
+    let end = message.find("\n") ?? message.len()
+    let args: Vec<str> = ["commit", "-m", trimmed(message[..end])]
+    let body = trimmed(message[end..])
+    if !body.is_empty() { args.push("-m"); args.push(body) }
+    git(root, args)?
+    Committed { branch, commit: git(root, ["rev-parse", "HEAD"])?, files: staged.len(), notice }
+}

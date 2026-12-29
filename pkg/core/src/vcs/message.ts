@@ -81,7 +81,8 @@ export const DEFAULT_PHRASES: ReadonlyArray<string> = [
 export const cleanMessage = (text: string): string =>
   text
     .split("\n")
-    .filter((line) => !isAttribution(line))
+    // A line of a text with CRLF ends in a carriage return, which no pattern reads past.
+    .filter((line) => !isAttribution(line.trimEnd()))
     .flatMap((line) => {
       const stripped = line.replace(SESSION_LINK, "").replace(PI_SESSION_LINK, "")
       return stripped === line ? [line] : stripped.trim() === "" ? [] : [stripped.trimEnd()]
