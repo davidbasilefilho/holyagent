@@ -1,0 +1,7 @@
+/// A program that lets a test run this package some days from now.
+Package {
+    name: "leftovers_trial"
+    entry: "leftovers_trial.main"
+    caps: [.Fs, .Clock, .Env, .Process]
+    deps: [Dep { name: "leftovers" }]
+}

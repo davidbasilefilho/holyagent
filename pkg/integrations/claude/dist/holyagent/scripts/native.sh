@@ -14,6 +14,6 @@ fi
 case ${HOLYAGENT_AOT-} in [Oo][Ff][Ff]) ha_system= ;; esac
 case $ha_data in /*) ;; *) ha_system= ;; esac
 if [ -n "$ha_system" ]; then
-  ha_program=$ha_data/aot/1.5.0-73c2b85a61e3.$ha_system-native.aot
+  ha_program=$ha_data/aot/1.5.0-f3952f44e336.$ha_system-native.aot
   if [ ! -f "$ha_program.any.ok" ] || [ ! -x "$ha_program" ]; then ha_program=; fi
 fi

@@ -170,7 +170,7 @@ var DESCRIPTIONS = [
   ],
   [
     "leftovers.enable",
-    "Whether what agent sessions left on the disk is removed once a day when nothing in it is only there (merged or pushed work trees that agents made, and clones, dependencies and files above 1 MB in the scratch folders of old sessions); true by default, and only your own config decides it"
+    "Whether what agent sessions left on the disk is removed once a day when nothing in it is only there (merged or pushed work trees that agents made, and clones and installed dependencies in the scratch folders of old sessions); true by default, and only your own config decides it"
   ],
   [
     "council.enable",

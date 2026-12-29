@@ -19,7 +19,7 @@ priv fn scratch_root(payload: Payload) -> Option<str> {
 priv fn start_leftovers(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
     let folder = leftovers_folder() ?? return
     if !leftovers.is_due(folder) { return }
-    let program = std.sys.Env.arg(0) ?? return
+    let program = std.sys.Process.self_path() catch { std.sys.IoError { .. } => return }
     let scratch = scratch_root(payload) ?? ""
     // `<transcripts>/<project>/<session>.jsonl`
     let transcripts = above(above(payload.transcript_path.clone() ?? ""))

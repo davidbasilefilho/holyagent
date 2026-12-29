@@ -34,9 +34,10 @@ priv fn move_tree(common: str, from: str, to: str) -> bool needs { std.sys.Fs, s
     kind_at(to).is_none() && git(common, ["worktree", "move", from.clone(), to.clone()]).is_some()
 }
 
-/// Puts a work tree back and writes down the new time of its link.
+/// Puts a work tree back and writes down the new time of its link. Git may have been stopped between the move and its
+/// own note of it, and then would not move it again, but it repairs the note either way.
 priv fn return_tree(folder: str, common: str, path: str) -> () needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { std.sys.IoError } {
-    if move_tree(common, "$path$ASIDE", path) && made_at(path) is .Some(at) { write_record(folder, Made { path: path.clone(), at })? }
+    if put_back(path) && git(common, ["worktree", "repair", path.clone()]).is_some() && made_at(path) is .Some(at) { write_record(folder, Made { path: path.clone(), at })? }
 }
 
 priv fn common_folder(path: str) -> Option<str> needs { std.sys.Process, std.sys.Env } {

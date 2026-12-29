@@ -10636,7 +10636,7 @@ var copyName = ({ folder, version }) => version === undefined || version === fol
 
 import { join as join34 } from "path";
 
-var loadSettings = () => promise(() => import("./52m4dv80.js"));
+var loadSettings = () => promise(() => import("./beybpzsn.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -10892,7 +10892,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./zdch3xzx.js"));
+var setupCommands = () => promise(() => import("./zhyssk3a.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

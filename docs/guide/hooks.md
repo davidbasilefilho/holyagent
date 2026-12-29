@@ -61,7 +61,7 @@ Before `git push` runs on a branch with an open GitHub pull request, `push-check
 
 ## `work-tree`
 
-After an agent's `git worktree add`, `work-tree` writes the new work tree down in `~/.holyagent/leftovers/`. Once a day, `session-start` starts a cleanup in the background that removes such work trees when nothing in them is only there, and the large files of old scratch folders ([what goes and what stays](../../pkg/leftovers/README.md)). Both need the program in Blood; without it nothing is removed.
+After an agent's `git worktree add`, `work-tree` writes the new work tree down in `~/.holyagent/leftovers/`. Once a day, `session-start` starts a cleanup in the background that removes such work trees when nothing in them is only there, and the clones and installed dependencies in the scratch folders of old sessions ([what goes and what stays](../../pkg/leftovers/README.md)). Both need the program in Blood; without it nothing is removed.
 
 ## `root-rules`
 

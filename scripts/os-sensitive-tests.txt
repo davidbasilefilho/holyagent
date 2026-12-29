@@ -48,6 +48,8 @@ pkg/runtime/tests/cli-output.test.ts
 
 # File locking, permissions and git worktrees
 pkg/lease/tests/both.test.ts
+pkg/leftovers/tests/leftovers.test.ts
+apps/holyagent/tests/leftovers.test.ts
 pkg/state/tests/both.test.ts
 pkg/state/tests/place.test.ts
 pkg/vcs/tests/both.test.ts
