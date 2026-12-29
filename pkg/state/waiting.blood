@@ -1,0 +1,52 @@
+/// The branches whose work waits to be published.
+namespace state
+
+/// The branches that others start from, beside the default branch of `origin`.
+priv const MAIN_LINES: [str; 4] = ["main", "master", "dev", "next"]
+
+priv const HEADS: str = "refs/heads/"
+priv const ORIGIN: str = "refs/remotes/origin/"
+priv const DAY_S: u64 = 86_400
+
+priv struct Ref { name: str, commit: str, is_checked_out: bool }
+
+/// The branches checked out in a work tree of the clone with a commit that is more than a day old and on no main line,
+/// the one with the newest commit first. One without a work tree is left out, since a squash merge leaves its commits
+/// on no main line for good. The branch of the records has no work. Asks git twice, and no remote.
+pub fn Place.waiting_branches(place: Place) -> Vec<str> needs { std.sys.Process, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
+    let format = "--format=%(refname) %(objectname) %(symref) %(worktreepath)"
+    let listed = answer(place.root, ["for-each-ref", "--sort=-committerdate", format, HEADS.clone(), ORIGIN.clone()])? ?? return []
+    let main = [name.clone() for name in MAIN_LINES]
+    let refs: Vec<Ref> = []
+    for line in listed.lines() {
+        let words = line.split(" ")
+        if words.len() < 3 { continue }
+        if words[0] == "${ORIGIN}HEAD" && words[2].starts_with(ORIGIN) { main.push(words[2][ORIGIN.len()..].clone()) }
+        refs.push(Ref { name: words[0].clone(), commit: words[1].clone(), is_checked_out: words.len() > 3 && !words[3].is_empty() })
+    }
+    let bases: Vec<str> = []
+    let branches: Vec<Ref> = []
+    for it in refs {
+        if (main.any { name => it.name == "$HEADS$name" || it.name == "$ORIGIN$name" }) { bases.push(it.commit.clone()) }
+        else if it.is_checked_out && it.name.starts_with(HEADS) && it.name != "$HEADS${place.branch}" { branches.push(it.clone()) }
+    }
+    if bases.is_empty() || branches.is_empty() { return [] }
+    let asked: Vec<str> = ["rev-list", "--topo-order", "--reverse", "--format=%H %at %P"]
+    for it in branches { asked.push(it.commit.clone()) }
+    asked.push("--not")
+    asked.append_cloned(bases)
+    // When the oldest commit up to each one was written; its parents come before it.
+    let since: Map<str, u64> = Map.new()
+    for line in (answer(place.root, asked)? ?? return []).lines() {
+        if line.starts_with("commit ") { continue }
+        let words = line.split(" ")
+        if words.len() < 2 { continue }
+        let oldest = std.num.parse_u64(words[1]) ?? continue
+        for parent in words.slice(2, words.len()) {
+            if since.lookup(parent) is .Some(at) { oldest = std.num.min(oldest, at) }
+        }
+        since.insert(words[0].clone(), oldest)
+    }
+    let now = std.sys.Clock.wall().ns.to_u64() / 1_000_000_000
+    [it.name[HEADS.len()..].clone() for it in branches if since.lookup(it.commit) is .Some(at) && at + DAY_S < now]
+}

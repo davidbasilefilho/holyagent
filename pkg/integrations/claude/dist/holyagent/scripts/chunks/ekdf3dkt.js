@@ -15,7 +15,7 @@ import {
 } from "./e25gsn98.js";
 import {
   version
-} from "./xzkq80ek.js";
+} from "./adq9ndhe.js";
 import {
   TaggedError
 } from "./jk1rn0b5.js";
@@ -80,6 +80,8 @@ Old notes and task dates go stale while work moves on in other sessions or on th
 Sync state (\`holyagent-cli state sync\`), fetch the repository, inspect open Intents (\`intent list\`, \`intent show\`), and check open pull requests or patches on the forge (\`gh pr view\` / \`gh pr list\` on GitHub, or the forge's equivalent). Trust a recorded verification only while the version it ran on still matches; when you re-verify something, record the version and whether it was actually run or only read in the source so the next session does not check it again.
 
 Glance briefly at the outside projects whose changes matter to this one, taking only those already named in this project's files, remotes, or records. Look only at what changed since the last catch-up through release notes and merged pull requests, and only for what helps, breaks, or makes open work here unnecessary, keeping it a quick check rather than a study. Record what you checked and up to which version or date so the next catch-up starts there, turn anything useful into recorded work or a suggestion to the person, and get the person's yes before sending anything to another project.
+
+Compare pinned languages, tools, and packages with the newest releases without upgrading. Read release notes since the pinned version for needed project changes, record what is behind and what moving it takes, and continue catching up. Ask once at the end whether to upgrade them, with what each gains and costs, so no work stops. After approval, each upgrade with its migration is a small, separate change the checks prove.
 
 Leave parked work, stopped work, and anything with recent activity from another live session alone so you do not collide with active work or reverse a deliberate pause.
 

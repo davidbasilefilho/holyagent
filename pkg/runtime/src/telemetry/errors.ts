@@ -32,6 +32,7 @@ export const ERROR_NAMES = [
   "DirectStartRefused",
   "DistributionError",
   "DuplicateRecord",
+  "FinishedPartWaits",
   "GitFailed",
   "GitHubFailed",
   "HillclimbPending",
@@ -108,6 +109,7 @@ export const ERROR_NAMES = [
   "UnknownRole",
   "Usage",
   "UsageStatusUnavailable",
+  "VersionRefused",
   "Defect",
 ] as const
 

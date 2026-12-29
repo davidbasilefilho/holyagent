@@ -14,6 +14,9 @@ export const SHIP_RULE =
 export const isShip = (value: string): boolean =>
   RELEASE.test(value) || (SHIP_WORDS as ReadonlyArray<string>).includes(value)
 
+/** Whether a ship timing names a release and not one of the two words. */
+export const isRelease = (value: string): boolean => RELEASE.test(value)
+
 /**
  * When an Intent is meant to ship, as exactly one of: a specific release (a version such as
  * `0.5.1`), `future` (a later release, not chosen yet) or `whenever` (no priority, when there is

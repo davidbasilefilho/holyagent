@@ -232,12 +232,18 @@ export const coreCommand = (name: string) => (call: Call) =>
         }
       }
       case "intent update": {
-        const { id: _id, material: _material, ...fields } = intent.schemas.update.fields
+        const {
+          id: _id,
+          material: _material,
+          personInsists: _insists,
+          ...fields
+        } = intent.schemas.update.fields
         const edit = yield* call.input(Schema.Struct(fields))
         const updated = yield* intent.update(context, {
           ...edit,
           ...(id === "" ? {} : { id }),
           material: booleanFlag(call.args, "material"),
+          personInsists: booleanFlag(call.args, "person-insists"),
         })
         return full ? intentView(updated) : intentChange(updated, Object.keys(edit))
       }

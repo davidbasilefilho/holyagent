@@ -110,6 +110,8 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   ["t3"],
   // What is removed from the person's disk is for the person to say.
   ["leftovers"],
+  // How the person paces their own releases is for the person to say.
+  ["intents", "smallVersions"],
 ]
 
 /**

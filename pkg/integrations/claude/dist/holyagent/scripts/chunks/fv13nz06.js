@@ -55,7 +55,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./0jj2880a.js";
+} from "./vrw9jdq3.js";
 import"./128agq0v.js";
 import {
   RELEASE_CHANNEL_RULE,
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./50xy9rk6.js";
+} from "./2mzr1378.js";
 import {
   enabledPiProviders
-} from "./3mwjjj8w.js";
+} from "./pjgg6mf8.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -128,7 +128,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./92ra5ch1.js";
+} from "./c96z9cpe.js";
 import {
   SetupFailure,
   errorMessage,
@@ -158,13 +158,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./90vcp4wj.js";
+} from "./dn38gtk6.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./m9f9jj8e.js";
+} from "./9k61vhwa.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -181,7 +181,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./d07e4vcn.js";
+} from "./ekdf3dkt.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
@@ -193,11 +193,11 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./6bstdxxy.js";
+} from "./mgz6gppq.js";
 import"./ftdrb3st.js";
 import {
   reconcileSchedule2
-} from "./m0dn2nrm.js";
+} from "./ehcsf1g3.js";
 import"./9xenhq6m.js";
 import {
   telemetryDecided,
@@ -206,7 +206,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./tjymks6j.js";
+} from "./r9stwcq0.js";
 import {
   shellLive
 } from "./9s96sbms.js";
@@ -226,7 +226,7 @@ import {
 } from "./zpjn4dhb.js";
 import {
   version
-} from "./xzkq80ek.js";
+} from "./adq9ndhe.js";
 import {
   inCloudSession
 } from "./9hmxey9x.js";
@@ -5220,7 +5220,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./mqa6ds9e.js"));
+var repository = () => promise(() => import("./mbhraf3v.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
