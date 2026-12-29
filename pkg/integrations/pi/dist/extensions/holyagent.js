@@ -16344,6 +16344,9 @@ var VcsSettings = Struct({
 var IntentSettings = Struct({
   requireShip: defaulted(Boolean3, false)
 });
+var LeftoversSettings = Struct({
+  enable: defaulted(Boolean3, true)
+});
 var T3Settings = Struct({
   plans: defaulted(Record(String6, Finite.check(isGreaterThan2(0))), {})
 });
@@ -16468,6 +16471,7 @@ var Config = Struct({
   releaseChannel: optionalKey2(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  leftovers: defaulted(LeftoversSettings, {}),
   council: defaulted(CouncilSettings, {}),
   t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),
@@ -16523,7 +16527,8 @@ var USER_ONLY = [
   ["codex", "enable"],
   ["agy", "enable"],
   ["council"],
-  ["t3"]
+  ["t3"],
+  ["leftovers"]
 ];
 var isUserOnly = (path) => USER_ONLY.some((entry) => entry.every((word, index) => path[index] === word));
 var withoutAt = (value, path) => {
@@ -42339,7 +42344,8 @@ var CAPABILITIES2 = {
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
   "hook workflow": hook,
-  "hook push-check": hook
+  "hook push-check": hook,
+  "hook work-tree": hook
 };
 
 class NativeDenied extends TaggedError2("NativeDenied") {
@@ -42692,7 +42698,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-27fa0d20a1d2", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-01beef08ec4b", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

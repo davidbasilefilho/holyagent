@@ -1,0 +1,57 @@
+/// What is in a folder and when it last changed. Links are never followed.
+namespace leftovers
+
+/// How long nothing may have changed in what is removed: three days, which a weekend does not reach by much.
+priv const QUIET_NS: i64 = 259_200_000_000_000
+
+/// Two of the same folder are equal as long as nobody touched it. The place and the times of the folder itself are not
+/// in it, since moving it aside changes them.
+@derive(Copy, Eq, std.Json)
+priv struct Extent {
+    entries: u64
+    bytes: u64
+    /// When the last of the entries changed, in nanoseconds since 1970.
+    newest: i64
+    /// Entries named `.git`.
+    repositories: u64
+}
+
+/// The entries of a folder. Fails for one with a name that is no text, which nobody could be told of.
+priv fn entries_of(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let listing = std.sys.Fs.list_lossless(folder)?
+    if !listing.invalid.is_empty() { fail std.sys.io(.Invalid, folder) }
+    listing.entries.clone()
+}
+
+priv fn kind_at(path: str) -> Option<std.sys.FileKind> needs { std.sys.Fs } {
+    if (try std.sys.Fs.lstat(path)).ok() is .Some(found) { .Some(found.kind) } else { .None }
+}
+
+priv fn is_folder(path: str) -> bool needs { std.sys.Fs } { kind_at(path) is .Some(.Dir) }
+
+/// Looks at everything in a folder, and fails when some of it is on another file system. An unpacked file keeps the time
+/// it had in its archive, and packages are often links to one file, whose own change time moves with every new link. So
+/// a file counts by its contents, and a folder also by its last change of any kind.
+priv fn extent_of(path: str) -> Extent needs { std.sys.Fs } fails { std.sys.IoError } {
+    let top = std.sys.Fs.lstat(path)?
+    let seen = Extent { entries: 0, bytes: 0, newest: 0, repositories: 0 }
+    let folders: Vec<str> = [path.clone()]
+    while !folders.is_empty() {
+        let folder = folders.pop() ?? break
+        for entry in entries_of(folder)? {
+            let at = std.path.join(folder, entry.name)
+            let found = std.sys.Fs.lstat(at)?
+            if found.dev != top.dev { fail std.sys.io(.Invalid, at) }
+            seen.entries += 1
+            seen.newest = std.num.max(seen.newest, found.modified.ns)
+            if entry.name == ".git" { seen.repositories += 1 }
+            if found.kind == .Dir {
+                seen.newest = std.num.max(seen.newest, found.changed.ns)
+                folders.push(at)
+            } else { seen.bytes += found.len }
+        }
+    }
+    seen
+}
+
+priv fn is_quiet(newest: i64) -> bool needs { std.sys.Clock } { newest < std.sys.Clock.wall().ns - QUIET_NS }

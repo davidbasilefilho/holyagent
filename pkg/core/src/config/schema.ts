@@ -54,6 +54,14 @@ export const IntentSettings = Schema.Struct({
 /** The `intents` section of `.holyagent/config.json`. */
 export type IntentSettings = typeof IntentSettings.Type
 
+/** The `leftovers` section: what the sessions of agents leave on the disk (`pkg/leftovers`). */
+export const LeftoversSettings = Schema.Struct({
+  /** Whether what no session needs any more is removed once a day. */
+  enable: defaulted(Schema.Boolean, true),
+})
+/** The `leftovers` section. */
+export type LeftoversSettings = typeof LeftoversSettings.Type
+
 /** The `t3` section: what HolyAgent cannot read from T3 Code when it starts a specialist there. */
 export const T3Settings = Schema.Struct({
   /**
@@ -464,6 +472,7 @@ export const Config = Schema.Struct({
   releaseChannel: Schema.optionalKey(ReleaseChannel),
   vcs: defaulted(VcsSettings, {}),
   intents: defaulted(IntentSettings, {}),
+  leftovers: defaulted(LeftoversSettings, {}),
   council: defaulted(CouncilSettings, {}),
   t3: defaulted(T3Settings, {}),
   telemetry: defaulted(TelemetrySettings, {}),

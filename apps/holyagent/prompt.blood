@@ -13,6 +13,8 @@ priv struct Payload {
     agent_id: Option<str>,
     cwd: Option<str>,
     transcript_path: Option<str>,
+    scratchpad_dir: Option<str>,
+    duration_ms: Option<f64>,
     prompt: Option<str>,
     source: Option<str>,
     tool_input: Option<ToolInput>,

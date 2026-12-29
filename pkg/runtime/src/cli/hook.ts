@@ -399,6 +399,12 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     true,
   ),
   hook(
+    "work-tree",
+    "PostToolUse for a shell command that runs `git worktree add`: the program in Blood writes down the work tree, so that it can be removed once nothing needs it; without that program nothing is removed, so this one does nothing",
+    () => Effect.succeed(NOTHING),
+    true,
+  ),
+  hook(
     "agent-launch",
     "PostToolUse for Agent and T3 Code's delegate_task: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch",
     (payload, call) => {

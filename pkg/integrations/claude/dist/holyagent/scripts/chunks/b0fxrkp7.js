@@ -64,7 +64,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./24nqf885.js";
+} from "./d8m17xpr.js";
 import"./128agq0v.js";
 import"./8w9dhenj.js";
 import {
@@ -87,10 +87,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./8nscbadx.js";
+} from "./cj3ay1yw.js";
 import {
   enabledPiProviders
-} from "./s9b6dws1.js";
+} from "./ty38sgsr.js";
 import {
   FORM_CHOICES,
   hasDisplay,
@@ -127,7 +127,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./q3305fx5.js";
+} from "./v6bbwt45.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -152,13 +152,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./p7tsa8cp.js";
+} from "./hj4ts380.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./tj9dg0nc.js";
+} from "./922gt0rq.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -200,7 +200,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./jxmd3cg6.js";
+} from "./pr8jdfk5.js";
 import {
   shellLive
 } from "./9xf2ve1p.js";
@@ -214,7 +214,7 @@ import {
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./57srq1s9.js";
+} from "./4andpjxc.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5214,7 +5214,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./x2dk8awe.js"));
+var repository = () => promise(() => import("./w354y20y.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

@@ -1,0 +1,81 @@
+/// Which programs work in a folder, as far as this machine says.
+namespace leftovers
+
+/// What the processes of this machine that can be looked at have open, and the words they were started with.
+priv struct Users { paths: Vec<str>, words: Vec<str> }
+
+/// The system does not say what its processes do, so everything counts as in use.
+@derive(Copy, Eq, Show)
+priv struct Unknown {}
+
+/// What a process of Linux has open. One that ended meanwhile, or is another user's, says nothing.
+priv fn add_process(mut users: Users, process: str) -> () needs { std.sys.Fs } {
+    for link in ["cwd", "exe"] {
+        if (try std.sys.Fs.read_link("$process/$link")).ok() is .Some(path) { users.paths.push(path) }
+    }
+    if (try std.sys.Fs.list("$process/fd")).ok() is .Some(open) {
+        for file in open {
+            if (try std.sys.Fs.read_link("$process/fd/${file.name}")).ok() is .Some(path) && path.starts_with("/") { users.paths.push(path) }
+        }
+    }
+    for file in ["cmdline", "environ"] {
+        if (try std.sys.Fs.read("$process/$file")).ok() is .Some(bytes) && !bytes.is_empty() { users.words.push(std.text.from_utf8_lossy(bytes)) }
+    }
+}
+
+priv fn read_linux() -> Users needs { std.sys.Fs } fails { Unknown } {
+    let users = Users { paths: [], words: [] }
+    let listed = std.sys.Fs.list("/proc") catch { std.sys.IoError { .. } => fail Unknown {} }
+    for entry in listed {
+        if entry.name.skip_bytes(0, std.text.is_ascii_digit) == entry.name.len() { add_process(mut users, "/proc/${entry.name}") }
+    }
+    // What is mounted in a folder is somewhere else, and can be on the same file system.
+    for line in (std.sys.Fs.read_text("/proc/self/mountinfo") ?? fail Unknown {}).lines() {
+        let point = line.split(" ").get_cloned(4) ?? fail Unknown {}
+        users.paths.push(point.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\"))
+    }
+    users
+}
+
+/// What a program of the system printed. `lsof` also fails when it could not look at one process of many.
+priv fn printed(program: str, args: Vec<str>) -> str needs { std.sys.Process } fails { Unknown } {
+    let command = std.sys.command(program)
+    command.args = args.clone()
+    // Without it `lsof` prints `\xc3` for a letter outside ASCII.
+    command.env = .Some(["LC_ALL=en_US.UTF-8"])
+    std.sys.timeout(mut command, 60_000_000_000)
+    let ran = std.sys.Process.run_status(command) catch { std.sys.IoError { .. } => fail Unknown {} }
+    if ran.timed_out || ran.stdout.trim().is_empty() { fail Unknown {} }
+    ran.stdout
+}
+
+/// The lines of `lsof -F n` that name a path.
+priv fn paths_in(said: str) -> Vec<str> { [line[1..].clone() for line in said.lines() if line.starts_with("n/")] }
+
+priv fn read_mac() -> Users needs { std.sys.Process } fails { Unknown } {
+    let paths = paths_in(printed("/usr/sbin/lsof", ["-w", "-n", "-P", "-F", "n"])?)
+    if paths.is_empty() || paths.any({ path => path.contains("\\x") }) { fail Unknown {} }
+    Users { paths, words: [printed("/bin/ps", ["-axwwE", "-o", "command="])?] }
+}
+
+priv fn read_users() -> Users needs { std.sys.Fs, std.sys.Process } fails { Unknown } {
+    let users = if std.os.target() is .MacOs { read_mac()? } else { read_linux()? }
+    // This program at least is there.
+    if users.paths.is_empty() || users.words.is_empty() { fail Unknown {} }
+    users
+}
+
+/// Whether a process works in `folder`, has a file of it open, or was started with its name or with `name`.
+priv fn is_in_use(users: Users, folder: str, name: str) -> bool {
+    users.paths.any { path => path == folder || path.starts_with("$folder/") } || users.words.any { word => word.contains(folder) || word.contains(name) }
+}
+
+/// Where the records of this machine are, and of this list of processes: a container has its own, and nobody in it sees
+/// who works outside, so each only removes what was written down there.
+priv fn place_of(folder: str) -> str needs { std.sys.Fs, std.sys.Process } fails { Unknown } {
+    let name = if std.os.target() is .MacOs { printed("/usr/sbin/sysctl", ["-n", "kern.uuid"])? } else {
+        let processes = std.sys.Fs.read_link("/proc/self/ns/pid") catch { std.sys.IoError { .. } => fail Unknown {} }
+        "$processes ${std.sys.Fs.read_text("/proc/sys/kernel/hostname") ?? fail Unknown {}} ${std.sys.Fs.read_text("/etc/machine-id") ?? ""}"
+    }
+    std.path.join(folder, key(name))
+}

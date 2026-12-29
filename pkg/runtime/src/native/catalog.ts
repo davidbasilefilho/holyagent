@@ -308,6 +308,7 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   "hook commit-msg": hook,
   "hook workflow": hook,
   "hook push-check": hook,
+  "hook work-tree": hook,
 }
 
 /** A denied or unknown native operation. */

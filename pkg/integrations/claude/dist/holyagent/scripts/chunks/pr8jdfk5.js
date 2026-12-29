@@ -9,7 +9,7 @@ import {
   COMPACTION_KEYS,
   compactionAnswered,
   missingSettingKeys
-} from "./24nqf885.js";
+} from "./d8m17xpr.js";
 import {
   homeDirectory2,
   userFiles,
@@ -19,10 +19,10 @@ import {
 import {
   managedCtx7Bin,
   integrationEnabled
-} from "./p7tsa8cp.js";
+} from "./hj4ts380.js";
 import {
   projectSettingsFiles
-} from "./tj9dg0nc.js";
+} from "./922gt0rq.js";
 import {
   mainScript
 } from "./yats7a2q.js";

@@ -21,7 +21,7 @@ import {
   isJsonObject,
   readJsonObjectSnapshot,
   writeJsonObjectIfUnchanged
-} from "./24nqf885.js";
+} from "./d8m17xpr.js";
 import {
   INTEGRATIONS2
 } from "./ra0wyj1a.js";
@@ -31,7 +31,7 @@ import {
 } from "./pgq7atbh.js";
 import {
   refuseLinks
-} from "./tj9dg0nc.js";
+} from "./922gt0rq.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -66,6 +66,7 @@ var SETTING_GROUPS = [
   { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "leftovers", title: "Leftovers: the daily removal of what sessions left on the disk" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" }
 ];
 var HIDDEN = new Set(["vcs.api"]);
@@ -165,6 +166,10 @@ var DESCRIPTIONS = [
   [
     "intents.requireShip",
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default"
+  ],
+  [
+    "leftovers.enable",
+    "Whether what agent sessions left on the disk is removed once a day (work trees that agents made, once GitHub merged their pull request and nothing is only in them, and what tools make again, such as node_modules, in the scratch folders of ended sessions); true by default, and only your own config decides it"
   ],
   [
     "council.enable",

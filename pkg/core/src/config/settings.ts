@@ -98,6 +98,7 @@ export const SETTING_GROUPS: ReadonlyArray<SettingGroup> = [
   { name: "agy", title: "Antigravity CLI: the integration switch" },
   { name: "vcs", title: "Version control: commit and state settings" },
   { name: "intents", title: "Intents: whether they need a ship timing" },
+  { name: "leftovers", title: "Leftovers: the daily removal of what sessions left on the disk" },
   { name: "council", title: "Council: other integrations' models, used only when you turn it on" },
 ]
 
@@ -208,6 +209,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
   [
     "intents.requireShip",
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
+  ],
+  [
+    "leftovers.enable",
+    "Whether what agent sessions left on the disk is removed once a day (work trees that agents made, once GitHub merged their pull request and nothing is only in them, and what tools make again, such as node_modules, in the scratch folders of ended sessions); true by default, and only your own config decides it",
   ],
   [
     "council.enable",
