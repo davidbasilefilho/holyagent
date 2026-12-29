@@ -69,6 +69,13 @@ Settings must exist before session startup (hooks cannot alter a live session's 
 - **One-line no-op wakes & session breaks:** avoids burning 225k-token context reads on in-progress CI wakes; root notes natural fresh-session breaks without forcing them.
 - **Fast session-start:** reads open Intents only (HolyClaude timed out at 11.9 s loading all 326 Assignments, `mechanisms-7`).
 
+## Speed and platforms
+
+- **A native program in Blood:** hooks and commands run many times in a session, and each one started Bun. On Linux x64, a session start fell from 89 to 4 ms and a waiting `lease run` from about 40 to 4 MB of memory. Parts move over one at a time, and tests hold both versions to the same answers, so JavaScript stays the fallback ([how it starts](../maintain/aot-builds.md)).
+- **Linux and macOS on Apple silicon only:** Windows and Intel macOS were dropped in 0.6.0, because every platform branch would have had to be written and tested again in Blood.
+- **One provider per Pi session:** choosing among providers inside a session by evidence, price, quota, and cache was a lot of code for few setups. T3 Code still picks the provider of each specialist.
+- **A daily cleanup that keeps what is in doubt:** it removes only merged work trees that agents made and folders that tools make again. An early version that also removed clones and pushed branches could lose work, so those parts were taken out.
+
 ## Hooks
 
 - **No broad Bash/file-write guard:** HolyClaude ran 11,949 hook processes (1,456 s) with ~78% false denials (`mechanisms-3`). Replaced by instructions (`vcs commit`, no unauthorized force-push).
@@ -110,6 +117,6 @@ Claude Code deprecated plugin-declared default `agent`, so setup writes `agent: 
 - **One `hillclimb` loop for all iterative goals:** lightweight by default (~40% fewer bytes), stops when goals are met or no viable lever remains, starts without waiting for confirmation.
 - **One shared source across model families:** eliminates drifted per-family copies; family folders hold overrides only when required.
 - **Ongoing work survives new requests:** new requests join in parallel or run immediately instead of cancelling active work.
-- **Structured requirements, not verbatim quotes:** keeps public state branches clean while preserving every number, condition, and reason.
+- **Structured requirements, not verbatim quotes:** keeps public state branches clean while preserving every number, condition, and reason. Published records also refuse home folders, email addresses, and the person's Git name, since a pushed branch keeps its history.
 - **Readable shell commands:** chained with `&&`/pipes without heredocs/loops for auto-approval—except Opus 5.6 dropped loop/heredoc limits in 0.5.2 after an 8-run test cut average cost 37% ($0.23 vs $0.37) and tool calls from 39 to 7 with 100% pass rate.
 - **Kept from HolyClaude:** fixed-prefix prompts, narrow hooks, isolated file ownership + independent reviews, TOON/JSON interfaces, Effect + Bun, and `.holyagent/` state.

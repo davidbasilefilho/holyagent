@@ -6,7 +6,7 @@ HolyAgent installs into a single Codex **profile**—the folder named by `CODEX_
 
 ## Install
 
-1. Install Codex CLI 0.177.0 or later, which is required so engineering and review specialists can run GPT-6.3 Astra. See the [Codex startup guide](../../pkg/integrations/codex/README.md) for all prerequisites.
+1. Install Codex CLI 0.177.0 or later, which GPT-6.3 Astra, the model of every specialist, needs. See the [Codex startup guide](../../pkg/integrations/codex/README.md) for all prerequisites.
 2. Install HolyAgent and preview what setup will write:
 
    ```sh

@@ -19,7 +19,8 @@ import { booleanFlag, choiceFlag, stringFlag } from "./args.ts"
 import { type Command, Verbatim } from "./types.ts"
 
 const RELEASE = Schema.String.check(Schema.isPattern(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/))
-const VERSION_RESPONSE = Schema.fromJsonString(RELEASE)
+// npm 12 answers `view --json` with a list, older ones with the value alone.
+const VERSION_RESPONSE = Schema.fromJsonString(Schema.Union([RELEASE, Schema.Tuple([RELEASE])]))
 const REGISTRY = "https://registry.npmjs.org/"
 const USAGE = "update [--version <0.x.y>] [--dry-run]"
 
@@ -97,9 +98,9 @@ export const updateInstallation = Effect.fn("updateInstallation")(function* (
   const decoded = yield* Schema.decodeUnknownEffect(VERSION_RESPONSE)(selected.stdout).pipe(
     Effect.option,
   )
-  if (Option.isNone(decoded) || (target !== undefined && decoded.value !== target))
+  const version = Option.isSome(decoded) ? [decoded.value].flat()[0] : undefined
+  if (version === undefined || (target !== undefined && version !== target))
     return failure("npm did not return the requested stable HolyAgent version.")
-  const version = decoded.value
   if (semverOrder(version, installedVersion) < 0)
     return failure(`HolyAgent ${version} is older than the running version ${installedVersion}.`)
   if (dryRun)

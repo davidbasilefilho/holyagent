@@ -4,7 +4,7 @@ HolyAgent saves Intents, Assignments, Branches, Pulls, and Hillclimbs as validat
 
 ## When an Intent is meant to ship
 
-An Intent's `ship` field records when you plan to ship it: a release version (such as `0.5.3`), `future`, or `whenever`. Set it with `--ship <value>` on `intent create` or `intent update`, and clear it with `--clear-ship` (no `--material` flag required). `holyagent-cli status` sorts open Intents earliest version first, followed by `future`, `whenever`, and unset.
+An Intent's `ship` field records when you plan to ship it: a release version (such as `0.7.0`), `future`, or `whenever`. Set it with `--ship <value>` on `intent create` or `intent update`, and clear it with `--clear-ship` (no `--material` flag required). `holyagent-cli status` sorts open Intents earliest version first, followed by `future`, `whenever`, and unset.
 
 If you want every new Intent in a repository to require `--ship`, set `intents.requireShip` to `true` in `.holyagent/config.json`.
 

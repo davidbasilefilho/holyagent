@@ -40618,7 +40618,7 @@ import { join as join79 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join79(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join79(data, "aot"), "1.5.0-f959e395847c", NATIVE);
+  const program = programFile(join79(data, "aot"), "1.5.0-ebf1455b54d1", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -59660,7 +59660,7 @@ init_shell2();
 init_args();
 import { isAbsolute as isAbsolute28, join as join90, relative as relative12 } from "path";
 var RELEASE3 = String6.check(isPattern2(/^0\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/));
-var VERSION_RESPONSE = fromJsonString2(RELEASE3);
+var VERSION_RESPONSE = fromJsonString2(Union2([RELEASE3, Tuple([RELEASE3])]));
 var REGISTRY = "https://registry.npmjs.org/";
 var USAGE2 = "update [--version <0.x.y>] [--dry-run]";
 var failure3 = (message, result) => {
@@ -59712,9 +59712,9 @@ var updateInstallation = fn2("updateInstallation")(function* (env, requested, dr
   if (selected.exitCode !== 0)
     return failure3("Could not resolve the HolyAgent release on npm.", selected);
   const decoded = yield* decodeUnknownEffect2(VERSION_RESPONSE)(selected.stdout).pipe(option2);
-  if (isNone2(decoded) || target !== undefined && decoded.value !== target)
+  const version2 = isSome2(decoded) ? [decoded.value].flat()[0] : undefined;
+  if (version2 === undefined || target !== undefined && version2 !== target)
     return failure3("npm did not return the requested stable HolyAgent version.");
-  const version2 = decoded.value;
   if (semverOrder(version2, version) < 0)
     return failure3(`HolyAgent ${version2} is older than the running version ${version}.`);
   if (dryRun)
