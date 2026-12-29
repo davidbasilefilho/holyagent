@@ -28,10 +28,10 @@ const data = join(place, "data")
 
 /** Puts the program where the plugin looks for the ahead-of-time build of this system. */
 const installProgram = async () => {
-  const id = /\/aot\/([^$]+)\.\$system/.exec(
-    await Bun.file(join(scripts, "start-hook.sh")).text(),
+  const id = /\/aot\/([^$]+)\.\$ha_system/.exec(
+    await Bun.file(join(scripts, "native.sh")).text(),
   )?.[1]
-  if (id === undefined) throw new Error("start-hook.sh names no ahead-of-time build")
+  if (id === undefined) throw new Error("native.sh names no ahead-of-time build")
   const path = join(data, "aot", `${id}.${process.platform}-${process.arch}-native.aot`)
   await mkdir(join(data, "aot"), { recursive: true })
   await copyFile(program, path)

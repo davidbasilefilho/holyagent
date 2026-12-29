@@ -203,7 +203,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/1x5hg3d2.js";
+} from "./chunks/r8968vz6.js";
 import"./chunks/vfyccvnn.js";
 import {
   detectForm
@@ -2837,7 +2837,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/7m6mafn2.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/bh5qzt4k.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4078,6 +4078,10 @@ var setSliceCeiling = (systemctl, env) => {
   const args = ["--user", "set-property", "--runtime", SLICE, ...limits];
   return spawnProcessSync([systemctl, ...args], { env }).exitCode === 0;
 };
+var expandsWords = (systemd, env) => {
+  const { stdout } = spawnProcessSync([systemd, "--version"], { env });
+  return Number(/^systemd (\d+)/.exec(stdout.toString())?.[1] ?? 0) >= 254;
+};
 var withCeiling = (argv, call) => {
   const [program = ""] = argv;
   const { PATH = "", XDG_RUNTIME_DIR = "" } = call.env;
@@ -4105,6 +4109,7 @@ var withCeiling = (argv, call) => {
       "-p",
       limit
     ]),
+    ...argv.some((word) => word.includes("$")) && expandsWords(systemd, call.env) ? ["--expand-environment=no"] : [],
     "--",
     ...argv
   ];

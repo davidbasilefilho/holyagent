@@ -53,10 +53,11 @@ priv fn is_kept_apart(start: str) -> bool needs { std.sys.Fs } {
 }
 
 /// How this run is recorded, decided before it does anything, so that a run this program cannot
-/// record goes to the one that can as if it had never started here.
-priv fn recording() -> Recording needs { std.sys.Env, std.sys.Fs } {
+/// record goes to the one that can as if it had never started here. `plugin_data` is the folder
+/// the plugin keeps its data in.
+priv fn recording(plugin_data: Option<str>) -> Recording needs { std.sys.Env, std.sys.Fs } {
     if env_text("HOLYAGENT_TELEMETRY") is .Some(value) && std.text.eq_ignore_ascii_case(value.trim(), "off") { return .Off }
-    let .Some(data) = env_trimmed("CLAUDE_PLUGIN_DATA") else { return .Unready }
+    let .Some(data) = plugin_data else { return .Unready }
     if !data.starts_with("/") { return .Unready }
     let folder = std.path.join(data, "telemetry")
     if is_there(std.path.join(folder, "off")) { return .Off }
@@ -89,6 +90,9 @@ priv struct Run {
     harness: str,
     os: str,
     machine: str,
+    /// The name of the failure the run ended with.
+    @std.Json(omit_empty)
+    error: Option<str>,
 }
 
 /// Nanoseconds as milliseconds with one decimal.
@@ -98,10 +102,10 @@ priv fn system() -> str {
     if std.os.target() is .MacOs { "darwin" } else { "linux" }
 }
 
-/// Appends the record of a run that ended well: its name, how long it took, the version, the
-/// system and the machine, and nothing else. Every failure is ignored, because telemetry must
+/// Appends the record of a run: its name, how long it took, its exit code, the name of its failure,
+/// the version, the system and the machine, and nothing else. Every failure is ignored, because telemetry must
 /// never change the run it records.
-priv fn record(to: Recording, command: str, ns: u64, version: str) -> () needs { std.sys.Fs, std.sys.Clock } {
+priv fn record(to: Recording, command: str, ns: u64, version: str, exit: u8, error: Option<str>) -> () needs { std.sys.Fs, std.sys.Clock } {
     let .On { folder, machine } = to else { return }
     let ms = std.sys.Clock.wall().ns / 1_000_000
     let civil = std.time.utc(std.time.Timestamp { ns: ms * 1_000_000 })
@@ -112,11 +116,12 @@ priv fn record(to: Recording, command: str, ns: u64, version: str) -> () needs {
         at,
         command: command.clone(),
         ms: milliseconds(ns),
-        exit: 0,
+        exit,
         version: version.clone(),
         harness: "claude",
         os: system(),
         machine: machine.clone(),
+        error: error.clone(),
     }
     let line = "${std.json.encode(run)}
 "

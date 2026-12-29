@@ -22,11 +22,15 @@ priv fn act(words: Vec<str>) -> u8 needs { Host, lease.System, lease.Machine } f
     let from = lease.conversation_of(folder, std.sys.Env.var("CLAUDE_CODE_SESSION_ID"))
     match words[0] {
         "run" => {
-            let call = lease.Call { command: words.slice(2, words.len()), folder, request: request_in(words[1]), from, has_input: false }
-            return try { lease.run(call, { why => std.sys.Stdio.eprintln("holyagent: $why") })? } catch {
+            let call = lease.Call { command: words.slice(2, words.len()), folder, request: request_in(words[1]), from, has_input: false, variables: [] }
+            return try { lease.run(call, { why => std.sys.Stdio.eprintln("holyagent: $why") })?.code() } catch {
                 lease.NoStart { program, reason } => {
                     std.sys.Stdio.eprintln("holyagent: cannot run $program: $reason")
                     lease.NO_START
+                }
+                lease.Lost { reason } => {
+                    std.sys.Stdio.eprintln("holyagent: $reason")
+                    1
                 }
                 _ => ?
             }

@@ -23,6 +23,10 @@ pub extern service Priorities {
 @derive(Eq, Show)
 pub struct NoStart { pub program: str, pub reason: str }
 
+/// The command started, and then the system would not say how it goes, so it was stopped.
+@derive(Eq, Show)
+pub struct Lost { pub reason: str }
+
 /// The exit code of a command that could not start, as a shell gives it.
 pub const NO_START: u8 = 127
 
@@ -34,6 +38,21 @@ pub struct Call {
     pub from: Conversation
     /// Whether the command reads what this process is given. The open pipe of an agent never ends.
     pub has_input: bool
+    /// Variables the command gets beside those of this process, or in their place: names and values.
+    pub variables: Vec<(str, str)>
+}
+
+/// How a run ended, with the exit code that says so.
+@derive(Copy, Eq, Show)
+pub enum Outcome {
+    /// The command ended by itself, or as something else made it.
+    Ended(u8)
+    /// A signal to this process ended the run.
+    Stopped(u8)
+}
+
+pub fn Outcome.code(outcome: Outcome) -> u8 {
+    match outcome { .Ended(code) | .Stopped(code) => code }
 }
 
 /// A command as the others in line see it, on one line and short. What it took is kept under this name.
@@ -78,16 +97,20 @@ priv fn is_inside(directory: str) -> bool needs { std.sys.Fs, std.sys.Clock, std
     (std.path.parent(held) ?? "") == directory && is_held(held)
 }
 
-/// The environment of a command that runs under the slot at `path`.
-priv fn held_environment(path: str) -> Vec<str> needs { System } {
-    let entries = std.sys.inherited_env().filter { entry => !entry.starts_with("$HELD_VARIABLE=") }
-    entries.push("$HELD_VARIABLE=$path")
+/// The environment of a command, which names the slot at `slot` if it runs under one of its own.
+priv fn environment(variables: Vec<(str, str)>, slot: Option<str>) -> Vec<str> needs { System } {
+    let own = variables.clone()
+    if slot is .Some(path) { own.push((HELD_VARIABLE.clone(), path.clone())) }
+    let entries = std.sys.inherited_env().filter { entry => !own.any({ it => entry.starts_with("${it.0}=") }) }
+    for it in own { entries.push("${it.0}=${it.1}") }
     entries
 }
 
 /// How a command ended: the exit code to end with, and the most memory it held where that is known.
 @derive(Copy)
 priv struct End { code: u8, memory: Option<u64>, is_stopped: bool }
+
+priv fn outcome_of(end: End) -> Outcome { if end.is_stopped { .Stopped(end.code) } else { .Ended(end.code) } }
 
 priv fn code_of(exit: std.sys.Exit) -> u8 {
     match exit {
@@ -137,11 +160,11 @@ priv fn attend(
 /// Starts a command and follows it. Under a slot it has the ceiling.
 priv fn follow(
     mut sleeper: Sleeper, call: Call, slot: Option<str>,
-) -> End needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { std.sys.IoError, NoStart } {
+) -> End needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { NoStart, Lost } {
     let capped: Option<Vec<str>> = if slot.is_some() { under_ceiling(call.command, call.request.measure, SLICE) } else { .None }
     let command = std.sys.argv_command(capped ?? call.command)
     command.cwd = call.folder.clone()
-    if slot is .Some(path) { command.env = .Some(held_environment(path)) }
+    command.env = .Some(environment(call.variables, slot))
     let input: std.sys.StdinMode = if call.has_input { .Inherit } else { .Null }
     let options = std.sys.SpawnOptions {
         stdin: input, stdout: .Inherit, stderr: .Inherit, own_group: true, reset_sigpipe: true, detached: true,
@@ -152,20 +175,23 @@ priv fn follow(
     errdefer std.sys.IoChild.abort(move child)
     let is_urgent = call.request.first || call.request.measure
     if !is_urgent && Priorities.priority(0, child.pid()) < LOW_PRIORITY { let _ = Priorities.set_priority(0, child.pid(), LOW_PRIORITY) }
-    let end = attend(mut sleeper, mut child, slot, capped.is_some())?
+    let end = attend(mut sleeper, mut child, slot, capped.is_some()) catch {
+        std.sys.IoError { kind, .. } => fail Lost { reason: kind.message() }
+    }
     if std.sys.IoChild.detach(move child) is .Err(std.sys.IoDetachError { child: left, .. }) { std.sys.IoChild.abort(move left) }
     end
 }
 
-/// Runs a command under the line of this user and answers its exit code. It waits for its turn, and `on_wait` hears why
+/// Runs a command under the line of this user and answers how it ended. It waits for its turn, and `on_wait` hears why
 /// when there is none at first. The slot is given back when the command ends, or when SIGINT, SIGTERM or SIGHUP ends it.
+/// After an `IoError` the command has not started and no slot is held, so the caller may still run it in another way.
 pub fn run(
     call: Call, on_wait: str -> (),
-) -> u8 needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { std.sys.IoError, NoStart } {
+) -> Outcome needs { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Poll, std.sys.Signals, Machine, System } fails { std.sys.IoError, NoStart, Lost } {
     let directory = line_folder()
     let sleeper = Sleeper.open()?
     defer Sleeper.close(move sleeper)
-    if is_inside(directory) { return follow(mut sleeper, call, .None)?.code }
+    if is_inside(directory) { return outcome_of(follow(mut sleeper, call, .None)?) }
     let name = job_name(call.command)
     let took = last_took(directory, call.folder, name)?
     let asked = call.request
@@ -186,7 +212,7 @@ pub fn run(
     }
     let path = match wait_turn(mut sleeper, directory, move job, on_wait)? {
         .Taken(path) => path.clone()
-        .Stopped(signal) => return code_after(signal)
+        .Stopped(signal) => return .Stopped(code_after(signal))
     }
     defer { let _ = (try release(path)).ok() }
     let start = std.sys.Clock.now()
@@ -199,5 +225,5 @@ pub fn run(
         // The command is done, so its code counts and not what is remembered of it.
         let _ = (try put(directory, took_name(call.folder, name), Took { minutes: spent, memory: held })).ok()
     }
-    end.code
+    outcome_of(end)
 }

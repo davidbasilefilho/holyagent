@@ -23,6 +23,7 @@ import { Effect } from "effect"
 import { compile, published, writeSource } from "../../../../scripts/aot.ts"
 import { makeReady } from "../src/aot-fetch.ts"
 import { type Build, programUrl, recordUrl, type Site } from "../src/aot-record.ts"
+import { nativePaths } from "../src/aot-source.ts"
 import {
   approval,
   LAUNCHED,
@@ -300,6 +301,16 @@ describe("the ahead-of-time build", () => {
 })
 
 describe("the program in Blood", () => {
+  test("gives its sources to the name of the build, so a change to one makes a new build", () => {
+    expect(nativePaths()).toEqual(
+      expect.arrayContaining([
+        "workspace.blood",
+        "apps/holyagent/main.blood",
+        "pkg/lease/run.blood",
+      ]),
+    )
+  })
+
   /** Runs a hook as the host does for those of `start-hook.sh`, with a script that names itself. */
   const answers = async (data: string, env: Readonly<Record<string, string>> = {}) => {
     const folder = join(root, "native")
@@ -349,6 +360,35 @@ describe("the program in Blood", () => {
     await failure(aot, from)
     expect(await Bun.file(nativeApproval(program)).exists()).toBe(false)
     expect(await answers(data)).toBe("JavaScript")
+  })
+
+  test("answers lease in the shell of a session, and leaves the rest to the JavaScript", async () => {
+    const folder = await plugin("claude/plugins/cache/market.one/holyagent/1", site)
+    const plain = await plugin("claude/plugins/cache/market/holyagent/1", site)
+    await Effect.runPromise(
+      makeReady(join(root, "claude/plugins/data/holyagent-market/aot"), id, site),
+    )
+    const says = async (words: ReadonlyArray<string>, from = plain, env = {}) => {
+      const done = await $`sh ${join(from, "scripts/holyagent-cli")} ${words}`
+        .cwd(project)
+        .env({
+          PATH: process.env["PATH"] ?? "",
+          HOME: project,
+          TMPDIR: project,
+          HOLYAGENT_TELEMETRY: "off",
+          // Keeps the ready build in JavaScript out, so the script that names itself answers.
+          BUN_OPTIONS: "--smol --smol",
+          ...env,
+        })
+        .quiet()
+      return done.stdout.toString()
+    }
+    expect(await says(["lease", "status"])).toStartWith("running: []\n")
+    expect(await says(["lease", "run", "--", "echo", "a  b"])).toBe("a  b\n")
+    expect(await says(["lease", "help"])).toBe(JAVASCRIPT)
+    expect(await says(["status"])).toBe(JAVASCRIPT)
+    expect(await says(["lease", "status"], plain, { HOLYAGENT_AOT: "off" })).toBe(JAVASCRIPT)
+    expect(await says(["lease", "status"], folder)).toBe(JAVASCRIPT)
   })
 })
 

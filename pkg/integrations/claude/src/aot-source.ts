@@ -20,13 +20,19 @@ export const programSource = bundleModule(join(REPOSITORY, PROGRAM), {
 /** The options of `bun build` that every system compiles with. */
 export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as const
 
-/** Everything the program in Blood is made from: its sources, the compiler and the way it is run. */
-const nativeSource = async (): Promise<string> => {
-  const paths = [...new Glob("{workspace,apps/holyagent/*,pkg/*/*}.blood").scanSync(REPOSITORY)]
-  const texts = paths
+/**
+ * The files the program in Blood is made from. One pattern for each place, as Bun 1.5.0 finds
+ * nothing for a pattern with a `/` inside braces.
+ */
+export const nativePaths = (): ReadonlyArray<string> =>
+  ["workspace.blood", "apps/holyagent/*.blood", "pkg/*/*.blood"]
+    .flatMap((pattern) => [...new Glob(pattern).scanSync(REPOSITORY)])
     .filter((path) => !path.endsWith("_tests.blood"))
     .toSorted()
-    .map(async (path) => `${path}\n${await readSource(path)}`)
+
+/** Everything the program in Blood is made from: its sources, the compiler and the way it is run. */
+const nativeSource = async (): Promise<string> => {
+  const texts = nativePaths().map(async (path) => `${path}\n${await readSource(path)}`)
   const { tools, tasks } = TOML.parse(await readSource("mise.toml")) as {
     readonly tools: { readonly blood: string }
     readonly tasks: Readonly<Record<string, unknown>>

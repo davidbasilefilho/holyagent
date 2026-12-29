@@ -71,6 +71,16 @@ const setSliceCeiling = (systemctl: string, env: Readonly<Record<string, string>
 }
 
 /**
+ * Whether this `systemd-run` may put variables into the words of a command, where `$$` becomes `$`.
+ * Versions from 254 on can be told to leave them, and the later ones change them when they are
+ * not.
+ */
+const expandsWords = (systemd: string, env: Readonly<Record<string, string>>): boolean => {
+  const { stdout } = spawnProcessSync([systemd, "--version"], { env })
+  return Number(/^systemd (\d+)/.exec(stdout.toString())?.[1] ?? 0) >= 254
+}
+
+/**
  * The command line that runs `argv` under a ceiling of its own on processes and memory, and one it
  * shares with every other heavy command, so that heavy work that runs away stops alone and leaves
  * the machine and the session usable. It is `argv` itself where the system has no such ceiling
@@ -112,6 +122,9 @@ export const withCeiling = (
       "-p",
       limit,
     ]),
+    ...(argv.some((word) => word.includes("$")) && expandsWords(systemd, call.env)
+      ? ["--expand-environment=no"]
+      : []),
     "--",
     ...argv,
   ]

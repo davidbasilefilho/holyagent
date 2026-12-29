@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
+import { $ } from "bun"
 import { Effect } from "effect"
 
 import { bundleModule } from "../src/bundle.ts"
@@ -35,6 +36,17 @@ export const cliBundle = async (entry: keyof typeof ENTRIES = "host"): Promise<s
   )
   await Bun.write(file, text)
   return file
+}
+
+/**
+ * Builds the program written in Blood and gives its path, for a test that compares it with the CLI.
+ * Call it in a `beforeAll` with minutes of time: the first build on a machine compiles Blood's
+ * libraries too.
+ */
+export const bloodProgram = async (): Promise<string> => {
+  const repository = join(import.meta.dir, "../../..")
+  await $`bunx --no-install mise run build:blood`.cwd(repository).quiet()
+  return join(repository, "dist/holyagent")
 }
 
 /** What a run of the CLI gets from the process around it. */

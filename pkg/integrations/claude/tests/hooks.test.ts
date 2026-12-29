@@ -657,6 +657,7 @@ describe("the hooks as the host runs them", () => {
         "workflow-hook.bundle.js",
         "empty-bunfig.toml",
         "start-hook.sh",
+        "native.sh",
       ])
         await Bun.write(
           join(root, "scripts", name),
