@@ -1,0 +1,34 @@
+/// The journal of a workflow of Claude Code: a line of JSON for each start and each result of an agent.
+namespace usage
+
+/// What an agent of a workflow gave back. `label` is the name its script gave it, where a start says one.
+@derive(Eq, Show)
+pub struct Result { pub label: Option<str>, pub agent: str, pub report: str }
+
+/// The results in the journal `path`, in the order they came. Fails with `Unclear` for a journal that is not whole, so
+/// that no report is lost, and for a result that is no text, which the TypeScript version writes as one.
+pub fn results_in(path: str) -> Vec<Result> needs { std.sys.Fs } fails { Unclear } {
+    let doc = std.json.Doc.new()
+    let labels: Map<str, str> = Map.new()
+    let results: Vec<Result> = []
+    try {
+        each_line(path, std.u64.MAX) { line =>
+            if is_blank(line) { return }
+            read_line(mut doc, line)?
+            let entry = doc.root()
+            let kind = kind_of(entry)?
+            if !(kind is "started" | "result") { return }
+            let key = text_at(entry, "key")? ?? fail Odd {}
+            let agent = text_at(entry, "agentId")? ?? fail Odd {}
+            if kind == "started" {
+                labels.insert(key, text_at(entry, "label")? ?? fail Odd {})
+                return
+            }
+            let result = entry.get("result") ?? fail Odd {}
+            if result.is_null() { return }
+            let report = exact(result.as_str() ?? fail Unclear {})?
+            if !state.stripped(report).is_empty() { results.push(Result { label: labels.get_cloned(key), agent, report }) }
+        }?
+    } catch { Odd {} => fail Unclear {}, Unreadable {} => fail Unclear {}, Unclear {} => fail Unclear {} }
+    results
+}

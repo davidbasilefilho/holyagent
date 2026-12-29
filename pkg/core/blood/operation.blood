@@ -215,6 +215,7 @@ pub fn Context.operate(context: Context, name: str, input: str) -> str
             let ended = context.accept_assignment(request<Accepting>(given)?)?
             joined(ended.assignment, Noticed { notice: ended.notice })
         }
+        "assignment reports" => std.json.encode(context.save_reports(request<Journal>(given)?)?)
         "hillclimb save" => {
             let (source, is_forced) = hillclimb_to_save(given)?
             std.json.encode(context.save_hillclimb(source, is_forced)?)

@@ -91,8 +91,7 @@ priv fn Context.prepare(
     let brief = brief_text(row, intent, it.name, where, if chosen.host == context.host { context.methods() } else { .None })
     if chosen.host == .Pi && route.first_pass(role) is .Some(first) { brief = "$first\n\n## Assignment\n\n$brief" }
     let brief_path = place.brief_path(row.id)
-    std.sys.Fs.make_dir_all(std.path.parent(brief_path) ?? ".")?
-    std.sys.Fs.write_atomic(brief_path, "$brief\n")?
+    save_text(brief_path, brief)?
     let prompt: Vec<str> = [role_line(row, it.name), chosen.host.brief_step(row.id, brief_path)]
     if is_in_thread {
         // A report that an earlier thread of the Assignment left is not this one's.

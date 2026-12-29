@@ -128,8 +128,8 @@ nobody's; `pkg/core/src/domain/personal-fact.ts` is the same in TypeScript, and 
 a criterion has no line or is named in other words, which TypeScript matches by meaning.
 
 The caller still does what is about more than the records: the brief and the choice of the agent, how many writers the
-machine has room for, measuring what an agent spent, and the check that a
-session's name can be part of a file's name.
+machine has room for, measuring what an agent spent (the package `usage`), and the check that a session's name can be
+part of a file's name.
 
 The name of a folder folds letters of the Latin blocks and ligatures to ASCII. Other forms that TypeScript folds, such
 as circled or mathematical letters, count as separators; the record keeps its name, so both versions find it.

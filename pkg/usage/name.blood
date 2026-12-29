@@ -1,0 +1,48 @@
+/// The names of models and providers that are fit to print.
+namespace usage
+
+/// What stands for a name that is missing or unfit.
+priv const UNKNOWN: str = "unknown"
+
+priv fn is_name_char(c: u8) -> bool { std.text.is_ascii_alnum(c) || c == '_' || c == '-' }
+
+/// The version that Vertex adds to a name: `20250929`, `latest`.
+priv fn is_version(text: str) -> bool {
+    text == "latest" || text == "default" || (text.len() >= 3 && text.len() <= 8 && text.skip_bytes(0, std.text.is_ascii_digit) == text.len())
+}
+
+/// Whether `text` has the form of a model's name: up to three words with a slash after each, the name and a version. An
+/// address, a path and a sentence have another.
+priv fn is_model(text: str) -> bool {
+    if text.is_empty() || text.len() > 96 { return false }
+    let words = text.split("/")
+    if words.len() > 4 { return false }
+    let name = words[words.len() - 1].clone()
+    for word in words.slice(0, words.len() - 1) {
+        if word.is_empty() || word.len() > 32 || word.skip_bytes(0, is_name_char) < word.len() { return false }
+    }
+    if (try name.find("@")).ok() is .Some(at) {
+        if !is_version(name[at + 1..]) { return false }
+        name = name[..at].clone()
+    }
+    !name.is_empty() && name.len() <= 64 && std.text.is_ascii_alnum(name.byte(0)) && name.skip_bytes(0, { c => is_name_char(c) || c == '.' || c == ':' || c == '+' }) == name.len()
+}
+
+/// Whether `text` looks like a key or a token: it starts as those of a common service do, or has 24 letters and digits in
+/// a row. The same rule as `looksLikeCredential` in pkg/core/src/config/credential.ts.
+priv fn is_secret(text: str) -> bool {
+    let run: u64 = 0
+    for c in std.bytes.of_str(text) {
+        run = if std.text.is_ascii_alnum(c) { run + 1 } else { 0 }
+        if run == 24 { return true }
+    }
+    let low = std.text.lower(text)
+    for start in ["sk-", "pk-", "rk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "aiza", "eyj"] { if low.starts_with(start) { return true } }
+    if low.starts_with("akia") || low.starts_with("asia") { return low.skip_bytes(4, std.text.is_ascii_alnum) >= 16 }
+    low.len() > 4 && low.starts_with("xox") && low.byte(4) == '-' && std.text.is_ascii_alpha(low.byte(3))
+}
+
+/// `name` when it is fit to print, which nothing else that a file has in its place is.
+priv fn fit_name(name: Option<str>) -> str {
+    if name is .Some(text) && is_model(text) && !is_secret(text) { text.clone() } else { UNKNOWN.clone() }
+}

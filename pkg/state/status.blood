@@ -166,10 +166,12 @@ pub fn Goal.view(goal: Goal) -> GoalView {
 
 priv fn some_count(n: u64) -> Option<u64> { if n == 0 { .None } else { .Some(n) } }
 
+/// Dollars to a millionth, as every record has them.
+pub fn in_millionths(usd: f64) -> f64 { std.f64.round(usd * 1_000_000.0) / 1_000_000.0 }
+
 priv fn sum_of(a: Option<f64>, b: Option<f64>) -> Option<f64> {
     if a.is_none() && b.is_none() { return .None }
-    // In millionths, as every record has it.
-    .Some(std.f64.round(((a ?? 0.0) + (b ?? 0.0)) * 1_000_000.0) / 1_000_000.0)
+    .Some(in_millionths((a ?? 0.0) + (b ?? 0.0)))
 }
 
 /// What the agents of the Intent `id` spent, or none before the first was measured.

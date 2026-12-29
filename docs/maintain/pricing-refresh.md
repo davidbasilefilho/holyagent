@@ -23,7 +23,8 @@ bunx --no-install mise run pricing:refresh /path/to/new-empty-scratch-dir [optio
 1. Inspect the CSV diff.
 2. Run `bun test pkg/core/tests/pricing.test.ts` (checks arithmetic, schema rules, and recorded Opus 5.5 / Sonnet 5.5 fixtures: 80.2423868 and 34.9346814 USD).
 3. Spot-check rows against vendor pages by eye (including Haiku 5.5 `long`, fast-mode rows, and `missing` cells).
-4. Commit the updated CSV.
+4. Run `mise run build`, which writes the prices for the program in Blood into `pkg/usage/prices.blood`. `bun test pkg/usage/tests` fails while that file has other prices than the CSV.
+5. Commit the CSV and what the build wrote.
 
 ## Schema and pricing behavior
 

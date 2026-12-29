@@ -186,7 +186,7 @@ describe.each(MODES)("in the mode %s", (mode) => {
           files: { "report.txt": REPORT },
         }),
         // What the agent spent is measured from what Claude Code kept of it.
-        handed("assignment close $three --outcome success --report-file report.txt", {
+        call("assignment close $three --outcome success --report-file report.txt", {
           files: { "../home/.claude/projects/p/s1/subagents/agent-a3.jsonl": `${spent}\n` },
         }),
         call("assignment accept $three --rationale fine"),
