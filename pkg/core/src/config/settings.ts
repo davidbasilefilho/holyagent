@@ -211,8 +211,12 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "Whether intent create needs a ship timing (a release version, future or whenever) and status marks open Intents without one; false by default",
   ],
   [
+    "intents.requireStretch",
+    "Whether every hillclimb run gets a stretch, a further goal to try for once its target is met; false by default, so a run asks for a target only. A stretch you give is always taken",
+  ],
+  [
     "intents.smallVersions",
-    "Publish finished work at once in small versions instead of letting more wishes pile on. Off by default; only your own settings turn it on. Made for the maintainer, who has trouble with scope.",
+    "Publish finished work immediately in small versions instead of waiting while wishes gather. This option stays off unless your own settings turn it on. It was made for the maintainer, who has trouble with scope.",
   ],
   [
     "leftovers.enable",

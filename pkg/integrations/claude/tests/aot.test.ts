@@ -298,6 +298,8 @@ describe("the program in Blood", () => {
     expect(nativePaths()).toEqual(
       expect.arrayContaining([
         "workspace.blood",
+        // What pins the packages of other repositories.
+        "package.lock",
         "apps/holyagent/main.blood",
         "pkg/core/blood/context.blood",
         "pkg/lease/run.blood",

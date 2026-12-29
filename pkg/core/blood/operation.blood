@@ -183,7 +183,10 @@ pub fn Context.operate(context: Context, name: str, input: str) -> str
             let (said, clears_ship) = cleared(given, "ship", "clearsShip")?
             std.json.encode(context.update_intent(state.IntentUpdate { clears_ship, ..request<state.IntentUpdate>(said)? })?)
         }
-        "intent baseline" => std.json.encode(context.record_baseline(request<state.BaselineDraft>(given)?)?)
+        "intent baseline" => {
+            let (intent, step) = context.record_baseline(request<state.BaselineDraft>(given)?)?
+            joined(intent, step)
+        }
         "intent close" => {
             let closed = context.close_intent(request<IntentClosing>(given)?)?
             std.json.encode(ClosedRecords {

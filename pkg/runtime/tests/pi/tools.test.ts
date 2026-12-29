@@ -433,6 +433,24 @@ describe("toolArgs with the screen capability", () => {
     }
   })
 
+  test("where the system gives agents a screen, a specialist gets its server's tools and none for a browser or the desktop of HolyAgent", () => {
+    for (const kind of KINDS) {
+      const tools = (features: Partial<Config["pi"]["features"]> = {}) =>
+        toolArgs(withFeatures(features), kind, undefined, { screen: true, form: "system" }).tools
+      expect(tools(), kind).toContain("mcp__desktop__*")
+      expect(
+        tools().filter((tool) =>
+          [...BROWSER_USE_TOOLS, ...BROWSE_TOOLS, ...COMPUTER_USE_TOOLS].includes(tool),
+        ),
+        kind,
+      ).toEqual([])
+      expect(tools({ mcp: false }), kind).not.toContain("mcp__desktop__*")
+      expect(tools({ browserUse: false, computerUse: false }), kind).not.toContain(
+        "mcp__desktop__*",
+      )
+    }
+  })
+
   test("without the capability the form changes nothing but a visual kind's computer-use tools", () => {
     for (const kind of KINDS) {
       const normal = toolArgs(DEFAULT_CONFIG, kind).tools

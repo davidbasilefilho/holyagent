@@ -100,13 +100,15 @@ On Pi, `save`, `list`, `show`, `remove`, and `start` are also available as [nati
 
 Running `hillclimb start <name>` creates an Intent from the saved objective, criteria, and additions, and prints the generated skill path for the agent to read immediately. (In Claude Code and Codex the skill loads automatically on the next turn; Pi reloads skills automatically after the turn settles, and Codex also prints a `/goal` prompt.)
 
-After measuring and recording the baseline with `intent baseline`, set a **target** (a worthwhile win over baseline) and an optional **stretch** goal on the run's criteria:
+After measuring and recording the baseline with `intent baseline`, set a **target** (a worthwhile win over baseline) on each criterion that is measured or observed. The output of `intent baseline` names them, with the command that sets them (`next`):
 
 ```sh
-holyagent-cli intent update --material --edit-criterion 'c1=[metric|under 30 seconds|under 15 seconds]'
+holyagent-cli intent update --material --edit-criterion 'c1=[metric|under 30 seconds]'
 ```
 
-The loop stops once both goals are met or trials stop producing gains.
+The loop stops once the goals that were set are met or trials stop producing gains.
+
+A **stretch** goal after the target, as in `[metric|under 30 seconds|under 15 seconds]`, makes the run go on past the target. It costs more usage, so runs ask for one only with [`intents.requireStretch`](settings.md) on. You can always set one yourself.
 
 ## Approvals and generated skills
 

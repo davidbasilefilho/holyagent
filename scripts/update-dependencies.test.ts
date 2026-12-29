@@ -72,6 +72,7 @@ const steps = (found: Survey, stale: ReadonlyArray<string> = []) => {
         return stale.length === 0 ? Effect.void : Effect.fail(new LockStale({ problems: stale }))
       }),
     refreshLock: () => Effect.sync(() => void ((lock.refreshes += 1), order.push("refreshLock"))),
+    copySkill: () => Effect.sync(() => void order.push("copySkill")),
   }
   return { calls, lock, order, stand }
 }
@@ -146,7 +147,7 @@ describe("without a flag", () => {
     await Effect.runPromise(execute([root], stand))
     expect(calls).toEqual({ survey: 1, apply: 1 })
     expect(lock).toEqual({ checks: 0, refreshes: 1 })
-    expect(order).toEqual(["apply", "refreshLock"])
+    expect(order).toEqual(["apply", "refreshLock", "copySkill"])
   })
 })
 

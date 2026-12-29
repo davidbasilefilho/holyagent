@@ -1,0 +1,137 @@
+/// What setup added to the files of the person, and what they answered, so that it can be taken back. The record is
+/// outside of any project, which could otherwise forge one.
+namespace setup
+
+/// Whether the person wants something that setup would not do unasked.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Choice { Apply, Keep }
+
+/// A value that setup put into a file; of a list, the items it added.
+@derive(std.Json)
+priv struct Key { path: Vec<str>, value: std.json.Value }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct FileRecord {
+    keys: Vec<Key>
+    @std.Json(omit_empty)
+    git_instructions: Option<Choice>
+    @std.Json(omit_empty)
+    compaction: Option<Choice>
+    /// What `pi install` added, which only Pi's own program takes out.
+    @std.Json(omit_empty)
+    packages: Option<Vec<str>>
+}
+
+/// The record by the absolute path of each file.
+@derive(std.Json)
+pub struct Records { priv files: Map<str, FileRecord> }
+
+/// A value that setup put into a file.
+pub struct Recorded { pub path: Vec<str>, pub value: toon.Value }
+
+/// What a run changes in the record of one file.
+pub enum RecordChange {
+    /// What was added, what is no longer setup's, and what was answered.
+    Update { added: Vec<Recorded>, forgotten: Vec<Vec<str>>, git: Option<Choice>, compaction: Option<Choice> },
+    /// Everything but the packages was taken back.
+    Clear,
+}
+
+/// The permissions of the record, which names the person's projects.
+priv const PRIVATE: u32 = 0o600
+
+priv fn is_word_of(text: str, others: str) -> bool {
+    !text.is_empty() && std.bytes.of_str(text).all({ c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || std.bytes.of_str(others).contains(c) })
+}
+
+/// Whether `text` can be the name of a package or its scope.
+priv fn is_package_name(text: str) -> bool { is_word_of(text, ".~-") && !(text.byte(0) is '_' | '.' | '~' | '-') }
+
+/// Whether setup can have installed `source`: `npm:<name>[@<version>]`, or a folder. Anything else would be an argument
+/// that somebody chose for `pi remove`.
+priv fn is_package(source: str) -> bool {
+    if source.starts_with("/") { return true }
+    if !source.starts_with("npm:") { return false }
+    let name = source[4..].clone()
+    if name.starts_with("@") {
+        let end = name.find("/") ?? return false
+        if !is_package_name(name[1..end]) { return false }
+        name = name[end + 1..].clone()
+    }
+    let end = name.find("@") ?? return is_package_name(name)
+    is_package_name(name[..end]) && is_word_of(name[end + 1..], ".^~+-")
+}
+
+priv fn Records.value(records: Records) -> toon.Value fails { NotHere } { toon.Value.from_json(std.json.encode(records)) ?? fail NotHere {} }
+
+/// The record in `value`. One that is not as setup writes it, down to the order of its keys, is not for this program.
+priv fn records_in(value: Option<toon.Value>) -> Records fails { NotHere } {
+    let .Some(it) = value else { return Records { files: Map.new() } }
+    if it is .Object(fields) && fields.len() == 0 { return Records { files: Map.new() } }
+    let records = std.json.decode<Records>(it.to_json()) catch { std.json.Bad { .. } => fail NotHere {} }
+    for (_, file) in records.files.entries() {
+        if file.keys.any({ key => key.path.is_empty() }) || !(file.packages ?? []).all({ it => is_package(it) }) { fail NotHere {} }
+    }
+    if !is_same(records.value()?, it) { fail NotHere {} }
+    records
+}
+
+/// Reads the record at `path`.
+pub fn read_records(path: str) -> Records needs { std.sys.Fs } fails { NotHere } { records_in(read_document(path)?.value)? }
+
+/// What setup put into `file`, the oldest first.
+pub fn Records.keys(records: Records, file: str) -> Vec<Recorded> fails { NotHere } {
+    let .Some(it) = records.files.get_view(file) else { return [] }
+    [Recorded { path: key.path.clone(), value: toon.Value.from_json(key.value.encode()) ?? fail NotHere {} } for key in it.keys]
+}
+
+/// The answer about the compaction in `file`.
+pub fn Records.compaction(records: Records, file: str) -> Option<Choice> {
+    if records.files.get_view(file) is .Some(it) { it.compaction } else { .None }
+}
+
+/// Whether nothing of the record of a file is left.
+priv fn FileRecord.is_empty(it: FileRecord) -> bool {
+    it.keys.is_empty() && it.git_instructions.is_none() && it.compaction.is_none() && (it.packages ?? []).is_empty()
+}
+
+/// Makes the change in the record of `file`. False when there is nothing to write.
+priv fn Records.apply(mut records: Records, file: str, change: RecordChange) -> bool fails { NotHere } {
+    let held = records.files.get_cloned(file)
+    let it = held.clone() ?? FileRecord { keys: [], git_instructions: .None, compaction: .None, packages: .None }
+    let .Update { added, forgotten, git, compaction } = change else {
+        let _ = records.files.shift_remove(file)
+        let packages = it.packages.clone() ?? []
+        if !packages.is_empty() { records.files.insert(file.clone(), FileRecord { keys: [], git_instructions: .None, compaction: .None, packages: .Some(packages) }) }
+        return held.is_some()
+    }
+    let is_changed = !added.is_empty() || git.is_some() || compaction.is_some()
+    // A key that is added again goes last.
+    it.keys.retain { key => !added.any({ other => other.path == key.path }) }
+    for other in added { it.keys.push(Key { path: other.path.clone(), value: std.json.Value.parse(other.value.to_json()) ?? fail NotHere {} }) }
+    let before = it.keys.len()
+    it.keys.retain { key => !forgotten.any({ path => path == key.path }) }
+    if it.keys.len() < before {
+        // The one that something was taken from goes last.
+        let _ = records.files.shift_remove(file)
+        is_changed = true
+    }
+    if !is_changed { return false }
+    if git.is_some() { it.git_instructions = git }
+    if compaction.is_some() { it.compaction = compaction }
+    if !it.is_empty() { records.files.insert(file.clone(), it) }
+    true
+}
+
+/// Changes the record at `path` for `file`.
+pub fn save_change(path: str, file: str, change: RecordChange) -> () needs { std.sys.Fs } fails { NotHere } {
+    for _ in 0..ATTEMPTS {
+        let document = read_document(path)?
+        let records = records_in(document.value)?
+        if !records.apply(file, change)? { return }
+        if document.replace(records.value()?, .Some(PRIVATE))? { return }
+    }
+    fail NotHere {}
+}

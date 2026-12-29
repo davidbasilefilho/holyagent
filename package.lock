@@ -1,0 +1,12 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "toon"
+      url: "https://github.com/davidbasilefilho/toon-blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "eb945b8690ad6e22d0ce70709af8184fc415ddce"
+      hash: "blake3:4b1fb42dd6deac428a2365987c84f45325f7de485713237be6f20eeb9e5206c3"
+    }
+  ]
+}

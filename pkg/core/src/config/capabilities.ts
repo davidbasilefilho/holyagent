@@ -5,11 +5,12 @@ import { PYPI_PACKAGE_VERSIONS, type PypiPackageName } from "./pypi-packages.ts"
 import type { PiProvider } from "./schema.ts"
 
 /**
- * The two forms a capability takes: `headless` on a machine with no graphical session (a server,
- * CI, a cloud session) and `normal` everywhere else. Setup and doctor detect the form from the
- * machine (`detectForm`) unless `--form` names one.
+ * The forms a capability takes: `system` where the system gives agents a screen of their own,
+ * `headless` on another machine with no graphical session (a server, CI, a cloud session) and
+ * `normal` everywhere else. Setup and doctor detect the form from the machine (`detectForm`) unless
+ * `--form` names one.
  */
-export const CAPABILITY_FORMS = ["headless", "normal"] as const
+export const CAPABILITY_FORMS = ["headless", "normal", "system"] as const
 /** One capability form. */
 export type CapabilityForm = (typeof CAPABILITY_FORMS)[number]
 
@@ -190,11 +191,8 @@ export interface CapabilityDefinition {
   readonly nativeHosts?: ReadonlyArray<string>
   /** Operating systems supported by the package; absent when the package supports every OS. */
   readonly supportedPlatforms?: ReadonlyArray<string>
-  /** What it installs on a headless machine, or why it is not offered there. */
-  readonly forms: {
-    readonly headless: FormContent | FormUnavailable
-    readonly normal: FormContent | FormUnavailable
-  }
+  /** What it installs in each form, or why it is not offered there. */
+  readonly forms: Readonly<Record<CapabilityForm, FormContent | FormUnavailable>>
   /**
    * The tool patterns it decides: the root excludes `rootExclude`, visual specialists get `visual`,
    * and a specialist launched for an Assignment that carries the screen capability gets `screen`
@@ -561,20 +559,29 @@ const nodeNeed = (minimum: readonly [number, number, number]): SystemNeed => ({
   fix: `install Node.js ${minimum.join(".")} or newer from https://nodejs.org, which ships npx`,
 })
 
-/** The same packages in both forms, with no MCP server. */
+/** The MCP server by which a system, such as T3 OS, gives agents a screen. */
+export const SYSTEM_SCREEN_SERVER = "desktop"
+/** The tools of that server. */
+export const SYSTEM_SCREEN_TOOLS = [`mcp__${SYSTEM_SCREEN_SERVER}__*`] as const
+
+/** Why the screen capabilities of HolyAgent are not offered in the `system` form. */
+const SYSTEM_SCREEN = { unavailable: "this system gives agents a screen of their own" } as const
+
+/** The same packages in every form, with no MCP server. */
 const sameForm = <const P extends ReadonlyArray<PiPackageName>>(packages: P) =>
   ({
     headless: { packages, mcpServers: [] },
     normal: { packages, mcpServers: [] },
+    system: { packages, mcpServers: [] },
   }) as const
 
-/** A form that adds only provider MCP servers, the same on a headless machine and a desktop. */
+/** A form that adds only provider MCP servers, the same on every machine. */
 const providerServerForm = (
   servers: ReadonlyArray<ProviderMcpServer>,
   needs: ReadonlyArray<SystemNeed>,
 ) => {
   const form = { packages: [], mcpServers: [], providerMcpServers: servers, needs } as const
-  return { headless: form, normal: form } as const
+  return { headless: form, normal: form, system: form } as const
 }
 
 /**
@@ -682,6 +689,7 @@ export const CAPABILITIES = [
     needs: [{ kind: "display" }],
     forms: {
       headless: { unavailable: "it drives a graphical session and this machine has none" },
+      system: SYSTEM_SCREEN,
       normal: {
         packages: [],
         mcpServers: [CUA_DRIVER_SERVER],
@@ -710,7 +718,7 @@ export const CAPABILITIES = [
     // (`browser-use`, from PyPI through `uvx`), which attaches to a headless Chromium that
     // `holyagent browser-server` starts for it. The extension registers a form's server only in the
     // sessions of screen specialists (`screen.ts` of the Pi integration), so no other process
-    // starts it.
+    // starts it. Where the system gives agents a screen, they use that one and neither is started.
     name: "browser-use",
     feature: "browserUse",
     description:
@@ -746,6 +754,7 @@ export const CAPABILITIES = [
         ],
         pairing: true,
       },
+      system: SYSTEM_SCREEN,
     },
     tools: {
       rootExclude: [...BROWSE_TOOLS, ...BROWSER_USE_ALL_TOOLS],

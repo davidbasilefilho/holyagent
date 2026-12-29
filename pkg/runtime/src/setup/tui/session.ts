@@ -440,7 +440,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   const deviceSetup =
     options.prepareDevices === true
       ? preview?.deviceSetupAllowed === true &&
-        options.form.form === "normal" &&
+        options.form.form !== "headless" &&
         deviceToolchainSupported(process.platform, process.arch) &&
         localGraphicalHostUnavailable(options.env) === undefined
       : undefined
@@ -488,7 +488,7 @@ export const runInteractive = Effect.fn("runInteractive")(function* (options: In
   // Avoid probing that host's browser registry before presenting a terminal-only Codex plan.
   const detectDesktop =
     combined?.codexHome !== undefined &&
-    options.form.form === "normal" &&
+    options.form.form !== "headless" &&
     localGraphicalHostUnavailable(options.env) === undefined
   const detected =
     browse === undefined && !detectDesktop ? [] : yield* discoverBrowsers(options.env)

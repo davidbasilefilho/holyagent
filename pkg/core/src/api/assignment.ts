@@ -544,6 +544,7 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 // The method files name the tools of the host they are written for.
                 launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
+                context.execution.systemScreen,
               )
               const path = yield* artifactFile(context.env, root, directory, "briefs", id)
               yield* requireCapability(context, "assignment.dispatch")

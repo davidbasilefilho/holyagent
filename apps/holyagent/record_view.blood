@@ -61,6 +61,12 @@ priv struct IntentView {
     dropped: Vec<str>,
     @std.Json(omit_empty)
     unremoved: Vec<str>,
+    /// Whether each run gets a stretch, after its baseline.
+    @std.Json(omit_empty)
+    stretch: Option<str>,
+    /// The goals to set after the baseline.
+    @std.Json(omit_empty)
+    next: Option<str>,
 }
 
 /// An Intent alone. What belongs to it is for the caller to add.
@@ -69,7 +75,7 @@ priv fn intent_view(it: state.Intent) -> IntentView {
         id: it.id.clone(), revision: it.revision, state: it.state, status: it.status.clone(), objective: it.objective.clone(),
         ship: it.ship.clone(), requirements: it.requirements.clone(), goal: it.goal.clone().map({ move goal => goal.view() }),
         close_reason: it.close_reason.clone(), snooze: it.snooze.clone(), parked: it.parked.clone(), council: council_rows(it.council),
-        spend: .None, branches: [], pulls: [], notes_on_this_machine: [], notice: .None, dropped: [], unremoved: [],
+        spend: .None, branches: [], pulls: [], notes_on_this_machine: [], notice: .None, dropped: [], unremoved: [], stretch: .None, next: .None,
     }
 }
 

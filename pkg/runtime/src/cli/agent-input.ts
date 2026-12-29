@@ -99,6 +99,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
     usage: "intent baseline [id] --summary <text> --evidence <path-or-label> [--sha <sha>]",
     notes: [
       "Records where the goal criteria stand before the work begins, once per revision. It is refused without goal criteria, and when one exists at the live revision; it stays until the text or kind of a criterion changes, and a new revision allows another, which should also give the start of a criterion added since.",
+      "The output says which goals to set now (`next`) and whether every run gets a stretch beside its target (`stretch`, from the setting intents.requireStretch); a stretch that is given is always taken.",
     ],
   },
   "assignment create": {

@@ -348,6 +348,49 @@ describe.each(MODES)("a hillclimb in the mode %s", (mode) => {
     ))
 })
 
+const TWO_KINDS = "--criterion '[metric] p95' --criterion '[check] tests pass'"
+const STRETCHED = '{"intents":{"requireStretch":true}}'
+const SPARING = '{"intents":{"requireStretch":false}}'
+
+test.each([
+  ["no setting", {}, "off"],
+  ["the person asking for it", { [PERSON]: STRETCHED }, "on"],
+  ["the project asking for it", { ".holyagent/config.json": STRETCHED }, "on"],
+  [
+    "the project overruling the person",
+    { [PERSON]: STRETCHED, ".holyagent/config.json": SPARING },
+    "off",
+  ],
+] as const)("with %s, a run asks for the goals it needs", async (_, files, stretch) => {
+  const { told } = await both(
+    [
+      FIRST,
+      call("hillclimb save --from climb.md", { files: { ...DEFINED.files, ...files } }),
+      call("hillclimb start fast-search"),
+      call(`intent create --objective 'Faster' ${TWO_KINDS}`),
+      call("intent baseline --summary '80 ms' --evidence b.txt"),
+    ],
+    "local",
+  )
+  const asked = stretch === "on" ? "set a target and a stretch on c1" : "set a target on c1"
+  expect(told[2]?.stdout).toContain(asked)
+  expect(told[4]?.stdout).toContain(`stretch: ${stretch}\n`)
+  expect(told[4]?.stdout).toContain(`Now ${asked} with`)
+})
+
+test("a baseline asks for no goal that is set, and keeps a stretch nobody asked for", async () => {
+  const { told } = await both(
+    [
+      FIRST,
+      call("intent create --objective 'Faster' --criterion '[metric|70 ms|60 ms] p95'"),
+      call("intent baseline --summary '80 ms' --evidence b.txt"),
+    ],
+    "local",
+  )
+  expect(told[2]?.stdout).toContain("60 ms")
+  expect(told[2]?.stdout).not.toContain("next:")
+})
+
 test("a hillclimb from elsewhere becomes a skill only with the words of the person", async () => {
   const changed = CLIMB.replace("two hours", "one hour")
   const saved = await both([

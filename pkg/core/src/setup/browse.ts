@@ -1,14 +1,30 @@
-import { isAbsolute, join } from "node:path"
+import { dirname, isAbsolute, join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
 import { BROWSE_PACKAGE } from "../config/capabilities.ts"
 import { PI_PACKAGE_VERSIONS, piPackageSpecifier } from "../config/pi-packages.ts"
+import { userConfigFile } from "../config/user-file.ts"
 import { inRange } from "../config/version-range.ts"
 import { type Env, firstNonEmpty, homeDirectory } from "./environment.ts"
 import type { SetupFailure } from "./errors.ts"
-import { readJsonText } from "./json-file.ts"
+import { readJsonText, removeFileIfUnchanged } from "./json-file.ts"
 import type { PackageRunner } from "./package-runner.ts"
+
+/** The file in which setup records the Browse release it set up and checked with the person. */
+export const browseReceiptFile = (env: Env): string =>
+  join(dirname(userConfigFile(env)), "browse-setup.json")
+
+/**
+ * Turns off the Browse that setup set up, by removing its record: whether there was one. The
+ * extension in the browser and its pairing are the person's own, so they stay.
+ */
+export const forgetBrowse = Effect.fn("forgetBrowse")(function* (env: Env, dryRun: boolean) {
+  const file = browseReceiptFile(env)
+  const text = yield* readJsonText(file)
+  if (text === undefined) return false
+  return dryRun || (yield* removeFileIfUnchanged(file, text))
+})
 
 /**
  * The minimum version of opencode browse the `browser-use` capability runs, a zeroed caret from the

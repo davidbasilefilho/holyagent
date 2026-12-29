@@ -1,11 +1,13 @@
 import { release } from "node:os"
 
-import { CAPABILITY_FORMS, type CapabilityForm } from "../config/capabilities.ts"
+import type { CapabilityForm } from "../config/capabilities.ts"
+import type { ScreenForm, SystemScreen } from "../domain/route.ts"
 import { inCloudSession } from "../vcs/identity.ts"
-import { type Env, firstNonEmpty } from "./environment.ts"
+import { type Env, firstNonEmpty, hasDisplay } from "./environment.ts"
+import { describeScreen, systemScreen } from "./screen.ts"
 
-/** The forms `--form` accepts. */
-export const FORM_CHOICES = CAPABILITY_FORMS
+/** The forms `--form` accepts; the `system` form is only detected, as it needs the screen. */
+export const FORM_CHOICES = ["headless", "normal"] as const
 
 /** How the form was chosen: named by `--form`, detected from the machine, or the caller's default. */
 export interface FormChoice {
@@ -26,15 +28,6 @@ export const DEFAULT_FORM_CHOICE: FormChoice = {
   source: "default",
   reason: "no form was asked for",
 }
-
-/**
- * Whether the machine has a graphical session: `DISPLAY` or `WAYLAND_DISPLAY` set on Linux and the
- * other Unix systems; macOS has one unless it is reached some other way (a cloud session or CI,
- * which {@link detectForm} checks first).
- */
-export const hasDisplay = (env: Env, platform: string = process.platform): boolean =>
-  platform === "darwin" ||
-  [env["DISPLAY"], env["WAYLAND_DISPLAY"]].some((value) => value !== undefined && value !== "")
 
 /**
  * Whether the run is in CI: `CI` holds a truthy value. Empty, `0`, `false`, `no` and `off` (in any
@@ -77,13 +70,7 @@ export const localGraphicalHostUnavailable = (
   return undefined
 }
 
-/**
- * Picks the form from the machine: `headless` in a claude.ai cloud session, when `CI` is set to a
- * truthy value ({@link inCi}), and where there is no graphical session ({@link hasDisplay});
- * `normal` otherwise. It reads the environment and the platform only, so setup and doctor choose
- * the same form.
- */
-export const detectForm = (env: Env, platform: string = process.platform): FormChoice => {
+const withoutSystemScreen = (env: Env, platform: string): FormChoice => {
   if (inCloudSession(env))
     return { form: "headless", source: "detected", reason: "a claude.ai cloud session" }
   if (inCi(env)) return { form: "headless", source: "detected", reason: "CI is set" }
@@ -92,14 +79,55 @@ export const detectForm = (env: Env, platform: string = process.platform): FormC
   return { form: "normal", source: "detected", reason: "a graphical session is available" }
 }
 
+/**
+ * Picks the form from the machine: `system` where the system gives agents a screen of their own
+ * ({@link systemScreen}), whatever else holds; `headless` in a claude.ai cloud session, when `CI`
+ * is set to a truthy value ({@link inCi}), and where there is no graphical session ({@link
+ * hasDisplay}); `normal` otherwise. Setup, doctor, dispatch and Pi all choose this way, so they
+ * agree.
+ */
+export const detectForm = (
+  env: Env,
+  platform: string = process.platform,
+  cwd: string = process.cwd(),
+): FormChoice => {
+  const screen = systemScreen(env, cwd)
+  return screen === undefined
+    ? withoutSystemScreen(env, platform)
+    : {
+        form: "system",
+        source: "detected",
+        reason: `agents have a screen of their own: ${describeScreen(screen)}`,
+      }
+}
+
+/** The form of the machine for Pi's screen specialists, with the screen the system gives agents. */
+export interface ScreenExecution {
+  readonly screenForm: ScreenForm
+  readonly systemScreen?: SystemScreen
+}
+
+/** The {@link ScreenExecution} of the machine, by the rule of {@link detectForm}. */
+export const screenExecution = (
+  env: Env,
+  cwd: string = process.cwd(),
+  platform: string = process.platform,
+): ScreenExecution => {
+  const screen = systemScreen(env, cwd)
+  return screen === undefined
+    ? { screenForm: withoutSystemScreen(env, platform).form }
+    : { screenForm: "system", systemScreen: screen }
+}
+
 /** The form `--form` names, or the detected one when the flag is absent. */
 export const chooseForm = (
   env: Env,
   flag: CapabilityForm | undefined,
   platform: string = process.platform,
+  cwd: string = process.cwd(),
 ): FormChoice =>
   flag === undefined
-    ? detectForm(env, platform)
+    ? detectForm(env, platform, cwd)
     : { form: flag, source: "flag", reason: `--form ${flag}` }
 
 /** A form choice as a phrase for a report line: `headless (detected: CI is set)`. */

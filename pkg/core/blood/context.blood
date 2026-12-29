@@ -26,20 +26,26 @@ pub fn home_folder() -> Option<str> needs { std.sys.Env } {
 
 @derive(Copy, std.Json)
 @std.Json(rename_all: "camelCase")
-priv struct IntentRules { require_ship: Option<bool>, small_versions: Option<bool> }
+priv struct IntentRules { require_ship: Option<bool>, require_stretch: Option<bool>, small_versions: Option<bool> }
 
 @derive(Copy, std.Json)
 priv struct IntentConfig { intents: Option<IntentRules> }
 
-/// Whether the project at `root` wants a ship timing on each Intent: what its own config says, else the person's.
-pub fn requires_ship(root: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+/// What the config of the project at `root` says of a rule, else the person's.
+priv fn is_ruled(root: str, rule: fn(IntentRules) -> Option<bool>) -> bool needs { std.sys.Env, std.sys.Fs } {
     for folder in [root.clone(), home_folder() ?? ""] {
         let text = std.sys.Fs.read_text(std.path.join(folder, ".holyagent/config.json")) catch { std.sys.IoError { .. } => continue, std.Malformed { .. } => return false }
         let config = std.json.decode<IntentConfig>(text) catch { std.json.Bad { .. } => return false }
-        if config.intents is .Some(rules) && rules.require_ship is .Some(answer) { return answer }
+        if config.intents is .Some(rules) && rule(rules) is .Some(answer) { return answer }
     }
     false
 }
+
+/// Whether the project at `root` wants a ship timing on each Intent.
+pub fn requires_ship(root: str) -> bool needs { std.sys.Env, std.sys.Fs } { is_ruled(root, { it => it.require_ship }) }
+
+/// Whether each run of a hillclimb in the project at `root` gets a stretch beside its target.
+priv fn requires_stretch(root: str) -> bool needs { std.sys.Env, std.sys.Fs } { is_ruled(root, { it => it.require_stretch }) }
 
 /// Whether the person keeps versions small. Only their own config says so, whatever a project's does.
 pub fn keeps_versions_small() -> bool needs { std.sys.Env, std.sys.Fs } {

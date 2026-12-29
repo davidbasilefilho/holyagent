@@ -129,3 +129,19 @@ priv fn changed_goal(id: str, current: Option<Goal>, change: GoalChange, materia
     check_criteria(goal.criteria)?
     .Some(goal)
 }
+
+/// What a run asks for once its baseline is known: a target for each criterion but the yes/no checks, and a stretch
+/// beside it where `is_stretched`. None when every goal is there.
+pub fn Intent.goals_to_set(intent: Intent, is_stretched: bool) -> Option<str> {
+    let .Some(goal) = intent.goal else { return .None }
+    let open = [it.clone() for it in goal.criteria if it.kind != .Check && (it.target.is_none() || (is_stretched && it.stretch.is_none()))]
+    if open.is_empty() { return .None }
+    let ids = std.text.join([it.id.clone() for it in open], ", ")
+    let marker = "${open[0].id}=[${word_of(open[0].kind)}|<target>"
+    let set = "with `holyagent-cli intent update --material --edit-criterion"
+    .Some(if is_stretched {
+        "set a target and a stretch on $ids $set '$marker|<stretch>]'`: the target a clear, realistic gain worth the work, the stretch further on the same measure and scope."
+    } else {
+        "set a target on $ids $set '$marker]'`: a clear, realistic gain worth the work."
+    })
+}

@@ -10,13 +10,13 @@ import { Effect } from "effect"
 
 import { isolatedGitEnv } from "./git.ts"
 import { RESULTS } from "./test-cache.ts"
+import { scannedFolders } from "./test-graph.ts"
 import {
   describeSelection,
   main,
   plan,
   planOptions,
   printable,
-  scansRepository,
   TEST_INFRASTRUCTURE,
   type Selection,
   type Shard,
@@ -209,50 +209,151 @@ describe("the tests a pull request reaches", () => {
   })
 })
 
-describe("a test that scans the repository", () => {
+describe("a change in Blood", () => {
+  const blood = (name: string, ...fields: ReadonlyArray<string>) =>
+    `Package {\n    name: "${name}"\n${fields.map((field) => `    ${field}\n`).join("")}}\n`
+  /** Two programs, one of which uses the library, and the tests that build each. */
+  const PROGRAMS: Record<string, string> = {
+    "native/lib/package.blood": blood("lib", 'src: "src"'),
+    "native/lib/src/lib.blood": "package lib\n",
+    "native/lib/src/lib_tests.blood": "package lib\n",
+    "native/app/package.blood": blood("app", 'entry: "app.main"', 'deps: [Dep { name: "lib" }]'),
+    "native/app/main.blood": "package app\n",
+    "native/tool/package.blood": blood("tool", 'entry: "tool.main"'),
+    "native/tool/main.blood": "package tool\n",
+    "mise.toml": '[tasks."build:app"]\nrun = "blood build app.main"\n',
+    "tests/app.test.ts": 'import { $ } from "bun"\n\nawait $`mise run build:app`\n',
+    "tests/tool.test.ts": 'import { $ } from "bun"\n\nawait $`blood build tool.main`\n',
+  }
+
+  test.each([
+    ["a package runs the tests of the programs that use it", "native/lib/src/lib.blood", ["app"]],
+    ["a manifest runs those of its package", "native/lib/package.blood", ["app"]],
+    ["one program leaves the tests of the others", "native/tool/main.blood", ["tool"]],
+    ["a Blood test runs no Bun test", "native/lib/src/lib_tests.blood", []],
+  ])("of %s", async (_name, changed, tests) => {
+    const root = await repository(PROGRAMS)
+    const text = PROGRAMS[changed] ?? ""
+    await pullRequest(root, { [changed]: `${text}\n` })
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(
+      tests.map((name) => `tests/${name}.test.ts`),
+    )
+  })
+})
+
+describe("a new version of the product", () => {
+  const manifest = (version: string) => JSON.stringify({ private: true, version })
+  const VERSIONED: Record<string, string> = {
+    "package.json": manifest("0.1.0"),
+    "bun.lock": '"app": "0.1.0"\n"other": "2.0.0"\n',
+    "packages/lib/dist/plugin.json": manifest("0.1.0"),
+    "tests/version.test.ts":
+      'import manifest from "../package.json"\n\nif (manifest.version === "") throw new Error()\n',
+  }
+  const bump = {
+    "package.json": manifest("0.2.0"),
+    "bun.lock": '"app": "0.2.0"\n"other": "2.0.0"\n',
+    "packages/lib/dist/plugin.json": manifest("0.2.0"),
+  }
+
+  test("runs only the tests that read it", async () => {
+    const root = await repository(VERSIONED)
+    await pullRequest(root, bump)
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/version.test.ts"])
+  })
+
+  test("runs every test when the lockfile changes a dependency too", async () => {
+    const root = await repository(VERSIONED)
+    await pullRequest(root, { ...bump, "bun.lock": '"app": "0.2.0"\n"other": "3.0.0"\n' })
+    const selection = await run(root, { event: "pull_request" })
+    expect(selection).toMatchObject({ mode: "full" })
+    expect(selection.reason).toContain("bun.lock")
+  })
+})
+
+describe("a change to mise.toml", () => {
+  const mise = (tool: string, command: string, check = "bun test") =>
+    `[tools]\nbun = "${tool}"\n\n[tasks.pack]\ndepends = "part"\nrun = "${command}"\n\n[tasks.test]\nrun = "${check}"\n`
+
+  test.each([
+    ["a task runs the tests that run it", mise("1", "bun src/b.ts"), ["tests/pack.test.ts"]],
+    [
+      "a task runs the tests of one that depends on it",
+      `${mise("1", "bun src/a.ts")}\n[tasks.part]\nrun = "echo new"\n`,
+      ["tests/pack.test.ts"],
+    ],
+    ["a tool runs every test", mise("2", "bun src/a.ts"), undefined],
+    ["how the tests run does too", mise("1", "bun src/a.ts", "bun test --bail"), undefined],
+  ])("in %s", async (_name, text, tests) => {
+    const root = await repository({
+      "mise.toml": mise("1", "bun src/a.ts"),
+      "tests/pack.test.ts": 'import { $ } from "bun"\n\nawait $`mise run pack`\n',
+    })
+    await pullRequest(root, { "mise.toml": text })
+    const selection = await run(root, { event: "pull_request" })
+    if (tests === undefined) expect(selection.mode).toBe("full")
+    else expect(chosen(selection)).toEqual(tests)
+  })
+})
+
+describe("a change to a file that is no module", () => {
+  test("runs the tests that name it, or reach it through the links of a document", async () => {
+    const root = await repository({
+      "docs/index.md": "[guide](guide.md)\n",
+      "docs/guide.md": "# Guide\n",
+      "docs/alone.md": "# Alone\n",
+      "tests/docs.test.ts": 'await Bun.file("docs/index.md").text()\n',
+    })
+    await pullRequest(root, { "docs/guide.md": "# Better\n", "docs/alone.md": "# Better\n" })
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/docs.test.ts"])
+  })
+
+  test("runs a test that joins the list of OS-sensitive ones", async () => {
+    const root = await repository({ "scripts/os-sensitive-tests.txt": "tests/b.test.ts\n" })
+    await pullRequest(root, {
+      "scripts/os-sensitive-tests.txt": "tests/b.test.ts\ntests/other.test.ts\n",
+    })
+    expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/other.test.ts"])
+  })
+})
+
+test("a deleted module runs the tests that still reach it", async () => {
+  const root = await repository()
+  await pullRequest(root, {}, ["src/a.ts"])
+  expect(chosen(await run(root, { event: "pull_request" }))).toEqual(["tests/b.test.ts"])
+})
+
+describe("the folder a test lists", () => {
   test.each([
     [
-      "a root anchor that lists files",
+      "the repository, by a root anchor that lists files",
       'const root = join(import.meta.dir, "..")\nreaddirSync(root)',
     ],
     [
-      "a root anchor that runs a process",
+      "the repository, by a root anchor that runs a process",
       'const root = join(import.meta.dir, "..")\nBun.spawnSync(["bun"], { cwd: root })',
     ],
     [
-      "the working directory that globs",
+      "the repository, by the working directory that globs",
       'new Bun.Glob("**/*.ts").scanSync({ cwd: process.cwd() })',
     ],
-  ])("is recognized by %s", (_name, text) => {
-    expect(scansRepository(text)).toBe(true)
+  ])("is %s", (_name, text) => {
+    expect(scannedFolders("tests/scan.test.ts", text)).toContain(".")
   })
 })
 
 describe("the full suite", () => {
   test.each([
-    [
-      "Markdown",
-      { "docs/guide.md": "# Guide\n" },
-      /"docs\/guide\.md" .*not a TypeScript or JavaScript module/,
-    ],
     ["test infrastructure", { "scripts/test-os.ts": "export {}\n" }, /test infrastructure/],
-    [
-      "the list of OS-sensitive tests",
-      { "scripts/os-sensitive-tests.txt": "x\n" },
-      /os-sensitive-tests\.txt/,
-    ],
+    ["a manifest", { "packages/x/package.json": "{}\n" }, /sets up the tools/],
+    ["a file at the root", { "tsconfig.json": "{}\n" }, /sets up the tools/],
+    ["a workflow", { ".github/workflows/x.yml": "on: push\n" }, /sets up the tools/],
   ] as const)("runs when a pull request changes %s", async (_name, files, reason) => {
     const root = await repository()
     await pullRequest(root, files)
     const selection = await run(root, { event: "pull_request" })
     expect(selection.mode).toBe("full")
     expect(selection.reason).toMatch(reason)
-  })
-
-  test("runs when a module together with a Markdown file changes", async () => {
-    const root = await repository()
-    await pullRequest(root, { "src/a.ts": "export const a = 2\n", "README.md": "# x\n" })
-    expect((await run(root, { event: "pull_request" })).mode).toBe("full")
   })
 
   test.each([
@@ -288,14 +389,6 @@ describe("the full suite", () => {
       expect(selection.reason).toContain("preloaded")
     },
   )
-
-  test("runs when a pull request deletes a module", async () => {
-    const root = await repository()
-    await pullRequest(root, {}, ["src/unused.ts"])
-    const selection = await run(root, { event: "pull_request" })
-    expect(selection.mode).toBe("full")
-    expect(selection.reason).toContain("deleted")
-  })
 
   test("runs for a pull request into main, the release branch, whatever it changed", async () => {
     const root = await repository()

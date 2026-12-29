@@ -3,6 +3,7 @@ import { isAbsolute, join } from "node:path"
 import { Clock, Effect, Schema } from "effect"
 
 import { InvalidDraft } from "../domain/errors.ts"
+import { goalsToSet } from "../domain/goal.ts"
 import { parseDefinition } from "../domain/hillclimb-definition.ts"
 import { skillDescription } from "../domain/hillclimb-skill.ts"
 import {
@@ -360,11 +361,20 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
           stored.record,
           request.force === true,
         )
-        return { record: stored.record, made }
+        return {
+          record: stored.record,
+          made,
+          stretched: yield* intent.requiresStretch(context.env, root),
+        }
       }),
     )
     const created = yield* intent.create(context, intentDraftOf(found.record))
-    const next = nextStep(context, found.made.files, found.record.name)
+    const step = nextStep(context, found.made.files, found.record.name)
+    const goals = goalsToSet(created.goal, found.stretched)
+    const next =
+      step.next === undefined || goals === undefined
+        ? step
+        : { ...step, next: `${step.next} After recording the baseline, ${goals}` }
     return {
       name: found.record.name,
       revision: found.record.revision,

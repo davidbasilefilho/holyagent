@@ -881,6 +881,10 @@ export const refreshMiseLock = (root: string) =>
     )
   })
 
+/** Keeps `.claude/skills/blood` on the version of Blood that `mise.toml` and `mise.lock` name. */
+export const copyBloodSkill = (root: string) =>
+  run("mise run skill:blood", () => $`mise run skill:blood`.cwd(root).nothrow())
+
 /**
  * The problems a failed `mise lock --check` printed: the `- ` lines of its error, else every line
  * it printed (a trust or parse error has none), else its exit code.
@@ -960,6 +964,8 @@ export interface Steps {
   readonly refreshLock: (
     root: string,
   ) => Effect.Effect<void, CommandError | FileError | SourceError>
+  /** Copies the Blood skill of the version the lock now names into the repository. */
+  readonly copySkill: (root: string) => Effect.Effect<void, CommandError | SourceError>
 }
 
 /**
@@ -967,8 +973,8 @@ export interface Steps {
  * prints `current -> next` for every pin and writes nothing; `--check` prints the pins that are
  * behind and fails with `PinsBehind` when there are any, and prints the problems of a `mise.lock`
  * that is behind `mise.toml` and fails with `LockStale`; with neither, the updater moves every pin,
- * refreshes `bun.lock` and then moves `mise.lock` to the `mise.toml` it has just written. Only the
- * apply mode calls `steps.apply` and `steps.refreshLock`.
+ * refreshes `bun.lock`, moves `mise.lock` to the `mise.toml` it has just written and copies the
+ * Blood skill of that version. Only the apply mode calls `steps.apply` and the steps after it.
  */
 export const execute = (
   args: ReadonlyArray<string>,
@@ -977,6 +983,7 @@ export const execute = (
     apply: applySurvey,
     checkLock: checkMiseLock,
     refreshLock: refreshMiseLock,
+    copySkill: copyBloodSkill,
   },
 ) =>
   Effect.gen(function* () {
@@ -1004,6 +1011,7 @@ export const execute = (
       return yield* Console.log(`${behind.length} of ${found.pins.length} pins are behind`)
     yield* steps.apply(root, found)
     yield* steps.refreshLock(root)
+    yield* steps.copySkill(root)
     yield* Console.log(`moved ${behind.length} of ${found.pins.length} pins`)
   })
 

@@ -19,6 +19,7 @@ import {
   routeFor,
   screenAgent,
   type ScreenForm,
+  type SystemScreen,
 } from "../domain/route.ts"
 import { dispatchedTask } from "../domain/t3.ts"
 import {
@@ -333,6 +334,12 @@ const SCREEN_LINE =
 export const HEADLESS_SCREEN_LINE =
   "This machine has no display: you have a headless browser for web pages, and no desktop control."
 
+/** What a screen specialist is told where the system gives agents a screen: which one, and how. */
+export const systemScreenLine = (screen: SystemScreen): string =>
+  screen.kind === "server"
+    ? `Screen capability: this system gives agents a screen of its own, which you use for web pages and desktop apps through the tools mcp__${screen.name}__*. No other browser or desktop control is set up. Report a tool that is missing instead of working around it.`
+    : `Screen capability: this system gives agents a screen of its own, which you use for web pages and desktop apps by running \`${screen.command}\` in a shell. No other browser or desktop control is set up. Report it if you have no shell instead of working around it.`
+
 /**
  * The standing rule every brief carries: the quick checks of what the specialist changed run here,
  * and where the repository has CI the full test suite and the slow checks are left to it. The root
@@ -374,6 +381,7 @@ export const renderPrompt = (
   workTree?: BriefWorkTree,
   methods?: string,
   requested: ReadonlyArray<string> = [],
+  systemScreen?: SystemScreen,
 ): string =>
   [
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
@@ -403,7 +411,13 @@ export const renderPrompt = (
           ),
     ),
     ...(assignment.screen === true
-      ? [isHeadlessScreenAgent(agent) ? HEADLESS_SCREEN_LINE : SCREEN_LINE]
+      ? [
+          systemScreen !== undefined
+            ? systemScreenLine(systemScreen)
+            : isHeadlessScreenAgent(agent)
+              ? HEADLESS_SCREEN_LINE
+              : SCREEN_LINE,
+        ]
       : []),
     CI_RULE_LINE,
     ...(assignment.criteria.length === 0
@@ -460,9 +474,10 @@ export const briefText = (
   workTree?: BriefWorkTree,
   methods?: string,
   requested: ReadonlyArray<string> = [],
+  systemScreen?: SystemScreen,
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested, systemScreen)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

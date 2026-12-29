@@ -23,6 +23,7 @@ export const COMPILE_OPTIONS = ["--compile", "--aot", "--no-compile-runtime"] as
 /** The Blood sources, one pattern each: Bun's scan finds no file through braces that hold a `/`. */
 const NATIVE_SOURCES = [
   "workspace.blood",
+  "package.lock",
   "apps/holyagent/*.blood",
   "pkg/*/*.blood",
   "pkg/*/blood/*.blood",

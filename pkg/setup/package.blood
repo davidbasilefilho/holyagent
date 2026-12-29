@@ -3,5 +3,5 @@ Package {
     name: "setup"
     caps: []
     test_caps: [.Fs, .Env]
-    deps: [Dep { name: "state" }, Dep { name: "toon" }]
+    deps: [Dep { name: "state" }, Dep { name: "toon", source: .Git { url: "https://github.com/davidbasilefilho/toon-blood.git", tag: "v0.1.0" } }]
 }
