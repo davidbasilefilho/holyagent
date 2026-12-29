@@ -17,7 +17,8 @@ import {
   programSource,
 } from "../pkg/integrations/claude/src/aot-source.ts"
 import { NATIVE, PROBE, SYSTEM } from "../pkg/integrations/claude/src/aot.ts"
-import { jsonText, REPOSITORY } from "../pkg/integrations/claude/src/files.ts"
+import { jsonText } from "../pkg/integrations/claude/src/files.ts"
+import { bloodProgram } from "./blood-program.ts"
 
 // The ahead-of-time builds of the plugin's scripts (docs/maintain/aot-builds.md). The workflow runs
 // `source` and `published` once and `compile` on each system.
@@ -88,10 +89,9 @@ export const compile = (folder: string) =>
         .cwd(folder)
         .quiet(),
     )
-    yield* step("cannot build the program in Blood", async () => {
-      await $`bunx --no-install mise run build:blood`.cwd(REPOSITORY).quiet()
-      await copyFile(join(REPOSITORY, "dist/holyagent"), join(folder, native))
-    })
+    yield* step("cannot build the program in Blood", async () =>
+      copyFile(await bloodProgram(), join(folder, native)),
+    )
     const record: AotRecord = {
       id,
       bun: Bun.revision,
