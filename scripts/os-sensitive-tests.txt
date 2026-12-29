@@ -50,6 +50,7 @@ pkg/runtime/tests/cli-output.test.ts
 pkg/lease/tests/both.test.ts
 pkg/state/tests/both.test.ts
 pkg/state/tests/place.test.ts
+pkg/vcs/tests/both.test.ts
 pkg/core/tests/migration-journal.test.ts
 pkg/core/tests/migration-files.test.ts
 pkg/core/tests/migration-files-publish.test.ts

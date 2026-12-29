@@ -559,9 +559,14 @@ describe.each(MODES)("in the mode %s", (mode) => {
       const told = new Set<string>()
       for (let round = 0; round < rounds; round++) {
         const job = start(side, "assignment.create", { ...task(), intentId: id }, 1000, "s1")
+        const [now, whole] = job.stdout.tee()
+        // Half of the writers have made a record, however slow the machine is.
+        const reader = now.getReader()
+        if (round % 2 === 1) await reader.read()
         await Bun.sleep(first + ((round * 7) % 29) * apart)
         job.kill("SIGKILL")
-        for (const made of doneIn(await new Response(job.stdout).text())) told.add(made)
+        reader.releaseLock()
+        for (const made of doneIn(await new Response(whole).text())) told.add(made)
         await job.exited
         // A git that the dead writer started may still finish its commit.
         const next = { id, status: `round ${round}` }
