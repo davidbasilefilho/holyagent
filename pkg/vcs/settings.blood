@@ -87,7 +87,7 @@ priv fn watched_in(text: Option<str>) -> Vec<str> fails { HandOver } {
 
 /// What to say when a branch changes where the records go against the default branch. The change is the user's to decide,
 /// and the notice carries that rule itself.
-priv fn settings_notice(root: str, copy: Copy) -> Option<str> needs { std.sys.Process } fails { HandOver } {
+priv fn settings_notice(root: str, copy: Copy) -> Option<str> needs { std.sys.Process, std.sys.Env } fails { HandOver } {
     let base = answer(root, ["symbolic-ref", "-q", "--short", DEFAULT_BRANCH.clone()]) ?? ""
     if base.is_empty() { return .None }
     let old = watched_in(answer(root, ["show", "$DEFAULT_BRANCH:$CONFIG"]))?

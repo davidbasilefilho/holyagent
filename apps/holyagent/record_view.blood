@@ -1,0 +1,232 @@
+/// The records as the commands show them, without what they do not have.
+namespace holyagent
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct CouncilRow {
+    member: state.Member,
+    role: state.CouncilRole,
+    provider: str,
+    model: str,
+    effort: str,
+    outcome: state.CouncilOutcome,
+    started_at: str,
+    @std.Json(omit_empty)
+    finished_at: Option<str>,
+    result: str,
+}
+
+priv fn council_rows(steps: Option<Vec<state.CouncilStep>>) -> Vec<CouncilRow> {
+    [CouncilRow {
+        member: step.member, role: step.role, provider: step.launch.provider.clone(), model: step.launch.model.clone(),
+        effort: step.launch.effort.clone(), outcome: step.outcome, started_at: step.started_at.clone(),
+        finished_at: step.finished_at.clone(), result: step.result.clone(),
+    } for step in steps.clone() ?? []]
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct IntentView {
+    id: str,
+    revision: u64,
+    state: state.IntentState,
+    @std.Json(omit_empty)
+    status: Option<str>,
+    objective: str,
+    @std.Json(omit_empty)
+    ship: Option<str>,
+    @std.Json(omit_empty)
+    requirements: Vec<str>,
+    @std.Json(omit_empty)
+    goal: Option<state.GoalView>,
+    @std.Json(omit_empty)
+    close_reason: Option<str>,
+    @std.Json(omit_empty)
+    snooze: Option<state.Snooze>,
+    @std.Json(omit_empty)
+    parked: Option<state.Parked>,
+    @std.Json(omit_empty)
+    council: Vec<CouncilRow>,
+    @std.Json(omit_empty)
+    spend: Option<state.Spend>,
+    @std.Json(omit_empty)
+    branches: Vec<str>,
+    @std.Json(omit_empty)
+    pulls: Vec<core.PullRow>,
+    @std.Json(omit_empty)
+    notes_on_this_machine: Vec<core.IntentNote>,
+    @std.Json(omit_empty)
+    notice: Option<str>,
+    @std.Json(omit_empty)
+    dropped: Vec<str>,
+    @std.Json(omit_empty)
+    unremoved: Vec<str>,
+}
+
+/// An Intent alone. What belongs to it is for the caller to add.
+priv fn intent_view(it: state.Intent) -> IntentView {
+    IntentView {
+        id: it.id.clone(), revision: it.revision, state: it.state, status: it.status.clone(), objective: it.objective.clone(),
+        ship: it.ship.clone(), requirements: it.requirements.clone(), goal: it.goal.clone().map({ move goal => goal.view() }),
+        close_reason: it.close_reason.clone(), snooze: it.snooze.clone(), parked: it.parked.clone(), council: council_rows(it.council),
+        spend: .None, branches: [], pulls: [], notes_on_this_machine: [], notice: .None, dropped: [], unremoved: [],
+    }
+}
+
+/// An Assignment in a list. `agent` and `launch` are null when nobody knows them.
+@derive(std.Json)
+priv struct AssignmentRow {
+    id: str,
+    role: str,
+    task: state.RoleTask,
+    state: state.AssignmentState,
+    rev: u64,
+    accepted: bool,
+    agent: Option<str>,
+    launch: Option<str>,
+    objective: str,
+    @std.Json(omit_empty)
+    spend: Option<state.Usage>,
+}
+
+priv fn assignment_row(it: state.Assignment) -> AssignmentRow {
+    AssignmentRow {
+        id: it.id.clone(), role: it.role_name(), task: it.role_task, state: it.state, rev: it.intent_revision, accepted: it.acceptance.is_some(),
+        agent: it.runner(), launch: it.launch_name(), objective: state.one_line(it.objective), spend: .None,
+    }
+}
+
+@derive(std.Json)
+priv struct RoleView {
+    says: str,
+    name: str,
+    kind: state.AgentKind,
+    @std.Json(omit_empty)
+    focus: Option<str>,
+}
+
+@derive(std.Json)
+priv struct LaunchView {
+    @std.Json(omit_empty)
+    tier: Option<state.Tier>,
+    @std.Json(omit_empty)
+    kind: Option<state.AgentKind>,
+    @std.Json(omit_empty)
+    host: Option<state.Host>,
+    model: str,
+    effort: str,
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct AssignmentView {
+    id: str,
+    intent: str,
+    revision: u64,
+    role: std.json.Value,
+    task: state.RoleTask,
+    state: state.AssignmentState,
+    objective: str,
+    @std.Json(omit_empty)
+    scope: Vec<str>,
+    @std.Json(omit_empty)
+    constraints: Vec<str>,
+    criteria: Vec<state.Criterion>,
+    @std.Json(omit_empty)
+    evidence: Vec<str>,
+    @std.Json(omit_empty)
+    paths: Vec<str>,
+    @std.Json(omit_empty)
+    operational_resources: Vec<state.OperationalResource>,
+    @std.Json(omit_empty)
+    depends_on: Vec<str>,
+    @std.Json(omit_empty)
+    independent_from: Vec<str>,
+    @std.Json(omit_empty)
+    follow_up_of: Option<str>,
+    @std.Json(omit_empty)
+    serves: Vec<str>,
+    @std.Json(omit_empty)
+    screen: Option<bool>,
+    @std.Json(omit_empty)
+    agent: Option<str>,
+    @std.Json(omit_empty)
+    launch: Option<std.json.Value>,
+    @std.Json(omit_empty)
+    dispatched_tier: Option<state.Tier>,
+    @std.Json(omit_empty)
+    raise_reason: Option<str>,
+    @std.Json(omit_empty)
+    started_at: Option<str>,
+    @std.Json(omit_empty)
+    finished_at: Option<str>,
+    @std.Json(omit_empty)
+    result: Option<str>,
+    @std.Json(omit_empty)
+    spend: Option<state.Usage>,
+    @std.Json(omit_empty)
+    snooze: Option<state.Snooze>,
+    @std.Json(omit_empty)
+    council: Vec<CouncilRow>,
+    @std.Json(omit_empty)
+    acceptance: Option<AcceptanceView>,
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct AcceptanceView {
+    revision: u64,
+    @std.Json(omit_empty)
+    carried_from: Option<u64>,
+    rationale: str,
+    @std.Json(omit_empty)
+    criteria: Vec<state.CriterionSupport>,
+    @std.Json(omit_empty)
+    evidence: Vec<state.EvidenceSupport>,
+    @std.Json(omit_empty)
+    goal: Vec<state.CriterionSupport>,
+}
+
+/// A value inside another that is a text in some records and an object in others.
+priv fn json_value<T: std.Json>(value: T) -> std.json.Value { std.json.Value.parse(std.json.encode(value)) ?? .Null }
+
+/// What an Assignment ran on in full. A record of an earlier version says it in another way, which the JavaScript reads.
+priv fn launch_view(it: state.Assignment) -> Option<std.json.Value> fails { core.NotHere } {
+    let .Some(who) = it.specialist else { return .None }
+    let name = it.launch_name() ?? ""
+    let is_named = who.tier.is_some() && who.kind.is_some()
+    if who.direct == .Some(true) || (who.host.is_none() && !is_named) { return .Some(json_value(name)) }
+    if who.host.is_none() && name.ends_with(" unknown") { fail core.NotHere {} }
+    .Some(json_value(LaunchView {
+        tier: who.tier, kind: who.kind, host: who.host, model: who.model.clone() ?? "unknown", effort: who.effort.clone() ?? "unknown",
+    }))
+}
+
+priv fn assignment_view(it: state.Assignment) -> AssignmentView fails { core.NotHere } {
+    let who = it.specialist
+    let role = if it.role is .Some(role) {
+        json_value(RoleView { says: it.role_name(), name: role.name.clone(), kind: role.kind, focus: role.focus.clone() })
+    } else { json_value(it.role_name()) }
+    let view = AssignmentView {
+        id: it.id.clone(), intent: it.intent_id.clone(), revision: it.intent_revision, role, task: it.role_task, state: it.state,
+        objective: it.objective.clone(), scope: it.scope.clone(), constraints: it.constraints.clone(), criteria: it.criteria.clone(),
+        evidence: it.evidence.clone(), paths: it.ownership_paths.clone(), operational_resources: it.operational_resources.clone() ?? [],
+        depends_on: it.dependencies.clone(), independent_from: it.independent_from.clone(), follow_up_of: it.follow_up_of.clone(),
+        serves: it.serves.clone() ?? [], screen: it.screen, agent: it.runner(), launch: launch_view(it)?, dispatched_tier: .None,
+        raise_reason: .None, started_at: .None, finished_at: .None, result: it.result.clone(), spend: it.usage.clone(),
+        snooze: it.snooze.clone(), council: council_rows(it.council), acceptance: .None,
+    }
+    if who is .Some(one) {
+        view.dispatched_tier = one.dispatched_tier
+        view.raise_reason = one.raise_reason.clone()
+        view.started_at = .Some(one.started_at.clone())
+        view.finished_at = one.finished_at.clone()
+    }
+    if it.acceptance is .Some(found) {
+        view.acceptance = .Some(AcceptanceView {
+            revision: found.revision, carried_from: found.carried_from, rationale: found.rationale.clone(), criteria: found.criteria.clone(),
+            evidence: found.evidence.clone(), goal: found.goal.clone() ?? [],
+        })
+    }
+    view
+}

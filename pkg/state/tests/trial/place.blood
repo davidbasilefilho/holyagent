@@ -115,7 +115,7 @@ priv fn place_answer(folder: str, home: str, name: str, input: str) -> str needs
         state.HandOver { reason, .. } => "hand-over $reason"
         state.Damaged { path, reason } => "damaged $path: $reason"
         state.Locked { path } => "locked $path"
-        state.NoCommit { reason } => "no-commit $reason"
+        state.NoCommit { reason, .. } => "no-commit $reason"
         state.NoPlace { reason } => "no-place $reason"
         std.json.Bad { .. } => "refused the input"
         std.sys.IoError { path, kind } => "failed $path: ${kind.message()}"

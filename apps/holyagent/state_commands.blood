@@ -1,0 +1,77 @@
+/// The commands of `holyagent-cli state`.
+namespace holyagent
+
+/// What became of a choice of the mode or of the branch.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct ChoiceView {
+    @std.Json(omit_empty)
+    unresolved: Option<str>,
+    previous: str,
+    @std.Json(omit_empty)
+    not_persisted: Option<str>,
+    @std.Json(omit_empty)
+    written: Option<str>,
+    @std.Json(omit_empty)
+    overridden: Option<str>,
+    project_file: str,
+}
+
+/// The choice of `value`, as the call gave it, for the setting `name`.
+priv fn choice_of(name: str, value: str, scope: state.Whose, previous: str, is_overridden: bool) -> ChoiceView {
+    ChoiceView {
+        unresolved: .None, previous: previous.clone(), not_persisted: .None,
+        written: .Some(if scope == .Clone { "this clone's git config" } else { "your global git config, for this project" }),
+        overridden: if is_overridden { .Some("this clone's own setting outranks it") } else { .None },
+        project_file: "for everyone, set \"$name\": \"$value\" under \"vcs\" in .holyagent/config.json on the default branch through a PR",
+    }
+}
+
+/// What is in effect, and the choice after it, if one was made.
+priv fn setting_answer<T: std.Json>(view: Option<T>, choice: Option<ChoiceView>) -> Answer {
+    let all: Vec<(str, toon.Value)> = []
+    for part in [toon_of(view), toon_of(choice)] {
+        if part is .Object(fields) { for key in fields.keys_view() { all.push((key.clone(), fields.get_cloned(key) ?? .Null)) } }
+    }
+    .Printed(record_of(move all))
+}
+
+priv fn mode_answer(context: core.Context, given: Option<str>, scope: state.Whose) -> Answer
+    needs { RecordHost } fails { core.NotHere, core.Failure, std.sys.IoError, state.NoPlace, state.Locked, state.HandOver, state.Obstacle } {
+    let .Some(word) = given else { return setting_answer(context.state_mode(core.ModeInput { mode: .None, scope })?.view, .None) }
+    let found = context.state_mode(core.ModeInput { mode: .Some(named_as<state.Mode>(word)?), scope })?
+    let choice: Option<ChoiceView> = .None
+    if found.change is .Some(change) {
+        let told = choice_of("stateMode", word, scope, json_value(change.previous).as_str() ?? "", change.overridden)
+        told.unresolved = found.unresolved.clone()
+        if change.not_persisted is .Some(why) { told = ChoiceView { not_persisted: .Some(why.clone()), written: .None, overridden: .None, ..told } }
+        choice = .Some(told)
+    }
+    setting_answer(found.view, choice)
+}
+
+priv fn branch_answer(context: core.Context, given: Option<str>, scope: state.Whose) -> Answer
+    needs { RecordHost } fails { core.Failure, std.sys.IoError, state.NoPlace, state.Locked, state.Obstacle } {
+    let found = context.state_branch(core.BranchInput { branch: given.clone(), scope })?
+    let choice: Option<ChoiceView> = .None
+    if found.change is .Some(change) {
+        choice = .Some(ChoiceView { unresolved: found.unresolved.clone(), ..choice_of("stateBranch", given ?? "", scope, change.previous, change.overridden) })
+    }
+    setting_answer(found.view, choice)
+}
+
+/// Answers a call of `holyagent-cli state`. `words` are the ones after `name`.
+priv fn state_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, core.Failure, std.sys.IoError, state.NoPlace, state.Locked, state.HandOver, state.Obstacle, state.NoCommit } {
+    if name == "sync" {
+        let _ = read_arguments(words, Takes {})?
+        return .Printed(toon_of(context.sync_state()?))
+    }
+    let it = read_arguments(words, Takes { one: ["scope"] }, 1)?
+    let scope = if it.value("scope") is .Some(word) { named_as<state.Whose>(word)? } else { state.Whose.User }
+    match name {
+        "mode" => mode_answer(context, it.first(), scope)?,
+        "branch" => branch_answer(context, it.first(), scope)?,
+        _ => fail core.NotHere {},
+    }
+}

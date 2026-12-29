@@ -306,6 +306,7 @@ describe("the program in Blood", () => {
       expect.arrayContaining([
         "workspace.blood",
         "apps/holyagent/main.blood",
+        "pkg/core/blood/context.blood",
         "pkg/lease/run.blood",
       ]),
     )
@@ -362,7 +363,7 @@ describe("the program in Blood", () => {
     expect(await answers(data)).toBe("JavaScript")
   })
 
-  test("answers lease in the shell of a session, and leaves the rest to the JavaScript", async () => {
+  test("answers in the shell of a session, and leaves the rest to the JavaScript", async () => {
     const folder = await plugin("claude/plugins/cache/market.one/holyagent/1", site)
     const plain = await plugin("claude/plugins/cache/market/holyagent/1", site)
     await Effect.runPromise(
@@ -386,7 +387,9 @@ describe("the program in Blood", () => {
     expect(await says(["lease", "status"])).toStartWith("running: []\n")
     expect(await says(["lease", "run", "--", "echo", "a  b"])).toBe("a  b\n")
     expect(await says(["lease", "help"])).toBe(JAVASCRIPT)
-    expect(await says(["status"])).toBe(JAVASCRIPT)
+    expect(await says(["note", "list"])).toBe("notes: []\n")
+    expect(await says(["status", "--help"])).toBe(JAVASCRIPT)
+    expect(await says(["plan"])).toBe(JAVASCRIPT)
     expect(await says(["lease", "status"], plain, { HOLYAGENT_AOT: "off" })).toBe(JAVASCRIPT)
     expect(await says(["lease", "status"], folder)).toBe(JAVASCRIPT)
   })
