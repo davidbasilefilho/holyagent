@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./drgcej76.js";
+} from "./cvavnwm3.js";
 import {
   enabledPiProviders
 } from "./y4z2g5h2.js";
@@ -176,11 +176,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./bhr6f2m0.js";
+} from "./3hprjbew.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./0721x25q.js";
+} from "./5pqw5z7p.js";
 import"./0vmwh0k5.js";
 import"./zgf5gqcc.js";
 import {
@@ -208,7 +208,7 @@ import {
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./e40f1grw.js";
+} from "./2y4djmaz.js";
 import {
   AGY_PLUGIN,
   agyUserTarget,
