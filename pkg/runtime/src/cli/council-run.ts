@@ -10,7 +10,11 @@ import {
   reviewPrompt,
 } from "@holyagent/core/council/prompt.ts"
 import { scoreReview } from "@holyagent/core/council/scorecard.ts"
-import { addAssignmentCouncilStep, addIntentCouncilStep } from "@holyagent/core/domain/council.ts"
+import {
+  addAssignmentCouncilStep,
+  addIntentCouncilStep,
+  withNeutralResult,
+} from "@holyagent/core/domain/council.ts"
 import type { Intent } from "@holyagent/core/domain/intent.ts"
 import { findAssignment, findIntent, requireOpen } from "@holyagent/core/domain/project.ts"
 import type { IntendedLaunch } from "@holyagent/core/domain/route.ts"
@@ -251,11 +255,11 @@ export const runAssignmentMember = (call: Call) =>
                 ),
               )
               yield* Effect.uninterruptible(
-                call.update((snapshot) =>
+                call.update((snapshot, reports) =>
                   addAssignmentCouncilStep(
                     snapshot.project,
                     assignment.id,
-                    stepOf(launch, role, run),
+                    withNeutralResult(stepOf(launch, role, run), reports),
                   ),
                 ),
               )
@@ -328,8 +332,12 @@ export const runIntentMember = (
                 ),
               )
               yield* Effect.uninterruptible(
-                call.update((current) =>
-                  addIntentCouncilStep(current.project, intent.id, stepOf(launch, "opine", run)),
+                call.update((current, reports) =>
+                  addIntentCouncilStep(
+                    current.project,
+                    intent.id,
+                    withNeutralResult(stepOf(launch, "opine", run), reports),
+                  ),
                 ),
               )
               return printed(intent.id, launch, "opine", run)

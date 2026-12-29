@@ -292,6 +292,8 @@ priv fn Writer.write_hillclimb(
         return (record, false)
     }
     let text = text_in_file(record)
+    let before = if earlier is .Some(saved) { text_in_file(saved.record) } else { "" }
+    if w.person()? is .Some(who) && who.added(before, text) is .Some((field, fact)) { fail Refused.PersonalFact { field, fact } }
     let folder = std.path.join(w.place.directory, "hillclimbs")
     std.sys.Fs.make_dir_all(folder)?
     std.sys.Fs.write_atomic(std.path.join(folder, "${record.name}.json"), text)?

@@ -41,6 +41,9 @@ import {
   SetupFailure
 } from "./thgc8btc.js";
 import {
+  looksLikeAgent
+} from "./9hmxey9x.js";
+import {
   transform,
   decodeUnknownEffect,
   encodeEffect,
@@ -139,6 +142,221 @@ var currentModel = (id) => {
   return id;
 };
 
+var BEFORE = String.raw`(?<![\w.~-])`;
+var AFTER = String.raw`(?![\w-]|\.[\w-])`;
+var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+var usableHome = (home) => {
+  const trimmed = (home ?? "").replace(/\/+$/, "");
+  return trimmed.startsWith("/") ? trimmed : undefined;
+};
+var homeSwapper = (env) => {
+  const home = usableHome(env["HOME"]);
+  if (home === undefined)
+    return (text) => text;
+  const pattern = new RegExp(`${BEFORE}${escapeRegExp(home)}${AFTER}`, "g");
+  return (text) => text.replace(pattern, "~");
+};
+var recordSwapper = (env, root) => {
+  const home = homeSwapper(env);
+  const found = usableHome(root);
+  if (found === undefined || home(found) === "~")
+    return home;
+  const roots = [...new Set([found, home(found)])].map(escapeRegExp);
+  const inside = new RegExp(String.raw`${BEFORE}(?:${roots.join("|")})/+(?=[\w.@-])`, "g");
+  return (text) => home(text.replace(inside, ""));
+};
+var mapStrings = (value, swap) => typeof value === "string" ? swap(value) : Array.isArray(value) ? value.map((item) => mapStrings(item, swap)) : typeof value === "object" && value !== null ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, mapStrings(item, swap)])) : value;
+var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, root));
+
+var FACT_WORDS = {
+  home: "a home folder of a person",
+  email: "an email address",
+  name: "the name git has for the person here"
+};
+var FACT_ADVICE = {
+  home: "write the path from the root of the project, or with ~ for the home folder",
+  email: "leave it out, or say what the person does in the project",
+  name: 'leave it out, or write "the maintainer"'
+};
+var NEUTRAL = { home: "~", email: "[email]", name: "[name]" };
+var LISTS = {
+  accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),
+  examples: "agent alice bob claude codex dev name you".split(" "),
+  locals: "claude do-not-reply donotreply git me name no-reply noreply someone user username you".split(" "),
+  domains: "company domain example noreply".split(" "),
+  files: "conf css diff gif html jpeg jpg js json jsx lock md mjs mount patch png py rs service sh slice socket svg target timer toml ts tsx txt webp yaml yml".split(" "),
+  hosts: "example internal invalid lan local localhost test".split(" "),
+  names: "admin agent developer holyagent root runner test tester ubuntu user username".split(" ")
+};
+var lower = (text) => text.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+var at = (text, index) => text[index] ?? " ";
+var isLetter = (c) => /[\w\u0080-\uffff]/.test(c);
+var hasAt = (text, index, word, exact) => exact ? text.startsWith(word, index) : lower(text.slice(index, index + word.length)) === lower(word);
+var startsPath = (text, index) => {
+  const before = at(text, index - 1);
+  if (before === "/")
+    return text.slice(0, index).endsWith("file://");
+  return !isLetter(before) && !".~-})>".includes(before);
+};
+var goesOn = (text, index) => {
+  const next = at(text, index);
+  const after = at(text, index + 1);
+  return isLetter(next) || next === "-" || next === "." && (isLetter(after) || after === "-");
+};
+var homeEnd = (text, index) => {
+  const pattern = /\/(?:home|Users)\/(\w[\w.-]*)/y;
+  pattern.lastIndex = index;
+  const name = pattern.exec(text)?.[1];
+  return name === undefined || name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name)) ? undefined : pattern.lastIndex;
+};
+var isMailDomain = (domain) => {
+  const labels = domain.split(".");
+  const last = labels.at(-1) ?? "";
+  return labels.length > 1 && /^[a-z]{2,}$/.test(last) && !LISTS.hosts.includes(last) && labels.every((label) => label !== "" && !LISTS.domains.includes(label));
+};
+var addressAt = (text, index) => {
+  let from = index;
+  while (from > 0 && /[\w.%+-]/.test(at(text, from - 1)))
+    from -= 1;
+  while (from < index && ".%+-".includes(at(text, from)))
+    from += 1;
+  let to = index + 1;
+  while (/[A-Za-z\d.-]/.test(at(text, to)))
+    to += 1;
+  while (to > index + 1 && ".-".includes(at(text, to - 1)))
+    to -= 1;
+  if (from === index || isLetter(at(text, to)) || at(text, to) === "@")
+    return;
+  if (at(text, to) === ":" && !`	 \r
+`.includes(at(text, to + 1)))
+    return;
+  for (let start = from - 1;start >= 0 && !`	 \r
+"'\`(<[,`.includes(at(text, start)); start -= 1)
+    if ("/@".includes(at(text, start)))
+      return;
+  const domain = lower(text.slice(index + 1, to));
+  return LISTS.locals.includes(lower(text.slice(from, index))) || LISTS.files.includes(domain.split(".").at(-1) ?? "") || !isMailDomain(domain) ? undefined : { fact: "email", from, to };
+};
+var knownAddressAt = (text, index, email) => {
+  const from = index - email.indexOf("@");
+  const to = from + email.length;
+  if (from < 0 || !hasAt(text, from, email, false))
+    return;
+  const before = at(text, from - 1);
+  return isLetter(before) || ".%+-@".includes(before) || goesOn(text, to) ? undefined : { fact: "email", from, to };
+};
+var hasNameAt = (text, index, name) => {
+  const single = !name.includes(" ");
+  if (!hasAt(text, index, name, single))
+    return false;
+  const before = at(text, index - 1);
+  const end = index + name.length;
+  if (isLetter(before) || "/.@~-".includes(before) || goesOn(text, end))
+    return false;
+  if ("/@".includes(at(text, end)))
+    return false;
+  return !single || !/^[A-Z]/.test(name) || /[A-Za-z,] $/.test(text.slice(0, index));
+};
+var personalHome = (path) => {
+  const home = usableHome(path);
+  const nobody = LISTS.accounts.some((each) => home === `/home/${each}` || home === `/Users/${each}`);
+  return nobody || !home?.slice(1).includes("/") ? undefined : home;
+};
+var personalName = ({ name: said, email, address }) => {
+  const name = said.replace(/\s+/g, " ").trim();
+  if (looksLikeAgent({ name, email }))
+    return;
+  if (name.includes(" "))
+    return name;
+  const word = name.toLowerCase();
+  const parts = address.toLowerCase().split(/[/:@]/);
+  return name.length < 4 || LISTS.names.includes(word) || parts.includes(word) || parts.includes(`${word}.git`) ? undefined : name;
+};
+var personalEmail = ({ name, email: said }) => {
+  const email = said.trim();
+  const index = email.indexOf("@");
+  return index < 1 || looksLikeAgent({ name, email }) || email.slice(0, index).toLowerCase().includes("reply") || !isMailDomain(email.slice(index + 1).toLowerCase()) ? undefined : email;
+};
+var personOf = (known) => ({
+  home: personalHome(known.home),
+  name: personalName(known),
+  email: personalEmail(known)
+});
+var find = (person, text) => {
+  const { home, name, email } = person;
+  const found = [];
+  const next = (index) => {
+    const c = text[index];
+    if (c === "/") {
+      if (!startsPath(text, index))
+        return;
+      if (home !== undefined && text.startsWith(home, index) && !goesOn(text, index + home.length))
+        return { fact: "home", from: index, to: index + home.length };
+      const to = homeEnd(text, index);
+      return to !== undefined && text[to] === "/" ? { fact: "home", from: index, to } : undefined;
+    }
+    if (c === "@")
+      return (email === undefined ? undefined : knownAddressAt(text, index, email)) ?? addressAt(text, index);
+    return name !== undefined && hasNameAt(text, index, name) ? { fact: "name", from: index, to: index + name.length } : undefined;
+  };
+  for (let index = 0;index < text.length; ) {
+    const one = next(index);
+    if (one !== undefined)
+      found.push(one);
+    index = one?.to ?? index + 1;
+  }
+  return found;
+};
+var neutral = (person, text) => {
+  const found = find(person, text);
+  let written = "";
+  let from = 0;
+  for (const one of found) {
+    written += text.slice(from, one.from) + NEUTRAL[one.fact];
+    from = one.to;
+  }
+  return { text: written + text.slice(from), facts: found.map(({ fact }) => fact) };
+};
+var UNJUDGED = new Set(["operationalResources", "ownershipPaths", "slug"]);
+var textsOf = (value, field = "") => {
+  if (typeof value === "string")
+    return [{ field, text: value }];
+  if (Array.isArray(value))
+    return value.flatMap((item) => textsOf(item, field));
+  if (typeof value !== "object" || value === null)
+    return [];
+  return Object.entries(value).flatMap(([key, item]) => UNJUDGED.has(key) ? [] : textsOf(item, field === "" ? key : `${field}.${key}`));
+};
+var addedFact = (person, before, now) => {
+  const suspects = textsOf(now).filter(({ text }) => find(person, text).length > 0);
+  if (suspects.length === 0)
+    return;
+  const earlier = textsOf(before);
+  for (const { field, text } of suspects) {
+    if (earlier.some((old) => old.text === text))
+      continue;
+    for (const { fact, from, to } of find(person, text))
+      if (!earlier.some((old) => old.field === field && old.text.includes(text.slice(from, to))))
+        return { field, fact };
+  }
+  return;
+};
+var reportsFor = (person) => {
+  const seen = new Set;
+  return {
+    form: (text) => person === undefined ? text : neutral(person, text).text,
+    neutral: (text) => {
+      if (person === undefined)
+        return text;
+      const said = neutral(person, text);
+      for (const fact of said.facts)
+        seen.add(fact);
+      return said.text;
+    },
+    notice: () => seen.size === 0 ? undefined : `The report named ${[...seen].map((fact) => FACT_WORDS[fact]).join(" and ")}; the record is published with the project, so it has a neutral word there`
+  };
+};
+
 var SHIP_WORDS = ["future", "whenever"];
 var RELEASE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 var SHIP_RULE = "a release version such as 0.5.1, future (a later release, not chosen yet) or whenever (no priority, when there is time)";
@@ -179,6 +397,12 @@ class InvalidDraft extends TaggedError("InvalidDraft") {
 class MissingOwnership extends TaggedError("MissingOwnership") {
   get message() {
     return `${this.roleTask} writes, so it needs an ownership path or operational resource`;
+  }
+}
+
+class PersonalFact extends TaggedError("PersonalFact") {
+  get message() {
+    return `${this.field} names ${FACT_WORDS[this.fact]}, and the record is published with the project: ${FACT_ADVICE[this.fact]}`;
   }
 }
 
@@ -335,6 +559,10 @@ var CouncilStep = Struct({
     return "launch needs a provider, a model and an effort";
   return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
 }));
+var withNeutralResult = (step, reports) => ({
+  ...step,
+  result: reports.neutral(step.result)
+});
 var addAssignmentCouncilStep = (project, assignmentId, input) => gen(function* () {
   const step = yield* decodeInput(CouncilStep, input);
   const current = yield* findAssignment(project, assignmentId);
@@ -1916,4 +2144,4 @@ var compactionWindowDefaulted = fn("compactionWindowDefaulted")(function* (env, 
   return !named.some(Boolean);
 });
 
-export { SettingRefused, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, problemsOf, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, orchestrationOrder, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };
+export { SettingRefused, recordSwapper, asRecordText, personOf, addedFact, reportsFor, Ship, compareShip, UnknownRecord, DuplicateRecord, InvalidPath, InvalidDraft, MissingOwnership, PersonalFact, StaleRevision, IntentClosed, IntentHasOpenWork, InvalidTransition, DirectStartRefused, OwnershipConflict, OverBudget, DependencyNotAccepted, InsufficientAcceptance, SpecialistMismatch, SpecialistNotRecorded, CriterionLocked, CriteriaChangeNotMaterial, AdditionWithoutWhy, UnknownCriterion, BaselineAlreadyRecorded, NoGoalCriteria, ShipRequired, problemsOf, decodeInput, Text, Revision, Timestamp, TextList, findIntent, findAssignment, requireOpen, requireLive, CouncilRole, CouncilStep, withNeutralResult, addAssignmentCouncilStep, addIntentCouncilStep, ROLE_DOMAIN, DOMAIN_ORDER, orchestrationOrder, MINIMAX_PROVIDER_ID, ZAI_PROVIDER_ID, OPENCODE_GO_PROVIDER_ID, StateMode, STATE_MODE_KEY, STATE_BRANCH_KEY, parseStateMode, FFF_RETIRED_SETTINGS, commandSpecifier, inRange, PI_PACKAGE_VERSIONS, piPackageSpecifier, piPackageSource, CAPABILITY_FORMS, BILLION_CONTEXT_FILE, PI_SETTINGS_FILE, SUBAGENTS_SETTINGS_FILE, PI_FFF_FILE, T3_PREFIX, T3_VISUAL_TOOLS, RETIRED_COMPUTER_USE_SETTINGS, BROWSE_PACKAGE, CAPABILITIES, formContent, formNeeds, serversWithheld, unavailableIn, enabledCapabilities, capabilityPackages, managedCapabilityPackages, PiProvider, Thinking, PROVIDER_ROUTES, defaultRootRoute, profileRoute, Config, ConfigFile, defaultConfig, valueAt, userLocksOff, isUserOnly, lockedOffValue, withoutUserOnly, readConfigFile, readConfigLayers, mergeConfigLayers, loadConfigWithSource, loadConfig, decodeConfigFile, added, present, skipped, hint, failed, show3, pass, fail, fileOperation, isJsonObject, fileExists, readJsonObject, readJsonObjectSnapshot, readJsonText, decodeJsonObject, removeFileIfUnchanged, writeJsonObject, writeJsonObjectIfUnchanged, applyDefaults, GIT_ANSWERS, COMPACTION_ANSWERS, readRecorded, addRecorded, clearRecorded, listRecordedPackages, addRecordedPackage, removeRecordedPackages, removeRecorded, MARKETPLACE, PLUGIN_ID, cloudPluginDefaults, cloudPluginNote, cloudSetupLine, CLOUD_SETUP_COMMAND, CODEX_CLOUD_SETUP_COMMAND, cloudFix, CACHE_TTLS, DEFAULT_CACHE_TTL, ROOT_EFFORT_WORDS, HISTORY_KEY, HISTORY_DAYS, COMPACTION_KEYS, compactionAnswered, mergeUserSettings, take, undoUserSettings, missingSettingKeys, outdatedSettings, compactionOverride };

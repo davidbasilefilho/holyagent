@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve } from "node:path"
 import { Clock, Data, Effect, Schema } from "effect"
 
 import { loadConfig, loadConfigWithSource } from "../config/load.ts"
-import { accept as acceptDomain } from "../domain/acceptance.ts"
+import { accept as acceptDomain, type AcceptanceInput } from "../domain/acceptance.ts"
 import {
   type Assignment,
   AssignmentDraft,
@@ -25,6 +25,7 @@ import {
   record as recordDomain,
   startDirect,
 } from "../domain/lifecycle.ts"
+import type { Reports } from "../domain/personal-fact.ts"
 import { recordSwapper } from "../domain/portable-text.ts"
 import { Revision } from "../domain/primitives.ts"
 import { findAssignment, findIntent, type Project } from "../domain/project.ts"
@@ -810,6 +811,28 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
     }),
   )
 
+/** The acceptance with what it quotes from the report as `reports` takes it in. */
+const withNeutralSupport = (draft: AcceptanceInput, reports: Reports): AcceptanceInput => {
+  const said = <A extends { readonly support: string }>(rows: ReadonlyArray<A>) =>
+    rows.map((row) => ({ ...row, support: reports.neutral(row.support) }))
+  return {
+    ...draft,
+    criteria: said(draft.criteria),
+    evidence: said(draft.evidence),
+    ...(draft.goal === undefined ? {} : { goal: said(draft.goal) }),
+  }
+}
+
+/** The changed Assignment, with the notice that goes with the answer where there is one. */
+const withNotice = ({
+  assignment,
+  notice,
+}: {
+  readonly assignment: Assignment
+  readonly notice: string | undefined
+}): Assignment & { readonly notice?: string } =>
+  notice === undefined ? assignment : { ...assignment, notice }
+
 /** Closes an Assignment, optionally validating report evidence and accepting it. */
 export const close = (context: Context, input: typeof schemas.close.Encoded) =>
   Effect.gen(function* () {
@@ -860,35 +883,39 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       // and labels in the same form (`fold`), so a criterion that names a local path is still
       // accepted.
       const portable = recordSwapper(context.env, root)
-      return update((snapshot) =>
+      return update((snapshot, reports) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
           const acceptance =
             request.accept === undefined
               ? undefined
-              : yield* acceptanceFrom(
-                  found,
-                  portable(result),
-                  portable(request.accept),
-                  false,
-                  yield* servedGoal(snapshot.project, found),
-                  portable,
+              : withNeutralSupport(
+                  yield* acceptanceFrom(
+                    found,
+                    portable(result),
+                    portable(request.accept),
+                    false,
+                    yield* servedGoal(snapshot.project, found),
+                    portable,
+                  ),
+                  reports,
                 )
           const usage = yield* spentBy(context, found)
-          return yield* closeAssignment(
+          const closed = yield* closeAssignment(
             snapshot.project,
             snapshot.specialists,
             request.id,
             {
               outcome,
-              result: portable(result),
+              result: reports.neutral(portable(result)),
               ...(acceptance === undefined ? {} : { accept: acceptance }),
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
+          return { ...closed, notice: reports.notice() }
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment))
+      ).pipe(Effect.map(withNotice))
     })
   })
 
@@ -901,34 +928,42 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
       // Written as in `close`, with the declared criteria and labels matched in the same form.
       const portable = recordSwapper(context.env, root)
       const report = request.report === undefined ? undefined : portable(request.report)
-      return update((snapshot) =>
+      return update((snapshot, reports) =>
         Effect.gen(function* () {
           const found = yield* findAssignment(snapshot.project, request.id)
-          const acceptance = yield* acceptanceFrom(
-            found,
-            report ?? found.result ?? "",
-            portable(request.rationale),
-            request.carryForward ?? false,
-            yield* servedGoal(snapshot.project, found),
-            portable,
+          const acceptance = withNeutralSupport(
+            yield* acceptanceFrom(
+              found,
+              report ?? found.result ?? "",
+              portable(request.rationale),
+              request.carryForward ?? false,
+              yield* servedGoal(snapshot.project, found),
+              // The report that is kept may have lost what a criterion of an older record still says.
+              (text) => reports.form(portable(text)),
+            ),
+            reports,
           )
           if (report === undefined)
-            return yield* acceptDomain(snapshot.project, request.id, acceptance)
+            return {
+              ...(yield* acceptDomain(snapshot.project, request.id, acceptance)),
+              notice: reports.notice(),
+            }
           const usage = yield* spentBy(context, found)
-          return yield* closeAssignment(
+          const closed = yield* closeAssignment(
             snapshot.project,
             snapshot.specialists,
             request.id,
             {
               outcome: "Succeeded",
-              result: report,
+              result: reports.neutral(report),
               accept: acceptance,
               ...(usage === undefined ? {} : { usage }),
             },
             at,
           )
+          return { ...closed, notice: reports.notice() }
         }),
-      ).pipe(Effect.map(({ assignment }) => assignment))
+      ).pipe(Effect.map(withNotice))
     })
   })
 

@@ -1,7 +1,7 @@
 import { Clock, Effect } from "effect"
 
 import { resolveIntent, type Unauthorized } from "../api/context.ts"
-import type { Snapshot, StateChange, updateState } from "../state/store.ts"
+import type { StateChange, Transition, updateState } from "../state/store.ts"
 
 /** Trusted state adapter used to record a completed VCS operation. */
 export type VcsState = {
@@ -9,7 +9,7 @@ export type VcsState = {
   /** Optional host-provided state reader; absent uses the normal state store. */
   readonly read?: () => ReturnType<typeof readOpenState>
   readonly update: <A extends StateChange, E>(
-    transition: (snapshot: Snapshot) => Effect.Effect<A, E>,
+    transition: Transition<A, E>,
   ) => ReturnType<typeof updateState<A, E | Unauthorized>>
 }
 const nowIso = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis).toISOString()))

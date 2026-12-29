@@ -262,6 +262,7 @@ var ERROR_NAMES = [
   "PatchFileError",
   "PatchPathError",
   "PatchSyntaxError",
+  "PersonalFact",
   "PiRecordMissing",
   "ProtocolError",
   "ProviderInvalid",
