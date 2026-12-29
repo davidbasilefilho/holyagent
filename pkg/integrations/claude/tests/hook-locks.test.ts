@@ -104,6 +104,7 @@ const WRITER = {
   objective: "Build the parser",
   criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
   ownershipPaths: ["src/parser.ts"],
+  decides: "how tokens are split",
 }
 
 /** A repository with an Intent and one dispatched Assignment, in the state mode `mode`. */

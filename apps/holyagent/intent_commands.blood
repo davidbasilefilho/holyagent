@@ -176,8 +176,13 @@ priv fn show_intent(context: core.Context, words: Vec<str>) -> Answer
     let it = read_arguments(words, Takes { switches: ["status"] }, 1)?
     let found = context.show_intent(core.Choice { id: it.first() })?
     let intent = found.intent
-    if it.has("status") { return .Plain(if intent.status is .Some(text) { without_end(text) } else { "no status recorded" }) }
+    if it.has("status") {
+        // Not among the lines of the status, which a caller may edit and give back.
+        if found.status_at is .Some(at) { note("this status is from $at") }
+        return .Plain(if intent.status is .Some(text) { without_end(text) } else { "no status recorded" })
+    }
     let view = intent_view(intent)
+    view.status_at = found.status_at
     view.spend = found.spend
     view.branches = found.branches
     view.pulls = found.pulls

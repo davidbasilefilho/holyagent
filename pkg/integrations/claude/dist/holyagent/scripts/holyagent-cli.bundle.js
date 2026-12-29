@@ -104,6 +104,8 @@ import {
   cancelTurn,
   lastTook,
   recordTook,
+  systemCpuTimes,
+  busyCoresBetween,
   diskWaitPercent,
   temporaryFilesInMemory,
   readMachine,
@@ -225,7 +227,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/evz1dqse.js";
+} from "./chunks/fve0dkvy.js";
 import {
   agentScreen,
   describeScreen
@@ -237,10 +239,10 @@ import {
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/twy4wbqz.js";
+} from "./chunks/tq11kd5c.js";
 import {
   screenExecution
-} from "./chunks/xgqygh5r.js";
+} from "./chunks/x7gq41ew.js";
 import {
   Usage
 } from "./chunks/4dfckb06.js";
@@ -259,28 +261,30 @@ import {
 import"./chunks/9fckscs6.js";
 import {
   oneLine,
+  STATUS_CHARS,
+  firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/gdhm2dfe.js";
+} from "./chunks/84y1ds43.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/m67m4sr0.js";
+} from "./chunks/enn5axhm.js";
 import"./chunks/q20c0r5w.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/k2rfs5zm.js";
-import"./chunks/g284kamp.js";
+} from "./chunks/dhp688v7.js";
+import"./chunks/f0h07y9p.js";
 import"./chunks/egcpddad.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/g03aycnm.js";
+} from "./chunks/zbmmkcsh.js";
 import {
   shellLive
-} from "./chunks/nb418grz.js";
+} from "./chunks/3nr66e0z.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -291,8 +295,8 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/62bb65hh.js";
-import"./chunks/pz07vfj1.js";
+} from "./chunks/vcbdz2de.js";
+import"./chunks/pzztfe14.js";
 import {
   harnessOf,
   telemetryFolder
@@ -361,6 +365,7 @@ import {
   timeout,
   timeoutOption,
   timeoutOrElse,
+  sleep,
   raceFirst,
   filterOrFail,
   match2,
@@ -456,7 +461,10 @@ var statusFrom = (snapshot, options = {}) => {
       return {
         id,
         revision,
-        ...id === inUse && status !== undefined ? { status: oneLine(status) } : {},
+        ...id === inUse && status !== undefined ? present({
+          status: options.statusChars === undefined ? status : firstLines(status, options.statusChars),
+          statusAt: options.statusAt
+        }) : {},
         objective: oneLine(objective),
         ...ship === undefined ? options.requireShip === true ? { ship: SHIP_MISSING } : {} : { ship },
         ...options.spend === true ? spendOf(snapshot.project.assignments.filter((row) => row.intentId === id)) : {},
@@ -532,11 +540,12 @@ var intentChange = (intent, changed) => present({
   assumptions: intent.goal?.assumptions.length,
   criteria: intent.goal?.criteria.length
 });
-var intentView = (intent, links, spend) => present({
+var intentView = (intent, links, spend, statusAt) => present({
   id: intent.id,
   revision: intent.revision,
   state: intent.state,
   status: intent.status,
+  statusAt,
   objective: intent.objective,
   ship: intent.ship,
   requirements: intent.requirements,
@@ -897,7 +906,7 @@ var usages = {
   "assignment accept": {
     usage: "assignment accept <id> --rationale <text> [--report-file <path>] [--carry-forward]",
     notes: [
-      "Without --report-file, acceptance uses the stored report.",
+      "Without --report-file, acceptance uses the stored report. With it, the report and the acceptance of an Assignment accepted already are replaced too, as long as the evidence covers everything.",
       "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why.",
       "When a later change touched the files it established, a bounded validation Assignment reassesses it first."
     ]
@@ -1415,10 +1424,13 @@ var PI_T3_RULES = PI_PARTS.map((opening) => {
 `);
 
 var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
-  try: () => readStdin(),
+  try: (signal) => readStdin(signal),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
+var ifGiven = (read) => read.pipe(timeout("2 seconds"), orElseSucceed(() => {
+  return;
+}));
 
 import { realpath } from "fs/promises";
 import { join, resolve } from "path";
@@ -1958,11 +1970,15 @@ var coreCommand = (name) => (call) => gen(function* () {
     }
     case "intent show": {
       const found = yield* show2(context, id === "" ? {} : { id });
-      if (booleanFlag(call.args, "status"))
+      if (booleanFlag(call.args, "status")) {
+        if (found.statusAt !== undefined)
+          process.stderr.write(`holyagent: this status is from ${found.statusAt}
+`);
         return new Bare(found.status === undefined ? "no status recorded" : found.status.trimEnd());
+      }
       const notes = (yield* readNotes(call.env).pipe(orElseSucceed(() => []))).filter((note) => note.intent === found.id).map(({ id: note, text, path }) => ({ id: note, text, path: path ?? "" }));
       return {
-        ...intentView(found, found.links, found.spend),
+        ...intentView(found, found.links, found.spend, found.statusAt),
         ...notes.length === 0 ? {} : { notesOnThisMachine: notes }
       };
     }
@@ -2139,10 +2155,8 @@ var coreCommand = (name) => (call) => gen(function* () {
           message: "--from-agent and --report-json both name where the report comes from",
           hint: "Give one of them."
         });
-      const report = jsonMode || fromAgent ? undefined : outcome === "success" ? yield* call.text : yield* call.text.pipe(orElseSucceed(() => ""));
-      const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown) : yield* call.input(Unknown).pipe(orElseSucceed(() => {
-        return;
-      })) : undefined;
+      const report = jsonMode || fromAgent ? undefined : outcome === "success" ? yield* call.text : (yield* ifGiven(call.text)) ?? "";
+      const json = jsonMode ? outcome === "success" ? yield* call.input(Unknown) : yield* ifGiven(call.input(Unknown)) : undefined;
       const found = yield* close(context, {
         id,
         outcome,
@@ -2234,7 +2248,12 @@ var coreCommand = (name) => (call) => gen(function* () {
     case "status": {
       const snapshot = yield* status(context, {});
       const notice = yield* cloudCheckoutNotice(call);
-      const view = statusFrom(snapshot, { spend: true, requireShip: snapshot.requireShip });
+      const view = statusFrom(snapshot, {
+        spend: true,
+        requireShip: snapshot.requireShip,
+        statusChars: STATUS_CHARS,
+        statusAt: snapshot.statusAt
+      });
       const shown = notice === undefined ? view : { ...view, notice };
       return host === "codex" && inT3Thread(host, call.env) ? new WithTrailer(shown, "rules", T3_RULES) : shown;
     }
@@ -2380,7 +2399,7 @@ var reviewPrompt = (assignment, goal, change) => {
 };
 var delegatePrompt = (assignment, goal, workTree) => [
   PREFACE,
-  `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. The brief asks for a report at its end: give it as your answer.`,
+  `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. Your answer is the report: what you changed, the checks you ran and what they showed, then an \`evidence:\` line followed by one \`<criterion number or evidence label>: <support>\` line for each blocking criterion and required evidence label.`,
   "",
   renderPrompt(assignment, "council member", goal, { root: workTree })
 ].join(`
@@ -2902,7 +2921,7 @@ var ASSIGNMENT_COMMANDS = [
     usage: USAGES.accept,
     summary: "Accept a Succeeded Assignment later from its stored report, or from a corrected report on stdin with --report, or carry its acceptance forward to a newer revision",
     notes: [
-      "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, for a Succeeded Assignment that was not accepted yet; nothing is stored if the evidence is still short",
+      "--report reads a corrected report from stdin (the same `evidence:` block `close --accept` reads) and stores it in place of the old one, also for an Assignment that was accepted already; nothing is stored if the evidence is short",
       "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why",
       "when a later change touched the files it established, a bounded validation Assignment reassesses it first"
     ],
@@ -2994,7 +3013,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/4ryc9pzf.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/b79ntfny.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3017,7 +3036,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/dscr8d85.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/apf5n3xw.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4034,7 +4053,7 @@ var INTENT_COMMANDS = [
     usage: "intent show [id] [--status]",
     summary: "Show an Intent: the one named, else the one in use",
     notes: [
-      "--status prints only the status with real line breaks, without the rest of the Intent",
+      "--status prints only the status with real line breaks, without the rest of the Intent, and says on stderr when it was written; without the flag that is `statusAt`",
       "`spend` sums what its agents used, as measured when their Assignments closed: tokens, calls and the API-equivalent cost (list prices, not a bill)"
     ],
     flags: { status: "boolean" },
@@ -4248,7 +4267,7 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
   }
 ];
 
-import { tmpdir as tmpdir2 } from "os";
+import { availableParallelism, tmpdir as tmpdir2 } from "os";
 import { dirname as dirname3, resolve as resolve3 } from "path";
 
 import { existsSync, readFileSync } from "fs";
@@ -4402,6 +4421,65 @@ var parseMacCards = (text) => text.split(/^\+-o /m).slice(1).map((entry) => {
 var macCards = (env) => output("/usr/sbin/ioreg", ["-r", "-d", "1", "-w", "0", "-c", "IOAccelerator"], env).pipe(map3((text) => text === undefined ? undefined : parseMacCards(text)));
 var graphicsCards = (env, platform = process.platform) => platform === "darwin" ? macCards(env) : linuxCards(env);
 
+import { readdirSync, readFileSync as readFileSync2 } from "fs";
+var linuxSpent = (pid) => {
+  try {
+    const stat = readFileSync2(`/proc/${pid}/stat`, "utf8");
+    const words = stat.slice(stat.lastIndexOf(")") + 1).split(" ");
+    const ticks = words.slice(12, 16).reduce((sum, word) => sum + Number(word), 0);
+    return [{ pid: Number(pid), parent: Number(words[2]), seconds: ticks / 100 }];
+  } catch {
+    return [];
+  }
+};
+var macSpent = (line) => {
+  const [pid, parent, time] = line.trim().split(/\s+/);
+  return time === undefined ? [] : [
+    {
+      pid: Number(pid),
+      parent: Number(parent),
+      seconds: time.split(":").reduce((sum, part) => sum * 60 + Number(part), 0)
+    }
+  ];
+};
+var allSpent = () => {
+  try {
+    if (process.platform !== "darwin")
+      return readdirSync("/proc").filter((name) => /^\d+$/.test(name)).flatMap(linuxSpent);
+    const { stdout } = spawnProcessSync(["/bin/ps", "-A", "-o", "pid=,ppid=,time="]);
+    return stdout.toString().split(`
+`).flatMap(macSpent);
+  } catch {
+    return [];
+  }
+};
+var spentUnder = (holder, all) => {
+  const family = new Set([holder]);
+  let seconds = 0;
+  for (const parent of family)
+    for (const one of all)
+      if (one.parent === parent && !family.has(one.pid)) {
+        family.add(one.pid);
+        seconds += one.seconds;
+      }
+  return family.size === 1 ? undefined : seconds;
+};
+var WATCH_MS = 1000;
+var busyUnder = (holders) => gen(function* () {
+  if (holders.length === 0)
+    return [];
+  const started = performance.now();
+  const before = allSpent();
+  yield* sleep(WATCH_MS);
+  const after = allSpent();
+  const seconds = (performance.now() - started) / 1000;
+  return holders.map((holder) => {
+    const first = spentUnder(holder, before);
+    const last = spentUnder(holder, after);
+    return first === undefined || last === undefined ? undefined : Math.max(0, last - first) / seconds;
+  });
+});
+
 var SIGNALS2 = [
   ["SIGINT", 130],
   ["SIGTERM", 143],
@@ -4434,7 +4512,7 @@ var inherited = (argv, call, group) => callback((resume) => {
     stderr: "inherit",
     detached: true
   });
-  call.onStart?.(child.pid);
+  call.onStart(child);
   const stop = () => signalGroup(child.pid, "SIGTERM");
   group.stop = stop;
   child.exited.then((code) => resume(succeed3(code)));
@@ -4458,16 +4536,20 @@ var traits = (job) => ({
   ...job.measure === true ? { measuring: true } : {},
   ...job.card === true ? { graphicsCard: true } : {},
   ...job.disk === true ? { disk: true } : {},
-  ...job.minutes === undefined ? {} : {
+  ...job.minutes === undefined ? job.until === undefined ? { expected: "unknown, as it was started without --minutes" } : {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
   },
   ...job.memory === undefined ? {} : { memoryLastTimeGiB: gib(job.memory / 1024 ** 2) }
 });
-var runningRow = (job) => job === undefined ? { command: "(not described)" } : {
-  command: job.command,
-  folder: job.folder,
-  minutes: minutesSince(job.since),
-  ...traits(job)
+var runningRow = (job, busy) => {
+  const busyCores = busy === undefined ? {} : { busyCores: Number(busy.toFixed(1)) };
+  return job === undefined ? { command: "(not described)", ...busyCores } : {
+    command: job.command,
+    folder: job.folder,
+    minutes: minutesSince(job.since),
+    ...busyCores,
+    ...traits(job)
+  };
 };
 var waitingRow = (job) => ({
   id: job.id,
@@ -4482,7 +4564,7 @@ var leaseStatus = {
   usage: "lease status",
   summary: "Show the heavy work that every session of this user runs and waits for on this machine, and the cores, memory and graphics cards in use",
   notes: [
-    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
+    "running and waiting list what goes through `lease run`, with the folder it runs in, the minutes since it started or began to wait and how long it should take, which --minutes says; busyCores of a running one is how many cores its processes kept busy for a second just now, so one that shows 0 each time you look does nothing on the processor and may be stuck; waiting is in the order of service, with the id that `lease order` takes, and order holds the person's words when they changed it. Other programs show only in the cores, memory, disk and graphics cards",
     "temporaryFilesInMemory lists the temporary folders that live in memory instead of on the disk, with what their files hold of it until they are deleted; only Linux gives it",
     "diskWaitPercent is the share of the last ten seconds in which something waited on the disk; only Linux gives it",
     "graphicsCards lists the cards of any maker, on Linux and macOS, with the figures their driver gives: an Intel card on Linux has only its name, and an Apple chip has no total because it shares the memory of the machine. It is absent where nothing answers, which does not mean that there is no card"
@@ -4492,11 +4574,12 @@ var leaseStatus = {
   positionals: 0,
   run: (call) => gen(function* () {
     const directory = leaseDirectory(call.env, tmpdir2());
-    const [work, machine, cards] = yield* all([heavyWork(directory), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
+    const work = yield* heavyWork(directory);
+    const [busy, machine, cards] = yield* all([busyUnder(work.holders), readMachine(directory), graphicsCards(definedEnv(call.env))], { concurrency: "unbounded" });
     const diskWait = diskWaitPercent();
     const inMemory = Object.entries(temporaryFilesInMemory());
     return {
-      running: work.running.map(runningRow),
+      running: work.running.map((job, i) => runningRow(job, busy[i])),
       waiting: work.waiting.map(waitingRow),
       ...work.order === undefined ? {} : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } },
       slots: heavySlots(machine),
@@ -4552,7 +4635,7 @@ var leaseRun = {
     "write `lease run -- <command>` so that the command's own flags (such as --help) reach it. The command runs in the current folder with this environment",
     "waits for a free slot without polling and says why it waits, what holds the slots and since when; the slot count is derived from the machine's cores and free memory when the command asks (a 4-core machine runs one heavy check at a time)",
     "the line, whatever session or repository a job is from: what the person ordered with `lease order`, then --first, then the longest wait against the time the job takes, so a short job passes a long one and a long one still gets its turn; a wait counts four times for the repository or session the person wrote to last (known in Claude Code only). What runs is left to finish",
-    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. Put every step of one measurement in one command, since others may start between two",
+    "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. At its end, stderr says how many cores programs outside the lease used meanwhile. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
@@ -4577,16 +4660,16 @@ var leaseRun = {
         message: "lease run needs a command to run",
         hint: `Usage: holyagent-cli ${RUN_USAGE}`
       });
-    const onWait = (text) => sync3(() => void process.stderr.write(`holyagent: ${text}
+    const say = (text) => sync3(() => void process.stderr.write(`holyagent: ${text}
 `));
     const run = (lease, group, onStart) => {
       const env = definedEnv(lease === undefined ? call.env : { ...call.env, [HELD_LEASE_ENV]: lease.path });
       const command = lease === undefined ? argv : withCeiling(argv, { cwd: call.cwd, env, measure: switches.has("measure") });
       const stdin = call.surface === "agent" ? "ignore" : "inherit";
-      const started = (pid) => {
+      const started = (child) => {
         if (!first && !switches.has("measure"))
-          giveWay(pid);
-        onStart?.(pid);
+          giveWay(child.pid);
+        onStart?.(child);
       };
       return inherited(command, { cwd: call.cwd, env, stdin, onStart: started }, group).pipe(map3((code) => new Passed(code)));
     };
@@ -4599,13 +4682,26 @@ var leaseRun = {
     const last = said ?? took.minutes;
     const timed = (lease, group) => gen(function* () {
       const started = Date.now();
+      const before = systemCpuTimes();
       let mostMemory = () => {
         return;
       };
-      const result = yield* run(lease, group, (pid) => {
-        mostMemory = watchMemory(pid);
+      let ownSeconds = () => {
+        return;
+      };
+      const result = yield* run(lease, group, (child) => {
+        mostMemory = watchMemory(child.pid);
+        ownSeconds = child.cpuSeconds;
       }).pipe(ensuring(sync3(() => void mostMemory())));
-      const minutes = (Date.now() - started) / 60000;
+      const seconds = (Date.now() - started) / 1000;
+      const minutes = seconds / 60;
+      const cores = availableParallelism();
+      const busy = busyCoresBetween(before, systemCpuTimes(), cores);
+      const own = ownSeconds();
+      if (switches.has("measure") && busy !== undefined && own !== undefined) {
+        const others = Math.max(0, busy - own / seconds).toFixed(1);
+        yield* say(`other programs used ${others} of ${cores} cores while this measured`);
+      }
       const memory = mostMemory() ?? took.memory;
       const spent = result.code === 0 ? Number(minutes.toFixed(1)) : took.minutes;
       if (minutes >= RECORDED_FROM_MINUTES)
@@ -4616,7 +4712,7 @@ var leaseRun = {
       return result;
     });
     const starting = (group) => inside ? run(undefined, group) : withLease(directory, (lease) => timed(lease, group), {
-      onWait,
+      onWait: say,
       first,
       job: {
         ...named,
@@ -4701,7 +4797,7 @@ var leaseReserve = {
     return {
       id,
       keptForMinutes: minutes,
-      running: running.map(runningRow),
+      running: running.map((job) => runningRow(job)),
       ahead: waiting.slice(0, waiting.findIndex((job) => job.id === id)).length
     };
   })
@@ -4859,6 +4955,7 @@ var OVERVIEW_COMMANDS = [
     usage: "status",
     summary: "Summarize the open Intents and the work waiting on the root: the Running, unaccepted and stale Ready Assignments of the Intent in use, and counts for the other open Intents; in a claude.ai cloud session whose primary checkout is on a detached HEAD or on a branch other than the one it started on, a `notice` that says so",
     notes: [
+      "the Intent in use shows the first lines of its status and, as `statusAt`, when it was written; `intent show --status` prints all of it",
       "each Intent row also carries `spend` once an Assignment of it was measured: the tokens its agents used, their calls and the API-equivalent cost (list prices, not a bill)"
     ],
     flags: {},
@@ -4877,7 +4974,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/zdc1mmz5.js"));
+var detectModule = () => promise(() => import("./chunks/6288bmsp.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -4916,7 +5013,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/e0mfkfkq.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/rkgb6db8.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir3 } from "fs/promises";
@@ -5392,12 +5489,12 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/fgjwnn12.js"));
-var scheduler = () => promise(() => import("./chunks/4xmmz7yw.js"));
+var repository = () => promise(() => import("./chunks/kyvfg4q8.js"));
+var scheduler = () => promise(() => import("./chunks/vbgp2hns.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/jkybarc4.js")),
-  promise(() => import("./chunks/dh489svt.js"))
+  promise(() => import("./chunks/123b00qm.js")),
+  promise(() => import("./chunks/qdbhrfja.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5464,7 +5561,7 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/4ya44451.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/4m5wcz6z.js"));
       const { telemetryMachineName } = yield* promise(() => import("./chunks/4ax7d25e.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
@@ -5587,7 +5684,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/mn37xcxs.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/m9ce4sb3.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5644,7 +5741,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/ccnaswt7.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/e26stc5d.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5676,10 +5773,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname5 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/cyfhqfpc.js")),
+  promise(() => import("./chunks/8269jg5g.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/78tqbgya.js"));
+var meterModule = () => promise(() => import("./chunks/90654ets.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

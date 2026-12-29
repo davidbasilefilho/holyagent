@@ -7,7 +7,7 @@ priv bundle CommandHost = {
 }
 
 /// What a command about the records or version control uses of the system.
-priv bundle RecordHost = { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Random }
+priv bundle RecordHost = { std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Process, std.sys.Random, std.sys.Stdio }
 
 /// What a call leaves for its caller. The command of a `lease run` prints by itself.
 priv enum Answer {

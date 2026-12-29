@@ -84,7 +84,7 @@ export const delegatePrompt = (
 ): string =>
   [
     PREFACE,
-    `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. The brief asks for a report at its end: give it as your answer.`,
+    `Task: do the work of the Assignment below. Work only in the work tree it names, a copy of the repository made for you; leave your changes there uncommitted, since the root reads them from it. Your answer is the report: what you changed, the checks you ran and what they showed, then an \`evidence:\` line followed by one \`<criterion number or evidence label>: <support>\` line for each blocking criterion and required evidence label.`,
     "",
     renderPrompt(assignment, "council member", goal, { root: workTree }),
   ].join("\n")

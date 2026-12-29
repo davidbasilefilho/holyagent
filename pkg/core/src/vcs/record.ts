@@ -1,6 +1,6 @@
 import { Clock, Effect } from "effect"
 
-import { resolveIntent, type Unauthorized } from "../api/context.ts"
+import { chosenIntent, resolveIntent, type Unauthorized } from "../api/context.ts"
 import type { StateChange, Transition, updateState } from "../state/store.ts"
 
 /** Trusted state adapter used to record a completed VCS operation. */
@@ -22,6 +22,7 @@ const describeFailure = (error: unknown) => ({
 })
 import { newId } from "../domain/ids.ts"
 import { linkBranch, linkPull } from "../domain/links.ts"
+import { isSessionIntent } from "../state/local.ts"
 import { readOpenState } from "../state/store.ts"
 
 /**
@@ -36,6 +37,10 @@ const noIntentInUse = (open: number) =>
     ? "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the state-mode skill and run `intent create`"
     : `no Intent is in use, so only this conversation knows of this work. ${open} open: run \`intent use <id>\` for the one that matches, or \`intent create\``
 
+/** Why a step was not recorded when the only open Intent is the choice of another session. */
+const inUseElsewhere = (id: string) =>
+  `another session uses the only open Intent, so only this conversation knows of this work. Run \`intent use ${id}\` if the work is for it, or \`intent create\``
+
 /**
  * Runs a recorder against the Intent in use and folds its failure into the result. Nothing is
  * written when the project has no Intent to attach to: the result says so and the step stands.
@@ -45,8 +50,15 @@ const onIntentInUse = (
   record: (intent: string) => Effect.Effect<string, unknown>,
 ): Effect.Effect<Recorded> =>
   (call.read === undefined ? readOpenState(call.directory) : call.read()).pipe(
-    Effect.flatMap(resolveIntent),
-    Effect.map(({ id }) => record(id).pipe(Effect.map((intent): Recorded => ({ intent })))),
+    Effect.flatMap((snapshot) =>
+      Effect.gen(function* () {
+        const { id } = yield* resolveIntent(snapshot)
+        // The only one open may be the work of another session, which its record would then mix.
+        if (chosenIntent(snapshot) === undefined && (yield* isSessionIntent(call.directory, id)))
+          return Effect.succeed<Recorded>({ unrecorded: inUseElsewhere(id) })
+        return record(id).pipe(Effect.map((intent): Recorded => ({ intent })))
+      }),
+    ),
     Effect.catchTag("NoActiveIntent", ({ open }) =>
       Effect.succeed(Effect.succeed<Recorded>({ unrecorded: noIntentInUse(open.length) })),
     ),

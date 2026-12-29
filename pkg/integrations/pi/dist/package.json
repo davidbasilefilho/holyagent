@@ -1,6 +1,6 @@
 {
   "name": "holyagent",
-  "version": "0.6.3",
+  "version": "0.6.5",
   "description": "HolyAgent for Pi: its skills, its specialists and an extension, built from the shared holyagent runtime.",
   "license": "Apache-2.0",
   "author": "davidbasilefilho",

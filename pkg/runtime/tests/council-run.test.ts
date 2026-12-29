@@ -325,7 +325,7 @@ describe("assignment council run", () => {
       ]),
     )
     // The brief names that work tree, and the project itself is untouched.
-    expect(launched?.stdin).toContain(`Work tree: ${workTree}.`)
+    expect(launched?.stdin).toContain(`Work tree: ${workTree} — stay in it`)
     expect(launched?.stdin).toContain(join(workTree, "src"))
     expect(await sh(root, ["git", "status", "--porcelain"])).toBe("")
     expect(await readFile(join(root, "README.md"), "utf8")).toBe("seed\n")

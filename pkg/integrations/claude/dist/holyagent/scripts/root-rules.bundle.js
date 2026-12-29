@@ -9003,9 +9003,19 @@ var fileSize = (path) => {
     return 0;
   }
 };
-var readStdin = () => {
+var readStdin = async (signal) => {
   const bun = bunRuntime();
-  return bun === undefined ? text(process.stdin) : bun.stdin.text();
+  if (bun === undefined) {
+    signal?.addEventListener("abort", () => process.stdin.destroy());
+    return text(process.stdin);
+  }
+  const reader = bun.stdin.stream().getReader();
+  signal?.addEventListener("abort", () => void reader.cancel());
+  const decoder = new TextDecoder;
+  let read = "";
+  for (let part = await reader.read();!part.done; part = await reader.read())
+    read += decoder.decode(part.value, { stream: true });
+  return read + decoder.decode();
 };
 import { spawn as spawn2, spawnSync } from "child_process";
 import { once } from "events";
@@ -9352,6 +9362,10 @@ var spawnProcess = (options) => {
       stdout: streamOf(child.stdout),
       stderr: streamOf(child.stderr),
       kill: (signal) => child.kill(signal),
+      cpuSeconds: () => {
+        const took = child.resourceUsage()?.cpuTime.total;
+        return took === undefined ? undefined : Number(took) / 1e6;
+      },
       unref: () => child.unref()
     };
   }
@@ -9381,6 +9395,9 @@ var spawnProcess = (options) => {
     stderr: child.stderr === null ? empty3() : streamOf(Readable.toWeb(child.stderr)),
     kill: (signal) => {
       child.kill(signal);
+    },
+    cpuSeconds: () => {
+      return;
     },
     unref: () => child.unref()
   };
@@ -9413,7 +9430,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.3";
+var version = "0.6.5";
 var package_default = {
   name: "holyagent",
   version,
@@ -10639,7 +10656,7 @@ var REFUSED_ERRORS = new Set([
   "CouncilRefused",
   ...VCS_REFUSED_ERRORS
 ]);
-var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded, unaccepted Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
+var insufficientAcceptanceHint = (words, id) => `Nothing was recorded. Get the missing support for the report, then run \`holyagent-cli assignment close ${id} --outcome success --report-file <path> --accept <rationale>\` with the corrected report. For a succeeded Assignment, run \`holyagent-cli assignment accept ${id} --rationale <text> --report-file <path>\`.${words.workflowTool === undefined ? "" : " For a workflow agent, draft a follow-up with followUpOf."}`;
 var HINTS = {
   StdinMissing: "Give the input as --input '<json>' or pipe it in, for example: echo '...' | holyagent <command>; see --help.",
   NoActiveIntent: "Pick one with `holyagent-cli intent use <id>`, or start one with `holyagent-cli intent create`.",
@@ -10729,7 +10746,7 @@ var Payload = Struct({
 });
 
 var stdin = suspend2(() => process.stdin.isTTY ? fail5(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise2({
-  try: () => readStdin(),
+  try: (signal) => readStdin(signal),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
 var nonBlank = (text) => filterOrFail2(text, (read) => read.trim() !== "", () => new StdinMissing({ reason: "stdin was empty" }));
@@ -11803,7 +11820,7 @@ var PullRecord = Struct({
   recordedAt: Timestamp
 });
 
-import { readdir, rm as rm3 } from "fs/promises";
+import { readdir as readdir2, rm as rm3 } from "fs/promises";
 import { join as join16 } from "path";
 
 var AcceptanceInput = Struct({
@@ -11877,11 +11894,12 @@ var Closing = Struct({
   outcome: Outcome,
   result: Text,
   accept: optionalKey2(AcceptanceInput),
+  again: optionalKey2(Boolean3),
   usage: optionalKey2(AgentUsage)
 });
 
 import { createHash as createHash3 } from "crypto";
-import { lstat as lstat4 } from "fs/promises";
+import { lstat as lstat4, readdir } from "fs/promises";
 var ActiveIntentFile = Struct({ intentId: IntentId });
 var SpecialistsFile = Struct({ specialists: ArraySchema(SpecialistEntry) });
 var WorkTreesFile = Struct({ workTrees: Record(AssignmentId, Text) });
@@ -11935,7 +11953,7 @@ var noteFile = (directory, assignmentId) => join16(launchesFolder(directory), `$
 var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
 var pendingLaunches = (directory) => gen2(function* () {
   const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const names = yield* io(folder, () => readdir2(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
   const read = [];
   for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
     const text = yield* readText2(join16(folder, name)).pipe(orElseSucceed2(() => {
@@ -12073,9 +12091,9 @@ var release = (file, token) => gen2(function* () {
 var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir5(dirname12(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
 var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
 
-import { mkdir as mkdir6, readdir as readdir2, readFile as readFile5, rename as rename3, rm as rm5, rmdir } from "fs/promises";
+import { mkdir as mkdir6, readdir as readdir3, readFile as readFile5, rename as rename3, rm as rm5, rmdir } from "fs/promises";
 import { dirname as dirname13, join as join17 } from "path";
-var entriesOf = (path) => io(path, () => readdir2(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
+var entriesOf = (path) => io(path, () => readdir3(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
 var moveFile = (from, to) => gen2(function* () {
   if (!(yield* exists(to))) {
     yield* io(to, () => mkdir6(dirname13(to), { recursive: true }));
@@ -12153,7 +12171,7 @@ import {
   lstat as lstat8,
   mkdir as mkdir9,
   open as open8,
-  readdir as readdir5,
+  readdir as readdir6,
   readFile as readFile7,
   realpath as realpath4,
   rm as rm9,
@@ -12190,7 +12208,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 
 import { createHash as createHash4 } from "crypto";
 import { constants as constants4 } from "fs";
-import { link as link3, lstat as lstat6, mkdir as mkdir7, open as open5, readdir as readdir3, realpath as realpath2, rename as rename4, rm as rm6 } from "fs/promises";
+import { link as link3, lstat as lstat6, mkdir as mkdir7, open as open5, readdir as readdir4, realpath as realpath2, rename as rename4, rm as rm6 } from "fs/promises";
 import { basename as basename6, dirname as dirname14, isAbsolute as isAbsolute5, join as join18, resolve as resolve7 } from "path";
 var MigrationJournalFile = Struct({
   path: String5,
@@ -12275,7 +12293,7 @@ var ensureMigrationJournalDirectory = async (directory) => {
 };
 var temporaryAlias = async (location, info) => {
   const prefix = `${basename6(location.path)}.`;
-  const names = await readdir3(dirname14(location.path));
+  const names = await readdir4(dirname14(location.path));
   const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
   const aliases = [];
   for (const name of candidates) {
@@ -13081,11 +13099,11 @@ var parseStateMode = (value, where = `${STATE_MODE_KEY} in git config`) => value
 
 var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 
-import { readdir as readdir4 } from "fs/promises";
+import { readdir as readdir5 } from "fs/promises";
 import { join as join21 } from "path";
 var scanFiles = async (directory) => {
   const visit = async (prefix) => {
-    const entries = await readdir4(join21(directory, prefix), { withFileTypes: true });
+    const entries = await readdir5(join21(directory, prefix), { withFileTypes: true });
     const rows = await Promise.all(entries.map(async (entry) => {
       const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
       return entry.isDirectory() ? visit(path) : entry.isFile() ? [path] : [];
@@ -13104,7 +13122,7 @@ var scanMatching = async (directory, pattern) => {
     const segment = parts[index];
     if (segment === undefined)
       return [];
-    const entries = await readdir4(join21(directory, prefix), { withFileTypes: true }).catch((error) => {
+    const entries = await readdir5(join21(directory, prefix), { withFileTypes: true }).catch((error) => {
       if (error.code === "ENOENT" || error.code === "ENOTDIR")
         return [];
       throw error;
@@ -13358,7 +13376,7 @@ var holdsRecords = (top, listed) => gen2(function* () {
     const folder = stateDirectory(entry);
     if (!(yield* isDirectory(folder)))
       continue;
-    const names = yield* io(folder, () => readdir5(folder));
+    const names = yield* io(folder, () => readdir6(folder));
     if (names.some((name) => name !== CONFIG_FILE))
       return true;
   }
@@ -13576,6 +13594,46 @@ var workTreeEntries = (top, env) => gen2(function* () {
   return files.filter((path) => path !== CONFIG_FILE).filter((path) => !path.startsWith("local/") || LOCAL_FILES.has(path)).toSorted().map((path) => ({ path, status: status.get(path) }));
 });
 var migrationMarker = (common, top) => io(top, () => realpath4(top)).pipe(map4((real) => join22(common, "holyagent", "migrated", createHash7("sha1").update(real).digest("hex").slice(0, 16))));
+var copyMark = (common, top) => migrationMarker(common, top).pipe(map4((marker) => join22(common, "holyagent", "copied", basename7(marker))));
+var dropCopies = (common, top, worktree, env) => gen2(function* () {
+  const mark = yield* copyMark(common, top);
+  const commit = (yield* readText2(mark))?.trim();
+  if (commit === undefined)
+    return;
+  const listing = yield* git2(worktree, env, [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--full-tree",
+    commit,
+    `${STATE_DIRECTORY}/`
+  ]);
+  const copied = new Map(listing.stdout.split("\x00").map((row) => {
+    const [facts = "", path = ""] = row.split("\t");
+    return [path, facts.split(" ")[2]];
+  }));
+  const source = stateDirectory(top);
+  for (const { path, status } of yield* workTreeEntries(top, env)) {
+    const blob = copied.get(`${STATE_DIRECTORY}/${path}`);
+    if (blob === undefined || status !== "??" || !(yield* isPlainFile(source, path)))
+      continue;
+    if ((yield* kindAt(join22(stateDirectory(worktree), path))) === undefined)
+      continue;
+    const file = join22(source, path);
+    const bytes = yield* io(file, () => readFile7(file));
+    const digest = createHash7(blob.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
+    if (digest !== blob)
+      continue;
+    yield* io(file, () => rm9(file));
+    for (let folder = dirname16(file);folder.startsWith(source); folder = dirname16(folder)) {
+      const emptied = folder;
+      const removed = yield* io(emptied, () => rmdir2(emptied)).pipe(as2(true), orElseSucceed2(() => false));
+      if (!removed)
+        break;
+    }
+  }
+  yield* io(mark, () => rm9(mark));
+});
 var migrationJournalPath = (common) => join22(common, "holyagent", "migration", "journal.json");
 var pendingMigration = (common) => kindAt(migrationJournalPath(common)).pipe(map4((kind) => kind !== undefined));
 var pendingReadMigration = (common, branch) => gen2(function* () {
@@ -13602,6 +13660,10 @@ var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATI
   yield* withStateLock(target, gen2(function* () {
     if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
       return;
+    if (!(yield* pendingMigration(common))) {
+      yield* authorize;
+      yield* dropCopies(common, top, worktree, env);
+    }
     if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
       yield* authorize;
       yield* io(marker, () => mkdir9(dirname16(marker), { recursive: true }).then(() => writeFile4(marker, "")));
@@ -14021,6 +14083,8 @@ var ChildFile = Struct({ at: Number5 });
 var CountsFile = Struct({ counts: Record(String5, Int) });
 var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
 var STALE_MS = 30 * 24 * 60 * 60 * 1000;
+
+var StatusTime = Struct({ at: String5, of: String5 });
 
 var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map4((paths) => paths.toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
 var requireLocation = (path, expected, legacy, old) => {

@@ -27,6 +27,9 @@ pub struct IntentRow {
     pub revision: u64
     @std.Json(omit_empty)
     pub status: Option<str>
+    /// When that was written.
+    @std.Json(omit_empty)
+    pub status_at: Option<str>
     pub objective: str
     @std.Json(omit_empty)
     pub ship: Option<str>
@@ -125,11 +128,17 @@ pub struct LeftRow { pub id: str, pub role: str, pub rev: u64, pub live_rev: u64
 @derive(Eq, Show)
 pub struct Activity { pub id: str, pub last: str, pub ship: Option<str>, pub is_parked: bool }
 
-/// The Intent in use: the one chosen in the work tree, else the one the session chose, else the only one open.
-pub fn Project.in_use(project: Project, local: Local) -> Option<Intent> {
+/// The open Intent chosen in the work tree, else the one the session chose.
+pub fn Project.chosen_open(project: Project, local: Local) -> Option<Intent> {
     for chosen in [local.intent.clone(), local.session_intent.clone()] {
         if chosen is .Some(id) && project.open_intent(id) is .Some(intent) { return .Some(intent) }
     }
+    .None
+}
+
+/// The Intent in use: the one that was chosen, else the only one open.
+pub fn Project.in_use(project: Project, local: Local) -> Option<Intent> {
+    if project.chosen_open(local) is .Some(intent) { return .Some(intent) }
     let open = [intent.clone() for intent in project.intents if intent.state == .Open]
     if open.len() == 1 { .Some(open[0].clone()) } else { .None }
 }
@@ -191,7 +200,8 @@ pub fn Project.spend(project: Project, id: str) -> Option<Spend> {
 }
 
 /// The open Intents by when they ship, and the work of the one in use, by id. `requires_ship` is whether the project
-/// wants a ship timing on each Intent. What they spent and what to do next are for the caller to add.
+/// wants a ship timing on each Intent. The status keeps its lines, for the caller to cut. When it was written, what they
+/// spent and what to do next are for the caller to add.
 pub fn Project.status(project: Project, local: Local, requires_ship: bool) -> Status {
     let in_use = project.in_use(local)
     let status = Status { intents: [], in_use: .None, goal: .None, running: [], unaccepted: [], stale_ready: [], next: .None }
@@ -208,6 +218,7 @@ pub fn Project.status(project: Project, local: Local, requires_ship: bool) -> St
             id: intent.id.clone()
             revision: intent.revision
             status: .None
+            status_at: .None
             objective: one_line(intent.objective)
             ship: intent.ship.clone()
             spend: .None
@@ -221,7 +232,7 @@ pub fn Project.status(project: Project, local: Local, requires_ship: bool) -> St
         if intent.parked is .Some(parked) { shown.parked = .Some(one_line(parked.reason)) }
         if requires_ship && shown.ship.is_none() { shown.ship = .Some("missing (required by intents.requireShip)") }
         if in_use is .Some(mine) && mine.id == intent.id {
-            if intent.status is .Some(text) { shown.status = .Some(one_line(text)) }
+            shown.status = intent.status.clone()
             shown.requirements = some_count(intent.requirements.len())
             status.in_use = .Some(intent.id.clone())
             if intent.goal is .Some(goal) {

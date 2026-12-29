@@ -132,7 +132,7 @@ const usages: Readonly<Record<string, AgentInputHelp>> = {
   "assignment accept": {
     usage: "assignment accept <id> --rationale <text> [--report-file <path>] [--carry-forward]",
     notes: [
-      "Without --report-file, acceptance uses the stored report.",
+      "Without --report-file, acceptance uses the stored report. With it, the report and the acceptance of an Assignment accepted already are replaced too, as long as the evidence covers everything.",
       "--carry-forward accepts, at the live revision, work that finished at an earlier one and still holds; the rationale says why.",
       "When a later change touched the files it established, a bounded validation Assignment reassesses it first.",
     ],

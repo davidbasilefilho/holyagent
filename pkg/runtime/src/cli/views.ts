@@ -56,18 +56,20 @@ export const intentChange = (intent: Intent, changed: ReadonlyArray<string>) =>
 /**
  * An Intent as the model reads it. With its links, the branches it committed on and the pull
  * requests it created or updated; with `spend`, what its agents spent, as measured when their
- * Assignments closed.
+ * Assignments closed; with `statusAt`, when its status was written.
  */
 export const intentView = (
   intent: Intent,
   links?: Links,
   spend?: AgentUsage & { readonly agents: number },
+  statusAt?: string,
 ) =>
   present({
     id: intent.id,
     revision: intent.revision,
     state: intent.state,
     status: intent.status,
+    statusAt,
     objective: intent.objective,
     ship: intent.ship,
     requirements: intent.requirements,

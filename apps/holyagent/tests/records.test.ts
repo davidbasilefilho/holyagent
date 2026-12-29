@@ -186,6 +186,10 @@ describe.each(MODES)("in the mode %s", (mode) => {
         call("assignment accept $one --rationale fine --report-file report.txt", {
           files: { "report.txt": REPORT },
         }),
+        call("assignment accept $one --rationale 'in clearer words' --report-file report.txt", {
+          files: { "report.txt": `Clearer. ${REPORT}` },
+        }),
+        call("assignment show $one"),
         // What the agent spent is measured from what Claude Code kept of it.
         call("assignment close $three --outcome success --report-file report.txt", {
           files: { "../home/.claude/projects/p/s1/subagents/agent-a3.jsonl": `${spent}\n` },
@@ -445,6 +449,67 @@ test("records a pull request on the Intent in use", async () => {
   }
   const javascript = await after("JavaScript")
   expect(await after("Blood")).toEqual(javascript)
+})
+
+test("a long status ends at a line for who does not ask for all of it, and says its time", async () => {
+  const steps = Array.from({ length: 40 }, (_, i) => `step ${i}: done and proven here`).join("\n")
+  const { told } = await both(
+    [
+      FIRST,
+      call(`intent update --status '${steps}'`),
+      call("status"),
+      call("intent show"),
+      call("intent show --status"),
+    ],
+    "local",
+  )
+  expect(told[2]?.stdout).toMatch(/proven here \(rest: `holyagent-cli intent show --status`\)/)
+  for (const { stdout } of told.slice(2, 4)) expect(stdout).toMatch(/statusAt[\s\S]*<time>/)
+  expect(told[4]?.stdout).toBe(`${steps}\n`)
+})
+
+test("a commit goes to no Intent while another session uses the only open one", async () => {
+  const mine = { env: { CLAUDE_CODE_SESSION_ID: "s2" } }
+  const after = async (side: Side) => {
+    await make("branch")
+    await git("worktree", "add", "-q", join(root, "other"))
+    await Bun.write(join(root, "other/src/a.txt"), "b\n")
+    const said = []
+    for (const { words, env, cwd } of [
+      FIRST,
+      call("vcs commit -m 'Not mine' -- src/a.txt", { ...mine, cwd: "../other" }),
+      call("intent show"),
+    ])
+      said.push(await start(commandOf(side), words, { ...(env && { env }), ...(cwd && { cwd }) }))
+    const ids = [...(said[0]?.stdout ?? "").matchAll(ID)].map(([, id = ""]) => id)
+    return steady(said, ids) as Array<{ stdout: string }>
+  }
+  const javascript = await after("JavaScript")
+  expect(await after("Blood")).toEqual(javascript)
+  expect(javascript[1]?.stdout).toContain("intent use")
+})
+
+test("every work tree has the records after they leave the branch, and the branch keeps what changed since", async () => {
+  const after = async (side: Side) => {
+    await make("branch")
+    await git("worktree", "add", "-q", join(root, "other"))
+    const said = []
+    for (const { words, cwd } of [
+      FIRST,
+      call("state mode local --scope clone"),
+      call("intent show", { cwd: "../other" }),
+      call("intent update --status 'changed there'", { cwd: "../other" }),
+      call("state mode branch --scope clone"),
+      call("intent show"),
+    ])
+      said.push(await start(commandOf(side), words, cwd === undefined ? {} : { cwd }))
+    const ids = [...(said[0]?.stdout ?? "").matchAll(ID)].map(([, id = ""]) => id)
+    return steady(said, ids) as Array<{ stdout: string }>
+  }
+  const javascript = await after("JavaScript")
+  expect(await after("Blood")).toEqual(javascript)
+  expect(javascript[2]?.stdout).toContain("Be first")
+  expect(javascript[5]?.stdout).toContain("changed there")
 })
 
 test("the hooks of the repository run, and one that refuses stops the commit", async () => {

@@ -127,6 +127,7 @@ priv fn project_text(place: state.Place, project: state.Project, local: state.Lo
         // First, so that a shorter list never leaves it out.
         status.intents.sort_by_key { row => row.id != intent.id }
         has_status = status.intents[0].status is .Some(text) && !text.is_empty()
+        status.intents[0].status_at = place.status_time(intent)
     }
     let running = if is_resumed { project.reconcile_rows() } else { [] }
     let records = Records {

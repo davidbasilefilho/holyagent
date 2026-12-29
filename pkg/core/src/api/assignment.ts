@@ -1021,6 +1021,7 @@ export const accept = (context: Context, input: typeof schemas.accept.Encoded) =
               outcome: "Succeeded",
               result: reports.neutral(report),
               accept: acceptance,
+              again: true,
               ...(usage === undefined ? {} : { usage }),
             },
             at,

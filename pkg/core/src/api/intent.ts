@@ -25,6 +25,7 @@ import { sumUsage } from "../domain/usage.ts"
 import { artifactFile } from "../state/artifacts.ts"
 import { io } from "../state/files.ts"
 import { stateDirectory } from "../state/layout.ts"
+import { statusTime } from "../state/status-time.ts"
 import { type Context, decode, resolveIntent, withState } from "./context.ts"
 
 /** Strict operation inputs for the Intent API. */
@@ -128,7 +129,13 @@ export const show = (context: Context, input: typeof schemas.show.Encoded) =>
         const spend = sumUsage(
           snapshot.project.assignments.filter((row) => row.intentId === found.id),
         )
-        return { ...found, links: snapshot.links, ...(spend === undefined ? {} : { spend }) }
+        const statusAt = yield* statusTime(directory, found)
+        return {
+          ...found,
+          links: snapshot.links,
+          ...(spend === undefined ? {} : { spend }),
+          ...(statusAt === undefined ? {} : { statusAt }),
+        }
       }),
     )
   })

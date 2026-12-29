@@ -201,6 +201,7 @@ const liveJobs = (directory: string, pattern: RegExp) =>
           Effect.orElseSucceed(() => ""),
           Effect.map((text) => ({
             name,
+            pid: Number.parseInt(text, 10),
             job: Option.getOrUndefined(decodeJob(text.slice(text.indexOf("\n") + 1))),
           })),
         ),
@@ -323,6 +324,8 @@ export type WaitingJob = HeavyJob & { readonly id: string }
 export interface HeavyWork {
   /** The checks that hold a slot; undefined for one whose file does not describe it. */
   readonly running: ReadonlyArray<HeavyJob | undefined>
+  /** The process that holds the slot of each of them; NaN where its file does not say it. */
+  readonly holders: ReadonlyArray<number>
   /** The checks in line and the turns kept for one, in the order in which they are served. */
   readonly waiting: ReadonlyArray<WaitingJob>
   /** What the person said when they ordered the line; absent when none of it is still waiting. */
@@ -332,14 +335,15 @@ export interface HeavyWork {
 /** Reads which heavy checks run and wait under the lease in `directory` now. */
 export const heavyWork = (directory: string): Effect.Effect<HeavyWork, LeaseIo> =>
   Effect.gen(function* () {
-    const running = (yield* liveJobs(directory, FILE)).map(({ job }) => job)
+    const held = yield* liveJobs(directory, FILE)
     const waiting = (yield* queue(directory)).map((place) => ({
       ...place.job,
       id: placeId(place),
     }))
     const order = yield* orderIn(directory)
     return {
-      running,
+      running: held.map(({ job }) => job),
+      holders: held.map(({ pid }) => pid),
       waiting,
       ...(order !== undefined && waiting.some(({ id }) => order.ids.includes(id))
         ? { order: { said: order.said, at: order.at } }
@@ -763,7 +767,11 @@ const describedHolder = (job: HeavyJob): string => {
     basename(job.folder),
     ...(job.measure === true ? ["measuring, so nothing else heavy runs"] : []),
     `${ran} min`,
-    ...(left === undefined ? [] : [left > 0 ? `about ${left} left` : "longer than expected"]),
+    left === undefined
+      ? "length unknown, as it was started without --minutes"
+      : left > 0
+        ? `about ${left} left`
+        : "longer than expected",
   ].join(", ")})`
 }
 
@@ -771,7 +779,8 @@ const memoryOf = (job: HeavyJob | undefined): number => job?.memory ?? HEAVY_MEM
 
 /**
  * Whether the memory carries `mine` beside `others`: what they are known to need fits in what all
- * heavy work may use, and `mine` in what is free now.
+ * heavy work may use, and `mine` in what is free now. What a job on the card holds is mostly on the
+ * card, so for it only what is free now counts.
  */
 const fitsMemory = (
   mine: HeavyJob,
@@ -779,7 +788,7 @@ const fitsMemory = (
   { total, free }: { readonly total: number; readonly free: number },
 ): boolean => {
   const taken = others.reduce((sum, job) => sum + memoryOf(job), 0)
-  return memoryOf(mine) <= Math.min(free, heavyMemory(total) - taken)
+  return memoryOf(mine) <= (mine.card === true ? free : Math.min(free, heavyMemory(total) - taken))
 }
 
 /** From this share of time spent waiting on the disk, one more job makes the machine hard to use. */

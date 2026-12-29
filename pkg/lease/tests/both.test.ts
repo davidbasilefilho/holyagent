@@ -172,7 +172,7 @@ describe.each(PAIRS)("%s first, then %s", (one, other) => {
     const second = await start(other, "second", {}, { slots: 1 })
     const why = await isServedAfter(second, first)
     expect(why).toContain("waiting for a heavy-check slot: 1 of 1 in use")
-    expect(why).toContain("(first, 0 min)")
+    expect(why).toContain("(first, 0 min, length unknown, as it was started without --minutes)")
     expect((await readdir(line)).filter((name) => !name.startsWith("took-"))).toEqual([])
   })
 
