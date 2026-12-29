@@ -17,7 +17,6 @@ const ENTRIES: Readonly<Record<string, () => Promise<unknown>>> = {
   holyagent: () => import("../../../runtime/src/cli/main.ts"),
   "holyagent-cli": () => import("../../../runtime/src/cli/agent-main.ts"),
   "root-rules": () => import("../../../runtime/src/cli/root-rules-main.ts"),
-  "workflow-hook": () => import("../../../runtime/src/cli/workflow-main.ts"),
 }
 
 if (name === PROBE) process.stdout.write(PROBE)

@@ -7,7 +7,7 @@ import {
   openIntentsNotice,
   otherOpenIntents,
 } from "@holyagent/core/domain/reminder.ts"
-import { dispatchedTask, inT3Thread, t3ChildThread } from "@holyagent/core/domain/t3.ts"
+import { inT3Thread, t3ChildThread } from "@holyagent/core/domain/t3.ts"
 import { readText, writeFileAt } from "@holyagent/core/platform/index.ts"
 import { setupNotice } from "@holyagent/core/setup/check.ts"
 import { cloudRunNotice } from "@holyagent/core/setup/cloud-run.ts"
@@ -24,7 +24,7 @@ import { io } from "@holyagent/core/state/files.ts"
 import { stateDirectory } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import { deadlineIn, HOOK_WAIT_MS } from "@holyagent/core/state/lock.ts"
-import { endChild, readTouched, recordChild } from "@holyagent/core/state/reminders.ts"
+import { readTouched } from "@holyagent/core/state/reminders.ts"
 import { statusTime } from "@holyagent/core/state/status-time.ts"
 import { readOpenState, readState, type Snapshot } from "@holyagent/core/state/store.ts"
 import { stopReminder } from "@holyagent/core/state/sync.ts"
@@ -34,7 +34,7 @@ import { gitMaybe } from "@holyagent/core/vcs/git.ts"
 import { inCloudSession } from "@holyagent/core/vcs/identity.ts"
 import { cleanMessage, forbiddenPhrases } from "@holyagent/core/vcs/message.ts"
 import { readSettings } from "@holyagent/core/vcs/settings.ts"
-import { Clock, Effect, Option, Schema } from "effect"
+import { Clock, Effect, Schema } from "effect"
 
 import { hasStateFolder } from "../hooks/state-folder.ts"
 import { sessionRecordNotice } from "../hooks/state-mode-notice.ts"
@@ -42,12 +42,9 @@ import { waitingBranchesNotice } from "../hooks/waiting-branches.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import { setupGaps } from "../setup/gaps.ts"
 import { scheduleNotice } from "../telemetry/notice.ts"
-import { recordedLaunch, safeAgentId } from "./agent-launch.ts"
-import { createdChild, endedChildren, isCreateSession, UNIDENTIFIED } from "./cloud-children.ts"
 import { describeFailure } from "./errors.ts"
 import { Payload } from "./hook-payload.ts"
 import { putOnPath } from "./plugin-root.ts"
-import { pushReply } from "./push-hook.ts"
 import { isMainThread, rootLead, rootRulesReply } from "./root-rules-hook.ts"
 import {
   bareContext,
@@ -61,7 +58,6 @@ import { cloudCheckoutNotice } from "./status.ts"
 import { specialistMessage, threadTask } from "./t3-child.ts"
 import { type Call, type Command, Verbatim } from "./types.ts"
 import { BUNDLED_VERSION } from "./version.ts"
-import { workflowReply } from "./workflow-hook.ts"
 
 // The host reads a hook's stdout as JSON and treats exit 2 as a block, while any other failure
 // lets the call through unless the hook asks to block on failure. So every failure here is exit 1
@@ -89,8 +85,7 @@ const output = (hookSpecificOutput: Readonly<Record<string, unknown>>) =>
 
 /**
  * Runs a hook: a failure becomes one stderr line and exit 1, a notice that authorizes nothing. A
- * `stateless` hook never looks for the state root, so a git failure cannot stop it; `agent-launch`
- * finds the root itself, inside its own failure handling, to report a git failure as context.
+ * `stateless` hook never looks for the state root, so a git failure cannot stop it.
  */
 const hook = (
   name: string,
@@ -143,20 +138,6 @@ const requirementsFrom = (
   )
 
 /**
- * The agent id of an Agent launch: `agentId` of the tool response, which a background launch
- * (`status: "async_launched"`) and a finished one (`status: "completed"`) both carry.
- */
-const launchedAgent = (response: unknown): string | undefined =>
-  safeAgentId(
-    typeof response === "object" && response !== null && "agentId" in response
-      ? response.agentId
-      : undefined,
-  )
-
-const postToolUse = (additionalContext: string) =>
-  output({ hookEventName: "PostToolUse", additionalContext })
-
-/**
  * The value of a git setting from the repository's own files, not from a `-c` on the command line
  * (or `GIT_CONFIG_PARAMETERS`), which the caller of `git commit` could set to hide text.
  */
@@ -181,11 +162,10 @@ const commentPrefix = Effect.gen(function* () {
 })
 
 /**
- * How long after a reminder the same session gets none, whatever the host says about continuations:
- * the second guard behind `stop_hook_active`, so a host that misreports it cannot make the reminder
- * loop.
+ * How long after a reminder the same session gets none: each one wakes the agent for a turn of its
+ * own, so the same open work is not told again at every stop.
  */
-const REMINDER_GAP_MS = 30_000
+const REMINDER_GAP_MS = 30 * 60_000
 
 const isEmptyList = (value: unknown): boolean => Array.isArray(value) && value.length === 0
 
@@ -202,39 +182,11 @@ export const isIdleStop = (payload: typeof Payload.Type): boolean =>
   isEmptyList(payload.session_crons) &&
   isMainThread(payload)
 
-/** The end of the id T3 Code's `delegate_task` has as a tool, whatever its server is called. */
-const DELEGATE_TOOL = /__delegate_task$/
-
-const Delegated = Schema.fromJsonString(
-  Schema.Struct({
-    childThreadId: Schema.String,
-    model: Schema.optionalKey(Schema.Unknown),
-    options: Schema.optionalKey(Schema.Unknown),
-  }),
-)
-
-const Effort = Schema.Array(Schema.Struct({ id: Schema.String, value: Schema.Unknown }))
-
-/**
- * What `delegate_task` says of the thread it opened: its id, and the model and the effort it runs
- * with, which each provider names in its own way. The tool answers with JSON as text.
- */
-const delegated = (response: unknown) => {
-  const found = Option.getOrUndefined(Schema.decodeUnknownOption(Delegated)(response))
-  const options = Option.getOrElse(Schema.decodeUnknownOption(Effort)(found?.options), () => [])
-  return {
-    agentId: safeAgentId(found?.childThreadId),
-    model: found?.model,
-    effort: options.find(({ id }) => ["effort", "reasoningEffort", "thought_level"].includes(id))
-      ?.value,
-  }
-}
-
 /** The `hook` commands the plugin's hooks call. */
 export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   hook(
     "session-start",
-    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:state-mode skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
+    "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that",
     (payload, call) => {
       // How the commit author is set matters only where git's committer is the platform's.
       const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined
@@ -386,7 +338,7 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
   ),
   hook(
     "root-rules",
-    "UserPromptSubmit, and PreToolUse in a claude.ai cloud session (`CLAUDE_CODE_REMOTE=true`) and in a thread T3 Code's delegate_task opened: on the first event of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later events, a subagent, a PreToolUse outside a cloud session, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
+    "UserPromptSubmit, and PreToolUse in a thread T3 Code's delegate_task opened: on the first prompt of a main thread that is not the root and has not been given the rules (its SessionStart output never came, or came late), add the line that sends it to the root agent file as context, once per session; on a UserPromptSubmit of any main thread, the root included, one line when another copy of the plugin is installed than the one the session started with (Claude Code marked that one as replaced in the plugin cache), saying the session still follows the old instructions and a restart loads the new ones, once per update, and one line with the time and how long ago the last reply was when the prompt comes five minutes or more after it, and note for `lease run` which conversation the person wrote to last; nothing for later prompts, a subagent, a payload with no usable session id or a root with neither line to add; in a thread delegate_task opened, the line that makes it the specialist its prompt was dispatched to, and from then on a denial of the tools a specialist has no use for (launching agents, asking the user, and editing for one that only reads), or the rules for working in T3 Code when the prompt was no dispatched one",
     (payload, call) =>
       rootRulesReply(payload, call.env, call.cwd).pipe(
         Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
@@ -394,81 +346,8 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
     true,
   ),
   hook(
-    "push-check",
-    "PreToolUse for a shell command that runs `git push`: when the branch has an open pull request on GitHub with labels, set to merge by itself or with a comment of another person of the project, a denial that lists them, once per session for the same facts, so that the agent reads who has the pull request in hand before it sends anything and the same push then goes through; nothing for any other command, without such a pull request, or when `gh` does not answer within 8 seconds",
-    (payload, call) =>
-      pushReply(payload, call).pipe(
-        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
-      ),
-    true,
-  ),
-  hook(
-    "work-tree",
-    "PostToolUse for a shell command that runs `git worktree add`: the program in Blood writes down the work tree, so that it can be removed once nothing needs it; without that program nothing is removed, so this one does nothing",
-    () => Effect.succeed(NOTHING),
-    true,
-  ),
-  hook(
-    "agent-launch",
-    "PostToolUse for Agent and T3 Code's delegate_task: when the prompt came from assignment dispatch, record the launched agent (assignment record <id> --agent <agentId>) with the base agent, model and effort it ran as, and say so, adding that no reason is recorded when the tier is above the one dispatch printed; on failure ask the root to record it; nothing for any other launch",
-    (payload, call) => {
-      const task = payload.tool_input?.task
-      const launch = DELEGATE_TOOL.test(payload.tool_name ?? "")
-        ? {
-            prompt: task,
-            type: typeof task === "string" ? dispatchedTask(task)?.agent : undefined,
-            ...delegated(payload.tool_response),
-          }
-        : {
-            prompt: payload.tool_name === "Agent" ? payload.tool_input?.prompt : undefined,
-            type: payload.tool_input?.subagent_type,
-            effort: payload.tool_input?.effort,
-            host: "claude" as const,
-            agentId: launchedAgent(payload.tool_response),
-          }
-      return recordedLaunch({ ...launch, cwd: call.cwd, env: call.env }).pipe(
-        Effect.map((text) => (text === undefined ? NOTHING : postToolUse(text))),
-      )
-    },
-    true,
-  ),
-  hook(
-    "cloud-child",
-    "PostToolUse for the host's cloud-session tools (create_session, archive_session, get_session, list_sessions): record each child cloud session the session creates as running, and forget one that was archived or that a result shows completed or failed, so the Stop reminder stays silent while a child works; nothing is said to the model, nothing for a session with no id or a project with no state folder, and every failure is silent",
-    (payload, call) => {
-      const tool = payload.tool_name
-      const sessionId = payload.session_id
-      if (tool === undefined || !isSessionId(sessionId)) return Effect.succeed(NOTHING)
-      const create = isCreateSession(tool)
-      const ended = create ? [] : endedChildren(tool, payload.tool_input, payload.tool_response)
-      const child = create ? createdChild(payload.tool_response) : undefined
-      if (child === undefined && ended.length === 0) return Effect.succeed(NOTHING)
-      return Effect.gen(function* () {
-        const { directory } = yield* resolveState(
-          call.cwd,
-          call.env,
-          "peek",
-          false,
-          yield* deadlineIn(HOOK_WAIT_MS),
-        )
-        if (!(yield* hasStateFolder(directory))) return NOTHING
-        if (child !== undefined) {
-          // A child the result did not name still keeps the reminder quiet, under an id of its own.
-          const name =
-            child === UNIDENTIFIED
-              ? `unidentified-${yield* Clock.currentTimeMillis}-${crypto.randomUUID().slice(0, 8)}`
-              : child
-          yield* recordChild(directory, sessionId, name)
-        }
-        yield* Effect.forEach(ended, (id) => endChild(directory, id), { discard: true })
-        return NOTHING
-      }).pipe(Effect.catchCause(() => Effect.succeed(NOTHING)))
-    },
-    true,
-  ),
-  hook(
     "stop-reminder",
-    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false, and no child cloud session it created is still taken to be running) and an Assignment it dispatched or used is still Running and not snoozed, add a reminder that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
+    "Stop: when the session is idle (background_tasks and session_crons present and empty, stop_hook_active false) and an Assignment it dispatched or used is still Running with an agent launched and not snoozed, add a reminder, at most every 30 minutes, that tells the root to check each agent and close the Assignment of one confirmed gone; open records that are not Running are left to the session-start status; when the user sent messages after the session last changed a record, a reminder to record what a later session needs from them, at most every 30 minutes; and, in `branch` mode, when the session used a record and records of the clone are on no branch of origin, a reminder to run `state sync`, at most every 30 minutes; at most one reminder per idle stop; nothing otherwise, and nothing when a field is absent or the state cannot be read; in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads, and add nothing",
     (payload, call) => {
       const report = payload.last_assistant_message
       if (t3ChildThread(call.env) !== undefined && isMainThread(payload))
@@ -549,13 +428,4 @@ export const HOOK_COMMANDS: ReadonlyArray<Command> = [
         return NOTHING
       }),
   },
-  hook(
-    "workflow",
-    "PreToolUse for Workflow: allow an inline script whose every agent() call names one of this plugin's specialists by a string-literal agentType, with no script path, name or resume; say nothing otherwise",
-    (payload) =>
-      workflowReply(payload).pipe(
-        Effect.map((stdout) => (stdout === "" ? NOTHING : new Verbatim(stdout, "", 0))),
-      ),
-    true,
-  ),
 ]

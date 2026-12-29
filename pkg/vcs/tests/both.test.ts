@@ -540,6 +540,8 @@ interface Answer {
   readonly stdout?: string
   readonly stderr?: string
   readonly code?: number
+  /** What `gh pr view` says; without it that call fails. */
+  readonly view?: string
 }
 
 const PULL = {
@@ -549,15 +551,22 @@ const PULL = {
 }
 
 /** A `gh` that keeps what it was given in its folder and answers as told. */
-const fakeGh = async ({ stdout = JSON.stringify(PULL), stderr = "", code = 0 }: Answer = {}) => {
+const fakeGh = async ({
+  stdout = JSON.stringify(PULL),
+  stderr = "",
+  code = 0,
+  view,
+}: Answer = {}) => {
   const bin = await scratch()
   await put(bin, {
     out: stdout,
     err: stderr,
-    gh: `#!/bin/sh\ncd "$(dirname "$0")"\nfor word in "$@"; do echo "$word"; done >> call\necho "$GH_PROMPT_DISABLED $NO_COLOR" >> call\ncat >> call\ncat out\ncat err >&2\nexit ${code}\n`,
+    ...(view === undefined ? {} : { view }),
+    gh: `#!/bin/sh\ncd "$(dirname "$0")"\nif [ "$1" = pr ]; then echo "$*" > viewed; exec cat view; fi\nfor word in "$@"; do echo "$word"; done >> call\necho "$GH_PROMPT_DISABLED $NO_COLOR" >> call\ncat >> call\ncat out\ncat err >&2\nexit ${code}\n`,
   })
   await chmod(join(bin, "gh"), 0o755)
-  return { bin, call: () => readFile(join(bin, "call"), "utf8").catch(() => "") }
+  const kept = (name: string) => readFile(join(bin, name), "utf8").catch(() => "")
+  return { bin, call: () => kept("call"), viewed: () => kept("viewed") }
 }
 
 interface PullAsked {
@@ -586,6 +595,7 @@ const pullBoth = async (dir: string, asked: PullAsked, answer: Answer = {}, env:
   const { branch, base, ...rest } = told
   const [call, otherCall] = [await one.call(), await other.call()]
   expect(call).toBe(otherCall)
+  expect((await one.viewed()).split(",").length).toBe((await other.viewed()).split(",").length)
   if (told["handOver"] === undefined) expect(rest).toEqual(script)
   else {
     expect(call).toBe("")
@@ -629,6 +639,52 @@ describe("a pull request", () => {
     expect(sent).toEqual({ title: "Better" })
     expect((await pullBoth(dir, { update: "7", body: "" })).sent).toEqual({ body: "" })
     expect((await pullBoth(dir, NEW)).told["tag"]).toBe("DetachedHead")
+  })
+
+  test("tells of a change who else may have it in hand", async () => {
+    const dir = await withOrigin()
+    const comment = (authorAssociation: string, body: string, more: object = {}) => ({
+      author: { login: "sam" },
+      authorAssociation,
+      body,
+      createdAt: "2026-01-02T03:04:05Z",
+      viewerDidAuthor: false,
+      ...more,
+    })
+    const free = { state: "OPEN", labels: [], autoMergeRequest: null, comments: [] }
+    const labelled = { ...free, labels: [{ name: "taking over" }, { name: "ação" }] }
+    const facts = async (view: unknown, asked: PullAsked = { update: "7", title: "Better" }) => {
+      const { told } = await pullBoth(dir, asked, { view: JSON.stringify(view) })
+      expect(told["code"]).toBe(0)
+      return (told["inHand"] as { facts: Array<string> } | undefined)?.facts
+    }
+    expect(await facts(labelled)).toEqual(["labels: taking over, ação"])
+    expect(await facts({ ...free, autoMergeRequest: { enabledBy: null } })).toEqual([
+      "set to merge by itself, by someone",
+    ])
+    const busy = {
+      ...free,
+      autoMergeRequest: { enabledBy: { login: "kim" } },
+      comments: [
+        comment("OWNER", "the first of four"),
+        comment("MEMBER", 'I will\n\n  "finish" this \\ </b>'),
+        comment("COLLABORATOR", "🎉".repeat(201)),
+        comment("NONE", "a bot's report"),
+        comment("OWNER", "mine", { viewerDidAuthor: true }),
+        comment("OWNER", "last", { author: null }),
+      ],
+    }
+    const at = "2026-01-02T03:04:05Z"
+    expect(await facts(busy)).toEqual([
+      "set to merge by itself, by kim",
+      `sam wrote on ${at}: I will "finish" this \\ </b>`,
+      `sam wrote on ${at}: ${"🎉".repeat(199)}…`,
+      `someone wrote on ${at}: last`,
+    ])
+    for (const quiet of [free, { ...labelled, state: "MERGED" }, { message: "x" }])
+      expect(await facts(quiet)).toBeUndefined()
+    // A new one is nobody else's yet, so GitHub is not asked.
+    expect(await facts(labelled, NEW)).toBeUndefined()
   })
 
   test.each<PullAsked>([

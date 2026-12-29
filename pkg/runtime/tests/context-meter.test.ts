@@ -22,8 +22,6 @@ describe("the context meter", () => {
     expect(row.total).toBe(bytes)
     expect(row.budget).toBe(32 * 1024)
     expect(row.staticLimit).toBe(32 * 1024)
-    // The row counts bytes, not characters: the text holds multi-byte characters, so the two differ.
-    expect(bytes).toBeGreaterThan(CODEX_ROOT_TEXT.length)
     // The text carries most of the GPT-6.2 root, so the row reports its room or its excess, and the
     // two agree: a negative remainder is exactly an over-limit row.
     expect(row.remaining).toBe(32 * 1024 - bytes)

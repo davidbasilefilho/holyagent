@@ -35,49 +35,23 @@ priv fn clean_leftovers(scratch: str, transcripts: str) -> u8 needs { std.sys.En
     if (try leftovers.clean_daily(folder, scratch, transcripts)).is_ok() { 0 } else { 1 }
 }
 
-/// The options of `git worktree add` that take the next word.
-priv const VALUED: [str; 3] = ["-b", "-B", "--reason"]
-
-/// The path in the arguments of `git worktree`, when they add a work tree.
-priv fn added_path(rest: str) -> Option<str> {
-    let is_add = false
-    let at = rest.skip_bytes(0, is_space)
-    while at < rest.len() {
-        let end = word_end(rest, at)
-        let word = rest[at..end].clone()
-        at = rest.skip_bytes(end, is_space)
-        if !is_add {
-            if word != "add" { return .None }
-            is_add = true
-        } else if (VALUED.any { option => option == word }) {
-            at = rest.skip_bytes(word_end(rest, at), is_space)
-        } else if !word.starts_with("-") { return .Some(word) }
+/// The top folder of the work tree that this program runs in.
+priv fn work_tree_here() -> Option<str> needs { std.sys.Fs } {
+    let at = std.sys.Fs.resolve(".") ?? return .None
+    while !is_there(std.path.join(at, ".git")) {
+        let next = std.path.parent(at) ?? return .None
+        if next == at { return .None }
+        at = next
     }
-    .None
+    .Some(at)
 }
 
-/// The folders of the work trees a command adds, as far as they can be read without the shell.
-priv fn added_work_trees(command: str, cwd: str) -> Vec<str> {
-    let found: Vec<str> = []
-    let from: u64 = 0
-    while next_git_call(command, "worktree", from) is .Some(call) {
-        from = call.start + 3
-        let path = added_path(call.rest) ?? continue
-        let folder = call_folder(command, call, cwd) ?? continue
-        if folder_of(path, folder) is .Some(tree) { found.push(tree) }
-    }
-    found
-}
-
-/// Writes down the work trees that the command an agent just ran has made.
-priv fn note_work_trees(payload: Payload) -> () needs { std.sys.Env, std.sys.Fs, std.sys.Clock, std.sys.Process } {
+/// Writes down the work tree that an agent of Claude Code makes a commit in, so that it goes when that is merged. The
+/// commit does not depend on it.
+priv fn note_work_tree() -> () needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let session = env_trimmed("CLAUDE_CODE_SESSION_ID") ?? return
+    if !is_session_id(session) { return }
     let folder = leftovers_folder() ?? return
-    let tool = payload.tool_input.clone() ?? return
-    let command = tool.command ?? return
-    let cwd = payload.cwd.clone() ?? return
-    let by = leftovers.Maker { session: payload.session_id.clone(), transcripts: above(above(payload.transcript_path.clone() ?? "")) }
-    // The hook starts right after the command; two seconds are for a busy machine.
-    let ran = std.num.clamp(payload.duration_ms ?? 0.0, 0.0, 86_400_000.0).to_i64()
-    let since = std.time.Timestamp { ns: std.sys.Clock.wall().ns - (ran + 2000) * 1_000_000 }
-    for path in added_work_trees(command, cwd) { let _ = (try leftovers.note_work_tree(folder, path, by, since)).ok() }
+    let tree = work_tree_here() ?? return
+    let _ = (try leftovers.note_work_tree(folder, tree, leftovers.Maker { session, transcripts: usage.claude_projects() })).ok()
 }

@@ -15,8 +15,8 @@ Model providers discount recently cached prompt prefixes. HolyAgent keeps prefix
 When the host supports workflows (Claude Code `Workflow`, Pi `SubagentWorkflow`) and two or more Ready Assignments belong together (parallel writers, writer → reviewer pipelines, or batched items), `holyagent-cli plan` recommends `action: workflow` (and `action: subagent` for single Assignments or hosts without workflows such as Codex). Disable workflows in Claude Code with `CLAUDE_CODE_DISABLE_WORKFLOWS=1`, `disableWorkflows: true`, or `enableWorkflows: false`.
 
 - **Inline scripts only:** the root writes plain JavaScript starting with literal `export const meta = { name, description }`, calling `agent(prompt, { agentType: "holyagent:<agent>", effort, label })` (no `holyagent:` prefix on Pi; `label` = Assignment id), using `pipeline()` per item and `parallel()` only for barriers, and returning `{ done: [ids] }` so full reports stay out of root context.
-- **Bounded rounds:** unbounded `while`/`do`/`for` loops are refused by the AST check; each review/repair round is its own workflow or direct launch set.
-- **Auto-approval:** inline scripts whose `agent()` calls all name valid HolyAgent base agents as string literals skip permission prompts via the [`workflow` hook](../guide/hooks.md#workflow).
+- **Bounded rounds:** on Pi, the check of the script refuses unbounded `while`/`do`/`for` loops; each review/repair round is its own workflow or direct launch set.
+- **Permission:** Claude Code asks you before a workflow runs, as its own settings say. Pi [checks the script](../guide/pi.md#specialists-workflows-and-codemode) instead.
 - **Recording results:**
   ```sh
   holyagent-cli assignment record <id> --agent workflow:<run-id>/<id>

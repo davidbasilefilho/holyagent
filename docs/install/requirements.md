@@ -44,7 +44,6 @@ Install or update Claude Code to 2.1.295 or later ([Anthropic's setup guide](htt
 | Per-model `effortLevel` in `modelSettings`                           | 2.1.251                     |
 | Shorthand `attribution: false` (setup writes the object form)        | 2.1.281                     |
 | Per-model `autoCompactWindow` in `modelSettings` (100000 to 1000000) | 2.1.288                     |
-| Hook `onFailure: "block"` (used by the `workflow` hook)              | 2.1.295                     |
 
 - **Models:** the root agent and the `default` and `heavy` specialists use Claude Code's `opus` alias, while `light` specialists use `sonnet`. On Claude Code 2.1.354 (observed 2026-12-21), those aliases resolve to Opus 5.6 and Sonnet 5.6 on the Anthropic API; earlier versions resolve to 5.5.
 - **Workflows:** workflow support depends on your plan and Claude Code settings. Setting `enableWorkflows: false`, `disableWorkflows: true`, or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns workflows off, and HolyAgent's `plan` command recommends direct specialist launches instead ([cache and workflows](../reference/cache-and-workflows.md)).

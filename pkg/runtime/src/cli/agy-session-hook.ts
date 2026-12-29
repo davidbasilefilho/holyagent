@@ -2,8 +2,6 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
 import { type DispatchedTask, inT3Thread } from "@holyagent/core/domain/t3.ts"
-import { saveReport } from "@holyagent/core/state/artifacts.ts"
-import { lastAgyAnswer } from "@holyagent/core/usage/agy-thread.ts"
 import { Effect, Schema } from "effect"
 
 import { T3_RULES } from "../instructions/t3-code.ts"
@@ -26,7 +24,6 @@ const AgyPayload = Schema.Struct({
   cwd: Schema.optionalKey(Schema.String),
   /** The last message the conversation received, as `agy` wrapped it. */
   lastUserInput: Schema.optionalKey(Schema.String),
-  transcriptPath: Schema.optionalKey(Schema.String),
   toolCall: Schema.optionalKey(
     Schema.Struct({
       name: Schema.String,
@@ -189,18 +186,4 @@ export const AGY_TOOL_GATE: Command = agyHook(
         return reason === undefined ? {} : { decision: "deny", reason }
       }),
     ),
-)
-
-/** The hook of the end of a turn, whose payload names the transcript and not the last message. */
-export const AGY_STOP: Command = agyHook(
-  "agy-stop",
-  "Stop of the Antigravity CLI: in a T3 Code thread that works as a specialist, save its last message as the report `assignment close --from-agent` reads",
-  (env, { cwd, transcriptPath }) =>
-    Effect.gen(function* () {
-      const task = yield* threadTask(env)
-      if (task === undefined || cwd === undefined || transcriptPath === undefined) return
-      const report = yield* lastAgyAnswer(transcriptPath)
-      if (report !== undefined)
-        yield* saveReport(task.folder ?? cwd, env, task.assignmentId, report)
-    }).pipe(Effect.ignore, Effect.as({})),
 )

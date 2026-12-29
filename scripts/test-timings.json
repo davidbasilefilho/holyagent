@@ -8,7 +8,6 @@
     "pkg/runtime/tests/telemetry-sync-history.test.ts": 11240,
     "pkg/runtime/tests/council-run.test.ts": 10847,
     "pkg/runtime/tests/cli.test.ts": 10804,
-    "pkg/integrations/claude/tests/hook-locks.test.ts": 9675,
     "pkg/integrations/claude/tests/hooks-session.test.ts": 9179,
     "pkg/integrations/pi/tests/extension.test.ts": 8736,
     "pkg/runtime/tests/reminder-cli.test.ts": 8555,

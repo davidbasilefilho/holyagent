@@ -6,7 +6,6 @@ import { join } from "node:path"
 
 import { $ } from "bun"
 
-import { methodLine, ROLE_METHODS } from "../../../core/src/domain/methods.ts"
 import {
   type AgentKind,
   agentsFor,
@@ -17,13 +16,13 @@ import {
   ROUTES,
   ROOT_EFFORTS,
 } from "../../../core/src/domain/route.ts"
-import { CHILD_TOOL_MATCHER } from "../../../runtime/src/cli/cloud-children.ts"
+import { specialistDenial } from "../../../core/src/domain/t3.ts"
 import { OWNED_SKILLS, SKILL_CATEGORIES } from "../../../runtime/src/instructions/skills.ts"
 import { build } from "../build.ts"
 import { ROOT_PLUGIN_DIRECTORY } from "../src/files.ts"
 import { generate, MARKETPLACE_PATH } from "../src/generate.ts"
 import { field, freshPlugin, PLUGIN, ROOT } from "./built.ts"
-import { isExecutable } from "./host.ts"
+import { hostMatches, isExecutable } from "./host.ts"
 import "../../../runtime/tests/fixtures.ts"
 
 const read = (...path: Array<string>) => readFileSync(join(ROOT, ...path), "utf8")
@@ -170,12 +169,46 @@ describe("the marketplace", () => {
   })
 })
 
-test("the cloud-child hook runs only for the session tools of the cloud server", () => {
-  const matcher = new RegExp(CHILD_TOOL_MATCHER)
-  for (const tool of ["create_session", "archive_session", "get_session", "list_sessions"])
-    expect(matcher.test(`mcp__claude-code-remote__${tool}`)).toBe(true)
-  for (const tool of ["send_message", "mcp__other__create_session", "create_session"])
-    expect(matcher.test(tool)).toBe(false)
+describe("the hooks", () => {
+  const { hooks } = JSON.parse(
+    generated.find((file) => file.path.endsWith("hooks/hooks.json"))?.content ?? "",
+  ) as { hooks: Record<string, Array<{ matcher?: string }>> }
+
+  test("are four, as each one costs every session time", () => {
+    expect(Object.entries(hooks).map(([event, groups]) => [event, groups.length])).toEqual([
+      ["SessionStart", 1],
+      ["UserPromptSubmit", 1],
+      ["PreToolUse", 1],
+      ["Stop", 1],
+    ])
+  })
+
+  test("run before a tool only when a specialist can be refused it", () => {
+    const matcher = hooks["PreToolUse"]?.[0]?.matcher
+    const tools = {
+      refused: [
+        "Agent",
+        "Workflow",
+        "AskUserQuestion",
+        "Edit",
+        "Write",
+        "NotebookEdit",
+        "mcp__t3-code__delegate_task",
+        "mcp__t3-code__create_threads",
+        "mcp__t3-code__t3_thread_launch",
+      ],
+      free: ["Bash", "Read", "Grep", "Skill", "TodoWrite", "mcp__t3-code__html_render"],
+    }
+    for (const tool of tools.refused) {
+      expect(hostMatches(matcher, tool), tool).toBe(true)
+      expect(specialistDenial("holyagent:light-reader", tool), tool).toBeDefined()
+    }
+    for (const tool of tools.free) {
+      expect(hostMatches(matcher, tool), tool).toBe(false)
+      for (const { name } of BASE_AGENTS)
+        expect(specialistDenial(`holyagent:${name}`, tool), tool).toBeUndefined()
+    }
+  })
 })
 
 describe("the setup skill", () => {
@@ -262,19 +295,5 @@ describe("agents", () => {
           edits: route.mutability === "ScopedWrite",
         })
       }
-  })
-
-  test("a method reaches the specialist by path, for files the plugin ships", async () => {
-    const folder = join(await freshPlugin(), "skills", "methods", "references")
-    for (const { roleTask } of ROUTES) {
-      const named = ROLE_METHODS[roleTask] ?? []
-      const line = methodLine(roleTask, folder)
-      expect({ roleTask, line: line !== undefined }).toEqual({ roleTask, line: named.length > 0 })
-      for (const file of named) {
-        const path = join(folder, `${file}.md`)
-        expect({ path, shipped: existsSync(path) }).toEqual({ path, shipped: true })
-        expect(line).toContain(path)
-      }
-    }
   })
 })

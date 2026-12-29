@@ -11,7 +11,6 @@ import { InsufficientAcceptance, InvalidDraft } from "../domain/errors.ts"
 import type { GoalCriterion } from "../domain/goal.ts"
 import { type AgentHost, CLAUDE_WORDS, type HostWords, PI_WORDS } from "../domain/host.ts"
 import { normalizedKey } from "../domain/key.ts"
-import { methodLine } from "../domain/methods.ts"
 import { WHOLE_TREE } from "../domain/paths.ts"
 import {
   BASE_AGENTS,
@@ -374,7 +373,6 @@ export const renderPrompt = (
   agent: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
-  methods?: string,
   requested: ReadonlyArray<string> = [],
   systemScreen?: SystemScreen,
   sharedTree = true,
@@ -383,9 +381,6 @@ export const renderPrompt = (
     `Role: ${assignment.roleTask} (${agent}). Assignment: ${assignment.id}.`,
     `Intent: ${assignment.intentId}`,
     `Objective: ${assignment.objective}`,
-    ...[methods === undefined ? undefined : methodLine(assignment.roleTask, methods)].filter(
-      (line) => line !== undefined,
-    ),
     ...(workTree === undefined
       ? []
       : [
@@ -444,10 +439,9 @@ export const renderPrompt = (
 
 /**
  * The prompt the root sends in place of the brief: the role line of {@link renderPrompt}, so the
- * launch hook still reads the Assignment from it, and the path of the brief file, which the
- * specialist reads with the read tool of the host (`words`, Claude's by default) and follows as its
- * whole task. A host that keeps the read tool out of the brief's folder names its own step
- * instead.
+ * Assignment is still known from it, and the path of the brief file, which the specialist reads
+ * with the read tool of the host (`words`, Claude's by default) and follows as its whole task. A
+ * host that keeps the read tool out of the brief's folder names its own step instead.
  */
 export const dispatchPrompt = (
   assignment: Assignment,
@@ -469,13 +463,12 @@ export const briefText = (
   firstPass?: string,
   goal: ReadonlyArray<GoalCriterion> = [],
   workTree?: BriefWorkTree,
-  methods?: string,
   requested: ReadonlyArray<string> = [],
   systemScreen?: SystemScreen,
   sharedTree = true,
 ): string => {
   const resources = assignment.operationalResources?.map(({ target }) => `- ${target}`).join("\n")
-  const body = `${renderPrompt(assignment, agent, goal, workTree, methods, requested, systemScreen, sharedTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
+  const body = `${renderPrompt(assignment, agent, goal, workTree, requested, systemScreen, sharedTree)}${resources ? `\nOperational resources (write only here):\n${resources}` : ""}`
   return host === "pi" && firstPass !== undefined
     ? `${firstPass}\n\n## Assignment\n\n${body}`
     : body

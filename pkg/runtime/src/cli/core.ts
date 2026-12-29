@@ -41,7 +41,7 @@ import { booleanFlag, choiceFlag, requiredFlag, stringFlag } from "./args.ts"
 import { claudePlanPrice } from "./claude-plan.ts"
 import { agentHostOf } from "./config.ts"
 import { describeFailure, Usage } from "./errors.ts"
-import { claudeRootOf, methodsFolder } from "./plugin-root.ts"
+import { claudeRootOf } from "./plugin-root.ts"
 import { cloudCheckoutNotice } from "./status.ts"
 import { ifGiven } from "./stdin.ts"
 import { OUTCOMES, readOutcome } from "./synonyms.ts"
@@ -172,8 +172,6 @@ export const coreCommand = (name: string) => (call: Call) =>
       "Reviewer.code": firstPassPrompt("Reviewer.code") ?? "",
       "Reviewer.security": firstPassPrompt("Reviewer.security") ?? "",
     }
-    const methods =
-      host === "claude" && name === "assignment dispatch" ? yield* methodsFolder(call) : undefined
     const root = name === "assignment dispatch" ? yield* claudeRootOf(call) : undefined
     const context = ["assignment dispatch", "plan"].includes(name)
       ? yield* makeContext({
@@ -182,7 +180,6 @@ export const coreCommand = (name: string) => (call: Call) =>
           host,
           authorize: () => true,
           firstPass,
-          ...(methods === undefined ? {} : { methods }),
           ...(root === undefined ? {} : { agents: join(root, "agents") }),
           ...(name === "assignment dispatch"
             ? {
@@ -435,8 +432,8 @@ export const coreCommand = (name: string) => (call: Call) =>
           rawEffort === undefined
             ? undefined
             : yield* choiceFlag(LaunchEffort, "effort", rawEffort, USAGES.record)
-        // An agent already written into the record, with nothing to add, writes nothing. A note the
-        // launch hook left is still written in, since every read lays it over the record.
+        // An agent already written into the record, with nothing to add, writes nothing. A
+        // launch that is only noted is still written in, since every read lays it over the record.
         if (agent !== undefined && type === undefined && effort === undefined) {
           const known = yield* assignment.show(context, { id })
           if (

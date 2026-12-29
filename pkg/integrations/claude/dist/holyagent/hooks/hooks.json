@@ -35,118 +35,16 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Workflow",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/workflow-hook.js",
-              "hook",
-              "workflow"
-            ],
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "^(?!(?:Read|Grep|Glob|LSP|ToolSearch|WebFetch|WebSearch|TodoWrite|TaskCreate|TaskGet|TaskList|TaskUpdate)$)",
+        "matcher": "^(?:Agent|Workflow|AskUserQuestion|Edit|Write|NotebookEdit|mcp__.*_(?:delegate_task|create_threads|t3_thread_launch))$",
         "hooks": [
           {
             "type": "command",
             "command": "sh",
             "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/rules-gate.sh",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/specialist-lock.sh",
               "root-rules"
             ],
             "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
-              "hook.js",
-              "push-check"
-            ],
-            "timeout": 10,
-            "if": "Bash(git *push*)"
-          }
-        ]
-      },
-      {
-        "matcher": "PowerShell",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
-              "hook.js",
-              "push-check"
-            ],
-            "timeout": 10,
-            "if": "PowerShell(git *push*)"
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "Agent|mcp__t3-code__delegate_task",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
-              "agent-launch"
-            ],
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "^mcp__claude-code-remote__(?:create_session|archive_session|get_session|list_sessions)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bun",
-            "args": [
-              "--no-env-file",
-              "--config=${CLAUDE_PLUGIN_ROOT}/scripts/empty-bunfig.toml",
-              "${CLAUDE_PLUGIN_ROOT}/scripts/hook.js",
-              "hook",
-              "cloud-child"
-            ],
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/scripts/start-hook.sh",
-              "hook.js",
-              "work-tree"
-            ],
-            "timeout": 10,
-            "if": "Bash(git *worktree add*)"
           }
         ]
       }

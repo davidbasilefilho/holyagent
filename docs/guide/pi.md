@@ -34,7 +34,7 @@ Specialists run inside the root's Pi process and inherit its environment and pro
 ## Specialists, workflows, and codemode
 
 - **Specialists:** the root launches specialists in the background via `@tintinweb/pi-subagents`, and their completion wakes the root in a new turn. Each specialist gets the model and thinking level from `pi.routes` for its role. Empty or token-truncated reports are treated as failures so silent cutoffs never pass as success.
-- **Workflows:** inline multi-specialist scripts are checked before running by the same syntax check used on Claude Code ([workflow hook](hooks.md#workflow)). When workflows are turned off (`HOLYAGENT_WORKFLOWS=0`), HolyAgent falls back to launching specialists directly.
+- **Workflows:** HolyAgent parses an inline `SubagentWorkflow` script before it runs, without running it, and refuses it unless it calls only HolyAgent's ten base agents, has plain literals in `export const meta`, and uses only safe control flow, built-in helpers, and bounded loops (`for` up to 1,000 iterations, nested up to 10,000; no `while`, `do`, or recursion; up to 1M characters). When workflows are turned off (`HOLYAGENT_WORKFLOWS=0`), HolyAgent falls back to launching specialists directly.
 - **Codemode:** HolyAgent sets `codemode.mode` to `"only"` (up to 4 concurrent workers by default) so agents can batch tool calls in sandboxed JavaScript. Interactive tools such as `ask_user_question` stay directly callable.
 
 ## Tools and reused Pi packages

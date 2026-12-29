@@ -406,12 +406,16 @@ test.each(["current", "0.5.1", "three-skill", "previous-way"])(
       const old = await profile(root, "previous profile")
       await old.apply()
       if (catalog === "0.5.1") {
-        // The release that still had the skills `delivery` and `gui-design` replaced.
+        // The release that still had the skills that this one replaced.
         const receipt = (await Bun.file(receiptAt(old.home)).json()) as {
           files: Record<string, string>
         }
         const changes = [
-          { added: ["delivery"], dropped: ["babysit", "version-control"], plugin: "delivery" },
+          {
+            added: ["commits-and-pull-requests"],
+            dropped: ["babysit", "version-control"],
+            plugin: "delivery",
+          },
           {
             added: ["common-design", "gui-design"],
             dropped: ["desktop-design", "mobile-design", "web-design"],

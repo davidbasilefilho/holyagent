@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test"
+import { describe, expect, test } from "bun:test"
 import {
   chmod,
   lstat,
@@ -29,13 +29,11 @@ import {
   useHooks,
   addedContext,
   additionalOf,
-  agentRow,
   cli,
   dispatched,
   hook,
   hookProcess,
   nothing,
-  WRITER,
   project,
 } from "./hooks-fixture.ts"
 
@@ -253,202 +251,6 @@ describe("hook session-start, after a resume or compaction", () => {
   })
 })
 
-describe("hook agent-launch", () => {
-  const NOTHING = { stdout: "", stderr: "", code: 0 }
-  const launch = (prompt: string, response: unknown, tool = "Agent") => ({
-    hook_event_name: "PostToolUse",
-    tool_name: tool,
-    tool_input: { subagent_type: "holyagent:default-writer", prompt },
-    tool_response: response,
-  })
-  /** What Claude Code 2.1.310 returns for a background launch and for a finished foreground one. */
-  const background = (agentId: string, prompt: string) => ({
-    isAsync: true,
-    status: "async_launched",
-    agentId,
-    description: "Build",
-    prompt,
-    outputFile: "/tmp/agent.output",
-  })
-  const finished = (agentId: string, prompt: string) => ({
-    status: "completed",
-    agentId,
-    prompt,
-    content: [{ type: "text", text: "done" }],
-  })
-  let stated: string
-  beforeAll(async () => {
-    stated = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-"))
-  })
-  afterAll(() => rm(stated, { recursive: true, force: true }))
-
-  test("records the agent of a dispatched launch, from a background and from a finished response", async () => {
-    for (const response of [background, finished]) {
-      const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-ok-"))
-      try {
-        const { id, prompt } = await dispatched(dir)
-        // The prompt is the short one that names the brief file, not the brief.
-        expect(prompt.split("\n")).toHaveLength(2)
-        expect(prompt).toContain("Read tool")
-        expect(prompt).not.toContain("Objective:")
-        expect(await agentRow(dir, id)).not.toContain("agent-abc123")
-        expect(
-          await hook("agent-launch", launch(prompt, response("agent-abc123", prompt)), dir),
-        ).toEqual(NOTHING)
-        expect(await agentRow(dir, id)).toContain("agent: agent-abc123")
-        // Recording again is harmless, so a root that records by hand as well does no damage.
-        expect(
-          (await cli(["assignment", "record", id, "--agent", "agent-abc123"], "", dir)).code,
-        ).toBe(0)
-      } finally {
-        await rm(dir, { recursive: true, force: true })
-      }
-    }
-  })
-
-  test("a state change that settles the Assignment wins over its pending launch note, and the note is removed", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-rollback-"))
-    try {
-      const { id, prompt } = await dispatched(dir)
-      expect(
-        (await hook("agent-launch", launch(prompt, background("agent-gone", prompt)), dir)).code,
-      ).toBe(0)
-      expect(await agentRow(dir, id)).toContain("agent: agent-gone")
-      // The launch is rolled back by hand: the Assignment is Ready again, whatever the note says.
-      expect((await cli(["assignment", "record", id, "--failed"], "", dir)).code).toBe(0)
-      const shown = await agentRow(dir, id)
-      expect(shown).toContain("state: Ready")
-      expect(shown).not.toContain("agent-gone")
-      expect(await readdir(join(dir, ".holyagent", "local", "launches"))).toEqual([])
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("parallel launches of distinct Assignments all record, whatever else holds the lock", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-parallel-"))
-    try {
-      expect((await cli(["intent", "create"], '{"objective":"Ship it"}', dir)).code).toBe(0)
-      const prompts: Array<{ id: string; prompt: string }> = []
-      for (const at of [0, 1, 2]) {
-        const { stdout } = await cli(
-          ["assignment", "dispatch"],
-          JSON.stringify({
-            ...WRITER,
-            objective: `Build ${at}`,
-            ownershipPaths: [`src/p${at}.ts`],
-          }),
-          dir,
-        )
-        const [fields = "", prompt = ""] = stdout.split("\nprompt:\n")
-        prompts.push({
-          id: /^id: (\S+)$/m.exec(fields)?.[1] ?? "",
-          prompt: prompt.replace(/\n$/, ""),
-        })
-      }
-      const state = join(dir, ".holyagent")
-      const lock = join(state, "local", "lock")
-      await writeFile(
-        lock,
-        JSON.stringify({ pid: process.pid, token: "held-by-the-test", acquiredAt: Date.now() }),
-      )
-      try {
-        const results = await Promise.all(
-          prompts.map(({ prompt }, at) =>
-            hookProcess("agent-launch", launch(prompt, background(`agent-p${at}`, prompt)), dir),
-          ),
-        )
-        for (const result of results) expect(result.stdout).toBe("")
-      } finally {
-        await rm(lock, { force: true })
-      }
-      for (const [at, { id }] of prompts.entries())
-        expect(await agentRow(dir, id)).toContain(`agent: agent-p${at}`)
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("says nothing for a launch that did not come from dispatch, or for another tool", async () => {
-    const { id, prompt } = await dispatched(stated)
-    const response = background("agent-1", prompt)
-    for (const other of [
-      launch("Explore the parser", background("agent-1", "Explore the parser")),
-      launch(`Please run\n${prompt}`, response),
-      launch(prompt, response, "Bash"),
-      launch(prompt, response, "SendMessage"),
-      { tool_name: "Agent", tool_input: { subagent_type: "x" }, tool_response: response },
-      { tool_name: "Agent", tool_input: { prompt: 7 }, tool_response: response },
-      { tool_name: "Agent" },
-    ])
-      expect(await hook("agent-launch", other, stated)).toEqual(NOTHING)
-    expect(await agentRow(stated, id)).not.toContain("agent-1")
-  })
-
-  test.each<readonly [string, unknown, string]>([
-    ["no response", undefined, "<agentId>"],
-    ["an agent id with spaces", { agentId: "a b; rm -rf /" }, "<agentId>"],
-  ])(
-    "with %s it asks the root to record by hand and records nothing",
-    async (_label, response, shown) => {
-      const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-bad-"))
-      try {
-        const { id, prompt } = await dispatched(dir)
-        const result = await hook("agent-launch", launch(prompt, response), dir)
-        expect(result.code).toBe(0)
-        expect(result.stderr).toBe("")
-        const text = (
-          JSON.parse(result.stdout) as { hookSpecificOutput: { additionalContext: string } }
-        ).hookSpecificOutput.additionalContext
-        expect(text).toContain(`holyagent-cli assignment record ${id} --agent ${shown}\``)
-        expect(text.length).toBeLessThan(300)
-        expect(await agentRow(dir, id)).not.toContain("agent:")
-      } finally {
-        await rm(dir, { recursive: true, force: true })
-      }
-    },
-  )
-
-  test("records only the agent type the Assignment was dispatched to", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-type-"))
-    try {
-      const { id, prompt } = await dispatched(dir)
-      const as = (subagent_type?: string) => ({
-        tool_name: "Agent",
-        tool_input: { prompt, ...(subagent_type === undefined ? {} : { subagent_type }) },
-        tool_response: background("agent-5", prompt),
-      })
-      for (const wrong of ["holyagent:default-reader", "general-purpose", undefined]) {
-        const result = await hook("agent-launch", as(wrong), dir)
-        // Recording by hand would bind the wrong agent, so the note offers only the way back.
-        expect(result.stdout).toContain(`assignment record ${id} --failed`)
-        expect(result.stdout).not.toContain("--agent")
-        expect(await agentRow(dir, id)).not.toContain("agent-5")
-      }
-      // The namespace is optional, as a workflow's agentType may omit it.
-      expect((await hook("agent-launch", as("worker-implementation"), dir)).stdout).toBe("")
-      expect(await agentRow(dir, id)).toContain("agent-5")
-    } finally {
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  test("makes no state folder in a project that has none", async () => {
-    const bare = await mkdtemp(join(tmpdir(), "holyagent-hook-launch-bare-"))
-    try {
-      const prompt =
-        "Role: Worker.implementation (holyagent:default-writer). Assignment: assignment-0mg8k2x1a-0001.\nObjective: x"
-      const result = await hook("agent-launch", launch(prompt, { agentId: "agent-3" }), bare)
-      expect(result.code).toBe(0)
-      expect(result.stdout).toContain("no .holyagent folder")
-      expect(await Bun.file(join(bare, ".holyagent")).exists()).toBe(false)
-      expect(await readdir(bare)).toEqual([])
-    } finally {
-      await rm(bare, { recursive: true, force: true })
-    }
-  })
-})
-
 /** The takeover line as the hook fills it in for the plugin folder these tests name. */
 const SENT = ROOT_TAKEOVER.replaceAll("${CLAUDE_PLUGIN_ROOT}", () => "/opt/plugin")
 
@@ -492,7 +294,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
   /** The same in a process of its own, for runs that race or a marker folder that is not usable. */
   const rootProcess = (name: string, payload: unknown, env: Record<string, string>) =>
     hookProcess(name, payload, project, env)
-  /** A claude.ai cloud session, the only place the PreToolUse event delivers the rules. */
+  /** A claude.ai cloud session. */
   const CLOUD_ENV = { CLAUDE_CODE_REMOTE: "true" }
 
   test("gives the rules on the first prompt, once, and nothing on a later prompt or tool call", async () => {
@@ -503,52 +305,18 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     })
   })
 
-  test("in a cloud session gives the rules on the first tool call when no prompt came first, once", async () => {
-    await withMarkers(async (env) => {
-      const cloud = { ...env, ...CLOUD_ENV }
-      const first = await root("root-rules", tool("s2"), cloud)
-      expect({ code: first.code, stderr: first.stderr }).toEqual({ code: 0, stderr: "" })
-      expect(addedContext(first.stdout)?.hookEventName).toBe("PreToolUse")
-      expect(additionalOf(first.stdout)).toContain(CLOUD_IDENTITY)
-      expect(await root("root-rules", tool("s2"), cloud)).toEqual(nothing)
-      expect(await root("root-rules", prompt("s2"), cloud)).toEqual(nothing)
-    })
-  })
-
-  test("outside a cloud session a tool call gets nothing and leaves the first prompt its delivery", async () => {
-    await withMarkers(async (env) => {
-      for (const outside of [{}, { CLAUDE_CODE_REMOTE: "false" }, { CLAUDE_CODE_REMOTE: "1" }]) {
-        expect(await root("root-rules", tool("s2b"), { ...env, ...outside })).toEqual(nothing)
-        expect(await root("root-rules", tool("s2b"), { ...env, ...outside })).toEqual(nothing)
-      }
-      expect(await root("root-rules", prompt("s2b"), env)).toEqual(delivery("UserPromptSubmit"))
-    })
-  })
-
-  test("delivers once when parallel tool calls of a cloud session race for the first delivery", async () => {
-    await withMarkers(async (env) => {
-      const results = await Promise.all(
-        Array.from({ length: 6 }, () =>
-          rootProcess("root-rules", tool("s3"), { ...env, ...CLOUD_ENV }),
-        ),
-      )
-      expect(results.filter((result) => result.stdout !== "")).toHaveLength(1)
-      for (const result of results)
-        expect({ code: result.code, stderr: result.stderr }).toEqual({ code: 0, stderr: "" })
-    })
-  })
-
   test("says nothing for a subagent, a specialist type, the root and a payload with no usable session", async () => {
     await withMarkers(async (env) => {
       for (const payload of [
-        tool("s4", { agent_id: "agent-1", agent_type: "general-purpose" }),
-        tool("s4", { agent_id: "agent-1" }),
-        tool("s4", { agent_type: "holyagent:worker-debugging" }),
+        prompt("s4", { agent_id: "agent-1", agent_type: "general-purpose" }),
+        prompt("s4", { agent_id: "agent-1" }),
+        prompt("s4", { agent_type: "holyagent:worker-debugging" }),
         prompt("s4", { agent_type: "holyagent" }),
-        tool("s4", { agent_type: "holyagent:holyagent" }),
-        tool("../escape"),
-        tool(""),
-        { hook_event_name: "PreToolUse", tool_name: "Read" },
+        prompt("s4", { agent_type: "holyagent:holyagent" }),
+        prompt("../escape"),
+        prompt(""),
+        { hook_event_name: "UserPromptSubmit" },
+        tool("s4"),
         { hook_event_name: "Stop", session_id: "s4" },
         { tool_name: "Bash", tool_input: {} },
       ]) {
@@ -556,10 +324,9 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         expect(await root("root-rules", payload, { ...env, ...CLOUD_ENV })).toEqual(nothing)
       }
       // None of them used up the session's delivery.
-      expect(
-        addedContext((await root("root-rules", tool("s4"), { ...env, ...CLOUD_ENV })).stdout)
-          ?.hookEventName,
-      ).toBe("PreToolUse")
+      const first = await root("root-rules", prompt("s4"), { ...env, ...CLOUD_ENV })
+      expect(additionalOf(first.stdout)).toContain(SENT)
+      expect(additionalOf(first.stdout)).toContain(CLOUD_IDENTITY)
     })
   })
 
@@ -617,7 +384,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
     const folderIsAFile = (temporary: string) =>
       writeFile(folderIn(temporary), "a file where the folder should be")
     await withBlocked(folderIsAFile, async (env) => {
-      for (const payload of [tool("s9"), tool("s9"), prompt("s9")])
+      for (const payload of [prompt("s9"), prompt("s9")])
         expect(await rootProcess("root-rules", payload, { ...env, ...CLOUD_ENV })).toEqual(nothing)
     })
   })
@@ -631,7 +398,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         await symlink(target, folderIn(temporary))
       },
       async (env) => {
-        expect(await rootProcess("root-rules", tool("s11"), { ...env, ...CLOUD_ENV })).toEqual(
+        expect(await rootProcess("root-rules", prompt("s11"), { ...env, ...CLOUD_ENV })).toEqual(
           nothing,
         )
         const started = await hookProcess("session-start", start("s11"), project, env)
@@ -648,7 +415,7 @@ describe("hook root-rules, a main thread whose SessionStart output never arrived
         await chmod(folderIn(temporary), 0o777)
       },
       async (env, temporary) => {
-        expect(await rootProcess("root-rules", tool("s12"), { ...env, ...CLOUD_ENV })).toEqual(
+        expect(await rootProcess("root-rules", prompt("s12"), { ...env, ...CLOUD_ENV })).toEqual(
           nothing,
         )
         expect(await readdir(folderIn(temporary))).toEqual([])

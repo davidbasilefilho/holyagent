@@ -120,10 +120,6 @@ export const hookProcess = (
   env: Record<string, string> = {},
 ) => cliProcess(["hook", name], textOf(payload), cwd, env)
 
-/** The stdout of a PreToolUse hook that decides, with its reason. */
-export const preToolUse = (permissionDecision: string, permissionDecisionReason?: string) =>
-  `${JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision, permissionDecisionReason } })}\n`
-
 /**
  * The context a hook adds for the host, parsed from its stdout; `undefined` for a hook that said
  * nothing.
@@ -150,33 +146,8 @@ export const brokenGit = async (folder: string): Promise<Record<string, string>>
   return { GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C", LANGUAGE: "C" }
 }
 
-/** The meta line of a workflow script. */
-export const META = 'export const meta = { name: "w", description: "d" }'
-/** A workflow script of these lines. */
-export const script = (...lines: ReadonlyArray<string>) => [META, ...lines].join("\n")
-/** An `agent()` call whose options carry the given agentType source text. */
-export const start = (agentType: string) =>
-  `await agent("p", { agentType: ${agentType}, model: "sonnet", effort: "high" })`
-/** An `agent()` call that names a specialist of the plugin. */
-export const GOOD = start('"holyagent:default-writer"')
-/** A writer stage and a review stage over the entries, as the root writes them. */
-export const ALLOWED_SCRIPT = script(
-  "const results = await pipeline(",
-  "  args.entries,",
-  '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "holyagent:default-writer", model: entry.model, effort: entry.effort, label: entry.id }),',
-  "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.agent, agentType: 'holyagent:default-reader', }).then((review) => ({ id: entry.id, report, review })),",
-  ")",
-  "return Object.fromEntries(results.map((result) => [result.id, result]))",
-)
-
-/** The payload of a Workflow call with an inline script. */
-export const inlineRun = (script: unknown, extra: Record<string, unknown> = {}) => ({
-  tool_name: "Workflow",
-  tool_input: { script, args: { entries: [] }, ...extra },
-})
-
 /** The draft of a writer Assignment. */
-export const WRITER = {
+const WRITER = {
   roleTask: "Worker.implementation",
   objective: "Build the parser",
   criteria: [{ text: "parses", blocking: true, dimension: "behavior" }],
@@ -191,7 +162,3 @@ export const dispatched = async (directory: string) => {
   const [fields = "", prompt = ""] = stdout.split("\nprompt:\n")
   return { id: /^id: (\S+)$/m.exec(fields)?.[1] ?? "", prompt: prompt.replace(/\n$/, "") }
 }
-
-/** What `assignment show` prints for an Assignment. */
-export const agentRow = async (directory: string, id: string) =>
-  (await cli(["assignment", "show", id, "--full"], "", directory)).stdout

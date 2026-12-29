@@ -46,7 +46,7 @@ describe("the skill files", () => {
       validateOwnedSkills([...files, { path: "performance/SKILL.md", content: "" }]),
     ).toThrow("not in OWNED_SKILLS")
     expect(() =>
-      validateOwnedSkills(files.filter((file) => file.path !== "delivery/SKILL.md")),
+      validateOwnedSkills(files.filter((file) => file.path !== "hillclimb/SKILL.md")),
     ).toThrow("has no source")
   })
 

@@ -65,7 +65,7 @@ export interface HostWords {
    * absent on a host without workflows.
    */
   readonly journal?: string
-  /** The help note of `assignment record` on whether a hook records the agent or the root does. */
+  /** The help note of `assignment record` on who records an agent. */
   readonly recordNote: string
   /** A help note of `assignment reports` on the journals it reads, for a host with a limit there. */
   readonly reportsNote?: string
@@ -88,7 +88,7 @@ export const CLAUDE_WORDS: HostWords = {
   workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
   journal: "Workflow run's journal",
   recordNote:
-    "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not",
+    "an agent launched with a dispatch prompt needs no record of its own: `assignment close --from-agent` finds it in the transcripts of the sessions and records it",
 }
 
 /**
@@ -105,7 +105,7 @@ export const PI_WORDS: HostWords = {
   workflowAgentPrefix: PI_WORKFLOW_AGENT_PREFIX,
   journal: "workflow run's journal",
   recordNote:
-    "the pi launcher records no agent by hook: the launcher glue or the root records each agent, with the ID the agent tool returns",
+    "the launcher glue or the root records each agent, with the ID the agent tool returns",
   reportsNote:
     "under the pi host the file is a <run id>.workflow.jsonl of @tintinweb/pi-subagents, whose entries are matched to Assignments by the key of their dispatched call, or the root session file, which holds the record of each Assignment recorded as pi:<agent-id>; an entry that failed, has no text or matches no call is listed with the run and its index",
   agentIdNote:
@@ -126,8 +126,7 @@ export const CODEX_WORDS: HostWords = {
   agentTool: "spawn_agent",
   readTool: "shell",
   confirmGone: "wait_agent or transcript",
-  recordNote:
-    "Codex records no agent by hook: the root records each agent, with the id spawn_agent returns",
+  recordNote: "the root records each agent, with the id spawn_agent returns",
   agentIdNote:
     "under the codex host an agent is recorded as the id spawn_agent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
@@ -150,8 +149,7 @@ export const AGY_WORDS: HostWords = {
   briefStep: (id) =>
     `Run \`holyagent-cli assignment brief ${id}\` with run_command and BypassSandbox true, and follow what it prints as your full task.`,
   confirmGone: "manage_subagents or transcript",
-  recordNote:
-    "agy records no agent by hook: the root records each agent, with the conversationId invoke_subagent returns",
+  recordNote: "the root records each agent, with the conversationId invoke_subagent returns",
   agentIdNote:
     "under the agy host an agent is recorded as the conversationId invoke_subagent returns, as it is; the workflow forms (workflow:, pi-workflow:) are refused",
   launchNote:
@@ -175,7 +173,7 @@ const T3_WORDS: Omit<HostWords, "readTool"> = {
   agentTool: "delegate_task",
   confirmGone: "task_status",
   recordNote:
-    "in Claude Code a hook records a thread started from a dispatch prompt and says so in its note; record it yourself when no note says so",
+    "a thread of Claude Code or agy started with a dispatch prompt records itself; the root records one of Codex",
   agentIdNote:
     "in a T3 Code thread an agent is recorded as the childThreadId delegate_task returns",
   launchNote:

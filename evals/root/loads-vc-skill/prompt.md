@@ -1,5 +1,5 @@
 ---
-description: Before a branch, commit, push or pull request the root loads the `delivery` skill, which holds the commit, push and pull request mechanics.
+description: Before a branch, commit, push or pull request the root loads the `commits-and-pull-requests` skill, which holds the commit, push and pull request mechanics.
 plugins: ["../../../pkg/integrations/claude/dist/holyagent"]
 tags: [root]
 allowed_tools:

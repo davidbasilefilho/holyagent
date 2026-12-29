@@ -19,6 +19,7 @@ priv struct Told {
     created: Option<bool> = .None
     author: Option<str> = .None
     notice: Option<str> = .None
+    in_hand: Option<vcs.InHand> = .None
 }
 
 @derive(std.Json)
@@ -44,7 +45,7 @@ priv fn act(step: str, input: str) -> Told needs { std.sys.Fs, std.sys.Env, std.
             let done = vcs.send_pull(vcs.PullRequest {
                 root, update: asked.update, base: asked.base, title: asked.title, body: asked.body, body_file: asked.body_file, repo: asked.repo,
             })?
-            Told { number: .Some(done.number), url: .Some(done.url), branch: .Some(done.branch), base: done.base, created: .Some(done.is_created), notice: done.notice }
+            Told { number: .Some(done.number), url: .Some(done.url), branch: .Some(done.branch), base: done.base, created: .Some(done.is_created), notice: done.notice, in_hand: done.in_hand }
         }
         _ => {
             let pair = std.json.decode<Vec<str>>(input)?

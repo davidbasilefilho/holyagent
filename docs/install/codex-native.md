@@ -70,12 +70,12 @@ Upgrades automatically back up unchanged legacy skills to `holyagent/setup-backu
 
 If you want only selected HolyAgent skills in Codex—without the root agent or full setup—install one or more standalone plugins from the GitHub marketplace:
 
-| Plugin      | Included skills                                           |
-| ----------- | --------------------------------------------------------- |
-| `design`    | `common-design`, `gui-design`, `tui-design`, `dev-server` |
-| `iteration` | `hillclimb`                                               |
-| `delivery`  | `delivery`                                                |
-| `prompting` | `instruction-writing`                                     |
+| Plugin      | Included skills                             |
+| ----------- | ------------------------------------------- |
+| `design`    | `common-design`, `gui-design`, `tui-design` |
+| `iteration` | `hillclimb`                                 |
+| `delivery`  | `commits-and-pull-requests`                 |
+| `prompting` | `instruction-writing`                       |
 
 ```sh
 codex plugin marketplace add davidbasilefilho/holyagent

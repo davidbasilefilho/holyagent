@@ -12,14 +12,15 @@ export const pluginFiles = (version = "1"): Readonly<Record<string, string>> => 
   [`${DIST}/holyagent/agents/holyagent.md`]: "# Root\nPlan the work as Intents.\n",
   [`${DIST}/holyagent/hooks/hooks.json`]: `{"hooks":{}}\n`,
   [`${DIST}/holyagent/scripts/holyagent`]: "#!/bin/sh\nexec bun holyagent.js\n",
-  [`${DIST}/holyagent/skills/orchestration/SKILL.md`]:
+  [`${DIST}/holyagent/skills/running-specialists/SKILL.md`]:
     "# Orchestration\nDispatch the specialists.\n",
   [`${DIST}/holyagent/skills/gui-design/SKILL.md`]:
     "# GUI design\nAsk the root for a specialist.\n",
   [`${DIST}/design/.claude-plugin/plugin.json`]: `{"name":"design","version":"${version}"}\n`,
   [`${DIST}/design/skills/gui-design/SKILL.md`]: "# GUI design\nLayout, spacing and motion.\n",
   [`${DIST}/delivery/.claude-plugin/plugin.json`]: `{"name":"delivery","version":"${version}"}\n`,
-  [`${DIST}/delivery/skills/delivery/SKILL.md`]: "# Delivery\nTake a change to merge.\n",
+  [`${DIST}/delivery/skills/commits-and-pull-requests/SKILL.md`]:
+    "# Delivery\nTake a change to merge.\n",
 })
 
 /** The files of two small eval cases and their shared fixtures, below the repository root. */

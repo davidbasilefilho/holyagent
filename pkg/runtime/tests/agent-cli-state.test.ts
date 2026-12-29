@@ -216,7 +216,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
     expect(archiveBytes.includes(`"version": "${version}"`)).toBe(true)
     expect(archiveBytes.includes("skills/holyagent-workflow/SKILL.md")).toBe(false)
     expect(archiveBytes.includes("skills/hillclimb/SKILL.md")).toBe(true)
-    expect(archiveBytes.includes("skills/delivery/SKILL.md")).toBe(true)
+    expect(archiveBytes.includes("skills/commits-and-pull-requests/SKILL.md")).toBe(true)
     expect(archiveBytes.toString()).not.toMatch(
       /skills\/(babysit-(ci|pr)|ci-watch|hillclimb-iteration)\//,
     )

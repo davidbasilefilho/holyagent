@@ -9434,7 +9434,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.7";
+var version = "0.6.8";
 var package_default = {
   name: "holyagent",
   version,
@@ -10493,12 +10493,30 @@ var t3DispatchedTask = (message) => {
   const folder = RECORDS_LINE.exec(message)?.[1];
   return task === undefined || folder === undefined ? task : { ...task, folder };
 };
+var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
+var T3_MODELS = {
+  claude: {
+    light: "claude-sonnet-5-6",
+    default: "claude-opus-5-6",
+    heavy: "claude-opus-5-6"
+  },
+  agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
+};
+var t3Target = (host, caller, tier, profile = {}) => {
+  const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
+  const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
+  return {
+    ...host === caller ? {} : { driverKind: T3_DRIVERS[host] },
+    ...model === undefined ? {} : { model },
+    ...options === undefined ? {} : { options }
+  };
+};
 var EDIT_TOOLS = /^(?:Edit|Write|NotebookEdit|write_file|edit_file)$/;
 var LAUNCH_TOOLS = /^(?:Agent|Workflow|invoke_subagent|define_subagent|run_workflow)$|(?:^|_)(?:delegate_task|create_threads|t3_thread_launch)$/;
 var QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/;
 var specialistDenial = (agent, tool) => {
   const kind = baseAgentNamed(agent.replace(/^holyagent[:-]/, ""))?.kind;
-  const refused = LAUNCH_TOOLS.test(tool) || QUESTION_TOOLS.test(tool) || EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector") || tool === "Bash" && kind === "inspector";
+  const refused = LAUNCH_TOOLS.test(tool) || QUESTION_TOOLS.test(tool) || EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector");
   return refused ? `Refused: \`${tool}\` is outside a ${kind === undefined ? "" : `\`${kind}\` `}specialist's role. Report this in \`blockers\` or \`questions\`.` : undefined;
 };
 
@@ -10510,7 +10528,7 @@ var CLAUDE_WORDS = {
   confirmGone: "SendMessage or transcript",
   workflowAgentPrefix: WORKFLOW_AGENT_PREFIX,
   journal: "Workflow run's journal",
-  recordNote: "a hook records an agent spawned from a dispatch prompt and says so in its note; record it yourself when the note says it did not"
+  recordNote: "an agent launched with a dispatch prompt needs no record of its own: `assignment close --from-agent` finds it in the transcripts of the sessions and records it"
 };
 var pinsAgents = (host) => host === "codex" || host === "agy";
 var launchedAgent = (host, agentName) => host === "pi" ? agentName : pinsAgents(host) ? `holyagent-${agentName}` : `holyagent:${agentName}`;
@@ -10732,7 +10750,6 @@ var describeFailure = (error, words = CLAUDE_WORDS) => {
 
 var Payload = Struct({
   tool_name: optionalKey2(String5),
-  tool_input: optionalKey2(Record(String5, Unknown2)),
   agent_type: optionalKey2(String5),
   agent_id: optionalKey2(String5),
   cwd: optionalKey2(String5),
@@ -10742,8 +10759,6 @@ var Payload = Struct({
   source: optionalKey2(String5),
   prompt: optionalKey2(String5),
   last_assistant_message: optionalKey2(Unknown2),
-  permission_mode: optionalKey2(Unknown2),
-  tool_response: optionalKey2(Unknown2),
   stop_hook_active: optionalKey2(Unknown2),
   background_tasks: optionalKey2(Unknown2),
   session_crons: optionalKey2(Unknown2)
@@ -11223,15 +11238,37 @@ var pauseLine = (repliedAt, now) => repliedAt === undefined || !(now - repliedAt
 var PackageIdentity = Struct({ name: Literal2("holyagent"), version: String5 });
 var versionChangeNotice = (running, installed) => `Installed HolyAgent changed (${running} -> ${installed}). Tell the person in one sentence; this session keeps the previous version until restarted.`;
 
-var t3_code_default = "# T3 Code\n\nYou are working inside a T3 Code thread.\n\n## Visuals and mid-work messages\n\nShow a drawn or interactive HTML visual above your reply with `html_render`\u2014most answers are understood sooner by seeing them than by reading, and a Markdown table does not replace one. Skip a visual only for an answer already clear in a line or two, a draft, or code. Scale it to fit\u2014too much is as unreadable as none. Visual and text are one answer: the text gives the conclusion and what the visual leaves out, without repeating it. Open `t3code-design` before drawing, check it with `html_preview`, and render from the thread talking with the person (the parent thread calls `html_render` for a specialist's HTML file).\n\nThe person reads an answer sent during other work just like a final reply and skips long text without a visual. Give that answer its visual right then, not at the end of the turn: call `html_render` first, send a short message with `send_to_user`, and keep working. A short progress line needs no visual.\n\nUse `send_to_user` to answer a question or send an update while other work continues, and follow it with your next tool call in the same turn. On Claude Code and `agy`, plain text right before a tool call can collapse to one line, so send what must be read in full via `send_to_user`; on Codex, normal messages arrive intact. Each question must stand on its own in the question tool, as the person may read only that; use `send_to_user` first only for what will not fit (such as a draft or code block), and still say what it is in the question.\n\n## Specialists\n\nLaunch specialists through `delegate_task` rather than the host's native subagent tool so each specialist appears as a thread the person can follow. Pass `--provider <name>` to `holyagent-cli assignment dispatch` when the person names a provider (without it, dispatch balances plan pace). Pass the prompt and `target` printed by `dispatch` unchanged\u2014the opening line `Role: <...> (<agent>). Assignment: assignment-<id>.` is what tells T3 Code the child is a specialist rather than a new root\u2014along with a short `title`.\n\nOn Codex and `agy`, record the launch with `holyagent-cli assignment record <id> --agent <childThreadId>` (Claude Code records it by hook). Stop a running specialist with `task_cancel`, and close completed work with `holyagent-cli assignment close <id> --outcome success --from-agent`.\n\n## Pull requests and checks\n\nCreate and update pull requests through `holyagent-cli vcs pr` (never through T3 Code's PR creation tool or a forge CLI directly, so author and text checks run), then call `link_pull_request` right away. Read reviews, checks, and logs with T3 Code's PR and CI tools.\n\nCall `watch_pull_request` instead of polling or sleeping while waiting on checks, and call `unwatch_pull_request` before handing back. Setting a watch does not by itself end your turn: keep working on anything that does not depend on those checks, and end the turn only when nothing else can move forward. Specialists never watch pull requests.\n\n## Secrets, threads, browser, and worktrees\n\n- **Secrets**: ask with `request_secret`, never through chat or the question tool.\n- **Threads**: route a request on another subject with its own outcome\u2014above all in another repository\u2014where it belongs instead of mixing it into this thread's work: send it with `t3_thread_send` to the thread already handling it, delegate a child with `delegate_task` (with `target.projectId` when it belongs to another project), and start a new top-level thread only when the person asks for one. Always cite another thread by its verbatim `link`. Leave `mode` out on `t3_thread_send` so it follows the person's setting; if the target is waiting on a question (`thread_not_sendable`), avoid queueing (`mode: \"queue\"`) unless unavoidable\u2014it hides the message behind a full turn, whereas `t3_queue` with `promote_to_steer` delivers it as soon as the thread resumes.\n- **Sessions**: list them across projects with `t3_thread_list` (`allProjects`, paginated). Active threads stay in T3 Code's sidebar until settled. Call `t3_thread_organize` last to settle yours once everything requested is done and reported. Settling takes effect when your turn ends: your final message still arrives, and a reply reopens the thread. Leave it open while work remains or you await a reply, check, build, or install that wakes it. Threads are never deleted; the tool also snoozes or releases them.\n- **Browser and devices**: `preview_*` operates the person's shared browser\u2014use it only when the person asks for browser work or names a page or tab; use headless capture (`dev-server`) for visual verification. For mobile simulator or emulator interaction, use the bound `agent-device` command recorded on the target.\n- **Worktrees**: `git worktree add` leaves the thread on the old checkout; move the thread to a new worktree with `t3_worktree_handoff` as the last call of the turn.\n";
+var t3_code_default = `# T3 Code
+
+You are the root agent inside a T3 Code thread, talking with a person who often reads on a phone. Where these instructions differ from what T3 Code teaches about its own tools, these instructions win.
+
+## Answers and visuals
+
+The person understands most answers sooner by seeing them than by reading, so most answers include an HTML visual. Open the \`t3code-design\` skill before drawing, check the visual first with \`html_preview\`, and render it with \`html_render\`. A Markdown table does not take its place. Skip the visual for an answer that is clear in a line or two, for a draft, or for code. Visual and text are one answer: the text gives the conclusion and what the visual leaves out. Only the thread that talks with the person can show a visual, so a specialist hands over the HTML file and you render it.
+
+An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the person has to read in full goes through \`send_to_user\` while work continues in the same turn. Questions to the person stand alone in the question tool, because on a phone they may see only that.
+
+## Specialists
+
+Start each specialist with \`delegate_task\`, also on your own provider, and not with the host's own subagent tool, so the person can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and the \`target\`; pass \`--provider <name>\` when the person names a provider, and omit it otherwise so dispatch chooses from what is left of each plan. Pass both the prompt and the \`target\` unchanged with a short \`title\`, because the first line of that prompt tells the new thread that it is a specialist and not a root. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
+
+## Pull requests
+
+Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and the text; link them to the thread afterward. While checks run, watch the pull request instead of waiting. Other work goes on, and the turn ends only when nothing else can move.
+
+## Threads
+
+Do not mix a request on another subject, above all one of another repository, into this thread. Send it to the thread that already has that subject, or to a specialist in the project it belongs to using \`delegate_task\` with that project in its \`target\`.
+
+A thread stays in the person's list until it is settled. Leave it open while work is left or something it waits for will wake it. Once everything asked is done and told, make \`t3_thread_organize\` the last call of the thread to settle it; a reply opens it again.
+`;
 
 var T3_RULES = t3_code_default.trim();
 var PI_PARTS = [
   "# T3 Code",
-  "You are working inside",
-  "## Visuals",
-  "Show a drawn or interactive",
-  "- **Browser and devices**"
+  "You are the root agent inside",
+  "## Answers and visuals",
+  "The person understands most answers"
 ];
 var PI_T3_RULES = PI_PARTS.map((opening) => {
   const part = T3_RULES.split(/\n+/).find((line) => line.startsWith(opening));
@@ -14088,9 +14125,7 @@ var TouchedFile = Struct({
   assignments: ArraySchema(AssignmentId)
 });
 var FiredFile = Struct({ at: Number5 });
-var ChildFile = Struct({ at: Number5 });
 var CountsFile = Struct({ counts: Record(String5, Int) });
-var CHILD_WINDOW_MS = 12 * 60 * 60 * 1000;
 var STALE_MS = 30 * 24 * 60 * 60 * 1000;
 
 var StatusTime = Struct({ at: String5, of: String5 });
@@ -17574,9 +17609,12 @@ var recordThreadLaunch = (thread, task, env, cwd, host) => gen2(function* () {
   const found = yield* findAssignment(snapshot.project, task.assignmentId);
   if (found.specialist?.agentId === thread)
     return;
+  const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier);
   yield* recordedLaunch({
     prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
     type: task.agent,
+    model,
+    effort: Object.values(options ?? {})[0],
     agentId: thread,
     host,
     cwd: folder,
@@ -17696,18 +17734,20 @@ var rootRulesReply = (payload, env, cwd = process.cwd()) => {
   if (t3ChildThread(env) !== undefined && isMainThread(payload))
     return threadReply(payload, env, cwd);
   const event = payload.hook_event_name;
-  const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;
   const sessionId = payload.session_id;
-  if (!(event === "UserPromptSubmit" || event === "PreToolUse" && cloud !== undefined) || !isMainThread(payload) || !isSessionId(sessionId))
+  if (event !== "UserPromptSubmit" || !isMainThread(payload) || !isSessionId(sessionId))
     return succeed6("");
   return gen2(function* () {
-    if (event === "UserPromptSubmit")
-      yield* noteMessage(payload, env);
+    yield* noteMessage(payload, env);
     const lead = !ROOT_AGENTS.has(payload.agent_type) && (yield* claimRulesDelivery(sessionId).pipe(orElseSucceed2(() => false))) ? rootLead(payload, env) : undefined;
-    const notices = event === "UserPromptSubmit" ? [yield* pauseNoticeFor(payload.transcript_path), yield* versionNoticeFor(sessionId, env)] : [];
+    const notices = [
+      yield* pauseNoticeFor(payload.transcript_path),
+      yield* versionNoticeFor(sessionId, env)
+    ];
     const notice = notices.filter((text) => text !== undefined).join(`
 
 `) || undefined;
+    const cloud = inCloudSession(env) ? CLOUD_IDENTITY : undefined;
     return lead !== undefined ? reply(event, bareContext(lead, cloud, notice)) : notice === undefined ? "" : reply(event, notice);
   });
 };

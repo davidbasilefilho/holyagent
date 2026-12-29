@@ -10,6 +10,7 @@ import { hasCode, io } from "../state/files.ts"
 import { GitFailed, RemoteMismatch } from "./errors.ts"
 import { currentBranch, Git, originUrl, repoSlug } from "./git.ts"
 import { apiPath, decodeAnswer, GitHub } from "./github.ts"
+import { inHand, type InHand } from "./in-hand.ts"
 import { checkedText } from "./message.ts"
 import type { VcsState } from "./record.ts"
 import { recordPull } from "./record.ts"
@@ -119,13 +120,15 @@ export interface PullRequested {
   readonly unrecorded?: string
   /** What the root must decide: the branch changes the project's state settings. */
   readonly notice?: string
+  /** Who else may have the pull request in hand; a new one is nobody else's yet. */
+  readonly inHand?: InHand
 }
 
 /**
  * Creates a pull request from the current branch, or updates the one named by `update`, through the
  * REST API, in the repository of `origin` or in the one `repo` names. Title and body are cleaned
  * and checked like a commit message. The pull request, its branch and base are then recorded on the
- * Intent in use, as a record of their own in the state.
+ * Intent in use, as a record of their own in the state. An update also tells who else may have it.
  */
 export const pullRequest = (request: PullRequestRequest) =>
   Effect.gen(function* () {
@@ -189,11 +192,13 @@ export const pullRequest = (request: PullRequestRequest) =>
       base: request.base,
       created: request.update === undefined,
     })
+    const others = request.update === undefined ? undefined : yield* inHand(repo, pull.number)
     return {
       number: pull.number,
       url: pull.html_url,
       created: request.update === undefined,
       ...recorded,
       ...(notice === undefined ? {} : { notice }),
+      ...(others === undefined ? {} : { inHand: others }),
     } satisfies PullRequested
   })

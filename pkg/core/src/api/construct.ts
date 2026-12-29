@@ -22,7 +22,6 @@ export interface ContextOptions {
   readonly host: AgentHost
   readonly authorize: (capability: Capability) => boolean
   readonly firstPass?: Readonly<Partial<Record<RoleTask, string>>>
-  readonly methods?: Context["methods"]
   readonly agents?: Context["agents"]
   readonly signedInPiModels?: Context["signedInPiModels"]
   readonly claudePlanPrice?: Context["claudePlanPrice"]
@@ -141,7 +140,6 @@ export const makeContext = (options: ContextOptions) =>
       execution,
       ...(options.council === undefined ? {} : { council: options.council }),
       ...(options.firstPass === undefined ? {} : { firstPass: options.firstPass }),
-      ...(options.methods === undefined ? {} : { methods: options.methods }),
       ...(options.agents === undefined ? {} : { agents: options.agents }),
       ...(options.signedInPiModels === undefined
         ? {}

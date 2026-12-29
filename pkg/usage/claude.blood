@@ -34,30 +34,83 @@ priv fn is_file(path: str) -> bool needs { std.sys.Fs } {
 
 priv fn listed(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } { std.sys.Fs.list(folder) ?? [] }
 
-/// The transcript of `agent`: of the session in use, or of another one, as a resumed session may have a new id.
-priv fn transcript_of(agent: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
-    if !is_plain(agent) { return .None }
+/// The folders of the sessions here: of the one in use, or of the others, as a resumed session may have a new id.
+priv fn session_folders(is_current: bool) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
     let folder = claude_projects()
     let projects = [std.path.join(folder, project.name) for project in listed(folder)]
-    let in_session = "subagents/agent-$agent.jsonl"
     let current = state.stripped(variable("CLAUDE_CODE_SESSION_ID") ?? "")
-    if is_plain(current) {
-        for project in projects {
-            let path = std.path.join(project, "$current/$in_session")
+    if is_current { return if is_plain(current) { [std.path.join(project, current) for project in projects] } else { [] } }
+    let found: Vec<str> = []
+    for project in projects {
+        let sessions = [entry.clone() for entry in listed(project) if entry.name != current && !entry.name.ends_with(".jsonl")]
+        if found.len() + sessions.len() > MAX_SESSIONS { break }
+        for session in sessions { if session.kind != .File { found.push(std.path.join(project, session.name)) } }
+    }
+    found
+}
+
+/// The transcript of `agent`.
+priv fn transcript_of(agent: str) -> Option<str> needs { std.sys.Fs, std.sys.Env } {
+    if !is_plain(agent) { return .None }
+    for is_current in [true, false] {
+        for session in session_folders(is_current) {
+            let path = std.path.join(session, "subagents/agent-$agent.jsonl")
             if is_file(path) { return .Some(path) }
         }
     }
-    let seen: u64 = 0
-    for project in projects {
-        let sessions = [entry.clone() for entry in listed(project) if entry.name != current && !entry.name.ends_with(".jsonl")]
-        seen += sessions.len()
-        if seen > MAX_SESSIONS { return .None }
-        for session in sessions {
-            let path = std.path.join(project, "${session.name}/$in_session")
-            if session.kind != .File && is_file(path) { return .Some(path) }
-        }
-    }
     .None
+}
+
+/// An agent that Claude Code launched, with what the launch passed as far as it is kept: the type of agent, the model and
+/// the effort.
+@derive(Eq, Show, std.Json)
+pub struct ClaudeLaunch { pub agent: str, pub kind: Option<str>, pub model: Option<str>, pub effort: Option<str> }
+
+/// What Claude Code keeps of a launch beside the transcript.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct LaunchFile { agent_type: Option<str>, model: Option<str>, effort: Option<str> }
+
+/// When the agent of a transcript began, if its prompt is the one that was dispatched for the Assignment `id`.
+priv fn begun_for(path: str, id: str) -> Option<str> needs { std.sys.Fs } {
+    let line = first_line(path) catch { Unreadable {} => return .None }
+    let doc = std.json.Doc.new()
+    try {
+        read_line(mut doc, line.view_of())?
+        let first = doc.root()
+        if kind_of(first)? != "user" { return .None }
+        let message = object_at(first, "message")? ?? return .None
+        let prompt = text_at(message, "content")? ?? return .None
+        if assignment_in(prompt.split("\n")[0]) != .Some(id.clone()) { return .None }
+        text_at(first, "timestamp")?
+    } catch { Odd {} => .None }
+}
+
+/// The agent that Claude Code launched for the Assignment `id` since its dispatch at `since`, found by the first line of
+/// its prompt. The last one when there are several.
+pub fn launch_for(id: str, since: str) -> Option<ClaudeLaunch> needs { std.sys.Fs, std.sys.Env } {
+    let last = ""
+    let found: Option<(str, str)> = .None
+    for is_current in [true, false] {
+        for session in session_folders(is_current) {
+            let folder = std.path.join(session, "subagents")
+            for entry in listed(folder) {
+                if !entry.name.starts_with("agent-") || !entry.name.ends_with(".jsonl") { continue }
+                let agent = entry.name[6..entry.name.len() - 6].clone()
+                if !is_plain(agent) { continue }
+                let begun = begun_for(std.path.join(folder, entry.name), id) ?? continue
+                if std.Ord.cmp(begun, since) == .Less || std.Ord.cmp(begun, last) == .Less { continue }
+                last = begun
+                found = .Some((folder.clone(), agent))
+            }
+        }
+        if found.is_some() { break }
+    }
+    let (folder, agent) = found?
+    let kept = LaunchFile { agent_type: .None, model: .None, effort: .None }
+    if (try std.sys.Fs.read_text(std.path.join(folder, "agent-$agent.meta.json"))).ok() is .Some(text)
+        && (try std.json.decode<LaunchFile>(text)).ok() is .Some(file) { kept = file }
+    .Some(ClaudeLaunch { agent, kind: kept.agent_type, model: kept.model, effort: kept.effort })
 }
 
 /// The tokens that an answer says it used.

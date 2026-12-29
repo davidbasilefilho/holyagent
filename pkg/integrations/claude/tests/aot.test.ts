@@ -196,11 +196,7 @@ describe("the ahead-of-time build", () => {
       [["hook", "hook", "stop-reminder"], payload("Stop")],
       [["hook", "hook", "stop-reminder"], "not json"],
       [["root-rules", "hook", "root-rules"], payload("UserPromptSubmit", { prompt: "hi" })],
-      [
-        ["workflow-hook", "hook", "workflow"],
-        payload("PreToolUse", { tool_name: "Workflow", tool_input: { script: "x" } }),
-      ],
-      [["workflow-hook", "hook", "workflow"], "not json"],
+      [["root-rules", "hook", "root-rules"], "not json"],
     ]
     for (const [args, input] of runs) {
       // The rules reach a session once, by a marker in the temporary folder.
@@ -313,13 +309,11 @@ describe("the program in Blood", () => {
     if (!(await Bun.file(join(folder, "scripts/start-hook.sh")).exists()))
       await plugin("native", site)
     const input = JSON.stringify({
-      hook_event_name: "PreToolUse",
+      hook_event_name: "Stop",
       session_id: "native",
-      tool_name: "Bash",
-      tool_input: { command: "git push" },
     })
     const done =
-      await $`sh ${join(folder, "scripts/start-hook.sh")} hook.js push-check < ${Buffer.from(input)}`
+      await $`sh ${join(folder, "scripts/start-hook.sh")} hook.js stop-reminder < ${Buffer.from(input)}`
         .cwd(project)
         .env({
           PATH: process.env["PATH"] ?? "",

@@ -67,9 +67,9 @@ priv fn record_lines(place: state.Place, is_empty: bool, is_resumed: bool) -> Ve
     if place.is_chosen {
         if !is_fetched { lines.push("State branch `${place.branch}` is not fetched locally. Run `holyagent-cli state sync`.") }
     } else if is_fetched {
-        lines.push("`origin` already has state branch `${place.branch}`. Open `state-mode` to adopt it.")
+        lines.push("`origin` already has state branch `${place.branch}`. Open `project-records` to adopt it.")
     } else {
-        lines.push("State mode is unset. Open `state-mode` before creating an Intent.")
+        lines.push("State mode is unset. Open `project-records` before creating an Intent.")
     }
     lines
 }

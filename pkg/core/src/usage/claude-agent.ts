@@ -3,7 +3,9 @@ import { join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
+import { dispatchedTask } from "../domain/t3.ts"
 import { type AgentUsage, roundUsd } from "../domain/usage.ts"
+import { readByteRange } from "../platform/index.ts"
 import type { requestCost } from "../pricing/prices.ts"
 import { claudeConfigDirectory } from "../setup/environment.ts"
 
@@ -238,11 +240,39 @@ const names = (folder: string) =>
   )
 
 /**
- * The path of the transcript of one Claude Code subagent, `projects/<project>/<session>/subagents/
- * agent-<id>.jsonl` in the configuration folder, or undefined when none is there. The current
- * session (`CLAUDE_CODE_SESSION_ID`) is tried first in every project folder; when it does not hold
- * the agent (a resumed session may have another id), the other session folders are searched, up to
- * a bound. An id that is not a plain file name finds nothing.
+ * The folders of the Claude Code sessions here, `projects/<project>/<session>` in the configuration
+ * folder: those of the session in use (`CLAUDE_CODE_SESSION_ID`), and the others up to a bound.
+ */
+const sessionFolders = (env: Env) =>
+  Effect.gen(function* () {
+    const projects = join(claudeConfigDirectory(env), "projects")
+    const folders = (yield* names(projects)).map((folder) => join(projects, folder))
+    const session = env.CLAUDE_CODE_SESSION_ID?.trim()
+    const others = Effect.gen(function* () {
+      const found: Array<string> = []
+      for (const folder of folders) {
+        const sessions = (yield* names(folder)).filter(
+          (name) => name !== session && !name.endsWith(".jsonl"),
+        )
+        if (found.length + sessions.length > MAX_SEARCHED_SESSIONS) break
+        found.push(...sessions.map((name) => join(folder, name)))
+      }
+      return found
+    })
+    return {
+      current:
+        session !== undefined && SAFE_ID.test(session)
+          ? folders.map((folder) => join(folder, session))
+          : [],
+      others,
+    }
+  })
+
+/**
+ * The path of the transcript of one Claude Code subagent, `subagents/agent-<id>.jsonl` in the
+ * folder of its session, or undefined when none is there. The session in use is tried first; when
+ * it does not hold the agent (a resumed session may have another id), the other sessions are
+ * searched. An id that is not a plain file name finds nothing.
  */
 export const claudeAgentTranscript = (
   env: Env,
@@ -250,34 +280,121 @@ export const claudeAgentTranscript = (
 ): Effect.Effect<string | undefined> =>
   Effect.gen(function* () {
     if (!SAFE_ID.test(agentId)) return undefined
-    const projects = join(claudeConfigDirectory(env), "projects")
-    const file = `agent-${agentId}.jsonl`
-    const folders = yield* names(projects)
-    const current = env.CLAUDE_CODE_SESSION_ID?.trim()
-    if (current !== undefined && SAFE_ID.test(current))
-      for (const folder of folders) {
-        const path = join(projects, folder, current, "subagents", file)
-        if (yield* isFile(path)) return path
-      }
-    let searched = 0
-    for (const folder of folders) {
-      const sessions = (yield* names(join(projects, folder))).filter(
-        (name) => name !== current && !name.endsWith(".jsonl"),
-      )
-      searched += sessions.length
-      if (searched > MAX_SEARCHED_SESSIONS) return undefined
-      const found = yield* Effect.forEach(
+    const firstIn = (sessions: ReadonlyArray<string>) =>
+      Effect.forEach(
         sessions,
         (session) => {
-          const path = join(projects, folder, session, "subagents", file)
+          const path = join(session, "subagents", `agent-${agentId}.jsonl`)
           return isFile(path).pipe(Effect.map((there) => (there ? path : undefined)))
         },
         { concurrency: 16 },
-      )
-      const hit = found.find((path) => path !== undefined)
-      if (hit !== undefined) return hit
+      ).pipe(Effect.map((paths) => paths.find((path) => path !== undefined)))
+    const { current, others } = yield* sessionFolders(env)
+    return (yield* firstIn(current)) ?? (yield* others.pipe(Effect.flatMap(firstIn)))
+  })
+
+/** What the first line of a subagent's transcript says of its launch: its prompt, and when. */
+const FirstLine = Schema.fromJsonString(
+  Schema.Struct({
+    type: Schema.Literal("user"),
+    timestamp: Schema.String,
+    message: Schema.Struct({ content: Schema.String }),
+  }),
+)
+
+/** What Claude Code keeps of a subagent's launch beside its transcript (`agent-<id>.meta.json`). */
+const LaunchFile = Schema.fromJsonString(
+  Schema.Struct({
+    agentType: Schema.optionalKey(Schema.String),
+    model: Schema.optionalKey(Schema.String),
+    effort: Schema.optionalKey(Schema.String),
+  }),
+)
+
+/** The most bytes the first line may have: a dispatch prompt is short, as its brief is a file. */
+const MAX_FIRST_LINE = 64 * 1024
+
+const AGENT_FILE = /^agent-([A-Za-z0-9_-]{1,128})\.jsonl$/
+
+/** A subagent that Claude Code launched, with what the launch passed as far as it is kept. */
+export interface ClaudeLaunch {
+  readonly agentId: string
+  readonly type?: string
+  readonly model?: string
+  readonly effort?: string
+}
+
+/**
+ * The launch of the subagent `agentId`, when it is one of the Assignment that began at `since` or
+ * later.
+ */
+const launchOf = (subagents: string, agentId: string, assignmentId: string, since: string) =>
+  Effect.gen(function* () {
+    const bytes = yield* Effect.tryPromise(() =>
+      readByteRange(join(subagents, `agent-${agentId}.jsonl`), 0, MAX_FIRST_LINE),
+    )
+    const [line = ""] = new TextDecoder().decode(bytes).split("\n", 1)
+    const { timestamp, message } = yield* Schema.decodeUnknownEffect(FirstLine)(line)
+    if (dispatchedTask(message.content)?.assignmentId !== assignmentId || timestamp < since)
+      return undefined
+    const { agentType, model, effort } = yield* Effect.tryPromise(() =>
+      readFile(join(subagents, `agent-${agentId}.meta.json`), "utf8"),
+    ).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(LaunchFile)),
+      Effect.orElseSucceed((): typeof LaunchFile.Type => ({})),
+    )
+    return {
+      timestamp,
+      launch: {
+        agentId,
+        ...(agentType === undefined ? {} : { type: agentType }),
+        ...(model === undefined ? {} : { model }),
+        ...(effort === undefined ? {} : { effort }),
+      } satisfies ClaudeLaunch,
     }
-    return undefined
+  }).pipe(Effect.orElseSucceed(() => undefined))
+
+/**
+ * The subagent that Claude Code launched for an Assignment since its dispatch, found by the first
+ * line of its prompt, which `assignment dispatch` wrote; the last one when there are several.
+ * Undefined when no session here has one. The sessions are searched as for
+ * {@link claudeAgentTranscript}.
+ */
+export const claudeLaunchFor = (
+  env: Env,
+  assignmentId: string,
+  since: string,
+): Effect.Effect<ClaudeLaunch | undefined> =>
+  Effect.gen(function* () {
+    const lastIn = (sessions: ReadonlyArray<string>) =>
+      Effect.forEach(
+        sessions,
+        (session) => {
+          const subagents = join(session, "subagents")
+          return names(subagents).pipe(
+            Effect.flatMap(
+              Effect.forEach((name) => {
+                const id = AGENT_FILE.exec(name)?.[1]
+                return id === undefined
+                  ? Effect.succeed(undefined)
+                  : launchOf(subagents, id, assignmentId, since)
+              }),
+            ),
+          )
+        },
+        { concurrency: 16 },
+      ).pipe(
+        Effect.map(
+          (found) =>
+            found
+              .flat()
+              .filter((each) => each !== undefined)
+              .toSorted((one, other) => (one.timestamp < other.timestamp ? -1 : 1))
+              .at(-1)?.launch,
+        ),
+      )
+    const { current, others } = yield* sessionFolders(env)
+    return (yield* lastIn(current)) ?? (yield* others.pipe(Effect.flatMap(lastIn)))
   })
 
 /**

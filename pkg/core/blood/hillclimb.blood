@@ -163,7 +163,7 @@ pub fn Context.save_hillclimb(context: Context, source: HillclimbSource, is_forc
     }
     let ready = context.writer_at(place).save_hillclimb(draft, is_forced)?
     let notice: Option<str> = if place.is_chosen || place.git.is_none() { .None } else {
-        .Some("The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the state-mode skill to choose where state lives.")
+        .Some("The state mode is unset, so this hillclimb is saved as local and does not travel to other clones. Load the project-records skill to choose where state lives.")
     }
     MadeHillclimb { changed: .Some(ready.is_changed), state: .Some(.Approved), warning: crowded(ready.approved), notice, ..made(ready, context.host) }
 }
