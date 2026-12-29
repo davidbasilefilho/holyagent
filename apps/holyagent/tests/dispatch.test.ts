@@ -92,6 +92,39 @@ test("starts a specialist of every role, by a draft and by its id", async () => 
   expect(told.told.at(-3)?.stdout).toContain("prompt")
 })
 
+test("the report that a thread of agy left in its transcript", async () => {
+  const env = { ...plugin(), ...AMPLE, ...THREAD }
+  const at = new Date(Date.now() + 60_000).toISOString()
+  const line = (type: string, content: string) =>
+    `${JSON.stringify({ type, content, created_at: at })}\n`
+  const account = `../home/.t3/userdata/providers/antigravity/${"a".repeat(64)}`
+  const { told } = await both(
+    [
+      { ...FIRST, files: { ...setUp(), ...t3({ antigravity: [3, 1] }) } },
+      call(`assignment dispatch ${draft("Worker.implementation", "--provider agy")}`, {
+        env,
+        as: "one",
+      }),
+      call("assignment record $one --agent thread:delegated-task:7", { env, handed: "either" }),
+      handed("assignment close $one --outcome success --from-agent", { env }),
+      call("assignment close $one --outcome success --from-agent --accept 'It works'", {
+        env,
+        files: {
+          [`${account}/antigravity-acp/brain/x/.system_generated/logs/transcript.jsonl`]:
+            line("USER_INPUT", "Role: Worker.implementation (x). Assignment: $one.\nGo.") +
+            line(
+              "PLANNER_RESPONSE",
+              "Done.\n\nevidence:\nworks: ran it\nit is tested: here\nlog: a.log",
+            ),
+        },
+      }),
+      call("assignment show $one --full"),
+    ],
+    "local",
+  )
+  expect(told.at(-1)?.stdout).toContain("ran it")
+})
+
 test("in a thread of T3 Code, by the room of each plan", async () => {
   const env = { ...plugin(), ...AMPLE, ...THREAD }
   const dispatch = (role: string, more = "") =>

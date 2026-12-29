@@ -50,7 +50,7 @@ export interface Call {
   readonly env?: Env
   /** The folder of the call inside the project. */
   readonly cwd?: string
-  /** Files of the project that are written before the call. */
+  /** Files of the project that are written before the call, with `$name` in them as in `words`. */
   readonly files?: Readonly<Record<string, string>>
   /** Whether the JavaScript is the one to answer; `either` where that is up to the mode. */
   readonly handed?: boolean | "either"
@@ -150,11 +150,11 @@ const play = async (side: Side, calls: ReadonlyArray<Call>, mode?: Mode) => {
   const by: Array<Side> = []
   const told: Array<unknown> = []
   for (const each of calls) {
+    const named = (text: string) =>
+      text.replaceAll(/\$([a-z]\w*)/g, (whole, name: string) => names.get(name) ?? whole)
     for (const [name, text] of Object.entries(each.files ?? {}))
-      await Bun.write(join(root, "project", name), text)
-    const words = each.words.map((word) =>
-      word.replaceAll(/\$([a-z]\w*)/g, (_, name: string) => names.get(name) ?? name),
-    )
+      await Bun.write(join(root, "project", named(name)), named(text))
+    const words = each.words.map(named)
     await rm(join(root, "asked"), { force: true })
     const ran = await start(commandOf(side), words, each)
     by.push((await Bun.file(join(root, "asked")).exists()) ? "JavaScript" : "Blood")

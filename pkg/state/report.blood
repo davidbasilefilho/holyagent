@@ -46,13 +46,19 @@ priv fn indent_of(line: str) -> u64 {
     count
 }
 
+/// Whether `line` starts the evidence of a report.
+priv fn is_evidence_head(line: str) -> bool { std.text.eq_ignore_ascii_case(stripped(line), "evidence:") }
+
+/// Whether a text has evidence, as the report at the end of an Assignment does.
+pub fn has_evidence(text: str) -> bool { text.split("\n").any(is_evidence_head) }
+
 /// The lines after the last `evidence:` of a report. A line that is set in further than the first one goes on with the
 /// line above it.
 priv fn evidence_lines(report: str) -> Vec<EvidenceLine> {
     let lines = report.split("\n")
     let start: Option<u64> = .None
     for i in 0..lines.len() {
-        if std.text.eq_ignore_ascii_case(stripped(lines[i]), "evidence:") { start = .Some(i + 1) }
+        if is_evidence_head(lines[i]) { start = .Some(i + 1) }
     }
     let .Some(first) = start else { return [] }
     let found: Vec<EvidenceLine> = []

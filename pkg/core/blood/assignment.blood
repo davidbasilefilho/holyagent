@@ -31,9 +31,12 @@ pub struct AssignmentFilter {
     pub kind: Option<state.AgentKind>
 }
 
+/// How T3 Code names a thread that another one opened.
+priv const THREAD: str = "thread:delegated-task:"
+
 /// The ids of a thread that T3 Code opened for an agent and of an agent of a workflow or of Pi, whose launches say more
 /// than this version reads.
-priv const OTHER_AGENTS: [str; 4] = ["thread:delegated-task:", "workflow:", "pi-workflow:", "pi:"]
+priv const OTHER_AGENTS: [str; 4] = [THREAD, "workflow:", "pi-workflow:", "pi:"]
 
 /// Refuses a role that was given and says nothing, in the words of the TypeScript version.
 priv fn check_role(role: Option<str>) -> () fails { NotHere } {

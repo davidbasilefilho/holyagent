@@ -139,14 +139,15 @@ priv fn report_in(context: core.Context, path: str) -> str needs { std.sys.Fs } 
 
 priv fn close_assignment(context: core.Context, words: Vec<str>) -> Answer
     needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
-    let it = read_arguments(words, Takes { one: ["outcome", "accept", "report-file"] }, 1)?
+    let it = read_arguments(words, Takes { one: ["outcome", "accept", "report-file"], switches: ["from-agent"] }, 1)?
     let outcome = named_as<state.Outcome>(std.text.lower(it.said("outcome")?))?
     let accept = it.value("accept")
     if accept.is_some() { let _ = it.said("accept")? }
     let report: Option<str> = .None
     if it.value("report-file") is .Some(path) { report = .Some(report_in(context, path)?) }
-    if outcome == .Success { if report.is_none() { fail core.NotHere {} } } else if accept.is_some() { fail core.NotHere {} }
-    let row = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report })?
+    let from_agent = it.has("from-agent")
+    if outcome == .Success { if report.is_none() && !from_agent { fail core.NotHere {} } } else if accept.is_some() { fail core.NotHere {} }
+    let row = context.close_assignment(core.AssignmentClosing { id: it.id()?, outcome, accept, report, from_agent })?
     .Printed(toon_of(AssignmentStep { accepted: .Some(row.acceptance.is_some()), ..step_of(row) }))
 }
 
@@ -193,6 +194,7 @@ priv fn assignment_answer(context: core.Context, name: str, words: Vec<str>) -> 
         "brief" => .Plain(context.brief(core.Reference { id: read_arguments(words, Takes {}, 1)?.id()? })?.trim_end()),
         "close" => close_assignment(context, words)?,
         "accept" => accept_assignment(context, words)?,
+        "reports" => .Printed(toon_of(context.save_reports(core.Journal { source: read_arguments(words, Takes {}, 1)?.id()? })?)),
         "show" | "list" => show_assignments(context, name, words)?,
         "start" => {
             let it = read_arguments(words, Takes { one: ["work-tree"] }, 1)?
