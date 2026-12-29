@@ -12,6 +12,8 @@ pub struct AssignmentDraft {
     pub role_task: RoleTask
     pub role: Option<str>
     pub objective: str
+    /// How many minutes the work should take.
+    pub minutes: Option<u64>
     pub scope: Vec<str> = []
     pub constraints: Vec<str> = []
     pub criteria: Vec<Criterion>
@@ -95,10 +97,11 @@ fn Opened.planned(it: Opened, draft: AssignmentDraft) -> Assignment needs { std.
     let intent = it.chosen(draft.intent_id)?
     let revision = draft.intent_revision ?? intent.revision
     require_open(intent)?
+    if draft.minutes == .Some(0) { fail Refused.InvalidDraft("minutes is a positive whole number") }
     if revision != intent.revision { fail Refused.StaleRevision { given: revision, live: intent.revision } }
     let row = Assignment {
         id: new_id("assignment")?, intent_id: intent.id.clone(), intent_revision: revision, role_task: draft.role_task,
-        role: .Some(role_of(draft.role_task, draft.role)), slug: slug_of(draft.objective), objective: draft.objective.clone(), state: .Ready,
+        role: .Some(role_of(draft.role_task, draft.role)), slug: slug_of(draft.objective), objective: with_aim(draft.objective, draft.minutes), state: .Ready,
         scope: draft.scope.clone(), constraints: draft.constraints.clone(), criteria: draft.criteria.clone(), evidence: draft.evidence.clone(),
         ownership_paths: [plain_path(path) for path in draft.ownership_paths], operational_resources: .None,
         dependencies: draft.dependencies.clone(), independent_from: draft.independent_from.clone(), follow_up_of: draft.follow_up_of.clone(),

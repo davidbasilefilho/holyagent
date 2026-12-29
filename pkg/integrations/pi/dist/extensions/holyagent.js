@@ -16875,6 +16875,10 @@ var accept = (project, assignmentId, input) => gen2(function* () {
 init_dist();
 import { isAbsolute } from "node:path";
 
+var withAim = (objective, minutes) => minutes === undefined ? objective : `${objective.trimEnd()}
+
+Time aim: about ${minutes} ${minutes === 1 ? "minute" : "minutes"}. If it takes longer, do not rush or skip checks: report what is done and what is left.`;
+
 init_dist();
 var identifier2 = (kind) => String6.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
   expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
@@ -17398,6 +17402,7 @@ var AssignmentDraft = Struct({
   roleTask: RoleTaskName,
   role: optionalKey2(Text),
   objective: Text,
+  minutes: optionalKey2(Int.check(isGreaterThan2(0))),
   scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
   criteria: NonEmptyArray(CriterionInput2),
@@ -17530,7 +17535,7 @@ var createAssignment = (project, rawDraft, rawCreation) => gen2(function* () {
     roleTask: draft.roleTask,
     role: roleOf(draft.roleTask, draft.role),
     slug: slugOf(draft.objective),
-    objective: draft.objective,
+    objective: withAim(draft.objective, draft.minutes),
     state: "Ready",
     scope: draft.scope,
     constraints: draft.constraints,
@@ -43186,7 +43191,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join53(data, "aot"), "1.5.0-7e47e794958d", NATIVE);
+  const program = programFile(join53(data, "aot"), "1.5.0-51a1b2d25ac9", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

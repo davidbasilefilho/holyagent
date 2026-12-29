@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./vhcq16tv.js";
+} from "./4xk4p6bt.js";
 import {
   enabledPiProviders
 } from "./0116s4gp.js";

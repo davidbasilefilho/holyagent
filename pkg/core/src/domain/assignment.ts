@@ -2,6 +2,7 @@ import { isAbsolute } from "node:path"
 
 import { Effect, Schema, SchemaGetter } from "effect"
 
+import { withAim } from "./aim.ts"
 import { CouncilStep } from "./council.ts"
 import {
   DuplicateRecord,
@@ -169,6 +170,8 @@ export const AssignmentDraft = Schema.Struct({
    */
   role: Schema.optionalKey(Text),
   objective: Text,
+  /** How many minutes the work should take (see {@link withAim}). */
+  minutes: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
   scope: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   constraints: TextList.pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   criteria: Schema.NonEmptyArray(CriterionInput),
@@ -416,7 +419,7 @@ export const createAssignment = (
       roleTask: draft.roleTask,
       role: roleOf(draft.roleTask, draft.role),
       slug: slugOf(draft.objective),
-      objective: draft.objective,
+      objective: withAim(draft.objective, draft.minutes),
       state: "Ready",
       scope: draft.scope,
       constraints: draft.constraints,
