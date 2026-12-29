@@ -8,18 +8,7 @@ here=${0%/*}
 set -- "$2" bun --no-env-file --config="$here/empty-bunfig.toml" "$here/$1" hook "$2"
 name=$1
 shift
-# The names are those of aot.ts, which has the design. A system with no such program has no name.
-system=
-if [ -r /proc/sys/kernel/arch ]; then
-  read -r arch </proc/sys/kernel/arch
-  [ "$arch" != x86_64 ] || system=linux-x64
-elif [ -d /System/Library ]; then
-  system=darwin-arm64
-fi
-case ${HOLYAGENT_AOT-} in [Oo][Ff][Ff]) system= ;; esac
-program=${CLAUDE_PLUGIN_DATA-}/aot/1.5.0-201c9c43b446.$system-native.aot
-case $program in /aot/*) system= ;; /*) ;; *) system= ;; esac
-if [ -n "$system" ] && [ -f "$program.any.ok" ] && [ -x "$program" ]; then
-  exec "$program" hook "$name" -- "$@"
-fi
+ha_data=${CLAUDE_PLUGIN_DATA-}
+. "$here/native.sh"
+if [ -n "$ha_program" ]; then exec "$ha_program" hook "$name" -- "$@"; fi
 exec "$@"

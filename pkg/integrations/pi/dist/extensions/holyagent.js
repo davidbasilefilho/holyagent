@@ -17991,7 +17991,7 @@ var holder = (path, staleAfter = STALE_MS) => io2(path, async () => {
   return Date.now() - info.mtimeMs > staleAfter ? "stale" : "live";
 }).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6("free")));
 var leaseDirectory = (env, temp) => join5(env.TMPDIR || env.TEMP || env.TMP || temp, `holyagent-lease-${process.getuid?.() ?? "user"}`);
-var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
+var liveFiles = (directory, pattern) => io2(directory, () => readdir(directory)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])), flatMap2((names) => filter2(names.filter((name) => pattern.test(name)).toSorted(), (name) => holder(join5(directory, name)).pipe(map5((state) => state === "live")))));
 var liveLeases = (directory) => liveFiles(directory, FILE).pipe(map5((names) => names.length));
 var HeavyJob = Struct({
   command: String6,

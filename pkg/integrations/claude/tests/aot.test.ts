@@ -8,7 +8,6 @@ import {
   readFile,
   realpath,
   rm,
-  stat,
   symlink,
   truncate,
   utimes,
@@ -282,9 +281,10 @@ describe("the ahead-of-time build", () => {
       const data = await readyData(from)
       if (!online) disconnect(from)
       const program = programFile(join(data, "aot"), id)
-      const { mtime } = await stat(program)
+      // The time as the approval reads it: `stat` can round it up to the next millisecond.
+      const time = new Date(Bun.file(program).lastModified)
       await writeFile(program, new Uint8Array(build.size))
-      await utimes(program, mtime, mtime)
+      await utimes(program, time, time)
       // Nothing a start looks at tells the damage, so this one still runs it.
       expect((await run(folder, data, ["hook", "hook", "session-start"])).code).not.toBe(0)
       const deadline = Date.now() + 20_000
@@ -301,6 +301,16 @@ describe("the ahead-of-time build", () => {
 })
 
 describe("the program in Blood", () => {
+  test("gives its sources to the name of the build, so a change to one makes a new build", () => {
+    expect(nativePaths()).toEqual(
+      expect.arrayContaining([
+        "workspace.blood",
+        "apps/holyagent/main.blood",
+        "pkg/lease/run.blood",
+      ]),
+    )
+  })
+
   /** Runs a hook as the host does for those of `start-hook.sh`, with a script that names itself. */
   const answers = async (data: string, env: Readonly<Record<string, string>> = {}) => {
     const folder = join(root, "native")
@@ -350,6 +360,35 @@ describe("the program in Blood", () => {
     await failure(aot, from)
     expect(await Bun.file(nativeApproval(program)).exists()).toBe(false)
     expect(await answers(data)).toBe("JavaScript")
+  })
+
+  test("answers lease in the shell of a session, and leaves the rest to the JavaScript", async () => {
+    const folder = await plugin("claude/plugins/cache/market.one/holyagent/1", site)
+    const plain = await plugin("claude/plugins/cache/market/holyagent/1", site)
+    await Effect.runPromise(
+      makeReady(join(root, "claude/plugins/data/holyagent-market/aot"), id, site),
+    )
+    const says = async (words: ReadonlyArray<string>, from = plain, env = {}) => {
+      const done = await $`sh ${join(from, "scripts/holyagent-cli")} ${words}`
+        .cwd(project)
+        .env({
+          PATH: process.env["PATH"] ?? "",
+          HOME: project,
+          TMPDIR: project,
+          HOLYAGENT_TELEMETRY: "off",
+          // Keeps the ready build in JavaScript out, so the script that names itself answers.
+          BUN_OPTIONS: "--smol --smol",
+          ...env,
+        })
+        .quiet()
+      return done.stdout.toString()
+    }
+    expect(await says(["lease", "status"])).toStartWith("running: []\n")
+    expect(await says(["lease", "run", "--", "echo", "a  b"])).toBe("a  b\n")
+    expect(await says(["lease", "help"])).toBe(JAVASCRIPT)
+    expect(await says(["status"])).toBe(JAVASCRIPT)
+    expect(await says(["lease", "status"], plain, { HOLYAGENT_AOT: "off" })).toBe(JAVASCRIPT)
+    expect(await says(["lease", "status"], folder)).toBe(JAVASCRIPT)
   })
 })
 
@@ -539,14 +578,4 @@ describe("the download", () => {
     expect(await failure(link, site)).toMatchObject({ reason: expect.stringContaining("link") })
     expect(await readdir(elsewhere)).toEqual(before)
   })
-})
-
-test("the name of a build covers the program in Blood", () => {
-  expect(nativePaths()).toEqual(
-    expect.arrayContaining([
-      "apps/holyagent/main.blood",
-      "pkg/state/place.blood",
-      "workspace.blood",
-    ]),
-  )
 })

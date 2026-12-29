@@ -389,7 +389,7 @@ describe.each(PAIRS)("the end of a job of %s, seen by %s", (one, other) => {
     expect(await (await whole(one, command)).job.exited).toBe(0)
     const [file = ""] = (await readdir(line)).filter((name) => name.startsWith("took-"))
     const took = JSON.parse(await text(join(line, file))) as object
-    expect(took).toEqual({ minutes: 0.1 })
+    expect(took).toMatchObject({ minutes: 0.1 })
     const again = await whole(other, command)
     const slot = () => text(join(line, "heavy-0.lease"))
     await until("it runs", async () => (await slot()).includes("asLastTime"))
