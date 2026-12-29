@@ -35162,6 +35162,7 @@ var init_errors7 = __esm(() => {
     "ModelsNotInCatalog",
     "NativeDenied",
     "NoActiveIntent",
+    "NoAnswer",
     "NoGoalCriteria",
     "NoModelsListed",
     "NoReopenTarget",

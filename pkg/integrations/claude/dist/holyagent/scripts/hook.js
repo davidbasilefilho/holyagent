@@ -13,12 +13,7 @@ var pluginData = (env, script) => {
   return cached?.claude === undefined ? undefined : join(cached.claude, "plugins", "data", `${cached.plugin}-${cached.marketplace}`.replaceAll(/[^A-Za-z0-9_-]/g, "-"));
 };
 
-import { join as join2 } from "path";
-var SYSTEM = `${process.platform}-${process.arch}`;
-var NATIVE = `${SYSTEM}-native`;
-var AOT_VARIABLE = "HOLYAGENT_AOT";
 var fitsBun = (id) => id.startsWith(`${Bun.version}-`);
-var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
 var approval = (program) => {
   const { size, lastModified } = Bun.file(program);
   if (size === 0)
@@ -28,6 +23,12 @@ var approval = (program) => {
   return `${program}.${Bun.hash(seen.join(`
 `)).toString(36)}.ok`;
 };
+
+import { join as join2 } from "path";
+var SYSTEM = `${process.platform}-${process.arch}`;
+var NATIVE = `${SYSTEM}-native`;
+var AOT_VARIABLE = "HOLYAGENT_AOT";
+var programFile = (folder, id, program = SYSTEM) => join2(folder, `${id}.${program}.aot`);
 
 var here = fileURLToPath(import.meta.url);
 var name = basename(here, ".js");
@@ -49,9 +50,9 @@ var start = () => {
       stdio: ["ignore", "ignore", "ignore"],
       detached: true
     }).unref();
-  if (!fitsBun("1.5.0-6b4485d500f5"))
+  if (!fitsBun("1.5.0-b0cf52effe46"))
     return;
-  const program = programFile(folder, "1.5.0-6b4485d500f5");
+  const program = programFile(folder, "1.5.0-b0cf52effe46");
   const approved = approval(program);
   if (approved === undefined || !existsSync(approved))
     return;

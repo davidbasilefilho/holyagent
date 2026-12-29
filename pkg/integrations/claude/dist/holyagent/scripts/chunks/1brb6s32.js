@@ -248,6 +248,7 @@ var ERROR_NAMES = [
   "ModelsNotInCatalog",
   "NativeDenied",
   "NoActiveIntent",
+  "NoAnswer",
   "NoGoalCriteria",
   "NoModelsListed",
   "NoReopenTarget",
