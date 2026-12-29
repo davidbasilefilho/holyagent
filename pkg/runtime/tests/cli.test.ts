@@ -134,7 +134,9 @@ describe("lifecycle", () => {
   test("an Assignment runs from draft to accepted in three calls after the Intent exists", async () => {
     const intentId = await createIntent()
 
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     expect(dispatched).toMatchObject({
       state: "Running",
       agent: "holyagent:default-writer",
@@ -405,7 +407,9 @@ describe("report and prompt", () => {
 
   test("the prompt's first line names its Assignment, and nothing else is taken for a dispatch", async () => {
     await createIntent()
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     const prompt = String(dispatched.prompt)
     expect(dispatchedAssignment(prompt)).toBe(String(dispatched.id))
     expect(dispatchedAssignment(`${prompt}\nExtra`)).toBe(String(dispatched.id))
@@ -421,7 +425,11 @@ describe("report and prompt", () => {
 
   test("dispatch writes the Assignment to a brief file and prints a short prompt that names it", async () => {
     await createIntent()
-    const draft = writer({ scope: ["the parser"], constraints: ["no deps"] })
+    const draft = writer({
+      scope: ["the parser"],
+      constraints: ["no deps"],
+      decides: "how to structure the parser",
+    })
     const raw = await cli(["assignment", "dispatch"], draft)
     const spawn = data(raw)
     const prompt = String(spawn.prompt)
@@ -447,7 +455,7 @@ describe("report and prompt", () => {
     const brief = await Bun.file(path).text()
     const order = [
       "Role: Worker.implementation",
-      "Objective: Build the parser",
+      "Objective: Build the parser\n\nLeft to you to decide: how to structure the parser",
       `Work tree: ${project}`,
       "Scope:\n- the parser",
       "Constraints:\n- no deps",
@@ -462,7 +470,11 @@ describe("report and prompt", () => {
 
     const first = String(spawn.id)
     await closeWith(first, FULL_REPORT, "--accept", "ok")
-    const followUp = writer({ objective: "Fix the parser", followUpOf: first })
+    const followUp = writer({
+      objective: "Fix the parser",
+      followUpOf: first,
+      decides: "how to fix the parser",
+    })
     const nextRaw = await cli(["assignment", "dispatch"], followUp)
     expect(nextRaw.stdout.indexOf("agent: ")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
@@ -502,7 +514,9 @@ describe("report and prompt", () => {
       .cwd(project)
       .quiet()
     await createIntent()
-    const dispatched = data(await cli(["assignment", "dispatch"], writer()))
+    const dispatched = data(
+      await cli(["assignment", "dispatch"], writer({ decides: "how to structure the parser" })),
+    )
     const path = briefPathOf(String(dispatched.prompt))
     expect(path).toBe(join(project, ".git", "holyagent", "briefs", `${String(dispatched.id)}.md`))
     expect(await Bun.file(path).text()).toContain("Objective: Build the parser")

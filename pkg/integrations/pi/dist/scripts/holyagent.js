@@ -25144,7 +25144,7 @@ var init_report = __esm(() => {
 import { readFile as readFile11, realpath as realpath6, rm as rm12, stat as stat9 } from "fs/promises";
 import { tmpdir as tmpdir4 } from "os";
 import { basename as basename9, dirname as dirname18, join as join34, resolve as resolve12 } from "path";
-var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
+var Draft, Reference2, WorkTreeField, ProviderField, DecidesField, MOVED_WHY = "the brief leaves nothing to decide, so it runs on light; --decides names what is left", schemas, MissingAsset, now, servedGoal = (project, assignment) => gen2(function* () {
   const intent = yield* findIntent(project, assignment.intentId);
   return intent.goal?.criteria.filter(({ id }) => assignment.serves?.includes(id) === true) ?? [];
 }), complete = (snapshot, input) => gen2(function* () {
@@ -25153,7 +25153,25 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     return { ...rest, intentId, intentRevision };
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
   return { ...rest, intentId: intent.id, intentRevision: intentRevision ?? intent.revision };
-}), validateResources = (context, root, assignment) => assignment.operationalResources?.length ? all2([
+}), routeDraft = (draft) => {
+  const { decides, ...rest } = draft;
+  if (decides !== undefined)
+    return {
+      moved: false,
+      draft: {
+        ...rest,
+        objective: `${rest.objective.trimEnd()}
+
+Left to you to decide: ${decides}`
+      }
+    };
+  if (rest.roleTask === "Worker.implementation")
+    return {
+      moved: true,
+      draft: { ...rest, roleTask: "Worker.mechanical" }
+    };
+  return { moved: false, draft: rest };
+}, validateResources = (context, root, assignment) => assignment.operationalResources?.length ? all2([
   operationalWorktrees(root, context.env),
   operationalGitDirectory(root, context.env)
 ]).pipe(flatMap2(([roots, gitDirectory]) => validateOperationalResources(assignment.operationalResources ?? [], roots, gitDirectory))) : void_3, requestedWorkTree = (context, root, given) => gen2(function* () {
@@ -25211,6 +25229,8 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
   return file === undefined ? undefined : `Unless a hook already gave you the rules of ${agent}, read ${file} before it: they are your rules here, and those of a HolyAgent root are not.`;
 }, dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.dispatch, input);
+  const routed = "id" in request ? undefined : routeDraft(request);
+  const moved = routed?.moved ?? false;
   const inThread = inT3Thread(context.host, context.env);
   if (request.provider !== undefined && !inThread)
     return yield* new InvalidDraft({
@@ -25228,7 +25248,7 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     const profile = requested ?? (context.host === "pi" ? source?.config.pi.profile : undefined);
     const roleTask = "id" in request ? yield* read(directory).pipe(map5(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed2(() => {
       return;
-    })) : request.roleTask;
+    })) : routed?.draft.roleTask;
     const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
     const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
     const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
@@ -25250,8 +25270,8 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
-      if (!("id" in request)) {
-        const draft = yield* complete(snapshot, request);
+      if (routed !== undefined) {
+        const draft = yield* complete(snapshot, routed.draft);
         yield* validateResources(context, root, draft);
         const planned = yield* createAssignment(project, draft, { id, now: at });
         project = { ...project, assignments: [...project.assignments, planned.assignment] };
@@ -25321,6 +25341,7 @@ var Draft, Reference2, WorkTreeField, ProviderField, schemas, MissingAsset, now,
           ...place?.target
         } : undefined,
         ...places.length === 0 ? {} : { room: { places, chosen: place?.name ?? launchHost, reason } },
+        ...moved ? { why: MOVED_WHY } : {},
         launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
@@ -25586,12 +25607,13 @@ var init_assignment2 = __esm(() => {
   ProviderField = {
     provider: optionalKey2(String6)
   };
+  DecidesField = { decides: optionalKey2(Text) };
   schemas = {
     create: Draft,
     update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
     dispatch: Union2([
       Struct({ ...Reference2.fields, ...WorkTreeField, ...ProviderField }),
-      Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField })
+      Struct({ ...Draft.fields, ...DecidesField, ...WorkTreeField, ...ProviderField })
     ]),
     start: Struct({ ...Reference2.fields, ...WorkTreeField }),
     record: Union2([
@@ -32510,11 +32532,13 @@ var USAGES, settingNotes = (changed, scope, setting, value) => ({
         };
         const started = yield* dispatch2(context, input);
         const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`;
+        const why = started.why === undefined ? started.room?.reason : started.room === undefined ? started.why : `${started.why}; ${started.room.reason}`;
         const directive = present3({
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
           target: started.target,
           ...roomOutput(started.room),
+          why,
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
@@ -33264,6 +33288,7 @@ var init_assignment3 = __esm(() => {
     "never edited, and refused with the reason: id, roleTask, intentId, intentRevision, slug, state, specialist, result, acceptance, snooze, council and createdAt; state moves through dispatch, start, record, close and accept, and a different role, Intent or revision needs a new Assignment"
   ];
   DISPATCH_NOTES = [
+    "a new draft with roleTask Worker.implementation and no decides is created and started as Worker.mechanical (light tier), with `why` saying so; pass `decides` (text) to keep Worker.implementation and append `Left to you to decide: <text>` as the last paragraph of its objective. On any other role `decides` is only appended to the objective. An existing Assignment dispatched with `id` keeps its role",
     "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
     "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
     "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
@@ -33305,7 +33330,7 @@ var init_assignment3 = __esm(() => {
       path: ["assignment", "dispatch"],
       usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
       summary: "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-      input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+      input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with optional decides: text, workTree and provider; or an array of either to start several`,
       ...dispatchOutput(CLAUDE_WORDS),
       forHost: dispatchOutput,
       notes: [
@@ -46022,7 +46047,7 @@ A single new Assignment needs no prior \`assignment create\` or \`plan\`\u2014\`
 
 Two flags are easy to confuse: \`--role-task <Role.task>\` (or a unique bare task name such as \`implementation\`) is what actually routes the work, whereas \`--role\` is only a display label. Writers must declare non-overlapping \`--ownership-path\` values (or \`--operational-path\` outside \`.git\` and \`.holyagent\`) so parallel writers never collide in the same worktree. On Pi, pass \`--screen\` when a specialist needs screen or browser tools.
 
-Ten base specialists exist across \`reader\`, \`writer\`, \`visual\`, and \`inspector\` (\`visual\` and \`inspector\` have no \`light\` tier). Default routing uses \`light\` for lookup, mapping, mechanical, operations, validation, and audit work; \`heavy\` for \`Reviewer.security\`; and \`default\` for the rest. Do not bump a tier out of caution alone\u2014lowering needs no note, while launching above the dispatched tier requires recording why with \`holyagent-cli assignment raise\`.
+Ten base specialists exist across \`reader\`, \`writer\`, \`visual\`, and \`inspector\`, with no \`light\` version for \`visual\` or \`inspector\`. The role picks the version, putting lookup, mapping, mechanical, operations, validation, and audit work on \`light\`, \`Reviewer.security\` on \`heavy\`, and the rest on \`default\`. For \`Worker.implementation\`, pass \`--decides <text>\` (or \`decides\` in a file of drafts) to name what the specialist must judge for itself; that text reaches its brief and the work runs on \`default\`. Omit it, and the brief is taken as settled, so the work runs on \`light\`, recorded as \`Worker.mechanical\`. Going lower than the dispatched version needs no note. Going higher needs a reason recorded with \`holyagent-cli assignment raise\`; caution alone is not one, while a \`light\` attempt that fell short is.
 
 \`dispatch\` writes the brief to a file outside stdout (on \`agy\`, specialists read it with \`holyagent-cli assignment brief <id>\`). Record every specialist launch with \`holyagent-cli assignment record\` (or \`--failed\`), and record direct root work with \`holyagent-cli assignment start\`, so active state never drifts from what is actually running. Outside T3 Code: on Codex, launch with \`spawn_agent\` using the printed agent as \`agent_type\` and without root history (\`fork_turns: "none"\` where available), wait with \`wait_agent\`, redirect with \`send_input\` or \`followup_task\`, and stop with \`close_agent\` (or \`interrupt_agent\`)\u2014remembering that a finished agent still counts against the open-agent limit until closed; on \`agy\`, launch with \`invoke_subagent\` using the printed agent as \`TypeName\`, the prompt as \`Prompt\`, a short title as \`Role\`, and \`Workspace\` left at \`inherit\` so edits land in this checkout, and list or stop with \`manage_subagents\`.
 
@@ -52777,7 +52802,7 @@ import { join as join78 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join78(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join78(data, "aot"), "1.5.0-4bd6966384cf", NATIVE);
+  const program = programFile(join78(data, "aot"), "1.5.0-6c55601d4729", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -58520,7 +58545,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
   const dispatching = command === "assignment dispatch";
   const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
-    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one } : { "id-only": toggle }
+    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one, decides: one } : { "id-only": toggle }
   });
   const problems = [
     ...misread,
@@ -58557,6 +58582,7 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
   const roleTask = value2(args, "role-task");
   const objective = value2(args, "objective");
   const role = value2(args, "role");
+  const decides = dispatching ? value2(args, "decides") : undefined;
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
     problems.push("Missing --role-task");
@@ -58601,9 +58627,10 @@ var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <t
     ...args.values["serves"] === undefined ? {} : { serves },
     ...intentId === undefined ? {} : { intentId },
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
-    ...args.switches.has("screen") ? { screen: true } : {}
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...decides === undefined ? {} : { decides }
   };
-  const input = yield* decode9(schemas.create, draft, usage).pipe(mapError2((error) => invalid5(usage, [...problems, error.message].join("; "))));
+  const input = yield* decode9(dispatching ? schemas.dispatch.members[1] : schemas.create, draft, usage).pipe(mapError2((error) => invalid5(usage, [...problems, error.message].join("; "))));
   if (problems.length > 0)
     return yield* invalid5(usage, problems.join("; "));
   const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
@@ -58842,10 +58869,11 @@ var init_agent_input = __esm(() => {
       ]
     },
     "assignment dispatch": {
-      usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
+      usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS} [--decides <text>]) [--work-tree <path>] [--provider <name>]`,
       notes: [
         "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
-        '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+        '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `decides`, `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+        "--decides <text> names what the specialist has to judge for itself on a new draft. A new Worker.implementation draft without --decides is created and started as Worker.mechanical (light tier), with `why` saying so; with --decides, it stays Worker.implementation and appends `Left to you to decide: <text>` as the last paragraph of its objective. On any other role, --decides is only appended to the objective. --id keeps the existing Assignment's role.",
         "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
         "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
         ...DRAFT_NOTES2

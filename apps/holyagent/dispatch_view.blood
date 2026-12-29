@@ -109,6 +109,9 @@ priv fn dispatch_view(it: core.Dispatched) -> DispatchView {
         view.why = .Some(offered.reason.clone())
         view.providers = .Some([place_row(place) for place in offered.places])
     }
+    if launch.why is .Some(moved) {
+        view.why = .Some(if view.why is .Some(room) { "$moved; $room" } else { moved.clone() })
+    }
     if launch.model is .Some(choice) {
         view.model = .Some(choice.model.clone())
         view.effort = .Some(choice.effort.clone())

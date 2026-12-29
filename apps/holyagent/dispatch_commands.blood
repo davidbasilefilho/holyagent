@@ -34,7 +34,7 @@ priv fn dispatch_each(context: core.Context, ids: Vec<str>, work_tree: Option<st
     let views = DispatchViews { dispatched: 0, launches: [], failed: [] }
     let first: Option<core.Failure> = .None
     for i in 0..ids.len() {
-        match try start_next(context, core.Dispatch { work: .Planned(ids[i].clone()), work_tree: work_tree.clone(), provider: provider.clone() }) {
+        match try start_next(context, core.Dispatch { work: .Planned(ids[i].clone()), work_tree: work_tree.clone(), provider: provider.clone(), decides: .None }) {
             .Ok(view) => views.launches.push(view),
             .Err(why) => {
                 views.failed.push(NotStarted { item: i + 1, id: ids[i].clone(), tag: why.tag.clone(), message: why.message.clone() })
@@ -51,16 +51,16 @@ priv fn dispatch_each(context: core.Context, ids: Vec<str>, work_tree: Option<st
 priv fn dispatch_answer(context: core.Context, words: Vec<str>) -> Answer
     needs { CommandHost } fails { core.NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let takes = draft_flags()
-    takes.one.append_move(["work-tree", "provider"])
+    takes.one.append_move(["work-tree", "provider", "decides"])
     takes.many.push("id")
     let it = read_arguments(words, takes)?
-    let (work_tree, provider) = (it.value("work-tree"), it.value("provider"))
-    for name in ["work-tree", "provider"] { if it.value(name).is_some() { let _ = it.said(name)? } }
+    let (work_tree, provider, decides) = (it.value("work-tree"), it.value("provider"), it.value("decides"))
+    for name in ["work-tree", "provider", "decides"] { if it.value(name).is_some() { let _ = it.said(name)? } }
     let ids = it.all("id")
-    if ids.is_empty() { return .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .New(draft_in(it)?), work_tree, provider })?))) }
+    if ids.is_empty() { return .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .New(draft_in(it)?), work_tree, provider, decides })?))) }
     // Nothing of a draft goes beside an id.
     let others = it.values.keys_view().any { name => name != "id" && name != "work-tree" && name != "provider" }
     if others || !it.switches.is_empty() { fail core.NotHere {} }
     if ids.len() > 1 { return dispatch_each(context, ids, work_tree, provider)? }
-    .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .Planned(ids[0].clone()), work_tree, provider })?)))
+    .Printed(toon_of(dispatch_view(context.dispatch(core.Dispatch { work: .Planned(ids[0].clone()), work_tree, provider, decides: .None })?)))
 }

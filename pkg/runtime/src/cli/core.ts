@@ -309,11 +309,18 @@ export const coreCommand = (name: string) => (call: Call) =>
             // The checkout the brief sends the specialist to is the one dispatch ran in, so the root
             // sees it here and can dispatch again from the writer's own worktree when it is wrong.
             const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`
+            const why =
+              started.why === undefined
+                ? started.room?.reason
+                : started.room === undefined
+                  ? started.why
+                  : `${started.why}; ${started.room.reason}`
             const directive = present({
               tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
               agent: started.agent,
               target: started.target,
               ...roomOutput(started.room),
+              why,
               model: "model" in started.launch ? started.launch.model : undefined,
               effort: "effort" in started.launch ? started.launch.effort : undefined,
               workTree,

@@ -7,6 +7,24 @@ pub struct Dispatch {
     pub work_tree: Option<str>
     /// The place in T3 Code that the person asked for.
     pub provider: Option<str>
+    /// What the specialist has to judge for itself on a new draft; absent moves Worker.implementation to light.
+    pub decides: Option<str>
+}
+
+/// What the printed `why` says when a Worker.implementation draft moves to light.
+priv const MOVED_WHY: str = "the brief leaves nothing to decide, so it runs on light; --decides names what is left"
+
+/// Applies `decides` to a new draft before it is planned and routed: Worker.implementation with
+/// nothing left to decide moves to Worker.mechanical (light tier), and `decides` is appended to the
+/// objective as a last paragraph.
+priv fn routed_draft(draft: state.AssignmentDraft, decides: Option<str>) -> (state.AssignmentDraft, bool) {
+    if decides is .Some(text) {
+        return (state.AssignmentDraft { objective: "${draft.objective.trim_end()}\n\nLeft to you to decide: $text", ..draft.clone() }, false)
+    }
+    if draft.role_task == .WorkerImplementation {
+        return (state.AssignmentDraft { role_task: .WorkerMechanical, ..draft.clone() }, true)
+    }
+    (draft.clone(), false)
 }
 
 /// The places T3 Code offered for a specialist and the one that was taken.
@@ -24,6 +42,7 @@ pub struct Launch {
     pub note: Option<str>
     pub target: Option<route.Target>
     pub offered: Option<Offered>
+    pub why: Option<str>
     pub model: Option<ModelChoice>
     pub where: WorkPlace
     pub brief_path: str
@@ -107,6 +126,7 @@ priv fn Context.prepare(
     (.Go(start), .Some(Launch {
         target: if is_in_thread { .Some(chosen.target(context.host, role, it.name)) } else { .None }
         offered: if places.is_empty() { .None } else { .Some(Offered { places, taken, reason: chosen.reason.clone() }) }
+        why: .None
         agent: it.name.clone(), note: it.note.clone(), model, where, brief_path, prompt: std.text.join(prompt, "\n")
     }))
 }
@@ -117,13 +137,24 @@ pub fn Context.dispatch(context: Context, input: Dispatch) -> Dispatched
     fails { NotHere, std.sys.IoError, state.NoPlace, state.Damaged, state.Locked, state.HandOver, state.Refused, state.NoCommit } {
     let place = context.place()?
     let tree = input.work_tree.clone().map({ move path => std.path.join(context.folder, path) })
+    let moved = false
+    let work = match input.work {
+        .Planned(id) => state.Work.Planned(id.clone())
+        .New(draft) => {
+            let (next, was_moved) = routed_draft(draft, input.decides)
+            moved = was_moved
+            state.Work.New(next)
+        }
+    }
     let launch: Option<Launch> = .None
-    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(input.work, tree, { project, row, site =>
+    let assignment = context.writer_at(place).dispatch_assignment<NotHere>(work, tree, { project, row, site =>
         let (answer, made) = context.prepare(place, project, row, site, input.provider) catch { _ => fail NotHere {} }
         launch = made
         answer
     })?
-    Dispatched { assignment, launch: launch ?? fail NotHere {} }
+    let made = launch ?? fail NotHere {}
+    if moved { made.why = .Some(MOVED_WHY.clone()) }
+    Dispatched { assignment, launch: made }
 }
 
 /// Fails with `NotHere` unless this version can dispatch each of `ids`, or say why it does not start.

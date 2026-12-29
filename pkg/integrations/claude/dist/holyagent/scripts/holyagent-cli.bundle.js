@@ -209,7 +209,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/tt7pj0p7.js";
+} from "./chunks/c8w523ms.js";
 import {
   agentScreen,
   describeScreen
@@ -857,10 +857,11 @@ var usages = {
     ]
   },
   "assignment dispatch": {
-    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS}) [--work-tree <path>] [--provider <name>]`,
+    usage: `assignment dispatch (--id <id>... | --file <path> | ${DRAFT_FLAGS} [--decides <text>]) [--work-tree <path>] [--provider <name>]`,
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
-      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `decides`, `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
+      "--decides <text> names what the specialist has to judge for itself on a new draft. A new Worker.implementation draft without --decides is created and started as Worker.mechanical (light tier), with `why` saying so; with --decides, it stays Worker.implementation and appends `Left to you to decide: <text>` as the last paragraph of its objective. On any other role, --decides is only appended to the objective. --id keeps the existing Assignment's role.",
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
       "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
       ...DRAFT_NOTES
@@ -1099,7 +1100,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const dispatching = command === "assignment dispatch";
   const { problems: misread, ...args } = scanFlags(argv, {
     ...draftFlags,
-    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one } : { "id-only": toggle }
+    ...dispatching ? { id: many, file: one, "work-tree": one, provider: one, decides: one } : { "id-only": toggle }
   });
   const problems = [
     ...misread,
@@ -1136,6 +1137,7 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
   const roleTask = value(args, "role-task");
   const objective = value(args, "objective");
   const role = value(args, "role");
+  const decides = dispatching ? value(args, "decides") : undefined;
   const givenCriteria = args.values["criterion"];
   if (roleTask === undefined)
     problems.push("Missing --role-task");
@@ -1180,9 +1182,10 @@ var assignmentInput = (command, argv, usage) => gen(function* () {
     ...args.values["serves"] === undefined ? {} : { serves },
     ...intentId === undefined ? {} : { intentId },
     ...revision === undefined ? {} : { intentRevision: Number(revision) },
-    ...args.switches.has("screen") ? { screen: true } : {}
+    ...args.switches.has("screen") ? { screen: true } : {},
+    ...decides === undefined ? {} : { decides }
   };
-  const input = yield* decode2(schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
+  const input = yield* decode2(dispatching ? schemas.dispatch.members[1] : schemas.create, draft, usage).pipe(mapError((error) => invalid(usage, [...problems, error.message].join("; "))));
   if (problems.length > 0)
     return yield* invalid(usage, problems.join("; "));
   const hint = roleTask === undefined ? undefined : readRoleTask(roleTask)?.hint;
@@ -1904,11 +1907,13 @@ var coreCommand = (name) => (call) => gen(function* () {
         };
         const started = yield* dispatch(context, input);
         const workTree = `${started.workTree.root}${started.workTree.branch === undefined ? "" : ` (branch ${started.workTree.branch})`}${started.workTree.threadsOwn ? ", or the one T3 Code makes for the thread" : ""}`;
+        const why = started.why === undefined ? started.room?.reason : started.room === undefined ? started.why : `${started.why}; ${started.room.reason}`;
         const directive = present({
           tool: started.target === undefined ? undefined : wordsFor(host, call.env).agentTool,
           agent: started.agent,
           target: started.target,
           ...roomOutput(started.room),
+          why,
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
@@ -2576,6 +2581,7 @@ var EDIT_NOTES = [
 ];
 var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
+  "a new draft with roleTask Worker.implementation and no decides is created and started as Worker.mechanical (light tier), with `why` saying so; pass `decides` (text) to keep Worker.implementation and append `Left to you to decide: <text>` as the last paragraph of its objective. On any other role `decides` is only appended to the objective. An existing Assignment dispatched with `id` keeps its role",
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
@@ -2649,7 +2655,7 @@ var ASSIGNMENT_COMMANDS = [
     path: ["assignment", "dispatch"],
     usage: "assignment dispatch [--input <json>] [--work-tree <path>]",
     summary: "Start an Assignment, or several in one call, and print the agent, model and effort to launch each with, and its prompt. A new draft is created and started in one step",
-    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with the same workTree and provider; or an array of either to start several`,
+    input: `{id, workTree?: path, provider?: text} for a Ready Assignment, or a new draft ${DRAFT_SHAPE} with optional decides: text, workTree and provider; or an array of either to start several`,
     ...dispatchOutput(CLAUDE_WORDS),
     forHost: dispatchOutput,
     notes: [
@@ -2856,7 +2862,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/c4c9n4rc.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/x5whmea9.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -2879,7 +2885,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/xs5y9cjw.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/pmntj5gf.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5541,7 +5547,7 @@ var usageModules = () => all([
   promise(() => import("./chunks/ek374ne7.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/s0k45fz3.js"));
+var meterModule = () => promise(() => import("./chunks/k4s7hea4.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;

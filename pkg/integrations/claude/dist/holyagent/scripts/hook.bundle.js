@@ -27284,12 +27284,13 @@ var WorkTreeField = { workTree: optionalKey2(String6) };
 var ProviderField = {
   provider: optionalKey2(String6)
 };
+var DecidesField = { decides: optionalKey2(Text) };
 var schemas = {
   create: Draft,
   update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
     Struct({ ...Reference2.fields, ...WorkTreeField, ...ProviderField }),
-    Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField })
+    Struct({ ...Draft.fields, ...DecidesField, ...WorkTreeField, ...ProviderField })
   ]),
   start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union2([

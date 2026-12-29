@@ -25783,12 +25783,14 @@ var WorkTreeField = { workTree: optionalKey2(String6) };
 var ProviderField = {
   provider: optionalKey2(String6)
 };
+var DecidesField = { decides: optionalKey2(Text) };
+var MOVED_WHY = "the brief leaves nothing to decide, so it runs on light; --decides names what is left";
 var schemas = {
   create: Draft,
   update: Struct({ ...AssignmentUpdate.fields, id: AssignmentId }),
   dispatch: Union2([
     Struct({ ...Reference2.fields, ...WorkTreeField, ...ProviderField }),
-    Struct({ ...Draft.fields, ...WorkTreeField, ...ProviderField })
+    Struct({ ...Draft.fields, ...DecidesField, ...WorkTreeField, ...ProviderField })
   ]),
   start: Struct({ ...Reference2.fields, ...WorkTreeField }),
   record: Union2([
@@ -25838,6 +25840,25 @@ var complete = (snapshot, input) => gen2(function* () {
   const intent = intentId === undefined ? yield* resolveIntent(snapshot) : yield* findIntent(snapshot.project, intentId);
   return { ...rest, intentId: intent.id, intentRevision: intentRevision ?? intent.revision };
 });
+var routeDraft = (draft) => {
+  const { decides, ...rest } = draft;
+  if (decides !== undefined)
+    return {
+      moved: false,
+      draft: {
+        ...rest,
+        objective: `${rest.objective.trimEnd()}
+
+Left to you to decide: ${decides}`
+      }
+    };
+  if (rest.roleTask === "Worker.implementation")
+    return {
+      moved: true,
+      draft: { ...rest, roleTask: "Worker.mechanical" }
+    };
+  return { moved: false, draft: rest };
+};
 var validateResources = (context, root, assignment) => assignment.operationalResources?.length ? all2([
   operationalWorktrees(root, context.env),
   operationalGitDirectory(root, context.env)
@@ -25902,6 +25923,8 @@ var rulesElsewhere = (context, launchHost, place, agent, baseAgent) => {
 };
 var dispatch2 = (context, input) => gen2(function* () {
   const request = yield* decode4(schemas.dispatch, input);
+  const routed = "id" in request ? undefined : routeDraft(request);
+  const moved = routed?.moved ?? false;
   const inThread = inT3Thread(context.host, context.env);
   if (request.provider !== undefined && !inThread)
     return yield* new InvalidDraft({
@@ -25919,7 +25942,7 @@ var dispatch2 = (context, input) => gen2(function* () {
     const profile = requested ?? (context.host === "pi" ? source?.config.pi.profile : undefined);
     const roleTask = "id" in request ? yield* read(directory).pipe(map5(({ project }) => project.assignments.find(({ id }) => id === request.id)?.roleTask), orElseSucceed2(() => {
       return;
-    })) : request.roleTask;
+    })) : routed?.draft.roleTask;
     const providers = inThread && roleTask !== undefined ? yield* readyForSpecialists(yield* t3Providers(context.env), routeFor(roleTask), context.env) : [];
     const piModels = context.signedInPiModels !== undefined && providers.some(({ driver }) => driver === driverOf("pi")) ? yield* context.signedInPiModels : [];
     const places = roleTask === undefined ? [] : t3Places(providers, roleTask, piModels, new Date(at), providers.length < 2 ? {} : yield* loadConfig({
@@ -25941,8 +25964,8 @@ var dispatch2 = (context, input) => gen2(function* () {
     const result = yield* update((snapshot) => gen2(function* () {
       const id = "id" in request ? request.id : generated;
       let project = snapshot.project;
-      if (!("id" in request)) {
-        const draft = yield* complete(snapshot, request);
+      if (routed !== undefined) {
+        const draft = yield* complete(snapshot, routed.draft);
         yield* validateResources(context, root, draft);
         const planned = yield* createAssignment(project, draft, { id, now: at });
         project = { ...project, assignments: [...project.assignments, planned.assignment] };
@@ -26012,6 +26035,7 @@ var dispatch2 = (context, input) => gen2(function* () {
           ...place?.target
         } : undefined,
         ...places.length === 0 ? {} : { room: { places, chosen: place?.name ?? launchHost, reason } },
+        ...moved ? { why: MOVED_WHY } : {},
         launch: inThread || pinsAgents(context.host) || context.host === "pi" && source?.config.pi.enable === false ? {} : launch,
         ...note === undefined ? {} : { note }
       };
@@ -42973,7 +42997,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join50(data, "aot"), "1.5.0-4bd6966384cf", NATIVE);
+  const program = programFile(join50(data, "aot"), "1.5.0-6c55601d4729", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

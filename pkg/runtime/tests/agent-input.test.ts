@@ -127,4 +127,36 @@ describe("agent typed flags", () => {
       invalid("assignment accept", "assignment-run", "--rationale=Proof", "--report").message,
     ).toContain("Unknown flag")
   })
+
+  test("accepts --decides only on a new assignment dispatch draft", () => {
+    expect(
+      input(
+        "assignment dispatch",
+        "--role-task=Worker.implementation",
+        "--objective=Build it",
+        "--decides=how to lay it out",
+        "--criterion=blocking:behavior:works",
+        "--ownership-path=src/a.ts",
+      ),
+    ).toMatchObject({
+      argv: [],
+      input: {
+        roleTask: "Worker.implementation",
+        decides: "how to lay it out",
+      },
+    })
+    expect(
+      invalid(
+        "assignment create",
+        "--role-task=Worker.implementation",
+        "--objective=Build it",
+        "--decides=how to lay it out",
+        "--criterion=blocking:behavior:works",
+        "--ownership-path=src/a.ts",
+      ).message,
+    ).toContain("Unknown flag")
+    expect(invalid("assignment dispatch", "--id=assignment-a", "--decides=choice")._tag).toBe(
+      "Usage",
+    )
+  })
 })

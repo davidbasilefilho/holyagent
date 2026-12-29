@@ -141,6 +141,7 @@ const dispatched = async (
     ["assignment", "dispatch"],
     {
       roleTask,
+      ...(roleTask === "Worker.implementation" ? { decides: "how to structure the change" } : {}),
       objective: "Review the range abc...def",
       criteria: [{ text: "sound", blocking: true, dimension: "behavior" }],
       ...(roleTask.startsWith("Worker") ? { ownershipPaths: ["src/a.ts"] } : {}),

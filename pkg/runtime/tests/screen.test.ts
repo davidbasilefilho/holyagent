@@ -79,6 +79,7 @@ const draft = (roleTask: string, over: Record<string, unknown> = {}) => {
   const objective = typeof given === "string" ? given : `Check the screen (${roleTask})`
   return {
     roleTask,
+    ...(roleTask === "Worker.implementation" ? { decides: "how to handle the interaction" } : {}),
     criteria: [{ text: "it works", blocking: true, dimension: "behavior" }],
     // One path for each objective, so two writers dispatched in a row own nothing in common.
     ...(roleTask.startsWith("Worker.") && roleTask !== "Worker.validation"

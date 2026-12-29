@@ -81,6 +81,13 @@ test("starts a specialist of every role, by a draft and by its id", async () => 
     [
       { ...FIRST, files: setUp() },
       ...RoleTask.literals.map((role) => call(`assignment dispatch ${draft(role)}`, { env })),
+      call(
+        `assignment dispatch ${draft("Worker.implementation", "--decides 'which layout'").replace("src/Worker.implementation", "src/Worker.implementation-decides")}`,
+        { env },
+      ),
+      call(`assignment dispatch ${draft("Reviewer.code", "--decides 'what to focus on'")}`, {
+        env,
+      }),
       call(`assignment create ${draft("Reviewer.code")}`, { as: "one" }),
       call("plan", { env }),
       call("assignment dispatch --id $one", { env }),
