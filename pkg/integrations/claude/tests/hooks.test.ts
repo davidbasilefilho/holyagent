@@ -463,7 +463,13 @@ describe("the hooks as the host runs them", () => {
       "until test -f x\ndo\n\tsleep 5\ndone",
     ])
       expect(await refused(long), long).toBe(true)
-    for (const short of ["sleep 5", "until test -f x; do sleep 0.5; done", "sleep 1; echo 45"])
+    for (const short of [
+      "sleep 5",
+      "until test -f x; do sleep 0.5; done",
+      "sleep 1; echo 45",
+      "kill 1; for i in {1..25}; do pgrep x || break; sleep 1; done; pkill y; sleep 4\necho z",
+      "echo 'wait for it while it ends'; sleep 4",
+    ])
       expect(await refused(short), short).toBe(false)
     expect(await refused("sleep 45", { run_in_background: true })).toBe(false)
     expect(await refused("sleep 45", {}, { agent_id: "a1" })).toBe(false)

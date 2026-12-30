@@ -29,6 +29,9 @@ pub struct Job {
     pub card: bool = false
     /// Whether it mostly writes to the disk, which one job does at a time.
     pub disk: bool = false
+    /// What it uses that sessions share, such as a screen, and that one job has at a time.
+    @std.Json(omit_empty)
+    pub uses: Option<str> = .None
     /// How long it should take.
     @std.Json(omit_empty)
     pub minutes: Option<f64>
@@ -56,6 +59,19 @@ pub struct Order {
     pub at: f64
 }
 
+/// The project the person put first, which keeps the machine between its jobs too.
+@derive(Eq, Show, std.Json)
+pub struct Hold {
+    /// The repository, by its key in `Conversation`.
+    pub project: str
+    pub name: str
+    /// The person's words, for the other sessions to see who decided.
+    pub said: str
+    pub at: f64
+    /// When it ends by itself. Each job of the project moves it.
+    pub end: f64
+}
+
 /// What a command took the last time.
 @derive(Copy, Eq, Show, std.Json)
 pub struct Took {
@@ -68,12 +84,13 @@ pub struct Took {
 }
 
 /// What the caller says of a job.
-@derive(Copy, Eq, Show, std.Json)
+@derive(Eq, Show, std.Json)
 pub struct Request {
     pub first: bool = false
     pub measure: bool = false
     pub card: bool = false
     pub disk: bool = false
+    pub uses: Option<str> = .None
     pub minutes: Option<f64>
 }
 

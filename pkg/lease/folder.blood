@@ -31,6 +31,8 @@ priv enum Kind {
     Reserved(str)
     /// The order the person gave.
     Order
+    /// The project the person put first.
+    Hold
 }
 
 /// What is between `start` and `end` in `name`, which is not empty.
@@ -42,6 +44,7 @@ priv fn between(name: str, start: str, end: str) -> Option<str> {
 /// What `name` is for, or none for a draft, a lock and all else that says nothing of the line.
 priv fn kind_of(name: str) -> Option<Kind> {
     if name == "order.json" { return .Some(.Order) }
+    if name == "hold.json" { return .Some(.Hold) }
     if between(name, "heavy-", ".lease") is .Some(slot) && slot.skip_bytes(0, std.text.is_ascii_digit) == slot.len() { return .Some(.Slot) }
     if between(name, "waiting-", ".wait") is .Some(id) { return .Some(.Waiting(id.clone())) }
     if between(name, "reserved-", ".hold") is .Some(id) { return .Some(.Reserved(id.clone())) }

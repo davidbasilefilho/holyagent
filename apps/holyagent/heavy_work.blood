@@ -35,6 +35,16 @@ priv fn value_at(words: Vec<str>, at: u64, flag: str) -> Option<(str, u64)> {
     if word.starts_with("$flag=") { .Some((word[flag.len() + 1..].clone(), 1)) } else { .None }
 }
 
+/// The most characters of the name of a shared thing.
+priv const MOST_NAME: u64 = 40
+
+/// The name of a shared thing: a small letter, then small letters, digits and hyphens, so that every session writes it the same.
+priv fn shared_name(text: str) -> str fails { core.NotHere } {
+    let good = text.skip_bytes(0, { c => std.text.is_ascii_digit(c) || (c >= 'a' && c <= 'z') || c == '-' })
+    if text.is_empty() || text.starts_with("-") || std.text.is_ascii_digit(text.byte(0)) || text.len() > MOST_NAME || good != text.len() { fail core.NotHere {} }
+    text.clone()
+}
+
 /// Reads the flags of `lease run`, which end where its command begins, or of `lease reserve`.
 priv fn lease_call(words: Vec<str>, is_run: bool) -> LeaseCall fails { core.NotHere } {
     let request = lease.Request { minutes: .None }
@@ -44,6 +54,12 @@ priv fn lease_call(words: Vec<str>, is_run: bool) -> LeaseCall fails { core.NotH
         if value_at(words, at, "--minutes") is .Some(given) {
             if request.minutes.is_some() { fail core.NotHere {} }
             request.minutes = .Some(minutes_in(given.0)?)
+            at += given.1
+            continue
+        }
+        if value_at(words, at, "--uses") is .Some(given) {
+            if request.uses.is_some() { fail core.NotHere {} }
+            request.uses = .Some(shared_name(given.0)?)
             at += given.1
             continue
         }
@@ -97,12 +113,13 @@ priv fn tenths(x: f64) -> toon.Value { .Number(std.num.parse_f64(std.text.fmt_f6
 
 priv fn gib(bytes: u64) -> toon.Value { tenths(bytes.to_f64() / 1_073_741_824.0) }
 
-/// What a job says of itself beyond its command: a measurement, the card, the disk, its length.
+/// What a job says of itself beyond its command: a measurement, the card, the disk, what it shares, its length.
 priv fn add_traits(mut row: Vec<(str, toon.Value)>, job: lease.Job) {
     if job.first { row.push(("first", .Bool(true))) }
     if job.measure { row.push(("measuring", .Bool(true))) }
     if job.card { row.push(("graphicsCard", .Bool(true))) }
     if job.disk { row.push(("disk", .Bool(true))) }
+    if job.uses is .Some(thing) { row.push(("uses", .Text(thing.clone()))) }
     if job.minutes is .Some(minutes) {
         let whose = if job.as_last_time { "what it took the last time" } else { "as its session said" }
         row.push(("expected", .Text("${toon.Value.Number(minutes).to_json()} min, $whose")))
@@ -161,6 +178,12 @@ priv fn status_of(line: lease.Line, busy_by: Vec<Option<f64>>, machine: lease.Re
     let busy = machine.busy ?? fail core.NotHere {}
     let running = [running_row(line.running[i], busy_by[i]) for i in 0..line.running.len()]
     let all: Vec<(str, toon.Value)> = [("running", .Array(running)), ("waiting", waiting_rows(line))]
+    if line.hold is .Some(hold) {
+        all.push(("hold", record_of([
+            ("project", .Text(hold.name.clone())), ("said", .Text(hold.said.clone())),
+            ("minutesAgo", number(lease.minutes_since(hold.at))),
+        ])))
+    }
     if line.order is .Some(order) {
         all.push(("order", record_of([("said", .Text(order.said.clone())), ("minutesAgo", number(lease.minutes_since(order.at)))])))
     }

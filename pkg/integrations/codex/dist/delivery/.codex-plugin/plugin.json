@@ -1,6 +1,6 @@
 {
   "name": "delivery",
-  "version": "0.6.15",
+  "version": "0.6.16",
   "description": "Deliver a change: branch, commit, push and write the pull request, then take it through CI and review to a verified merge.",
   "skills": "./skills/",
   "interface": {

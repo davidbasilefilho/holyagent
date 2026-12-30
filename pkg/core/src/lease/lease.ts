@@ -162,6 +162,8 @@ export const HeavyJob = Schema.Struct({
   card: Schema.optionalKey(Schema.Boolean),
   /** Whether it mostly writes to the disk, which one job does at a time. */
   disk: Schema.optionalKey(Schema.Boolean),
+  /** What it uses that sessions share, such as a screen, and that one job has at a time. */
+  uses: Schema.optionalKey(Schema.String),
   /** How long it should take. */
   minutes: Schema.optionalKey(Schema.Finite),
   /** Whether `minutes` is what the same command took the last time, and not what its caller said. */
@@ -189,6 +191,26 @@ const Order = Schema.Struct({
   at: Schema.Finite,
 })
 const decodeOrder = Schema.decodeUnknownOption(Schema.fromJsonString(Order))
+
+const HOLD = "hold.json"
+/** How long a project stays first after its last job, so a forgotten hold does not keep the machine. */
+export const HOLD_MINUTES = 120
+
+const Hold = Schema.Struct({
+  /** The repository, by its key in {@link Conversation}. */
+  project: Schema.String,
+  name: Schema.String,
+  /** What the person said, for the other sessions to see who decided. */
+  said: Schema.String,
+  at: Schema.Finite,
+  /** When it ends by itself, in epoch milliseconds. Each job of the project moves it. */
+  end: Schema.Finite,
+})
+/** The project the person put first, which keeps the machine between its jobs too. */
+export type Hold = typeof Hold.Type
+const decodeHold = Schema.decodeUnknownOption(Schema.fromJsonString(Hold))
+
+const isOf = (job: HeavyJob | undefined, hold: Hold): boolean => job?.from?.project === hold.project
 
 /**
  * The live files that `pattern` matches with the job each one describes, which is absent in a file
@@ -245,12 +267,17 @@ const earned = (job: HeavyJob, spoken: Conversation | undefined, now: number): n
     : ratio
 }
 
-/** The places in the order of service: as the person ordered, then `first`, then {@link earned}. */
+/**
+ * The places in the order of service: the project put first, then as the person ordered, then
+ * `first`, then {@link earned}.
+ */
 const inOrder = (
   places: ReadonlyArray<Place>,
   ids: ReadonlyArray<string>,
   spoken: Conversation | undefined,
+  hold: Hold | undefined,
 ): ReadonlyArray<Place> => {
+  const held = ({ job }: Place) => Number(hold !== undefined && isOf(job, hold))
   const now = Date.now()
   const rank = (place: Place) => {
     const at = ids.indexOf(placeId(place))
@@ -260,6 +287,7 @@ const inOrder = (
   const stands = ({ name, job }: Place) => (job.turn === undefined ? name : reservedAs(job.turn))
   return places.toSorted(
     (a, b) =>
+      held(b) - held(a) ||
       rank(a) - rank(b) ||
       Number(b.job.first) - Number(a.job.first) ||
       earned(b.job, spoken, now) - earned(a.job, spoken, now) ||
@@ -296,6 +324,15 @@ const orderIn = (directory: string) =>
     Effect.map((text) => Option.getOrUndefined(decodeOrder(text))),
   )
 
+/** The hold of the project that goes first now. A job of it that runs long keeps it. */
+const holdIn = (directory: string) =>
+  Effect.gen(function* () {
+    const hold = Option.getOrUndefined(decodeHold(yield* textOf(join(directory, HOLD))))
+    if (hold === undefined || hold.end > Date.now()) return hold
+    const running = yield* liveJobs(directory, FILE)
+    return running.some(({ job }) => isOf(job, hold)) ? hold : undefined
+  })
+
 /** The places in line in the order of service, `mine` among them when it is not there yet. */
 const queue = (directory: string, mine?: Place) =>
   Effect.gen(function* () {
@@ -311,6 +348,7 @@ const queue = (directory: string, mine?: Place) =>
       mine === undefined ? others : [...others, mine],
       order?.ids ?? [],
       yield* lastSpoken(directory),
+      yield* holdIn(directory),
     )
   })
 
@@ -331,6 +369,8 @@ export interface HeavyWork {
   readonly waiting: ReadonlyArray<WaitingJob>
   /** What the person said when they ordered the line; absent when none of it is still waiting. */
   readonly order?: { readonly said: string; readonly at: number }
+  /** The project that goes first, while it does. */
+  readonly hold?: Hold
 }
 
 /** Reads which heavy checks run and wait under the lease in `directory` now. */
@@ -342,7 +382,9 @@ export const heavyWork = (directory: string): Effect.Effect<HeavyWork, LeaseIo> 
       id: placeId(place),
     }))
     const order = yield* orderIn(directory)
+    const hold = yield* holdIn(directory)
     return {
+      ...(hold === undefined ? {} : { hold }),
       running: held.map(({ job }) => job),
       holders: held.map(({ pid }) => pid),
       waiting,
@@ -356,6 +398,26 @@ const written = (directory: string, name: string, content: unknown) =>
   io(directory, () => mkdir(directory, { recursive: true, mode: 0o700 })).pipe(
     Effect.andThen(commitFile(join(directory, name), JSON.stringify(content))),
     Effect.mapError((cause) => new LeaseIo({ path: join(directory, name), cause })),
+  )
+
+const HOLD_MS = HOLD_MINUTES * MINUTE_MS
+
+/** Puts a project first until {@link endHold}, or until it had no heavy job for a while. */
+export const holdFor = (directory: string, hold: Pick<Hold, "project" | "name" | "said">) =>
+  written(directory, HOLD, { ...hold, at: Date.now(), end: Date.now() + HOLD_MS })
+
+/** Ends the hold. */
+export const endHold = (directory: string) => unlinked(join(directory, HOLD))
+
+/** Keeps the project of `from` first for a while more, if it is. */
+const renewHold = (directory: string, from: Conversation | undefined) =>
+  holdIn(directory).pipe(
+    Effect.flatMap((hold) =>
+      hold === undefined || from?.project !== hold.project
+        ? Effect.void
+        : written(directory, HOLD, { ...hold, end: Date.now() + HOLD_MS }),
+    ),
+    Effect.ignore,
   )
 
 /**
@@ -677,7 +739,13 @@ const openWatch = (directory: string) =>
         if (
           name !== null &&
           (event !== "rename" ||
-            !(FILE.test(name) || WAITING.test(name) || RESERVED.test(name) || name === ORDER))
+            !(
+              FILE.test(name) ||
+              WAITING.test(name) ||
+              RESERVED.test(name) ||
+              name === ORDER ||
+              name === HOLD
+            ))
         )
           return
         fired = true
@@ -726,6 +794,7 @@ export interface LeaseOptions {
     | "measure"
     | "card"
     | "disk"
+    | "uses"
     | "minutes"
     | "asLastTime"
     | "memory"
@@ -743,11 +812,16 @@ export interface LeaseOptions {
 export const minutesSince = (since: number): number =>
   Math.max(0, Math.floor((Date.now() - since) / MINUTE_MS))
 
+/** Whether one of `others` uses the same shared thing as `mine`. */
+const shares = (mine: HeavyJob, others: ReadonlyArray<HeavyJob | undefined>): boolean =>
+  mine.uses !== undefined && others.some((other) => other?.uses === mine.uses)
+
 /**
- * Whether `mine` may not run beside `others`: a measurement runs alone, and the card and the disk
- * have one job each.
+ * Whether `mine` may not run beside `others`: a measurement runs alone, and the card, the disk and
+ * each shared thing have one job.
  */
 const clashes = (mine: HeavyJob, others: ReadonlyArray<HeavyJob | undefined>): boolean =>
+  shares(mine, others) ||
   others.some(
     (other) =>
       mine.measure === true ||
@@ -850,8 +924,10 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
         const free = place.job.card === true || onProcessor([...running, ...ahead]) < slots
         const diskBusy =
           running.length > 0 && ((options.diskWait ?? diskWaitPercent)() ?? 0) >= DISK_BUSY_PERCENT
+        const hold = yield* holdIn(directory)
+        const keptOut = hold !== undefined && !isOf(place.job, hold)
         const lease =
-          free && fits && !diskBusy && !clashes(place.job, [...running, ...ahead])
+          !keptOut && free && fits && !diskBusy && !clashes(place.job, [...running, ...ahead])
             ? yield* tryAcquire(
                 directory,
                 // The jobs on the graphics card hold a file too, beside the slots.
@@ -872,8 +948,10 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
               place.job,
               beside.map(({ job }) => job),
             )
-          )
+          ) {
+            yield* renewHold(directory, place.job.from)
             return lease
+          }
           yield* releaseLease(lease)
         }
         if (!announced) {
@@ -888,13 +966,17 @@ export const acquireLease = (directory: string, options: LeaseOptions = {}) =>
           const holders = now.flatMap((job) => (job === undefined ? [] : [describedHolder(job)]))
           yield* (options.onWait ?? (() => Effect.void))(
             [
-              diskBusy
-                ? "waiting for the disk, which what runs keeps busy"
-                : free && !fits
-                  ? "waiting for memory: what this command needs does not fit beside what runs"
-                  : place.job.card === true
-                    ? "waiting for the graphics card, or for the measurement that keeps it"
-                    : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
+              keptOut
+                ? `waiting for ${hold.name}, which the user put first (“${hold.said}”) until all of its work is done`
+                : diskBusy
+                  ? "waiting for the disk, which what runs keeps busy"
+                  : free && !fits
+                    ? "waiting for memory: what this command needs does not fit beside what runs"
+                    : free && shares(place.job, [...running, ...ahead])
+                      ? `waiting for ${place.job.uses}, which one job uses at a time`
+                      : place.job.card === true
+                        ? "waiting for the graphics card, or for the measurement that keeps it"
+                        : `waiting for a heavy-check slot: ${onProcessor(now)} of ${slots} in use on ${reading.cores} cores`,
               ...(holders.length === 0 ? [] : [`running: ${holders.join(", ")}`]),
               ...(ahead.length === 0 ? [] : [`${ahead.length} ahead in line`]),
               "light work needs no slot and can go on meanwhile",
@@ -1016,5 +1098,5 @@ export const withLease = <A, E, R>(
   Effect.acquireUseRelease(
     acquireLease(directory, options),
     (lease) => use(lease).pipe(Effect.raceFirst(heartbeat(lease.path))),
-    releaseLease,
+    (lease) => releaseLease(lease).pipe(Effect.ensuring(renewHold(directory, options?.job?.from))),
   )
