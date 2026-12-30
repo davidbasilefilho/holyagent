@@ -1,5 +1,7 @@
 /** The description of each skill, which every integration publishes and a model finds the skill by. */
 export const SKILL_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  "3d-design":
+    "Build and refine 3D models, characters, scenes, and animation in Blender, Three.js, or a game engine. Open when creating, editing, or reviewing 3D assets or spatial scenes, alongside `common-design` for general visual review.",
   "catch-up":
     "Bring HolyAgent Intents, pull requests, and work trees back in line with the live repository and forge, then continue with what remains. Open this to catch up on a project after other sessions or people have changed it.",
   "commits-and-pull-requests":

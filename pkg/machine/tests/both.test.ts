@@ -286,8 +286,17 @@ test("agents and runners, asked without a trace and without waiting for one that
   expect(found.runners.map(({ name }) => name)).toEqual(["bunx"])
   const pid = Number(await Bun.file(join(root, "pid")).text())
   expect(() => process.kill(pid, 0)).toThrow()
-  // Nothing of the group is left, the sleep in the background neither.
-  expect(() => process.kill(-pid, 0)).toThrow()
+  // Nothing of the group is left, the sleep in the background neither. An ended one still counts
+  // until the system has taken note of it, a moment later.
+  const isLeft = () => {
+    try {
+      return process.kill(-pid, 0)
+    } catch {
+      return false
+    }
+  }
+  for (let tries = 0; tries < 40 && isLeft(); tries++) await Bun.sleep(50)
+  expect(isLeft()).toBe(false)
   await rm(join(root, "pid"))
   expect((await readdir(root, { recursive: true })).toSorted()).toEqual(before.toSorted())
 }, 30_000)

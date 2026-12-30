@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path"
 
 import { heavySlots } from "@holyagent/core/domain/budget.ts"
 import { watchMemory, withCeiling } from "@holyagent/core/lease/ceiling.ts"
-import { conversationOf } from "@holyagent/core/lease/conversation.ts"
+import { conversationOf, projectName } from "@holyagent/core/lease/conversation.ts"
 import { graphicsCards } from "@holyagent/core/lease/graphics.ts"
 import {
   busyCoresBetween,
@@ -11,7 +11,11 @@ import {
   diskWaitPercent,
   giveWay,
   type HeavyJob,
+  endHold,
   heavyWork,
+  HOLD_MINUTES,
+  type Hold,
+  holdFor,
   isLiveLease,
   lastTook,
   type Lease,
@@ -149,12 +153,16 @@ const shortened = (command: string) => {
 
 const gib = (mebibytes: number) => Number((mebibytes / 1024).toFixed(1))
 
-/** What the job says of itself beyond its command: a measurement, the card, the disk, its length. */
+/**
+ * What the job says of itself beyond its command: a measurement, the card, the disk, what it
+ * shares, its length.
+ */
 const traits = (job: HeavyJob) => ({
   ...(job.first ? { first: true } : {}),
   ...(job.measure === true ? { measuring: true } : {}),
   ...(job.card === true ? { graphicsCard: true } : {}),
   ...(job.disk === true ? { disk: true } : {}),
+  ...(job.uses === undefined ? {} : { uses: job.uses }),
   ...(job.minutes === undefined
     ? job.until === undefined
       ? { expected: "unknown, as it was started without --minutes" }
@@ -190,6 +198,12 @@ const waitingRow = (job: WaitingJob) => ({
     : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60_000) }),
 })
 
+const holdRow = ({ name, said, at }: Hold) => ({
+  project: name,
+  said,
+  minutesAgo: minutesSince(at),
+})
+
 const leaseStatus: Command = {
   path: ["lease", "status"],
   usage: "lease status",
@@ -217,6 +231,7 @@ const leaseStatus: Command = {
       return {
         running: work.running.map((job, i) => runningRow(job, busy[i])),
         waiting: work.waiting.map(waitingRow),
+        ...(work.hold === undefined ? {} : { hold: holdRow(work.hold) }),
         ...(work.order === undefined
           ? {}
           : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } }),
@@ -259,8 +274,22 @@ const JOB_FLAGS = {
   measure: { kind: "switch" },
   card: { kind: "switch" },
   disk: { kind: "switch" },
+  uses: { kind: "one" },
   minutes: { kind: "one" },
 } as const
+
+/** The name of a shared thing, in one form so that every session writes it the same. */
+const SHARED_NAME = /^[a-z][a-z0-9-]{0,39}$/
+
+const sharedName = (text: string | undefined, usage: string) =>
+  text === undefined || SHARED_NAME.test(text)
+    ? Effect.succeed(text)
+    : Effect.fail(
+        new Usage({
+          message: `--uses takes a name that starts with a small letter and has only small letters, digits and hyphens, 40 at most, not "${text}"`,
+          hint: `Usage: holyagent-cli ${usage}`,
+        }),
+      )
 
 /** The number of minutes a flag gives, which is more than none and at most `most`. */
 const minutesOf = (text: string | undefined, usage: string, most: number) => {
@@ -282,7 +311,7 @@ const minutesOf = (text: string | undefined, usage: string, most: number) => {
 const splitCommand = (args: ReadonlyArray<string>) => {
   let at = 0
   while (at < args.length && args[at]?.startsWith("--") === true && args[at] !== "--")
-    at += args[at] === "--minutes" ? 2 : 1
+    at += args[at] === "--minutes" || args[at] === "--uses" ? 2 : 1
   return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) }
 }
 
@@ -297,7 +326,7 @@ const INSTALL =
 const RECORDED_FROM_MINUTES = 0.1
 
 const RUN_USAGE =
-  "lease run [--measure] [--card] [--disk] [--minutes <n>] [--first] -- <command> [arguments…]"
+  "lease run [--measure] [--card] [--disk] [--uses <name>] [--minutes <n>] [--first] -- <command> [arguments…]"
 
 const leaseRun: Command = {
   path: ["lease", "run"],
@@ -311,6 +340,7 @@ const leaseRun: Command = {
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. At its end, stderr says how many cores programs outside the lease used meanwhile. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
+    "--uses names a thing that sessions share, such as `agents-screen`, in small letters, digits and hyphens: one job that names it runs at a time, and the others wait for it. Whoever starts or ends the shared thing itself does so inside such a run, so that nobody ends what another uses",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
@@ -329,6 +359,7 @@ const leaseRun: Command = {
       const { switches, values } = yield* readFlags(own, JOB_FLAGS, RUN_USAGE)
       const first = switches.has("first")
       const said = yield* minutesOf(values.minutes?.[0], RUN_USAGE, Number.MAX_SAFE_INTEGER)
+      const uses = yield* sharedName(values.uses?.[0], RUN_USAGE)
       if (argv.length === 0)
         return yield* new Usage({
           message: "lease run needs a command to run",
@@ -412,6 +443,7 @@ const leaseRun: Command = {
                 ...(switches.has("measure") ? { measure: true } : {}),
                 ...(switches.has("card") ? { card: true } : {}),
                 ...(switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {}),
+                ...(uses === undefined ? {} : { uses }),
                 ...(last === undefined ? {} : { minutes: last }),
                 ...(last === undefined || said !== undefined ? {} : { asLastTime: true }),
                 ...(took.memory === undefined ? {} : { memory: took.memory }),
@@ -454,11 +486,58 @@ const leaseOrder: Command = {
     }),
 }
 
+const HOLD_USAGE = "lease hold [--for <folder>] --said <words> | lease hold --end [--said <words>]"
+
+const leaseHold: Command = {
+  path: ["lease", "hold"],
+  usage: HOLD_USAGE,
+  summary:
+    "Put a project first on this machine because the user said so, until all of its work is done",
+  notes: [
+    "the project is that of this folder, or of --for. Heavy work of every other project waits, also while the line is empty, so the time between two jobs of the project is its own; what runs is left to finish. `lease status` shows the hold with the user's words to every session",
+    "it ends when the project gives it back with --end, once nothing is left to do, work that is not in line yet included. A session of another project ends it only when the user told it so, with their words in --said, and tells nobody that the machine is free before that",
+    `it also ends by itself ${HOLD_MINUTES} minutes after the last heavy job of the project. Another hold takes its place`,
+  ],
+  flags: { for: "string", said: "string", end: "boolean" },
+  stateless: true,
+  positionals: 0,
+  run: (call) =>
+    Effect.gen(function* () {
+      const { flags } = call.args
+      const refuse = (message: string) =>
+        new Usage({ message, hint: `Usage: holyagent-cli ${HOLD_USAGE}` })
+      const directory = leaseDirectory(call.env, tmpdir())
+      const said = typeof flags.said === "string" ? flags.said.trim() : ""
+      const folder = typeof flags.for === "string" ? resolve(call.cwd, flags.for) : call.cwd
+      const { project } = yield* conversationOf(folder, undefined)
+      const { hold } = yield* heavyWork(directory)
+      if (flags.end === true) {
+        if (hold !== undefined && hold.project !== project && said === "")
+          return yield* refuse(
+            `${hold.name} is first because the user said “${hold.said}”: only its own sessions end that, or the user, whose words go in --said`,
+          )
+        yield* endHold(directory)
+        return { ended: hold !== undefined }
+      }
+      if (said === "") return yield* refuse("lease hold needs what the user said")
+      const name = yield* projectName(folder)
+      if (project === undefined || name === undefined)
+        return yield* refuse(`${folder} is in no Git repository`)
+      yield* holdFor(directory, { project, name, said })
+      const work = yield* heavyWork(directory)
+      return {
+        ...(work.hold === undefined ? {} : { hold: holdRow(work.hold) }),
+        running: work.running.map((job) => runningRow(job)),
+        waiting: work.waiting.map(waitingRow),
+      }
+    }),
+}
+
 /** How long a turn is kept when the caller names no time, and at most. */
 const RESERVED_MINUTES = { usual: 10, most: 120 } as const
 
 const RESERVE_USAGE =
-  "lease reserve [--minutes <n>] [--measure] [--card] [--first] | lease reserve --cancel"
+  "lease reserve [--minutes <n>] [--measure] [--card] [--uses <name>] [--first] | lease reserve --cancel"
 
 const leaseReserve: Command = {
   path: ["lease", "reserve"],
@@ -466,12 +545,13 @@ const leaseReserve: Command = {
   summary: "Keep a turn in line for heavy work that is still being prepared in this folder",
   notes: [
     `the next \`lease run\` from the same folder takes the turn with its place. It ends by itself after --minutes (${RESERVED_MINUTES.usual} without it, ${RESERVED_MINUTES.most} at most), counted from now and not from when the machine gets free; reserving again moves the end and keeps the place, and --cancel gives it back`,
-    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card and --first mean what they do in `lease run`",
+    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card, --uses and --first mean what they do in `lease run`",
   ],
   flags: {
     minutes: "string",
     measure: "boolean",
     card: "boolean",
+    uses: "string",
     first: "boolean",
     cancel: "boolean",
   },
@@ -488,6 +568,10 @@ const leaseReserve: Command = {
           RESERVE_USAGE,
           RESERVED_MINUTES.most,
         )) ?? RESERVED_MINUTES.usual
+      const uses = yield* sharedName(
+        typeof flags.uses === "string" ? flags.uses : undefined,
+        RESERVE_USAGE,
+      )
       const id = yield* reserveTurn(directory, {
         command: "",
         folder: call.cwd,
@@ -495,6 +579,7 @@ const leaseReserve: Command = {
         first: flags.first === true,
         ...(flags.measure === true ? { measure: true } : {}),
         ...(flags.card === true ? { card: true } : {}),
+        ...(uses === undefined ? {} : { uses }),
         until: Date.now() + minutes * 60_000,
       })
       const { running, waiting } = yield* heavyWork(directory)
@@ -516,4 +601,5 @@ export const LEASE_COMMANDS: ReadonlyArray<Command> = [
   leaseStatus,
   leaseReserve,
   leaseOrder,
+  leaseHold,
 ]

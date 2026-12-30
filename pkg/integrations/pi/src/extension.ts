@@ -48,7 +48,7 @@ import {
 } from "@holyagent/core/pi/tools.ts"
 import { homeDirectory } from "@holyagent/core/setup/environment.ts"
 import { screenExecution, type ScreenExecution } from "@holyagent/core/setup/form.ts"
-import { isSessionId } from "@holyagent/core/state/delivery.ts"
+import { endPause, isPaused, isSessionId } from "@holyagent/core/state/delivery.ts"
 import { STATE_DIRECTORY } from "@holyagent/core/state/layout.ts"
 import { legacyFoldersWithState } from "@holyagent/core/state/legacy.ts"
 import type { Snapshot } from "@holyagent/core/state/store.ts"
@@ -1134,10 +1134,10 @@ export interface ReminderOptions {
 /**
  * Registers the Stop reminder. When a run settles with nothing left (the agent idle, no queued
  * message, no running subagent or workflow the extension can see, not aborted) and the session
- * dispatched or used Assignments that are still Running, not snoozed and not parked, it sends the
- * reminder as a message that starts one more turn. That turn's own settle sends none; the next
- * input from the user allows one again. The handler never throws into Pi: any failure is no
- * reminder.
+ * dispatched or used Assignments that are still Running, not snoozed and not parked, and its agent
+ * did not pause it, it sends the reminder as a message that starts one more turn. That turn's own
+ * settle sends none; the next input from the user allows one again. The handler never throws into
+ * Pi: any failure is no reminder.
  */
 export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): void => {
   const bus = ((): WorkBus | undefined => {
@@ -1158,9 +1158,11 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
     work = createWorkTracker(bus)
     reminded = false
   })
-  pi.on("input", (event) => {
+  pi.on("input", (event, ctx) => {
     if (event.source !== "extension") reminded = false
-    return { action: "continue" }
+    const sessionId = ctx.sessionManager.getSessionId()
+    if (!isSessionId(sessionId)) return { action: "continue" }
+    return Effect.runPromise(endPause(sessionId)).then(() => ({ action: "continue" as const }))
   })
   pi.on("tool_call", (event) => {
     work.toolCalled(event.toolName)
@@ -1172,8 +1174,14 @@ export const registerReminder = (pi: ExtensionAPI, options: ReminderOptions): vo
     const sessionId = ctx.sessionManager.getSessionId()
     if (!isSessionId(sessionId)) return undefined
     return Effect.runPromise(
-      resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
-        Effect.flatMap((tree) => stopReminder(tree, options.env, sessionId, 0)),
+      isPaused(sessionId).pipe(
+        Effect.flatMap((paused) =>
+          paused
+            ? Effect.succeed(undefined)
+            : resolveState(resolve(ctx.cwd), options.env, "peek", false).pipe(
+                Effect.flatMap((tree) => stopReminder(tree, options.env, sessionId, 0)),
+              ),
+        ),
         Effect.orElseSucceed((): string | undefined => undefined),
       ),
     ).then((text) => {
@@ -2336,8 +2344,12 @@ export const createExtension =
       fill,
     })
 
-    // The time that passed and the context used, which Pi does not tell the model.
-    registerSessionClock(pi, { off: () => held?.gatesOff === true, notice })
+    // The time that passed and the answers without a visual, which Pi does not tell the model.
+    registerSessionClock(pi, {
+      off: () => held?.gatesOff === true,
+      draws: () => held?.t3 === true && !isChild(),
+      notice,
+    })
 
     // Last, so the handlers above keep their places in each event's order, and the module's own
     // handlers see the state they leave. The Codex provider's module is inert while the config

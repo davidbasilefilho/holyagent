@@ -79,7 +79,7 @@ describe("heavy-check lease", () => {
   test("a second heavy check waits for the first, says why, and starts as soon as it ends", async () => {
     const order: Array<string> = []
     const notes: Array<string> = []
-    const oneSlot = { slots: () => 1 }
+    const oneSlot = { slots: () => 1, diskWait: () => 0 }
     const first = run(
       withLease(
         directory,

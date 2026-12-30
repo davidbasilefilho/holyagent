@@ -33,7 +33,7 @@ const DRAFT_FLAGS =
   "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]"
 const DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
-  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
+  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it. Without it a dispatch takes the aim from how long the last finished Assignments of the role task took, when there are at least 5, and `aim` says so.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",

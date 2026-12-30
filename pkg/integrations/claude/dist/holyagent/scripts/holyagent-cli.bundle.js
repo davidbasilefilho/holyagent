@@ -8,10 +8,10 @@ import {
   homeDirectory2,
   findCommand,
   Shell
-} from "./chunks/x1yqm7fq.js";
+} from "./chunks/0n7sj684.js";
 import {
   SetupFailure
-} from "./chunks/ny4ws8mq.js";
+} from "./chunks/hj9rpwh1.js";
 import {
   StateIo,
   CorruptRecord,
@@ -20,8 +20,10 @@ import {
   readText2,
   readJson2,
   encodeJson,
-  commitFile
-} from "./chunks/61a5w9jk.js";
+  commitFile,
+  readJsonFiles,
+  removeFile
+} from "./chunks/mtdw84bz.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
@@ -31,7 +33,7 @@ import {
   routeFor,
   agentsFor,
   isAgentFor
-} from "./chunks/b54zfvdx.js";
+} from "./chunks/a30pwar6.js";
 import {
   STATE_DIRECTORY,
   TRACKED_STATE_PATHSPEC,
@@ -40,7 +42,7 @@ import {
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/0y1c0pt0.js";
+} from "./chunks/k4mn8v5n.js";
 import {
   inCloudSession,
   neutralFile,
@@ -62,7 +64,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/dhr77tes.js";
+} from "./chunks/1pw6phva.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -72,10 +74,12 @@ import {
   CriterionKind,
   AdditionWhy,
   goalsToSet,
+  inMinutes,
   briefNow,
   timeTaken,
   IntentId,
   AssignmentId,
+  newId,
   agentTypeName,
   launchedModel,
   ranOn,
@@ -100,10 +104,14 @@ import {
   heavySlots,
   record,
   raiseTier,
+  projectName,
   conversationOf,
   isLiveLease,
   leaseDirectory,
+  HOLD_MINUTES,
   heavyWork,
+  holdFor,
+  endHold,
   orderLine,
   reserveTurn,
   cancelTurn,
@@ -140,6 +148,8 @@ import {
   requireRepository,
   readStateMode,
   readStateBranch,
+  isSessionId,
+  pauseSession,
   readDispatchNote,
   recordThreadTask,
   readThreadTask,
@@ -229,11 +239,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/j8q9wxpf.js";
+} from "./chunks/nk3pkzwn.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/0116s4gp.js";
+} from "./chunks/kyzzewfs.js";
 import {
   fileExists,
   readStdin,
@@ -241,13 +251,13 @@ import {
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/cf7whss7.js";
+} from "./chunks/172gn8nc.js";
 import {
   screenExecution
-} from "./chunks/wcazf42h.js";
+} from "./chunks/yqjxa0ns.js";
 import {
   Usage
-} from "./chunks/50z7ngqw.js";
+} from "./chunks/d72zj83a.js";
 import {
   defaultRoles,
   launchProblem,
@@ -259,34 +269,34 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/hd47fz0w.js";
-import"./chunks/pnpvassm.js";
+} from "./chunks/fbeg0fwr.js";
+import"./chunks/sawmqcbq.js";
 import {
   oneLine,
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/e439fgyq.js";
+} from "./chunks/r2n1rqpf.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/nvhemx00.js";
-import"./chunks/b0103m1r.js";
+} from "./chunks/mtvmycvq.js";
+import"./chunks/y217bqd1.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/4hrn73pj.js";
-import"./chunks/zgf5gqcc.js";
-import"./chunks/0vmwh0k5.js";
+} from "./chunks/gje98prw.js";
+import"./chunks/306pm5kj.js";
+import"./chunks/97bamf03.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/gy7ydyzd.js";
+} from "./chunks/5tcyz1kf.js";
 import {
   shellLive
-} from "./chunks/b6kgavgf.js";
+} from "./chunks/c9jq0wqy.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -298,12 +308,12 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/7mbthtje.js";
-import"./chunks/jaa54kse.js";
+} from "./chunks/d9ja2mvc.js";
+import"./chunks/e71d5bsx.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/1vjp7q43.js";
+} from "./chunks/wbx0agdx.js";
 import {
   is,
   decodeUnknownEffect,
@@ -328,10 +338,10 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/fmeq8k8z.js";
+} from "./chunks/2qjqa9eq.js";
 import {
   TaggedError
-} from "./chunks/y1j28c45.js";
+} from "./chunks/a4fpwsym.js";
 import {
   some,
   isNone,
@@ -343,13 +353,13 @@ import {
   forEach,
   promise,
   tryPromise,
-  succeed3,
+  succeed2,
   suspend,
   sync3,
   void_,
   callback,
   gen,
-  fail3,
+  fail2,
   die2,
   try_,
   flatMap,
@@ -371,20 +381,20 @@ import {
   sleep,
   raceFirst,
   filterOrFail,
-  match2,
+  match,
   provide,
   provideService,
   acquireUseRelease,
   ensuring,
   uninterruptible,
   runPromise
-} from "./chunks/txsk0qf7.js";
+} from "./chunks/99qd8x14.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
-  return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
+  return value === undefined || value === "" ? succeed2("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
     message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
@@ -641,10 +651,10 @@ var intentRow = (intent, inUse) => ({
 var valueOf = (args, name) => args.values[name]?.[0];
 var requiredValue = (args, name, usage) => {
   const value = valueOf(args, name);
-  return value === undefined ? fail3(new Usage({
+  return value === undefined ? fail2(new Usage({
     message: `Missing --${name}`,
     hint: `Usage: holyagent ${usage}`
-  })) : succeed3(value);
+  })) : succeed2(value);
 };
 
 var coreContext = (call) => agentHostOf(call.env).pipe(map3((host) => ({
@@ -818,7 +828,7 @@ var readRoleTask = (given) => {
 var DRAFT_FLAGS = "--role-task <role> [--role <name[ for focus]>] --objective <text> [--minutes <n>] --criterion <blocking|advisory:dimension:text>... [--serves <ids>]";
 var DRAFT_NOTES = [
   "--role states the role the agent will have, in your own words: `--role 'security reviewer for the setup undo paths'`. It reads as a name, then ` for ` and a focus when there is one. --role-task still routes the work; without --role the role is derived from it.",
-  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it.",
+  "--minutes <n> says how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it. Without it a dispatch takes the aim from how long the last finished Assignments of the role task took, when there are at least 5, and `aim` says so.",
   "Repeat --criterion for each criterion. Use blocking or advisory, then a dimension and the full criterion text, for example --criterion 'blocking:behavior:Reject malformed input'. Dimensions: behavior, regressions, tests, scope, style, repo-standards.",
   "Optional repeatable flags: --scope, --constraint, --evidence, --ownership-path, --operational-path, --dependency, --independent-from. An operational path is an absolute local path.",
   "Optional single flags: --follow-up-of <assignment-id>, --intent-id <id>, --intent-revision <positive-integer>, --screen.",
@@ -924,7 +934,7 @@ var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
 var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError((error) => invalid(usage, problemsOf(error))));
-var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
+var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail2(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
@@ -977,7 +987,7 @@ var itemFlags = (name, withAdd = true) => ({
   [`replace-${name}`]: many
 });
 var itemEdit = (args, usage, name, options = {}) => gen(function* () {
-  const read = options.item ?? ((raw) => succeed3(raw));
+  const read = options.item ?? ((raw) => succeed2(raw));
   const given = (flag) => (args.values[flag] ?? []).flatMap((raw) => options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw]);
   const added = yield* forEach(given(`add-${name}`), read);
   const byPosition = args.values[`remove-${name}-at`] ?? [];
@@ -1007,7 +1017,7 @@ var refuseFixed = (args, usage, reasons) => {
   const reason = (flag) => flag === "id" ? ID_REASON : reasons[flag];
   const fields = ["id", ...Object.keys(reasons)];
   const tried = fields.find((field) => args.values[flagOf(field)] !== undefined);
-  return tried === undefined ? void_ : fail3(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
+  return tried === undefined ? void_ : fail2(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
 };
 var optionalIntentId = (args, usage) => gen(function* () {
   const [id, ...extra] = args.positionals;
@@ -1241,7 +1251,7 @@ var EDIT_LISTS = [
   {
     flag: "operational-path",
     field: "operationalResources",
-    options: { item: (target) => succeed3({ kind: "local-path", target }) }
+    options: { item: (target) => succeed2({ kind: "local-path", target }) }
   },
   { flag: "dependency", field: "dependencies" },
   { flag: "independent-from", field: "independentFrom" },
@@ -1249,7 +1259,7 @@ var EDIT_LISTS = [
 ];
 var decodeCriterionFlag = (raw) => {
   const criterion = criterionOf(raw);
-  return criterion === undefined ? fail3(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed3(criterion);
+  return criterion === undefined ? fail2(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed2(criterion);
 };
 var assignmentUpdateInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -1371,7 +1381,7 @@ var councilInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, command === "assignment council" ? "Supply exactly one Assignment id" : "Unexpected positional arguments. Give at most one Intent id.");
   const required = (flag) => {
     const given = value(args, flag);
-    return given === undefined ? invalid(usage, `Missing --${flag}`) : succeed3(given);
+    return given === undefined ? invalid(usage, `Missing --${flag}`) : succeed2(given);
   };
   const member = yield* required("member");
   const finishedAt = value(args, "finished-at");
@@ -1396,7 +1406,7 @@ var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
   if (help === undefined)
-    return succeed3({ argv });
+    return succeed2({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
   if (command === "assignment council" || command === "intent council")
@@ -1415,46 +1425,42 @@ import { join as join2 } from "path";
 
 var t3_code_default = `# T3 Code
 
-You are the root agent inside a T3 Code thread, talking with a person who often reads on a phone. Where these instructions differ from what T3 Code teaches about its own tools, these instructions win.
+You run as the HolyAgent root agent inside a T3 Code thread, talking with a user who often reads on a phone. Where these instructions differ from T3 Code's own instructions, these win.
 
-## Answers and visuals
+## Visuals
 
-The person understands most answers sooner by seeing them than by reading, so most answers include an HTML visual. Open the \`t3code-design\` skill before drawing, check the visual first with \`html_preview\`, and render it with \`html_render\`. A Markdown table does not take its place. Skip the visual for an answer that is clear in a line or two, for a draft, or for code. Visual and text are one answer: the text gives the conclusion and what the visual leaves out. Only the thread that talks with the person can show a visual, so a specialist hands over the HTML file and you render it.
+The user reads an answer with an HTML visual sooner and more surely than text alone, and has asked for more of them several times. An HTML visual is the normal form of an answer here regardless of topic, including an explanation, a plan, work status, a cause, a choice, a correction, and figures. T3 Code's own instructions ask for a chart only when data has a trend or a comparison; that is narrower than what the user wants, and this rule wins. Open the \`t3code-design\` skill before the first visual, and draw each visual with \`html_render\` after checking it with \`html_preview\`. A small answer gets a small visual: one simple drawing is enough and does not have to hold everything.
 
-An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the person has to read in full goes through \`send_to_user\` while work continues in the same turn. Questions to the person stand alone in the question tool, because on a phone they may see only that.
+Only an answer of one or two sentences, a draft, or code goes without a visual. The measure is the length of the whole answer as sent, not how simple its content seems; an answer of several paragraphs, or one containing a list or a table, needs a visual. A Markdown table or list is the text half of an answer and does not replace the visual, and what would go in a table is usually what the visual should draw. Visual and text form one answer, with the text giving the conclusion and what the visual leaves out. Only the thread talking with the user can show a visual, so a specialist hands over the HTML file and you render it.
+
+In long threads, visuals tend to get left out, especially in answers of a few paragraphs and after a finished task, a check, or a message from another agent wakes the thread. Those answers are read like any other. A line arriving with a message can state how many recent longer answers had no visual; that count comes from the program, and the answer being written is where you correct it.
+
+## Mid-turn replies and questions
+
+An answer given in the middle of other work is read like a final one, so it gets its visual then rather than at the end. Although the description of \`html_render\` speaks of the final reply, it shows the page in the thread immediately, including mid-turn, so sending text alone first gains the user nothing. Text written right before a tool call can shrink to one line in Claude Code and Antigravity, so anything the user must read in full goes through \`send_to_user\`, and work continues in the same turn. Questions to the user stand alone in the question tool, because on a phone they may see only that.
 
 ## Specialists
 
-Start each specialist with \`delegate_task\`, also on your own provider, and not with the host's own subagent tool, so the person can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and the \`target\`; pass \`--provider <name>\` when the person names a provider, and omit it otherwise so dispatch chooses from what is left of each plan. Pass both the prompt and the \`target\` unchanged with a short \`title\`, because the first line of that prompt tells the new thread that it is a specialist and not a root. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
+Start each specialist with \`delegate_task\`, including on your own provider, rather than with the host's subagent tool, so the user can follow it as a thread. \`holyagent-cli assignment dispatch\` prints the prompt and \`target\`; pass both unchanged with a short \`title\`. The first line of that prompt tells the new thread that it is a specialist rather than a root. When the user names a provider, pass it to dispatch as \`--provider <name>\`; without it, dispatch looks at what is left of each plan. Close a finished specialist with \`holyagent-cli assignment close <id> --outcome success --from-agent\`, which reads the report from the thread.
 
 ## Pull requests
 
-Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and the text; link them to the thread afterward. While checks run, watch the pull request instead of waiting. Other work goes on, and the turn ends only when nothing else can move.
+Open and change pull requests with \`holyagent-cli vcs pr\`, not with T3 Code's own tool or the forge's program, because it checks the author and text; link them to the thread afterward. While checks run, watch the pull request instead of waiting, continue other work, and end the turn only when nothing else can proceed.
 
-## Threads
+## Thread scope and settling
 
-Do not mix a request on another subject, above all one of another repository, into this thread. Send it to the thread that already has that subject, or to a specialist in the project it belongs to using \`delegate_task\` with that project in its \`target\`.
-
-A thread stays in the person's list until it is settled. Leave it open while work is left or something it waits for will wake it. Once everything asked is done and told, make \`t3_thread_organize\` the last call of the thread to settle it; a reply opens it again.
+Do not mix a request on another subject, especially one from another repository, into this thread. Send it to the thread that already handles that subject, or to a specialist in the project it belongs to via \`delegate_task\` with that project in \`target\`. A thread stays in the user's list until it is settled. When everything asked is done and reported, settle the thread as the last call with \`t3_thread_organize\`; a reply reopens it. Keep it open while work remains or while something it waits for will wake it.
 `;
 
 var T3_RULES = t3_code_default.trim();
-var PI_PARTS = [
-  "# T3 Code",
-  "You are the root agent inside",
-  "## Answers and visuals",
-  "The person understands most answers"
-];
-var PI_T3_RULES = PI_PARTS.map((opening) => {
-  const part = T3_RULES.split(/\n+/).find((line) => line.startsWith(opening));
-  if (part === undefined)
-    throw new Error(`t3-code.md: no part opens with "${opening}"`);
-  return part;
-}).join(`
+var [opening, visuals] = T3_RULES.split(/\n+(?=## )/);
+if (opening === undefined || visuals === undefined || !/^## .*visuals/i.test(visuals))
+  throw new Error("t3-code.md: the first section is not the one on visuals");
+var PI_T3_RULES = `${opening}
 
-`);
+${visuals}`;
 
-var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+var stdin = suspend(() => process.stdin.isTTY ? fail2(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
   try: (signal) => readStdin(signal),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
@@ -1467,7 +1473,7 @@ import { realpath } from "fs/promises";
 import { join, resolve } from "path";
 
 import { stat } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat(directory)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+var hasStateFolder = (directory) => io(directory, () => stat(directory)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2(false)));
 
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
@@ -1484,7 +1490,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen(function* () {
 var recordedLaunch = (launch) => {
   const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined;
   if (id === undefined)
-    return succeed3(undefined);
+    return succeed2(undefined);
   const { agentId } = launch;
   const attempt = gen(function* () {
     if (agentId === undefined)
@@ -1524,11 +1530,11 @@ var recordedLaunch = (launch) => {
     const record = `holyagent-cli assignment record ${id}`;
     const failure = describeFailure(error);
     const step = failure.tag === "AgentMismatch" ? `Run \`${record} --failed\`.` : `Run \`${record} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` (or \`--failed\`).`;
-    return succeed3(`Could not record \`${id}\` (${failure.message}). ${step}`);
+    return succeed2(`Could not record \`${id}\` (${failure.message}). ${step}`);
   }));
 };
 
-var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed3(task) : readDispatchNote(task.assignmentId).pipe(map3((note) => {
+var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed2(task) : readDispatchNote(task.assignmentId).pipe(map3((note) => {
   if (note === undefined)
     return task;
   const folder = task.folder ?? note.folder;
@@ -1543,7 +1549,7 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
 }));
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
-  return thread === undefined ? succeed3(undefined) : readThreadTask(thread).pipe(flatMap((task) => task === undefined ? succeed3(undefined) : enrichTask(task)));
+  return thread === undefined ? succeed2(undefined) : readThreadTask(thread).pipe(flatMap((task) => task === undefined ? succeed2(undefined) : enrichTask(task)));
 };
 var recordThreadLaunch = (thread, task, env, cwd, host) => gen(function* () {
   const folder = task.folder ?? cwd;
@@ -1570,7 +1576,7 @@ var takeThreadTask = (env, message, host, cwd) => {
   const thread = t3ChildThread(env);
   const task = message === undefined ? undefined : t3DispatchedTask(message);
   if (thread === undefined || task === undefined)
-    return succeed3(undefined);
+    return succeed2(undefined);
   return enrichTask(task).pipe(tap((full) => recordThreadTask(thread, full).pipe(ignore)), tap((full) => host !== undefined && cwd !== undefined ? recordThreadLaunch(thread, full, env, cwd, host) : void_));
 };
 var realOf = (path) => tryPromise(() => realpath(path)).pipe(orElseSucceed(() => resolve(path)));
@@ -1589,7 +1595,7 @@ var readThreadBrief = (task, cwd) => gen(function* () {
 });
 var agentFile = (folder, { agent }) => join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
-var threadDenial = (env, tool) => tool === undefined ? succeed3(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
+var threadDenial = (env, tool) => tool === undefined ? succeed2(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
 var AgyPayload = Struct({
   conversationId: optionalKey(String2),
@@ -1629,7 +1635,7 @@ ${T3_RULES}`);
 
 ${T3_RULES}`];
 };
-var readRules = (file) => file === undefined ? succeed3(undefined) : tryPromise(() => readFile(file, "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
+var readRules = (file) => file === undefined ? succeed2(undefined) : tryPromise(() => readFile(file, "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
   return;
 }));
 var AGY_SESSION_START = {
@@ -1666,17 +1672,141 @@ var agyHook = (name, summary, run) => ({
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) => readPayload.pipe(flatMap((payload) => isSubagent(payload) ? succeed3({}) : run(env, payload)), map3((answer) => new Bare(JSON.stringify(answer))))
+  run: ({ env }) => readPayload.pipe(flatMap((payload) => isSubagent(payload) ? succeed2({}) : run(env, payload)), map3((answer) => new Bare(JSON.stringify(answer))))
 });
 var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI: in a T3 Code thread that works as a specialist, deny the tools that launch another agent or wait for the user", (env, { toolCall }) => forEach([toolCall?.name, toolCall?.args?.["name"]], (name) => threadDenial(env, typeof name === "string" ? name : undefined)).pipe(map3((reasons) => {
   const reason = reasons.find((text) => text !== undefined);
   return reason === undefined ? {} : { decision: "deny", reason };
 })));
 
-import { join as join4 } from "path";
-
-import { mkdir, readdir, rm } from "fs/promises";
+import { mkdir } from "fs/promises";
 import { dirname, join as join3 } from "path";
+var SessionAim = Struct({
+  id: String2,
+  text: String2,
+  minutes: Int,
+  session: optionalKey(String2),
+  startedAt: String2,
+  endedAt: optionalKey(String2)
+});
+var AIM_FILE = /^aim-[a-z\d]+-[a-z\d]+\.json$/;
+var KEPT = 20;
+var FORGOTTEN_MS = 24 * 60 * 60000;
+var aimsFolder = (env) => join3(dirname(userConfigFile(env)), "aims");
+var aimFile = (env, id) => join3(aimsFolder(env), `${id}.json`);
+var now = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
+var readAims = (env) => readJsonFiles(SessionAim, aimsFolder(env), AIM_FILE).pipe(map3((aims) => {
+  const latest = (of) => aims.toSorted((a, b) => of(a) < of(b) ? 1 : -1);
+  return {
+    ended: latest((aim) => `${aim.endedAt} ${aim.id}`).filter(({ endedAt }) => endedAt !== undefined),
+    open: latest(({ id }) => id).filter(({ endedAt }) => endedAt === undefined)
+  };
+}));
+var writeAim = (env, aim) => gen(function* () {
+  const folder = aimsFolder(env);
+  yield* io(folder, () => mkdir(folder, { recursive: true }));
+  yield* commitFile(aimFile(env, aim.id), yield* encodeJson(SessionAim, aim));
+  return aim;
+});
+var startAim = (env, aim) => gen(function* () {
+  const { ended, open } = yield* readAims(env);
+  const startedAt = yield* now;
+  const started = yield* writeAim(env, { ...aim, id: yield* newId("aim"), startedAt });
+  const isForgotten = (other) => Date.parse(startedAt) - Date.parse(other.startedAt) > FORGOTTEN_MS;
+  yield* forEach([...ended.slice(KEPT), ...open.filter(isForgotten)], ({ id }) => removeFile(aimFile(env, id)).pipe(ignore));
+  return {
+    started,
+    ended,
+    open: open.filter((other) => !isForgotten(other) && aim.session !== undefined && other.session === aim.session)
+  };
+});
+var endAim = (env, { id, session }) => gen(function* () {
+  const { open } = yield* readAims(env);
+  const aim = open.find((other) => id === undefined ? session !== undefined && other.session === session : other.id === id);
+  if (aim === undefined)
+    return;
+  const endedAt = yield* now;
+  yield* writeAim(env, { ...aim, endedAt });
+  return { ...aim, endedAt };
+});
+
+var SHOWN = 5;
+var START = "aim start <what will be delivered> --minutes <n>";
+var minutesBetween = (start, end) => inMinutes(Date.parse(end) - Date.parse(start));
+var endedRow = ({ text, minutes, startedAt, endedAt = startedAt }) => ({
+  text,
+  saidMinutes: minutes,
+  tookMinutes: minutesBetween(startedAt, endedAt)
+});
+var AIM_COMMANDS = [
+  {
+    path: ["aim", "start"],
+    usage: START,
+    summary: "Say what you will deliver and in how many minutes, and see how your last aims went",
+    notes: [
+      "the program keeps the time, so write none. `last` has the last aims of this machine, of every session and project, with the minutes said and taken, the newest first: use it to correct the number you say next",
+      "`open` has the aims this session began before and did not end. End those that are done",
+      "it is written in the user's own .holyagent folder and never leaves it. The last 20 that ended are kept. One that nobody ended counts for nothing and is removed after a day"
+    ],
+    flags: { minutes: "string" },
+    positionals: 1,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const text = call.args.positionals[0]?.trim() ?? "";
+      const minutes = stringFlag(call.args, "minutes") ?? "";
+      if (text === "" || !/^[1-9]\d{0,5}$/.test(minutes))
+        return yield* new Usage({
+          message: "aim start needs what will be delivered and --minutes, a positive whole number",
+          hint: `Usage: holyagent-cli ${START}`
+        });
+      const session = sessionOf(call.env);
+      const { started, ended, open } = yield* startAim(call.env, {
+        text,
+        minutes: Number(minutes),
+        ...session === undefined ? {} : { session }
+      });
+      return {
+        id: started.id,
+        ...ended.length === 0 ? {} : { last: ended.slice(0, SHOWN).map(endedRow) },
+        ...open.length === 0 ? {} : {
+          open: open.map((aim) => ({
+            id: aim.id,
+            text: aim.text,
+            saidMinutes: aim.minutes,
+            soFarMinutes: minutesBetween(aim.startedAt, started.startedAt)
+          }))
+        }
+      };
+    })
+  },
+  {
+    path: ["aim", "end"],
+    usage: "aim end [<id>]",
+    summary: "End the aim this session began last, or the one with the id, and see said and taken",
+    notes: [
+      "end it when what it names is delivered, or when that is given up. An aim that ended keeps its time"
+    ],
+    flags: {},
+    positionals: 1,
+    optional: true,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const id = call.args.positionals[0];
+      const aim = yield* endAim(call.env, { id, session: sessionOf(call.env) });
+      if (aim === undefined)
+        return yield* new Usage({
+          message: id === undefined ? "this session has no aim that goes on" : `no aim that goes on has the id ${id}`,
+          hint: `\`holyagent-cli ${START}\` begins one and prints its id.`
+        });
+      return { id: aim.id, ...endedRow(aim) };
+    })
+  }
+];
+
+import { join as join5 } from "path";
+
+import { mkdir as mkdir2 } from "fs/promises";
+import { dirname as dirname2, join as join4 } from "path";
 var Note = Struct({
   id: String2,
   text: String2,
@@ -1686,13 +1816,8 @@ var Note = Struct({
   at: String2
 });
 var NOTE_FILE = /^note-[a-z\d]+\.json$/;
-var notesFolder = (env) => join3(dirname(userConfigFile(env)), "notes");
-var readNotes = (env) => gen(function* () {
-  const folder = notesFolder(env);
-  const names = yield* io(folder, () => readdir(folder)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
-  const notes = yield* forEach(names.filter((name) => NOTE_FILE.test(name)), (name) => readJson2(Note, join3(folder, name)));
-  return notes.filter((note) => note !== undefined).toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0);
-});
+var notesFolder = (env) => join4(dirname2(userConfigFile(env)), "notes");
+var readNotes = (env) => readJsonFiles(Note, notesFolder(env), NOTE_FILE).pipe(map3((notes) => notes.toSorted((a, b) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0)));
 var addNote = (env, note) => gen(function* () {
   const folder = notesFolder(env);
   const digits = yield* nextIntBetween(36 ** 5, 36 ** 6 - 1);
@@ -1701,16 +1826,11 @@ var addNote = (env, note) => gen(function* () {
     id: `note-${digits.toString(36)}`,
     at: new Date(yield* currentTimeMillis).toISOString()
   };
-  yield* io(folder, () => mkdir(folder, { recursive: true }));
-  yield* commitFile(join3(folder, `${added.id}.json`), yield* encodeJson(Note, added));
+  yield* io(folder, () => mkdir2(folder, { recursive: true }));
+  yield* commitFile(join4(folder, `${added.id}.json`), yield* encodeJson(Note, added));
   return added;
 });
-var removeNote = (env, id) => {
-  const path = join3(notesFolder(env), `${id}.json`);
-  if (!NOTE_FILE.test(`${id}.json`))
-    return succeed3(false);
-  return io(path, () => rm(path)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
-};
+var removeNote = (env, id) => NOTE_FILE.test(`${id}.json`) ? removeFile(join4(notesFolder(env), `${id}.json`)) : succeed2(false);
 
 var STATE_MODE_NOTICE = "State mode is unset. Open `project-records` before creating an Intent.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
@@ -1770,13 +1890,13 @@ var isEmptyListing = (text) => {
 };
 var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((result) => {
   if (result.exitCode !== 0)
-    return fail3(new CatalogUnavailable({
+    return fail2(new CatalogUnavailable({
       detail: outputDetail(result, `pi exited with code ${result.exitCode}`)
     }));
   const catalog = parseModelCatalog(result.stdout);
   if (catalog.length > 0)
-    return succeed3(catalog);
-  return fail3(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
+    return succeed2(catalog);
+  return fail2(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
     detail: result.stdout.trim().slice(0, DETAIL_CHARS)
   }));
 }));
@@ -1792,9 +1912,9 @@ var catalog = (cwd, env, more) => gen(function* () {
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
     stderr
-  })), catchCause(() => succeed3({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed3([])), orElseSucceed(() => {
+  })), catchCause(() => succeed2({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed2([])), orElseSucceed(() => {
     return;
-  }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
+  }), timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }));
 });
 var signedInPiModels = (cwd, env) => catalog(cwd, env, {}).pipe(map3((entries) => (entries ?? []).map(({ provider, id }) => `${provider}/${id}`)));
 
@@ -1846,12 +1966,12 @@ var claudePlanPrice = (cwd, env) => gen(function* () {
   });
   const { planTier } = yield* decodeUnknownEffect(Status)(new TextDecoder().decode(stdout));
   return PRICES[planTier];
-}).pipe(timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }), catchCause(() => succeed3(undefined)));
+}).pipe(timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }), catchCause(() => succeed2(undefined)));
 
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
-var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed3(false);
+var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed2(false);
 var startBranch = gen(function* () {
   const log = (yield* gitMaybe(["reflog", "show", "--format=%gs", "HEAD"])) ?? "";
   const moves = log.split(`
@@ -1902,7 +2022,7 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
   if (current === branch)
     return;
   return `Primary checkout moved off ${branch}; return it there and use a linked worktree for work.`;
-}).pipe(provide(call.vcs)) : succeed3(undefined);
+}).pipe(provide(call.vcs)) : succeed2(undefined);
 
 var USAGES = {
   stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
@@ -1918,13 +2038,13 @@ var settingNotes = (changed, scope, setting, value) => ({
   ...changed.overridden ? { overridden: "this clone's own setting outranks it" } : {},
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
-var readBack = (scope) => (error) => scope === "clone" ? succeed3({ unresolved: error.message }) : fail3(error);
+var readBack = (scope) => (error) => scope === "clone" ? succeed2({ unresolved: error.message }) : fail2(error);
 var workTreeOf = (call, fromInput) => {
   const fromFlag = stringFlag(call.args, "work-tree");
-  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail3(new Usage({
+  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail2(new Usage({
     message: `--work-tree ${fromFlag} and the input's workTree ${fromInput} name different work trees`,
     hint: "Give the work tree once."
-  })) : succeed3(fromFlag ?? fromInput);
+  })) : succeed2(fromFlag ?? fromInput);
 };
 var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
 var formatPace = (pace) => {
@@ -1965,7 +2085,7 @@ var coreCommand = (name) => (call) => gen(function* () {
     host,
     authorize: () => true,
     firstPass,
-    ...root === undefined ? {} : { agents: join4(root, "agents") },
+    ...root === undefined ? {} : { agents: join5(root, "agents") },
     ...name === "assignment dispatch" ? {
       signedInPiModels: signedInPiModels(call.cwd, call.env),
       claudePlanPrice: claudePlanPrice(call.cwd, call.env)
@@ -2088,6 +2208,7 @@ var coreCommand = (name) => (call) => gen(function* () {
           model: "model" in started.launch ? started.launch.model : undefined,
           effort: "effort" in started.launch ? started.launch.effort : undefined,
           workTree,
+          aim: started.aim,
           note: started.note,
           ..."kind" in started.launch ? { routing: started.launch } : {},
           ...councilOutput(started.council)
@@ -2123,7 +2244,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         });
       }
       if (launches.length === 0)
-        return yield* fail3(firstFailure);
+        return yield* fail2(firstFailure);
       return present({
         dispatched: launches.length,
         launches,
@@ -2441,9 +2562,9 @@ var opinePrompt = (intent, question) => [
 ].join(`
 `);
 
-import { mkdtemp, rm as rm2 } from "fs/promises";
+import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
-import { join as join5 } from "path";
+import { join as join6 } from "path";
 class CouncilRefused extends TaggedError("CouncilRefused") {
   get message() {
     return this.reason;
@@ -2525,7 +2646,7 @@ var SIGNALS = [
 ];
 var signalled = callback((resume) => {
   const handlers = SIGNALS.map(([signal, code]) => {
-    const handler = () => resume(succeed3(code));
+    const handler = () => resume(succeed2(code));
     process.on(signal, handler);
     return [signal, handler];
   });
@@ -2534,7 +2655,7 @@ var signalled = callback((resume) => {
       process.removeListener(signal, handler);
   });
 });
-var endingOnSignals = (use) => raceFirst(use.pipe(map3((value) => ({ ended: false, value }))), signalled.pipe(map3((code) => ({ ended: true, code })))).pipe(flatMap((outcome) => outcome.ended ? sync3(() => process.exit(outcome.code)) : succeed3(outcome.value)));
+var endingOnSignals = (use) => raceFirst(use.pipe(map3((value) => ({ ended: false, value }))), signalled.pipe(map3((code) => ({ ended: true, code })))).pipe(flatMap((outcome) => outcome.ended ? sync3(() => process.exit(outcome.code)) : succeed2(outcome.value)));
 var detail = (ran) => tail(ran.stderr, FAILURE_DETAIL_CHARS) || `exit ${ran.exitCode}`;
 var createWorkTree = (options) => gen(function* () {
   const { repo, base, label } = options;
@@ -2547,14 +2668,14 @@ var createWorkTree = (options) => gen(function* () {
     });
   const commit = resolved.stdout.trim();
   const path = yield* tryPromise({
-    try: () => mkdtemp(join5(tmpdir(), `holyagent-council-${label}-`)),
+    try: () => mkdtemp(join6(tmpdir(), `holyagent-council-${label}-`)),
     catch: (cause) => new CouncilRefused({
       reason: `a folder for the work tree cannot be made: ${String(cause)}`
     })
   });
   const added = yield* git(["worktree", "add", "--detach", path, commit], repo);
   if (added.exitCode !== 0) {
-    yield* tryPromise(() => rm2(path, { recursive: true, force: true })).pipe(ignore);
+    yield* tryPromise(() => rm(path, { recursive: true, force: true })).pipe(ignore);
     return yield* new CouncilRefused({
       reason: `the work tree for the delegate cannot be made: ${detail(added)}`
     });
@@ -2567,7 +2688,7 @@ var removeWorkTree = (repo, workTree) => gen(function* () {
   const removed = yield* git(["worktree", "remove", "--force", workTree.path]);
   if (removed.exitCode === 0)
     return;
-  yield* tryPromise(() => rm2(workTree.path, { recursive: true, force: true })).pipe(ignore);
+  yield* tryPromise(() => rm(workTree.path, { recursive: true, force: true })).pipe(ignore);
   yield* git(["worktree", "prune"]);
 });
 var withWorkTree = (options, use) => options.keep ? flatMap(createWorkTree(options), use) : acquireUseRelease(createWorkTree(options), use, (workTree) => removeWorkTree(options.repo, workTree));
@@ -2617,17 +2738,17 @@ var invalid2 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-
 var secondsOf = (args, usage) => {
   const given = stringFlag(args, "timeout");
   if (given === undefined)
-    return succeed3(DEFAULT_TIMEOUT_SECONDS);
+    return succeed2(DEFAULT_TIMEOUT_SECONDS);
   const seconds = /^\d+$/.test(given) ? Number(given) : 0;
-  return seconds >= 1 && seconds <= MAX_TIMEOUT_SECONDS ? succeed3(seconds) : fail3(invalid2(usage, `--timeout is a whole number of seconds from 1 to ${MAX_TIMEOUT_SECONDS}`));
+  return seconds >= 1 && seconds <= MAX_TIMEOUT_SECONDS ? succeed2(seconds) : fail2(invalid2(usage, `--timeout is a whole number of seconds from 1 to ${MAX_TIMEOUT_SECONDS}`));
 };
 var UNIFIED_DIFF_HEADER = /^\s*(?:diff --git |--- )/;
 var readDiff = (path) => {
   const refuse = (reason) => new CouncilRefused({ reason: `the diff file ${reason}` });
-  return tryPromise({ try: () => stat2(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
+  return tryPromise({ try: () => stat2(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail2(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail2(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
     try: () => readFile2(path, "utf8"),
     catch: () => refuse("cannot be read")
-  })), flatMap((text) => text.trim() === "" ? fail3(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail3(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail3(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed3(text)));
+  })), flatMap((text) => text.trim() === "" ? fail2(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail2(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail2(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed2(text)));
 };
 var printed = (id, launch, role, run, extra = {}) => new WithTrailer({
   id,
@@ -2740,7 +2861,7 @@ var DRAFT_SHAPE = `{roleTask: ${RoleTask.literals.join("|")}, role?: text, objec
 var DRAFT_NOTES2 = [
   "required: roleTask, objective and criteria; unknown fields are refused",
   "role: the role the agent will have, in your own words, as `<role name>` or `<role name> for <focus>` (`security reviewer for the setup undo paths`); roleTask still routes the work. It is kept with the Assignment as a name, the kind of work (from the route) and the focus, and shown by status, list and show; absent, it is derived from roleTask",
-  "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it",
+  "minutes: how long the work should take. The brief then says it with the time it is read, and closing prints how long the work took beside it. Without it a dispatch takes the aim from how long the last finished Assignments of the role task took, when there are at least 5, and `aim` says so",
   "serves: the Intent's goal criteria (c1, c2...) this Assignment is meant to advance; an id the Intent does not hold is refused, and accepting it needs report evidence for each served criterion by its id or text",
   "evidence labels are answered by the specialist by name; keep them few and observable (checks-run, changed-paths, diff-file)",
   "screen: true when the Assignment needs to see or drive a screen (a desktop app, a real browser, the page shown in T3); its specialist then gets the computer-use, browser-use and T3 preview tools, and under the Codex provider runs on GPT-6.3 Astra at medium or higher effort. Pi host only; the dispatch prints the agent to launch, whose name ends in -screen",
@@ -3038,7 +3159,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/ry1xh5v5.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/cz3q2avh.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3061,7 +3182,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/0z5da1a9.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/ajw6bgdb.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3081,7 +3202,7 @@ var CODEX_CLOUD_SETUP = {
   })
 };
 
-import { isAbsolute as isAbsolute3, join as join8 } from "path";
+import { isAbsolute as isAbsolute3, join as join9 } from "path";
 
 var HILLCLIMB_PREFIX = "hillclimb-";
 var HILLCLIMB_SOFT_LIMIT = 20;
@@ -3361,7 +3482,7 @@ var checks = (entries) => forEach(entries, (item) => gen(function* () {
     ...values.has("cost") ? { cost: values.get("cost") } : {}
   };
 }));
-var plain = (entries) => forEach(entries, (item) => item.fields.length === 0 ? succeed3(item.head) : fail3(fail(item.fields[0]?.line ?? item.line, "this list takes plain items, with no fields")));
+var plain = (entries) => forEach(entries, (item) => item.fields.length === 0 ? succeed2(item.head) : fail2(fail(item.fields[0]?.line ?? item.line, "this list takes plain items, with no fields")));
 var stop = (entries) => gen(function* () {
   const values = new Map;
   for (const item of entries) {
@@ -3388,9 +3509,9 @@ var parseDefinition = (markdown) => gen(function* () {
   const need = (section) => {
     const block = blocks.get(section);
     const text = paragraph(block);
-    return text === undefined || text === "" ? fail3(new InvalidDraft({
+    return text === undefined || text === "" ? fail2(new InvalidDraft({
       message: `The definition has no "${section}" section with text in it`
-    })) : succeed3(text);
+    })) : succeed2(text);
   };
   const section = (name, read) => items(name, blocks.get(name)).pipe(flatMap(read));
   const draft = {
@@ -3528,8 +3649,8 @@ var skillFileState = (text, rendered) => {
   return claimed !== undefined && sha256(text.replace(HASH_LINE, `  hash: "${NO_HASH}"`)) === claimed ? "outdated" : "edited";
 };
 
-import { lstat, realpath as realpath2, rm as rm3, rmdir } from "fs/promises";
-import { basename, dirname as dirname2, isAbsolute as isAbsolute2, join as join6, relative } from "path";
+import { lstat, realpath as realpath2, rm as rm2, rmdir } from "fs/promises";
+import { basename, dirname as dirname3, isAbsolute as isAbsolute2, join as join7, relative } from "path";
 var SKILL_TARGETS = [
   { harness: "claude", folder: ".claude/skills" },
   { harness: "agents", folder: ".agents/skills" }
@@ -3539,8 +3660,8 @@ var EXCLUDE_ENTRIES = SKILL_TARGETS.map(({ folder }) => `/${folder}/${skillName(
 var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath2(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
-  const parent = dirname2(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join6(real, basename(path))));
+  const parent = dirname3(path);
+  return parent === path ? succeed2(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join7(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3550,8 +3671,8 @@ var under = (base, real) => {
 };
 var staysInside = (root, path) => gen(function* () {
   const realRoot = yield* io(root, () => realpath2(root));
-  const real = yield* realPathOf(join6(root, path));
-  return SKILL_TARGETS.some(({ folder }) => under(join6(realRoot, folder), real));
+  const real = yield* realPathOf(join7(root, path));
+  return SKILL_TARGETS.some(({ folder }) => under(join7(realRoot, folder), real));
 });
 var fileOf = (harness, path, status) => ({
   harness,
@@ -3562,18 +3683,18 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText2(join6(root, path));
+  const text = yield* readText2(join7(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
   const outside = files.find((file) => file.status === "outside");
   if (outside !== undefined)
-    return fail3(new StateIo({
+    return fail2(new StateIo({
       path: outside.path,
       cause: "the skill path leads out of the repository through a link, so nothing is written there; move the link aside"
     }));
   const blocked = files.find((file) => file.status === "foreign" || file.status === "edited" && !force);
-  return blocked === undefined ? void_ : fail3(new HillclimbSkillRefused({
+  return blocked === undefined ? void_ : fail2(new HillclimbSkillRefused({
     path: blocked.path,
     reason: blocked.status === "foreign" ? "foreign" : "edited"
   }));
@@ -3583,7 +3704,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join6(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed2({ ...file, written: false }) : commitFile(join7(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3597,16 +3718,16 @@ var removeSkills = (root, record, force) => gen(function* () {
       kept.push({ path: file.path, reason: file.status });
       continue;
     }
-    const path = join6(root, file.path);
-    yield* io(path, () => rm3(path, { force: true }));
-    yield* io(dirname2(path), () => rmdir(dirname2(path))).pipe(ignore);
+    const path = join7(root, file.path);
+    yield* io(path, () => rm2(path, { force: true }));
+    yield* io(dirname3(path), () => rmdir(dirname3(path))).pipe(ignore);
     removed.push(file.path);
   }
   return { removed, kept };
 });
 
-import { rm as rm4 } from "fs/promises";
-import { join as join7 } from "path";
+import { rm as rm3 } from "fs/promises";
+import { join as join8 } from "path";
 var APPROVALS = "hillclimb-approvals.json";
 var Approval = Struct({
   hash: String2.check(isPattern(/^[0-9a-f]{64}$/)),
@@ -3627,13 +3748,13 @@ var withoutGoals = (value) => {
     ...stop === undefined ? {} : { stop: without(stop, ["target"]) }
   };
 };
-var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join7(folder, APPROVALS)));
+var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join8(folder, APPROVALS)));
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson2(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
-  const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
+  const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2([])));
   const read = yield* forEach(files, (file) => gen(function* () {
-    const path = join7(directory, file);
+    const path = join8(directory, file);
     const text = yield* readText2(path);
     if (text === undefined)
       return [];
@@ -3657,7 +3778,7 @@ var describe = (change) => {
   ];
   return `chore(state): record ${names.length === 0 ? "hillclimbs" : names.slice(0, MAX_LISTED).join(", ")}`;
 };
-var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join7(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
+var withApprovalsLock = (place, use, patience, authorize) => cloneFolder(place.root, place.env).pipe(flatMap((folder) => folder === undefined ? use : withFileLock(join8(folder, "hillclimb-approvals.lock"), use, patience, authorize)));
 var updateHillclimbs = (place, transition, options = {}) => {
   const { directory, env } = place;
   const patience = options.patience ?? STATE_PATIENCE;
@@ -3692,7 +3813,7 @@ var updateHillclimbs = (place, transition, options = {}) => {
       for (const file of files)
         yield* commitFile(file.path, file.content);
       for (const name of change.remove ?? [])
-        yield* io(hillclimbFile(directory, name), () => rm4(hillclimbFile(directory, name), { force: true }));
+        yield* io(hillclimbFile(directory, name), () => rm3(hillclimbFile(directory, name), { force: true }));
       if (changesApprovals) {
         if (approvalsPath === localFile(directory, APPROVALS))
           yield* ensureLocalDirectory(directory);
@@ -3720,7 +3841,7 @@ var schemas3 = {
   remove: Struct({ name: HillclimbName, force: optionalKey(Boolean2) }),
   start: Struct({ name: HillclimbName, force: optionalKey(Boolean2) })
 };
-var now = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
+var now2 = currentTimeMillis.pipe(map3((millis) => new Date(millis).toISOString()));
 var isApproved = (approvals, stored) => approvals[stored.record.name]?.hash === stored.hash;
 var find = (stored, name) => gen(function* () {
   const found = stored.find((item) => item.record.name === name);
@@ -3737,7 +3858,7 @@ var view = (file) => ({ harness: file.harness, path: file.path, status: file.sta
 var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillclimbs are approved on this clone; each is a skill whose description is listed in every session, which crowds the skill list past ${HILLCLIMB_SOFT_LIMIT}. Remove the ones no longer used with \`holyagent-cli hillclimb remove <name>\`.` : undefined;
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
-  const file = isAbsolute3(path) ? path : join8(root, path);
+  const file = isAbsolute3(path) ? path : join9(root, path);
   const text = yield* readText2(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
@@ -3753,7 +3874,7 @@ var nextStep = (context, files, name) => {
 };
 var save = (context, input) => gen(function* () {
   const request = yield* decode(schemas3.save, input);
-  const at = yield* now;
+  const at = yield* now2;
   return yield* withState(context, "hillclimb.save", "create", ({ root, directory, resolved, authorize }) => gen(function* () {
     const force = request.force === true;
     const draft = "from" in request ? yield* readDefinition(root, request.from) : (({ force: _force, ...fields }) => fields)(request);
@@ -4042,10 +4163,10 @@ var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer 
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <what the user answered>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
-  return answer === undefined ? fail3(new Usage({
+  return answer === undefined ? fail2(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval",
     hint: `Ask the user with your question tool, then pass what they answered, told in your words and not quoted, since the record travels with the state. Usage: holyagent-cli ${usage}`
-  })) : succeed3(answer);
+  })) : succeed2(answer);
 };
 var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
   message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
@@ -4293,11 +4414,11 @@ var ASSIGNMENT_SNOOZE_COMMANDS = [
 ];
 
 import { availableParallelism, tmpdir as tmpdir2 } from "os";
-import { dirname as dirname3, resolve as resolve3 } from "path";
+import { dirname as dirname4, resolve as resolve3 } from "path";
 
 import { existsSync, readFileSync } from "fs";
 import { freemem, totalmem } from "os";
-import { join as join9 } from "path";
+import { join as join10 } from "path";
 var GIB = 1024 ** 3;
 var KEPT_BYTES = 2 * GIB;
 var swapOf = (total) => Math.floor(total / 4);
@@ -4333,7 +4454,7 @@ var withCeiling = (argv, call) => {
   if (process.platform !== "linux" || XDG_RUNTIME_DIR === "")
     return argv;
   const caller = ownUnit();
-  if (!existsSync(join9(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
+  if (!existsSync(join10(XDG_RUNTIME_DIR, "systemd", "private")) || caller === undefined)
     return argv;
   const systemd = which("systemd-run", { PATH });
   const systemctl = which("systemctl", { PATH });
@@ -4360,10 +4481,10 @@ var withCeiling = (argv, call) => {
   ];
 };
 var heldBy = (group) => {
-  const folder = join9("/sys/fs/cgroup", group);
-  const stat = readFileSync(join9(folder, "memory.stat"), "utf8");
+  const folder = join10("/sys/fs/cgroup", group);
+  const stat = readFileSync(join10(folder, "memory.stat"), "utf8");
   const held = [...stat.matchAll(/^(?:anon|shmem) (\d+)$/gm)].map(([, bytes]) => Number(bytes));
-  const swapped = Number(readFileSync(join9(folder, "memory.swap.current"), "utf8"));
+  const swapped = Number(readFileSync(join10(folder, "memory.swap.current"), "utf8"));
   return held.reduce((sum, bytes) => sum + bytes, swapped);
 };
 var SAMPLE_MS = 1000;
@@ -4383,8 +4504,8 @@ var watchMemory = (pid) => {
   };
 };
 
-import { readdir as readdir2, readFile as readFile3 } from "fs/promises";
-import { join as join10 } from "path";
+import { readdir, readFile as readFile3 } from "fs/promises";
+import { join as join11 } from "path";
 var MIB = 1024 ** 2;
 var card = (name, usedBytes, totalBytes, busyPercent) => ({
   name,
@@ -4392,7 +4513,7 @@ var card = (name, usedBytes, totalBytes, busyPercent) => ({
   ...Number.isFinite(totalBytes) ? { memoryTotalMiB: Number(totalBytes) / MIB } : {},
   ...Number.isFinite(busyPercent) ? { busyPercent: Number(busyPercent) } : {}
 });
-var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
+var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed2(undefined)));
 var parseNvidiaCards = (text) => text.split(`
 `).flatMap((line) => {
   const [busy, total, used, ...name] = line.split(",").map((part) => part.trim()).toReversed();
@@ -4408,8 +4529,8 @@ var VENDORS = {
   [NVIDIA]: "NVIDIA"
 };
 var kernelCards = (folder) => gen(function* () {
-  const entries = yield* tryPromise(() => readdir2(folder)).pipe(orElseSucceed(() => []));
-  const read = (entry, file) => tryPromise(() => readFile3(join10(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
+  const entries = yield* tryPromise(() => readdir(folder)).pipe(orElseSucceed(() => []));
+  const read = (entry, file) => tryPromise(() => readFile3(join11(folder, entry, "device", file), "utf8")).pipe(map3((text) => text.trim()), orElseSucceed(() => ""));
   const figure = (text) => text === "" ? undefined : Number(text);
   const found = yield* forEach(entries.filter((entry) => /^card\d+$/.test(entry)).toSorted(), (entry) => gen(function* () {
     const vendor = yield* read(entry, "vendor");
@@ -4540,7 +4661,7 @@ var inherited = (argv, call, group) => callback((resume) => {
   call.onStart(child);
   const stop = () => signalGroup(child.pid, "SIGTERM");
   group.stop = stop;
-  child.exited.then((code) => resume(succeed3(code)));
+  child.exited.then((code) => resume(succeed2(code)));
   return sync3(() => {
     group.stop = undefined;
     if (child.exitCode === null)
@@ -4561,6 +4682,7 @@ var traits = (job) => ({
   ...job.measure === true ? { measuring: true } : {},
   ...job.card === true ? { graphicsCard: true } : {},
   ...job.disk === true ? { disk: true } : {},
+  ...job.uses === undefined ? {} : { uses: job.uses },
   ...job.minutes === undefined ? job.until === undefined ? { expected: "unknown, as it was started without --minutes" } : {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
   },
@@ -4584,6 +4706,11 @@ var waitingRow = (job) => ({
   ...traits(job),
   ...job.until === undefined ? {} : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60000) }
 });
+var holdRow = ({ name, said, at }) => ({
+  project: name,
+  said,
+  minutesAgo: minutesSince(at)
+});
 var leaseStatus = {
   path: ["lease", "status"],
   usage: "lease status",
@@ -4606,6 +4733,7 @@ var leaseStatus = {
     return {
       running: work.running.map((job, i) => runningRow(job, busy[i])),
       waiting: work.waiting.map(waitingRow),
+      ...work.hold === undefined ? {} : { hold: holdRow(work.hold) },
       ...work.order === undefined ? {} : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } },
       slots: heavySlots(machine),
       cores: machine.cores,
@@ -4634,11 +4762,17 @@ var JOB_FLAGS = {
   measure: { kind: "switch" },
   card: { kind: "switch" },
   disk: { kind: "switch" },
+  uses: { kind: "one" },
   minutes: { kind: "one" }
 };
+var SHARED_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+var sharedName = (text, usage) => text === undefined || SHARED_NAME.test(text) ? succeed2(text) : fail2(new Usage({
+  message: `--uses takes a name that starts with a small letter and has only small letters, digits and hyphens, 40 at most, not "${text}"`,
+  hint: `Usage: holyagent-cli ${usage}`
+}));
 var minutesOf = (text, usage, most) => {
   const minutes = text === undefined ? undefined : Number(text);
-  return minutes === undefined || minutes > 0 && minutes <= most ? succeed3(minutes) : fail3(new Usage({
+  return minutes === undefined || minutes > 0 && minutes <= most ? succeed2(minutes) : fail2(new Usage({
     message: `--minutes takes a number above 0 and up to ${most}, not "${text}"`,
     hint: `Usage: holyagent-cli ${usage}`
   }));
@@ -4646,12 +4780,12 @@ var minutesOf = (text, usage, most) => {
 var splitCommand = (args) => {
   let at = 0;
   while (at < args.length && args[at]?.startsWith("--") === true && args[at] !== "--")
-    at += args[at] === "--minutes" ? 2 : 1;
+    at += args[at] === "--minutes" || args[at] === "--uses" ? 2 : 1;
   return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) };
 };
 var INSTALL = /(?:^|[\s/])(?:npm|pnpm|yarn|bun|deno|vp|pip3?|uv|cargo|composer|bundle|poetry)\s+(?:pip\s+)?(?:i|ci|install|add|sync|fetch)(?:\s|$)/;
 var RECORDED_FROM_MINUTES = 0.1;
-var RUN_USAGE = "lease run [--measure] [--card] [--disk] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
+var RUN_USAGE = "lease run [--measure] [--card] [--disk] [--uses <name>] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
 var leaseRun = {
   path: ["lease", "run"],
   usage: RUN_USAGE,
@@ -4663,6 +4797,7 @@ var leaseRun = {
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. At its end, stderr says how many cores programs outside the lease used meanwhile. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
+    "--uses names a thing that sessions share, such as `agents-screen`, in small letters, digits and hyphens: one job that names it runs at a time, and the others wait for it. Whoever starts or ends the shared thing itself does so inside such a run, so that nobody ends what another uses",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
@@ -4680,6 +4815,7 @@ var leaseRun = {
     const { switches, values } = yield* readFlags(own, JOB_FLAGS, RUN_USAGE);
     const first = switches.has("first");
     const said = yield* minutesOf(values.minutes?.[0], RUN_USAGE, Number.MAX_SAFE_INTEGER);
+    const uses = yield* sharedName(values.uses?.[0], RUN_USAGE);
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
@@ -4700,7 +4836,7 @@ var leaseRun = {
     };
     const directory = leaseDirectory(call.env, tmpdir2());
     const held = call.env[HELD_LEASE_ENV] ?? "";
-    const inside = held !== "" && dirname3(resolve3(held)) === resolve3(directory) && (yield* isLiveLease(held));
+    const inside = held !== "" && dirname4(resolve3(held)) === resolve3(directory) && (yield* isLiveLease(held));
     const named = { command: shortened(argv.join(" ")), folder: call.cwd };
     const from = yield* conversationOf(call.cwd, call.env.CLAUDE_CODE_SESSION_ID);
     const took = inside ? {} : yield* lastTook(directory, named);
@@ -4745,6 +4881,7 @@ var leaseRun = {
         ...switches.has("measure") ? { measure: true } : {},
         ...switches.has("card") ? { card: true } : {},
         ...switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {},
+        ...uses === undefined ? {} : { uses },
         ...last === undefined ? {} : { minutes: last },
         ...last === undefined || said !== undefined ? {} : { asLastTime: true },
         ...took.memory === undefined ? {} : { memory: took.memory }
@@ -4784,20 +4921,62 @@ var leaseOrder = {
     return { waiting: (yield* heavyWork(directory)).waiting.map(waitingRow) };
   })
 };
+var HOLD_USAGE = "lease hold [--for <folder>] --said <words> | lease hold --end [--said <words>]";
+var leaseHold = {
+  path: ["lease", "hold"],
+  usage: HOLD_USAGE,
+  summary: "Put a project first on this machine because the user said so, until all of its work is done",
+  notes: [
+    "the project is that of this folder, or of --for. Heavy work of every other project waits, also while the line is empty, so the time between two jobs of the project is its own; what runs is left to finish. `lease status` shows the hold with the user's words to every session",
+    "it ends when the project gives it back with --end, once nothing is left to do, work that is not in line yet included. A session of another project ends it only when the user told it so, with their words in --said, and tells nobody that the machine is free before that",
+    `it also ends by itself ${HOLD_MINUTES} minutes after the last heavy job of the project. Another hold takes its place`
+  ],
+  flags: { for: "string", said: "string", end: "boolean" },
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const { flags } = call.args;
+    const refuse = (message) => new Usage({ message, hint: `Usage: holyagent-cli ${HOLD_USAGE}` });
+    const directory = leaseDirectory(call.env, tmpdir2());
+    const said = typeof flags.said === "string" ? flags.said.trim() : "";
+    const folder = typeof flags.for === "string" ? resolve3(call.cwd, flags.for) : call.cwd;
+    const { project } = yield* conversationOf(folder, undefined);
+    const { hold } = yield* heavyWork(directory);
+    if (flags.end === true) {
+      if (hold !== undefined && hold.project !== project && said === "")
+        return yield* refuse(`${hold.name} is first because the user said \u201C${hold.said}\u201D: only its own sessions end that, or the user, whose words go in --said`);
+      yield* endHold(directory);
+      return { ended: hold !== undefined };
+    }
+    if (said === "")
+      return yield* refuse("lease hold needs what the user said");
+    const name = yield* projectName(folder);
+    if (project === undefined || name === undefined)
+      return yield* refuse(`${folder} is in no Git repository`);
+    yield* holdFor(directory, { project, name, said });
+    const work = yield* heavyWork(directory);
+    return {
+      ...work.hold === undefined ? {} : { hold: holdRow(work.hold) },
+      running: work.running.map((job) => runningRow(job)),
+      waiting: work.waiting.map(waitingRow)
+    };
+  })
+};
 var RESERVED_MINUTES = { usual: 10, most: 120 };
-var RESERVE_USAGE = "lease reserve [--minutes <n>] [--measure] [--card] [--first] | lease reserve --cancel";
+var RESERVE_USAGE = "lease reserve [--minutes <n>] [--measure] [--card] [--uses <name>] [--first] | lease reserve --cancel";
 var leaseReserve = {
   path: ["lease", "reserve"],
   usage: RESERVE_USAGE,
   summary: "Keep a turn in line for heavy work that is still being prepared in this folder",
   notes: [
     `the next \`lease run\` from the same folder takes the turn with its place. It ends by itself after --minutes (${RESERVED_MINUTES.usual} without it, ${RESERVED_MINUTES.most} at most), counted from now and not from when the machine gets free; reserving again moves the end and keeps the place, and --cancel gives it back`,
-    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card and --first mean what they do in `lease run`"
+    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card, --uses and --first mean what they do in `lease run`"
   ],
   flags: {
     minutes: "string",
     measure: "boolean",
     card: "boolean",
+    uses: "string",
     first: "boolean",
     cancel: "boolean"
   },
@@ -4809,6 +4988,7 @@ var leaseReserve = {
     if (flags.cancel === true)
       return { cancelled: yield* cancelTurn(directory, call.cwd) };
     const minutes = (yield* minutesOf(typeof flags.minutes === "string" ? flags.minutes : undefined, RESERVE_USAGE, RESERVED_MINUTES.most)) ?? RESERVED_MINUTES.usual;
+    const uses = yield* sharedName(typeof flags.uses === "string" ? flags.uses : undefined, RESERVE_USAGE);
     const id = yield* reserveTurn(directory, {
       command: "",
       folder: call.cwd,
@@ -4816,6 +4996,7 @@ var leaseReserve = {
       first: flags.first === true,
       ...flags.measure === true ? { measure: true } : {},
       ...flags.card === true ? { card: true } : {},
+      ...uses === undefined ? {} : { uses },
       until: Date.now() + minutes * 60000
     });
     const { running, waiting } = yield* heavyWork(directory);
@@ -4831,7 +5012,8 @@ var LEASE_COMMANDS = [
   leaseRun,
   leaseStatus,
   leaseReserve,
-  leaseOrder
+  leaseOrder,
+  leaseHold
 ];
 
 var MACHINE_COMMANDS = [
@@ -4848,7 +5030,7 @@ var MACHINE_COMMANDS = [
     flags: { json: "boolean" },
     stateless: true,
     positionals: 0,
-    run: ({ env, cwd }) => sync3(() => describeScreen(agentScreen(env, cwd))).pipe(flatMap((screen) => fail3(new SetupFailure({
+    run: ({ env, cwd }) => sync3(() => describeScreen(agentScreen(env, cwd))).pipe(flatMap((screen) => fail2(new SetupFailure({
       message: `The look at the whole machine needs the HolyAgent program, which is not ready here. Screen for agents: ${screen}. \`holyagent doctor\` checks the rest`
     }))))
   }
@@ -4880,13 +5062,14 @@ var MIGRATE_COMMANDS = [
 ];
 
 import { resolve as resolve4 } from "path";
+var localTime = (at) => new Date(at).toLocaleString("sv-SE", { dateStyle: "short", timeStyle: "short" });
 var row = ({ id, text, path, project, intent, at }) => ({
   id,
   text,
   path: path ?? "",
   project,
   intent: intent ?? "",
-  at
+  written: localTime(at)
 });
 var NOTE_COMMANDS = [
   {
@@ -4895,6 +5078,7 @@ var NOTE_COMMANDS = [
     summary: "Keep a note on this machine for every session that runs here",
     notes: [
       "for what the records must not hold because it means something here only: a folder outside the project the work keeps files in, a program that has to stay open. It is written in the user's own .holyagent folder and never leaves it. The Intent in use is kept with it, and `intent show` prints it",
+      "the time it is written is kept and shown with it, so the text needs none",
       "with --path, name the folder or file and say in the text what needs it and until when, because another session reads the note to decide whether it may be removed"
     ],
     flags: { path: "string" },
@@ -4999,7 +5183,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/42j87vss.js"));
+var detectModule = () => promise(() => import("./chunks/nt57bck6.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -5026,6 +5210,30 @@ var RENDER_COMMANDS = [
   }
 ];
 
+var SESSION_COMMANDS = [
+  {
+    path: ["session", "pause"],
+    usage: "session pause",
+    summary: "Keep this session stopped until its next message, with no reminder that wakes it",
+    notes: [
+      "for a session the person told to stop or to wait, and for one that waits for them to say what they meant. The next message ends the pause by itself. A watch or a background task still wakes the session, so end those first"
+    ],
+    flags: {},
+    positionals: 0,
+    stateless: true,
+    run: (call) => gen(function* () {
+      const session = sessionOf(call.env);
+      if (!isSessionId(session))
+        return yield* new Usage({
+          message: "this host does not say which session runs the command",
+          hint: "Nothing wakes a session here after its last message, so stop without a pause."
+        });
+      yield* pauseSession(session);
+      return { paused: session, until: "the next message" };
+    })
+  }
+];
+
 var SETUP_STATUS = {
   path: ["setup", "status"],
   usage: "setup status",
@@ -5038,11 +5246,11 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/t5kzamfp.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/tywze0rb.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
-import { readdir as readdir3 } from "fs/promises";
-import { join as join11 } from "path";
+import { readdir as readdir2 } from "fs/promises";
+import { join as join12 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
@@ -5070,16 +5278,16 @@ var classifyOrigin = (raw) => {
 };
 var checkOwnership = (origin) => {
   if (origin.kind === "none")
-    return succeed3({ status: "owned", detail: "no origin remote" });
+    return succeed2({ status: "owned", detail: "no origin remote" });
   if (origin.kind === "local")
-    return succeed3({ status: "owned", detail: "origin is a local path" });
+    return succeed2({ status: "owned", detail: "origin is a local path" });
   if (origin.kind === "remote")
-    return succeed3({
+    return succeed2({
       status: "unknown",
       detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
     });
   const { slug } = origin;
-  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match2({
+  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match({
     onFailure: (error) => ({
       status: "unknown",
       detail: `could not verify ownership of ${slug} (${error.reason})`
@@ -5100,7 +5308,7 @@ var checkOwnership = (origin) => {
 };
 var hasRemoteStateBranch = (top, env, origin, branch) => {
   if (origin.kind === "none")
-    return succeed3(false);
+    return succeed2(false);
   return gen(function* () {
     const fetched = yield* git(top, env, [
       "show-ref",
@@ -5124,12 +5332,12 @@ var isGuidance = (name, root) => {
   return root && (lower === "agents.md" || lower === "claude.md") || lower === "contributing" || lower.startsWith("contributing.");
 };
 var scanDir = (dir, prefix, root) => tryPromise({
-  try: () => readdir3(dir, { withFileTypes: true }),
+  try: () => readdir2(dir, { withFileTypes: true }),
   catch: () => {
     return;
   }
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
-var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join11(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
+var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join12(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
 var unsettledOptions = (branch, cloud, flag) => [
   {
@@ -5247,7 +5455,7 @@ var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
 });
 
 import { readFile as readFile4, stat as stat3, writeFile } from "fs/promises";
-import { dirname as dirname4, join as join12 } from "path";
+import { dirname as dirname5, join as join13 } from "path";
 
 var TOLD_GAP_MS = 30 * 60000;
 var TAIL_BYTES = 8 * 1024 * 1024;
@@ -5278,17 +5486,17 @@ ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
 `).slice(-6).join(`
 `);
 var refuse = (reason) => new StateSyncRefused({ reason });
-var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(new StateIo({
+var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed2(ran.stdout.trim()) : fail2(new StateIo({
   path: worktree,
   cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
 }))));
-var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed3(done.value) : fail3(new StateIo({
+var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed2(done.value) : fail2(new StateIo({
   path: worktree,
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
-  const worktree = dirname4(tree.directory);
-  const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+  const worktree = dirname5(tree.directory);
+  const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2(false)));
   if (!present)
     return;
   const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -5328,8 +5536,8 @@ var makeImpersonal = (worktree, directory, env, resolved, known, base) => gen(fu
   const changed = [];
   for (const name of new Set(names.split(`
 `).filter((each) => each !== ""))) {
-    const path = join12(worktree, name);
-    const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed3("") : fail3(error)));
+    const path = join13(worktree, name);
+    const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed2("") : fail2(error)));
     const said = neutralFile(person, text);
     if (said.facts.length === 0)
       continue;
@@ -5564,12 +5772,12 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/afpch4sp.js"));
-var scheduler = () => promise(() => import("./chunks/v5y4xw2y.js"));
+var repository = () => promise(() => import("./chunks/t30hj7r5.js"));
+var scheduler = () => promise(() => import("./chunks/g9q7b4t7.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/twz59y3z.js")),
-  promise(() => import("./chunks/vnw8ha82.js"))
+  promise(() => import("./chunks/07agrsqc.js")),
+  promise(() => import("./chunks/qgfbwagc.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5636,8 +5844,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/r5t617qn.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/6vwkh3av.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/rhp1pq7p.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/dpsksntq.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5759,7 +5967,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/gsqseg8t.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/p9na5fxc.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5816,7 +6024,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/sjneh1hn.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/t15f7jpa.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5845,13 +6053,13 @@ var TELEMETRY_COMMANDS = [
   TELEMETRY_STATUS
 ];
 
-import { dirname as dirname5 } from "path";
+import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/m0vek30p.js")),
+  promise(() => import("./chunks/zft58gdv.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/apwe23gw.js"));
+var meterModule = () => promise(() => import("./chunks/ccx6xfaw.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -5859,7 +6067,7 @@ var piRootOf = (call) => gen(function* () {
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
   const present = yield* promise(() => fileExists(manifest));
-  return present ? dirname5(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
+  return present ? dirname6(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [
   {
@@ -5911,7 +6119,9 @@ var AGENT_COMMANDS = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...AIM_COMMANDS,
   ...NOTE_COMMANDS,
+  ...SESSION_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MACHINE_COMMANDS,
@@ -6068,7 +6278,7 @@ var refuseBadId = ([group, action], id) => {
     return void_;
   if (id === undefined || is(group === "intent" ? IntentId : AssignmentId)(id))
     return void_;
-  return fail3(new UnknownRecord({ kind: group, id }));
+  return fail2(new UnknownRecord({ kind: group, id }));
 };
 var showHelp = (commands, agent, surface, profile, env, path = []) => {
   const words = wordsFor(agent, env);
@@ -6148,7 +6358,7 @@ var readAgentReport = (path, flag) => gen(function* () {
     return contents;
   }), (handle) => tryPromise(() => handle.close()).pipe(ignore));
 });
-var missingReport = fail3(new StdinMissing({ reason: "no report file was given" }));
+var missingReport = fail2(new StdinMissing({ reason: "no report file was given" }));
 var callFor = (args, host, emit, command, surface, input, report, fileFlag = "--report-file") => gen(function* () {
   const { root, directory, resolved } = command.stateless === true ? { root: host.cwd, directory: stateDirectory(host.cwd), resolved: undefined } : yield* resolveState(host.cwd, host.env, command.core === true ? "peek" : typeof command.state === "function" ? command.state(args) : command.state ?? "ifPresent", command.core !== true && command.path[0] !== "hook");
   const inline = stringFlag(args, INPUT_FLAG);
@@ -6168,7 +6378,7 @@ var callFor = (args, host, emit, command, surface, input, report, fileFlag = "--
     directory,
     update: (transition) => updateState(directory, transition, host.env, undefined, resolved),
     config: loadConfig(host.env, root),
-    text: surface === "agent" ? report === undefined ? missingReport : succeed3(report) : readReport(host),
+    text: surface === "agent" ? report === undefined ? missingReport : succeed2(report) : readReport(host),
     emit,
     vcs: host.vcs ?? vcsLive(root, host.env),
     terminal: surface === "agent" ? undefined : host.terminal,
@@ -6405,7 +6615,7 @@ for (const stream of [process.stdout, process.stderr])
     throw error;
   });
 var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync3(() => process.exit(0)) : die2(cause)));
-var plainOutput = (text) => succeed3(text);
+var plainOutput = (text) => succeed2(text);
 var mainWith = (runner, commands, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
   const argv = process.argv.slice(2);
   const terminal = {
@@ -6416,7 +6626,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
   const result = yield* runner(argv, {
     cwd: process.cwd(),
     env: process.env,
-    stdin: surface === "agent" ? fail3(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
+    stdin: surface === "agent" ? fail2(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
     ...surface === "agent" ? {} : { emit },
     ...surface === "public" && installedPackageRoot !== undefined ? { installedPackageRoot } : {},
     ...surface === "host" ? {} : { packageManifest: new URL("../package.json", import.meta.url) },

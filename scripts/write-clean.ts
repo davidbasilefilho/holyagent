@@ -6,6 +6,8 @@ import { dirname, join, resolve } from "node:path"
 
 import { $ } from "bun"
 
+import { place, writtenFile } from "./written.ts"
+
 const [brief, output] = Bun.argv.slice(2)
 if (!brief || !output) throw new Error("usage: write:clean <brief> <output>")
 if (!Bun.which("bwrap")) throw new Error("bwrap is needed: it hides HolyAgent from the writer")
@@ -44,7 +46,9 @@ const text = writer.stdout.toString()
 if (writer.exitCode !== 0 || !text.trim())
   throw new Error(`the writer returned no text: ${writer.stderr.toString().trim()}`)
 
-// What the writer received is in its own transcript; two writers may run at once, so the prompt names ours.
+// What the writer received is in its own transcript. Two writers may run at once and briefs begin
+// alike, so the end of the prompt names ours. What it wrote is left out: a new text may repeat a line.
+const mark = JSON.stringify(prompt.trim().slice(-200)).slice(1, -1)
 const received = (
   await Promise.all(
     (await readdir(conversations))
@@ -55,7 +59,14 @@ const received = (
           .catch(() => ""),
       ),
   )
-).filter((log) => log.includes(JSON.stringify(prompt.trim().slice(0, 200)).slice(1, -1)))
+)
+  .filter((log) => log.includes(mark))
+  .map((log) =>
+    log
+      .split("\n")
+      .filter((line) => !/^\{[^{]*"type": ?"PLANNER_RESPONSE"/.test(line))
+      .join("\n"),
+  )
 if (received.length === 0)
   throw new Error("the writer's transcript was not found, so nothing proves what it saw")
 
@@ -73,4 +84,11 @@ if (seen)
     `the writer saw HolyAgent's text, so this is no clean room: ${seen.slice(0, 120)}`,
   )
 
-await Bun.write(output, text)
+const file = writtenFile(output)
+if (file === undefined) await Bun.write(output, text)
+else {
+  // A skill's description is kept in skill-catalog.ts, so the writer's line for it is only shown.
+  const description = /^description: .*\n/.exec(text)?.[0]
+  if (description !== undefined) process.stdout.write(description)
+  await place(file, text.slice(description?.length ?? 0))
+}

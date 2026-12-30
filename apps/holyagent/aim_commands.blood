@@ -1,0 +1,56 @@
+/// The commands of `holyagent-cli aim`: how long a session says its own work will take, and how long it took.
+namespace holyagent
+
+/// How many of the last aims a new one is answered with.
+priv const SHOWN_AIMS: u64 = 5
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct EndedRow { text: str, said_minutes: u64, took_minutes: i64 }
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct OpenRow { id: str, text: str, said_minutes: u64, so_far_minutes: i64 }
+
+@derive(std.Json)
+priv struct StartedView {
+    id: str,
+    @std.Json(omit_empty)
+    last: Vec<EndedRow>,
+    @std.Json(omit_empty)
+    open: Vec<OpenRow>,
+}
+
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct EndedView { id: str, text: str, said_minutes: u64, took_minutes: i64 }
+
+priv fn took_minutes(it: state.SessionAim) -> i64 { state.minutes_between(it.started_at, it.ended_at.clone() ?? it.started_at) }
+
+/// Answers a call of `holyagent-cli aim`. `words` are the ones after `name`.
+priv fn aim_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
+    needs { RecordHost } fails { core.NotHere, std.sys.IoError, state.Damaged } {
+    let home = core.home_folder() ?? fail core.NotHere {}
+    match name {
+        "start" => {
+            let it = read_arguments(words, Takes { one: ["minutes"] }, 1)?
+            let text = state.stripped(it.id()?)
+            let minutes = count_in(it.said("minutes")?)?
+            if text.is_empty() || minutes > 999_999 { fail core.NotHere {} }
+            let made = state.start_aim(home, text, minutes, context.session)?
+            .Printed(toon_of(StartedView {
+                id: made.started.id.clone(),
+                last: [EndedRow { text: aim.text.clone(), said_minutes: aim.minutes, took_minutes: took_minutes(aim) } for aim in made.ended.slice(0, std.num.min(SHOWN_AIMS, made.ended.len()))],
+                open: [OpenRow {
+                    id: aim.id.clone(), text: aim.text.clone(), said_minutes: aim.minutes,
+                    so_far_minutes: state.minutes_between(aim.started_at, made.started.started_at),
+                } for aim in made.open],
+            }))
+        },
+        "end" => {
+            let aim = state.end_aim(home, read_arguments(words, Takes {}, 1)?.first(), context.session)? ?? fail core.NotHere {}
+            .Printed(toon_of(EndedView { id: aim.id.clone(), text: aim.text.clone(), said_minutes: aim.minutes, took_minutes: took_minutes(aim) }))
+        },
+        _ => fail core.NotHere {},
+    }
+}

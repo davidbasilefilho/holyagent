@@ -174,11 +174,11 @@ describe("the hooks", () => {
     generated.find((file) => file.path.endsWith("hooks/hooks.json"))?.content ?? "",
   ) as { hooks: Record<string, Array<{ matcher?: string }>> }
 
-  test("are four, as each one costs every session time", () => {
+  test("are few, as each one costs every session time", () => {
     expect(Object.entries(hooks).map(([event, groups]) => [event, groups.length])).toEqual([
       ["SessionStart", 1],
       ["UserPromptSubmit", 1],
-      ["PreToolUse", 1],
+      ["PreToolUse", 2],
       ["Stop", 1],
     ])
   })

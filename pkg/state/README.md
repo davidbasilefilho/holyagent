@@ -136,7 +136,7 @@ The name of a folder folds letters of the Latin blocks and ligatures to ASCII. O
 as circled or mathematical letters, count as separators; the record keeps its name, so both versions find it.
 
 `tests/both.test.ts` makes the same changes with both versions and compares the files, runs them at once and kills them.
-`tests/place.test.ts` does it for the modes, the sync, the hillclimbs and the notes, with clones and bare remotes.
+The `tests/place-*.test.ts` files do it for the modes, the sync, the hillclimbs and the notes, with clones and bare remotes.
 
 ## Hillclimbs
 

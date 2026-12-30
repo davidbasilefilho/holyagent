@@ -2,7 +2,7 @@
 namespace holyagent
 
 @derive(std.Json)
-priv struct NoteRow { id: str, text: str, path: str, project: str, intent: str, at: str }
+priv struct NoteRow { id: str, text: str, path: str, project: str, intent: str, written: str }
 
 @derive(std.Json)
 priv struct NoteRows { notes: Vec<NoteRow> }
@@ -10,8 +10,14 @@ priv struct NoteRows { notes: Vec<NoteRow> }
 @derive(std.Json)
 priv struct RemovedNote { removed: str }
 
-priv fn note_row(it: state.MachineNote) -> NoteRow {
-    NoteRow { id: it.id.clone(), text: it.text.clone(), path: it.path.clone() ?? "", project: it.project.clone(), intent: it.intent.clone() ?? "", at: it.at.clone() }
+/// A time as the clock of this machine shows it; a time nobody can read stays as it is.
+priv fn local_time(at: str) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    let moment = std.time.parse_rfc3339(at) catch { std.Malformed { .. } => return at.clone() }
+    std.time.format_civil(std.time.local(moment)?, "%Y-%m-%d %H:%M")
+}
+
+priv fn note_row(it: state.MachineNote) -> NoteRow needs { std.sys.Clock } fails { std.sys.IoError } {
+    NoteRow { id: it.id.clone(), text: it.text.clone(), path: it.path.clone() ?? "", project: it.project.clone(), intent: it.intent.clone() ?? "", written: local_time(it.at)? }
 }
 
 /// Answers a call of `holyagent-cli note`. `words` are the ones after `name`.
@@ -22,11 +28,11 @@ priv fn note_answer(context: core.Context, name: str, words: Vec<str>) -> Answer
             let it = read_arguments(words, Takes { one: ["path"] }, 1)?
             let text = it.id()?
             if state.stripped(text).is_empty() { fail core.NotHere {} }
-            .Printed(toon_of(note_row(context.add_note(core.NoteInput { text, path: it.value("path") })?)))
+            .Printed(toon_of(note_row(context.add_note(core.NoteInput { text, path: it.value("path") })?)?))
         },
         "list" => {
             let _ = read_arguments(words, Takes {})?
-            .Printed(toon_of(NoteRows { notes: [note_row(note) for note in core.list_notes()?] }))
+            .Printed(toon_of(NoteRows { notes: [note_row(note)? for note in core.list_notes()?] }))
         },
         "remove" => {
             let id = read_arguments(words, Takes {}, 1)?.id()?

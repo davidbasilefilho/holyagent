@@ -8,7 +8,7 @@ In Claude Code, HolyAgent runs three small programs at key moments of a session:
 | [`root-rules`](#root-rules)       | When you send a prompt, and before the tools a specialist may not use | Delivers late rules, update notices, and pause timestamps; limits T3 specialists |
 | [`stop-reminder`](#stop-reminder) | Main agent stops                                                      | Reminds the root of running specialists, unrecorded messages, or unsynced state  |
 
-A tool call is blocked only when a T3 specialist uses a tool it may not. Every hook has a 10-second timeout and exits quietly when nothing applies. A separate Git hook, [`commit-msg`](#commit-msg), checks plain `git commit` messages.
+A tool call is blocked only when a T3 specialist uses a tool it may not, or when the main agent would [wait long in the foreground](#long-waits). Every hook has a 10-second timeout and exits quietly when nothing applies. A separate Git hook, [`commit-msg`](#commit-msg), checks plain `git commit` messages.
 
 ## `session-start`
 
@@ -29,6 +29,7 @@ When the main agent finishes a turn while idle (no active background tasks or se
 
 In a T3 Code specialist thread, `stop-reminder` silently saves the specialist's final message so `assignment close --from-agent` can read it.
 
+- **Pause a session:** the agent runs `holyagent-cli session pause` when you tell it to stop or wait. No reminder wakes the session until its next message, which ends the pause.
 - **Snooze reminders for an Assignment:** `holyagent-cli assignment snooze <id> --stops <1..100> --user-answer <words>`.
 - **Park an Intent until later:** `holyagent-cli intent park [id] --reason <text> --user-answer <words>` (resume with `intent resume [id]`).
 
@@ -47,9 +48,15 @@ Nothing goes that changed in the last 3 days, and work trees in T3 Code's own fo
 - **T3 specialist threads:** injects specialist rules and blocks agent-launching, user-asking, and (for readers) file-editing tools.
 - **Plugin update notice:** when you send a prompt after Claude Code updates the plugin in the background, warns once per update that restarting loads the new version.
 
+### Long waits
+
+Claude Code hands your message to the agent only when the running command ends. So before a Bash command that contains `sleep`, and no other, a small script (`scripts/wait-lock.sh`) refuses a wait of ten seconds or more, or of two or more in a loop, and tells the main agent to run it in the background. Specialists and runs without a person (`claude -p`) may wait. Pi has no command in the background, so nothing is refused there.
+
 ### When you come back after a while
 
 When five minutes or more have passed since the last reply in your conversation, `root-rules` adds a single timestamp line showing the local time and how long you were away—for example: `Now 2026-12-27 14:33 (UTC-03:00) (3 hours 5 minutes since last reply).`
+
+Inside T3 Code, `root-rules` also counts the answers of 400 characters or more that came without a visual since the last one that had it, and says so from the second on: `The last 3 longer answers in this thread had no visual.`
 
 ## `commit-msg`
 
@@ -57,7 +64,7 @@ A Git hook (`scripts/holyagent.js hook commit-msg <message-file>`) that strips A
 
 ## On other hosts
 
-- **Pi:** HolyAgent's Pi extension handles session start, compaction, launch recording, workflow checks, stop reminders, pause timestamps, and update notices directly inside Pi ([Using HolyAgent on Pi](pi.md)).
+- **Pi:** HolyAgent's Pi extension handles session start, compaction, launch recording, workflow checks, stop reminders, pause timestamps, the count of longer answers without a visual in T3 Code, and update notices directly inside Pi ([Using HolyAgent on Pi](pi.md)).
 - **Antigravity (`agy`):** installs `agy-session-start` (plus `agy-tool-gate` for T3 specialist threads); the root runs `holyagent-cli status` itself.
 
 ### Codex hooks
@@ -66,7 +73,7 @@ HolyAgent installs no Codex hooks because Codex requires manual `/hooks` approva
 
 ## Under the hood: how the hooks start
 
-The hooks start with `sh scripts/start-hook.sh`, which runs the native program when it is ready and JavaScript otherwise. The program hands some cases to JavaScript: for `session-start`, those are cloud sessions, an unfinished setup or telemetry setup, and records that are damaged or must first be moved, renamed, or hidden from Git. The check before a tool starts with `sh scripts/specialist-lock.sh`, which ends at once outside a specialist's thread.
+The hooks start with `sh scripts/start-hook.sh`, which runs the native program when it is ready and JavaScript otherwise. The program hands some cases to JavaScript: for `session-start`, those are cloud sessions, an unfinished setup or telemetry setup, and records that are damaged or must first be moved, renamed, or hidden from Git. The check before a tool starts with `sh scripts/specialist-lock.sh`, which ends at once outside a specialist's thread. Neither it nor `wait-lock.sh` starts Bun for the main agent.
 
 JavaScript runs with `--no-env-file` and `empty-bunfig.toml`, which keep a repository's `.env` or `bunfig.toml` from altering hook behavior. `root-rules` has a small entry bundle of its own (`root-rules.js`), and [ahead-of-time builds](../maintain/aot-builds.md) start faster once downloaded.
 

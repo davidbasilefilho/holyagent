@@ -203,6 +203,7 @@ pub fn run(
         measure: asked.measure
         card: asked.card
         disk: asked.disk || is_install(name)
+        uses: asked.uses.clone()
         minutes: if asked.minutes.is_some() { asked.minutes } else { took.minutes }
         as_last_time: asked.minutes.is_none() && took.minutes.is_some()
         memory: took.memory
@@ -219,6 +220,8 @@ pub fn run(
     let before = Machine.cpu_times()
     let own_before = children_seconds()
     let end = follow(mut sleeper, call, .Some(path.clone()))?
+    // The command is done, so its code counts and not whether this is written.
+    let _ = (try renew_hold(directory, .Some(call.from.clone()))).ok()
     let seconds = (std.sys.Clock.now() - start).to_f64() / 1_000_000_000.0
     let minutes = seconds / 60.0
     let cores = Machine.cores()

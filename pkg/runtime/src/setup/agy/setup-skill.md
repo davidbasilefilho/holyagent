@@ -1,16 +1,22 @@
 ---
 name: setup
-description: Use when the user asks to finish, repair or review HolyAgent's setup for the Antigravity CLI (for example the root instructions are missing from a session or from a T3 Code thread), or to undo it. Previews and applies `holyagent setup agy`.
+description: Finish, repair, review, or undo HolyAgent setup for the Antigravity CLI (`agy`). Open this skill when setup needs attention, for example when the root instructions are missing from a session or a T3 Code thread.
 ---
 
-Run HolyAgent's Antigravity CLI setup with the installed `holyagent` command. It writes the HolyAgent plugin into the Antigravity configuration folder and records what it wrote. It never installs `agy`, never touches the account, the permissions or another plugin, and never changes a running session.
+# Antigravity CLI setup
 
-1. Preview first, always: `holyagent setup agy --dry-run`. It writes nothing. Show the report as printed. A line starting with `+` is a change setup would make, `=` is already in place, `~` is kept or needs the user, `-` is removed and `!` is a failed step.
-2. T3 Code gives each Antigravity account a folder of its own, which the plugin in `~/.gemini` does not reach. When the preview says such a folder exists without the plugin, ask the user whether to install it there too, and pass `--t3-code true` only when they choose it.
-3. Apply when the user asked to set up or repair HolyAgent, or authorizes the preview: run the same command without `--dry-run`.
-4. Report in one or two lines what changed and say that a new conversation is needed: the plugin does not change one that is already open. In a terminal, `agy --agent holyagent` starts with the root's own instructions; any other conversation is told to read them first.
-5. If `holyagent` is not on PATH, tell the user to install the HolyAgent package from its install guide instead of running another copy.
+`holyagent setup agy` writes the HolyAgent plugin into Antigravity's configuration folder and records what it wrote. It does not install `agy`, touch the account, permissions, or other plugins, or change a running session. If `holyagent` is not on the PATH, tell the person to install the package from its install guide and run no other copy.
 
-T3 Code's own settings: when a report the user asked for ends with a `~ t3 settings:` line, run `holyagent setup t3-code`, which lists the settings and writes nothing. Ask which ones to write with `ask_question`, several at once, with none chosen for them and with `cleanup` described by what it deletes. Then run it with `--settings <name>,<name>`; when they want none, say that nothing was written. `--undo` takes them back. In a repair the user did not ask for, leave the line alone.
+## Preview and apply
 
-State that setup is complete only from the output of `holyagent doctor` run in this session. To undo, run `holyagent settings set agy.enable false` when the user asks: it removes the files setup recorded while they are unchanged and names each one it keeps.
+Start with `--dry-run`: it writes nothing and shows what would change. Lines begin with `+` (a change), `=` (in place), `~` (kept or needs the person), `-` (removed), and `!` (failed). When the person asked for setup or a repair, run the same command without `--dry-run`, then reply in a line or two with what changed and that it holds from the next conversation. In a terminal, `agy --agent holyagent` starts with the root agent's instructions; any other conversation must be told to read them first. Setup counts as done only when `holyagent doctor` says so in this session.
+
+## T3 Code
+
+T3 Code gives each Antigravity account its own folder, which the plugin in `~/.gemini` does not reach. If the preview shows one without the plugin, ask the person; `--t3-code true` writes it there too.
+
+When a report the person asked for has a `~ t3 settings:` line, `holyagent setup t3-code` lists T3 Code settings without writing anything, `--settings <name>,<name>` writes those the person chooses, and `--undo` reverses them. Choose none for them, and describe `cleanup` by what it deletes. Leave `~ t3 settings:` alone in a repair the person did not ask for.
+
+## Undo
+
+When the person asks to undo setup, `holyagent settings set agy.enable false` removes files that setup recorded and nobody changed, and names each one kept.

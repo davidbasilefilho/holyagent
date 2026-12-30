@@ -137,6 +137,23 @@ const STARTED_BYTES = 80
 export const readStartedVersion = (sessionId: string): Effect.Effect<string | undefined> =>
   readMarker(startedOf(sessionId), STARTED_BYTES)
 
+/** The marker of a session its agent paused. */
+const pausedOf = (sessionId: string) => markerOf(`${sessionId}.paused`)
+
+/**
+ * Pauses a session: nothing HolyAgent does at the end of a turn wakes it until its next message.
+ * Fails when the marker folder is unusable. The caller checks the id with {@link isSessionId}.
+ */
+export const pauseSession = (sessionId: string) => writeMarker(pausedOf(sessionId), "paused")
+
+/** Whether a session is paused. The caller checks the id with {@link isSessionId}. */
+export const isPaused = (sessionId: string): Effect.Effect<boolean> =>
+  readMarker(pausedOf(sessionId), STARTED_BYTES).pipe(Effect.map((text) => text !== undefined))
+
+/** Ends the pause of a session, if it has one, because a message reached it. */
+export const endPause = (sessionId: string): Effect.Effect<void> =>
+  io(pausedOf(sessionId), () => rm(pausedOf(sessionId), { force: true })).pipe(Effect.ignore)
+
 /** The marker of a T3 Code thread, whose id is too long and has characters no file name takes. */
 const threadOf = (threadId: string) =>
   markerOf(`${createHash("sha256").update(threadId).digest("hex").slice(0, 32)}.thread`)

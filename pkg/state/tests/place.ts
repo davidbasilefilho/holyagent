@@ -1,7 +1,7 @@
 /**
  * Changes the place of the records, carries them, and changes hillclimbs and notes with the
- * JavaScript version, for `place.test.ts`. As a program, `place.ts <change> <input>` prints the
- * answer as `trial` does in Blood.
+ * JavaScript version, for `world.ts`. As a program, `place.ts <change> <input>` prints the answer
+ * as `trial` does in Blood.
  */
 import { Effect } from "effect"
 

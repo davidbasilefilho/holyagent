@@ -125,6 +125,21 @@ const message = (extra: Record<string, unknown> = {}) => ({
   prompt: "olá",
   ...extra,
 })
+const asked = { type: "user", message: { content: "e agora?" } }
+const said = (...content: ReadonlyArray<unknown>) => ({
+  type: "assistant",
+  timestamp: ago(MINUTE),
+  message: { content },
+})
+const long = { type: "text", text: "ção ".repeat(100) }
+const short = { type: "text", text: "ção ".repeat(99) }
+const render = { type: "tool_use", name: "mcp__t3-code__html_render", input: { height: 80 } }
+const sent = {
+  type: "tool_use",
+  name: "mcp__t3-code__send_to_user",
+  input: { message: "ção ".repeat(100) },
+}
+const inT3 = () => ({ T3CODE_THREAD_ID: "thread:1", CLAUDE_CODE_ENTRYPOINT: "t3-code" })
 const asRoot = { agent_type: "holyagent:holyagent" }
 
 /** A newer copy beside the running one, which Claude Code has marked as replaced. */
@@ -172,6 +187,33 @@ const CASES: Record<string, Case> = {
   "a message right after the reply": {
     payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
     prepare: transcript({ type: "assistant", timestamp: ago(4 * MINUTE) }),
+  },
+  "longer answers without a visual since the last one with it": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    env: inT3,
+    prepare: transcript(
+      asked,
+      said(render),
+      said(long),
+      asked,
+      said(long),
+      asked,
+      said(short),
+      asked,
+      said(sent),
+      { type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } },
+      said(short),
+      asked,
+    ),
+  },
+  "a longer answer without a visual after one with it": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    env: inT3,
+    prepare: transcript(asked, said(long), asked, said(long), said(render), asked, said(long)),
+  },
+  "longer answers without a visual outside T3 Code": {
+    payload: message({ ...asRoot, transcript_path: "$ROOT/log.jsonl" }),
+    prepare: transcript(asked, said(long), asked, said(long), asked),
   },
   "a transcript that is not there": {
     payload: message({ ...asRoot, transcript_path: "$ROOT/none" }),
@@ -293,6 +335,14 @@ const THREAD = {
     effort: "low",
     startedAt: "2026-01-02T03:04:05.000Z",
   },
+}
+
+/** A place whose session was paused with `holyagent-cli session pause`. */
+const paused = (prepare?: (root: string) => Promise<unknown>) => async (root: string) => {
+  await prepare?.(root)
+  const folder = join(root, "tmp", `holyagent-sessions-${process.getuid?.()}`)
+  await mkdir(folder, { recursive: true, mode: 0o700 })
+  await Bun.write(join(folder, "s1.paused"), "paused")
 }
 
 const STOPS: Record<string, Omit<Case, "hook">> = {
@@ -500,6 +550,7 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
     payload: stopping({ background_tasks: [{ id: "x" }] }),
     prepare: withState(),
   },
+  "a stop of a session its agent paused": { payload: stopping(), prepare: paused(withState()) },
   "a stop a reminder caused": {
     payload: stopping({ stop_hook_active: true }),
     prepare: withState(),
@@ -555,6 +606,18 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
             side.files[file] = text.replaceAll(/[0-9a-f]{12}/g, "KEY")
       expect(ours).toEqual(theirs!)
     })
+})
+
+test("a paused session gets no reminder until its next message", async () => {
+  const root = await place("paused")
+  await paused(withState())(root)
+  const stop = async () =>
+    (await run(root, true, { hook: "stop-reminder", payload: stopping() })).stdout
+  expect(await stop()).toBe("")
+  await run(root, true, {
+    payload: { hook_event_name: "UserPromptSubmit", session_id: "s1", prompt: "go on" },
+  })
+  expect(await stop()).toContain("additionalContext")
 })
 
 test("names the branches that wait only where the person keeps versions small", async () => {

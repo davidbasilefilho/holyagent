@@ -1,6 +1,7 @@
 import { VCS_COMMANDS } from "../vcs/commands.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
 import { AGY_SESSION_START, AGY_TOOL_GATE } from "./agy-session-hook.ts"
+import { AIM_COMMANDS } from "./aim.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import type { Profile } from "./engine.ts"
@@ -12,6 +13,7 @@ import { MIGRATE_COMMANDS } from "./migrate.ts"
 import { NOTE_COMMANDS } from "./note.ts"
 import { OVERVIEW_COMMANDS } from "./overview.ts"
 import { RENDER_COMMANDS } from "./render.ts"
+import { SESSION_COMMANDS } from "./session.ts"
 import { SETTINGS_COMMANDS } from "./settings.ts"
 import { SETUP_STATUS } from "./setup-status.ts"
 import { STATE_COMMANDS } from "./state.ts"
@@ -31,7 +33,9 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   ...HILLCLIMB_COMMANDS,
   ...ASSIGNMENT_COMMANDS,
   ...LEASE_COMMANDS,
+  ...AIM_COMMANDS,
   ...NOTE_COMMANDS,
+  ...SESSION_COMMANDS,
   ...ASSIGNMENT_SNOOZE_COMMANDS,
   ...OVERVIEW_COMMANDS,
   ...MACHINE_COMMANDS,

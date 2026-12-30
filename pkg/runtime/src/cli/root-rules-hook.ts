@@ -14,6 +14,7 @@ import {
 } from "@holyagent/core/setup/plugin-copy.ts"
 import {
   claimRulesDelivery,
+  endPause,
   isSessionId,
   readStartedVersion,
 } from "@holyagent/core/state/delivery.ts"
@@ -22,6 +23,7 @@ import { Clock, Effect, Option, Schema } from "effect"
 
 import { pauseLine } from "../hooks/elapsed.ts"
 import { versionChangeNotice } from "../hooks/version-notice.ts"
+import { transcriptVisualsLine } from "../hooks/visuals.ts"
 import { T3_RULES } from "../instructions/t3-code.ts"
 import type { Payload } from "./hook-payload.ts"
 import { bareContext, CLOUD_IDENTITY, ROOT_TAKEOVER } from "./sessioncontext.ts"
@@ -126,6 +128,29 @@ export const pauseNoticeFor = (transcript: unknown): Effect.Effect<string | unde
         return pauseLine(lastReply(new TextDecoder().decode(bytes)), yield* Clock.currentTimeMillis)
       }).pipe(Effect.orElseSucceed(() => undefined))
 
+/**
+ * How much of the end of a transcript is read for the last answers. Pictures a tool gave back are
+ * in it, so it is larger than the text alone would need.
+ */
+const ANSWERS_TAIL = 8 * 1024 * 1024
+
+/** The line of {@link transcriptVisualsLine}, in T3 Code only. Every failure reads as nothing to say. */
+const visualsNoticeFor = (
+  transcript: unknown,
+  env: Readonly<Record<string, string | undefined>>,
+): Effect.Effect<string | undefined> =>
+  typeof transcript !== "string" ||
+  !env.T3CODE_THREAD_ID ||
+  env.CLAUDE_CODE_ENTRYPOINT !== "t3-code"
+    ? Effect.succeed(undefined)
+    : Effect.gen(function* () {
+        const size = yield* Effect.sync(() => fileSize(transcript))
+        const bytes = yield* Effect.tryPromise(() =>
+          readByteRange(transcript, Math.max(0, size - ANSWERS_TAIL), size),
+        )
+        return transcriptVisualsLine(new TextDecoder().decode(bytes))
+      }).pipe(Effect.orElseSucceed(() => undefined))
+
 /** How a prompt starts that a program or another agent wrote, which the host gives as the person's. */
 const NOT_PERSON =
   /^\s*(?:\[T3 Code: |\[SYSTEM NOTIFICATION|<task-notification>|<system-reminder>|Delegated task|Update on pull request)/
@@ -193,13 +218,15 @@ const threadReply = (
  * The stdout of the `root-rules` hook for a payload: on the first prompt of a main thread that is
  * not the root and has not been given the rules, what {@link rootLead} gives as context, once per
  * session; on a prompt of any main thread, the root included, one line when the plugin was updated
- * since the session started, once per update (see {@link versionNoticeFor}), and one when the
- * prompt comes a while after the last reply (see {@link pauseNoticeFor}); the empty text, which
- * says nothing, for later prompts, a subagent, a payload with no usable session id and a root with
- * neither line to add. A thread `delegate_task` opened in T3 Code is answered by
- * {@link threadReply} instead, before a tool too. A prompt the person wrote is noted for the line
- * of the heavy work (see {@link noteMessage}). Both the CLI's `hook root-rules` and the plugin's
- * small entry (`root-rules-main.ts`) answer through here, so they cannot differ.
+ * since the session started, once per update (see {@link versionNoticeFor}), one when the prompt
+ * comes a while after the last reply (see {@link pauseNoticeFor}), and in T3 Code one when the last
+ * longer answers had no visual (see {@link visualsNoticeFor}); the empty text, which says nothing,
+ * for later prompts, a subagent, a payload with no usable session id and a root with no line to
+ * add. A thread `delegate_task` opened in T3 Code is answered by {@link threadReply} instead,
+ * before a tool too. A prompt the person wrote is noted for the line of the heavy work (see
+ * {@link noteMessage}). Any prompt ends the pause of `session pause`. Both the CLI's `hook
+ * root-rules` and the plugin's small entry (`root-rules-main.ts`) answer through here, so they
+ * cannot differ.
  */
 export const rootRulesReply = (
   payload: typeof Payload.Type,
@@ -213,6 +240,7 @@ export const rootRulesReply = (
   if (event !== "UserPromptSubmit" || !isMainThread(payload) || !isSessionId(sessionId))
     return Effect.succeed("")
   return Effect.gen(function* () {
+    yield* endPause(sessionId)
     yield* noteMessage(payload, env)
     // The late delivery is for a main thread that is not the root, once per session. A marker folder
     // that cannot be used (another account's, a link, read-only or full) must not fail each prompt:
@@ -224,6 +252,7 @@ export const rootRulesReply = (
         : undefined
     const notices = [
       yield* pauseNoticeFor(payload.transcript_path),
+      yield* visualsNoticeFor(payload.transcript_path, env),
       yield* versionNoticeFor(sessionId, env),
     ]
     const notice = notices.filter((text) => text !== undefined).join("\n\n") || undefined

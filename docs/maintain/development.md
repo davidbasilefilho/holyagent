@@ -113,8 +113,8 @@ If setup warns about legacy Lefthook launchers, locate them with `git rev-parse 
 
 All model-facing text starts from one shared source in `pkg/runtime/src/instructions/shared/` (`root.md`, `specialist.md`, and `skills/`), alongside `t3-code.md`. Before editing any model-facing instruction text, open the `instruction-writing` skill and read [pkg/runtime/AGENTS.md](../../pkg/runtime/AGENTS.md).
 
-1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Check the draft fact by fact without rewording it.
-2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording, following that family's `guide.md`.
+1. Have a strong writer draft new or rewritten text in a clean room with `mise run write:clean <brief> <output>`. It needs `bwrap` and a signed-in `agy`, hides HolyAgent and all rules from the writer, and fails when HolyAgent's text reached it. Given a path in the repository, it puts the text there and into `written.json`, and `scripts/written.test.ts` refuses a text changed by hand or longer than its limit. Check the draft fact by fact; what is wrong is mended in the brief.
+2. Edit `shared/` first. Add a family-specific override under `pkg/runtime/src/instructions/<family>/` (`claude-5.5`, `claude-5.6`, `kimi-k3.1`, `gpt-6`, `gpt-6.3`, `minimax-m4`, `glm-5.4`, `gemini-4`) only when a model family genuinely requires different wording; [Writing for each model family](model-families.md) has what the makers advise.
 3. Maintain skill discovery descriptions in `pkg/runtime/src/instructions/skill-catalog.ts`, the single source across all hosts.
 4. Run `mise run build` and compare the generated outputs across Claude Code (`pkg/integrations/claude/dist/`), Codex (`.agents/plugins/marketplace.json`, `pkg/integrations/codex/dist/`, `pkg/runtime/src/setup/codex/instructions/`), Antigravity (`pkg/runtime/src/setup/agy/instructions/` and deduplicated `pkg/runtime/src/setup/instructions.generated.json`), and Pi (`pkg/integrations/pi/dist/`, `dist-standalone/`).
 
@@ -146,6 +146,8 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 - **Memory:** on Linux in a systemd user session, all heavy commands share one ceiling: half of the memory, or all but 8 GiB on machines with 16 GiB or more. Within it, a command gets what is free when it starts, less 2 GiB for your own programs. Past that its own memory goes to swap, and in the end it is killed. A measurement gets no swap. A command starts beside others only when what it used the last time fits.
 - **Processor priority:** commands run at low priority so your own programs stay responsive, except with `--first` or `--measure`.
 - **Disk:** one job that mostly writes to the disk runs at a time: an install of dependencies, or anything started with `--disk`. On Linux, nothing new starts beside a running job while the disk is what everything waits for.
+- **A project first:** `lease hold --said <words>` keeps the machine for one project, also between its jobs, until it gives it back with `lease hold --end` or has had no heavy job for 2 hours. Every session sees it in `lease status`.
+- **Shared things:** `--uses <name>` is for something several sessions share, such as the agents' screen: one job that names it runs at a time, and nobody ends what another one uses.
 - **Special modes:** `--card` runs GPU work in its own slot alongside CPU jobs (requiring 2 GiB free memory); `--measure` runs exclusively with no other heavy jobs.
 - **Recovery and nesting:** stale locks clear once the holding process exits or goes silent for 30 seconds; nested leases start immediately when `HOLYAGENT_LEASE_HELD` is set.
 
@@ -171,7 +173,7 @@ Merged into `dev` first, the new version would make `next` skip one.
 
 - **`static`:** runs `verify:static` plus generated package and plugin drift checks.
 - **`tests` → `check`:** runs the Linux test suite across 4 shards; `check` passes once `static` and every shard pass.
-- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 2 shards; `macos` passes once both do.
+- **`macos-tests` → `macos`:** runs the OS-sensitive tests on macOS (Apple silicon) across 4 shards; `macos` passes once all do.
 - **`record`:** runs on pull requests only; keeps what the run tested, for [reuse](#reusing-a-validated-tree), once `check` and `macos` pass.
 - **`installers`:** packs `holyagent`, installs it with Bun and npm, and verifies both commands start.
 - **`branch-model`:** runs on pull requests only; rejects forks and bad titles, allows only this repository's `next` into `main`, and blocks work targeting a future version before the bump.
@@ -190,7 +192,7 @@ Merged into `dev` first, the new version would make `next` skip one.
 - **A new version:** when the root `package.json` changes only its version, the copies of that version elsewhere run only the tests that read it.
 - **`mise.toml`:** a changed task runs the tests that use it.
 - **Always run:** the tests that list the whole repository.
-- **Full suite:** pushes, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
+- **Full suite:** pushes of a tree no pull request run tested, pull requests into `main`, and any change to what every test runs on: other files at the root, `package.json` and `tsconfig.json` anywhere, `.github/`, tools and test tasks in `mise.toml`, the test runner scripts and what they import. A file outside the map, or a map that cannot be built, does the same.
 
 A test must name what it reads in a way the map can follow: an import, a path, or a folder written in the code. One that builds a path from outside data is not found.
 
@@ -198,7 +200,7 @@ With `--reuse`, a later push of the same pull request repeats the results of the
 
 ### Reusing a validated tree
 
-Green pull request runs that ran the full suite on both Linux and macOS, with no saved results, upload a `validated-tree-<tree>` artifact; every green one uploads `validated-merge-<base>-<head>`, for title or body edits. Subsequent pushes to `dev`, `next`, or `main` and release pull requests with an identical Git tree skip re-running `check`, `macos`, and `installers`. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
+Every green pull request run uploads a `tested-tree-<tree>` artifact, and one that ran the full suite on both Linux and macOS, with no saved results, also uploads `validated-tree-<tree>`. A later push, release pull request, or title edit with an identical Git tree skips re-running `check`, `macos`, and `installers`. Into `main` only `validated-tree` counts, so each release runs the full suite once; into `dev` and `next` either does. Forks are never reused, and a title edit that skips jobs loses pull request npm preview eligibility until the next push.
 
 ### Branch protection
 

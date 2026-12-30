@@ -24,6 +24,8 @@ Software, references, and design skill inspirations used by HolyAgent, with thei
 
 ## Design skill sources
 
+`3d-design` is an original text. Its facts come from published tests by The Blenderender, AI Dev Challenge, Brandon Lerry, The David Shutt, Ben Davis, Nerd Snipe and Theo, watched in December 2026.
+
 `common-design`, `gui-design`, and `tui-design` (`pkg/runtime/src/instructions/shared/skills/`) are original rewrites inspired by the sources below. Anthropic's `frontend-design` (Apache-2.0) was embedded through 0.2.1 and replaced by rewritten rules from 0.2.2 onward. Audit/restraint concepts are adapted from [unslop](https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/skills/unslop/SKILL.md) by Damir Sokolovsky ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) without including its scripts or assets.
 
 | Source                                                                                                                                                                                                                        | Inspired                                                | License                     |

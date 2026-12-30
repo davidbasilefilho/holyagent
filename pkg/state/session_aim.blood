@@ -1,0 +1,78 @@
+/// What a session said it would deliver and in how many minutes, beside when it began and ended. This says how the
+/// person works, so it stays beside the notes of the machine and never enters the records.
+namespace state
+
+@derive(Eq, Show, std.Json)
+@std.Json(rename_all: "camelCase", deny_unknown_fields)
+pub struct SessionAim {
+    pub id: str
+    /// What will be there at the end.
+    pub text: str
+    pub minutes: u64
+    /// The session that began it, where the host names one.
+    @std.Json(omit_empty)
+    pub session: Option<str>
+    pub started_at: str
+    /// Absent while the work goes on, and when nobody said that it ended.
+    @std.Json(omit_empty)
+    pub ended_at: Option<str>
+}
+
+/// How many ended aims are kept.
+priv const KEPT_AIMS: u64 = 20
+
+/// After this long an aim that nobody ended was forgotten, and says nothing about how long work takes.
+priv const FORGOTTEN_MINUTES: i64 = 24 * 60
+
+priv fn aim_file(home: str, id: str) -> str { std.path.join(home, ".holyagent/aims/$id.json") }
+
+/// The aims of the machine: those that ended, the last one first, and those that did not.
+priv struct SessionAims { ended: Vec<SessionAim>, open: Vec<SessionAim> }
+
+priv fn session_aims(home: str) -> SessionAims needs { std.sys.Fs } fails { std.sys.IoError, Damaged } {
+    let aims = SessionAims { ended: [], open: [] }
+    for entry in entries(std.path.join(home, ".holyagent/aims"))? {
+        if !entry.name.starts_with("aim-") || !entry.name.ends_with(".json") { continue }
+        if read_json<SessionAim>(aim_file(home, entry.name[..entry.name.len() - 5]))? is .Some(aim) {
+            if aim.ended_at.is_some() { aims.ended.push(aim) } else { aims.open.push(aim) }
+        }
+    }
+    aims.ended.sort_by { a, b => std.Ord.cmp("${b.ended_at ?? ""} ${b.id}", "${a.ended_at ?? ""} ${a.id}") }
+    aims.open.sort_by { a, b => std.Ord.cmp(b.id, a.id) }
+    aims
+}
+
+/// The minutes between two moments of the records.
+pub fn minutes_between(start: str, end: str) -> i64 { in_minutes(moment_ns(end) - moment_ns(start)) }
+
+/// A new aim with the ended ones of the machine, the last one first, and those that its session did not end.
+pub struct AimStart { pub started: SessionAim, pub ended: Vec<SessionAim>, pub open: Vec<SessionAim> }
+
+/// Begins an aim now. What is too old to tell anything is removed.
+pub fn start_aim(
+    home: str, text: str, minutes: u64, session: Option<str>,
+) -> AimStart needs { std.sys.Fs, std.sys.Clock, std.sys.Random } fails { std.sys.IoError, Damaged } {
+    let aims = session_aims(home)?
+    let started = SessionAim { id: new_id("aim")?, text: text.clone(), minutes, session: session.clone(), started_at: now_text(), ended_at: .None }
+    write_json(aim_file(home, started.id), started)?
+    let old = [aim.id.clone() for aim in aims.ended.slice(std.num.min(KEPT_AIMS, aims.ended.len()), aims.ended.len())]
+    let own: Vec<SessionAim> = []
+    for aim in aims.open {
+        if minutes_between(aim.started_at, started.started_at) > FORGOTTEN_MINUTES { old.push(aim.id.clone()) }
+        else if session.is_some() && aim.session == session { own.push(aim.clone()) }
+    }
+    for id in old { let _ = (try remove(aim_file(home, id))).ok() }
+    AimStart { started, ended: aims.ended.clone(), open: own }
+}
+
+/// Ends the aim `id` now, or the last one that `session` began. Nothing when none that goes on is meant: one that ended
+/// keeps its time.
+pub fn end_aim(
+    home: str, id: Option<str>, session: Option<str>,
+) -> Option<SessionAim> needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError, Damaged } {
+    let open = session_aims(home)?.open
+    let aim = open.find { aim => if id is .Some(wanted) { aim.id == wanted } else { session.is_some() && aim.session == session } } ?? return .None
+    aim.ended_at = .Some(now_text())
+    write_json(aim_file(home, aim.id), aim)?
+    .Some(aim)
+}

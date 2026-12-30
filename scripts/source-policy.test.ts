@@ -81,7 +81,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "pkg/core/src/config/load.ts": { count: 1, reason: LEAF },
   "pkg/core/src/lease/conversation.ts": { count: 1, reason: LEASE_FILE },
-  "pkg/core/src/lease/lease.ts": { count: 3, reason: LEASE_FILE },
+  "pkg/core/src/lease/lease.ts": { count: 4, reason: LEASE_FILE },
   "pkg/core/src/pi/journal.ts": { count: 1, reason: HOST_FILE },
   "pkg/core/src/setup/channel.ts": { count: 1, reason: PARTIAL },
   "pkg/core/src/setup/council.ts": { count: 1, reason: PARTIAL },
@@ -134,6 +134,10 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "pkg/runtime/src/cli/version.ts": { count: 1, reason: PACKAGE_JSON },
   "pkg/runtime/src/hooks/pi-context.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/hooks/version-notice.ts": { count: 1, reason: PACKAGE_JSON },
+  "pkg/runtime/src/hooks/visuals.ts": {
+    count: 1,
+    reason: "reads a line of the host's transcript, whose other fields are the host's own",
+  },
   "pkg/runtime/src/native/program.ts": {
     count: 1,
     reason:
@@ -168,7 +172,6 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "scripts/benchmark/metrics.ts": { count: 11, reason: TOOL_OUTPUT },
   "scripts/benchmark/preflight.ts": { count: 5, reason: TOOL_OUTPUT },
   "scripts/benchmark/store.ts": { count: 1, reason: PARTIAL },
-  "scripts/benchmark/types/tui/replay.ts": { count: 1, reason: LEAF },
   "scripts/bump-version.ts": { count: 1, reason: LEAF },
   "scripts/commit-title.ts": { count: 1, reason: LEAF },
   "scripts/history/collect.ts": { count: 1, reason: CALLER },

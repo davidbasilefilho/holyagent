@@ -21,7 +21,7 @@ Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist
 
 `visual` and `inspector` have no `light` tier. Agent names are `holyagent:<tier>-<kind>` on Claude Code, `<tier>-<kind>` on Pi, and `holyagent-<tier>-<kind>` on Codex and `agy`; the Assignment brief tells the specialist its specific role. Visual reviews (`Reviewer.visual`) always run as an `inspector` so the reviewer cannot edit the files it is judging. A new `Worker.implementation` draft dispatched without `--decides` moves to `Worker.mechanical` (`light`) and prints why; pass `--decides "<what to judge>"` to keep `default` and append that text to the brief's objective.
 
-A dispatch can also say how long the work should take, with `--minutes <n>`. The brief then carries that aim and the time it is read, and `assignment close` prints how long the work took beside it. The aim stops nothing: a specialist that needs longer reports what is done and what is left instead of rushing.
+A dispatch also says how long the work should take: the number given with `--minutes <n>`, or one from past work. That is the middle time of the last 20 finished Assignments of the same role task plus a quarter, once at least 5 have finished; before that there is no aim. The `aim` line of the answer says where the number came from. The brief then carries that aim and the time it is read, and `assignment close` prints how long the work took beside it. The aim stops nothing: a specialist that needs longer reports what is done and what is left instead of rushing.
 
 ### How tiers map on Pi, Codex, and `agy`
 

@@ -1,4 +1,5 @@
-import { lstat, readFile } from "node:fs/promises"
+import { lstat, readdir, readFile, rm } from "node:fs/promises"
+import { join } from "node:path"
 
 import { Effect, Schema } from "effect"
 
@@ -73,6 +74,36 @@ export interface File {
 /** Whether something is at `path`, a broken link included. */
 export const exists = (path: string) =>
   io(path, () => lstat(path)).pipe(
+    Effect.as(true),
+    Effect.catchIf(
+      (error) => hasCode(error.cause, "ENOENT"),
+      () => Effect.succeed(false),
+    ),
+  )
+
+/** The files of `folder` whose name matches, read by {@link readJson}; none when there is no folder. */
+export const readJsonFiles = <S extends Schema.Decoder<unknown>>(
+  schema: S,
+  folder: string,
+  name: RegExp,
+) =>
+  Effect.gen(function* () {
+    const names = yield* io(folder, () => readdir(folder)).pipe(
+      Effect.catchIf(
+        (error) => hasCode(error.cause, "ENOENT"),
+        () => Effect.succeed([]),
+      ),
+    )
+    const read = yield* Effect.forEach(
+      names.filter((entry) => name.test(entry)),
+      (entry) => readJson(schema, join(folder, entry)),
+    )
+    return read.filter((value) => value !== undefined)
+  })
+
+/** Removes a file; false when there is none. */
+export const removeFile = (path: string) =>
+  io(path, () => rm(path)).pipe(
     Effect.as(true),
     Effect.catchIf(
       (error) => hasCode(error.cause, "ENOENT"),

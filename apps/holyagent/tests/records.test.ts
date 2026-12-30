@@ -568,6 +568,57 @@ test("where the records are, the way to their remote and the notes of the machin
   expect(mode.told[0]?.stdout).toContain("local")
 })
 
+test("an aim of a session is ended and shown in the next one, also to another session", async () => {
+  const other = { env: { CLAUDE_CODE_SESSION_ID: "s2" } }
+  const aim = (id: string, more: Readonly<Record<string, unknown>>) => ({
+    [`../home/.holyagent/aims/${id}.json`]: `${JSON.stringify({ id, text: id, minutes: 5, ...more }, null, 2)}\n`,
+  })
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+  const { told, left } = await both([
+    call("aim start '  the login page ' --minutes 30", { as: "one" }),
+    call("aim start 'its tests' --minutes=5", { as: "two" }),
+    call("aim end"),
+    call("aim start 'the docs' --minutes 7", other),
+    handed("aim end $two", other),
+    call("aim end $one", other),
+    handed("aim end", { env: { CLAUDE_CODE_SESSION_ID: "" } }),
+    call("aim start more --minutes 1", {
+      env: { CLAUDE_CODE_SESSION_ID: "s3" },
+      files: {
+        ...aim("aim-old-forgotten", { session: "s3", startedAt: ago(1500) }),
+        ...aim("aim-old-open", { session: "s3", startedAt: ago(90.2) }),
+        ...Object.assign(
+          {},
+          ...Array.from({ length: 21 }, (_, i) =>
+            aim(`aim-old-${i}`, {
+              startedAt: ago(200 + i),
+              endedAt: ago(100 + 2 * i),
+            }),
+          ),
+        ),
+      },
+    }),
+    handed("aim start x"),
+    handed("aim start ' ' --minutes 3"),
+    handed("aim start x --minutes 0"),
+    handed("aim start x --minutes 1000000"),
+  ])
+  expect(told[0]?.stdout).toMatch(/^id: \S+\n$/)
+  expect(told[1]?.stdout).toContain("the login page,30,0")
+  expect(told[3]?.stdout).toContain("its tests,5,0")
+  expect(told[3]?.stdout).not.toContain("open")
+  expect(told[5]?.stdout).toContain("saidMinutes: 30\ntookMinutes: 0")
+  expect(told[7]?.stdout).toContain("aim-old-open,aim-old-open,5,90")
+  expect(told[7]?.stdout).toContain("aim-old-0,5,100")
+  // The one that goes on, and those of the last 20 that ended which are not of this test's calls.
+  const old = Object.keys(left["notes"] as object).filter((name) => name.includes("old"))
+  expect(old.toSorted()).toEqual(
+    ["open", ...Array.from({ length: 18 }, (_, i) => i)]
+      .map((name) => `aims/aim-old-${name}.json`)
+      .toSorted(),
+  )
+})
+
 test("carries the branch of the records to its remote and back", () =>
   both(
     [

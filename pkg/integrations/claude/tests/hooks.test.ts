@@ -351,6 +351,7 @@ describe("the hooks as the host runs them", () => {
         "hook.js",
         "hook.bundle.js",
         "specialist-lock.sh",
+        "wait-lock.sh",
         "root-rules.js",
         "root-rules.bundle.js",
         "empty-bunfig.toml",
@@ -440,6 +441,42 @@ describe("the hooks as the host runs them", () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  test("a long wait in the foreground is refused where the person writes, and nothing else is", async () => {
+    const entry = (await entries()).find(({ name }) => name.endsWith("wait-lock.sh"))
+    if (entry === undefined) throw new Error("no lock")
+    const refused = async (
+      command: string,
+      input: Readonly<Record<string, unknown>> = {},
+      payload: Readonly<Record<string, unknown>> = {},
+      env: Record<string, string> = {},
+    ) => {
+      const call = { ...payload, tool_name: "Bash", tool_input: { command, ...input } }
+      const { stdout, stderr, code } = await spawnLikeHost(entry, await freshPlugin(), call, env)
+      expect({ stderr, code }).toEqual({ stderr: "", code: 0 })
+      return stdout.includes('"permissionDecision":"deny"')
+    }
+    for (const long of [
+      "sleep 45; gh pr checks 1",
+      "cd here\nsleep 2m",
+      "until test -f x\ndo\n\tsleep 5\ndone",
+    ])
+      expect(await refused(long), long).toBe(true)
+    for (const short of [
+      "sleep 5",
+      "until test -f x; do sleep 0.5; done",
+      "sleep 1; echo 45",
+      "kill 1; for i in {1..25}; do pgrep x || break; sleep 1; done; pkill y; sleep 4\necho z",
+      "echo 'wait for it while it ends'; sleep 4",
+    ])
+      expect(await refused(short), short).toBe(false)
+    expect(await refused("sleep 45", { run_in_background: true })).toBe(false)
+    expect(await refused("sleep 45", {}, { agent_id: "a1" })).toBe(false)
+    expect(await refused("sleep 45", {}, {}, { CLAUDE_CODE_ENTRYPOINT: "sdk-cli" })).toBe(false)
+    expect(await refused("sleep 45", {}, {}, { T3CODE_THREAD_ID: `${CHILD_THREAD}one` })).toBe(
+      false,
+    )
   })
 
   test("the project's .env and bunfig.toml cannot change the CLI when the hook starts bun", async () => {

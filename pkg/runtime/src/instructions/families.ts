@@ -3,8 +3,8 @@ import { join } from "node:path"
 
 /**
  * The model families HolyAgent serves. All of them read the text of {@link SHARED_FOLDER}; the
- * folder of a family holds only the files that have to differ for it, at the same paths, and its
- * `guide.md`, the vendor's prompting guidance for whoever writes one.
+ * folder of a family, when it has one, holds the files that have to differ for it, at the same
+ * paths. docs/maintain/model-families.md has what the makers advise whoever writes one.
  */
 export const FAMILIES = [
   "claude-5.5",

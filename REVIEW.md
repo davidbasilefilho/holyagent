@@ -1,27 +1,31 @@
 # Review
 
-How to review a pull request in this repository. `AGENTS.md` holds the rules the code follows; this file says what a review looks for and how it reports.
+Read this together with `AGENTS.md`, which holds the rules the code follows.
 
-## What counts as a serious failure
+## What holds a pull request
 
-Report these, and hold the PR until each is fixed or answered:
+Hold the pull request until each issue below is fixed or answered:
 
-- Behavior that is wrong or incomplete for the case the PR claims to handle, an error path left unhandled, or existing behavior that breaks.
-- A fix with no regression test that fails without it, or a test weakened, skipped or deleted to get green. When an existing test changes, the PR says why.
-- A Bun-specific path in code that also runs on Node (the runtime layer in `pkg/core/src/platform/`, the Pi bundle, the CLI) with no `*.node.test.ts` case that runs it on both runtimes.
-- Runtime or CLI source that handles failures with try/catch, `new Promise`, Promise statics or async functions instead of Effect and tagged errors, or a data boundary decoded without Effect Schema and `onExcessProperty: "error"`.
-- A change to a published skill or the instructions HolyAgent distributes made in one integration instead of the shared text in `pkg/runtime/src/instructions/shared/`, or shipped without the rebuilt plugin.
-- A hand edit of something only a tool may write: the version outside the root `package.json`, `bun.lock` or `mise.lock`, a dependency pin, the routing data or the API price table.
-- A workflow that runs untrusted input with write access, an external action not pinned to a full commit SHA, or `contents: write` given to a job that does not tag or release.
-- A security problem: a secret in the tree, a token or credential reaching a log or a third party, a check that can be bypassed, or a write outside the place the code means to write.
-- Process words in commit or PR text (agents, sessions, "the user") or a title outside the format in `AGENTS.md`.
+- Behavior is wrong or incomplete for the case the pull request claims to handle, or existing behavior breaks.
+- A test is weakened, skipped, or deleted to get green, or changed without the reason in the pull request. A fix for a breakage that matters has no test that would show it again.
+- Code that also runs on Node (`pkg/core/src/platform/`, the Pi bundle, or the CLI) has a path that only works on Bun without a `*.node.test.ts` case.
+- Runtime or CLI code handles failures without Effect and tagged errors, or decodes outside data without Effect Schema and `onExcessProperty: "error"`.
+- A change to distributed instructions is made in one integration and not in `pkg/runtime/src/instructions/shared/`, or is shipped without the rebuilt plugin.
+- Anything that only a tool may write is edited by hand.
+- A workflow runs untrusted input with write access, uses an outside action not pinned to a full commit SHA, or sets `contents: write` in a job that does not tag or release.
+- There is a security problem: a secret in the tree, a credential that reaches a log or someone else, a check that can be bypassed, or a write outside the intended place.
+- The text of a commit or pull request contains words about agents, sessions, or "the user".
 
-## What to leave out
+## CI
 
-CI already runs the type check, lint, format check, the full test suite, the dependency-range, version, workflow-pin and commit-title tests, and the macOS and installer jobs. Do not repeat what they report; read their result instead.
+CI runs types, lint, format, the full tests, versions, pins, titles, macOS, and the installers. Read those results and do not repeat them.
 
-## How to report
+## Reporting
 
-- Back every finding with a file and line, and with the input or trace that shows the failure. A finding without that proof is a question, not a blocker.
-- Give at most five nits (naming, wording, a simpler form), marked as nits. They never hold the PR.
-- On a re-review, read only what changed since the last reviewed head and the findings still open; do not reopen what was settled.
+A finding must state a file and line along with the input or trace that shows the failure. Without that proof, it is a question and holds nothing.
+
+Keep nits to at most five and mark them as nits. Nits never hold the pull request.
+
+## Follow-up reviews
+
+A second review reads only what changed since the last reviewed commit and the findings still open. What was settled stays settled.

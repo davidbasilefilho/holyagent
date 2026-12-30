@@ -25,6 +25,7 @@ interface Request {
   readonly measure?: boolean
   readonly card?: boolean
   readonly disk?: boolean
+  readonly uses?: string
   readonly minutes?: number
 }
 
@@ -208,6 +209,19 @@ describe.each(PAIRS)("%s first, then %s", (one, other) => {
     },
   )
 
+  test("one job at a time uses a shared thing, and others go on", async () => {
+    const first = await start(one, "first", { uses: "agents-screen" })
+    await runs(first)
+    const second = await start(other, "second", { uses: "agents-screen" })
+    await waits(second)
+    const beside = await start(other, "beside", { uses: "another" })
+    await runs(beside)
+    await beside.end()
+    expect(await isServedAfter(second, first)).toContain(
+      "waiting for agents-screen, which one job uses at a time",
+    )
+  })
+
   test("a job on the card takes no slot of the processor", async () => {
     const card = await start(one, "card", { card: true }, { slots: 1 })
     await runs(card)
@@ -265,6 +279,28 @@ describe.each(PAIRS)("%s first, then %s", (one, other) => {
     for (const job of [first, older, spoken]) await job.end()
     await Promise.all([older.job.exited, spoken.job.exited])
     expect(await log()).toEqual(["first", "spoken", "older"])
+  })
+
+  test("a project that goes first keeps the machine between its jobs, until it gives it back", async () => {
+    await mkdir(join(base, "work/chosen/.git"), { recursive: true })
+    const words = ["hold", "--said", "that one first"]
+    expect(await ask("JavaScript", words, "chosen")).toContain("project: chosen")
+    const kept = await start(other, "kept", { first: true })
+    await waits(kept)
+    const own = await start(one, "own", {}, { folder: "chosen" })
+    await runs(own)
+    await own.end()
+    expect(await own.job.exited).toBe(0)
+    await expect(ask("JavaScript", ["hold", "--end"], "another")).rejects.toThrow()
+    await Bun.sleep(200)
+    expect(await log()).toEqual(["own"])
+    await ask("JavaScript", ["hold", "--end"], "chosen")
+    await runs(kept)
+    await kept.end()
+    expect(await kept.job.exited).toBe(0)
+    expect(await kept.said).toContain(
+      "waiting for chosen, which the user put first (“that one first”)",
+    )
   })
 
   test("a turn that one keeps holds back the other, and is taken over in its folder", async () => {
