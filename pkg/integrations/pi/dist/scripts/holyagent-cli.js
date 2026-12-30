@@ -33670,35 +33670,39 @@ description: "Build and refine 3D models, characters, scenes, and animation in B
 
 # 3D Design
 
-## Purpose, Concept, and Evidence
+## Purpose and direction
 
-How a work will be used and seen governs its form, density, material, light, and method, so settle that first. A still, a full turnaround, a timed shot with known distance and light, a game, an animation, or a print each demands different care; one angle can look finished while the model is unusable, and detail belongs where something is seen large, close, and long while distant parts stay simple. Choose an idea for the brief rather than habitual motifs, exploring options that differ in form, not only color.
+How a work is used and seen\u2014as a still, from all sides, in a shot with set distance, time, and light, a game, animation, or print\u2014settles its form, density, material, light, and method, so decide that first. A render from one angle can look finished while the model is unusable, and detail should match how large, close, and long something appears, keeping distant parts simple.
 
-Work from real-world evidence rather than memory: gather reference for the whole subject, close surfaces, and footage for moving things, state what defines it, and compare at matching angle and size. Check generated references against real measurements because they bring their own errors. Treat software the same way, since 3D tools change several times a year and memory lags behind the installed version; check the release and read its notes and manual for what the work needs before choosing a method, as something new may replace hand-built work.
+Left to habit, you repeat favourite motifs, so choose a design idea for this work and try alternatives differing in form, not only colour.
 
-## Form and Consistent Finish
+## References and tools
 
-Dense geometry does not create form, as when an organic shape of 145,000 faces spread over a smoothed tube looked poorer than a mechanical one of 5,700. Establish silhouette and proportion first, then volumes, landmarks, and how parts grow or join, leaving surface detail for last. Judge each stage in neutral grey from reference angles before advancing, since texture or bump cannot replace missing form and extra subdivision smooths errors. When form fails, the modeling method is usually why, so change to one suited to the subject instead of tuning numbers, or use a human-made asset under an allowed license, with its use stated, when that fits better. Inspect the mesh alongside renders, because a good image hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over light meshes.
+Real-world references decide much of the result: gather the whole subject, close material views, and footage for anything moving. Name what makes the subject itself, compare your work at matching angle and scale, and verify generated references against real measurements since they introduce errors of their own.
 
-Viewers see the whole and notice its weakest part, which lowers the rest, so elements seen alike need equal care in form, material, light, and movement. Compare them side by side and raise the weakest before improving the best. Shared procedural materials and geometry systems help by letting one base serve many parts, vary without repeating, and change late.
+Because 3D software changes several times a year, memory trails the installed version. Check the version and read its release notes and manual for the task before choosing a method, as something newer may replace hand-built work.
 
-## Material, Light, and Rendering
+## Form and even finish
 
-Material and light are part of form: real surfaces vary across scales from how they were made, used, aged, or wetted, shifting in roughness as much as color, whereas one flat value reads as plastic. Light shows what matters in each shot, and choosing what stays dark matters as much because even light from everywhere flattens volume; study how photographers light that mood.
+Polygons are not form, as when a 145,000-face organic figure looked poorer than a 5,700-face mechanism because its faces lay evenly over a smoothed tube. Set silhouette and proportion first, then volumes, landmarks, and how parts grow or join, and surface detail last, judging each stage in neutral grey from reference angles before advancing. Painted or bump detail cannot replace missing form, and extra subdivision only smooths errors. When form fails, the construction method is usually the cause, so choose another suited to the subject instead of tuning numbers; a licensed human-made asset with its use stated may serve better. Inspect the mesh beside the render, because shading hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over a light mesh.
 
-Know what the renderer computes, because fast methods omit what lies outside the frame, behind objects, or through transparent layers, and helper lights can appear where physical objects should. Verify that reflections, shadows, indirect light, and haze match what is truly there. Where a shot depends on them, compare methods on that frame by picture and time before committing the whole, since a costlier method on a few shots can be cheaper than repairing a fast one.
+Viewers read the whole and notice its weakest part, which lowers the rest. Give elements seen alike equal care across form, material, light, and movement, comparing side by side and lifting the weakest before refining the best. Shared procedural materials and geometry systems let one sound base serve many parts with variation and stay easy to revise late.
 
-## Movement
+## Material, light, and movement
 
-Movement belongs to the whole body: it has a cause and weight, and travels through connected parts with delay so nothing stays rigid while its neighbor moves. Judge animation at real speed, and judge interactive work by playing it.
+Material and light belong to form. Real surfaces vary across scales in roughness as much as colour from how they were made, used, aged, or wetted, while flat values look like plastic. Light shows what matters in each shot, and what stays dark counts just as much, because even light flattens; study how photographers light that mood.
 
-## Working While Changes Are Cheap
+Fast renderers omit what sits outside the frame, behind surfaces, or through transparency, and helper lights can appear where a physical source belongs. Verify that reflections, shadows, indirect light, and haze show what is really there; where a shot depends on them, compare methods on that frame by image and time first, as a slower method for a few shots can cost less than patching a fast one.
 
-Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for quick previews or simple scenes and Blender for deeper control, and test one element alone while iteration is fast. Keep one session open or render several views per run, since startup and loading can cost more than checking; combine views into one image no larger than the question needs, because every image you read stays in context and costs again. Find early what slows a heavy frame by disabling parts one at a time, as when an unseen shadow took 16 of 19 seconds per frame, weigh technical work against the aim, and close started processes to free memory.
+Movement belongs to the whole body, driven by cause and weight, travelling with delay so no part stays rigid beside a moving neighbour. Judge motion at real speed, and judge interactive work by playing it.
 
-## Reviewing as a Stranger
+## Working cheaply
 
-Recognizing a subject does not mean the work succeeds, so review it at final size and light, from several sides and close up. Look first where people are hardest to fool, such as living bodies, faces, hands, weight, and fluids, then name what is weak and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach reproduces the fault. A separate reviewer who sees the reference beside the render catches what the maker overlooks. Most quality comes in the first full round while late polishing can cost four times as much and lose what worked, so keep versions, compare side by side, and stop when a round adds nothing the aim needs, but never while one element stays plainly weaker than its neighbors.
+Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for light previews and simple scenes and Blender for deeper control. Test one element on its own at small scale first. Keep one session open or render many views in one run, since startup and loading can cost more than rendering. Every image you read stays in context and costs again, so size and crop it for the question: modest combined views answer layout and timing, while form, joins, surface, and faults need close or cropped full-size views. Never skimp on detail that decides a question; the waste is a large image for a small question. Find early what slows a heavy frame by switching parts off one by one, as in a sequence where an unseen shadow took 16 of 19 seconds per frame. Weigh heavy technical work against the aim, and close processes you started to protect memory.
+
+## Review and stopping
+
+A subject can be recognisable and still look poor. Review as a stranger at final size and light, from several sides and up close, name what is weak, and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach repeats the fault. Check first where people are hardest to fool: living bodies, faces, hands, weight, and fluids. A separate reviewer comparing reference and render catches what the maker overlooks. Most quality arrives in the first full pass, while late polishing can cost four times as much and lose what worked; keep versions, compare side by side, and stop when a pass adds nothing the aim needs, though never while one element stays plainly weaker than its neighbours.
 `
     },
     {
@@ -34607,35 +34611,39 @@ description: "Build and refine 3D models, characters, scenes, and animation in B
 
 # 3D Design
 
-## Purpose, Concept, and Evidence
+## Purpose and direction
 
-How a work will be used and seen governs its form, density, material, light, and method, so settle that first. A still, a full turnaround, a timed shot with known distance and light, a game, an animation, or a print each demands different care; one angle can look finished while the model is unusable, and detail belongs where something is seen large, close, and long while distant parts stay simple. Choose an idea for the brief rather than habitual motifs, exploring options that differ in form, not only color.
+How a work is used and seen\u2014as a still, from all sides, in a shot with set distance, time, and light, a game, animation, or print\u2014settles its form, density, material, light, and method, so decide that first. A render from one angle can look finished while the model is unusable, and detail should match how large, close, and long something appears, keeping distant parts simple.
 
-Work from real-world evidence rather than memory: gather reference for the whole subject, close surfaces, and footage for moving things, state what defines it, and compare at matching angle and size. Check generated references against real measurements because they bring their own errors. Treat software the same way, since 3D tools change several times a year and memory lags behind the installed version; check the release and read its notes and manual for what the work needs before choosing a method, as something new may replace hand-built work.
+Left to habit, you repeat favourite motifs, so choose a design idea for this work and try alternatives differing in form, not only colour.
 
-## Form and Consistent Finish
+## References and tools
 
-Dense geometry does not create form, as when an organic shape of 145,000 faces spread over a smoothed tube looked poorer than a mechanical one of 5,700. Establish silhouette and proportion first, then volumes, landmarks, and how parts grow or join, leaving surface detail for last. Judge each stage in neutral grey from reference angles before advancing, since texture or bump cannot replace missing form and extra subdivision smooths errors. When form fails, the modeling method is usually why, so change to one suited to the subject instead of tuning numbers, or use a human-made asset under an allowed license, with its use stated, when that fits better. Inspect the mesh alongside renders, because a good image hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over light meshes.
+Real-world references decide much of the result: gather the whole subject, close material views, and footage for anything moving. Name what makes the subject itself, compare your work at matching angle and scale, and verify generated references against real measurements since they introduce errors of their own.
 
-Viewers see the whole and notice its weakest part, which lowers the rest, so elements seen alike need equal care in form, material, light, and movement. Compare them side by side and raise the weakest before improving the best. Shared procedural materials and geometry systems help by letting one base serve many parts, vary without repeating, and change late.
+Because 3D software changes several times a year, memory trails the installed version. Check the version and read its release notes and manual for the task before choosing a method, as something newer may replace hand-built work.
 
-## Material, Light, and Rendering
+## Form and even finish
 
-Material and light are part of form: real surfaces vary across scales from how they were made, used, aged, or wetted, shifting in roughness as much as color, whereas one flat value reads as plastic. Light shows what matters in each shot, and choosing what stays dark matters as much because even light from everywhere flattens volume; study how photographers light that mood.
+Polygons are not form, as when a 145,000-face organic figure looked poorer than a 5,700-face mechanism because its faces lay evenly over a smoothed tube. Set silhouette and proportion first, then volumes, landmarks, and how parts grow or join, and surface detail last, judging each stage in neutral grey from reference angles before advancing. Painted or bump detail cannot replace missing form, and extra subdivision only smooths errors. When form fails, the construction method is usually the cause, so choose another suited to the subject instead of tuning numbers; a licensed human-made asset with its use stated may serve better. Inspect the mesh beside the render, because shading hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over a light mesh.
 
-Know what the renderer computes, because fast methods omit what lies outside the frame, behind objects, or through transparent layers, and helper lights can appear where physical objects should. Verify that reflections, shadows, indirect light, and haze match what is truly there. Where a shot depends on them, compare methods on that frame by picture and time before committing the whole, since a costlier method on a few shots can be cheaper than repairing a fast one.
+Viewers read the whole and notice its weakest part, which lowers the rest. Give elements seen alike equal care across form, material, light, and movement, comparing side by side and lifting the weakest before refining the best. Shared procedural materials and geometry systems let one sound base serve many parts with variation and stay easy to revise late.
 
-## Movement
+## Material, light, and movement
 
-Movement belongs to the whole body: it has a cause and weight, and travels through connected parts with delay so nothing stays rigid while its neighbor moves. Judge animation at real speed, and judge interactive work by playing it.
+Material and light belong to form. Real surfaces vary across scales in roughness as much as colour from how they were made, used, aged, or wetted, while flat values look like plastic. Light shows what matters in each shot, and what stays dark counts just as much, because even light flattens; study how photographers light that mood.
 
-## Working While Changes Are Cheap
+Fast renderers omit what sits outside the frame, behind surfaces, or through transparency, and helper lights can appear where a physical source belongs. Verify that reflections, shadows, indirect light, and haze show what is really there; where a shot depends on them, compare methods on that frame by image and time first, as a slower method for a few shots can cost less than patching a fast one.
 
-Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for quick previews or simple scenes and Blender for deeper control, and test one element alone while iteration is fast. Keep one session open or render several views per run, since startup and loading can cost more than checking; combine views into one image no larger than the question needs, because every image you read stays in context and costs again. Find early what slows a heavy frame by disabling parts one at a time, as when an unseen shadow took 16 of 19 seconds per frame, weigh technical work against the aim, and close started processes to free memory.
+Movement belongs to the whole body, driven by cause and weight, travelling with delay so no part stays rigid beside a moving neighbour. Judge motion at real speed, and judge interactive work by playing it.
 
-## Reviewing as a Stranger
+## Working cheaply
 
-Recognizing a subject does not mean the work succeeds, so review it at final size and light, from several sides and close up. Look first where people are hardest to fool, such as living bodies, faces, hands, weight, and fluids, then name what is weak and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach reproduces the fault. A separate reviewer who sees the reference beside the render catches what the maker overlooks. Most quality comes in the first full round while late polishing can cost four times as much and lose what worked, so keep versions, compare side by side, and stop when a round adds nothing the aim needs, but never while one element stays plainly weaker than its neighbors.
+Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for light previews and simple scenes and Blender for deeper control. Test one element on its own at small scale first. Keep one session open or render many views in one run, since startup and loading can cost more than rendering. Every image you read stays in context and costs again, so size and crop it for the question: modest combined views answer layout and timing, while form, joins, surface, and faults need close or cropped full-size views. Never skimp on detail that decides a question; the waste is a large image for a small question. Find early what slows a heavy frame by switching parts off one by one, as in a sequence where an unseen shadow took 16 of 19 seconds per frame. Weigh heavy technical work against the aim, and close processes you started to protect memory.
+
+## Review and stopping
+
+A subject can be recognisable and still look poor. Review as a stranger at final size and light, from several sides and up close, name what is weak, and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach repeats the fault. Check first where people are hardest to fool: living bodies, faces, hands, weight, and fluids. A separate reviewer comparing reference and render catches what the maker overlooks. Most quality arrives in the first full pass, while late polishing can cost four times as much and lose what worked; keep versions, compare side by side, and stop when a pass adds nothing the aim needs, though never while one element stays plainly weaker than its neighbours.
 `
     },
     {
@@ -40623,7 +40631,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-fac82e9f4d6f", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-445911747734", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
