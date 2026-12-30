@@ -5,6 +5,8 @@ import * as nodeModule from "node:module"
 import { isAbsolute, join, matchesGlob } from "node:path"
 import { crc32 as nodeCrc32 } from "node:zlib"
 
+import { parse as smolToml } from "smol-toml"
+
 import { bunRuntime } from "./bun.ts"
 
 /** The SHA-256 digest of a text or bytes, in hex: `Bun.CryptoHasher` on Bun, `node:crypto` on Node. */
@@ -59,15 +61,16 @@ const plain = (value: unknown): unknown => {
 }
 
 /**
- * A TOML document as plain data: `Bun.TOML.parse` on Bun; on Node the `smol-toml` package, loaded
- * only there, so Bun never loads it. Rejects on a document that is not TOML.
+ * A TOML document as plain data: `Bun.TOML.parse` on Bun, the `smol-toml` package on Node. Throws
+ * on a document that is not TOML.
  */
-export const parseToml = (text: string): Promise<unknown> => {
+export const readToml = (text: string): unknown => {
   const bun = bunRuntime()
-  return bun === undefined
-    ? import("smol-toml").then((toml): unknown => plain(toml.parse(text)))
-    : Promise.resolve().then((): unknown => bun.TOML.parse(text))
+  return bun === undefined ? plain(smolToml(text)) : bun.TOML.parse(text)
 }
+
+/** {@link readToml} as a promise, which rejects on a document that is not TOML. */
+export const parseToml = async (text: string): Promise<unknown> => readToml(text)
 
 // A text with the dot that starts each of its segments swapped for a character no pattern names, so
 // that a wildcard may match it: Bun's `*` and `**` match dotfiles, Node's `matchesGlob` does not.

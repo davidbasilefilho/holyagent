@@ -1043,10 +1043,10 @@ var sha256Hex = (data) => {
     return value;
   const prototype = Object.getPrototypeOf(value);
   return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
-}, parseToml = (text) => {
+}, readToml = (text) => {
   const bun = bunRuntime();
-  return bun === undefined ? Promise.resolve().then(() => (init_dist(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
-}, undotted = (text) => text.replaceAll(/(^|[\\/])\./g, "$1\x01"), nodeGlobMatch = (pattern, text) => {
+  return bun === undefined ? plain(parse(text)) : bun.TOML.parse(text);
+}, parseToml = async (text) => readToml(text), undotted = (text) => text.replaceAll(/(^|[\\/])\./g, "$1\x01"), nodeGlobMatch = (pattern, text) => {
   if (pattern.startsWith("!") && !pattern.startsWith("!("))
     return !nodeGlobMatch(pattern.slice(1), text);
   if (/[\\/]$/.test(text) && !/(?:[\\/]|\*\*)$/.test(pattern))
@@ -1114,6 +1114,7 @@ var sha256Hex = (data) => {
   return bun === undefined ? nodeModule.createRequire(join(folder, "noop.js")).resolve(specifier) : bun.resolveSync(specifier, folder);
 };
 var init_data = __esm(() => {
+  init_dist();
   ANSI = new RegExp([
     `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
     `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
@@ -19233,7 +19234,7 @@ ${stderr}`))
 
 import { accessSync as accessSync2, constants as constants7, readdirSync as readdirSync3, readFileSync as readFileSync3, statSync as statSync5 } from "fs";
 import { posix as posix3 } from "path";
-var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf2 = (path, most) => {
+var KNOWN, Server, claudeServerIn, codexServerIn, textOf2 = (path, most) => {
   try {
     const found = statSync5(path);
     return found.isFile() && found.size <= most ? readFileSync3(path, "utf8") : undefined;
@@ -19252,30 +19253,16 @@ var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf2 = (path, most) => {
   return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
 }, codexServer = (env) => {
   const folder = firstNonEmpty(env["CODEX_HOME"]) ?? posix3.join(nativeUserHome(env), ".codex");
-  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
-  let inside = false;
-  let command;
-  let args = [];
-  for (const line of (textOf2(posix3.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
-`)) {
-    const start = line.trim();
-    if (start.startsWith("[")) {
-      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
-      continue;
-    }
-    const end = start.indexOf("=");
-    if (!inside || end < 0)
-      continue;
-    const key = start.slice(0, end).trim();
-    const value = start.slice(end + 1).trim();
-    if (key === "enabled" && value.startsWith("false"))
-      return;
-    if (key === "command")
-      command = getOrUndefined(textIn(value));
-    if (key === "args")
-      args = getOrElse(wordsIn(value), () => []);
+  const text = textOf2(posix3.join(folder, "config.toml"), 4 * 1024 * 1024);
+  if (text === undefined)
+    return;
+  try {
+    const settings = getOrUndefined(codexServerIn(readToml(text)));
+    const server = settings?.mcp_servers[SYSTEM_SCREEN_SERVER];
+    return server?.enabled === false ? undefined : server;
+  } catch {
+    return;
   }
-  return command === undefined ? undefined : { command, args };
 }, isProgram = (path) => {
   try {
     accessSync2(path, constants7.X_OK);
@@ -19339,6 +19326,7 @@ var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf2 = (path, most) => {
 var init_screen = __esm(() => {
   init_dist2();
   init_capabilities();
+  init_platform();
   init_environment();
   init_shell();
   KNOWN = [
@@ -19350,8 +19338,14 @@ var init_screen = __esm(() => {
     args: optionalKey2(ArraySchema(String6))
   });
   claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
-  textIn = decodeUnknownOption2(fromJsonString2(String6));
-  wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
+  codexServerIn = decodeUnknownOption2(Struct({
+    mcp_servers: Struct({
+      [SYSTEM_SCREEN_SERVER]: Struct({
+        ...Server.fields,
+        enabled: optionalKey2(Boolean3)
+      })
+    })
+  }));
 });
 
 import { release as release2 } from "os";
@@ -19837,7 +19831,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.21", package_default;
+var version = "0.6.22", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -45851,7 +45845,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-47865899efef", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-8b9b8d835314", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
