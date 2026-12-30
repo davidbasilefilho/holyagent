@@ -13,5 +13,5 @@ word='(^|[^[:alnum:]_./-])'
 long='sleep +([0-9]{2,}|[0-9.]+[mhd])'
 some='sleep +([2-9]|[0-9]{2,}|[0-9.]+[mhd])'
 printf '%s' "$call" | awk '{ gsub(/\\[nt]/, " "); gsub(/[; ]done/, "\n"); print }' |
-  grep -Eq "$word($long|(for|while|until) .*[; ]do( .*|)[^[:alnum:]_./-]$some)" || exit 0
+  grep -Eq "$word($long|(for|while|until) .*[; ]do( .*)?[^[:alnum:]_./-]$some)" || exit 0
 printf '%s\n' '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"Nothing of this command ran, what comes before the wait neither. A sleep of 10 seconds or more, or of 2 or more in a loop, keeps the messages of the user from you while it runs in the foreground. Run what must happen now, such as stopping a process, in a call without the wait. Run the wait with run_in_background: true, which wakes you when it ends, and go on with other work or end the turn. For the checks of a pull request, watch the pull request where the host can."}}'
