@@ -10855,7 +10855,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   if (only === undefined)
     return;
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
-}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, ROOT_EFFORTS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => {
+}, RoleTaskName, Tier, RecordedTier, AgentModel, Effort, TIER_MODELS, ROOT_EFFORTS, TIER_EFFORTS, AgentKind, HEAVY_ONLY, BASE_AGENTS, baseAgentNamed = (name) => {
   const plain = name.replace(/(?:-headless)?-screen$/, "");
   const current = BASE_AGENT_ALIASES[plain] ?? plain;
   return BASE_AGENTS.find((agent) => agent.name === current);
@@ -10870,7 +10870,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
     effort: TIER_EFFORTS[own.tier],
     ...own
   };
-}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent), ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent) || Object.entries(RENAMED_AGENTS).some(([old, now]) => now.endsWith(`-${route.agentKind}`) && formsOf(old, screen).includes(agent)), ROUTES, RENAMED_AGENTS, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist();
   init_integrations();
@@ -10914,12 +10914,12 @@ var init_route = __esm(() => {
     "Reviewer.artifact"
   ]);
   RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
-  Tier = Literals(["light", "default", "heavy"]);
+  Tier = Literals(["default", "heavy"]);
+  RecordedTier = Literals(["light", ...Tier.literals]);
   AgentModel = Literals(["haiku", "sonnet", "opus"]);
   Effort = Literals(["low", "medium", "high", "xhigh"]);
   TIER_MODELS = {
-    light: "sonnet",
-    default: "opus",
+    default: "sonnet",
     heavy: "opus"
   };
   ROOT_EFFORTS = {
@@ -10930,13 +10930,12 @@ var init_route = __esm(() => {
     "claude-sonnet-5-5": "xhigh"
   };
   TIER_EFFORTS = {
-    light: "low",
     default: "low",
-    heavy: ROOT_EFFORTS["claude-opus-5-6"]
+    heavy: "low"
   };
   AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
-  NO_LIGHT = new Set(["visual", "inspector"]);
-  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({
+  HEAVY_ONLY = new Set(["visual", "inspector"]);
+  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "default" || !HEAVY_ONLY.has(kind)).map((tier) => ({
     name: `${tier}-${kind}`,
     tier,
     kind,
@@ -10960,28 +10959,37 @@ var init_route = __esm(() => {
   ]);
   EDITING = new Set(["writer", "visual"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+    "Explorer.map": spec("Explorer", "map", "default", "reader", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "default", "reader", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "heavy", "reader", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "default", "reader", "DisjointWrites"),
     "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
-    "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
-    "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
-    "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
-    "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
-    "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
-    "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
-    "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
-    "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
-    "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
-    "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+    "Worker.mechanical": spec("Worker", "mechanical", "default", "writer", "DisjointWrites"),
+    "Worker.implementation": spec("Worker", "implementation", "heavy", "writer", "DisjointWrites"),
+    "Worker.integration": spec("Worker", "integration", "heavy", "writer", "DependenciesTerminal"),
+    "Worker.operations": spec("Worker", "operations", "default", "writer", "DisjointWrites"),
+    "Worker.validation": spec("Worker", "validation", "default", "reader", "DependenciesTerminal"),
+    "Worker.debugging": spec("Worker", "debugging", "heavy", "writer", "DependenciesTerminal"),
+    "Worker.visual": spec("Worker", "visual", "heavy", "visual", "DisjointWrites"),
+    "Reviewer.visual": spec("Reviewer", "visual", "heavy", "inspector", "IndependentReview"),
+    "Reviewer.code": spec("Reviewer", "code", "heavy", "reader", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "heavy", "reader", "IndependentReview"),
+    "Reviewer.audit": spec("Reviewer", "audit", "default", "reader", "IndependentReview"),
     "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
+    "Reviewer.artifact": spec("Reviewer", "artifact", "heavy", "reader", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
-  BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
+  RENAMED_AGENTS = {
+    "light-reader": "default-reader",
+    "light-writer": "default-writer",
+    "default-visual": "heavy-visual",
+    "default-inspector": "heavy-inspector"
+  };
+  BASE_AGENT_ALIASES = {
+    ...Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent])),
+    ...RENAMED_AGENTS
+  };
 });
 
 var bunRuntime = () => globalThis.Bun, isBun = () => bunRuntime() !== undefined, script, startedScript = () => script;
@@ -12711,7 +12719,7 @@ var init_thinking = __esm(() => {
   };
 });
 
-var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
+var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", SOL = "gpt-6.2-sol", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
   const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
   return choice(ASTRA, higher);
 };
@@ -12719,24 +12727,24 @@ var init_routes = __esm(() => {
   init_thinking();
   CODEX_ROUTES = {
     root: choice(ASTRA, "xhigh"),
-    "Explorer.map": choice(ASTRA, "medium"),
-    "Explorer.lookup": choice(ASTRA, "medium"),
-    "Explorer.trace": choice(ASTRA, "xhigh"),
-    "Librarian.lookup": choice(ASTRA, "medium"),
-    "Librarian.research": choice(ASTRA, "xhigh"),
-    "Worker.mechanical": choice(ASTRA, "medium"),
-    "Worker.implementation": choice(ASTRA, "xhigh"),
-    "Worker.integration": choice(ASTRA, "xhigh"),
-    "Worker.operations": choice(ASTRA, "medium"),
-    "Worker.validation": choice(ASTRA, "medium"),
-    "Worker.debugging": choice(ASTRA, "xhigh"),
-    "Worker.visual": choice(ASTRA, "xhigh"),
-    "Reviewer.visual": choice(ASTRA, "xhigh"),
-    "Reviewer.code": choice(ASTRA, "xhigh"),
-    "Reviewer.testing": choice(ASTRA, "xhigh"),
-    "Reviewer.audit": choice(ASTRA, "xhigh"),
-    "Reviewer.security": choice(ASTRA, "xhigh"),
-    "Reviewer.artifact": choice(ASTRA, "xhigh")
+    "Explorer.map": choice(SOL, "low"),
+    "Explorer.lookup": choice(SOL, "low"),
+    "Explorer.trace": choice(ASTRA, "medium"),
+    "Librarian.lookup": choice(SOL, "low"),
+    "Librarian.research": choice(SOL, "low"),
+    "Worker.mechanical": choice(SOL, "low"),
+    "Worker.implementation": choice(ASTRA, "medium"),
+    "Worker.integration": choice(ASTRA, "medium"),
+    "Worker.operations": choice(SOL, "low"),
+    "Worker.validation": choice(SOL, "low"),
+    "Worker.debugging": choice(ASTRA, "medium"),
+    "Worker.visual": choice(ASTRA, "medium"),
+    "Reviewer.visual": choice(ASTRA, "medium"),
+    "Reviewer.code": choice(ASTRA, "medium"),
+    "Reviewer.testing": choice(ASTRA, "medium"),
+    "Reviewer.audit": choice(SOL, "low"),
+    "Reviewer.security": choice(ASTRA, "medium"),
+    "Reviewer.artifact": choice(ASTRA, "medium")
   };
 });
 
@@ -12777,7 +12785,7 @@ var init_retired_models = __esm(() => {
   init_routes();
   init_routes2();
   SUCCESSORS = [
-    [/^(openai-codex\/)?gpt-6\.2(?:-(?:sol|astra))?$/, ASTRA],
+    [/^(openai-codex\/)?gpt-6\.2(?:-astra)?$/, ASTRA],
     [/^(kimi-coding\/)?kimi-for-coding$/, KIMI_FLASH]
   ];
 });
@@ -12847,7 +12855,7 @@ var init_domains = __esm(() => {
       },
       {
         provider: "openai-codex",
-        basis: evidence("E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
+        basis: evidence("E12, E2, E4: GPT-6.2 Sol low FrontierCode 33.14 (1 of 3 components) / $0.00982668 = 3,372 points per dollar, against 2,351 for GPT-6.3 Astra at low; E1: its index at max is 55.52, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
       },
       {
         provider: "zai",
@@ -12988,7 +12996,7 @@ var init_role_class = __esm(() => {
   ]));
 });
 
-var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
+var ASTRA_LEVELS, FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
   if (ROLE_CLASS[role] !== "heavy")
     return row;
   const { flash, levels } = FAST_PROFILES[provider];
@@ -12998,15 +13006,19 @@ var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THI
 };
 var init_fast = __esm(() => {
   init_route();
+  init_routes();
   init_routes2();
   init_routes3();
   init_routes5();
   init_role_class();
   init_thinking();
   init_routes4();
+  ASTRA_LEVELS = ["medium", "high", "xhigh"];
   FAST_PROFILES = {
     "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-    "openai-codex": { levels: () => ["medium", "high", "xhigh"] },
+    "openai-codex": {
+      levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+    },
     minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
     zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
     "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
@@ -14624,7 +14636,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.17", package_default;
+var version = "0.6.18", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -22135,11 +22147,10 @@ var t3DispatchedTask = (message) => {
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var T3_MODELS = {
   claude: {
-    light: "claude-sonnet-5-6",
-    default: "claude-opus-5-6",
+    default: "claude-sonnet-5-6",
     heavy: "claude-opus-5-6"
   },
-  agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
+  agy: { default: "gemini-helium", heavy: "gemini-4-neon" }
 };
 var t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
@@ -22422,13 +22433,14 @@ var launchProfile = (route, facts, known) => {
   const passed = passedEffort(facts.effort);
   const unnamed = host === undefined ? undefined : known?.tier;
   const tier = base?.tier ?? (name === undefined ? unnamed : route.tier);
+  const own = base?.tier ?? (tier === undefined ? undefined : route.tier);
   const kind = base?.kind ?? (tier === undefined ? undefined : route.agentKind);
   return {
     ...tier === undefined ? {} : { tier },
     ...kind === undefined ? {} : { kind },
     ...host === undefined ? {
-      model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
-      effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
+      model: passedAlias(facts.model) ?? (own === undefined ? route.model : TIER_MODELS[own]),
+      effort: passed ?? (own === undefined ? route.effort : TIER_EFFORTS[own])
     } : hostModel(host, facts, known)
   };
 };
@@ -22436,7 +22448,7 @@ var unexplainedRaise = (specialist) => {
   const { tier, dispatchedTier, raiseReason } = specialist;
   if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
     return;
-  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
+  return RecordedTier.literals.indexOf(tier) > RecordedTier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
 };
 
 init_dist();
@@ -22713,9 +22725,9 @@ var Specialist = Struct({
   agentId: optionalKey2(AgentId),
   direct: optionalKey2(Literal2(true)),
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   kind: optionalKey2(AgentKind),
-  dispatchedTier: optionalKey2(Tier),
+  dispatchedTier: optionalKey2(RecordedTier),
   raiseReason: optionalKey2(Text),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
@@ -22853,7 +22865,7 @@ var SpecialistEntry = Struct({
   agentId: AgentId,
   roleTask: RoleTask,
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   intendedLaunch: optionalKey2(IntendedLaunch),
   assignments: ArraySchema(AssignmentId),
   related: ArraySchema(AssignmentId),
@@ -23254,7 +23266,7 @@ var Launch = Union2([
     launched: Literal2(true),
     agentId: AgentId,
     ...launchedFields,
-    tier: optionalKey2(Tier),
+    tier: optionalKey2(RecordedTier),
     kind: optionalKey2(AgentKind)
   }).check(claudeLaunchCheck),
   Struct({ launched: Literal2(false) })
@@ -23323,7 +23335,7 @@ var LaunchNote = Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   kind: optionalKey2(AgentKind)
 }).check(claudeLaunchCheck);
 var launchesFolder = (directory) => localFile(directory, "launches");

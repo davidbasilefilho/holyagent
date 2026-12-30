@@ -6,53 +6,53 @@ description: "Dispatch, launch, close, and reconcile specialist Assignments with
 
 # Running specialists
 
-`holyagent-cli help <command>` prints the flags for any command.
+Run `holyagent-cli help <command>` to see the flags for any command.
 
-## Sizing work
+## Scoping work
 
-The size of a piece of work decides what it costs, because more than half of what a specialist uses goes to reading material that is new to it. In one observed case, a piece that touched six programs at once read about 330,000 tokens before most of its edits and had its conversation compacted twice. Divide a large piece into smaller ones by what each needs to read, with nothing of the work left out. When the root has already done the reading, either keep the work with the root or send along what that reading found.
+The size of a piece of work decides what it costs, because more than half of what a specialist uses goes to reading what is new to it. In one observed piece that touched six programs at once, the specialist read about 330,000 tokens before most of its edits and had its conversation compacted twice. Divide a large piece into smaller ones by what each needs to read, without leaving any of the work out. When the root has already done the reading, either keep that work with the root or pass along what the reading found.
 
-## Dispatching
+## Dispatching Assignments
 
-`holyagent-cli assignment dispatch` creates and starts an Assignment in one step. To dispatch several in one call, repeat `--id` or pass `--file` with a JSON list. `--role-task <Role.task>` decides which agent and model does the work; `--role` is only a name to show.
+`holyagent-cli assignment dispatch` creates and starts an Assignment in one step. Several Assignments can go in one call by repeating `--id` or passing a JSON list with `--file`. Writers running at the same time need paths that do not overlap, set with `--ownership-path`; work outside the repository uses `--operational-path`. On Pi, `--screen` gives a specialist the tools for a screen or a browser.
 
-Writers that run at the same time need paths that do not overlap, set with `--ownership-path`. Use `--operational-path` for work outside the repository. On Pi, `--screen` gives a specialist the tools for a screen or a browser.
+How many writers may run at once is worked out from processor and memory at that moment. When there is no room, dispatch ends with exit code 3 and the Assignment stays Ready for later. Reviews are never held back.
 
-How many writers may run is worked out from processor and memory at that moment. When there is no room, dispatch ends with exit code 3 and the Assignment stays Ready for later. Reviews are never held back.
+## Model tiers
 
-## Models and time aims
+`--role-task <Role.task>` decides which agent and model does the work; `--role` is only a name to show. There are two tiers: default is the cheaper model and heavy is the stronger one. Lookup, mapping, research, mechanical work, operations, validation, and requirement checks run on default. Tracing, code with something left to decide, debugging, visual work, and every other review run on heavy. For writing code, `--decides <text>` names what the specialist has to judge for itself and puts the work on heavy; without it, the brief counts as settled and the work runs on default.
 
-Lookup, mapping, mechanical work, operations, validation, and requirement checks run on light, security review runs on heavy, and the rest runs on default. For writing code, `--decides <text>` names what the specialist has to judge for itself and keeps the work on default; without it, the brief counts as settled and runs on light.
+Going lower than what dispatch chose needs no reason. Going higher needs a reason recorded with `holyagent-cli assignment raise`. That a default attempt fell short is a valid reason; caution is not.
 
-Going lower than what dispatch chose needs no reason. Going higher needs a reason recorded with `holyagent-cli assignment raise`; that a light attempt fell short is a valid reason, while caution is not.
+## Time aims
 
-Every piece of work gets a time aim automatically from how long finished work of the same role task took, and dispatch prints where the number came from; with too little past work, there is none. `--minutes <n>` sets a different number. The brief states the aim, and closing shows how long the work took beside it. Work far past its aim is a sign to look at the way it is done, not to hurry it.
+Every piece of work gets a time aim by itself from how long finished work of the same role task took, and dispatch prints where the number came from. With too little past work, there is no aim. `--minutes <n>` puts another number in its place. The brief states the aim, and closing shows how long the work took beside it. Work far past its aim is a sign to look at how it is being done, not to hurry it.
 
 ## Launching specialists
 
-Pass what dispatch prints unchanged to the launch tool for the current host:
+Pass what dispatch prints to the specialist unchanged:
 
-- T3 Code: `delegate_task`.
-- Claude Code: the `Agent` tool.
-- Codex: `spawn_agent` with the printed agent as `agent_type` and without the root's history (`fork_turns: "none"`). A finished agent still counts against the limit of open agents until `close_agent`.
-- Antigravity: `invoke_subagent` with the printed agent as `TypeName` and `Workspace` left at `inherit`, so the changes land in this checkout.
+- In T3 Code, pass it to `delegate_task`.
+- In Claude Code, pass it to the `Agent` tool.
+- In Codex, pass it to `spawn_agent` with the printed agent as `agent_type` and without the root's history (`fork_turns: "none"`). A finished agent counts against the limit of open agents until `close_agent` is called.
+- In Antigravity, pass it to `invoke_subagent` with the printed agent as `TypeName` and `Workspace` left at `inherit`, so the changes land in this checkout.
 
-On Codex and Antigravity, the root records the launch with `holyagent-cli assignment record <id> --agent <agent>`, or with `--failed` if the launch failed.
+On Codex and Antigravity, record the launch with `holyagent-cli assignment record <id> --agent <agent>`, or with `--failed` if the launch failed.
 
 ## Closing and reconciling
 
-Close finished work with `holyagent-cli assignment close <id> --outcome success --from-agent`, which reads the report itself; where it cannot, use `--report-file`. Retyping a report loses evidence.
+Close finished work with `holyagent-cli assignment close <id> --outcome success --from-agent`, which reads the report itself. Where it cannot, use `--report-file`. Retyping a report loses evidence.
 
-`--accept` on close states why the work is good. Match goal criteria by their id (such as `c1`) or their text, never by a bare number. Work done for an older revision is closed first and accepted afterward with `holyagent-cli assignment accept --carry-forward`.
+Use `--accept` on close to say why the work is good. Match goal criteria by their id (`c1`) or their text, never by a bare number. Close work done for an older revision first and accept it afterward with `holyagent-cli assignment accept --carry-forward`.
 
 After a restart or a compaction, `holyagent-cli reconcile` lists what is recorded as running. Close any Assignment whose agent is gone with `--outcome interrupted`.
 
-## Leases for heavy commands
+## Machine leases
 
-Run heavy commands through `holyagent-cli lease run`. `--measure` keeps other heavy work away from a measurement, `--card` queues work for the graphics card, and `--uses <name>` is for something shared across sessions, such as a screen, so only one job naming it runs at a time.
+Run heavy commands through `holyagent-cli lease run`. Use `--measure` to keep other heavy work away from a measurement, `--card` to queue work for the graphics card, and `--uses <name>` for something sessions share, such as a screen, so only one job naming it runs at a time.
 
-`holyagent-cli lease hold` keeps the machine for the project the person put first, between its jobs as well. That project ends the hold with `--end` when all of its work is done, including work not yet in line.
+`holyagent-cli lease hold` keeps the machine for the project the person put first, between its jobs too. That project ends the hold with `--end` when all of its work is done, including work that is not queued yet.
 
-## Council
+## Council members
 
-Council members, which are other models that give a second opinion, exist only when the person turned them on. When they are on, `plan` and `dispatch` list them and `references/council.md` explains how to run them.
+Council members are other models that give a second opinion. They exist only when the person turned them on; then `plan` and `dispatch` list them, and `references/council.md` says how to run them.

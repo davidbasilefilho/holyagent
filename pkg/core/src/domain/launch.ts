@@ -10,7 +10,7 @@ import {
   LaunchEffort,
   type Route,
   ROUTES,
-  Tier,
+  RecordedTier,
   TIER_EFFORTS,
   TIER_MODELS,
 } from "./route.ts"
@@ -113,7 +113,7 @@ export const ranOn = (
  * host each is absent when it is not known.
  */
 export interface LaunchProfile extends LaunchedModel {
-  readonly tier?: Tier
+  readonly tier?: RecordedTier
   readonly kind?: AgentKind
 }
 
@@ -196,14 +196,16 @@ export const launchProfile = (
   // Claude Code's known specialist that says nothing returned above; another host's is met here.
   const unnamed = host === undefined ? undefined : known?.tier
   const tier = base?.tier ?? (name === undefined ? unnamed : route.tier)
+  // A tier of three times is only in a record, and what Claude Code runs is named by the agent.
+  const own = base?.tier ?? (tier === undefined ? undefined : route.tier)
   const kind = base?.kind ?? (tier === undefined ? undefined : route.agentKind)
   return {
     ...(tier === undefined ? {} : { tier }),
     ...(kind === undefined ? {} : { kind }),
     ...(host === undefined
       ? {
-          model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
-          effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier]),
+          model: passedAlias(facts.model) ?? (own === undefined ? route.model : TIER_MODELS[own]),
+          effort: passed ?? (own === undefined ? route.effort : TIER_EFFORTS[own]),
         }
       : hostModel(host, facts, known)),
   }
@@ -211,8 +213,8 @@ export const launchProfile = (
 
 /** A launch above the tier dispatch printed: the tier it printed and the tier that ran. */
 export interface TierRaiseFound {
-  readonly from: Tier
-  readonly to: Tier
+  readonly from: RecordedTier
+  readonly to: RecordedTier
 }
 
 /**
@@ -227,7 +229,7 @@ export const unexplainedRaise = (
   const { tier, dispatchedTier, raiseReason } = specialist
   if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
     return undefined
-  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier)
+  return RecordedTier.literals.indexOf(tier) > RecordedTier.literals.indexOf(dispatchedTier)
     ? { from: dispatchedTier, to: tier }
     : undefined
 }

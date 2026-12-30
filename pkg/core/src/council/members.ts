@@ -4,8 +4,8 @@ import { type CouncilRole } from "../domain/council.ts"
 import {
   type IntendedLaunch,
   type RoleTask,
+  ROOT_EFFORTS,
   routeFor,
-  TIER_EFFORTS,
   TIER_MODELS,
 } from "../domain/route.ts"
 import { CODEX_ROUTES, screenRoute } from "../pi/codex/routes.ts"
@@ -85,7 +85,7 @@ export const memberLaunch = (
     case "claude": {
       const row =
         key === "root"
-          ? { model: TIER_MODELS.heavy, effort: TIER_EFFORTS.heavy }
+          ? { model: TIER_MODELS.heavy, effort: ROOT_EFFORTS["claude-opus-5-6"] }
           : (() => {
               const route = routeFor(key)
               return { model: route.model, effort: route.effort }

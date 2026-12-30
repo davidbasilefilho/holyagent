@@ -139,7 +139,7 @@ describe("lifecycle", () => {
     )
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent:default-writer",
+      agent: "holyagent:heavy-writer",
       model: "opus",
       effort: "low",
     })
@@ -439,7 +439,7 @@ describe("report and prompt", () => {
     const [fields = "", trailer = ""] = raw.stdout.split(TRAILER)
     expect(fields).not.toContain("Role:")
     expect(trailer).toBe(`${prompt}\n`)
-    expect(trailer).toStartWith("Role: Worker.implementation (holyagent:default-writer)")
+    expect(trailer).toStartWith("Role: Worker.implementation (holyagent:heavy-writer)")
     expect(trailer).not.toContain("\\n")
     expect(prompt.split("\n")).toHaveLength(2)
     expect(prompt).toContain("Read tool")
@@ -479,7 +479,7 @@ describe("report and prompt", () => {
     const nextRaw = await cli(["assignment", "dispatch"], followUp)
     expect(nextRaw.stdout.indexOf("agent: ")).toBeLessThan(nextRaw.stdout.indexOf(TRAILER))
     const next = data(nextRaw)
-    expect(next).toMatchObject({ agent: "holyagent:default-writer", workTree: project })
+    expect(next).toMatchObject({ agent: "holyagent:heavy-writer", workTree: project })
     expect(next).not.toHaveProperty("continue")
     expect(nextRaw.stdout).not.toContain("Fix the parser")
     expect(String(next.prompt)).toContain("Read tool")

@@ -86,12 +86,12 @@ describe("assignment dispatch with decides", () => {
 
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent:light-writer",
+      agent: "holyagent:default-writer",
       model: "sonnet",
       effort: "low",
     })
     expect(String(dispatched["why"])).toContain("nothing to decide")
-    expect(String(dispatched["why"])).toContain("light")
+    expect(String(dispatched["why"])).toContain("default")
     expect(String(dispatched["why"])).toContain("--decides")
 
     const id = String(dispatched["id"])
@@ -99,10 +99,10 @@ describe("assignment dispatch with decides", () => {
     expect(record["task"]).toBe("Worker.mechanical")
     expect(record["objective"]).toBe("Rename the helper")
     expect(record).not.toHaveProperty("decides")
-    expect(await briefOf(id)).toStartWith("Role: Worker.mechanical (holyagent:light-writer).")
+    expect(await briefOf(id)).toStartWith("Role: Worker.mechanical (holyagent:default-writer).")
   })
 
-  test("keeps Worker.implementation on default and appends decides to the brief", async () => {
+  test("puts Worker.implementation on heavy and appends decides to the brief", async () => {
     await createIntent()
     const dispatched = parse(
       await agent(
@@ -118,7 +118,7 @@ describe("assignment dispatch with decides", () => {
 
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent:default-writer",
+      agent: "holyagent:heavy-writer",
       model: "opus",
       effort: "low",
     })
@@ -165,16 +165,16 @@ describe("assignment dispatch with decides", () => {
     expect(result["dispatched"]).toBe(3)
     const launches = result["launches"] as Array<Record<string, unknown>>
 
-    expect(launches[0]).toMatchObject({ agent: "holyagent:light-writer", model: "sonnet" })
+    expect(launches[0]).toMatchObject({ agent: "holyagent:default-writer", model: "sonnet" })
     expect(String(launches[0]?.["why"])).toContain("--decides")
 
-    expect(launches[1]).toMatchObject({ agent: "holyagent:default-writer", model: "opus" })
+    expect(launches[1]).toMatchObject({ agent: "holyagent:heavy-writer", model: "opus" })
     expect(launches[1]).not.toHaveProperty("why")
     expect(await briefOf(String(launches[1]?.["id"]))).toContain(
       "Objective: Judgment edit\n\nLeft to you to decide: the error message shape",
     )
 
-    expect(launches[2]).toMatchObject({ agent: "holyagent:default-reader", model: "opus" })
+    expect(launches[2]).toMatchObject({ agent: "holyagent:heavy-reader", model: "opus" })
     expect(launches[2]).not.toHaveProperty("why")
     expect(await briefOf(String(launches[2]?.["id"]))).toContain(
       "Objective: Review the API\n\nLeft to you to decide: whether the edge cases matter",
@@ -203,7 +203,7 @@ describe("assignment dispatch with decides", () => {
     expect(dispatched).toMatchObject({
       id,
       state: "Running",
-      agent: "holyagent:default-writer",
+      agent: "holyagent:heavy-writer",
       model: "opus",
       effort: "low",
     })

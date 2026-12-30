@@ -81,7 +81,7 @@ describe("loading the config", () => {
 
   test("a route that names a retired model runs its successor, with the provider prefix it wrote", async () => {
     const routes = {
-      root: { provider: "openai-codex", model: "gpt-6.2-sol", thinking: "high" },
+      root: { provider: "openai-codex", model: "gpt-6.2", thinking: "high" },
       "Explorer.map": { provider: "openai-codex", model: "openai-codex/gpt-6.2-astra" },
       "Worker.debugging": { model: "kimi-for-coding" },
       "Worker.mechanical": { model: "kimi-coding/kimi-for-coding" },

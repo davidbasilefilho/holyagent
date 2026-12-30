@@ -122,13 +122,22 @@ export const roleTaskReading = (
 export const RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading)
 
 /**
- * The tier of a base agent, which fixes its model and the effort it starts at: `light` is the
- * cheaper model for bounded work, `default` the stronger one for ordinary work, and `heavy` the
- * same model as `default` with more thought.
+ * The tier of a base agent, which fixes its model and the effort it starts at: `default` is the
+ * cheaper model for settled work that is easy to check, and `heavy` the stronger one for work that
+ * leaves something to judge.
  */
-export const Tier = Schema.Literals(["light", "default", "heavy"])
+export const Tier = Schema.Literals(["default", "heavy"])
 /** One tier. */
 export type Tier = typeof Tier.Type
+
+/**
+ * A tier as a record holds it, the lowest first. Up to 0.6.17 there were three: `light` ran what
+ * `default` runs now, and `default` the stronger model. The model beside the tier tells them
+ * apart.
+ */
+export const RecordedTier = Schema.Literals(["light", ...Tier.literals])
+/** One recorded tier. */
+export type RecordedTier = typeof RecordedTier.Type
 
 /**
  * The model alias of a base agent, which a route pins and a launch records. No tier runs haiku now
@@ -149,8 +158,7 @@ export type Effort = typeof Effort.Type
  * tell the tier: a launch records its tier beside its model.
  */
 export const TIER_MODELS = {
-  light: "sonnet",
-  default: "opus",
+  default: "sonnet",
   heavy: "opus",
 } as const satisfies Readonly<Record<Tier, AgentModel>>
 
@@ -172,13 +180,11 @@ export const ROOT_EFFORTS = {
 
 /**
  * The effort each tier runs at when its launch passes none. The agent files, the route table and
- * the launch record all read it, so a launch without an effort is recorded as it really ran. Heavy
- * always runs at the root's effort for its model, so the two move together.
+ * the launch record all read it, so a launch without an effort is recorded as it really ran.
  */
 export const TIER_EFFORTS = {
-  light: "low",
   default: "low",
-  heavy: ROOT_EFFORTS["claude-opus-5-6"],
+  heavy: "low",
 } as const satisfies Readonly<Record<Tier, Effort>>
 
 /**
@@ -203,17 +209,17 @@ export interface BaseAgent {
   readonly effort: Effort
 }
 
-/** The kinds that have no light tier: inspecting a render takes the default tier at least. */
-const NO_LIGHT: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspector"])
+/** The kinds that have no default tier: a render always takes judgment. */
+const HEAVY_ONLY: ReadonlySet<AgentKind> = new Set<AgentKind>(["visual", "inspector"])
 
 /**
- * The ten base agents every host ships, in the order readers, writers, visual agents, inspectors
- * and, within a kind, light, default and heavy: every tier of every kind except a light visual
- * agent or inspector.
+ * The six base agents every host ships, in the order readers, writers, visual agents, inspectors
+ * and, within a kind, default and heavy: every tier of every kind except a default visual agent or
+ * inspector.
  */
 export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap((kind) =>
   Tier.literals
-    .filter((tier) => tier !== "light" || !NO_LIGHT.has(kind))
+    .filter((tier) => tier !== "default" || !HEAVY_ONLY.has(kind))
     .map((tier) => ({
       name: `${tier}-${kind}`,
       tier,
@@ -225,7 +231,7 @@ export const BASE_AGENTS: ReadonlyArray<BaseAgent> = AgentKind.literals.flatMap(
 
 /**
  * The base agent an agent name stands for: its own name (`heavy-writer`), the name with a screen
- * suffix ({@link SCREEN_AGENT_SUFFIX}), or the role name an agent had before the base agents
+ * suffix ({@link SCREEN_AGENT_SUFFIX}), or a name an agent had in an earlier version
  * ({@link BASE_AGENT_ALIASES}), which records and resumed sessions still hold; undefined for any
  * other name.
  */
@@ -313,40 +319,39 @@ const EDITING: ReadonlySet<AgentKind> = new Set<AgentKind>(["writer", "visual"])
 
 /**
  * The role table. The tier of a role picks its model ({@link TIER_MODELS}) and its effort
- * ({@link TIER_EFFORTS}): the light roles and Reviewer.audit (R-ROUTE sends the read-only checks of
- * work against requirements to the light routes) run on light, Reviewer.security on heavy, because
- * a miss there costs the most, and every other role on default. The root picks heavy per launch for
- * other work that repays more thought. A new Worker.implementation draft dispatched without decides
- * moves to Worker.mechanical (light); passing decides keeps it on default and appends the text to
- * its objective. `assignment create`, `plan` and `assignment dispatch --id` keep the role they are
+ * ({@link TIER_EFFORTS}): lookups, maps, research, mechanical work, operations, validation and
+ * Reviewer.audit (R-ROUTE sends the read-only checks of work against requirements to the cheaper
+ * routes) run on default, and every role that judges on heavy. The root may pick heavy for other
+ * work, with a reason. A new Worker.implementation draft dispatched without decides moves to
+ * Worker.mechanical (default); passing decides keeps it on heavy and appends the text to its
+ * objective. `assignment create`, `plan` and `assignment dispatch --id` keep the role they are
  * given.
  *
- * The tiers are the maintainer's decision of 2026-12-22, on the Coding Agent Index per effort
- * (estimated below max and for the 5.6 models) and the MyPriors plan cost per task: Sonnet 5.6 at
- * low has 52.2 for $0.0066, above Haiku 5.5 at xhigh (37.9 for $0.0142), and Opus 5.6 has 63.2 at
- * low for $0.0126. On 2026-12-26 the maintainer moved heavy from high (64.2 for $0.0192) to the
- * root's effort, medium now (63.4 for $0.0142). The derivation and the per-role records are in
- * docs/reference/routing-evidence.md.
+ * The tiers are the maintainer's decision of 2026-12-29. Heavy had come down to low as well, so it
+ * ran what default ran, and two tiers say the same as three: Sonnet 5.6 at low (52.5 for $0.0066 on
+ * the Coding Agent Index, estimated below max, and the MyPriors plan cost per task) and Opus 5.6 at
+ * low (63.5 for $0.0124; medium has 63.7 for $0.0139). The derivation and the per-role records are
+ * in docs/reference/routing-evidence.md.
  */
 const SPECS: Readonly<Record<RoleTask, Spec>> = {
-  "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+  "Explorer.map": spec("Explorer", "map", "default", "reader", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "default", "reader", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "heavy", "reader", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "default", "reader", "DisjointWrites"),
   "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
-  "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
-  "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
-  "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
-  "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
-  "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
-  "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
-  "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
-  "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
-  "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+  "Worker.mechanical": spec("Worker", "mechanical", "default", "writer", "DisjointWrites"),
+  "Worker.implementation": spec("Worker", "implementation", "heavy", "writer", "DisjointWrites"),
+  "Worker.integration": spec("Worker", "integration", "heavy", "writer", "DependenciesTerminal"),
+  "Worker.operations": spec("Worker", "operations", "default", "writer", "DisjointWrites"),
+  "Worker.validation": spec("Worker", "validation", "default", "reader", "DependenciesTerminal"),
+  "Worker.debugging": spec("Worker", "debugging", "heavy", "writer", "DependenciesTerminal"),
+  "Worker.visual": spec("Worker", "visual", "heavy", "visual", "DisjointWrites"),
+  "Reviewer.visual": spec("Reviewer", "visual", "heavy", "inspector", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "heavy", "reader", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "heavy", "reader", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "default", "reader", "IndependentReview"),
   "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview"),
+  "Reviewer.artifact": spec("Reviewer", "artifact", "heavy", "reader", "IndependentReview"),
 }
 
 /** The route of a specialist. */
@@ -437,11 +442,15 @@ export const agentsFor = (route: Route, screen: boolean | undefined): ReadonlyAr
 
 /**
  * Whether a launch under `agent` ran the route: one of {@link agentsFor}, or the name the role's own
- * agent had before the base agents, which a launch from an earlier version is still recorded
- * under.
+ * agent, or a base agent of its kind, had in an earlier version, which a launch from it is still
+ * recorded under.
  */
 export const isAgentFor = (route: Route, screen: boolean | undefined, agent: string): boolean =>
-  agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent)
+  agentsFor(route, screen).includes(agent) ||
+  formsOf(route.agent, screen).includes(agent) ||
+  Object.entries(RENAMED_AGENTS).some(
+    ([old, now]) => now.endsWith(`-${route.agentKind}`) && formsOf(old, screen).includes(agent),
+  )
 
 /** Whether an agent name is a headless screen specialist's ({@link HEADLESS_SCREEN_AGENT_SUFFIX}). */
 export const isHeadlessScreenAgent = (agent: string | undefined): boolean =>
@@ -451,13 +460,26 @@ export const isHeadlessScreenAgent = (agent: string | undefined): boolean =>
 export const ROUTES: ReadonlyArray<Route> = RoleTask.literals.map(routeFor)
 
 /**
- * The base agent that replaced each agent named after a role: `default-writer` for
- * `worker-implementation`. No host ships an agent under a role name, so a record, a workflow or a
- * resumed session that holds one is read as the base agent of the role's kind and tier.
+ * The base agents that had another name up to 0.6.17, when there was a third tier. The name of a
+ * `default` reader or writer stayed and stands for the cheaper model now.
  */
-export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromEntries(
-  ROUTES.map((route) => [route.agent, route.baseAgent]),
-)
+const RENAMED_AGENTS = {
+  "light-reader": "default-reader",
+  "light-writer": "default-writer",
+  "default-visual": "heavy-visual",
+  "default-inspector": "heavy-inspector",
+} as const
+
+/**
+ * The base agent that replaced each agent of an earlier version: `heavy-writer` for
+ * `worker-implementation`, `default-reader` for `light-reader`. No host ships an agent under these
+ * names, so a record, a workflow or a resumed session that holds one is read as the base agent that
+ * does its work now.
+ */
+export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent])),
+  ...RENAMED_AGENTS,
+}
 
 /**
  * The work each tier of each kind fits, for the description the root reads to pick a base agent. It
@@ -465,31 +487,24 @@ export const BASE_AGENT_ALIASES: Readonly<Record<string, string>> = Object.fromE
  */
 const FITS: Readonly<Record<AgentKind, Partial<Record<Tier, string>>>> = {
   reader: {
-    light:
-      "Use for bounded reading whose result is easy to check: finding or mapping code, a documentation lookup, a validation run, a check against stated requirements.",
     default:
-      "Use for ordinary reading that needs judgment: tracing code, research across sources, a code, test or artifact review.",
+      "Use for reading whose result is easy to check: finding or mapping code, a documentation lookup, research whose sources can be opened, a validation run, a check against stated requirements.",
     heavy:
-      "Use only for reading that needs more thought: a security-relevant review or another where a miss is costly, or research or a trace with trade-offs across components.",
+      "Use for reading that needs judgment: tracing code, a review of code, tests, security or an artifact.",
   },
   writer: {
-    light:
-      "Use for bounded work whose result is easy to check: a specified mechanical edit, a gate run, a build or an operational task.",
-    default: "Use for ordinary work that needs judgment: implementation, integration, debugging.",
+    default:
+      "Use for settled work whose result is easy to check: code or an edit the brief leaves nothing to decide in, a gate run, a build or an operational task.",
     heavy:
-      "Use only for work that needs more thought: a design with trade-offs across components, an open-ended performance target, or a subtle cross-cutting bug.",
+      "Use for work that needs judgment: implementation with something left to decide, integration, debugging, a design with trade-offs.",
   },
   visual: {
-    default:
-      "Use for ordinary visual work: building or reshaping an interface and checking its render as you go.",
     heavy:
-      "Use only for visual work that needs more thought: hard trade-offs across many screens or states.",
+      "Use for visual work: building or reshaping an interface and checking its render as you go.",
   },
   inspector: {
-    default:
-      "Use for ordinary visual review: judging a render against the request's visual and interaction criteria, with no change to the files.",
     heavy:
-      "Use only for visual review that needs more thought: hard trade-offs across many screens or states.",
+      "Use for visual review: judging a render against the request's visual and interaction criteria, with no change to the files.",
   },
 }
 

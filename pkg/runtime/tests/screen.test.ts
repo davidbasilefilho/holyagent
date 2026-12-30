@@ -122,7 +122,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
       expect(screen["model"], roleTask).toBe("openai-codex/gpt-6.3-astra")
       expect(["medium", "high", "xhigh", "max"], roleTask).toContain(String(screen["effort"]))
     }
-    // The light specialists stay at medium; an effort above medium stays.
+    // Default specialists, which run lower, come up to medium.
     const lookup = data(
       await cli(
         ["assignment", "dispatch"],
@@ -138,7 +138,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         PI,
       ),
     )
-    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "xhigh" })
+    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "medium" })
   })
 
   test("the brief file holds the screen line and the screen agent in its role line", async () => {
@@ -148,7 +148,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
     )
     const path = String(dispatched["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
     const brief = await readFile(path, "utf8")
-    expect(brief).toContain("(default-writer-screen)")
+    expect(brief).toContain("(heavy-writer-screen)")
     expect(brief).toContain("Screen capability: this Assignment carries it")
   })
 
@@ -161,16 +161,16 @@ describe("dispatching a screen Assignment under the pi host", () => {
         HEADLESS,
       ),
     )
-    expect(screen["agent"]).toBe("default-writer-headless-screen")
+    expect(screen["agent"]).toBe("heavy-writer-headless-screen")
     const path = String(screen["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
     const brief = await readFile(path, "utf8")
-    expect(brief).toContain("(default-writer-headless-screen)")
+    expect(brief).toContain("(heavy-writer-headless-screen)")
     expect(brief).toContain(HEADLESS_SCREEN_LINE)
     // An Assignment without the capability keeps the plain agent on the same machine.
     const plain = data(
       await cli(["assignment", "dispatch"], draft("Worker.implementation"), HEADLESS),
     )
-    expect(plain["agent"]).toBe("default-writer")
+    expect(plain["agent"]).toBe("heavy-writer")
   })
 
   test("where the system gives agents a screen, the brief names that screen and how to use it", async () => {
@@ -189,7 +189,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
           env,
         ),
       )
-      expect(dispatched["agent"]).toBe("default-writer-headless-screen")
+      expect(dispatched["agent"]).toBe("heavy-writer-headless-screen")
       const path = String(dispatched["prompt"]).match(/Read the brief at (\S+) with/)?.[1] ?? ""
       return readFile(path, "utf8")
     }
@@ -245,11 +245,11 @@ describe("recording the launch of a screen Assignment", () => {
       expect(await recorded(true, right), right).toBeUndefined()
   })
 
-  test("accepts a plain Assignment launched as its old role name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
+  test("accepts a plain Assignment launched as its old role name or any base agent of its kind (one of an old tier too), namespaced or not, and refuses another kind", async () => {
     // The Assignment is Worker.implementation, a writer: the root may launch it on any tier.
     for (const right of [
-      "default-writer",
       "light-writer",
+      "default-writer",
       "heavy-writer",
       "holyagent:default-writer",
       "holyagent:heavy-writer",
@@ -259,15 +259,15 @@ describe("recording the launch of a screen Assignment", () => {
     for (const wrong of [
       "default-reader",
       "heavy-reader",
-      "default-visual",
-      "holyagent:light-reader",
+      "heavy-visual",
+      "holyagent:default-reader",
       "holyagent:reviewer-code",
       "holyagent:light-visual",
     ]) {
       const error = await recorded(undefined, wrong)
       expect(error, wrong).toBeInstanceOf(AgentMismatch)
       expect(error).toMatchObject({
-        expected: "light-writer or default-writer or heavy-writer",
+        expected: "default-writer or heavy-writer",
       })
     }
   })
@@ -286,7 +286,7 @@ describe("the screen capability under the Claude host", () => {
     expect(JSON.stringify(listed)).not.toContain("Running")
     // Without the capability the same draft dispatches as it always did.
     const plain = data(await cli(["assignment", "dispatch"], draft("Worker.implementation")))
-    expect(plain["agent"]).toBe("holyagent:default-writer")
+    expect(plain["agent"]).toBe("holyagent:heavy-writer")
   })
 })
 

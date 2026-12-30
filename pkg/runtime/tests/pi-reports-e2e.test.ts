@@ -95,12 +95,12 @@ describe("assignment reports under pi", () => {
         null,
       ])
     // The Pi root passes the printed agent as `agentType`, and the package ships the bare name.
-    expect(a.agent).toBe("default-writer")
-    expect(b.agent).toBe("default-reader")
+    expect(a.agent).toBe("heavy-writer")
+    expect(b.agent).toBe("heavy-reader")
     // The model and thinking are the Pi route table's, in the form the package takes.
     expect([a.model, a.effort]).toEqual(["kimi-coding/k3.2-flash", "high"])
     expect([b.model, b.effort]).toEqual(["kimi-coding/k3.2-flash", "high"])
-    expect(a.prompt).toContain("(default-writer)")
+    expect(a.prompt).toContain("(heavy-writer)")
     const journal = [
       { index: 0, key: key(a), ok: true, text: "first report" },
       { index: 1, key: key(b), ok: false },

@@ -59,7 +59,6 @@ const KIND_TOOLS: Readonly<Record<AgentKind, ReadonlyArray<string>>> = {
  * a custom agent's, so the file is the one place to choose.
  */
 const TIER_MODEL = {
-  light: "pro",
   default: "pro",
   heavy: "inherit",
 } as const satisfies Readonly<Record<Tier, string>>

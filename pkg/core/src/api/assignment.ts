@@ -109,12 +109,12 @@ const ProviderField = {
 } as const
 /**
  * What the specialist has to judge for itself on a new draft; absent moves `Worker.implementation`
- * to `Worker.mechanical` (light tier).
+ * to `Worker.mechanical` (default tier).
  */
 const DecidesField = { decides: Schema.optionalKey(Text) } as const
-/** What the printed `why` says when a `Worker.implementation` draft moves to light. */
+/** What the printed `why` says when a `Worker.implementation` draft moves to default. */
 const MOVED_WHY =
-  "the brief leaves nothing to decide, so it runs on light; --decides names what is left"
+  "the brief leaves nothing to decide, so it runs on default; --decides names what is left"
 /** Strict operation inputs for the Assignment API. */
 export const schemas = {
   create: Draft,
@@ -190,8 +190,9 @@ const complete = (
   })
 /**
  * Applies `decides` to a new draft before it is planned and routed: a `Worker.implementation` draft
- * without `decides` moves to `Worker.mechanical` (light tier); with `decides`, the text is appended
- * to the objective as a last paragraph so the brief shows it without changing the saved format.
+ * without `decides` moves to `Worker.mechanical` (default tier); with `decides`, the text is
+ * appended to the objective as a last paragraph so the brief shows it without changing the saved
+ * format.
  */
 const routeDraft = (draft: (typeof schemas.dispatch.members)[1]["Type"]) => {
   const { decides, ...rest } = draft

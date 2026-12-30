@@ -131,7 +131,7 @@ export const DOMAIN_ORDER: Readonly<Record<Domain, ReadonlyArray<OrderEntry>>> =
     {
       provider: "openai-codex",
       basis: evidence(
-        "E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it",
+        "E12, E2, E4: GPT-6.2 Sol low FrontierCode 33.14 (1 of 3 components) / $0.00982668 = 3,372 points per dollar, against 2,351 for GPT-6.3 Astra at low; E1: its index at max is 55.52, over the floor of 30, and GPT-6 Luna's is 29.57, below it",
       ),
     },
     {

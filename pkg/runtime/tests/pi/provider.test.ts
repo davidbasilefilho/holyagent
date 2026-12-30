@@ -38,7 +38,7 @@ describe("Pi policy routes", () => {
         routes: { "Explorer.map": { provider: "openai-codex" } },
       },
     })
-    expect(routeModel(config, "Explorer.map").spec).toBe("openai-codex/gpt-6.3-astra:medium")
+    expect(routeModel(config, "Explorer.map").spec).toBe("openai-codex/gpt-6.2-sol:low")
     expect(routeModel(config, "Explorer.map", { screen: true }).spec).toBe(
       "openai-codex/gpt-6.3-astra:medium",
     )

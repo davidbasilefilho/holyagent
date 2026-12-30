@@ -47,14 +47,17 @@ describe("the fast profile moves specialists, never the root", () => {
   })
 
   /**
-   * A provider whose `fast` profile has nothing to move to: no flash model, and every row already
-   * at the lowest level its model takes.
+   * A provider whose `fast` profile has nothing to move to: no flash model, and every specialist's
+   * row already at the lowest level its model takes.
    */
   const hasNothingToStepDownTo = (provider: PiProvider): boolean => {
     const { flash, levels } = FAST_PROFILES[provider]
     return (
       flash === undefined &&
-      Object.values(PROVIDER_ROUTES[provider]).every((row) => levels(row.model)[0] === row.thinking)
+      roles.every((role) => {
+        const row = PROVIDER_ROUTES[provider][role]
+        return levels(row.model)[0] === row.thinking
+      })
     )
   }
 
@@ -74,15 +77,14 @@ describe("the fast profile moves specialists, never the root", () => {
         expect(changed, provider).toBe(0)
       } else expect(changed, provider).toBeGreaterThan(0)
     }
-    expect(stuck).toEqual([])
+    expect(stuck).toEqual(["openai-codex"])
   })
 })
 
-describe("c16: no Pi or Codex route uses low thinking", () => {
-  const levels = ["off", "minimal", "low"]
-
-  test("no table row, profile or screen route of any provider is below medium", async () => {
+describe("c16: only Codex's specialists use low thinking", () => {
+  test("no table row, profile or screen route is below medium, or below low on Codex", async () => {
     for (const provider of PiProvider.literals) {
+      const levels = provider === "openai-codex" ? ["off", "minimal"] : ["off", "minimal", "low"]
       for (const [key, row] of Object.entries(PROVIDER_ROUTES[provider])) {
         expect(levels).not.toContain(row.thinking)
         expect(key.length).toBeGreaterThan(0)

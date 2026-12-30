@@ -10,7 +10,7 @@ pub struct Launch {
     pub model: Option<str>
     pub effort: Option<str>
     /// The agent it ran as, when that is known.
-    pub tier: Option<Tier>
+    pub tier: Option<RecordedTier>
     pub kind: Option<AgentKind>
 }
 
@@ -23,7 +23,7 @@ struct LaunchNote {
     host: Option<Host>
     model: Option<str>
     effort: Option<str>
-    tier: Option<Tier>
+    tier: Option<RecordedTier>
     kind: Option<AgentKind>
 }
 

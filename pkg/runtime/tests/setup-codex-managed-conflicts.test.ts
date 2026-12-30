@@ -226,9 +226,9 @@ test("setup replaces the profiles named after a role: an unchanged one goes, an 
       lines.filter((line) => line.includes(path)).join()
 
     const preview = await p.setup({ dryRun: true })
-    expect(about(preview.lines, unchanged)).toMatch(/^- .*agents\/holyagent-default-writer\.toml/)
+    expect(about(preview.lines, unchanged)).toMatch(/^- .*agents\/holyagent-heavy-writer\.toml/)
     expect(about(preview.lines, edited)).toMatch(/^~ .*agents\/holyagent-heavy-reader\.toml/)
-    expect(about(preview.lines, unrecorded)).toMatch(/^~ .*agents\/holyagent-light-reader\.toml/)
+    expect(about(preview.lines, unrecorded)).toMatch(/^~ .*agents\/holyagent-default-reader\.toml/)
     expect(await Bun.file(join(p.home, unchanged)).text()).toBe(old)
 
     const applied = await p.setup({ dryRun: false })

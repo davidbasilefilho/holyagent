@@ -7,15 +7,15 @@ pub struct Dispatch {
     pub work_tree: Option<str>
     /// The place in T3 Code that the person asked for.
     pub provider: Option<str>
-    /// What the specialist has to judge for itself on a new draft; absent moves Worker.implementation to light.
+    /// What the specialist has to judge for itself on a new draft; absent moves Worker.implementation to default.
     pub decides: Option<str>
 }
 
-/// What the printed `why` says when a Worker.implementation draft moves to light.
-priv const MOVED_WHY: str = "the brief leaves nothing to decide, so it runs on light; --decides names what is left"
+/// What the printed `why` says when a Worker.implementation draft moves to default.
+priv const MOVED_WHY: str = "the brief leaves nothing to decide, so it runs on default; --decides names what is left"
 
 /// Applies `decides` to a new draft before it is planned and routed: Worker.implementation with
-/// nothing left to decide moves to Worker.mechanical (light tier), and `decides` is appended to the
+/// nothing left to decide moves to Worker.mechanical (default tier), and `decides` is appended to the
 /// objective as a last paragraph.
 priv fn routed_draft(draft: state.AssignmentDraft, decides: Option<str>) -> (state.AssignmentDraft, bool) {
     if decides is .Some(text) {

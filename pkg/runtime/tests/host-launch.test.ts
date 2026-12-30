@@ -92,35 +92,35 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
       join(home, ".holyagent", "config.json"),
       JSON.stringify({ pi: { provider: "openai-codex" } }),
     )
-    const id = await recorded("pi", "pi:abc123", "--type", "default-writer")
-    const ran = { model: "openai-codex/gpt-6.3-astra", effort: "xhigh" }
+    const id = await recorded("pi", "pi:abc123", "--type", "heavy-writer")
+    const ran = { model: "openai-codex/gpt-6.3-astra", effort: "medium" }
     expect(await printed("pi", id)).toEqual(
-      everywhere(`default-writer ${ran.model} ${ran.effort}`, {
-        tier: "default",
+      everywhere(`heavy-writer ${ran.model} ${ran.effort}`, {
+        tier: "heavy",
         kind: "writer",
         host: "pi",
         ...ran,
       }),
     )
-    await cli("pi", ["assignment", "record", id, "--agent", "pi:other", "--effort", "medium"])
-    expect((await printed("pi", id)).show).toBe(`${ran.model} medium`)
+    await cli("pi", ["assignment", "record", id, "--agent", "pi:other", "--effort", "high"])
+    expect((await printed("pi", id)).show).toBe(`${ran.model} high`)
   })
 
   test("Codex: what the installed profile pins, edited or not", async () => {
     await installProfiles()
     const id = await recorded("codex", CODEX_AGENT, "--type", "holyagent-default-writer")
     expect(await printed("codex", id)).toEqual(
-      everywhere("default-writer gpt-6.3-astra xhigh", {
+      everywhere("default-writer gpt-6.2-sol low", {
         tier: "default",
         kind: "writer",
         host: "codex",
-        model: "gpt-6.3-astra",
-        effort: "xhigh",
+        model: "gpt-6.2-sol",
+        effort: "low",
       }),
     )
     await installProfiles((content) => content.replace('"gpt-6.3-astra"', '"gpt-6.1-terra"'))
     await cli("codex", ["assignment", "record", id, "--agent", "another-agent"])
-    expect((await printed("codex", id)).show).toBe("gpt-6.1-terra xhigh")
+    expect((await printed("codex", id)).show).toBe("gpt-6.1-terra medium")
   })
 
   test("Codex: a home set up before the base agents launches and records its old role profile", async () => {
@@ -160,7 +160,7 @@ describe("a launch on Pi or Codex is printed with that host's model and effort",
       objective: "Review the parser",
       criteria: [{ text: "sound", blocking: true, dimension: "behavior" }],
     })
-    expect(next["agent"]).toBe("holyagent-default-reader")
+    expect(next["agent"]).toBe("holyagent-heavy-reader")
     expect(next).not.toHaveProperty("note")
   })
 })

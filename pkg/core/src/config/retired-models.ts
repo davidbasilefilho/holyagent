@@ -6,7 +6,7 @@ import { KIMI_FLASH } from "../pi/kimi/routes.ts"
  * work.
  */
 const SUCCESSORS: ReadonlyArray<readonly [retired: RegExp, successor: string]> = [
-  [/^(openai-codex\/)?gpt-6\.2(?:-(?:sol|astra))?$/, ASTRA],
+  [/^(openai-codex\/)?gpt-6\.2(?:-astra)?$/, ASTRA],
   [/^(kimi-coding\/)?kimi-for-coding$/, KIMI_FLASH],
 ]
 

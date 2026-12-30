@@ -206,7 +206,7 @@ describe("assignment council run", () => {
       outcome: "accepted",
       provider: "openai",
       model: "gpt-6.3-astra",
-      effort: "xhigh",
+      effort: "medium",
       result: "No blocking findings.\nOne nit: rename `a`.",
       // The answer has no scorecard, so nothing was scored.
       verdict: "incomplete",
@@ -230,7 +230,7 @@ describe("assignment council run", () => {
       "--model",
       "gpt-6.3-astra",
       "-c",
-      "model_reasoning_effort=xhigh",
+      "model_reasoning_effort=medium",
       "--ephemeral",
       "--ignore-user-config",
       "-",
@@ -248,7 +248,7 @@ describe("assignment council run", () => {
       role: "review",
       outcome: "accepted",
       result: "No blocking findings.\nOne nit: rename `a`.",
-      launch: { host: "codex", provider: "openai", model: "gpt-6.3-astra", effort: "xhigh" },
+      launch: { host: "codex", provider: "openai", model: "gpt-6.3-astra", effort: "medium" },
     })
     expect(Date.parse(step?.finishedAt ?? "")).toBeGreaterThanOrEqual(
       Date.parse(step?.startedAt ?? ""),

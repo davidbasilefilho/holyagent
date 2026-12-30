@@ -75,22 +75,22 @@ describe("an Assignment under the agy host", () => {
       launch: { host: "agy", tier: "heavy", kind: "writer" },
     })
     // Once setup has written the new agents, they are what a dispatch names.
-    await Bun.write(join(plugin, "holyagent-default-writer.md"), "current")
+    await Bun.write(join(plugin, "holyagent-heavy-writer.md"), "current")
     const next = await dispatch("Worker.implementation")
-    expect(next["agent"]).toBe("holyagent-default-writer")
+    expect(next["agent"]).toBe("holyagent-heavy-writer")
     expect(next).not.toHaveProperty("note")
   }, 60_000)
 
   test("records the heavy agent of the printed kind with its tier, and refuses another kind by the names to launch", async () => {
     const { cli, dispatch } = await project()
     const { id, agent } = await dispatch("Worker.implementation")
-    expect(agent).toBe("holyagent-default-writer")
+    expect(agent).toBe("holyagent-heavy-writer")
     const record = (type: string) =>
       cli("assignment", "record", String(id), "--agent", "conversation-1", "--type", type)
 
     const refused = await record("holyagent-default-reader")
     expect(refused.code).toBe(2)
-    expect(refused.stdout).toContain("holyagent-default-writer")
+    expect(refused.stdout).toContain("holyagent-heavy-writer")
     expect(refused.stdout).not.toContain("holyagent:")
 
     expect((await record("holyagent-heavy-writer")).code).toBe(0)

@@ -101,7 +101,7 @@ describe("the council in plan and dispatch", () => {
         assignment: id,
         provider: "openai",
         model: "gpt-6.3-astra",
-        effort: "xhigh",
+        effort: "medium",
       },
       {
         member: "codex",
@@ -109,7 +109,7 @@ describe("the council in plan and dispatch", () => {
         assignment: id,
         provider: "openai",
         model: "gpt-6.3-astra",
-        effort: "xhigh",
+        effort: "medium",
       },
       {
         member: "codex",

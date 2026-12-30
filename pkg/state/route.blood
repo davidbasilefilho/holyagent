@@ -16,18 +16,17 @@ pub fn RoleTask.kind(role: RoleTask) -> AgentKind {
 /// The agent a role starts on.
 pub fn RoleTask.tier(role: RoleTask) -> Tier {
     match role {
-        .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation | .ReviewerAudit => .Light
-        .ReviewerSecurity => .Heavy
-        .ExplorerTrace | .LibrarianResearch | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual => .Default
-        .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerArtifact => .Default
+        .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerOperations | .WorkerValidation | .ReviewerAudit => .Default
+        .ExplorerTrace | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual => .Heavy
+        .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerSecurity | .ReviewerArtifact => .Heavy
     }
 }
 
 /// The model a tier runs on in Claude Code.
-pub fn Tier.model(tier: Tier) -> str { if tier == .Light { "sonnet" } else { "opus" } }
+pub fn Tier.model(tier: Tier) -> str { if tier == .Heavy { "opus" } else { "sonnet" } }
 
 /// The effort a tier runs at in Claude Code when a launch names none.
-pub fn Tier.effort(tier: Tier) -> str { if tier == .Heavy { "medium" } else { "low" } }
+pub fn Tier.effort(tier: Tier) -> str { match tier { .Default | .Heavy => "low" } }
 
 fn RoleTask.is_writer(role: RoleTask) -> bool { role.kind() is .Writer | .Visual }
 

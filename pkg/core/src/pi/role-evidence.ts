@@ -192,6 +192,7 @@ export interface DatasetModel {
  */
 export const DATASET: Readonly<Record<string, DatasetModel>> = {
   "GPT-6.3 Astra": { model: "GPT-6.3 Astra", harness: "Codex" },
+  "GPT-6.2 Sol": { model: "GPT-6.2 Sol", harness: "Codex" },
   "GPT-6.1 Sol": { model: "GPT-6.1 Sol", harness: "Codex" },
   "GPT-6.1 Terra": { model: "GPT-6.1 Terra", harness: "Codex" },
   "GPT-6 Luna": { model: "GPT-6 Luna", harness: "Codex" },
@@ -269,6 +270,7 @@ export const costAt = (model: string, effort: string): number | undefined => {
 /** The route model ids and aliases, as the rows name the model. `undefined` models have no row. */
 export const MODEL_NAME: Readonly<Record<string, string>> = {
   "gpt-6.3-astra": "GPT-6.3 Astra",
+  "gpt-6.2-sol": "GPT-6.2 Sol",
   "gpt-6.1-terra": "GPT-6.1 Terra",
   "gpt-6-luna": "GPT-6 Luna",
   opus: "Claude Opus 5.6",
@@ -553,19 +555,13 @@ export const indexOptions = (model: string): ReadonlyArray<EffortOption> =>
 
 /**
  * The effort a Claude Code tier starts at on a model, from the index per effort (E13, estimated
- * below max) crossed with the plan cost per task (E2), over low to xhigh. Light and default start
- * at the cheapest effort and step up only while a step buys at least the model's own best points
- * per dollar; heavy takes the cheapest effort within {@link NEAR_TIE} of the best. `undefined`
- * where fewer than two efforts have both.
+ * below max) crossed with the plan cost per task (E2), over low to xhigh. A tier starts at the
+ * cheapest effort and steps up only while a step buys at least the model's own best points per
+ * dollar. `undefined` where fewer than two efforts have both.
  */
-export const tierChoice = (tier: Tier, model: string): EffortChoice | undefined => {
+export const tierChoice = (model: string): EffortChoice | undefined => {
   const options = indexOptions(model)
   if (options.length < 2) return undefined
-  if (tier === "heavy")
-    return heavyChoice(options, {
-      best: (score) => `index best ${estimatedText(score)}`,
-      each: estimatedText,
-    })
   const found = stepChoice(options)
   return found === undefined
     ? undefined
@@ -573,6 +569,20 @@ export const tierChoice = (tier: Tier, model: string): EffortChoice | undefined 
         effort: found.effort,
         rule: `step up while a step buys at least ${grouped(found.price)} index points per dollar, the model's own best (${found.steps.join(", ")})`,
       }
+}
+
+/**
+ * The effort the evidence picks for a root on a model: the cheapest within {@link NEAR_TIE} of the
+ * best index over the same efforts. `undefined` where fewer than two efforts have both.
+ */
+export const rootChoice = (model: string): EffortChoice | undefined => {
+  const options = indexOptions(model)
+  return options.length < 2
+    ? undefined
+    : heavyChoice(options, {
+        best: (score) => `index best ${estimatedText(score)}`,
+        each: estimatedText,
+      })
 }
 
 /**
@@ -919,14 +929,14 @@ export const renderEstimates = (): string => {
 
 const rulesOf = (tier: Tier) => {
   const model = TIER_MODELS[tier]
-  const choice = tierChoice(tier, MODEL_NAME[model] ?? model)
+  const choice = tierChoice(MODEL_NAME[model] ?? model)
   return `| ${tier} | ${model} | ${TIER_EFFORTS[tier]} | ${choice?.effort ?? "none"} | ${choice?.rule ?? "no data"} |`
 }
 
 const tierRoles = (tier: Tier): string =>
   ROUTES.filter((route) => route.tier === tier)
     .map(({ roleTask }) => roleTask)
-    .join(", ") || "none: the root picks it per launch"
+    .join(", ")
 
 /**
  * Markdown for the Claude Code effort computation: the index (E13), cost and points per dollar at
@@ -978,12 +988,12 @@ const ROOT_MODELS: ReadonlyArray<readonly [string, string]> = [
 
 /**
  * Markdown for what the evidence says about the root's effort per model, beside the effort setup
- * writes (`rootEfforts`, the maintainer's choice, never derived here): the rule of the heavy tier
- * ({@link tierChoice}) over the index per effort (E13) and E2.
+ * writes (`rootEfforts`, the maintainer's choice, never derived here): the near-tie rule ({@link
+ * rootChoice}) over the index per effort (E13) and E2.
  */
 export const renderRootEfforts = (rootEfforts: Readonly<Record<string, string>>): string =>
   [
-    "| Model | low | medium | high | xhigh | max (never chosen) | Heavy rule picks | Setup writes |",
+    "| Model | low | medium | high | xhigh | max (never chosen) | Near-tie rule picks | Setup writes |",
     "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...ROOT_MODELS.map(([setting, name]) => {
       const cell = (effort: string): string => {
@@ -993,7 +1003,7 @@ export const renderRootEfforts = (rootEfforts: Readonly<Record<string, string>>)
           ? "-"
           : `${indexText(index)} at ${dollars(cost)}`
       }
-      const pick = tierChoice("heavy", name)?.effort
+      const pick = rootChoice(name)?.effort
       return `| ${name} | ${GRID.map(cell).join(" | ")} | ${pick ?? "none"} | ${rootEfforts[setting] ?? "none"} |`
     }),
   ].join("\n")

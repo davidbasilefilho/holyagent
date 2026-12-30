@@ -24,7 +24,7 @@ const draft = (role: string, more = "") =>
 const setUp = (): NonNullable<Call["files"]> => ({
   "../plugin/agents/holyagent.md": "root",
   ...Object.fromEntries(
-    ["light", "default", "heavy"].flatMap((tier) =>
+    ["default", "heavy"].flatMap((tier) =>
       ["reader", "writer", "visual", "inspector"].flatMap((kind) => [
         [
           `../home/.codex/agents/holyagent-${tier}-${kind}.toml`,
@@ -315,7 +315,7 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
   }
   // agy (with plugin) and claude get the one-line prompt; codex and unknown providers keep the longer one.
   expect(promptOf(1)).toMatch(
-    /^Role: Worker\.mechanical \(holyagent-light-writer\)\. Assignment: assignment-/,
+    /^Role: Worker\.mechanical \(holyagent-default-writer\)\. Assignment: assignment-/,
   )
   expect(promptOf(1).split("\n")).toHaveLength(1)
   expect(promptOf(4)).toMatch(
@@ -323,7 +323,7 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
   )
   expect(promptOf(4).split("\n")).toHaveLength(1)
   expect(promptOf(5)).toMatch(
-    /^Role: Worker\.visual \(holyagent:default-visual\)\. Assignment: assignment-/,
+    /^Role: Worker\.visual \(holyagent:heavy-visual\)\. Assignment: assignment-/,
   )
   expect(promptOf(5).split("\n")).toHaveLength(1)
   expect(promptOf(3).split("\n").length).toBeGreaterThan(1)

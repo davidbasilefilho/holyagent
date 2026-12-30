@@ -134,7 +134,7 @@ pub fn Writer.dispatch_assignment<E>(
     row.specialist = .Some(Specialist {
         agent_id: .None, direct: .None, host: start.host,
         model: if start.host.is_none() { .Some(tier.model()) } else { .None }, effort: if start.host.is_none() { .Some(tier.effort()) } else { .None },
-        tier: .None, kind: .None, dispatched_tier: .Some(tier), raise_reason: .None, intended_launch: start.intended_launch.clone(),
+        tier: .None, kind: .None, dispatched_tier: .Some(tier.recorded()), raise_reason: .None, intended_launch: start.intended_launch.clone(),
         started_at: now_text(), finished_at: .None, work_tree: .Some("${tree_key(tree.root)}@${tree.root}"),
     })
     w.save(opened, Change { assignments: [row.clone()] })?
