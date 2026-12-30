@@ -12,7 +12,7 @@ A tool call is blocked only when a T3 specialist uses a tool it may not, or when
 
 ## `session-start`
 
-When a session starts, resumes, clears, or compacts, `session-start` injects your open Intents (sorted by ship timing), running Assignments, and finished Assignments waiting for review. On resume or compaction, it also includes start times and the active Intent's requirements.
+When a session starts, resumes, clears, or compacts, `session-start` injects your open Intents (sorted by ship timing), running Assignments, and finished Assignments waiting for review. On resume or compaction, it also includes start times and the active Intent's requirements. In T3 Code it adds the rules for working there, except on resume, where the conversation still holds them.
 
 - **Work from other sessions:** shows up to 5 open Intents from other sessions with their last activity time, noting parked Intents, Intents idle for 7+ days, and missing ship timings when `intents.requireShip` is enabled.
 - **Notices:** warns about missing `ctx7`, incomplete setup or open setup questions, overridden compaction windows, unset state mode or an unfetched state branch, legacy `.holyclaude`/`.holycodex` folders, and available plugin updates.
