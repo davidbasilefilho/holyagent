@@ -60,7 +60,7 @@ describe("hook session-start", () => {
     await writeFile(file, "")
   }
 
-  test("adds the T3 Code rules inside a T3 Code thread only, after a compaction too", async () => {
+  test("adds the T3 Code rules inside a T3 Code thread only, after a compaction too and not on a resume", async () => {
     const thread = { CLAUDE_CODE_ENTRYPOINT: "t3-code", T3CODE_THREAD_ID: "mcp:thread" }
     for (const source of ["startup", "resume", "compact"]) {
       const inside = await hook(
@@ -69,7 +69,8 @@ describe("hook session-start", () => {
         project,
         thread,
       )
-      expect(inside.stdout, source).toBe(context(T3_RULES))
+      // The resumed conversation still holds them.
+      expect(inside.stdout, source).toBe(source === "resume" ? "" : context(T3_RULES))
     }
     // T3 Code's own terminal sets the thread id too, and a plain `claude` there has no T3 tools.
     for (const env of [{}, { CLAUDE_CODE_ENTRYPOINT: "cli", T3CODE_THREAD_ID: "mcp:thread" }])
