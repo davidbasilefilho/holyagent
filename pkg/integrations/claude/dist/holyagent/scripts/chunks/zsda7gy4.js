@@ -35,7 +35,7 @@ import {
   bunRuns,
   registrationFailure,
   optedOut
-} from "./gje98prw.js";
+} from "./9vqkpygb.js";
 import {
   telemetryAutosyncAny2,
   telemetrySyncInterval2
@@ -46,7 +46,7 @@ import {
 } from "./capng5f3.js";
 import {
   version
-} from "./6crbdckw.js";
+} from "./5bm3052x.js";
 import {
   decodeUnknownOption,
   optionalKey,
