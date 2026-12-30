@@ -350,6 +350,7 @@ describe("the hooks as the host runs them", () => {
       for (const name of [
         "hook.js",
         "hook.bundle.js",
+        "agent-model.sh",
         "specialist-lock.sh",
         "wait-lock.sh",
         "root-rules.js",
@@ -441,6 +442,23 @@ describe("the hooks as the host runs them", () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  test("the host's agents pinned to Haiku run on Sonnet, unless the call names a model", async () => {
+    const entry = (await entries()).find(({ name }) => name.endsWith("agent-model.sh"))
+    if (entry === undefined) throw new Error("no hook")
+    const root = await freshPlugin()
+    const answer = async (input: Readonly<Record<string, unknown>>) => {
+      const call = { tool_name: "Agent", tool_input: input }
+      const { stdout, stderr, code } = await spawnLikeHost(entry, root, call, {})
+      expect({ stderr, code }).toEqual({ stderr: "", code: 0 })
+      return stdout === "" ? undefined : JSON.parse(stdout).hookSpecificOutput.updatedInput
+    }
+    const page = { subagent_type: "web-fetch", prompt: 'Read "it"\nand say why' }
+    expect(await answer(page)).toEqual({ ...page, model: "sonnet" })
+    expect(await answer({ ...page, model: "haiku" })).toBeUndefined()
+    const other = { subagent_type: "Plan", prompt: '"subagent_type":"web-fetch"' }
+    expect(await answer(other)).toBeUndefined()
   })
 
   test("a long wait in the foreground is refused where the person writes, and nothing else is", async () => {

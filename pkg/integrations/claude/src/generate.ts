@@ -186,6 +186,17 @@ const hooks = (): GeneratedFile => ({
           ],
         },
         {
+          matcher: "Agent",
+          hooks: [
+            {
+              type: "command",
+              command: "sh",
+              args: [`${SCRIPTS}/agent-model.sh`],
+              timeout: 10,
+            },
+          ],
+        },
+        {
           matcher: "Bash",
           hooks: [
             {
@@ -344,7 +355,7 @@ const scripts = async (): Promise<ReadonlyArray<GeneratedFile>> => {
     ...(await agentCli()),
     { path: inPlugin("scripts/hook.bundle.js"), content: await bundle(HOOK_SOURCE) },
     ...(await Promise.all(
-      ["specialist-lock.sh", "wait-lock.sh"].map(async (name) => ({
+      ["agent-model.sh", "specialist-lock.sh", "wait-lock.sh"].map(async (name) => ({
         path: inPlugin(`scripts/${name}`),
         content: (await shellScript(name)).replace("{{CHILD_THREAD}}", CHILD_THREAD),
       })),

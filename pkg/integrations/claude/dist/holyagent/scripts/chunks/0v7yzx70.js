@@ -88,7 +88,7 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./7x8vx82m.js";
+} from "./npdggdmy.js";
 import {
   enabledPiProviders
 } from "./p3p5yvj0.js";
@@ -142,7 +142,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./h7bm0tds.js";
+} from "./g4gc1xn3.js";
 import {
   Usage
 } from "./d72zj83a.js";
@@ -176,11 +176,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./aewrjhvr.js";
+} from "./5fya9y0d.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./6wpecynb.js";
+} from "./j24bjpxz.js";
 import"./v2352s3h.js";
 import"./zej5a3d3.js";
 import {
@@ -188,11 +188,11 @@ import {
   readSharedRemote,
   writeSharedRemote,
   clearSharedRemote
-} from "./7mzgmpgn.js";
+} from "./ckewq9n7.js";
 import"./capng5f3.js";
 import {
   reconcileSchedule2
-} from "./64bpdcb8.js";
+} from "./0y5rpck2.js";
 import"./y217bqd1.js";
 import {
   telemetryDecided,
@@ -201,21 +201,21 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./c83q12qw.js";
+} from "./syhhdg5w.js";
 import {
   shellLive
 } from "./c9jq0wqy.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./f5hgdjd1.js";
+} from "./wwz4emmp.js";
 import {
   AGY_PLUGIN,
   agyUserTarget,
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./x2047g0x.js";
+} from "./t38sy48z.js";
 import {
   HARNESSES,
   harnessOf,
@@ -224,7 +224,7 @@ import {
 } from "./6ktt5bpk.js";
 import {
   version
-} from "./cycsw1j6.js";
+} from "./sdvw0f85.js";
 import {
   is,
   decodeUnknownEffect,
@@ -5261,7 +5261,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./cbj3zpfq.js"));
+var repository = () => promise(() => import("./pmpxvp86.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {
