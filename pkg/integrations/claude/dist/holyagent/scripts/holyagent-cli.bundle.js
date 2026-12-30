@@ -8,10 +8,10 @@ import {
   homeDirectory2,
   findCommand,
   Shell
-} from "./chunks/x1yqm7fq.js";
+} from "./chunks/0n7sj684.js";
 import {
   SetupFailure
-} from "./chunks/ny4ws8mq.js";
+} from "./chunks/hj9rpwh1.js";
 import {
   StateIo,
   CorruptRecord,
@@ -23,7 +23,7 @@ import {
   commitFile,
   readJsonFiles,
   removeFile
-} from "./chunks/px7yc7bt.js";
+} from "./chunks/mtdw84bz.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
@@ -33,7 +33,7 @@ import {
   routeFor,
   agentsFor,
   isAgentFor
-} from "./chunks/b54zfvdx.js";
+} from "./chunks/a30pwar6.js";
 import {
   STATE_DIRECTORY,
   TRACKED_STATE_PATHSPEC,
@@ -42,7 +42,7 @@ import {
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/0y1c0pt0.js";
+} from "./chunks/k4mn8v5n.js";
 import {
   inCloudSession,
   neutralFile,
@@ -64,7 +64,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/8c8r89nt.js";
+} from "./chunks/1pw6phva.js";
 import"./chunks/128agq0v.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -235,11 +235,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/yxctrbqj.js";
+} from "./chunks/amaztr4j.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/y4z2g5h2.js";
+} from "./chunks/kyzzewfs.js";
 import {
   fileExists,
   readStdin,
@@ -247,13 +247,13 @@ import {
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/cf7whss7.js";
+} from "./chunks/172gn8nc.js";
 import {
   screenExecution
-} from "./chunks/pt27yq9z.js";
+} from "./chunks/enex9esy.js";
 import {
   Usage
-} from "./chunks/50z7ngqw.js";
+} from "./chunks/d72zj83a.js";
 import {
   defaultRoles,
   launchProblem,
@@ -265,34 +265,34 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/14k4jea6.js";
-import"./chunks/6g35fc8r.js";
+} from "./chunks/fbeg0fwr.js";
+import"./chunks/sawmqcbq.js";
 import {
   oneLine,
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/5pqw5z7p.js";
+} from "./chunks/rm7brt5x.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/ympwm8kd.js";
-import"./chunks/b0103m1r.js";
+} from "./chunks/44z3nj3x.js";
+import"./chunks/y217bqd1.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/bsy779cv.js";
-import"./chunks/zgf5gqcc.js";
-import"./chunks/0vmwh0k5.js";
+} from "./chunks/xd5d1hm0.js";
+import"./chunks/306pm5kj.js";
+import"./chunks/97bamf03.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/56m4kzzv.js";
+} from "./chunks/21mejy0z.js";
 import {
   shellLive
-} from "./chunks/b6kgavgf.js";
+} from "./chunks/c9jq0wqy.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -304,12 +304,12 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/2y4djmaz.js";
-import"./chunks/r52g67hs.js";
+} from "./chunks/xgmzny83.js";
+import"./chunks/2yp4fxt7.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/1vjp7q43.js";
+} from "./chunks/wbx0agdx.js";
 import {
   is,
   decodeUnknownEffect,
@@ -334,10 +334,10 @@ import {
   isMinLength,
   isMaxLength,
   fromJsonString
-} from "./chunks/fmeq8k8z.js";
+} from "./chunks/2qjqa9eq.js";
 import {
   TaggedError
-} from "./chunks/y1j28c45.js";
+} from "./chunks/a4fpwsym.js";
 import {
   some,
   isNone,
@@ -349,13 +349,13 @@ import {
   forEach,
   promise,
   tryPromise,
-  succeed3,
+  succeed2,
   suspend,
   sync3,
   void_,
   callback,
   gen,
-  fail3,
+  fail2,
   die2,
   try_,
   flatMap,
@@ -377,20 +377,20 @@ import {
   sleep,
   raceFirst,
   filterOrFail,
-  match2,
+  match,
   provide,
   provideService,
   acquireUseRelease,
   ensuring,
   uninterruptible,
   runPromise
-} from "./chunks/txsk0qf7.js";
+} from "./chunks/99qd8x14.js";
 
 var HOST_VARIABLE = "HOLYAGENT_HOST";
 var hostList = `${AGENT_HOSTS.slice(0, -1).join(", ")} or ${AGENT_HOSTS.at(-1)}`;
 var agentHostOf = (env) => {
   const value = env[HOST_VARIABLE]?.trim();
-  return value === undefined || value === "" ? succeed3("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
+  return value === undefined || value === "" ? succeed2("claude") : decodeUnknownEffect(Literals(AGENT_HOSTS))(value).pipe(mapError(() => new Usage({
     message: `${HOST_VARIABLE} must be ${hostList}, not "${value}"`,
     hint: `Unset ${HOST_VARIABLE} for the default of claude.`
   })));
@@ -647,10 +647,10 @@ var intentRow = (intent, inUse) => ({
 var valueOf = (args, name) => args.values[name]?.[0];
 var requiredValue = (args, name, usage) => {
   const value = valueOf(args, name);
-  return value === undefined ? fail3(new Usage({
+  return value === undefined ? fail2(new Usage({
     message: `Missing --${name}`,
     hint: `Usage: holyagent ${usage}`
-  })) : succeed3(value);
+  })) : succeed2(value);
 };
 
 var coreContext = (call) => agentHostOf(call.env).pipe(map3((host) => ({
@@ -930,7 +930,7 @@ var value = (args, name) => args.values[name]?.[0];
 var invalid = (usage, message) => new Usage({ message, hint: `Usage: holyagent-cli ${usage}` });
 var readAgentFlags = (argv, flags, usage) => readFlags(argv, flags, usage).pipe(mapError((error) => invalid(usage, error.message)));
 var decode2 = (schema, input, usage) => decodeUnknownEffect(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError((error) => invalid(usage, problemsOf(error))));
-var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail3(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
+var withoutPositionals = (args, usage) => args.positionals.length === 0 ? void_ : fail2(invalid(usage, "Unexpected positional arguments. Pass values with named flags."));
 var CRITERION_MARKER = /^\[(metric|check|rubric|observation)(?:\|([^\]|]*)(?:\|([^\]]*))?)?\]\s*([\s\S]*)$/;
 var ADDITION_WHY = /^([\s\S]*\S)\s*:\s*(checkable|guardrail)\s*$/;
 var CRITERION_EDIT = /^(c[1-9]\d*)=([\s\S]*)$/;
@@ -983,7 +983,7 @@ var itemFlags = (name, withAdd = true) => ({
   [`replace-${name}`]: many
 });
 var itemEdit = (args, usage, name, options = {}) => gen(function* () {
-  const read = options.item ?? ((raw) => succeed3(raw));
+  const read = options.item ?? ((raw) => succeed2(raw));
   const given = (flag) => (args.values[flag] ?? []).flatMap((raw) => options.commas === true ? raw.split(",").map((part) => part.trim()) : [raw]);
   const added = yield* forEach(given(`add-${name}`), read);
   const byPosition = args.values[`remove-${name}-at`] ?? [];
@@ -1013,7 +1013,7 @@ var refuseFixed = (args, usage, reasons) => {
   const reason = (flag) => flag === "id" ? ID_REASON : reasons[flag];
   const fields = ["id", ...Object.keys(reasons)];
   const tried = fields.find((field) => args.values[flagOf(field)] !== undefined);
-  return tried === undefined ? void_ : fail3(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
+  return tried === undefined ? void_ : fail2(invalid(usage, `--${flagOf(tried)} cannot be edited: ${reason(tried)}`));
 };
 var optionalIntentId = (args, usage) => gen(function* () {
   const [id, ...extra] = args.positionals;
@@ -1247,7 +1247,7 @@ var EDIT_LISTS = [
   {
     flag: "operational-path",
     field: "operationalResources",
-    options: { item: (target) => succeed3({ kind: "local-path", target }) }
+    options: { item: (target) => succeed2({ kind: "local-path", target }) }
   },
   { flag: "dependency", field: "dependencies" },
   { flag: "independent-from", field: "independentFrom" },
@@ -1255,7 +1255,7 @@ var EDIT_LISTS = [
 ];
 var decodeCriterionFlag = (raw) => {
   const criterion = criterionOf(raw);
-  return criterion === undefined ? fail3(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed3(criterion);
+  return criterion === undefined ? fail2(invalid("assignment update", `a criterion item expects ${CRITERION_SHAPE}`)) : succeed2(criterion);
 };
 var assignmentUpdateInput = (argv, usage) => gen(function* () {
   const args = yield* readAgentFlags(argv, {
@@ -1377,7 +1377,7 @@ var councilInput = (command, argv, usage) => gen(function* () {
     return yield* invalid(usage, command === "assignment council" ? "Supply exactly one Assignment id" : "Unexpected positional arguments. Give at most one Intent id.");
   const required = (flag) => {
     const given = value(args, flag);
-    return given === undefined ? invalid(usage, `Missing --${flag}`) : succeed3(given);
+    return given === undefined ? invalid(usage, `Missing --${flag}`) : succeed2(given);
   };
   const member = yield* required("member");
   const finishedAt = value(args, "finished-at");
@@ -1402,7 +1402,7 @@ var adaptAgentInput = (path, argv) => {
   const command = path.join(" ");
   const help = agentInputHelp(path);
   if (help === undefined)
-    return succeed3({ argv });
+    return succeed2({ argv });
   if (command === "intent baseline")
     return baselineInput(argv, help.usage);
   if (command === "assignment council" || command === "intent council")
@@ -1456,7 +1456,7 @@ var PI_T3_RULES = `${opening}
 
 ${visuals}`;
 
-var stdin = suspend(() => process.stdin.isTTY ? fail3(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
+var stdin = suspend(() => process.stdin.isTTY ? fail2(new StdinMissing({ reason: "stdin is a terminal" })) : tryPromise({
   try: (signal) => readStdin(signal),
   catch: (cause) => new StdinMissing({ reason: String(cause) })
 }));
@@ -1469,7 +1469,7 @@ import { realpath } from "fs/promises";
 import { join, resolve } from "path";
 
 import { stat } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat(directory)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+var hasStateFolder = (directory) => io(directory, () => stat(directory)).pipe(as(true), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2(false)));
 
 var launchTransition = (snapshot, id, agentId, launchedAs) => gen(function* () {
   const assignment = yield* findAssignment(snapshot.project, id);
@@ -1486,7 +1486,7 @@ var launchTransition = (snapshot, id, agentId, launchedAs) => gen(function* () {
 var recordedLaunch = (launch) => {
   const id = typeof launch.prompt === "string" ? dispatchedAssignment(launch.prompt) : undefined;
   if (id === undefined)
-    return succeed3(undefined);
+    return succeed2(undefined);
   const { agentId } = launch;
   const attempt = gen(function* () {
     if (agentId === undefined)
@@ -1526,11 +1526,11 @@ var recordedLaunch = (launch) => {
     const record = `holyagent-cli assignment record ${id}`;
     const failure = describeFailure(error);
     const step = failure.tag === "AgentMismatch" ? `Run \`${record} --failed\`.` : `Run \`${record} --agent ${agentId ?? launch.placeholder ?? "<agentId>"}\` (or \`--failed\`).`;
-    return succeed3(`Could not record \`${id}\` (${failure.message}). ${step}`);
+    return succeed2(`Could not record \`${id}\` (${failure.message}). ${step}`);
   }));
 };
 
-var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed3(task) : readDispatchNote(task.assignmentId).pipe(map3((note) => {
+var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undefined && task.workTree !== undefined ? succeed2(task) : readDispatchNote(task.assignmentId).pipe(map3((note) => {
   if (note === undefined)
     return task;
   const folder = task.folder ?? note.folder;
@@ -1545,7 +1545,7 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
 }));
 var threadTask = (env) => {
   const thread = t3ChildThread(env);
-  return thread === undefined ? succeed3(undefined) : readThreadTask(thread).pipe(flatMap((task) => task === undefined ? succeed3(undefined) : enrichTask(task)));
+  return thread === undefined ? succeed2(undefined) : readThreadTask(thread).pipe(flatMap((task) => task === undefined ? succeed2(undefined) : enrichTask(task)));
 };
 var recordThreadLaunch = (thread, task, env, cwd, host) => gen(function* () {
   const folder = task.folder ?? cwd;
@@ -1572,7 +1572,7 @@ var takeThreadTask = (env, message, host, cwd) => {
   const thread = t3ChildThread(env);
   const task = message === undefined ? undefined : t3DispatchedTask(message);
   if (thread === undefined || task === undefined)
-    return succeed3(undefined);
+    return succeed2(undefined);
   return enrichTask(task).pipe(tap((full) => recordThreadTask(thread, full).pipe(ignore)), tap((full) => host !== undefined && cwd !== undefined ? recordThreadLaunch(thread, full, env, cwd, host) : void_));
 };
 var realOf = (path) => tryPromise(() => realpath(path)).pipe(orElseSucceed(() => resolve(path)));
@@ -1591,7 +1591,7 @@ var readThreadBrief = (task, cwd) => gen(function* () {
 });
 var agentFile = (folder, { agent }) => join(folder, "agents", `${agent.replace(/^holyagent:/, "")}.md`);
 var specialistLead = (task, folder) => `You are a specialist on \`${task.assignmentId}\`, not the root. Follow \`${agentFile(folder, task)}\` and make your final message the plain-text report.`;
-var threadDenial = (env, tool) => tool === undefined ? succeed3(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
+var threadDenial = (env, tool) => tool === undefined ? succeed2(undefined) : threadTask(env).pipe(map3((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 
 var AgyPayload = Struct({
   conversationId: optionalKey(String2),
@@ -1631,7 +1631,7 @@ ${T3_RULES}`);
 
 ${T3_RULES}`];
 };
-var readRules = (file) => file === undefined ? succeed3(undefined) : tryPromise(() => readFile(file, "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
+var readRules = (file) => file === undefined ? succeed2(undefined) : tryPromise(() => readFile(file, "utf8")).pipe(map3((text) => text.replace(/^---\n[\s\S]*?\n---\n+/, "").trim()), orElseSucceed(() => {
   return;
 }));
 var AGY_SESSION_START = {
@@ -1668,7 +1668,7 @@ var agyHook = (name, summary, run) => ({
   flags: {},
   positionals: 0,
   stateless: true,
-  run: ({ env }) => readPayload.pipe(flatMap((payload) => isSubagent(payload) ? succeed3({}) : run(env, payload)), map3((answer) => new Bare(JSON.stringify(answer))))
+  run: ({ env }) => readPayload.pipe(flatMap((payload) => isSubagent(payload) ? succeed2({}) : run(env, payload)), map3((answer) => new Bare(JSON.stringify(answer))))
 });
 var AGY_TOOL_GATE = agyHook("agy-tool-gate", "PreToolUse of the Antigravity CLI: in a T3 Code thread that works as a specialist, deny the tools that launch another agent or wait for the user", (env, { toolCall }) => forEach([toolCall?.name, toolCall?.args?.["name"]], (name) => threadDenial(env, typeof name === "string" ? name : undefined)).pipe(map3((reasons) => {
   const reason = reasons.find((text) => text !== undefined);
@@ -1826,7 +1826,7 @@ var addNote = (env, note) => gen(function* () {
   yield* commitFile(join4(folder, `${added.id}.json`), yield* encodeJson(Note, added));
   return added;
 });
-var removeNote = (env, id) => NOTE_FILE.test(`${id}.json`) ? removeFile(join4(notesFolder(env), `${id}.json`)) : succeed3(false);
+var removeNote = (env, id) => NOTE_FILE.test(`${id}.json`) ? removeFile(join4(notesFolder(env), `${id}.json`)) : succeed2(false);
 
 var STATE_MODE_NOTICE = "State mode is unset. Open `project-records` before creating an Intent.";
 var stateModeUnset = (cwd, env) => readStateMode(cwd, env).pipe(map3((view) => !view.configured), orElseSucceed(() => false));
@@ -1886,13 +1886,13 @@ var isEmptyListing = (text) => {
 };
 var listModelCatalog = (run) => run("pi", ["--list-models"]).pipe(flatMap((result) => {
   if (result.exitCode !== 0)
-    return fail3(new CatalogUnavailable({
+    return fail2(new CatalogUnavailable({
       detail: outputDetail(result, `pi exited with code ${result.exitCode}`)
     }));
   const catalog = parseModelCatalog(result.stdout);
   if (catalog.length > 0)
-    return succeed3(catalog);
-  return fail3(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
+    return succeed2(catalog);
+  return fail2(isEmptyListing(result.stdout) ? new NoModelsListed : new ListingNotRecognised({
     detail: result.stdout.trim().slice(0, DETAIL_CHARS)
   }));
 }));
@@ -1908,9 +1908,9 @@ var catalog = (cwd, env, more) => gen(function* () {
     exitCode: code,
     stdout: new TextDecoder().decode(stdout),
     stderr
-  })), catchCause(() => succeed3({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed3([])), orElseSucceed(() => {
+  })), catchCause(() => succeed2({ exitCode: 127, stdout: "", stderr: "" })))).pipe(map3((entries) => entries.map(({ provider, model }) => ({ provider, id: model }))), catchTag("NoModelsListed", () => succeed2([])), orElseSucceed(() => {
     return;
-  }), timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }));
+  }), timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }));
 });
 var signedInPiModels = (cwd, env) => catalog(cwd, env, {}).pipe(map3((entries) => (entries ?? []).map(({ provider, id }) => `${provider}/${id}`)));
 
@@ -1962,12 +1962,12 @@ var claudePlanPrice = (cwd, env) => gen(function* () {
   });
   const { planTier } = yield* decodeUnknownEffect(Status)(new TextDecoder().decode(stdout));
   return PRICES[planTier];
-}).pipe(timeoutOrElse({ duration: 2000, orElse: () => succeed3(undefined) }), catchCause(() => succeed3(undefined)));
+}).pipe(timeoutOrElse({ duration: 2000, orElse: () => succeed2(undefined) }), catchCause(() => succeed2(undefined)));
 
 var REFLOG_MOVE = /^checkout: moving from (\S+) to (\S+)$/;
 var FULL_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 var SAFE_BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
-var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed3(false);
+var safeBranch = (name) => SAFE_BRANCH.test(name) ? gitMaybe(["check-ref-format", "--branch", name]).pipe(map3((out) => out === name)) : succeed2(false);
 var startBranch = gen(function* () {
   const log = (yield* gitMaybe(["reflog", "show", "--format=%gs", "HEAD"])) ?? "";
   const moves = log.split(`
@@ -2018,7 +2018,7 @@ var cloudCheckoutNotice = (call) => inCloudSession(call.env) ? gen(function* () 
   if (current === branch)
     return;
   return `Primary checkout moved off ${branch}; return it there and use a linked worktree for work.`;
-}).pipe(provide(call.vcs)) : succeed3(undefined);
+}).pipe(provide(call.vcs)) : succeed2(undefined);
 
 var USAGES = {
   stateMode: "state mode [branch|work|local] [--choose] [--scope user|clone]",
@@ -2034,13 +2034,13 @@ var settingNotes = (changed, scope, setting, value) => ({
   ...changed.overridden ? { overridden: "this clone's own setting outranks it" } : {},
   projectFile: `for everyone, set "${setting}": "${value}" under "vcs" in .holyagent/config.json on the default branch through a PR`
 });
-var readBack = (scope) => (error) => scope === "clone" ? succeed3({ unresolved: error.message }) : fail3(error);
+var readBack = (scope) => (error) => scope === "clone" ? succeed2({ unresolved: error.message }) : fail2(error);
 var workTreeOf = (call, fromInput) => {
   const fromFlag = stringFlag(call.args, "work-tree");
-  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail3(new Usage({
+  return fromFlag !== undefined && fromInput !== undefined && fromFlag !== fromInput ? fail2(new Usage({
     message: `--work-tree ${fromFlag} and the input's workTree ${fromInput} name different work trees`,
     hint: "Give the work tree once."
-  })) : succeed3(fromFlag ?? fromInput);
+  })) : succeed2(fromFlag ?? fromInput);
 };
 var councilOutput = (report) => report === undefined ? {} : { council: report.members, councilSkipped: report.skipped };
 var formatPace = (pace) => {
@@ -2240,7 +2240,7 @@ var coreCommand = (name) => (call) => gen(function* () {
         });
       }
       if (launches.length === 0)
-        return yield* fail3(firstFailure);
+        return yield* fail2(firstFailure);
       return present({
         dispatched: launches.length,
         launches,
@@ -2642,7 +2642,7 @@ var SIGNALS = [
 ];
 var signalled = callback((resume) => {
   const handlers = SIGNALS.map(([signal, code]) => {
-    const handler = () => resume(succeed3(code));
+    const handler = () => resume(succeed2(code));
     process.on(signal, handler);
     return [signal, handler];
   });
@@ -2651,7 +2651,7 @@ var signalled = callback((resume) => {
       process.removeListener(signal, handler);
   });
 });
-var endingOnSignals = (use) => raceFirst(use.pipe(map3((value) => ({ ended: false, value }))), signalled.pipe(map3((code) => ({ ended: true, code })))).pipe(flatMap((outcome) => outcome.ended ? sync3(() => process.exit(outcome.code)) : succeed3(outcome.value)));
+var endingOnSignals = (use) => raceFirst(use.pipe(map3((value) => ({ ended: false, value }))), signalled.pipe(map3((code) => ({ ended: true, code })))).pipe(flatMap((outcome) => outcome.ended ? sync3(() => process.exit(outcome.code)) : succeed2(outcome.value)));
 var detail = (ran) => tail(ran.stderr, FAILURE_DETAIL_CHARS) || `exit ${ran.exitCode}`;
 var createWorkTree = (options) => gen(function* () {
   const { repo, base, label } = options;
@@ -2734,17 +2734,17 @@ var invalid2 = (usage, message) => new Usage({ message, hint: `Usage: holyagent-
 var secondsOf = (args, usage) => {
   const given = stringFlag(args, "timeout");
   if (given === undefined)
-    return succeed3(DEFAULT_TIMEOUT_SECONDS);
+    return succeed2(DEFAULT_TIMEOUT_SECONDS);
   const seconds = /^\d+$/.test(given) ? Number(given) : 0;
-  return seconds >= 1 && seconds <= MAX_TIMEOUT_SECONDS ? succeed3(seconds) : fail3(invalid2(usage, `--timeout is a whole number of seconds from 1 to ${MAX_TIMEOUT_SECONDS}`));
+  return seconds >= 1 && seconds <= MAX_TIMEOUT_SECONDS ? succeed2(seconds) : fail2(invalid2(usage, `--timeout is a whole number of seconds from 1 to ${MAX_TIMEOUT_SECONDS}`));
 };
 var UNIFIED_DIFF_HEADER = /^\s*(?:diff --git |--- )/;
 var readDiff = (path) => {
   const refuse = (reason) => new CouncilRefused({ reason: `the diff file ${reason}` });
-  return tryPromise({ try: () => stat2(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail3(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail3(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
+  return tryPromise({ try: () => stat2(path), catch: () => refuse("cannot be read") }).pipe(flatMap((info) => !info.isFile() ? fail2(refuse("is not a file")) : info.size > MAX_DIFF_CHARS * 4 ? fail2(refuse(`is larger than the ${MAX_DIFF_CHARS} characters a review takes`)) : tryPromise({
     try: () => readFile2(path, "utf8"),
     catch: () => refuse("cannot be read")
-  })), flatMap((text) => text.trim() === "" ? fail3(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail3(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail3(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed3(text)));
+  })), flatMap((text) => text.trim() === "" ? fail2(refuse("is empty")) : text.length > MAX_DIFF_CHARS ? fail2(refuse(`is ${text.length} characters, more than the ${MAX_DIFF_CHARS} a review takes; narrow the range`)) : !UNIFIED_DIFF_HEADER.test(text) ? fail2(refuse("is not a unified diff: it starts with neither `diff --git` nor `--- `")) : succeed2(text)));
 };
 var printed = (id, launch, role, run, extra = {}) => new WithTrailer({
   id,
@@ -3155,7 +3155,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/x6k7y5bc.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/wg1wk82y.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3178,7 +3178,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/cw4qybd7.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/x1299xss.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3478,7 +3478,7 @@ var checks = (entries) => forEach(entries, (item) => gen(function* () {
     ...values.has("cost") ? { cost: values.get("cost") } : {}
   };
 }));
-var plain = (entries) => forEach(entries, (item) => item.fields.length === 0 ? succeed3(item.head) : fail3(fail(item.fields[0]?.line ?? item.line, "this list takes plain items, with no fields")));
+var plain = (entries) => forEach(entries, (item) => item.fields.length === 0 ? succeed2(item.head) : fail2(fail(item.fields[0]?.line ?? item.line, "this list takes plain items, with no fields")));
 var stop = (entries) => gen(function* () {
   const values = new Map;
   for (const item of entries) {
@@ -3505,9 +3505,9 @@ var parseDefinition = (markdown) => gen(function* () {
   const need = (section) => {
     const block = blocks.get(section);
     const text = paragraph(block);
-    return text === undefined || text === "" ? fail3(new InvalidDraft({
+    return text === undefined || text === "" ? fail2(new InvalidDraft({
       message: `The definition has no "${section}" section with text in it`
-    })) : succeed3(text);
+    })) : succeed2(text);
   };
   const section = (name, read) => items(name, blocks.get(name)).pipe(flatMap(read));
   const draft = {
@@ -3657,7 +3657,7 @@ var harnessOf2 = (host) => host === "claude" ? "claude" : "agents";
 var pathOf = (folder, name) => `${folder}/${skillName(name)}/SKILL.md`;
 var realPathOf = (path) => io(path, () => realpath2(path)).pipe(catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => io(path, () => lstat(path)).pipe(as(undefined), catchIf((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => {
   const parent = dirname3(path);
-  return parent === path ? succeed3(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join7(real, basename(path))));
+  return parent === path ? succeed2(path) : realPathOf(parent).pipe(map3((real) => real === undefined ? undefined : join7(real, basename(path))));
 }))));
 var under = (base, real) => {
   if (real === undefined)
@@ -3685,12 +3685,12 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
 var requireWritable = (files, force) => {
   const outside = files.find((file) => file.status === "outside");
   if (outside !== undefined)
-    return fail3(new StateIo({
+    return fail2(new StateIo({
       path: outside.path,
       cause: "the skill path leads out of the repository through a link, so nothing is written there; move the link aside"
     }));
   const blocked = files.find((file) => file.status === "foreign" || file.status === "edited" && !force);
-  return blocked === undefined ? void_ : fail3(new HillclimbSkillRefused({
+  return blocked === undefined ? void_ : fail2(new HillclimbSkillRefused({
     path: blocked.path,
     reason: blocked.status === "foreign" ? "foreign" : "edited"
   }));
@@ -3700,7 +3700,7 @@ var materializeSkills = (root, env, record, force) => gen(function* () {
   yield* requireWritable(before, force);
   yield* excludeGenerated(root, env, EXCLUDE_MARK, EXCLUDE_ENTRIES);
   const text = renderSkill(record);
-  const files = yield* forEach(before, (file) => file.status === "current" ? succeed3({ ...file, written: false }) : commitFile(join7(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
+  const files = yield* forEach(before, (file) => file.status === "current" ? succeed2({ ...file, written: false }) : commitFile(join7(root, file.path), text).pipe(as({ ...file, status: "current", written: true })));
   return { files, changed: files.some((file) => file.written) };
 });
 var removeSkills = (root, record, force) => gen(function* () {
@@ -3748,7 +3748,7 @@ var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((fol
 var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson2(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
-  const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3([])));
+  const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2([])));
   const read = yield* forEach(files, (file) => gen(function* () {
     const path = join8(directory, file);
     const text = yield* readText2(path);
@@ -4159,10 +4159,10 @@ var ASSIGNMENT_SNOOZE_USAGE = "assignment snooze <id> --stops <n> --user-answer 
 var PARK_USAGE = "intent park [id] --reason <text> --user-answer <what the user answered>";
 var userAnswer2 = (args, usage) => {
   const answer = userAnswerFlag(args);
-  return answer === undefined ? fail3(new Usage({
+  return answer === undefined ? fail2(new Usage({
     message: "Missing --user-answer: the reminder is silenced only with the user's approval",
     hint: `Ask the user with your question tool, then pass what they answered, told in your words and not quoted, since the record travels with the state. Usage: holyagent-cli ${usage}`
-  })) : succeed3(answer);
+  })) : succeed2(answer);
 };
 var stopsOf = (args, usage) => requiredFlag(args, "stops", usage).pipe(map3(Number), filterOrFail((stops) => Number.isInteger(stops) && stops >= 1 && stops <= MAX_SNOOZE_STOPS, () => new Usage({
   message: `--stops is a whole number from 1 to ${MAX_SNOOZE_STOPS}: the idle stops the user chose`,
@@ -4509,7 +4509,7 @@ var card = (name, usedBytes, totalBytes, busyPercent) => ({
   ...Number.isFinite(totalBytes) ? { memoryTotalMiB: Number(totalBytes) / MIB } : {},
   ...Number.isFinite(busyPercent) ? { busyPercent: Number(busyPercent) } : {}
 });
-var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed3(undefined)));
+var output = (program, args, env, cwd = "/") => spawn(program, args, { cwd, env }).pipe(map3(({ code, stdout }) => code === 0 ? new TextDecoder().decode(stdout) : undefined), timeoutOption("10 seconds"), map3(getOrUndefined), catchDefect(() => succeed2(undefined)));
 var parseNvidiaCards = (text) => text.split(`
 `).flatMap((line) => {
   const [busy, total, used, ...name] = line.split(",").map((part) => part.trim()).toReversed();
@@ -4657,7 +4657,7 @@ var inherited = (argv, call, group) => callback((resume) => {
   call.onStart(child);
   const stop = () => signalGroup(child.pid, "SIGTERM");
   group.stop = stop;
-  child.exited.then((code) => resume(succeed3(code)));
+  child.exited.then((code) => resume(succeed2(code)));
   return sync3(() => {
     group.stop = undefined;
     if (child.exitCode === null)
@@ -4755,7 +4755,7 @@ var JOB_FLAGS = {
 };
 var minutesOf = (text, usage, most) => {
   const minutes = text === undefined ? undefined : Number(text);
-  return minutes === undefined || minutes > 0 && minutes <= most ? succeed3(minutes) : fail3(new Usage({
+  return minutes === undefined || minutes > 0 && minutes <= most ? succeed2(minutes) : fail2(new Usage({
     message: `--minutes takes a number above 0 and up to ${most}, not "${text}"`,
     hint: `Usage: holyagent-cli ${usage}`
   }));
@@ -4965,7 +4965,7 @@ var MACHINE_COMMANDS = [
     flags: { json: "boolean" },
     stateless: true,
     positionals: 0,
-    run: ({ env, cwd }) => sync3(() => describeScreen(agentScreen(env, cwd))).pipe(flatMap((screen) => fail3(new SetupFailure({
+    run: ({ env, cwd }) => sync3(() => describeScreen(agentScreen(env, cwd))).pipe(flatMap((screen) => fail2(new SetupFailure({
       message: `The look at the whole machine needs the HolyAgent program, which is not ready here. Screen for agents: ${screen}. \`holyagent doctor\` checks the rest`
     }))))
   }
@@ -5118,7 +5118,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/42j87vss.js"));
+var detectModule = () => promise(() => import("./chunks/nt57bck6.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -5181,7 +5181,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/gtgt9xmq.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/40zqv7ge.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir2 } from "fs/promises";
@@ -5213,16 +5213,16 @@ var classifyOrigin = (raw) => {
 };
 var checkOwnership = (origin) => {
   if (origin.kind === "none")
-    return succeed3({ status: "owned", detail: "no origin remote" });
+    return succeed2({ status: "owned", detail: "no origin remote" });
   if (origin.kind === "local")
-    return succeed3({ status: "owned", detail: "origin is a local path" });
+    return succeed2({ status: "owned", detail: "origin is a local path" });
   if (origin.kind === "remote")
-    return succeed3({
+    return succeed2({
       status: "unknown",
       detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
     });
   const { slug } = origin;
-  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match2({
+  return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match({
     onFailure: (error) => ({
       status: "unknown",
       detail: `could not verify ownership of ${slug} (${error.reason})`
@@ -5243,7 +5243,7 @@ var checkOwnership = (origin) => {
 };
 var hasRemoteStateBranch = (top, env, origin, branch) => {
   if (origin.kind === "none")
-    return succeed3(false);
+    return succeed2(false);
   return gen(function* () {
     const fetched = yield* git(top, env, [
       "show-ref",
@@ -5421,17 +5421,17 @@ ${ran.stdout}`.replace(/\/\/[^/@\s]+@/g, "//").trim().split(`
 `).slice(-6).join(`
 `);
 var refuse = (reason) => new StateSyncRefused({ reason });
-var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed3(ran.stdout.trim()) : fail3(new StateIo({
+var gitOut = (worktree, env, args) => git(worktree, env, args).pipe(flatMap((ran) => ran.code === 0 ? succeed2(ran.stdout.trim()) : fail2(new StateIo({
   path: worktree,
   cause: `git ${args.join(" ")} exited ${ran.code}: ${said(ran)}`
 }))));
-var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed3(done.value) : fail3(new StateIo({
+var overNetwork = (worktree, env, args, timeout) => git(worktree, env, ["config", "--get", "core.sshCommand"]).pipe(flatMap((configured) => git(worktree, fetchEnvironment(env, configured.code === 0 && configured.stdout.trim() !== "" ? configured.stdout.trim() : undefined), ["-c", "core.askPass=", ...BOOKKEEPING, ...args]).pipe(timeoutOption(timeout))), flatMap((done) => done._tag === "Some" ? succeed2(done.value) : fail2(new StateIo({
   path: worktree,
   cause: `git ${args[0] ?? ""} did not finish within ${timeout / 1000} seconds`
 }))));
 var stateWorktree = (tree, env, branch) => gen(function* () {
   const worktree = dirname5(tree.directory);
-  const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed3(false)));
+  const present = yield* io(worktree, () => stat3(worktree)).pipe(map3((info) => info.isDirectory()), catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2(false)));
   if (!present)
     return;
   const head = yield* git(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
@@ -5472,7 +5472,7 @@ var makeImpersonal = (worktree, directory, env, resolved, known, base) => gen(fu
   for (const name of new Set(names.split(`
 `).filter((each) => each !== ""))) {
     const path = join13(worktree, name);
-    const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed3("") : fail3(error)));
+    const text = yield* io(path, () => readFile4(path, "utf8")).pipe(catch_((error) => hasCode(error.cause, "ENOENT") ? succeed2("") : fail2(error)));
     const said = neutralFile(person, text);
     if (said.facts.length === 0)
       continue;
@@ -5707,12 +5707,12 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/146p4172.js"));
-var scheduler = () => promise(() => import("./chunks/57yjwyvh.js"));
+var repository = () => promise(() => import("./chunks/ev2kw5hs.js"));
+var scheduler = () => promise(() => import("./chunks/qy8sz4r3.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/cqzv1wqs.js")),
-  promise(() => import("./chunks/vnw8ha82.js"))
+  promise(() => import("./chunks/5r01628y.js")),
+  promise(() => import("./chunks/qgfbwagc.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5779,8 +5779,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/r5t617qn.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/6vwkh3av.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/rhp1pq7p.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/dpsksntq.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5902,7 +5902,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/52g1c4hj.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/s693ym0y.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5959,7 +5959,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/241w3t0q.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/jj9e3wny.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5991,10 +5991,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/dt517wah.js")),
+  promise(() => import("./chunks/24d895y8.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/hpk2xjcz.js"));
+var meterModule = () => promise(() => import("./chunks/95ar3a95.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
@@ -6213,7 +6213,7 @@ var refuseBadId = ([group, action], id) => {
     return void_;
   if (id === undefined || is(group === "intent" ? IntentId : AssignmentId)(id))
     return void_;
-  return fail3(new UnknownRecord({ kind: group, id }));
+  return fail2(new UnknownRecord({ kind: group, id }));
 };
 var showHelp = (commands, agent, surface, profile, env, path = []) => {
   const words = wordsFor(agent, env);
@@ -6293,7 +6293,7 @@ var readAgentReport = (path, flag) => gen(function* () {
     return contents;
   }), (handle) => tryPromise(() => handle.close()).pipe(ignore));
 });
-var missingReport = fail3(new StdinMissing({ reason: "no report file was given" }));
+var missingReport = fail2(new StdinMissing({ reason: "no report file was given" }));
 var callFor = (args, host, emit, command, surface, input, report, fileFlag = "--report-file") => gen(function* () {
   const { root, directory, resolved } = command.stateless === true ? { root: host.cwd, directory: stateDirectory(host.cwd), resolved: undefined } : yield* resolveState(host.cwd, host.env, command.core === true ? "peek" : typeof command.state === "function" ? command.state(args) : command.state ?? "ifPresent", command.core !== true && command.path[0] !== "hook");
   const inline = stringFlag(args, INPUT_FLAG);
@@ -6313,7 +6313,7 @@ var callFor = (args, host, emit, command, surface, input, report, fileFlag = "--
     directory,
     update: (transition) => updateState(directory, transition, host.env, undefined, resolved),
     config: loadConfig(host.env, root),
-    text: surface === "agent" ? report === undefined ? missingReport : succeed3(report) : readReport(host),
+    text: surface === "agent" ? report === undefined ? missingReport : succeed2(report) : readReport(host),
     emit,
     vcs: host.vcs ?? vcsLive(root, host.env),
     terminal: surface === "agent" ? undefined : host.terminal,
@@ -6550,7 +6550,7 @@ for (const stream of [process.stdout, process.stderr])
     throw error;
   });
 var write = (stream, text) => try_({ try: () => void stream.write(text), catch: (cause) => cause }).pipe(catch_((cause) => brokenPipe(cause) ? sync3(() => process.exit(0)) : die2(cause)));
-var plainOutput = (text) => succeed3(text);
+var plainOutput = (text) => succeed2(text);
 var mainWith = (runner, commands, interactiveSetup = false, surface = "host", installedPackageRoot, present = plainOutput) => runPromise(gen(function* () {
   const argv = process.argv.slice(2);
   const terminal = {
@@ -6561,7 +6561,7 @@ var mainWith = (runner, commands, interactiveSetup = false, surface = "host", in
   const result = yield* runner(argv, {
     cwd: process.cwd(),
     env: process.env,
-    stdin: surface === "agent" ? fail3(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
+    stdin: surface === "agent" ? fail2(new StdinMissing({ reason: "stdin is unavailable" })) : stdin,
     ...surface === "agent" ? {} : { emit },
     ...surface === "public" && installedPackageRoot !== undefined ? { installedPackageRoot } : {},
     ...surface === "host" ? {} : { packageManifest: new URL("../package.json", import.meta.url) },

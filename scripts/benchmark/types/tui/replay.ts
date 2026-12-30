@@ -7,7 +7,7 @@
  */
 import { dirname, join } from "node:path"
 
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
 import { CaptureFailed } from "../../errors.ts"
 import type { Frame } from "./frames.ts"
@@ -21,11 +21,9 @@ export const STILL_FONT = { fontSize: 16, lineHeight: 20 } as const
 /** The cell size of the video, so a 120x40 terminal fits its 1280x800 frame with a caption. */
 export const VIDEO_FONT = { fontSize: 14, lineHeight: 17 } as const
 
-const Subsets = Schema.Record(Schema.String, Schema.String)
-
 /**
  * The `@font-face` rules of Geist Mono, normal and italic, one per subset with its unicode range,
- * each font file embedded as a data URL.
+ * as the package's own styles have them, but with each font file embedded as a data URL.
  */
 export const geistMonoFaces = Effect.gen(function* () {
   const folder = yield* Effect.try({
@@ -42,25 +40,24 @@ export const geistMonoFaces = Effect.gen(function* () {
       try: run,
       catch: (cause) => new CaptureFailed({ detail: `cannot read ${what}: ${String(cause)}` }),
     })
-  const subsets = yield* read("Geist Mono's subsets", () =>
-    Bun.file(join(folder, "unicode.json")).text(),
-  ).pipe(
-    Effect.flatMap((text) =>
-      Schema.decodeUnknownEffect(Schema.fromJsonString(Subsets))(text).pipe(
-        Effect.mapError((error) => new CaptureFailed({ detail: error.message })),
-      ),
-    ),
-  )
   const rules: Array<string> = []
-  for (const [subset, range] of Object.entries(subsets))
-    for (const style of ["normal", "italic"]) {
-      const file = join(folder, "files", `geist-mono-${subset}-wght-${style}.woff2`)
-      const bytes = yield* read(file, () => Bun.file(file).bytes())
-      rules.push(
-        `@font-face{font-family:"Geist Mono";font-style:${style};font-weight:100 900;font-display:block;src:url(data:font/woff2;base64,${bytes.toBase64()}) format("woff2");unicode-range:${range}}`,
-      )
+  for (const sheet of ["wght.css", "wght-italic.css"]) {
+    const styles = yield* read(sheet, () => Bun.file(join(folder, sheet)).text())
+    const own = styles
+      .replaceAll("'Geist Mono Variable'", '"Geist Mono"')
+      .replaceAll("font-display: swap", "font-display: block")
+    // Every other part holds the path of a font file.
+    const parts = own.split(/url\(\.\/(files\/[^)]+)\)/)
+    for (const [at, part] of parts.entries()) {
+      if (at % 2 === 0) {
+        rules.push(part)
+        continue
+      }
+      const bytes = yield* read(part, () => Bun.file(join(folder, part)).bytes())
+      rules.push(`url(data:font/woff2;base64,${bytes.toBase64()})`)
     }
-  return rules.join("\n")
+  }
+  return rules.join("")
 })
 
 /** The page frames are drawn in: the fonts, a caption line and the terminal. */
