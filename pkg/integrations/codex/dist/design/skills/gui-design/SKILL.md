@@ -6,28 +6,40 @@ description: "Platform-specific UI rules and visual checks for web, desktop, and
 
 # GUI design
 
-Use this skill together with `common-design` for web, desktop, and phone apps. Meet each platform on its own terms: do not stretch a phone layout across a wide window, and do not carry one system's navigation to another. Numbers in platform guidelines change with releases, so look them up on the makers' current pages.
+For web, desktop and phone apps. Taste and judgment are in `common-design`; read both.
 
-## Controls and states
+Meet each platform on its own terms: no phone layout stretched over a wide window, no navigation of one system carried to another. Numbers in the makers' guidelines change with releases, so look them up in the present pages.
 
-An item with its own actions shows them on a secondary click or a long press, while the main click still performs the main action. That menu is never the only way; also provide a visible control and a keyboard path.
+## Controls
 
-Hover and selection draw inside a control's edges, and only the focus ring goes outside. Framed buttons have about 12 px of space on each side of their text.
+An item with actions of its own shows them on a secondary click or long press; the main click still does the main thing. That menu is never the only way: there is also a visible control and a way by keyboard.
+
+Hover and selection draw inside the control's edges; only the focus ring goes outside. Framed buttons have about 12 px on each side of their text.
 
 ## Web
 
-Pointer targets are at least 24 by 24 px, and touch targets are at least 44 by 44 px, shapes in charts included. Keep running text to 65 to 75 characters per line. Keep motion between 150 and 250 ms, animating only `transform`, `opacity`, and `clip` or `mask`. Anything that should survive a reload or be shared belongs in the address.
+Pointer targets are at least 24 by 24 px, on touch 44 by 44 px, shapes in charts included. Lines of running text hold 65 to 75 characters. What should survive a reload or be shared is in the address.
 
-On pages built ahead of time or on the server, work out time, time zone, and language in the browser after loading; a run with the browser's clock one day ahead shows the mistake. Check the view before scrolling at 1440 by 900 px, and dense product screens at 1280 px, so a tall header does not bury the content.
+Motion answers at once and mostly ends within 150 to 250 ms; a spring may settle longer if the person can go on. Only `transform`, `opacity` and `clip` or `mask` move, and a moving part never makes a scrollbar appear.
 
-## Desktop and phones
+On pages made ahead or on the server, work out time, time zone and language in the browser after loading. A run with the browser's clock one day ahead shows the mistake.
 
-On macOS, do not draw window frames by hand. On Windows, contrast themes are distinct from dark mode and need a separate check. On GNOME, the main menu has no Quit item, and shortcuts use Ctrl, never Alt or Super.
+## Desktop
 
-On iOS, omit any in-app switch for light and dark mode, use tab bars only for places and never for actions, and apply glass only to controls and navigation, never to content and never on glass. On Android, draw content behind the system bars and let the platform predict the back gesture.
+- macOS: no window frame drawn by hand.
+- Windows: contrast themes are not dark mode; check them separately.
+- GNOME: no Quit in the main menu; shortcuts use Ctrl, never Alt or Super.
 
-## Visual checks
+## Phones
 
-Capture views at the narrowest and widest sizes, in light and dark modes, with large text, with reduced motion, and in moving states such as a sheet opening, a keyboard shown, or a refresh. On the web, check widths of 375, 768, 1024, 1440, and 1920 px.
+On iOS, put no light and dark switch inside the app. Tab bars are for places, never actions. Glass goes only on controls and navigation, never on content or on glass.
 
-Where `scripts/capture.mjs` comes with this skill, import it by its absolute path instead of writing the same Playwright code again. `capture({ browser, site, folder })` takes an address or a folder and returns `open`, `cover`, `measure`, `shot`, `sheet`, `drag`, `step`, and `done`. `cover(path, name)` makes sheets across all widths and variants, and `measure` finds overflow, small targets, thin text, and accessibility faults.
+On Android, content draws behind the system bars and the platform predicts the back gesture.
+
+## Checking
+
+Take pictures at the narrowest and widest size, light and dark, with large text, with reduced motion, and in moving states: a sheet opening, a keyboard shown, a refresh. Web widths are 375, 768, 1024, 1440 and 1920 px.
+
+Look at the view before scrolling at 1440 by 900 px, and dense product screens at 1280 px, so a tall header does not bury the content.
+
+Where `scripts/capture.mjs` comes with this skill, import it by absolute path instead of rewriting its Playwright code. `capture({ browser, site, folder })` takes an address or a folder and gives `open`, `cover`, `measure`, `shot`, `sheet`, `drag`, `step` and `done`. `cover(path, name)` makes the sheets of all widths and variants; `measure` finds overflow, small targets, thin text and accessibility faults.

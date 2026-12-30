@@ -178,7 +178,7 @@ describe("the hooks", () => {
     expect(Object.entries(hooks).map(([event, groups]) => [event, groups.length])).toEqual([
       ["SessionStart", 1],
       ["UserPromptSubmit", 1],
-      ["PreToolUse", 2],
+      ["PreToolUse", 3],
       ["Stop", 1],
     ])
   })
