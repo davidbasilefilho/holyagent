@@ -23,6 +23,7 @@ export const buildTrial = async (name = "state", needs: ReadonlyArray<string> = 
     join(built, "work/workspace.blood"),
     `Workspace { members: ${JSON.stringify([name, ...needs, "trial"])} }\n`,
   )
+  await cp(join(packages, "../package.lock"), join(built, "work/package.lock"))
   const blood = (await $`bunx --no-install mise which blood`.cwd(root).text()).trim()
   const trial = join(built, "trial")
   // The compiler refuses a store that another workspace uses, and test files build at the same time.

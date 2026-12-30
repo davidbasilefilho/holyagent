@@ -3,4 +3,5 @@ Package {
     name: "machine"
     caps: []
     test_caps: [.Fs, .Env, .Process]
+    deps: [Dep { name: "toml", source: .Blood }]
 }

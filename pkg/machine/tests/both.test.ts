@@ -121,6 +121,12 @@ describe("the screen agents can use", () => {
     ],
     ["T3 OS in Codex", { "home/.codex/config.toml": codex() }, {}, server(["codex"], ["a", "b"])],
     [
+      "T3 OS in Codex, with its list over several lines",
+      { "home/.codex/config.toml": codex().replace('["a", "b"]', "[\n  'a', # one\n  \"b\",\n]") },
+      {},
+      server(["codex"], ["a", "b"]),
+    ],
+    [
       "a server that is off in Codex",
       { "home/.codex/config.toml": codex("enabled = false") },
       {},

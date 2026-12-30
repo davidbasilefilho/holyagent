@@ -5,6 +5,7 @@ import { Option, Schema } from "effect"
 
 import { SYSTEM_SCREEN_SERVER } from "../config/capabilities.ts"
 import type { SystemScreen } from "../domain/route.ts"
+import { readToml } from "../platform/index.ts"
 import { type Env, firstNonEmpty, hasDisplay, nativeUserHome } from "./environment.ts"
 import { findCommand } from "./shell.ts"
 
@@ -31,8 +32,16 @@ const claudeServerIn = Schema.decodeUnknownOption(
     Schema.Struct({ mcpServers: Schema.Struct({ [SYSTEM_SCREEN_SERVER]: Server }) }),
   ),
 )
-const textIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String))
-const wordsIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
+const codexServerIn = Schema.decodeUnknownOption(
+  Schema.Struct({
+    mcp_servers: Schema.Struct({
+      [SYSTEM_SCREEN_SERVER]: Schema.Struct({
+        ...Server.fields,
+        enabled: Schema.optionalKey(Schema.Boolean),
+      }),
+    }),
+  }),
+)
 
 /** The text of a regular file of at most `most` bytes; nothing else is opened, so none can hang. */
 const textOf = (path: string, most: number): string | undefined => {
@@ -58,30 +67,17 @@ const claudeServer = (env: Env): Server | undefined => {
   return Option.getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER]
 }
 
-// The table is read line by line, as its own keys are plain and no TOML reader is at hand in Node.
 const codexServer = (env: Env): Server | undefined => {
   const folder = firstNonEmpty(env["CODEX_HOME"]) ?? posix.join(nativeUserHome(env), ".codex")
-  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`
-  let inside = false
-  let command: string | undefined
-  let args: ReadonlyArray<string> = []
-  for (const line of (textOf(posix.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(
-    "\n",
-  )) {
-    const start = line.trim()
-    if (start.startsWith("[")) {
-      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`)
-      continue
-    }
-    const end = start.indexOf("=")
-    if (!inside || end < 0) continue
-    const key = start.slice(0, end).trim()
-    const value = start.slice(end + 1).trim()
-    if (key === "enabled" && value.startsWith("false")) return undefined
-    if (key === "command") command = Option.getOrUndefined(textIn(value))
-    if (key === "args") args = Option.getOrElse(wordsIn(value), () => [])
+  const text = textOf(posix.join(folder, "config.toml"), 4 * 1024 * 1024)
+  if (text === undefined) return undefined
+  try {
+    const settings = Option.getOrUndefined(codexServerIn(readToml(text)))
+    const server = settings?.mcp_servers[SYSTEM_SCREEN_SERVER]
+    return server?.enabled === false ? undefined : server
+  } catch {
+    return undefined
   }
-  return command === undefined ? undefined : { command, args }
 }
 
 const isProgram = (path: string): boolean => {

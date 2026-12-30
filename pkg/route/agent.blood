@@ -88,30 +88,9 @@ priv fn is_ready(driver: str, role: state.RoleTask) -> bool needs { std.sys.Fs, 
     account_agents().any { folder => is_there(std.path.join(folder, file)) }
 }
 
-/// The text of `key` in the first table of a TOML file, where it stands on a line of its own without an escape, as
-/// setup writes it.
-priv fn toml_text(toml: str, key: str) -> Option<str> {
-    // The quotes that end a text of several lines, while one is open.
-    let quotes = ""
-    for line in toml.split("\n") {
-        if !quotes.is_empty() {
-            if line.contains(quotes) { quotes = "" }
-            continue
-        }
-        if line.starts_with("[") { return .None }
-        let at = line.find("=") ?? continue
-        let value = line[at + 1..].trim()
-        for mark in ["\"\"\"", "'''"] { if value.starts_with(mark) && !value[3..].contains(mark) { quotes = mark.clone() } }
-        if line[..at].trim() != key || !(value.starts_with("\"") || value.starts_with("'")) { continue }
-        let end = value[1..].find(value[..1]) ?? continue
-        let text = value[1..end + 1]
-        return if text.is_empty() || text.contains("\\") { .None } else { .Some(text.clone()) }
-    }
-    .None
-}
-
 /// What the profile `name` of Codex runs on, as far as it says it.
 priv fn codex_choice(name: str) -> (Option<str>, Option<str>) needs { std.sys.Fs, std.sys.Env } {
-    let toml = std.sys.Fs.read_text(codex_profile(name)) catch { std.sys.IoError { .. } => return (.None, .None), std.Malformed { .. } => return (.None, .None) }
-    (toml_text(toml, "model"), toml_text(toml, "model_reasoning_effort"))
+    let text = std.sys.Fs.read_text(codex_profile(name)) catch { std.sys.IoError { .. } => return (.None, .None), std.Malformed { .. } => return (.None, .None) }
+    let profile = toml.parse(text) catch { toml.Error { .. } => return (.None, .None) }
+    (profile.get_str("model"), profile.get_str("model_reasoning_effort"))
 }

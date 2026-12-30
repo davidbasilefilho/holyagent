@@ -1,8 +1,8 @@
 /**
  * The runtime layer: the only code that must also run on Node and still reaches Bun's own APIs.
  * Each function uses Bun when the process runs on it (the default and fastest path) and Node's own
- * APIs otherwise, with the same results (TOML is read by `smol-toml` on Node, loaded only there).
- * What one runtime has and the other lacks (Bun's scheduler, its FFI) answers as missing on Node.
+ * APIs otherwise, with the same results (TOML is read by `smol-toml` on Node). What one runtime has
+ * and the other lacks (Bun's scheduler, its FFI) answers as missing on Node.
  * `scripts/node-runtime.test.ts` fails when code that must run on Node uses `Bun`, a `bun` module
  * or Bun's own `import.meta` fields outside this folder; see "Code that runs on Node" in
  * `docs/maintain/development.md`.
@@ -15,6 +15,7 @@ export {
   isSemver,
   matchedVersionOrder,
   parseToml,
+  readToml,
   resolveModule,
   semverOrder,
   sha256Hex,

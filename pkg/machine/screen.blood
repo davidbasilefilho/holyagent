@@ -46,26 +46,18 @@ priv fn claude_server() -> Option<Server> needs { std.sys.Fs, std.sys.Env } {
     (try std.json.decode<Server>(std.json.encode(server))).ok()
 }
 
-/// The server in the settings of Codex, whose table is read line by line, as its own keys are plain.
+/// The server in the settings of Codex, unless it is off there.
 priv fn codex_server() -> Option<Server> needs { std.sys.Fs, std.sys.Env } {
     let folder = variable("CODEX_HOME") ?? std.path.join(home(), ".codex")
     let .Some(text) = text_of(std.path.join(folder, "config.toml"), 4 * 1024 * 1024) else { return .None }
-    let is_inside = false
-    let command = Option<str>.None
+    let settings = toml.parse(text) catch { toml.Error { .. } => return .None }
+    let .Some(servers) = settings.get("mcp_servers") else { return .None }
+    let .Some(server) = servers.get(SERVER) else { return .None }
+    if server.get_bool("enabled") is .Some(on) && !on { return .None }
+    let .Some(command) = server.get_str("command") else { return .None }
     let args: Vec<str> = []
-    for line in text.lines() {
-        let start = line.trim()
-        if start.starts_with("[") {
-            is_inside = start == "[mcp_servers.$SERVER]" || start.starts_with("[mcp_servers.$SERVER] ") || start.starts_with("[mcp_servers.$SERVER]#")
-            continue
-        }
-        if !is_inside { continue }
-        if value_of(start, "enabled") is .Some(on) && on.starts_with("false") { return .None }
-        if value_of(start, "command") is .Some(value) { command = (try std.json.decode<str>(value)).ok() }
-        if value_of(start, "args") is .Some(value) { args = std.json.decode<Vec<str>>(value) ?? [] }
-    }
-    let .Some(program) = command else { return .None }
-    .Some(Server { command: program, args })
+    for arg in server.get_array("args") ?? [] { if arg is .Str(text) { args.push(text.clone()) } }
+    .Some(Server { command, args })
 }
 
 priv fn server_screen(project: Project) -> Option<Screen> needs { std.sys.Fs, std.sys.Env } {
