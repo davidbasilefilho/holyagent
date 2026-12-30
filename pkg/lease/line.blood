@@ -6,6 +6,9 @@ priv const MINUTE_MS: f64 = 60_000.0
 /// How long a job counts as taking when nothing says it.
 priv const USUAL_MINUTES: f64 = 5.0
 
+/// How long a project stays first after its last job, so that a forgotten hold does not keep the machine.
+priv const HOLD_MINUTES: f64 = 120.0
+
 /// How much more a minute in line counts for the conversation the person wrote to last.
 priv const SPOKEN_WEIGHT: f64 = 4.0
 
@@ -21,6 +24,8 @@ pub struct Line {
     pub waiting: Vec<Place>
     /// What the person said of the order, while a job it names still waits.
     pub order: Option<Order>
+    /// The project that goes first, while it does.
+    pub hold: Option<Hold>
 }
 
 /// The job a file describes, below the process id if the file has one.
@@ -36,6 +41,30 @@ priv fn order_in(files: [Entry]) -> Option<Order> {
         if file.kind == .Order { return decoded<Order>(file.text) }
     }
     .None
+}
+
+priv fn is_of(job: Job, hold: Hold) -> bool { job.from is .Some(from) && from.project == .Some(hold.project.clone()) }
+
+priv fn is_first(job: Job, hold: Option<Hold>) -> bool { hold is .Some(first) && is_of(job, first) }
+
+/// The hold of the project that goes first now. A job of it that runs long keeps it.
+priv fn hold_in(files: [Entry], now: f64) -> Option<Hold> {
+    for file in files {
+        if file.kind != .Hold { continue }
+        let hold = decoded<Hold>(file.text)?
+        let has_running = running_in(files).any { job => job is .Some(it) && is_of(it, hold) }
+        return if hold.end > now || has_running { .Some(hold) } else { .None }
+    }
+    .None
+}
+
+/// Keeps the project of `from` first for a while more, if it is.
+priv fn renew_hold(directory: str, from: Option<Conversation>) -> () needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let now = now_ms()
+    let .Some(hold) = hold_in(entries(directory)?, now) else { return }
+    if from is .Some(own) && own.project == .Some(hold.project.clone()) {
+        put(directory, "hold.json", Hold { end: now + HOLD_MINUTES * MINUTE_MS, ..hold })?
+    }
 }
 
 /// The ids the person put first.
@@ -77,10 +106,11 @@ priv fn file_name(place: Place) -> str {
 /// The place the person gave, behind all of those without one.
 priv fn rank(place: Place, ids: [str]) -> u64 { ids.find_index({ id => id == place.id }) ?? ids.len() }
 
-/// Puts the places in the order of service: as the person ordered them, then `first`, then what each earned.
-priv fn serve(mut places: Vec<Place>, ids: [str], spoken: Option<Conversation>, now: f64) -> () {
+/// Puts the places in the order of service: the project that goes first, then as the person ordered them, then `first`, then what each earned.
+priv fn serve(mut places: Vec<Place>, ids: [str], spoken: Option<Conversation>, hold: Option<Hold>, now: f64) -> () {
     places.sort_by { a, b =>
-        std.Ord.cmp(rank(a, ids), rank(b, ids))
+        std.Ord.cmp(is_first(b.job, hold), is_first(a.job, hold))
+            .then(std.Ord.cmp(rank(a, ids), rank(b, ids)))
             .then(std.Ord.cmp(b.job.first, a.job.first))
             .then(compare(earned(b.job, spoken, now), earned(a.job, spoken, now)))
             .then(compare(a.job.since, b.job.since))
@@ -99,13 +129,15 @@ pub fn read_line(directory: str) -> Line needs { std.sys.Fs, std.sys.Clock, std.
     let now = now_ms()
     let places = places_in(files, now)
     let order = order_in(files)
-    serve(mut places, ids_in(order), last_spoken(directory)?, now)
+    let hold = hold_in(files, now)
+    serve(mut places, ids_in(order), last_spoken(directory)?, hold, now)
     let is_in_use = places.any { place => ids_in(order).contains(place.id) }
     Line {
         running: running_in(files)
         holders: [pid_in(file.text) for file in files if file.kind == .Slot]
         waiting: places
         order: if is_in_use { order } else { .None }
+        hold
     }
 }
 
@@ -147,6 +179,7 @@ pub fn reserve_turn(
         first: request.first
         measure: request.measure
         card: request.card
+        uses: request.uses.clone()
         minutes: .None
         memory: .None
         turn: .None

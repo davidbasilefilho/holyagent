@@ -65,11 +65,17 @@ priv const DISK_BUSY: f64 = 50.0
 
 /// What keeps a job from starting.
 @derive(Copy, Eq)
-priv enum Obstacle { Disk, Memory, Slot }
+priv enum Obstacle { Disk, Memory, Slot, Shared, Held }
 
-/// Whether `job` may not run beside `others`: a measurement runs alone, and the card and the disk have one job each.
+/// Whether one of `others` uses the same shared thing.
+priv fn shares(job: Job, others: [Option<Job>]) -> bool {
+    job.uses.is_some() && others.any { other => other is .Some(it) && it.uses == job.uses }
+}
+
+/// Whether `job` may not run beside `others`: a measurement runs alone, and the card, the disk and each shared thing
+/// have one job.
 priv fn clashes(job: Job, others: [Option<Job>]) -> bool {
-    others.any { other =>
+    shares(job, others) || others.any { other =>
         other is .Some(it) && (it.measure || (job.card && it.card) || (job.disk && it.disk)) || job.measure
     }
 }
@@ -111,6 +117,7 @@ priv fn obstacle(job: Job, running: [Option<Job>], ahead: [Option<Job>], offer: 
     let shared = if job.card { offer.memory.free } else { heavy_memory(offer.memory.total).saturating_sub(taken) }
     let left = std.num.min(offer.memory.free, shared)
     if !running.is_empty() && memory_of(.Some(job.clone())) > left { return .Some(.Memory) }
+    if shares(job, running) || shares(job, ahead) { return .Some(.Shared) }
     if clashes(job, running) || clashes(job, ahead) { .Some(.Slot) } else { .None }
 }
 
@@ -151,10 +158,14 @@ priv fn described(job: Job) -> str needs { std.sys.Clock } {
 }
 
 /// Why a job waits, for the person or the agent that started it.
-priv fn reason(job: Job, why: Obstacle, running: [Option<Job>], ahead: u64, offer: Offer) -> str needs { std.sys.Clock } {
+priv fn reason(job: Job, hold: Option<Hold>, why: Obstacle, running: [Option<Job>], ahead: u64, offer: Offer) -> str needs { std.sys.Clock } {
     let parts: Vec<str> = [match why {
         .Disk => "waiting for the disk, which what runs keeps busy"
         .Memory => "waiting for memory: what this command needs does not fit beside what runs"
+        .Held => if hold is .Some(first) {
+            "waiting for ${first.name}, which the user put first (“${first.said}”) until all of its work is done"
+        } else { "waiting for the project the user put first" }
+        .Shared => "waiting for ${job.uses ?? ""}, which one job uses at a time"
         .Slot => if job.card { "waiting for the graphics card, or for the measurement that keeps it" } else {
             "waiting for a heavy-check slot: ${on_processor(running)} of ${offer.slots} in use on ${offer.cores} cores"
         }
@@ -203,7 +214,8 @@ priv fn wait_turn(
         // The place it has already and the turn it took over are its own.
         let places = places_in(files, now).filter { place => place.id != mine }
         places.push(Place { id: mine.clone(), job: job.clone() })
-        serve(mut places, ids_in(order_in(files)), last_spoken(directory)?, now)
+        let hold = hold_in(files, now)
+        serve(mut places, ids_in(order_in(files)), last_spoken(directory)?, hold, now)
         let ahead: Vec<Option<Job>> = []
         for other in places {
             if other.id == mine { break }
@@ -211,11 +223,13 @@ priv fn wait_turn(
         }
         let running = running_in(files)
         let offered = offer()
-        let why = obstacle(job, running, ahead, offered)
+        let is_kept_out = hold.is_some() && !is_first(job, hold)
+        let why: Option<Obstacle> = if is_kept_out { .Some(.Held) } else { obstacle(job, running, ahead, offered) }
         if why.is_none() {
             let started = Job { since: now, ..job.clone() }
             if take_slot(directory, started, running, offered.slots)? is .Some(path) {
                 if job.turn is .Some(turn) { remove(std.path.join(directory, "reserved-$turn.hold"))? }
+                renew_hold(directory, job.from)?
                 return .Taken(path)
             }
         }
@@ -223,7 +237,7 @@ priv fn wait_turn(
             is_waiting = true
             let _ = create(place, .Some(job.clone()))?
             // A job that took a slot in between is counted.
-            on_wait(reason(job, why ?? .Slot, running_in(entries(directory)?), ahead.len(), offered))
+            on_wait(reason(job, hold, why ?? .Slot, running_in(entries(directory)?), ahead.len(), offered))
         }
         loop {
             let wake = sleeper.sleep(beat_at.saturating_sub(std.sys.Clock.now()))?

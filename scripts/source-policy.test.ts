@@ -81,7 +81,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "pkg/core/src/config/load.ts": { count: 1, reason: LEAF },
   "pkg/core/src/lease/conversation.ts": { count: 1, reason: LEASE_FILE },
-  "pkg/core/src/lease/lease.ts": { count: 3, reason: LEASE_FILE },
+  "pkg/core/src/lease/lease.ts": { count: 4, reason: LEASE_FILE },
   "pkg/core/src/pi/journal.ts": { count: 1, reason: HOST_FILE },
   "pkg/core/src/setup/channel.ts": { count: 1, reason: PARTIAL },
   "pkg/core/src/setup/council.ts": { count: 1, reason: PARTIAL },

@@ -57,7 +57,7 @@ const withoutFalse = (text: string) =>
 /** The text with each time in it changed, also where the text is JSON inside JSON. */
 const times = (text: string, change: (time: number) => number) =>
   text.replaceAll(
-    /(\\?"(?:since|until|at)\\?":)(\d+)/g,
+    /(\\?"(?:since|until|at|end)\\?":)(\d+)/g,
     (_, key: string, time: string) => `${key}${change(Number(time))}`,
   )
 
@@ -138,6 +138,7 @@ const LINE: Files = {
     measure: true,
     card: true,
     disk: true,
+    uses: "agents-screen",
     minutes: 0.5,
     asLastTime: true,
     memory: 1_234_567_890,
@@ -157,6 +158,7 @@ const LINE: Files = {
   "reserved-ffffffff.hold": { ...JOB, command: "", until: FIXED },
   "order.json": { ids: ["1-1", "gone"], said: "this one:\nfirst", at: FIXED },
   "spoken.json": { session: "0a4d55a8d778" },
+  "hold.json": { project: "p1", name: "one", said: "one first", at: FIXED, end: START + 3_570_000 },
 }
 
 describe("lease status", () => {
@@ -177,6 +179,7 @@ describe("lease reserve", () => {
     [[], {}],
     [["--minutes", "0.5", "--measure"], {}],
     [["--minutes=120", "--card", "--first"], LINE],
+    [["--uses", "agents-screen"], {}],
     [["--cancel"], {}],
   ])("%j", async (words, files) => {
     const env = { CLAUDE_CODE_SESSION_ID: "talk" }
@@ -216,6 +219,7 @@ describe("lease run", () => {
     [["--measure", "--minutes=2.5", "--", ...says('basename "$HOLYAGENT_LEASE_HELD"')]],
     [["--card", "--disk", "--", ...says("env | grep -v ^_= | sort; pwd")]],
     [["--", ...says('echo "$0 $1 ${HOME} $$" | tr -d 0-9; kill -9 $$'), "a b", "--help"]],
+    [["--uses=agents-screen", "--", "true"]],
     [["true"]],
   ])("%j", async (words) => {
     const { by } = await both({ words: ["run", ...words] })
@@ -240,6 +244,8 @@ test.each([
   [["run", "true", "-h"]],
   [["run", "--fast", "--", "true"]],
   [["run", "--card=yes", "--", "true"]],
+  [["run", "--uses", "Agents Screen", "--", "true"]],
+  [["run", "--uses", "--", "true"]],
   [["run", "--minutes", "0", "true"]],
   [["run", "--minutes", "0x1", "--", "true"]],
   [["run", "--minutes", "1", "--minutes", "2", "true"]],

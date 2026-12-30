@@ -146,6 +146,8 @@ HolyAgent measures the machine live so parallel sessions do not overload it, wit
 - **Memory:** on Linux in a systemd user session, all heavy commands share one ceiling: half of the memory, or all but 8 GiB on machines with 16 GiB or more. Within it, a command gets what is free when it starts, less 2 GiB for your own programs. Past that its own memory goes to swap, and in the end it is killed. A measurement gets no swap. A command starts beside others only when what it used the last time fits.
 - **Processor priority:** commands run at low priority so your own programs stay responsive, except with `--first` or `--measure`.
 - **Disk:** one job that mostly writes to the disk runs at a time: an install of dependencies, or anything started with `--disk`. On Linux, nothing new starts beside a running job while the disk is what everything waits for.
+- **A project first:** `lease hold --said <words>` keeps the machine for one project, also between its jobs, until it gives it back with `lease hold --end` or has had no heavy job for 2 hours. Every session sees it in `lease status`.
+- **Shared things:** `--uses <name>` is for something several sessions share, such as the agents' screen: one job that names it runs at a time, and nobody ends what another one uses.
 - **Special modes:** `--card` runs GPU work in its own slot alongside CPU jobs (requiring 2 GiB free memory); `--measure` runs exclusively with no other heavy jobs.
 - **Recovery and nesting:** stale locks clear once the holding process exits or goes silent for 30 seconds; nested leases start immediately when `HOLYAGENT_LEASE_HELD` is set.
 

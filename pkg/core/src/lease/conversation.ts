@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
 import { mkdir, readFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { basename, dirname, join, resolve } from "node:path"
 
 import { Effect, Option, Schema } from "effect"
 
@@ -43,6 +43,13 @@ const gitDirectory = (folder: string): string | undefined => {
     if (dirname(at) === at) return undefined
   }
 }
+
+/** The name of the project `folder` is in, the same in all of its work trees; undefined outside one. */
+export const projectName = (folder: string): Effect.Effect<string | undefined> =>
+  Effect.try(() => gitDirectory(folder)).pipe(
+    Effect.map((git) => (git === undefined ? undefined : basename(dirname(git)))),
+    Effect.orElseSucceed(() => undefined),
+  )
 
 /** The conversation of a session that works in `folder`, by keys that show neither. */
 export const conversationOf = (

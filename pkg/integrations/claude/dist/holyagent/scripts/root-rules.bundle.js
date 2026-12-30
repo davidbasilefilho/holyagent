@@ -9112,7 +9112,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.15";
+var version = "0.6.16";
 var package_default = {
   name: "holyagent",
   version,
@@ -10481,7 +10481,7 @@ import { dirname as dirname19 } from "path";
 import { createHash } from "crypto";
 import { readFileSync as readFileSync5, statSync as statSync5 } from "fs";
 import { mkdir as mkdir3, readFile as readFile4 } from "fs/promises";
-import { dirname as dirname9, join as join12, resolve as resolve6 } from "path";
+import { basename as basename4, dirname as dirname9, join as join12, resolve as resolve6 } from "path";
 
 import { lstat as lstat2, readdir, readFile as readFile3, rm as rm2 } from "fs/promises";
 
@@ -10554,7 +10554,7 @@ var conversationOf = (folder, session) => try_2(() => gitDirectory(folder)).pipe
 })));
 var noteSpoken = (directory, conversation) => tryPromise2(() => mkdir3(directory, { recursive: true, mode: 448 })).pipe(andThen2(commitFile(join12(directory, SPOKEN), JSON.stringify(conversation))));
 
-import { basename as basename4, dirname as dirname10, join as join13 } from "path";
+import { basename as basename5, dirname as dirname10, join as join13 } from "path";
 
 var AGENT_EMAILS = ["noreply@anthropic.com", "noreply@openai.com"];
 var AGENT_NAMES = ["claude", "claude code", "codex"];
@@ -10765,6 +10765,7 @@ var HeavyJob = Struct({
   measure: optionalKey2(Boolean3),
   card: optionalKey2(Boolean3),
   disk: optionalKey2(Boolean3),
+  uses: optionalKey2(String4),
   minutes: optionalKey2(Finite),
   asLastTime: optionalKey2(Boolean3),
   memory: optionalKey2(Finite),
@@ -10779,6 +10780,17 @@ var Order = Struct({
   at: Finite
 });
 var decodeOrder = decodeUnknownOption2(fromJsonString2(Order));
+var HOLD_MINUTES = 120;
+var Hold = Struct({
+  project: String4,
+  name: String4,
+  said: String4,
+  at: Finite,
+  end: Finite
+});
+var decodeHold = decodeUnknownOption2(fromJsonString2(Hold));
+var MINUTE_MS = 60000;
+var HOLD_MS = HOLD_MINUTES * MINUTE_MS;
 var Took = Struct({
   minutes: optionalKey2(Finite),
   memory: optionalKey2(Finite)
@@ -10786,7 +10798,7 @@ var Took = Struct({
 var decodeTook = decodeUnknownOption2(fromJsonString2(Took));
 
 import { existsSync as existsSync8, readdirSync as readdirSync6, readFileSync as readFileSync6, statSync as statSync6 } from "fs";
-import { basename as basename5, dirname as dirname11, join as join14 } from "path";
+import { basename as basename6, dirname as dirname11, join as join14 } from "path";
 
 var DEFAULT_RELEASE_CHANNEL = "latest";
 var EXACT_VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
@@ -10805,14 +10817,14 @@ var isCopyFolder = (text) => FOLDER.test(text);
 var cachePlace = (root) => {
   if (root === undefined || root === "")
     return;
-  const folder = basename5(root);
+  const folder = basename6(root);
   const plugin = dirname11(root);
   const marketplace = dirname11(plugin);
   const cache = dirname11(marketplace);
-  return basename5(cache) === "cache" && isCopyFolder(folder) ? {
+  return basename6(cache) === "cache" && isCopyFolder(folder) ? {
     plugins: dirname11(cache),
-    marketplace: basename5(marketplace),
-    plugin: basename5(plugin),
+    marketplace: basename6(marketplace),
+    plugin: basename6(plugin),
     folder
   } : undefined;
 };
@@ -11959,7 +11971,7 @@ import {
   stat as stat4,
   writeFile as writeFile4
 } from "fs/promises";
-import { basename as basename7, dirname as dirname16, join as join22, relative, sep } from "path";
+import { basename as basename8, dirname as dirname16, join as join22, relative, sep } from "path";
 
 var GitAnswers = Reference("holyagent/state/GitAnswers", {
   defaultValue: () => {
@@ -11989,7 +12001,7 @@ var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === rig
 import { createHash as createHash4 } from "crypto";
 import { constants as constants4 } from "fs";
 import { link as link2, lstat as lstat6, mkdir as mkdir7, open as open5, readdir as readdir5, realpath as realpath2, rename as rename4, rm as rm7 } from "fs/promises";
-import { basename as basename6, dirname as dirname14, isAbsolute as isAbsolute5, join as join18, resolve as resolve7 } from "path";
+import { basename as basename7, dirname as dirname14, isAbsolute as isAbsolute5, join as join18, resolve as resolve7 } from "path";
 var MigrationJournalFile = Struct({
   path: String4,
   before: NullOr(String4),
@@ -12072,7 +12084,7 @@ var ensureMigrationJournalDirectory = async (directory) => {
   }
 };
 var temporaryAlias = async (location, info) => {
-  const prefix = `${basename6(location.path)}.`;
+  const prefix = `${basename7(location.path)}.`;
   const names = await readdir5(dirname14(location.path));
   const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
   const aliases = [];
@@ -13317,7 +13329,7 @@ var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTR
 var LOCAL_FILES = new Set(["local/specialists.json"]);
 var fileExists2 = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 var kindAt = (path) => io(path, () => lstat8(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
-var realStateFolder = (root) => canonical(dirname16(root)).pipe(map4((parent) => join22(parent, basename7(root))));
+var realStateFolder = (root) => canonical(dirname16(root)).pipe(map4((parent) => join22(parent, basename8(root))));
 var requireStateFolder = (root) => kindAt(root).pipe(flatMap2((kind) => kind === undefined || kind === "directory" ? void_3 : fail5(new StateIo({
   path: root,
   cause: `a ${kind} stands where the state folder is to be; the state worktree must hold a real folder, so remove it`
@@ -13374,7 +13386,7 @@ var workTreeEntries = (top, env) => gen2(function* () {
   return files.filter((path) => path !== CONFIG_FILE).filter((path) => !path.startsWith("local/") || LOCAL_FILES.has(path)).toSorted().map((path) => ({ path, status: status.get(path) }));
 });
 var migrationMarker = (common, top) => io(top, () => realpath4(top)).pipe(map4((real) => join22(common, "holyagent", "migrated", createHash7("sha1").update(real).digest("hex").slice(0, 16))));
-var copyMark = (common, top) => migrationMarker(common, top).pipe(map4((marker) => join22(common, "holyagent", "copied", basename7(marker))));
+var copyMark = (common, top) => migrationMarker(common, top).pipe(map4((marker) => join22(common, "holyagent", "copied", basename8(marker))));
 var dropCopies = (common, top, worktree, env) => gen2(function* () {
   const mark = yield* copyMark(common, top);
   const commit = (yield* readText2(mark))?.trim();
@@ -15605,7 +15617,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 class SetupFailure extends TaggedError2("SetupFailure") {
 }
 
-import { basename as basename8, dirname as dirname17, join as join25 } from "path";
+import { basename as basename9, dirname as dirname17, join as join25 } from "path";
 var JsonObjectText = fromJsonString2(Record(String4, Unknown2), {
   space: 2
 });
@@ -15651,7 +15663,7 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError3((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join25(dirname17(target), `.${basename8(target)}.${process.pid}.tmp`);
+  const temporary = join25(dirname17(target), `.${basename9(target)}.${process.pid}.tmp`);
   yield* fileOperation(dirname17(target), "write", () => fs.mkdir(dirname17(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),

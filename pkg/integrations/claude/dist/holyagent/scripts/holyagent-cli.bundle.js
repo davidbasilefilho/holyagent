@@ -104,10 +104,14 @@ import {
   heavySlots,
   record,
   raiseTier,
+  projectName,
   conversationOf,
   isLiveLease,
   leaseDirectory,
+  HOLD_MINUTES,
   heavyWork,
+  holdFor,
+  endHold,
   orderLine,
   reserveTurn,
   cancelTurn,
@@ -235,7 +239,7 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/amaztr4j.js";
+} from "./chunks/nk3pkzwn.js";
 import {
   agentScreen,
   describeScreen
@@ -250,7 +254,7 @@ import {
 } from "./chunks/172gn8nc.js";
 import {
   screenExecution
-} from "./chunks/enex9esy.js";
+} from "./chunks/yqjxa0ns.js";
 import {
   Usage
 } from "./chunks/d72zj83a.js";
@@ -272,24 +276,24 @@ import {
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/rm7brt5x.js";
+} from "./chunks/r2n1rqpf.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/44z3nj3x.js";
+} from "./chunks/mtvmycvq.js";
 import"./chunks/y217bqd1.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/xd5d1hm0.js";
+} from "./chunks/gje98prw.js";
 import"./chunks/306pm5kj.js";
 import"./chunks/97bamf03.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/21mejy0z.js";
+} from "./chunks/5tcyz1kf.js";
 import {
   shellLive
 } from "./chunks/c9jq0wqy.js";
@@ -304,8 +308,8 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/xgmzny83.js";
-import"./chunks/2yp4fxt7.js";
+} from "./chunks/d9ja2mvc.js";
+import"./chunks/e71d5bsx.js";
 import {
   harnessOf,
   telemetryFolder
@@ -3155,7 +3159,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/wg1wk82y.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/cz3q2avh.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3178,7 +3182,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/x1299xss.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/ajw6bgdb.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -4678,6 +4682,7 @@ var traits = (job) => ({
   ...job.measure === true ? { measuring: true } : {},
   ...job.card === true ? { graphicsCard: true } : {},
   ...job.disk === true ? { disk: true } : {},
+  ...job.uses === undefined ? {} : { uses: job.uses },
   ...job.minutes === undefined ? job.until === undefined ? { expected: "unknown, as it was started without --minutes" } : {} : {
     expected: `${job.minutes} min, ${job.asLastTime === true ? "what it took the last time" : "as its session said"}`
   },
@@ -4701,6 +4706,11 @@ var waitingRow = (job) => ({
   ...traits(job),
   ...job.until === undefined ? {} : { keptForMinutes: Math.ceil((job.until - Date.now()) / 60000) }
 });
+var holdRow = ({ name, said, at }) => ({
+  project: name,
+  said,
+  minutesAgo: minutesSince(at)
+});
 var leaseStatus = {
   path: ["lease", "status"],
   usage: "lease status",
@@ -4723,6 +4733,7 @@ var leaseStatus = {
     return {
       running: work.running.map((job, i) => runningRow(job, busy[i])),
       waiting: work.waiting.map(waitingRow),
+      ...work.hold === undefined ? {} : { hold: holdRow(work.hold) },
       ...work.order === undefined ? {} : { order: { said: work.order.said, minutesAgo: minutesSince(work.order.at) } },
       slots: heavySlots(machine),
       cores: machine.cores,
@@ -4751,8 +4762,14 @@ var JOB_FLAGS = {
   measure: { kind: "switch" },
   card: { kind: "switch" },
   disk: { kind: "switch" },
+  uses: { kind: "one" },
   minutes: { kind: "one" }
 };
+var SHARED_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+var sharedName = (text, usage) => text === undefined || SHARED_NAME.test(text) ? succeed2(text) : fail2(new Usage({
+  message: `--uses takes a name that starts with a small letter and has only small letters, digits and hyphens, 40 at most, not "${text}"`,
+  hint: `Usage: holyagent-cli ${usage}`
+}));
 var minutesOf = (text, usage, most) => {
   const minutes = text === undefined ? undefined : Number(text);
   return minutes === undefined || minutes > 0 && minutes <= most ? succeed2(minutes) : fail2(new Usage({
@@ -4763,12 +4780,12 @@ var minutesOf = (text, usage, most) => {
 var splitCommand = (args) => {
   let at = 0;
   while (at < args.length && args[at]?.startsWith("--") === true && args[at] !== "--")
-    at += args[at] === "--minutes" ? 2 : 1;
+    at += args[at] === "--minutes" || args[at] === "--uses" ? 2 : 1;
   return { own: args.slice(0, at), argv: args.slice(args[at] === "--" ? at + 1 : at) };
 };
 var INSTALL = /(?:^|[\s/])(?:npm|pnpm|yarn|bun|deno|vp|pip3?|uv|cargo|composer|bundle|poetry)\s+(?:pip\s+)?(?:i|ci|install|add|sync|fetch)(?:\s|$)/;
 var RECORDED_FROM_MINUTES = 0.1;
-var RUN_USAGE = "lease run [--measure] [--card] [--disk] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
+var RUN_USAGE = "lease run [--measure] [--card] [--disk] [--uses <name>] [--minutes <n>] [--first] -- <command> [arguments\u2026]";
 var leaseRun = {
   path: ["lease", "run"],
   usage: RUN_USAGE,
@@ -4780,6 +4797,7 @@ var leaseRun = {
     "--measure is for work whose times or frames count: it waits until nothing else heavy runs, nothing heavy starts beside it, and the others go on by themselves when it ends, with no message between sessions. At its end, stderr says how many cores programs outside the lease used meanwhile. Put every step of one measurement in one command, since others may start between two",
     "--card is for work on the graphics card: one such job runs at a time, while work on the processor goes on beside it. It takes no slot of the processor's, so it starts beside them as long as 2 GiB of memory are free",
     "--disk is for work that mostly writes to the disk, such as a large download or copy: one such job runs at a time. An install of dependencies (`bun install`, `npm ci` and the like) counts as one by itself. While things wait on the disk half of the time or more, nothing starts beside what runs (only Linux says so)",
+    "--uses names a thing that sessions share, such as `agents-screen`, in small letters, digits and hyphens: one job that names it runs at a time, and the others wait for it. Whoever starts or ends the shared thing itself does so inside such a run, so that nobody ends what another uses",
     "--minutes says how long it should take, for whoever waits to decide by. Without it, what the same command took here the last time stands in",
     "--first goes ahead of the others in line, for work the user is using or waiting for now, not for work that only its agent waits for. Without it or --measure the command runs at a low processor priority, so the user's own programs come first",
     "the lease is a file in the OS temp folder, removed when the command ends or a SIGINT, SIGTERM or SIGHUP stops this process, which stops the command's whole process group too; a process that dies without releasing it leaves a file the next contender clears, because its process id or heartbeat is dead. Nothing is written to the repository, the config or the state branch",
@@ -4797,6 +4815,7 @@ var leaseRun = {
     const { switches, values } = yield* readFlags(own, JOB_FLAGS, RUN_USAGE);
     const first = switches.has("first");
     const said = yield* minutesOf(values.minutes?.[0], RUN_USAGE, Number.MAX_SAFE_INTEGER);
+    const uses = yield* sharedName(values.uses?.[0], RUN_USAGE);
     if (argv.length === 0)
       return yield* new Usage({
         message: "lease run needs a command to run",
@@ -4862,6 +4881,7 @@ var leaseRun = {
         ...switches.has("measure") ? { measure: true } : {},
         ...switches.has("card") ? { card: true } : {},
         ...switches.has("disk") || INSTALL.test(named.command) ? { disk: true } : {},
+        ...uses === undefined ? {} : { uses },
         ...last === undefined ? {} : { minutes: last },
         ...last === undefined || said !== undefined ? {} : { asLastTime: true },
         ...took.memory === undefined ? {} : { memory: took.memory }
@@ -4901,20 +4921,62 @@ var leaseOrder = {
     return { waiting: (yield* heavyWork(directory)).waiting.map(waitingRow) };
   })
 };
+var HOLD_USAGE = "lease hold [--for <folder>] --said <words> | lease hold --end [--said <words>]";
+var leaseHold = {
+  path: ["lease", "hold"],
+  usage: HOLD_USAGE,
+  summary: "Put a project first on this machine because the user said so, until all of its work is done",
+  notes: [
+    "the project is that of this folder, or of --for. Heavy work of every other project waits, also while the line is empty, so the time between two jobs of the project is its own; what runs is left to finish. `lease status` shows the hold with the user's words to every session",
+    "it ends when the project gives it back with --end, once nothing is left to do, work that is not in line yet included. A session of another project ends it only when the user told it so, with their words in --said, and tells nobody that the machine is free before that",
+    `it also ends by itself ${HOLD_MINUTES} minutes after the last heavy job of the project. Another hold takes its place`
+  ],
+  flags: { for: "string", said: "string", end: "boolean" },
+  stateless: true,
+  positionals: 0,
+  run: (call) => gen(function* () {
+    const { flags } = call.args;
+    const refuse = (message) => new Usage({ message, hint: `Usage: holyagent-cli ${HOLD_USAGE}` });
+    const directory = leaseDirectory(call.env, tmpdir2());
+    const said = typeof flags.said === "string" ? flags.said.trim() : "";
+    const folder = typeof flags.for === "string" ? resolve3(call.cwd, flags.for) : call.cwd;
+    const { project } = yield* conversationOf(folder, undefined);
+    const { hold } = yield* heavyWork(directory);
+    if (flags.end === true) {
+      if (hold !== undefined && hold.project !== project && said === "")
+        return yield* refuse(`${hold.name} is first because the user said \u201C${hold.said}\u201D: only its own sessions end that, or the user, whose words go in --said`);
+      yield* endHold(directory);
+      return { ended: hold !== undefined };
+    }
+    if (said === "")
+      return yield* refuse("lease hold needs what the user said");
+    const name = yield* projectName(folder);
+    if (project === undefined || name === undefined)
+      return yield* refuse(`${folder} is in no Git repository`);
+    yield* holdFor(directory, { project, name, said });
+    const work = yield* heavyWork(directory);
+    return {
+      ...work.hold === undefined ? {} : { hold: holdRow(work.hold) },
+      running: work.running.map((job) => runningRow(job)),
+      waiting: work.waiting.map(waitingRow)
+    };
+  })
+};
 var RESERVED_MINUTES = { usual: 10, most: 120 };
-var RESERVE_USAGE = "lease reserve [--minutes <n>] [--measure] [--card] [--first] | lease reserve --cancel";
+var RESERVE_USAGE = "lease reserve [--minutes <n>] [--measure] [--card] [--uses <name>] [--first] | lease reserve --cancel";
 var leaseReserve = {
   path: ["lease", "reserve"],
   usage: RESERVE_USAGE,
   summary: "Keep a turn in line for heavy work that is still being prepared in this folder",
   notes: [
     `the next \`lease run\` from the same folder takes the turn with its place. It ends by itself after --minutes (${RESERVED_MINUTES.usual} without it, ${RESERVED_MINUTES.most} at most), counted from now and not from when the machine gets free; reserving again moves the end and keeps the place, and --cancel gives it back`,
-    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card and --first mean what they do in `lease run`"
+    "what runs goes on. With --measure nothing heavy starts until the turn is used or ends, so give it only the time the preparation takes; --card, --uses and --first mean what they do in `lease run`"
   ],
   flags: {
     minutes: "string",
     measure: "boolean",
     card: "boolean",
+    uses: "string",
     first: "boolean",
     cancel: "boolean"
   },
@@ -4926,6 +4988,7 @@ var leaseReserve = {
     if (flags.cancel === true)
       return { cancelled: yield* cancelTurn(directory, call.cwd) };
     const minutes = (yield* minutesOf(typeof flags.minutes === "string" ? flags.minutes : undefined, RESERVE_USAGE, RESERVED_MINUTES.most)) ?? RESERVED_MINUTES.usual;
+    const uses = yield* sharedName(typeof flags.uses === "string" ? flags.uses : undefined, RESERVE_USAGE);
     const id = yield* reserveTurn(directory, {
       command: "",
       folder: call.cwd,
@@ -4933,6 +4996,7 @@ var leaseReserve = {
       first: flags.first === true,
       ...flags.measure === true ? { measure: true } : {},
       ...flags.card === true ? { card: true } : {},
+      ...uses === undefined ? {} : { uses },
       until: Date.now() + minutes * 60000
     });
     const { running, waiting } = yield* heavyWork(directory);
@@ -4948,7 +5012,8 @@ var LEASE_COMMANDS = [
   leaseRun,
   leaseStatus,
   leaseReserve,
-  leaseOrder
+  leaseOrder,
+  leaseHold
 ];
 
 var MACHINE_COMMANDS = [
@@ -5181,7 +5246,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/40zqv7ge.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/tywze0rb.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir2 } from "fs/promises";
@@ -5707,11 +5772,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/ev2kw5hs.js"));
-var scheduler = () => promise(() => import("./chunks/qy8sz4r3.js"));
+var repository = () => promise(() => import("./chunks/t30hj7r5.js"));
+var scheduler = () => promise(() => import("./chunks/g9q7b4t7.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/5r01628y.js")),
+  promise(() => import("./chunks/07agrsqc.js")),
   promise(() => import("./chunks/qgfbwagc.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5902,7 +5967,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/s693ym0y.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/p9na5fxc.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -5959,7 +6024,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/jj9e3wny.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/t15f7jpa.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -5991,10 +6056,10 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/24d895y8.js")),
+  promise(() => import("./chunks/zft58gdv.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/95ar3a95.js"));
+var meterModule = () => promise(() => import("./chunks/ccx6xfaw.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
