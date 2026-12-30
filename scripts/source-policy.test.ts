@@ -172,7 +172,6 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "scripts/benchmark/metrics.ts": { count: 11, reason: TOOL_OUTPUT },
   "scripts/benchmark/preflight.ts": { count: 5, reason: TOOL_OUTPUT },
   "scripts/benchmark/store.ts": { count: 1, reason: PARTIAL },
-  "scripts/benchmark/types/tui/replay.ts": { count: 1, reason: LEAF },
   "scripts/bump-version.ts": { count: 1, reason: LEAF },
   "scripts/commit-title.ts": { count: 1, reason: LEAF },
   "scripts/history/collect.ts": { count: 1, reason: CALLER },
