@@ -11757,7 +11757,7 @@ var init_role_class = __esm(() => {
   ]));
 });
 
-var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
+var ASTRA_LEVELS, FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
   if (ROLE_CLASS[role] !== "heavy")
     return row;
   const { flash, levels } = FAST_PROFILES[provider];
@@ -11767,15 +11767,19 @@ var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THI
 };
 var init_fast = __esm(() => {
   init_route();
+  init_routes();
   init_routes2();
   init_routes3();
   init_routes5();
   init_role_class();
   init_thinking();
   init_routes4();
+  ASTRA_LEVELS = ["medium", "high", "xhigh"];
   FAST_PROFILES = {
     "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-    "openai-codex": { levels: () => ["low", "medium", "high", "xhigh"] },
+    "openai-codex": {
+      levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+    },
     minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
     zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
     "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }

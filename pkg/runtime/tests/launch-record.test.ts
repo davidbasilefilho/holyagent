@@ -159,7 +159,7 @@ describe("the recorded note keeps what the launch ran as", () => {
   test("a heavy launch with a passed effort is recorded as opus at that effort", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "xhigh", "agent-heavy")
 
@@ -229,11 +229,11 @@ const holy = (...argv: Array<string>) =>
   )
 
 describe("a launch above the tier dispatch printed", () => {
-  // Reviewer.code is dispatched as a default-tier agent.
+  // Reviewer.audit is dispatched as a default-tier agent.
   test("with no reason recorded, the launch tells the root and the record keeps both tiers", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
     const { id } = started.assignment
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
@@ -249,7 +249,7 @@ describe("a launch above the tier dispatch printed", () => {
   test("with the reason recorded before the launch, the launch records the agent and says nothing", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
     const { id } = started.assignment
 
     const raised = await holy("assignment", "raise", id, "--reason=a review where a miss is costly")

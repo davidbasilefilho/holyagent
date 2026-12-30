@@ -36,7 +36,7 @@ import {
   addRecorded,
   clearRecorded,
   take
-} from "./8m2zc7hy.js";
+} from "./tzjb5802.js";
 import {
   hasCode
 } from "./mtdw84bz.js";
@@ -48,7 +48,7 @@ import {
   webChoice,
   systemScreen,
   describeScreen
-} from "./1e2pbbsw.js";
+} from "./p3p5yvj0.js";
 import {
   fileSystem,
   spawn,

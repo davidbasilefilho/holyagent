@@ -45,4 +45,4 @@ var screenRoute = (row) => {
   return choice(ASTRA, higher);
 };
 
-export { THINKING_RANK, stepDown, CODEX_PROVIDER_ID, ASTRA, CODEX_ROUTES, screenRoute };
+export { THINKING_RANK, stepDown, CODEX_PROVIDER_ID, ASTRA, SOL, CODEX_ROUTES, screenRoute };

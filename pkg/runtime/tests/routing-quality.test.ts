@@ -47,14 +47,17 @@ describe("the fast profile moves specialists, never the root", () => {
   })
 
   /**
-   * A provider whose `fast` profile has nothing to move to: no flash model, and every row already
-   * at the lowest level its model takes.
+   * A provider whose `fast` profile has nothing to move to: no flash model, and every specialist's
+   * row already at the lowest level its model takes.
    */
   const hasNothingToStepDownTo = (provider: PiProvider): boolean => {
     const { flash, levels } = FAST_PROFILES[provider]
     return (
       flash === undefined &&
-      Object.values(PROVIDER_ROUTES[provider]).every((row) => levels(row.model)[0] === row.thinking)
+      roles.every((role) => {
+        const row = PROVIDER_ROUTES[provider][role]
+        return levels(row.model)[0] === row.thinking
+      })
     )
   }
 
@@ -74,7 +77,7 @@ describe("the fast profile moves specialists, never the root", () => {
         expect(changed, provider).toBe(0)
       } else expect(changed, provider).toBeGreaterThan(0)
     }
-    expect(stuck).toEqual([])
+    expect(stuck).toEqual(["openai-codex"])
   })
 })
 

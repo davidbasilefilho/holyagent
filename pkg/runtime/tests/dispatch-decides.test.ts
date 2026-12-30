@@ -174,7 +174,7 @@ describe("assignment dispatch with decides", () => {
       "Objective: Judgment edit\n\nLeft to you to decide: the error message shape",
     )
 
-    expect(launches[2]).toMatchObject({ agent: "holyagent:default-reader", model: "opus" })
+    expect(launches[2]).toMatchObject({ agent: "holyagent:heavy-reader", model: "opus" })
     expect(launches[2]).not.toHaveProperty("why")
     expect(await briefOf(String(launches[2]?.["id"]))).toContain(
       "Objective: Review the API\n\nLeft to you to decide: whether the edge cases matter",

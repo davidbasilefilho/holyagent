@@ -168,7 +168,7 @@ describe("assignment dispatch", () => {
     const code = await dispatched("Reviewer.code", "pi")
     expect(code.brief).toStartWith(firstPassPrompt("Reviewer.code") ?? "no prompt")
     expect(code.brief).toContain(
-      `## Assignment\n\nRole: Reviewer.code (default-reader). Assignment: ${code.id}.`,
+      `## Assignment\n\nRole: Reviewer.code (heavy-reader). Assignment: ${code.id}.`,
     )
     expect(code.brief).toContain("Objective: Review the range abc...def")
   })
@@ -178,18 +178,18 @@ describe("assignment dispatch", () => {
     // The prompt is the journal key's input, so it names the brief and carries no review text.
     expect(reviewer.prompt.split("\n")).toHaveLength(2)
     expect(reviewer.prompt).toStartWith(
-      `Role: Reviewer.code (default-reader). Assignment: ${reviewer.id}.`,
+      `Role: Reviewer.code (heavy-reader). Assignment: ${reviewer.id}.`,
     )
     expect(reviewer.prompt).not.toContain("First pass")
     const testing = await dispatched("Reviewer.testing", "pi")
     expect(testing.brief).toStartWith(
-      `Role: Reviewer.testing (default-reader). Assignment: ${testing.id}.`,
+      `Role: Reviewer.testing (heavy-reader). Assignment: ${testing.id}.`,
     )
     const worker = await dispatched("Worker.implementation", "pi")
-    expect(worker.brief).toStartWith("Role: Worker.implementation (default-writer).")
+    expect(worker.brief).toStartWith("Role: Worker.implementation (heavy-writer).")
     const claude = await dispatched("Reviewer.code", "claude")
     expect(claude.brief).toStartWith(
-      `Role: Reviewer.code (holyagent:default-reader). Assignment: ${claude.id}.`,
+      `Role: Reviewer.code (holyagent:heavy-reader). Assignment: ${claude.id}.`,
     )
     expect(claude.brief).not.toContain("First pass")
   })

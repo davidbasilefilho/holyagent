@@ -12,7 +12,7 @@ import {
   isJsonObject,
   readJsonObject,
   PLUGIN_ID
-} from "./8m2zc7hy.js";
+} from "./tzjb5802.js";
 import {
   tryPromise,
   succeed2,

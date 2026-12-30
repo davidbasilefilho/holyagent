@@ -94,7 +94,7 @@ describe("assignment dispatch with several Assignments", () => {
     const launches = started["launches"] as Array<Record<string, unknown>>
     expect(launches.map(({ state }) => state)).toEqual(["Running", "Running"])
     for (const launch of launches) {
-      expect(launch["agent"]).toBe("holyagent:default-reader")
+      expect(launch["agent"]).toBe("holyagent:heavy-reader")
       expect(String(launch["prompt"])).toContain(String(launch["id"]))
       expect((await state(String(launch["id"])))["state"]).toBe("Running")
     }
@@ -200,7 +200,7 @@ describe("a launch that recorded itself", () => {
       await agent(
         "assignment",
         "create",
-        "--role-task=Reviewer.code",
+        "--role-task=Reviewer.audit",
         "--objective=Review it",
         "--criterion=blocking:behavior:it holds",
       ),

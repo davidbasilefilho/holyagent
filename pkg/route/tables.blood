@@ -103,8 +103,7 @@ priv fn fast_choice(provider: PiProvider, role: state.RoleTask) -> PiChoice {
         }
         .OpenaiCodex => match role {
             .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerOperations | .WorkerValidation | .ReviewerAudit => PiChoice { model: "gpt-6.2-sol", thinking: "low" }
-            .ExplorerTrace | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .ReviewerCode | .ReviewerTesting | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "gpt-6.3-astra", thinking: "low" }
-            .WorkerVisual | .ReviewerVisual => PiChoice { model: "gpt-6.3-astra", thinking: "medium" }
+            .ExplorerTrace | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging | .WorkerVisual | .ReviewerVisual | .ReviewerCode | .ReviewerTesting | .ReviewerSecurity | .ReviewerArtifact => PiChoice { model: "gpt-6.3-astra", thinking: "medium" }
         }
         .Minimax => match role {
             .ExplorerMap | .ExplorerLookup | .LibrarianLookup | .WorkerMechanical | .WorkerOperations | .WorkerValidation => PiChoice { model: "MiniMax-M3.1-Flash", thinking: "medium" }

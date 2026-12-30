@@ -306,7 +306,7 @@ These tables list every route of every harness, with the scores and the arithmet
 - **`none`** is a score no source publishes. **`unknown`** is a cost MyPriors does not publish.
 - **`n/a`** means there is nothing to compute, because the role's boards have no E12 row or the effort has no cost.
 
-The `fast` profile follows from these rows. It moves heavy specialists to the provider's flash model, and reviewers one effort down. Codex runs one model, so there every heavy specialist goes one effort down. Light and visual roles and the root stay.
+The `fast` profile follows from these rows. It moves heavy specialists to the provider's flash model, and reviewers one effort down. On Codex it changes nothing: heavy work runs Astra at medium already, and Astra never goes to low, where it has 18.29 on FrontierCode against 35.30. Light and visual roles and the root stay.
 
 <!-- generated:records start -->
 
@@ -477,7 +477,7 @@ These choices were open, and the recommended option was taken for each:
 - **The numbers of the rules:** a floor of 30 on the index at max, and a near-tie of 2 points of index or FrontierCode, or arena intervals that overlap.
 - **Codex runs GPT-6.2 Sol at low and Astra at medium**, not Luna, which is below the floor.
 - **MiniMax, Kimi, Z.ai and OpenCode Go keep their efforts**, up to the ceiling, because no cost is published for them.
-- **`fast` has no flash model on Codex.** Heavy specialists stay on Astra, one effort down, because default work has the only cheaper model and those are the ones it must not fall to.
+- **`fast` has no flash model on Codex.** Heavy specialists stay on Astra at medium, the lowest effort it runs at.
 - **The screen route uses Astra** on Codex. Pi's catalog lists its image input, and E9 has it first.
 - **MyPriors' general score never places a provider.**
 

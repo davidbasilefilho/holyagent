@@ -46,7 +46,7 @@ Here is the default model and thinking level for each role and provider. You can
 | Writing (`Librarian.research`, `Reviewer.artifact`)      | Kimi, Codex, MiniMax, Z.ai, OpenCode Go |
 | Engineering (all other roles)                            | Codex, Z.ai, MiniMax, Kimi, OpenCode Go |
 
-- **`fast` profile:** keeps the root, light, and visual roles as they are, steps heavy reviewers down one thinking level, and moves other heavy roles to each provider's faster flash model. Codex runs one model, so its heavy roles step down a level too.
+- **`fast` profile:** keeps the root, light, and visual roles as they are, steps heavy reviewers down one thinking level, and moves other heavy roles to each provider's faster flash model. On Codex it changes nothing by default: heavy roles already run `gpt-6.3-astra` at `medium`, the lowest it goes.
 
 ## Kimi for Coding (global)
 

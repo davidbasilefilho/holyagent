@@ -193,11 +193,11 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./8m2zc7hy.js";
+} from "./tzjb5802.js";
 import {
   CODEX_ROUTES,
   screenRoute
-} from "./0yqwq7ty.js";
+} from "./as2t3r26.js";
 import {
   PROVIDERS2,
   providerProfile,
@@ -210,7 +210,7 @@ import {
   enabledPiProviders,
   agentScreen,
   describeScreen
-} from "./1e2pbbsw.js";
+} from "./p3p5yvj0.js";
 import {
   parseToml,
   semverOrder,
@@ -262,7 +262,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./gbxnmtf5.js";
+} from "./jr14eza8.js";
 import {
   Usage
 } from "./d72zj83a.js";
@@ -276,12 +276,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./cca6kzj5.js";
+} from "./0ksxrqt7.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./jq9geyw4.js";
+} from "./1xg6sec8.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -315,7 +315,7 @@ import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./shv659dd.js";
+} from "./xg3f2cbt.js";
 import {
   HARNESSES,
   harnessOf,
@@ -11025,7 +11025,7 @@ var claudeRootOf = (call) => gen(function* () {
 
 import { join as join33 } from "path";
 
-var loadSettings = () => promise(() => import("./e4qd67af.js"));
+var loadSettings = () => promise(() => import("./jnj2wtn1.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11285,7 +11285,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./cvje21ee.js"));
+var setupCommands = () => promise(() => import("./m5pg3x40.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

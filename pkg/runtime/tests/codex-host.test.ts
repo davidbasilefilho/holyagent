@@ -95,7 +95,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     const dispatched = data(result)
     expect(dispatched).toMatchObject({
       state: "Running",
-      agent: "holyagent-default-writer",
+      agent: "holyagent-heavy-writer",
     })
     expect(dispatched).not.toHaveProperty("model")
     expect(dispatched).not.toHaveProperty("effort")
@@ -148,7 +148,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     const dispatched = data(await cli(["assignment", "dispatch"], writer))
     const id = String(dispatched.id)
     const profile = String(dispatched.agent)
-    expect(profile).toBe("holyagent-default-writer")
+    expect(profile).toBe("holyagent-heavy-writer")
 
     const wrong = await cli([
       "assignment",
@@ -163,7 +163,7 @@ describe("dispatch, record and reconcile under the codex host", () => {
     // Codex launches the profile, so that is the name the refusal gives, and no Claude agent's.
     expect(wrong.stderr).toContain(profile)
     expect(wrong.stderr).not.toContain("holyagent:")
-    expect(wrong.stderr).not.toMatch(/(?<!holyagent-)default-writer/)
+    expect(wrong.stderr).not.toMatch(/(?<!holyagent-)heavy-writer/)
 
     expect(
       data(

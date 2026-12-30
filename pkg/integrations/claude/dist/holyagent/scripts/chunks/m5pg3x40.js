@@ -65,8 +65,8 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./8m2zc7hy.js";
-import"./0yqwq7ty.js";
+} from "./tzjb5802.js";
+import"./as2t3r26.js";
 import"./8w9dhenj.js";
 import {
   bunxReleaseChannel,
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./ttn0jag6.js";
+} from "./fs1cjq63.js";
 import {
   enabledPiProviders
-} from "./1e2pbbsw.js";
+} from "./p3p5yvj0.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -142,7 +142,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./gbxnmtf5.js";
+} from "./jr14eza8.js";
 import {
   Usage
 } from "./d72zj83a.js";
@@ -153,13 +153,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./cca6kzj5.js";
+} from "./0ksxrqt7.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./jq9geyw4.js";
+} from "./1xg6sec8.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -176,7 +176,7 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./hbn6ee2x.js";
+} from "./bppt7cn7.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
@@ -201,7 +201,7 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./d0vfsfke.js";
+} from "./3ex64pte.js";
 import {
   shellLive
 } from "./c9jq0wqy.js";
@@ -215,7 +215,7 @@ import {
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./shv659dd.js";
+} from "./xg3f2cbt.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5261,7 +5261,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./d1p9qc7w.js"));
+var repository = () => promise(() => import("./z17cwkqe.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

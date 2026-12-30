@@ -15454,9 +15454,12 @@ var ROLE_CLASS = Object.fromEntries(Object.entries(ROLE_DOMAIN).map(([role, doma
   domain === "light" ? "light" : domain === "visual" ? "visual" : "heavy"
 ]));
 
+var ASTRA_LEVELS = ["medium", "high", "xhigh"];
 var FAST_PROFILES = {
   "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-  "openai-codex": { levels: () => ["low", "medium", "high", "xhigh"] },
+  "openai-codex": {
+    levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+  },
   minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
   zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
   "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
@@ -43025,7 +43028,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-561a049f8b9e", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-4931e2e96263", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

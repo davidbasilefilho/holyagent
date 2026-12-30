@@ -26,8 +26,9 @@ import {
   THINKING_RANK,
   stepDown,
   ASTRA,
+  SOL,
   CODEX_ROUTES
-} from "./0yqwq7ty.js";
+} from "./as2t3r26.js";
 import {
   MACHINE_NAME,
   isMachineName,
@@ -807,9 +808,12 @@ var ROLE_CLASS = Object.fromEntries(Object.entries(ROLE_DOMAIN).map(([role, doma
   domain === "light" ? "light" : domain === "visual" ? "visual" : "heavy"
 ]));
 
+var ASTRA_LEVELS = ["medium", "high", "xhigh"];
 var FAST_PROFILES = {
   "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-  "openai-codex": { levels: () => ["low", "medium", "high", "xhigh"] },
+  "openai-codex": {
+    levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+  },
   minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
   zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
   "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
