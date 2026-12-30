@@ -5,7 +5,7 @@
   "pkg/integrations/claude/src/setup-skill.md": "2d509795d1087259",
   "pkg/runtime/AGENTS.md": "98fc806dec1b5627",
   "pkg/runtime/src/instructions/shared/reviewing.md": "e1ae53ac4ef7f54d",
-  "pkg/runtime/src/instructions/shared/root.md": "678d8226d4d2ca9b",
+  "pkg/runtime/src/instructions/shared/root.md": "1da571d7a41381ad",
   "pkg/runtime/src/instructions/shared/skills/3d-design/SKILL.md": "eb5dd4c119309a05",
   "pkg/runtime/src/instructions/shared/skills/catch-up/SKILL.md": "50f9e136444c0de4",
   "pkg/runtime/src/instructions/shared/skills/commits-and-pull-requests/SKILL.md": "937e5ff1cbff1343",

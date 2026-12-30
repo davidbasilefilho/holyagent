@@ -36,7 +36,7 @@ import {
 } from "./1pw6phva.js";
 import {
   writePages2
-} from "./37jatcr4.js";
+} from "./0enwgwr1.js";
 import {
   markerSet2
 } from "./y217bqd1.js";
@@ -48,7 +48,7 @@ import {
   optedOut,
   SYNCED_FILE,
   SENT_FILE
-} from "./gje98prw.js";
+} from "./9vqkpygb.js";
 import {
   telemetryEnabled2,
   telemetryAutosync2,
