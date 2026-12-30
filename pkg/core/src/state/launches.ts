@@ -8,7 +8,7 @@ import { AgentId, AssignmentId } from "../domain/ids.ts"
 import { claudeLaunchCheck, launchedFields, launchedModel } from "../domain/launch.ts"
 import { record } from "../domain/lifecycle.ts"
 import type { Project } from "../domain/project.ts"
-import { AgentKind, Tier } from "../domain/route.ts"
+import { AgentKind, RecordedTier } from "../domain/route.ts"
 import type { Registry } from "../domain/specialists.ts"
 import { hasCode, io, readText, commitFile, encodeJson } from "./files.ts"
 import { localFile } from "./layout.ts"
@@ -27,7 +27,7 @@ export const LaunchNote = Schema.Struct({
   agentId: AgentId,
   ...launchedFields,
   /** The base agent the launch ran as, when the hook knew its type; absent in an older note. */
-  tier: Schema.optionalKey(Tier),
+  tier: Schema.optionalKey(RecordedTier),
   kind: Schema.optionalKey(AgentKind),
 }).check(claudeLaunchCheck)
 /** A decoded launch note. */

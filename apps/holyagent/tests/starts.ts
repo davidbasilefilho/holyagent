@@ -115,7 +115,7 @@ const WORK = {
     model: "opus",
     effort: "low",
   }),
-  b5: specialist({ agentId: "t", host: "codex", tier: "light", kind: "reader" }),
+  b5: specialist({ agentId: "t", host: "codex", tier: "default", kind: "reader" }),
   b6: specialist({ agentId: "x".repeat(100), host: "pi", model: "openai/gpt" }),
   b7: { state: "Succeeded", result: "done" },
   b8: { state: "Ready", specialist: undefined, intentRevision: 2 },
@@ -363,6 +363,14 @@ export const STARTS: Record<string, Start> = {
   ),
   "a start with a plugin where its marketplace is": plain(start({}, behind(undefined))),
   "a start in a thread of T3 Code": plain(start(), { env: () => inT3Code }),
+  "a session resumed in a thread of T3 Code": plain(start({ assignments: WORK }), {
+    payload: starting("resume", asRoot),
+    env: () => inT3Code,
+  }),
+  "a session compacted in a thread of T3 Code": plain(start({ assignments: WORK }), {
+    payload: starting("compact", asRoot),
+    env: () => inT3Code,
+  }),
   "a start of the root in a thread of T3 Code": plain(start(), { ...ofRoot, env: () => inT3Code }),
   "a start of a thread another one opened": plain(start({}, dispatched), { env: asChild }),
   "a specialist's thread resumed": resumed(start({}, dispatched), { env: asChild }),

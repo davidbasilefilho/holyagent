@@ -37,7 +37,7 @@ import {
   caseInsensitive,
   RoleTask,
   RoleTaskName,
-  Tier,
+  RecordedTier,
 } from "./route.ts"
 import { Slug, slugOf } from "./slug.ts"
 import { AgentUsage } from "./usage.ts"
@@ -115,14 +115,14 @@ export const Specialist = Schema.Struct({
   direct: Schema.optionalKey(Schema.Literal(true)),
   ...launchedFields,
   /** The tier of the base agent the launch ran as; absent when unknown. */
-  tier: Schema.optionalKey(Tier),
+  tier: Schema.optionalKey(RecordedTier),
   /** The kind of the base agent the launch ran as; absent when unknown. */
   kind: Schema.optionalKey(AgentKind),
   /**
    * The tier of the agent `assignment dispatch` printed, kept beside the launched `tier` so a
    * launch above it shows; absent in a record from before it was kept.
    */
-  dispatchedTier: Schema.optionalKey(Tier),
+  dispatchedTier: Schema.optionalKey(RecordedTier),
   /** Why the launch moves above the dispatched tier, recorded by `assignment raise`. */
   raiseReason: Schema.optionalKey(Text),
   /** The requested route is not an observed host model. */

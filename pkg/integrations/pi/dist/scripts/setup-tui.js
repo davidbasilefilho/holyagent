@@ -6902,29 +6902,21 @@ var roleTaskReading = (given) => {
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
 };
 var RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
-var Tier = Literals(["light", "default", "heavy"]);
+var Tier = Literals(["default", "heavy"]);
+var RecordedTier = Literals(["light", ...Tier.literals]);
 var AgentModel = Literals(["haiku", "sonnet", "opus"]);
 var Effort = Literals(["low", "medium", "high", "xhigh"]);
 var TIER_MODELS = {
-  light: "sonnet",
-  default: "opus",
+  default: "sonnet",
   heavy: "opus"
 };
-var ROOT_EFFORTS = {
-  "claude-opus-5-6": "medium",
-  "claude-opus-5-5": "high",
-  "claude-fable-5-2": "high",
-  "claude-sonnet-5-6": "xhigh",
-  "claude-sonnet-5-5": "xhigh"
-};
 var TIER_EFFORTS = {
-  light: "low",
   default: "low",
-  heavy: ROOT_EFFORTS["claude-opus-5-6"]
+  heavy: "low"
 };
 var AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
-var NO_LIGHT = new Set(["visual", "inspector"]);
-var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({
+var HEAVY_ONLY = new Set(["visual", "inspector"]);
+var BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "default" || !HEAVY_ONLY.has(kind)).map((tier) => ({
   name: `${tier}-${kind}`,
   tier,
   kind,
@@ -6949,24 +6941,24 @@ var Independence = Literals([
 var spec = (role, task, tier, agentKind, independence) => ({ role, task, tier, agentKind, independence });
 var EDITING = new Set(["writer", "visual"]);
 var SPECS = {
-  "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
-  "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
-  "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
-  "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+  "Explorer.map": spec("Explorer", "map", "default", "reader", "DisjointWrites"),
+  "Explorer.lookup": spec("Explorer", "lookup", "default", "reader", "DisjointWrites"),
+  "Explorer.trace": spec("Explorer", "trace", "heavy", "reader", "DependenciesTerminal"),
+  "Librarian.lookup": spec("Librarian", "lookup", "default", "reader", "DisjointWrites"),
   "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
-  "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
-  "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
-  "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
-  "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
-  "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
-  "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
-  "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
-  "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
-  "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
-  "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
-  "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+  "Worker.mechanical": spec("Worker", "mechanical", "default", "writer", "DisjointWrites"),
+  "Worker.implementation": spec("Worker", "implementation", "heavy", "writer", "DisjointWrites"),
+  "Worker.integration": spec("Worker", "integration", "heavy", "writer", "DependenciesTerminal"),
+  "Worker.operations": spec("Worker", "operations", "default", "writer", "DisjointWrites"),
+  "Worker.validation": spec("Worker", "validation", "default", "reader", "DependenciesTerminal"),
+  "Worker.debugging": spec("Worker", "debugging", "heavy", "writer", "DependenciesTerminal"),
+  "Worker.visual": spec("Worker", "visual", "heavy", "visual", "DisjointWrites"),
+  "Reviewer.visual": spec("Reviewer", "visual", "heavy", "inspector", "IndependentReview"),
+  "Reviewer.code": spec("Reviewer", "code", "heavy", "reader", "IndependentReview"),
+  "Reviewer.testing": spec("Reviewer", "testing", "heavy", "reader", "IndependentReview"),
+  "Reviewer.audit": spec("Reviewer", "audit", "default", "reader", "IndependentReview"),
   "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
-  "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
+  "Reviewer.artifact": spec("Reviewer", "artifact", "heavy", "reader", "IndependentReview")
 };
 var routeFor = (roleTask) => {
   const own = SPECS[roleTask];
@@ -6983,7 +6975,16 @@ var routeFor = (roleTask) => {
 var SCREEN_AGENT_SUFFIX = "-screen";
 var HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
 var ROUTES = RoleTask.literals.map(routeFor);
-var BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
+var RENAMED_AGENTS = {
+  "light-reader": "default-reader",
+  "light-writer": "default-writer",
+  "default-visual": "heavy-visual",
+  "default-inspector": "heavy-inspector"
+};
+var BASE_AGENT_ALIASES = {
+  ...Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent])),
+  ...RENAMED_AGENTS
+};
 var isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 
 var CouncilRole = Literals(["delegate", "review", "opine"]);
@@ -7019,27 +7020,28 @@ var stepDown = (thinking, levels) => {
 };
 
 var ASTRA = "gpt-6.3-astra";
+var SOL = "gpt-6.2-sol";
 var choice = (model, thinking) => ({ model, thinking });
 var CODEX_ROUTES = {
   root: choice(ASTRA, "xhigh"),
-  "Explorer.map": choice(ASTRA, "medium"),
-  "Explorer.lookup": choice(ASTRA, "medium"),
-  "Explorer.trace": choice(ASTRA, "xhigh"),
-  "Librarian.lookup": choice(ASTRA, "medium"),
-  "Librarian.research": choice(ASTRA, "xhigh"),
-  "Worker.mechanical": choice(ASTRA, "medium"),
-  "Worker.implementation": choice(ASTRA, "xhigh"),
-  "Worker.integration": choice(ASTRA, "xhigh"),
-  "Worker.operations": choice(ASTRA, "medium"),
-  "Worker.validation": choice(ASTRA, "medium"),
-  "Worker.debugging": choice(ASTRA, "xhigh"),
-  "Worker.visual": choice(ASTRA, "xhigh"),
-  "Reviewer.visual": choice(ASTRA, "xhigh"),
-  "Reviewer.code": choice(ASTRA, "xhigh"),
-  "Reviewer.testing": choice(ASTRA, "xhigh"),
-  "Reviewer.audit": choice(ASTRA, "xhigh"),
-  "Reviewer.security": choice(ASTRA, "xhigh"),
-  "Reviewer.artifact": choice(ASTRA, "xhigh")
+  "Explorer.map": choice(SOL, "low"),
+  "Explorer.lookup": choice(SOL, "low"),
+  "Explorer.trace": choice(ASTRA, "medium"),
+  "Librarian.lookup": choice(SOL, "low"),
+  "Librarian.research": choice(SOL, "low"),
+  "Worker.mechanical": choice(SOL, "low"),
+  "Worker.implementation": choice(ASTRA, "medium"),
+  "Worker.integration": choice(ASTRA, "medium"),
+  "Worker.operations": choice(SOL, "low"),
+  "Worker.validation": choice(SOL, "low"),
+  "Worker.debugging": choice(ASTRA, "medium"),
+  "Worker.visual": choice(ASTRA, "medium"),
+  "Reviewer.visual": choice(ASTRA, "medium"),
+  "Reviewer.code": choice(ASTRA, "medium"),
+  "Reviewer.testing": choice(ASTRA, "medium"),
+  "Reviewer.audit": choice(SOL, "low"),
+  "Reviewer.security": choice(ASTRA, "medium"),
+  "Reviewer.artifact": choice(ASTRA, "medium")
 };
 
 var ROLE_DOMAIN = {
@@ -7100,7 +7102,7 @@ var DOMAIN_ORDER = {
     },
     {
       provider: "openai-codex",
-      basis: evidence("E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
+      basis: evidence("E12, E2, E4: GPT-6.2 Sol low FrontierCode 33.14 (1 of 3 components) / $0.00982668 = 3,372 points per dollar, against 2,351 for GPT-6.3 Astra at low; E1: its index at max is 55.52, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
     },
     {
       provider: "zai",
@@ -7269,9 +7271,12 @@ var ROLE_CLASS = Object.fromEntries(Object.entries(ROLE_DOMAIN).map(([role, doma
   domain === "light" ? "light" : domain === "visual" ? "visual" : "heavy"
 ]));
 
+var ASTRA_LEVELS = ["medium", "high", "xhigh"];
 var FAST_PROFILES = {
   "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-  "openai-codex": { levels: () => ["medium", "high", "xhigh"] },
+  "openai-codex": {
+    levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+  },
   minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
   zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
   "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
@@ -8158,14 +8163,273 @@ var firstNonEmpty = (...values) => values.find((value) => value !== undefined &&
 var definedEnv = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
 var homeDirectory = (env, fallback = homedir) => firstNonEmpty(env.HOME) ?? fallback();
 
-import { constants, realpathSync as realpathSync2 } from "fs";
-import { delimiter, dirname, isAbsolute, join, posix } from "path";
-import { fileURLToPath } from "url";
-
 var bunRuntime = () => globalThis.Bun;
 var script;
 var startedScript = () => script;
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
 
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+var HAS_WELLFORMED = !!"".isWellFormed;
+
+/*!
+ * Copyright (c) Squirrel Chat et al., All rights reserved.
+ * SPDX-License-Identifier: BSD-3-Clause
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions are met:
+ *
+ * 1. Redistributions of source code must retain the above copyright notice, this
+ *    list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright notice,
+ *    this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 3. Neither the name of the copyright holder nor the names of its contributors
+ *    may be used to endorse or promote products derived from this software without
+ *    specific prior written permission.
+ *
+ * THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ * ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ * DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ * FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ * DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ * SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ * CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ * OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+var STRING_END = "(?:\\u001b\\\\|\\u009c)";
+var ANSI = new RegExp([
+  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
+  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
+  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
+  "\\u001b[ -/]*[0-~]?"
+].join("|"), "g");
+var stripAnsi = (text) => {
+  const bun = bunRuntime();
+  return bun === undefined ? text.replace(ANSI, "") : bun.stripANSI(text);
+};
 import * as sync3 from "fs";
 import * as promises from "fs/promises";
 var nodeFileSystem = {
@@ -8222,6 +8486,10 @@ var nodeFileSystem = {
 class FileSystem extends Service()("holyagent/host/FileSystem") {
 }
 var fileSystem = serviceOption2(FileSystem).pipe(map4(getOrElse(() => nodeFileSystem)));
+
+import { constants, realpathSync as realpathSync2 } from "fs";
+import { delimiter, dirname, isAbsolute, join, posix } from "path";
+import { fileURLToPath } from "url";
 
 import { spawn as spawnChild } from "child_process";
 var killGroup = (child) => {
@@ -8432,14 +8700,19 @@ class Shell extends Service()("holyagent/Shell") {
     }));
   };
 }
-
 var Server = Struct({
   command: String4,
   args: optionalKey2(ArraySchema(String4))
 });
 var claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
-var textIn = decodeUnknownOption2(fromJsonString2(String4));
-var wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String4)));
+var codexServerIn = decodeUnknownOption2(Struct({
+  mcp_servers: Struct({
+    [SYSTEM_SCREEN_SERVER]: Struct({
+      ...Server.fields,
+      enabled: optionalKey2(Boolean3)
+    })
+  })
+}));
 
 var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
@@ -9590,18 +9863,6 @@ import { For as For2 } from "solid-js";
 
 import { pathToFileURL } from "url";
 import { bold, fg, link, t, TextAttributes } from "@opentui/core";
-
-var STRING_END = "(?:\\u001b\\\\|\\u009c)";
-var ANSI = new RegExp([
-  `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
-  `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
-  "(?:\\u001b\\[|\\u009b)[0-?]*[ -/]*(?:[@-~]|$)",
-  "\\u001b[ -/]*[0-~]?"
-].join("|"), "g");
-var stripAnsi = (text) => {
-  const bun = bunRuntime();
-  return bun === undefined ? text.replace(ANSI, "") : bun.stripANSI(text);
-};
 
 var FORMAT_CHARACTERS = /\p{Cf}/gu;
 var plain = (text) => Array.from(stripAnsi(text).replaceAll(FORMAT_CHARACTERS, "")).filter((character) => {

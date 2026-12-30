@@ -17,13 +17,13 @@ import {
   CorruptRecord,
   io,
   hasCode,
-  readText2,
-  readJson2,
+  readText,
+  readJson,
   encodeJson,
   commitFile,
   readJsonFiles,
   removeFile
-} from "./chunks/mtdw84bz.js";
+} from "./chunks/eq55wdph.js";
 import {
   COUNCIL_INTEGRATIONS,
   RoleTask,
@@ -33,7 +33,7 @@ import {
   routeFor,
   agentsFor,
   isAgentFor
-} from "./chunks/a30pwar6.js";
+} from "./chunks/jh1wfdqp.js";
 import {
   STATE_DIRECTORY,
   TRACKED_STATE_PATHSPEC,
@@ -42,7 +42,7 @@ import {
   hillclimbFile,
   localFile,
   userConfigFile
-} from "./chunks/k4mn8v5n.js";
+} from "./chunks/y1qtz4bd.js";
 import {
   inCloudSession,
   neutralFile,
@@ -64,8 +64,8 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/1pw6phva.js";
-import"./chunks/128agq0v.js";
+} from "./chunks/m2tnc3ne.js";
+import"./chunks/as2t3r26.js";
 import"./chunks/8w9dhenj.js";
 import {
   currentTimeMillis,
@@ -239,22 +239,22 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/nk3pkzwn.js";
+} from "./chunks/qt9ss754.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/kyzzewfs.js";
+} from "./chunks/xvh8rfsf.js";
 import {
-  fileExists,
+  fileExists2,
   readStdin,
   spawnProcess,
   spawnProcessSync,
   which,
   mainScript
-} from "./chunks/172gn8nc.js";
+} from "./chunks/t4j4g0zh.js";
 import {
   screenExecution
-} from "./chunks/yqjxa0ns.js";
+} from "./chunks/77ckqbh4.js";
 import {
   Usage
 } from "./chunks/d72zj83a.js";
@@ -269,34 +269,31 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/fbeg0fwr.js";
-import"./chunks/sawmqcbq.js";
+} from "./chunks/a78kvpv4.js";
+import"./chunks/9h3e7h80.js";
 import {
   oneLine,
   STATUS_CHARS,
   firstLines,
   AGY_MESSAGE_BYTES
-} from "./chunks/r2n1rqpf.js";
+} from "./chunks/j24bjpxz.js";
 import {
   cliVersion,
   shownVersion
-} from "./chunks/mtvmycvq.js";
+} from "./chunks/stsb7cya.js";
 import"./chunks/y217bqd1.js";
 import {
   savedRemoteProblem,
   writeSharedRemote,
   commandName,
   recordRun
-} from "./chunks/gje98prw.js";
-import"./chunks/306pm5kj.js";
-import"./chunks/97bamf03.js";
+} from "./chunks/hq2btvkf.js";
+import"./chunks/eca3fntv.js";
+import"./chunks/v2352s3h.js";
 import {
   PI_ROOT_PLACEHOLDER,
   encodeRecord
-} from "./chunks/5tcyz1kf.js";
-import {
-  shellLive
-} from "./chunks/c9jq0wqy.js";
+} from "./chunks/t6rb0hs4.js";
 import {
   DEFAULT_CONFIG,
   inT3Thread,
@@ -308,12 +305,12 @@ import {
   AGENT_HOSTS,
   CLAUDE_WORDS,
   wordsFor
-} from "./chunks/d9ja2mvc.js";
-import"./chunks/e71d5bsx.js";
+} from "./chunks/wwz4emmp.js";
+import"./chunks/dzpn6qx3.js";
 import {
   harnessOf,
   telemetryFolder
-} from "./chunks/wbx0agdx.js";
+} from "./chunks/6ktt5bpk.js";
 import {
   is,
   decodeUnknownEffect,
@@ -342,6 +339,9 @@ import {
 import {
   TaggedError
 } from "./chunks/a4fpwsym.js";
+import {
+  shellLive
+} from "./chunks/ee22hh2p.js";
 import {
   some,
   isNone,
@@ -903,7 +903,7 @@ var usages = {
     notes: [
       "--id starts an existing Ready Assignment and cannot be combined with a draft, except for --work-tree and --provider. Repeat --id to start several in one call.",
       '--file <path> reads a JSON array of dispatch inputs (each `{"id": "<id>"}` or a new draft with the shape of the flags below, as `roleTask`, `objective` and `criteria`, with an optional `decides`, `workTree` and `provider`) and starts them in order in one call: the result has one launch per Assignment, with the same fields a single dispatch prints, and `failed` rows for any that could not start. One --id is a single dispatch; a file always gives the several-form result.',
-      "--decides <text> names what the specialist has to judge for itself on a new draft. A new Worker.implementation draft without --decides is created and started as Worker.mechanical (light tier), with `why` saying so; with --decides, it stays Worker.implementation and appends `Left to you to decide: <text>` as the last paragraph of its objective. On any other role, --decides is only appended to the objective. --id keeps the existing Assignment's role.",
+      "--decides <text> names what the specialist has to judge for itself on a new draft. A new Worker.implementation draft without --decides is created and started as Worker.mechanical (default tier), with `why` saying so; with --decides, it stays Worker.implementation and appends `Left to you to decide: <text>` as the last paragraph of its objective. On any other role, --decides is only appended to the objective. --id keeps the existing Assignment's role.",
       "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there.",
       "--provider <name> runs the specialist on the provider the user asked for, in a T3 Code thread only, where each specialist is a thread of its own: claude, codex, agy or a name from the `providers` a dispatch prints. Without it dispatch weighs each plan's use against how much of its period has passed (keeping the 20% and 5% floors so work does not hit a limit before reset): small work goes to the plan with the most room for its pace, work that needs judgment to who does it best unless it is more than 10 points ahead of pace and another plan has room, a limit of hours counts before a weekly one, and `why` says which. `providers` has what is left, its pace and when each limit resets; unknown means T3 Code has no recent reading (or no period or reset for pace).",
       ...DRAFT_NOTES
@@ -1585,7 +1585,7 @@ var readThreadBrief = (task, cwd) => gen(function* () {
   const full = yield* enrichTask(task);
   if (full.briefPath === undefined)
     return;
-  const text = yield* readText2(full.briefPath).pipe(orElseSucceed(() => {
+  const text = yield* readText(full.briefPath).pipe(orElseSucceed(() => {
     return;
   }));
   if (text === undefined)
@@ -2878,7 +2878,7 @@ var EDIT_NOTES = [
 ];
 var WORK_TREE_NOTE = "--work-tree <path> names the work tree the Assignment's work belongs in when it is not the one the command runs in: the brief, the ownership paths and the check for a conflicting Running writer then use it. It is the top folder of a work tree, of this repository or of another that the work needs a change in; the state and the Intent in use still come from the folder the command runs in, and a commit in another repository is made there. Absent, the one an earlier dispatch of the same Assignment named is used, else the command's own";
 var DISPATCH_NOTES = [
-  "a new draft with roleTask Worker.implementation and no decides is created and started as Worker.mechanical (light tier), with `why` saying so; pass `decides` (text) to keep Worker.implementation and append `Left to you to decide: <text>` as the last paragraph of its objective. On any other role `decides` is only appended to the objective. An existing Assignment dispatched with `id` keeps its role",
+  "a new draft with roleTask Worker.implementation and no decides is created and started as Worker.mechanical (default tier), with `why` saying so; pass `decides` (text) to keep Worker.implementation and append `Left to you to decide: <text>` as the last paragraph of its objective. On any other role `decides` is only appended to the objective. An existing Assignment dispatched with `id` keeps its role",
   "a JSON array in place of the object starts several in one call, in order: each item is `{id}` or a new draft, and the result is `dispatched`, `launches` (one row per Assignment, with the fields a single dispatch prints and its `prompt`) and `failed` rows (item, id, tag, message) for any that could not start; when none could start, the first refusal is the result. Launch each row's prompt as a single dispatch's. A role given as the task alone (`implementation`) is read as `Worker.implementation` when only one role has it",
   "the brief names the absolute path and branch of the work tree the dispatch ran from as the only place to read, edit and run commands, and gives ownership paths as absolute paths under it; dispatch from the work tree the Assignment's work belongs in, or name it with --work-tree",
   "provider: in a T3 Code thread only, the provider the user asked for (claude, codex, agy or a name from the `providers` a dispatch prints); absent, dispatch chooses by what the role needs and each plan's use against its reset",
@@ -2995,7 +2995,7 @@ var ASSIGNMENT_COMMANDS = [
     usage: RAISE_USAGE,
     summary: "Record why a Running Assignment launches above the tier dispatch printed, before the launch",
     notes: [
-      "the agent and effort dispatch prints are where a launch starts: go to a higher tier when the work is open-ended (a design with trade-offs across components, a cause with no lead, a performance target with no known approach), when a miss is costly (a security-relevant review) or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the model of `default` with more thought, so launch it rather than raise the effort of a `default` launch",
+      "the agent and effort dispatch prints are where a launch starts: go to `heavy` when the work turns out to need judgment, when a miss is costly or when an attempt fell short, never from caution alone. On Claude Code `heavy` is the stronger model, so launch it rather than raise the effort of a `default` launch",
       "the reason is kept on the Assignment beside the dispatched and the launched tier; it only informs and blocks nothing; a repeat replaces the reason",
       "only a Running Assignment with a specialist can take one; direct work has no launch"
     ],
@@ -3159,7 +3159,7 @@ var CODEX_CLOUD_SETUP = {
       });
     const version = yield* cliVersion(packageManifest);
     if (output !== undefined) {
-      const { exportCodexCloud } = yield* promise(() => import("./chunks/cz3q2avh.js"));
+      const { exportCodexCloud } = yield* promise(() => import("./chunks/shp4g880.js"));
       return yield* exportCodexCloud(env, cwd, output, dryRun, version).pipe(mapError(({ message }) => new CodexCloudExportFailure({ message })));
     }
     if (!apply)
@@ -3182,7 +3182,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/ajw6bgdb.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/6h32m5jg.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -3683,7 +3683,7 @@ var skillFiles = (root, record) => forEach(SKILL_TARGETS, ({ harness, folder }) 
   const path = pathOf(folder, record.name);
   if (!(yield* staysInside(root, path)))
     return fileOf(harness, path, "outside");
-  const text = yield* readText2(join7(root, path));
+  const text = yield* readText(join7(root, path));
   return fileOf(harness, path, text === undefined ? "missing" : skillFileState(text, renderSkill(record)));
 }));
 var requireWritable = (files, force) => {
@@ -3749,13 +3749,13 @@ var withoutGoals = (value) => {
   };
 };
 var approvalsFile = (place) => cloneFolder(place.root, place.env).pipe(map3((folder) => folder === undefined ? localFile(place.directory, APPROVALS) : join8(folder, APPROVALS)));
-var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson2(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
+var readApprovals = (place) => approvalsFile(place).pipe(flatMap((path) => readJson(ApprovalsFile, path)), map3((file) => file?.approved ?? {}));
 var readHillclimbs = (directory) => gen(function* () {
   yield* requireRealDirectory(hillclimbsFolder(directory), "the saved hillclimbs folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
   const files = yield* io(directory, () => scanMatching(directory, "hillclimbs/*.json")).pipe(catchIf((error) => hasCode(error.cause, "ENOENT"), () => succeed2([])));
   const read = yield* forEach(files, (file) => gen(function* () {
     const path = join8(directory, file);
-    const text = yield* readText2(path);
+    const text = yield* readText(path);
     if (text === undefined)
       return [];
     const record = yield* decodeUnknownEffect(JsonValue, {
@@ -3859,7 +3859,7 @@ var crowded = (approved) => approved > HILLCLIMB_SOFT_LIMIT ? `${approved} hillc
 var approvedCount = (stored, approvals) => stored.filter((item) => isApproved(approvals, item)).length;
 var readDefinition = (root, path) => gen(function* () {
   const file = isAbsolute3(path) ? path : join9(root, path);
-  const text = yield* readText2(file);
+  const text = yield* readText(file);
   if (text === undefined)
     return yield* new InvalidDraft({ message: `The definition ${path} does not exist` });
   return yield* parseDefinition(text);
@@ -5183,7 +5183,7 @@ var OVERVIEW_COMMANDS = [
   }
 ];
 
-var detectModule = () => promise(() => import("./chunks/nt57bck6.js"));
+var detectModule = () => promise(() => import("./chunks/0yxkbjs2.js"));
 var RENDER_COMMANDS = [
   {
     path: ["render", "detect"],
@@ -5246,7 +5246,7 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/tywze0rb.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/qvrfnw3f.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir2 } from "fs/promises";
@@ -5772,12 +5772,12 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/t30hj7r5.js"));
-var scheduler = () => promise(() => import("./chunks/g9q7b4t7.js"));
+var repository = () => promise(() => import("./chunks/s2s96zfb.js"));
+var scheduler = () => promise(() => import("./chunks/bz3a1ghf.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/07agrsqc.js")),
-  promise(() => import("./chunks/qgfbwagc.js"))
+  promise(() => import("./chunks/rdsps3xx.js")),
+  promise(() => import("./chunks/a8hz56sy.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
 var AUTOSYNC_COMMAND = "holyagent settings set telemetry.autosync true";
@@ -5844,8 +5844,8 @@ var TELEMETRY_SUBCOMMANDS = [
       const top = yield* topOf(call);
       const [{ loadRecords }, report] = yield* reporting();
       const folder = folderOf(call);
-      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/rhp1pq7p.js"));
-      const { telemetryMachineName } = yield* promise(() => import("./chunks/dpsksntq.js"));
+      const { readMachineId, sharedMachineFile } = yield* promise(() => import("./chunks/x48pxqsa.js"));
+      const { telemetryMachineName } = yield* promise(() => import("./chunks/8p2sc6kc.js"));
       const id = yield* readMachineId(folder, sharedMachineFile(call.env));
       const self = id === undefined ? undefined : { id, name: (yield* telemetryMachineName(call.env)) ?? id };
       const loaded = yield* loadRecords(folder, self);
@@ -5967,7 +5967,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/p9na5fxc.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/8yh5dtfd.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -6024,7 +6024,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/t15f7jpa.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/125275sb.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -6056,17 +6056,17 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/zft58gdv.js")),
+  promise(() => import("./chunks/0vvvfx20.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
-var meterModule = () => promise(() => import("./chunks/ccx6xfaw.js"));
+var meterModule = () => promise(() => import("./chunks/24b5deb6.js"));
 var piRootOf = (call) => gen(function* () {
   if (call.installedPackageRoot !== undefined)
     return call.installedPackageRoot;
   const manifest = call.packageManifest;
   if (manifest === undefined)
     return PI_ROOT_PLACEHOLDER;
-  const present = yield* promise(() => fileExists(manifest));
+  const present = yield* promise(() => fileExists2(manifest));
   return present ? dirname6(fileURLToPath(manifest)) : PI_ROOT_PLACEHOLDER;
 });
 var USAGE_COMMANDS = [

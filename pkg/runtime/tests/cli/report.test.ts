@@ -19,7 +19,7 @@ const lines = (...entries: ReadonlyArray<unknown>) =>
 const packageKey = (fields: ReadonlyArray<string | null>): string =>
   createHash("sha256").update(JSON.stringify(fields)).digest("hex").slice(0, 32)
 
-const AGENT = "default-writer"
+const AGENT = "heavy-writer"
 const BRIEF = "/clone/.git/holyagent/briefs/assignment-a.md"
 const first = assignment({ id: "assignment-a" })
 /** What a Claude dispatch prints for the route of `first`. */
@@ -29,7 +29,7 @@ const second = assignment({ id: "assignment-b", roleTask: "Reviewer.code" })
 describe("dispatchedCalls", () => {
   test("keys the call a pi script makes from the dispatch: prompt, label, agent, model, effort", () => {
     const prompt =
-      "Role: Worker.implementation (default-writer). Assignment: assignment-a.\nRead the brief at /clone/.git/holyagent/briefs/assignment-a.md with the read tool and follow it as your full task."
+      "Role: Worker.implementation (heavy-writer). Assignment: assignment-a.\nRead the brief at /clone/.git/holyagent/briefs/assignment-a.md with the read tool and follow it as your full task."
     expect(dispatchPrompt(first, AGENT, BRIEF, PI_WORDS)).toBe(prompt)
     expect(dispatchedCalls(first, BRIEF, LAUNCH)[0]).toEqual({
       id: "assignment-a",
@@ -80,7 +80,7 @@ describe("dispatchedCalls", () => {
         null,
       ])
     for (const key of [
-      keyFor("heavy-writer", "high"),
+      keyFor("default-writer", "high"),
       keyFor("heavy-writer", "xhigh"),
       keyFor("heavy-writer", "xhigh", "heavy-writer"),
       keyFor(AGENT, "xhigh"),

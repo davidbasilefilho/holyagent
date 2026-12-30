@@ -152,7 +152,7 @@ export const MODELS: ReadonlyArray<Target> = [
     aa: "GPT-6.3 Astra",
     mp: "gpt-6.3-astra",
   },
-  // GPT-6.2 runs no route: its rows are kept because the estimates for Codex are fitted on them.
+  // GPT-6.2 Astra runs no route: its rows are kept because the estimates for Codex are fitted on them.
   {
     model: "GPT-6.2 Astra",
     grid: "Codex",

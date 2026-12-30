@@ -255,19 +255,14 @@ export const codexTwoCategoryMarketplaceFiles = (
 /**
  * The role whose row of the Codex route table each base agent runs on. A profile pins one model and
  * effort and serves every role of its tier and kind, so it takes the row of the role that work is
- * mostly made of. The table has nothing above the default rows, so a heavy agent runs the default
- * one's until its evidence separates them (docs/reference/routing-evidence.md, "Native Codex").
+ * mostly made of.
  */
 const ROW_OF: Readonly<Record<string, RoleTask>> = {
-  "light-reader": "Explorer.lookup",
-  "default-reader": "Reviewer.code",
-  "heavy-reader": "Reviewer.security",
-  "light-writer": "Worker.mechanical",
-  "default-writer": "Worker.implementation",
-  "heavy-writer": "Worker.debugging",
-  "default-visual": "Worker.visual",
+  "default-reader": "Explorer.lookup",
+  "heavy-reader": "Reviewer.code",
+  "default-writer": "Worker.mechanical",
+  "heavy-writer": "Worker.implementation",
   "heavy-visual": "Worker.visual",
-  "default-inspector": "Reviewer.visual",
   "heavy-inspector": "Reviewer.visual",
 }
 

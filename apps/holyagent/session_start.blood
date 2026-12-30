@@ -207,7 +207,8 @@ priv fn session_start_reply(payload: Payload, root: str, version: str, to: Recor
         if is_lead { head.push("Read `$root$TAKEOVER") }
         if channel_line(root, here) is .Some(line) { head.push(line) }
         if waiting_line(place) is .Some(line) { head.push(line) }
-        if env_text("T3CODE_THREAD_ID").is_some() && env_text("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code") { head.push(T3_RULES.clone()) }
+        // A resumed conversation still holds the rules, and T3 Code resumes one after every pause.
+        if payload.source != .Some("resume") && env_text("T3CODE_THREAD_ID").is_some() && env_text("CLAUDE_CODE_ENTRYPOINT") == .Some("t3-code") { head.push(T3_RULES.clone()) }
         if is_there(place.directory) {
             let (project, local) = read_open(place)?
             text = project_text(place, project, local, session, move head, is_resumed)?

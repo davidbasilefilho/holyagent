@@ -171,7 +171,7 @@ HolyAgent comes with opinionated defaults (explained in [Decisions](../reference
 
 - **Root active by default:** gives every session the same workflow; install with `--scope local` to limit it to one repository.
 - **Web tools stay enabled:** Claude Code's built-in `WebSearch` and `WebFetch` remain available to the root and specialists (except visual inspectors); setup never disables them.
-- **Root thinks harder than specialists:** the root runs Opus 5.6 at `medium` (Opus 5.5 or Fable 5.2 at `high`, Sonnet at `xhigh`), while specialists scale across `light`, `default`, and `heavy` tiers ([routing](routing.md)).
+- **Root thinks harder than specialists:** the root runs Opus 5.6 at `medium` (Opus 5.5 or Fable 5.2 at `high`, Sonnet at `xhigh`), while specialists run at `low`, on Sonnet for the `default` tier and on Opus for `heavy` ([routing](routing.md)).
 - **400K compaction window:** keeps prompt-cache reread costs in check; override with `/autocompact`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, or `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`.
 - **Conventional branches, atomic commits, squash merges:** any convention written in your repository's `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING` always wins over HolyAgent's defaults.
 - **No AI attribution:** setup clears Claude Code's attribution keys, and `vcs commit` and `commit-msg` strip AI trailers ([commit authorship](commit-authorship.md)).
@@ -180,7 +180,7 @@ HolyAgent comes with opinionated defaults (explained in [Decisions](../reference
 
 ## Run the root on Sonnet
 
-If you prefer Claude Code's `opus` alias to run on Sonnet 5.6 (which also moves `default` and `heavy` specialists to Sonnet), add this to `~/.claude/settings.json` or `.claude/settings.local.json` and restart:
+If you prefer Claude Code's `opus` alias to run on Sonnet 5.6 (which also moves `heavy` specialists to Sonnet), add this to `~/.claude/settings.json` or `.claude/settings.local.json` and restart:
 
 ```json
 { "env": { "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-sonnet-5-6" } }

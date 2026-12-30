@@ -11,7 +11,7 @@ import { claudeLaunchCheck, launchedFields, launchedModel } from "./launch.ts"
 import { Text, Timestamp } from "./primitives.ts"
 import { type Change, findAssignment, findIntent, type Project } from "./project.ts"
 import { dispatchBlock, workTreeValue } from "./readiness.ts"
-import { AgentKind, routeFor, Tier } from "./route.ts"
+import { AgentKind, routeFor, RecordedTier } from "./route.ts"
 import {
   bindSpecialist,
   finishSpecialist,
@@ -131,7 +131,7 @@ export const Launch = Schema.Union([
     agentId: AgentId,
     ...launchedFields,
     /** The base agent the launch ran as, when its type said; absent when unknown. */
-    tier: Schema.optionalKey(Tier),
+    tier: Schema.optionalKey(RecordedTier),
     kind: Schema.optionalKey(AgentKind),
   }).check(claudeLaunchCheck),
   Schema.Struct({ launched: Schema.Literal(false) }),

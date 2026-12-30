@@ -17,22 +17,22 @@ Many choices come from **the HolyClaude audit** (one long session: 299 specialis
 
 ### Ten base agents instead of 18 fixed roles
 
-Claude Code, Pi, Codex, and `agy` all share ten base agents: four kinds (`reader`, `writer`, `visual`, `inspector`) across up to three tiers (`light`, `default`, `heavy`; `visual` and `inspector` have no `light` tier). A reader and an inspector also carry a short section on reviewing; the brief says the rest of what a role needs.
+Claude Code, Pi, Codex, and `agy` all share six base agents: four kinds (`reader`, `writer`, `visual`, `inspector`) across two tiers (`default`, `heavy`; `visual` and `inspector` are only `heavy`). A reader and an inspector also carry a short section on reviewing; the brief says the rest of what a role needs.
 
 - Capability is the boundary: `Reviewer.visual` always runs as an `inspector` so a reviewer cannot modify what it judges.
 - Legacy per-role aliases were removed to save per-session context (existing state records still load).
-- Each host maps tiers cleanly: Claude Code via agent files, Pi via `pi.routes` at launch, Codex via `agents/holyagent-*.toml`, `agy` via `pro` (Gemini Helium) for `light`/`default` and `inherit` for `heavy`. Codex cannot strip edit tools from subagents, so readers/inspectors are read-only by instruction only.
+- Each host maps tiers cleanly: Claude Code via agent files, Pi via `pi.routes` at launch, Codex via `agents/holyagent-*.toml`, `agy` via `pro` (Gemini Helium) for `default` and `inherit` for `heavy`. Codex cannot strip edit tools from subagents, so readers/inspectors are read-only by instruction only.
 
 ### Claude Code tier models and aliases
 
-As of 2026-12-22: `light` = Sonnet 5.6 `low` (index 52.2, $0.0066/task), `default` = Opus 5.6 `low` (63.2, $0.0126), `heavy` = Opus 5.6 `medium` (63.4, $0.0142, following the root's effort since 2026-12-26). Haiku 5.5 was dropped after its plan cost rose 12–15× while scoring 37.9 ([routing-evidence.md](routing-evidence.md#claude-code)).
+As of 2026-12-29: `default` = Sonnet 5.6 `low` (index 52.5, $0.0066/task) and `heavy` = Opus 5.6 `low` (63.5, $0.0124). The third tier, `light`, went when `heavy` came down from `medium` (63.7, $0.0139) to what `default` ran: of 258 pieces of work in a week only 18 had been light, and the name `default` now means the cheaper model, so it is what comes first. On Codex the two run GPT-6.2 Sol at `low` and GPT-6.3 Astra at `medium`. Haiku 5.5 was dropped after its plan cost rose 12–15× while scoring 37.9 ([routing-evidence.md](routing-evidence.md#claude-code)).
 
 Agent files use `opus` and `sonnet` aliases rather than pinned model IDs so `ANTHROPIC_DEFAULT_OPUS_MODEL` (Sonnet root, Bedrock/Vertex/Foundry) keeps working.
 
 ### Tier escalation, delegation threshold, and tool lists
 
 - **No tier-refusal guard:** the root chooses tiers by judgment rather than hard blocks or benchmark numbers in prompts; `assignment raise` logs reasons for escalations.
-- **Delegate only what repays another agent:** in Claude 5.6, short edits stay with the root; longer or parallel work delegates, preferring `light` when sufficient.
+- **Delegate only what repays another agent:** in Claude 5.6, short edits stay with the root; longer or parallel work delegates, preferring `default` when sufficient.
 - **Explicit specialist tool lists:** inheriting all user MCP connectors inflated writer context from ~30k to ~65k tokens; writers now receive built-in tools only, visual/inspector roles receive visual servers, and shell specialists receive `Monitor` (`tool-use-3`).
 - **No automatic specialist reuse:** `assignment dispatch` always suggests a fresh specialist; the host/model decides live resumes (`HOLYAGENT_REUSE_TTL_MINUTES` was removed).
 - **Parallel worktrees by default:** each writer works in its own worktree to avoid branch/build collisions; specialists run targeted checks while the full suite runs once per branch.
@@ -40,7 +40,7 @@ Agent files use `opus` and `sonnet` aliases rather than pinned model IDs so `ANT
 
 ## Reviews and evidence
 
-- **Proportional review depth:** sibling changes with shared criteria share one independent review; critical changes keep dedicated reviews; only evidence-backed blockers trigger repairs by the original writer; the root delegates probes to light specialists.
+- **Proportional review depth:** sibling changes with shared criteria share one independent review; critical changes keep dedicated reviews; only evidence-backed blockers trigger repairs by the original writer; the root delegates probes to `default` specialists.
 - **First-pass built-in reviews on commits:** `Reviewer.code` starts with `/code-review` (first pass only in Claude 5.6; reads repair diffs directly after) and `Reviewer.security` with `/security-review`, avoiding duplicate review passes (`mechanisms-1`).
 - **Short evidence and root visual sign-off:** the root inspects summaries and final screenshots at agreed viewports rather than raw logs, keeping final visual acceptance with the root.
 

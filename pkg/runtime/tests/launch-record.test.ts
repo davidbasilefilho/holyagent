@@ -23,17 +23,17 @@ describe("what a launch ran as", () => {
     expect(ran("default-writer", "Worker.implementation")).toEqual({
       tier: "default",
       kind: "writer",
-      model: "opus",
+      model: "sonnet",
       effort: "low",
     })
     expect(ran("holyagent:heavy-writer", "Worker.implementation")).toEqual({
       tier: "heavy",
       kind: "writer",
       model: "opus",
-      effort: "medium",
+      effort: "low",
     })
-    expect(ran("holyagent:light-reader", "Explorer.lookup")).toEqual({
-      tier: "light",
+    expect(ran("holyagent:default-reader", "Explorer.lookup")).toEqual({
+      tier: "default",
       kind: "reader",
       model: "sonnet",
       effort: "low",
@@ -42,19 +42,19 @@ describe("what a launch ran as", () => {
 
   test("a role-named agent is the route's tier and kind, at the tier's effort", () => {
     expect(launchProfile(writer, { type: "worker-implementation", host: "claude" })).toEqual({
-      tier: "default",
+      tier: "heavy",
       kind: "writer",
       model: "opus",
       effort: "low",
     })
     // On Pi the name gives the tier and kind only: the tier's model is Claude Code's.
     expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toEqual({
-      tier: "default",
+      tier: "heavy",
       kind: "writer",
       host: "pi",
     })
     expect(launchProfile(routeFor("Explorer.map"), { type: "explorer-map" })).toMatchObject({
-      tier: "light",
+      tier: "default",
       kind: "reader",
       model: "sonnet",
     })
@@ -159,7 +159,7 @@ describe("the recorded note keeps what the launch ran as", () => {
   test("a heavy launch with a passed effort is recorded as opus at that effort", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "xhigh", "agent-heavy")
 
@@ -229,11 +229,11 @@ const holy = (...argv: Array<string>) =>
   )
 
 describe("a launch above the tier dispatch printed", () => {
-  // Reviewer.code is dispatched as a default-tier agent.
+  // Reviewer.audit is dispatched as a default-tier agent.
   test("with no reason recorded, the launch tells the root and the record keeps both tiers", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
     const { id } = started.assignment
 
     const note = await launched(started.prompt, "holyagent:heavy-reader", "high", "agent-heavy")
@@ -249,7 +249,7 @@ describe("a launch above the tier dispatch printed", () => {
   test("with the reason recorded before the launch, the launch records the agent and says nothing", async () => {
     const ctx = await context()
     await Effect.runPromise(intent.create(ctx, { objective: "Ship it" }))
-    const started = await dispatched(ctx)
+    const started = await dispatched(ctx, { roleTask: "Reviewer.audit" })
     const { id } = started.assignment
 
     const raised = await holy("assignment", "raise", id, "--reason=a review where a miss is costly")

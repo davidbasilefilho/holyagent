@@ -171,9 +171,8 @@ const KIND_CAN: Readonly<Record<AgentKind, string>> = {
 
 /** What sets a tier's launch apart from the other tiers', for the description of its agents. */
 const TIER_RUNS: Readonly<Record<Tier, string>> = {
-  light: ", the cheaper model",
-  default: "",
-  heavy: " like default, at a higher effort",
+  default: ", the cheaper model",
+  heavy: ", the stronger model",
 }
 
 /**

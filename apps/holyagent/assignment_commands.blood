@@ -16,7 +16,7 @@ priv struct AssignmentStep {
     @std.Json(omit_empty)
     already_recorded: Option<bool>,
     @std.Json(omit_empty)
-    dispatched_tier: Option<state.Tier>,
+    dispatched_tier: Option<state.RecordedTier>,
     @std.Json(omit_empty)
     raise_reason: Option<str>,
     @std.Json(omit_empty)

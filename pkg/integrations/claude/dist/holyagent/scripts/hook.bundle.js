@@ -10855,7 +10855,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
   if (only === undefined)
     return;
   return fits.length === 1 ? { name: only } : { refusal: `Role "${given}" fits ${fits.join(" and ")}; give the full Role.task` };
-}, RoleTaskName, Tier, AgentModel, Effort, TIER_MODELS, ROOT_EFFORTS, TIER_EFFORTS, AgentKind, NO_LIGHT, BASE_AGENTS, baseAgentNamed = (name) => {
+}, RoleTaskName, Tier, RecordedTier, AgentModel, Effort, TIER_MODELS, ROOT_EFFORTS, TIER_EFFORTS, AgentKind, HEAVY_ONLY, BASE_AGENTS, baseAgentNamed = (name) => {
   const plain = name.replace(/(?:-headless)?-screen$/, "");
   const current = BASE_AGENT_ALIASES[plain] ?? plain;
   return BASE_AGENTS.find((agent) => agent.name === current);
@@ -10870,7 +10870,7 @@ var Role, Task, RoleTask, caseInsensitive = (names, what, reading = () => {
     effort: TIER_EFFORTS[own.tier],
     ...own
   };
-}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent), ROUTES, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
+}, SCREEN_AGENT_SUFFIX = "-screen", HEADLESS_SCREEN_AGENT_SUFFIX, screenAgent = (name, form) => `${name}${form === "normal" ? SCREEN_AGENT_SUFFIX : HEADLESS_SCREEN_AGENT_SUFFIX}`, formsOf = (name, screen) => screen === true ? [screenAgent(name, "normal"), screenAgent(name, "headless")] : [name], agentsFor = (route, screen) => BASE_AGENTS.filter(({ kind }) => kind === route.agentKind).flatMap(({ name }) => formsOf(name, screen)), isAgentFor = (route, screen, agent) => agentsFor(route, screen).includes(agent) || formsOf(route.agent, screen).includes(agent) || Object.entries(RENAMED_AGENTS).some(([old, now]) => now.endsWith(`-${route.agentKind}`) && formsOf(old, screen).includes(agent)), ROUTES, RENAMED_AGENTS, BASE_AGENT_ALIASES, isReviewer = (roleTask) => SPECS[roleTask].role === "Reviewer";
 var init_route = __esm(() => {
   init_dist();
   init_integrations();
@@ -10914,12 +10914,12 @@ var init_route = __esm(() => {
     "Reviewer.artifact"
   ]);
   RoleTaskName = caseInsensitive(RoleTask, "Role", roleTaskReading);
-  Tier = Literals(["light", "default", "heavy"]);
+  Tier = Literals(["default", "heavy"]);
+  RecordedTier = Literals(["light", ...Tier.literals]);
   AgentModel = Literals(["haiku", "sonnet", "opus"]);
   Effort = Literals(["low", "medium", "high", "xhigh"]);
   TIER_MODELS = {
-    light: "sonnet",
-    default: "opus",
+    default: "sonnet",
     heavy: "opus"
   };
   ROOT_EFFORTS = {
@@ -10930,13 +10930,12 @@ var init_route = __esm(() => {
     "claude-sonnet-5-5": "xhigh"
   };
   TIER_EFFORTS = {
-    light: "low",
     default: "low",
-    heavy: ROOT_EFFORTS["claude-opus-5-6"]
+    heavy: "low"
   };
   AgentKind = Literals(["reader", "writer", "visual", "inspector"]);
-  NO_LIGHT = new Set(["visual", "inspector"]);
-  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "light" || !NO_LIGHT.has(kind)).map((tier) => ({
+  HEAVY_ONLY = new Set(["visual", "inspector"]);
+  BASE_AGENTS = AgentKind.literals.flatMap((kind) => Tier.literals.filter((tier) => tier !== "default" || !HEAVY_ONLY.has(kind)).map((tier) => ({
     name: `${tier}-${kind}`,
     tier,
     kind,
@@ -10960,28 +10959,37 @@ var init_route = __esm(() => {
   ]);
   EDITING = new Set(["writer", "visual"]);
   SPECS = {
-    "Explorer.map": spec("Explorer", "map", "light", "reader", "DisjointWrites"),
-    "Explorer.lookup": spec("Explorer", "lookup", "light", "reader", "DisjointWrites"),
-    "Explorer.trace": spec("Explorer", "trace", "default", "reader", "DependenciesTerminal"),
-    "Librarian.lookup": spec("Librarian", "lookup", "light", "reader", "DisjointWrites"),
+    "Explorer.map": spec("Explorer", "map", "default", "reader", "DisjointWrites"),
+    "Explorer.lookup": spec("Explorer", "lookup", "default", "reader", "DisjointWrites"),
+    "Explorer.trace": spec("Explorer", "trace", "heavy", "reader", "DependenciesTerminal"),
+    "Librarian.lookup": spec("Librarian", "lookup", "default", "reader", "DisjointWrites"),
     "Librarian.research": spec("Librarian", "research", "default", "reader", "DependenciesTerminal"),
-    "Worker.mechanical": spec("Worker", "mechanical", "light", "writer", "DisjointWrites"),
-    "Worker.implementation": spec("Worker", "implementation", "default", "writer", "DisjointWrites"),
-    "Worker.integration": spec("Worker", "integration", "default", "writer", "DependenciesTerminal"),
-    "Worker.operations": spec("Worker", "operations", "light", "writer", "DisjointWrites"),
-    "Worker.validation": spec("Worker", "validation", "light", "reader", "DependenciesTerminal"),
-    "Worker.debugging": spec("Worker", "debugging", "default", "writer", "DependenciesTerminal"),
-    "Worker.visual": spec("Worker", "visual", "default", "visual", "DisjointWrites"),
-    "Reviewer.visual": spec("Reviewer", "visual", "default", "inspector", "IndependentReview"),
-    "Reviewer.code": spec("Reviewer", "code", "default", "reader", "IndependentReview"),
-    "Reviewer.testing": spec("Reviewer", "testing", "default", "reader", "IndependentReview"),
-    "Reviewer.audit": spec("Reviewer", "audit", "light", "reader", "IndependentReview"),
+    "Worker.mechanical": spec("Worker", "mechanical", "default", "writer", "DisjointWrites"),
+    "Worker.implementation": spec("Worker", "implementation", "heavy", "writer", "DisjointWrites"),
+    "Worker.integration": spec("Worker", "integration", "heavy", "writer", "DependenciesTerminal"),
+    "Worker.operations": spec("Worker", "operations", "default", "writer", "DisjointWrites"),
+    "Worker.validation": spec("Worker", "validation", "default", "reader", "DependenciesTerminal"),
+    "Worker.debugging": spec("Worker", "debugging", "heavy", "writer", "DependenciesTerminal"),
+    "Worker.visual": spec("Worker", "visual", "heavy", "visual", "DisjointWrites"),
+    "Reviewer.visual": spec("Reviewer", "visual", "heavy", "inspector", "IndependentReview"),
+    "Reviewer.code": spec("Reviewer", "code", "heavy", "reader", "IndependentReview"),
+    "Reviewer.testing": spec("Reviewer", "testing", "heavy", "reader", "IndependentReview"),
+    "Reviewer.audit": spec("Reviewer", "audit", "default", "reader", "IndependentReview"),
     "Reviewer.security": spec("Reviewer", "security", "heavy", "reader", "IndependentReview"),
-    "Reviewer.artifact": spec("Reviewer", "artifact", "default", "reader", "IndependentReview")
+    "Reviewer.artifact": spec("Reviewer", "artifact", "heavy", "reader", "IndependentReview")
   };
   HEADLESS_SCREEN_AGENT_SUFFIX = `-headless${SCREEN_AGENT_SUFFIX}`;
   ROUTES = RoleTask.literals.map(routeFor);
-  BASE_AGENT_ALIASES = Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent]));
+  RENAMED_AGENTS = {
+    "light-reader": "default-reader",
+    "light-writer": "default-writer",
+    "default-visual": "heavy-visual",
+    "default-inspector": "heavy-inspector"
+  };
+  BASE_AGENT_ALIASES = {
+    ...Object.fromEntries(ROUTES.map((route) => [route.agent, route.baseAgent])),
+    ...RENAMED_AGENTS
+  };
 });
 
 var bunRuntime = () => globalThis.Bun, isBun = () => bunRuntime() !== undefined, script, startedScript = () => script;
@@ -11991,10 +11999,10 @@ var STRING_END = "(?:\\u001b\\\\|\\u009c)", ANSI, plain = (value) => {
     return value;
   const prototype = Object.getPrototypeOf(value);
   return prototype === null || prototype === Object.prototype ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, plain(item)])) : value;
-}, parseToml = (text) => {
+}, readToml = (text) => {
   const bun = bunRuntime();
-  return bun === undefined ? Promise.resolve().then(() => (init_dist2(), {})).then((toml) => plain(parse(text))) : Promise.resolve().then(() => bun.TOML.parse(text));
-}, SEMVER, NUMERIC, compareIdentifiers = (left, right) => {
+  return bun === undefined ? plain(parse(text)) : bun.TOML.parse(text);
+}, parseToml = async (text) => readToml(text), SEMVER, NUMERIC, compareIdentifiers = (left, right) => {
   const leftNumber = NUMERIC.test(left);
   const rightNumber = NUMERIC.test(right);
   if (leftNumber && rightNumber)
@@ -12035,6 +12043,7 @@ var STRING_END = "(?:\\u001b\\\\|\\u009c)", ANSI, plain = (value) => {
   return bun === undefined ? SEMVER.test(text.trim()) : bun.semver.satisfies(text, text);
 };
 var init_data = __esm(() => {
+  init_dist2();
   ANSI = new RegExp([
     `(?:\\u001b\\]|\\u009d)[\\s\\S]*?(?:\\u0007|${STRING_END}|$)`,
     `(?:\\u001b[PX^_]|[\\u0090\\u0098\\u009e\\u009f])[\\s\\S]*?(?:${STRING_END}|$)`,
@@ -12711,7 +12720,7 @@ var init_thinking = __esm(() => {
   };
 });
 
-var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
+var CODEX_PROVIDER_ID = "openai-codex", ASTRA = "gpt-6.3-astra", SOL = "gpt-6.2-sol", choice = (model, thinking) => ({ model, thinking }), CODEX_ROUTES, SCREEN_MINIMUM_THINKING = "medium", screenRoute = (row) => {
   const higher = THINKING_RANK[row.thinking] >= THINKING_RANK[SCREEN_MINIMUM_THINKING] ? row.thinking : SCREEN_MINIMUM_THINKING;
   return choice(ASTRA, higher);
 };
@@ -12719,24 +12728,24 @@ var init_routes = __esm(() => {
   init_thinking();
   CODEX_ROUTES = {
     root: choice(ASTRA, "xhigh"),
-    "Explorer.map": choice(ASTRA, "medium"),
-    "Explorer.lookup": choice(ASTRA, "medium"),
-    "Explorer.trace": choice(ASTRA, "xhigh"),
-    "Librarian.lookup": choice(ASTRA, "medium"),
-    "Librarian.research": choice(ASTRA, "xhigh"),
-    "Worker.mechanical": choice(ASTRA, "medium"),
-    "Worker.implementation": choice(ASTRA, "xhigh"),
-    "Worker.integration": choice(ASTRA, "xhigh"),
-    "Worker.operations": choice(ASTRA, "medium"),
-    "Worker.validation": choice(ASTRA, "medium"),
-    "Worker.debugging": choice(ASTRA, "xhigh"),
-    "Worker.visual": choice(ASTRA, "xhigh"),
-    "Reviewer.visual": choice(ASTRA, "xhigh"),
-    "Reviewer.code": choice(ASTRA, "xhigh"),
-    "Reviewer.testing": choice(ASTRA, "xhigh"),
-    "Reviewer.audit": choice(ASTRA, "xhigh"),
-    "Reviewer.security": choice(ASTRA, "xhigh"),
-    "Reviewer.artifact": choice(ASTRA, "xhigh")
+    "Explorer.map": choice(SOL, "low"),
+    "Explorer.lookup": choice(SOL, "low"),
+    "Explorer.trace": choice(ASTRA, "medium"),
+    "Librarian.lookup": choice(SOL, "low"),
+    "Librarian.research": choice(SOL, "low"),
+    "Worker.mechanical": choice(SOL, "low"),
+    "Worker.implementation": choice(ASTRA, "medium"),
+    "Worker.integration": choice(ASTRA, "medium"),
+    "Worker.operations": choice(SOL, "low"),
+    "Worker.validation": choice(SOL, "low"),
+    "Worker.debugging": choice(ASTRA, "medium"),
+    "Worker.visual": choice(ASTRA, "medium"),
+    "Reviewer.visual": choice(ASTRA, "medium"),
+    "Reviewer.code": choice(ASTRA, "medium"),
+    "Reviewer.testing": choice(ASTRA, "medium"),
+    "Reviewer.audit": choice(SOL, "low"),
+    "Reviewer.security": choice(ASTRA, "medium"),
+    "Reviewer.artifact": choice(ASTRA, "medium")
   };
 });
 
@@ -12777,7 +12786,7 @@ var init_retired_models = __esm(() => {
   init_routes();
   init_routes2();
   SUCCESSORS = [
-    [/^(openai-codex\/)?gpt-6\.2(?:-(?:sol|astra))?$/, ASTRA],
+    [/^(openai-codex\/)?gpt-6\.2(?:-astra)?$/, ASTRA],
     [/^(kimi-coding\/)?kimi-for-coding$/, KIMI_FLASH]
   ];
 });
@@ -12847,7 +12856,7 @@ var init_domains = __esm(() => {
       },
       {
         provider: "openai-codex",
-        basis: evidence("E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
+        basis: evidence("E12, E2, E4: GPT-6.2 Sol low FrontierCode 33.14 (1 of 3 components) / $0.00982668 = 3,372 points per dollar, against 2,351 for GPT-6.3 Astra at low; E1: its index at max is 55.52, over the floor of 30, and GPT-6 Luna's is 29.57, below it")
       },
       {
         provider: "zai",
@@ -12988,7 +12997,7 @@ var init_role_class = __esm(() => {
   ]));
 });
 
-var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
+var ASTRA_LEVELS, FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THINKING_RANK[level] <= THINKING_RANK[thinking]) ?? levels[0] ?? thinking, fastRoute = (provider, role, row) => {
   if (ROLE_CLASS[role] !== "heavy")
     return row;
   const { flash, levels } = FAST_PROFILES[provider];
@@ -12998,15 +13007,19 @@ var FAST_PROFILES, clamp2 = (thinking, levels) => levels.findLast((level) => THI
 };
 var init_fast = __esm(() => {
   init_route();
+  init_routes();
   init_routes2();
   init_routes3();
   init_routes5();
   init_role_class();
   init_thinking();
   init_routes4();
+  ASTRA_LEVELS = ["medium", "high", "xhigh"];
   FAST_PROFILES = {
     "kimi-coding-global": { flash: KIMI_FLASH, levels: () => ["high", "max"] },
-    "openai-codex": { levels: () => ["medium", "high", "xhigh"] },
+    "openai-codex": {
+      levels: (model) => model === SOL ? ["low", ...ASTRA_LEVELS] : ASTRA_LEVELS
+    },
     minimax: { flash: MINIMAX_FLASH, levels: () => MINIMAX_THINKING },
     zai: { flash: ZAI_FLASH, levels: () => ZAI_THINKING },
     "opencode-go": { flash: GO_MINIMAX_FLASH, levels: openCodeGoThinking }
@@ -14028,7 +14041,7 @@ ${stderr}`))
 
 import { accessSync as accessSync2, constants as constants7, readdirSync as readdirSync2, readFileSync as readFileSync2, statSync as statSync5 } from "fs";
 import { posix as posix3 } from "path";
-var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf = (path, most) => {
+var KNOWN, Server, claudeServerIn, codexServerIn, textOf = (path, most) => {
   try {
     const found = statSync5(path);
     return found.isFile() && found.size <= most ? readFileSync2(path, "utf8") : undefined;
@@ -14047,30 +14060,16 @@ var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf = (path, most) => {
   return getOrUndefined(claudeServerIn(text))?.mcpServers[SYSTEM_SCREEN_SERVER];
 }, codexServer = (env) => {
   const folder = firstNonEmpty(env["CODEX_HOME"]) ?? posix3.join(nativeUserHome(env), ".codex");
-  const header = `[mcp_servers.${SYSTEM_SCREEN_SERVER}]`;
-  let inside = false;
-  let command;
-  let args = [];
-  for (const line of (textOf(posix3.join(folder, "config.toml"), 4 * 1024 * 1024) ?? "").split(`
-`)) {
-    const start = line.trim();
-    if (start.startsWith("[")) {
-      inside = start === header || start.startsWith(`${header} `) || start.startsWith(`${header}#`);
-      continue;
-    }
-    const end = start.indexOf("=");
-    if (!inside || end < 0)
-      continue;
-    const key = start.slice(0, end).trim();
-    const value = start.slice(end + 1).trim();
-    if (key === "enabled" && value.startsWith("false"))
-      return;
-    if (key === "command")
-      command = getOrUndefined(textIn(value));
-    if (key === "args")
-      args = getOrElse(wordsIn(value), () => []);
+  const text = textOf(posix3.join(folder, "config.toml"), 4 * 1024 * 1024);
+  if (text === undefined)
+    return;
+  try {
+    const settings = getOrUndefined(codexServerIn(readToml(text)));
+    const server = settings?.mcp_servers[SYSTEM_SCREEN_SERVER];
+    return server?.enabled === false ? undefined : server;
+  } catch {
+    return;
   }
-  return command === undefined ? undefined : { command, args };
 }, isProgram = (path) => {
   try {
     accessSync2(path, constants7.X_OK);
@@ -14134,6 +14133,7 @@ var KNOWN, Server, claudeServerIn, textIn, wordsIn, textOf = (path, most) => {
 var init_screen = __esm(() => {
   init_dist();
   init_capabilities();
+  init_platform();
   init_environment();
   init_shell();
   KNOWN = [
@@ -14145,8 +14145,14 @@ var init_screen = __esm(() => {
     args: optionalKey2(ArraySchema(String6))
   });
   claudeServerIn = decodeUnknownOption2(fromJsonString2(Struct({ mcpServers: Struct({ [SYSTEM_SCREEN_SERVER]: Server }) })));
-  textIn = decodeUnknownOption2(fromJsonString2(String6));
-  wordsIn = decodeUnknownOption2(fromJsonString2(ArraySchema(String6)));
+  codexServerIn = decodeUnknownOption2(Struct({
+    mcp_servers: Struct({
+      [SYSTEM_SCREEN_SERVER]: Struct({
+        ...Server.fields,
+        enabled: optionalKey2(Boolean3)
+      })
+    })
+  }));
 });
 
 import { release as release2 } from "os";
@@ -14624,7 +14630,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.16", package_default;
+var version = "0.6.22", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -22135,11 +22141,10 @@ var t3DispatchedTask = (message) => {
 var T3_DRIVERS = { claude: "claudeAgent", codex: "codex", agy: "antigravity" };
 var T3_MODELS = {
   claude: {
-    light: "claude-sonnet-5-6",
-    default: "claude-opus-5-6",
+    default: "claude-sonnet-5-6",
     heavy: "claude-opus-5-6"
   },
-  agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" }
+  agy: { default: "gemini-helium", heavy: "gemini-4-neon" }
 };
 var t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
@@ -22422,13 +22427,14 @@ var launchProfile = (route, facts, known) => {
   const passed = passedEffort(facts.effort);
   const unnamed = host === undefined ? undefined : known?.tier;
   const tier = base?.tier ?? (name === undefined ? unnamed : route.tier);
+  const own = base?.tier ?? (tier === undefined ? undefined : route.tier);
   const kind = base?.kind ?? (tier === undefined ? undefined : route.agentKind);
   return {
     ...tier === undefined ? {} : { tier },
     ...kind === undefined ? {} : { kind },
     ...host === undefined ? {
-      model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
-      effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
+      model: passedAlias(facts.model) ?? (own === undefined ? route.model : TIER_MODELS[own]),
+      effort: passed ?? (own === undefined ? route.effort : TIER_EFFORTS[own])
     } : hostModel(host, facts, known)
   };
 };
@@ -22436,7 +22442,7 @@ var unexplainedRaise = (specialist) => {
   const { tier, dispatchedTier, raiseReason } = specialist;
   if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
     return;
-  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
+  return RecordedTier.literals.indexOf(tier) > RecordedTier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
 };
 
 init_dist();
@@ -22713,9 +22719,9 @@ var Specialist = Struct({
   agentId: optionalKey2(AgentId),
   direct: optionalKey2(Literal2(true)),
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   kind: optionalKey2(AgentKind),
-  dispatchedTier: optionalKey2(Tier),
+  dispatchedTier: optionalKey2(RecordedTier),
   raiseReason: optionalKey2(Text),
   intendedLaunch: optionalKey2(IntendedLaunch),
   startedAt: Timestamp,
@@ -22853,7 +22859,7 @@ var SpecialistEntry = Struct({
   agentId: AgentId,
   roleTask: RoleTask,
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   intendedLaunch: optionalKey2(IntendedLaunch),
   assignments: ArraySchema(AssignmentId),
   related: ArraySchema(AssignmentId),
@@ -23254,7 +23260,7 @@ var Launch = Union2([
     launched: Literal2(true),
     agentId: AgentId,
     ...launchedFields,
-    tier: optionalKey2(Tier),
+    tier: optionalKey2(RecordedTier),
     kind: optionalKey2(AgentKind)
   }).check(claudeLaunchCheck),
   Struct({ launched: Literal2(false) })
@@ -23323,7 +23329,7 @@ var LaunchNote = Struct({
   assignmentId: AssignmentId,
   agentId: AgentId,
   ...launchedFields,
-  tier: optionalKey2(Tier),
+  tier: optionalKey2(RecordedTier),
   kind: optionalKey2(AgentKind)
 }).check(claudeLaunchCheck);
 var launchesFolder = (directory) => localFile(directory, "launches");
@@ -31489,7 +31495,7 @@ var REMINDER_GAP_MS = 30 * 60000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`) and it is not a resume, which still holds them, in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (lead) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
@@ -31500,7 +31506,7 @@ var HOOK_COMMANDS = [
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call),
         yield* waitingBranchesNotice(call),
-        inT3Thread("claude", call.env) ? T3_RULES : undefined
+        payload.source !== "resume" && inT3Thread("claude", call.env) ? T3_RULES : undefined
       ];
       const resumed = RESUMED.has(payload.source);
       const record = (empty) => sessionRecordNotice(call.cwd, call.env, { empty, resumed });

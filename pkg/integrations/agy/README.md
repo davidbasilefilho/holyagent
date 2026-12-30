@@ -1,6 +1,6 @@
 # Antigravity CLI
 
-HolyAgent for Google's Antigravity CLI, `agy`. It is a plugin folder with HolyAgent's root, its [ten agents](../../../docs/guide/routing.md#tiers-and-kinds), its skills and one hook. The text is written for Gemini 4 (`gemini-4` in `pkg/runtime/src/instructions/`), from [Google's prompting guidance](https://ai.google.dev/gemini-api/docs/prompting-strategies).
+HolyAgent for Google's Antigravity CLI, `agy`. It is a plugin folder with HolyAgent's root, its [six agents](../../../docs/guide/routing.md#tiers-and-kinds), its skills and one hook. The text is written for Gemini 4 (`gemini-4` in `pkg/runtime/src/instructions/`), from [Google's prompting guidance](https://ai.google.dev/gemini-api/docs/prompting-strategies).
 
 This is the first version. [What is missing](#what-is-missing-compared-with-claude-code) lists what Claude Code has and this does not.
 
@@ -43,15 +43,15 @@ The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fi
 
 ## Models
 
-| Who                              | Model         | How                                                   |
-| -------------------------------- | ------------- | ----------------------------------------------------- |
-| The root                         | Gemini Neon   | You pick it: `agy --model gemini-4-neon`, or `/model` |
-| The `light` and `default` agents | Gemini Helium | `model: pro` in the agent file                        |
-| The `heavy` agents               | The root's    | `model: inherit` in the agent file                    |
+| Who                  | Model         | How                                                   |
+| -------------------- | ------------- | ----------------------------------------------------- |
+| The root             | Gemini Neon   | You pick it: `agy --model gemini-4-neon`, or `/model` |
+| The `default` agents | Gemini Helium | `model: pro` in the agent file                        |
+| The `heavy` agents   | The root's    | `model: inherit` in the agent file                    |
 
-The root picks a `heavy` agent only for work that needs it, such as a performance target with no known approach. A security review always starts on one. `light` and `default` run the same way here: `agy` gives no way to set the effort of a specialist.
+Work that needs judgment starts on a `heavy` agent, and settled work on a `default` one. `agy` gives no way to set the effort of a specialist.
 
-An agent file takes only `inherit`, `flash` or `pro`, not the name of a model, and Google decides what the last two run. On a signed-in account in December 2026, `pro` ran Gemini Helium at extra high effort and `flash` ran Gemini Hydrogen at high. That is why the `light` and `default` agents use `pro`, and why heavy work takes the root's model: no name reached Neon. Google can change this without an update of `agy`. Without an account, against a stand-in for the model, `flash` ran Helium and `pro` Neon.
+An agent file takes only `inherit`, `flash` or `pro`, not the name of a model, and Google decides what the last two run. On a signed-in account in December 2026, `pro` ran Gemini Helium at extra high effort and `flash` ran Gemini Hydrogen at high. That is why the `default` agents use `pro`, and why heavy work takes the root's model: no name reached Neon. Google can change this without an update of `agy`. Without an account, against a stand-in for the model, `flash` ran Helium and `pro` Neon.
 
 ## What is missing compared with Claude Code
 

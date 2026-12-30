@@ -13,7 +13,15 @@ pub enum Member { Claude, Pi, Codex }
 
 @derive(Copy, Eq, Show, std.Json)
 @std.Json(rename_all: "lowercase")
-pub enum Tier { Light, Default, Heavy }
+pub enum Tier { Default, Heavy }
+
+/// A tier as a record holds it. Versions up to 0.6.17 had three: `light` ran what `default` runs now, and `default` the
+/// stronger model.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum RecordedTier { Light, Default, Heavy }
+
+pub fn Tier.recorded(tier: Tier) -> RecordedTier { if tier == .Heavy { .Heavy } else { .Default } }
 
 @derive(Copy, Eq, Show, std.Json)
 @std.Json(rename_all: "lowercase")
@@ -52,11 +60,11 @@ pub struct Specialist {
     @std.Json(omit_empty)
     pub effort: Option<str>
     @std.Json(omit_empty)
-    pub tier: Option<Tier>
+    pub tier: Option<RecordedTier>
     @std.Json(omit_empty)
     pub kind: Option<AgentKind>
     @std.Json(omit_empty)
-    pub dispatched_tier: Option<Tier>
+    pub dispatched_tier: Option<RecordedTier>
     @std.Json(omit_empty)
     pub raise_reason: Option<str>
     @std.Json(omit_empty)
@@ -81,7 +89,7 @@ pub struct KnownSpecialist {
     @std.Json(omit_empty)
     pub effort: Option<str>
     @std.Json(omit_empty)
-    pub tier: Option<Tier>
+    pub tier: Option<RecordedTier>
     @std.Json(omit_empty)
     pub intended_launch: Option<IntendedLaunch>
     pub assignments: Vec<str>

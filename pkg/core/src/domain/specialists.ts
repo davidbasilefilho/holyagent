@@ -11,7 +11,7 @@ import {
   type ModelHost,
 } from "./launch.ts"
 import { Text, Timestamp } from "./primitives.ts"
-import { IntendedLaunch, RoleTask, Tier } from "./route.ts"
+import { IntendedLaunch, RoleTask, RecordedTier } from "./route.ts"
 
 /** What the registry remembers of one recorded specialist. */
 export const SpecialistEntry = Schema.Struct({
@@ -22,7 +22,7 @@ export const SpecialistEntry = Schema.Struct({
    * The tier of the base agent it was launched as. Absent for an entry kept before launches
    * recorded it.
    */
-  tier: Schema.optionalKey(Tier),
+  tier: Schema.optionalKey(RecordedTier),
   /** A requested launch identity, not an observation of what the host ran. */
   intendedLaunch: Schema.optionalKey(IntendedLaunch),
   /** The Assignments it worked on, in the order they were bound. */
@@ -99,7 +99,7 @@ export const bindSpecialist = (
     readonly host?: ModelHost | undefined
     readonly model?: string | undefined
     readonly effort?: string | undefined
-    readonly tier?: Tier | undefined
+    readonly tier?: RecordedTier | undefined
   },
 ) =>
   Effect.gen(function* () {

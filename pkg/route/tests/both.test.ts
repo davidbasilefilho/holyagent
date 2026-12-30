@@ -238,7 +238,7 @@ test("chooses the same for every role in many states of the plans", async () => 
       { codex: 20 },
     ][pick(5)]!
     const told = await both(
-      { ...agents(["light", "default", "heavy"].slice(pick(6) === 0 ? 1 : 0)), ...t3(accounts) },
+      { ...agents(["default", "heavy"].slice(pick(6) === 0 ? 1 : 0)), ...t3(accounts) },
       plans,
       [
         "",
@@ -268,7 +268,7 @@ test("reads the settings and the agents that are there as the JavaScript version
   )
   const asked = ["", "claude", "codex", "agy"]
   await both({}, {}, asked)
-  await both(agents(["light", "default", "heavy"]), {}, asked)
+  await both(agents(["default", "heavy"]), {}, asked)
   const told = await both({ ...all, ...earlier }, {}, asked)
   expect(told.some((each) => each?.note != null)).toBe(true)
   for (const text of [
@@ -280,14 +280,14 @@ test("reads the settings and the agents that are there as the JavaScript version
     '{"providerInstances":{"codex":{"driver":"codex","config":{"enabled":false,"token":"t"}},"a1":{"driver":"antigravity","enabled":true}}}',
     '{"providerInstances":{"pi":{"driver":"pi","enabled":true}}}',
   ])
-    await both({ ...all, ...agents(["light", "default", "heavy"]), [settings]: text }, {}, asked)
+    await both({ ...all, ...agents(["default", "heavy"]), [settings]: text }, {}, asked)
   for (const text of [
     "",
     "[]",
     '{"usageLimits":{"checkedAt":"1970-01-01T00:00:00Z","windows":[{"label":"Weekly"}]}}',
   ])
     await both(
-      { ...all, ...agents(["light", "default", "heavy"]), ".t3/caches/codex.json": text },
+      { ...all, ...agents(["default", "heavy"]), ".t3/caches/codex.json": text },
       {},
       asked,
     )

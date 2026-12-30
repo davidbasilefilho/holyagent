@@ -5,36 +5,40 @@ description: "@catalog"
 
 # 3D Design
 
-## Aim and tools
+## Purpose, Choice, and Evidence
 
-Everything serves the aim of the work, whether it is a game, a scene, a product shot, or a print. Settle how the model will be used before building it: seen once in a still, seen from all sides, played in a game, animated, or printed. A render from one angle can look finished while the model cannot be used; a character with 1.4 million triangles fails in a game where a main character uses about 50,000.
+How a work is used and seen settles its form, density, material, light, and method, so decide that first. Stills, models seen from all sides, timed shots, games, animation, and prints make different demands; one good render can hide an unusable model, and detail follows size, distance, and time in view, leaving distant parts simple. Choose the idea deliberately instead of repeating habits, trying options that differ in form, not only colour.
 
-Three.js is lighter and faster for simple scenes and previews. Blender gives more control over form, material, light, physics, and later changes. Start with rough blocks for proportion, layout, camera, and timing, and add detail only after those hold. A quick Three.js preview of a scene meant for Blender shows whether the timing works within minutes.
+Work from real-world evidence, not memory: gather references of the whole subject, its material up close, and footage for what moves. Name what defines the subject and compare your render at the same angle and size, checking generated references against real measurements. Because 3D software updates several times a year, check the installed version, release notes, and manual before choosing a method; newer tools may replace manual work.
 
-Weigh heavy technical work against the aim before starting it. Writing a simulation tool from scratch once produced the best water, but it took five hours and 55 GB of disk space. Blender also uses a lot of memory, so build scenes with that limit in mind and close Blender processes afterward.
+## Form Before Surface
 
-## Ideas, references, and outside assets
+Polygons are not form, as when an organic model of 145,000 faces looked poorer than a mechanical one of 5,700 because density sat evenly on a smoothed tube. Settle silhouette and proportion first, then volumes, landmarks, and how parts grow or join, leaving surface last. Judge each stage in neutral grey from reference angles before advancing; painted or bump detail cannot replace missing form, and further subdivision only smooths error.
 
-Left to default habits, you repeat favourite motifs, such as putting bells everywhere. Choose an idea that belongs to the work, try a few options that differ in form rather than colour alone, and keep unusual choices only where they serve the aim. Ideas built around play in space work well, such as a room that is small and then giant, or a book page that turns under the player.
+When form fails, the method of building is usually at fault, so switch approaches instead of tuning numbers. A human-made asset may serve better when its license permits and its use is stated. Inspect the mesh beside the render, because a good picture hides broken edges, intersecting parts, and unusable density; games bake detail into textures over a light mesh.
 
-References decide much of the result, and pictures from every side give a better model than words. Generated references introduce their own mistakes, such as a car 6 percent too long or six wheel nuts instead of five, so check generated references for real objects against real measurements first. A picture pasted onto a shape is not a 3D model.
+## Surfaces That Read
 
-An existing asset made by a person is sometimes a better answer than building a new model. Use models and textures made by others only under a license that allows it, and state that they were used.
+Real surfaces vary from formation, wear, and age at several scales at once: broad tonal shifts, mid-scale dents or folds, and fine grain, across relief, roughness, and colour. Uniform noise looks synthetic because real causes gather in places, and smoothness is right only when the real material is smooth.
 
-## Mesh and real-time geometry
+Shader detail can vanish from the picture, as when skin and cloth with pores and three layers of noise still read as smooth. Shallow or fine relief, flat or dim light, denoising, and video compression all erase it. Judge materials in the render at final size and light beside a photograph, strengthening, enlarging, or modelling relief until it reads. Relief appears under grazing light and along highlight edges; at the outline, only real geometry shows.
 
-It is easy to get the rendered look right while getting the underlying geometry wrong. Good renders can hide edges that wander around the form, overly dense meshes, parts sticking through each other, gaps closed with a loose cube, misaligned buttons, and bent reflections.
+## Light and the Renderer
 
-Inspect the mesh as well as the rendered picture. Check the wireframe, verify how edges run around eyes, mouths, and joints on models that will move, and inspect smooth surfaces such as car bodies under striped lighting, where a bend in the stripes shows a bump.
+Light shows what matters in each shot, and deciding what stays dark is part of it; even light from every side flattens form. Study how photographers build that mood.
 
-For real-time use, bake detail into textures over a light mesh to keep the look within budget. Three models of 2 to 19 million triangles kept their appearance when reduced to 50,000 triangles each and ran in a browser.
+Know what the renderer computes. Fast paths omit what sits off-frame, behind surfaces, or through transparency, and helper lights can appear where real sources belong. Verify that reflections, shadows, indirect light, and haze show what is actually there. Where a shot relies on them, compare methods on one frame by picture and time first; a slower renderer for a few shots can cost less than fixing a cheap one.
 
-## Review and iteration
+## Motion and Life
 
-A model improves by rendering it from several sides and close up, naming what is wrong, and fixing those faults. One dragon took 172 inspections. A separate reviewer that only judges finds mistakes the maker overlooks.
+What lives never stands still. Motion belongs to the whole body, carrying cause and weight through connected parts with delay so nothing stays rigid beside a moving neighbour. Even at rest, living subjects breathe, shift weight, glance, blink, and respond to their surroundings; give each an action and a reaction to the scene. Scale motion to frame size so it reads beyond the curves, and repair bad motion rather than deleting it, which stiffens the body. Groups of one kind need varied shape, size, timing, and direction so they never read as copies. Judge motion across ordered frames then at real speed, and judge playable work by playing it.
 
-Living beings are harder than machines and buildings, especially limbs, faces, hands, weight in movement, and people in the background. Water and other fluids look fake most easily. Inspect these areas first.
+## Decide While It Is Cheap
 
-Judge what will be played by playing it, and judge what will be animated by watching it move, not from stills. A recording of a person playing and talking is good feedback.
+Rough blocks settle proportion, layout, camera, and timing before detail; Three.js is lighter for previews and simple scenes, while Blender gives deeper control. Test one element alone, small and fast. Keep a session open or render several views per run, since startup and loading can outweigh the check. A modest sheet of views answers layout and timing, while form, surface, joins, and flaws need a close view or full-size crop. Profile a heavy frame early by switching parts off one by one, as an unseen shadow once took 16 of 19 seconds per frame. Weigh heavy technical work against the goal, and watch memory by closing processes you started.
 
-Most quality comes in the first full round. Three later rounds of polishing can cost four times as much and lose what was already good, such as scales becoming softer or a thinner nose cutting into the cheeks. Thorough fixing and stopping early pull apart, and side-by-side comparison against the aim decides: keep every version, compare it directly with the previous one, and stop polishing once a round adds no gain the aim needs.
+## Even Finish and Review
+
+Viewers see the whole and notice its weakest part, which lowers the rest. Elements seen alike need equal care; compare them side by side and raise the weakest before polishing the best. Shared procedural materials and geometry systems give many elements one sound base that varies without repeating and stays open to late change.
+
+Review as a stranger, since being recognizable is not being good. Inspect at final size and light from several sides and up close, name what fails, and find the level at fault (form, joins, material, light, or movement) before editing, because repeating the method repeats the fault. Look first where viewers are hardest to fool: living anatomy, expression, weight, and fluids. A separate reviewer seeing the reference beside the render catches what the maker misses. Most quality arrives in the first full pass, while late polishing can cost four times as much and lose what worked; keep versions to compare, and stop once a round adds nothing needed, never while one element remains plainly weaker than its neighbours.

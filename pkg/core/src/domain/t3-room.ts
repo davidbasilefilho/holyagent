@@ -289,7 +289,7 @@ export const recommendedPlace = (
   role: RoleTask,
   own: string,
 ): { readonly place: T3Place; readonly reason: string } | undefined => {
-  const light = routeFor(role).tier === "light"
+  const small = routeFor(role).tier === "default"
   const paceScore = ({ left, pace, share }: T3Place): number => {
     const score = pace ?? (left === undefined ? 0 : left - 50)
     return score > 0 ? score * share : score
@@ -300,9 +300,9 @@ export const recommendedPlace = (
     if (left === undefined) return driver === own ? 1 : 2
     return use === "any" ? 0 : 1
   }
-  const candidates = places.filter(({ use }) => use === "any" || (light && use === "small"))
+  const candidates = places.filter(({ use }) => use === "any" || (small && use === "small"))
   const [place] = candidates.toSorted((a, b) =>
-    light
+    small
       ? bucket(a) - bucket(b) ||
         Number(a.cutsWork) - Number(b.cutsWork) ||
         paceScore(b) - paceScore(a) ||
@@ -318,8 +318,8 @@ export const recommendedPlace = (
   )
   if (place === undefined) return undefined
   const skippedBetter =
-    !light && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank)
-  const reason = light
+    !small && candidates.some((other) => unsure(other) === 0 && other.rank < place.rank)
+  const reason = small
     ? place.pace === undefined
       ? "small work goes to the plan with the most left"
       : "small work goes to the plan with the most room for its pace"
