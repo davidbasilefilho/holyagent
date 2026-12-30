@@ -1,6 +1,6 @@
 import { posix } from "node:path"
 
-import { AgentKind } from "@holyagent/core/domain/route.ts"
+import type { AgentKind } from "@holyagent/core/domain/route.ts"
 import { readText } from "@holyagent/core/platform/index.ts"
 import { Effect } from "effect"
 
@@ -188,14 +188,12 @@ export const OWNED_SKILLS: ReadonlyArray<{
   readonly standalone?: string
 }> = [
   { name: "catch-up", kinds: [] },
-  { name: "dev-server", standalone: "design", kinds: ["visual", "inspector"] },
   { name: "hillclimb", standalone: "iteration", kinds: ["writer", "visual"] },
   { name: "instruction-writing", standalone: "prompting", kinds: ["writer", "reader"] },
   { name: "documentation-lookup", kinds: ["writer", "visual", "reader"] },
-  { name: "methods", kinds: AgentKind.literals },
-  { name: "orchestration", kinds: [] },
-  { name: "state-mode", kinds: [] },
-  { name: "delivery", standalone: "delivery", kinds: [] },
+  { name: "running-specialists", kinds: [] },
+  { name: "project-records", kinds: [] },
+  { name: "commits-and-pull-requests", standalone: "delivery", kinds: [] },
   { name: "common-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
   { name: "gui-design", standalone: "design", kinds: ["writer", "visual", "inspector"] },
   { name: "update", kinds: [] },
@@ -263,7 +261,7 @@ const foreignSkills = (name: string): RegExp => {
   const names = OWNED_SKILLS.filter((entry) => entry.name !== name && entry.standalone !== own).map(
     (entry) => entry.name,
   )
-  // A name counts as code or before "skill", because "delivery" and "methods" are ordinary words too.
+  // A name counts as code or before "skill", because "update" and "hillclimb" are ordinary words too.
   return new RegExp(`[\`:](?:${names.join("|")})\`|\\b(?:${names.join("|")}) skill\\b`)
 }
 

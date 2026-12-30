@@ -420,7 +420,7 @@ test("an update takes away the skill files that an earlier version wrote and thi
     const plugins = join(CODEX_STARTUP_MARKETPLACE, "plugins")
     const dropped = [
       join(plugins, "holyagent", "skills", "babysit", "SKILL.md"),
-      join(plugins, "holyagent", "skills", "methods", "references", "earlier.md"),
+      join(plugins, "holyagent", "skills", "hillclimb", "references", "earlier.md"),
       join(plugins, "delivery", "skills", "babysit", "SKILL.md"),
     ]
     const receiptPath = join(p.home, "holyagent", "setup-v1.json")
@@ -439,7 +439,9 @@ test("an update takes away the skill files that an earlier version wrote and thi
     await Bun.write(join(p.home, edited), "earlier\n")
     expect(await p.setup({ dryRun: false })).toMatchObject({ ok: true })
     for (const path of dropped) expect(await Bun.file(join(p.home, path)).exists()).toBe(false)
-    expect(await readdir(join(p.home, plugins, "delivery", "skills"))).toEqual(["delivery"])
+    expect(await readdir(join(p.home, plugins, "delivery", "skills"))).toEqual([
+      "commits-and-pull-requests",
+    ])
     expect(await Bun.file(join(p.home, dirname(dropped[1] ?? ""), "..", "SKILL.md")).exists()).toBe(
       true,
     )

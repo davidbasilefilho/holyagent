@@ -120,24 +120,3 @@ export const ok = <A, E>(effect: Effect.Effect<A, E>): A => Effect.runSync(effec
 
 /** Runs a transition that must be refused and returns the tagged error. */
 export const refused = <A, E>(effect: Effect.Effect<A, E>): E => Effect.runSync(Effect.flip(effect))
-
-/** The reference files of `hillclimb`, which its body loads only when their domain applies. */
-export const HILLCLIMB_REFERENCES = [
-  "building",
-  "cleanup",
-  "evidence",
-  "exploration",
-  "factual-written",
-  "history-evals",
-  "performance",
-  "qualities",
-  "security-operational",
-  "unblock",
-  "visual",
-]
-
-/**
- * The reference files of `orchestration`: the workflow scripts, read only on a host that offers a
- * workflow tool, and the council, read only while `plan` prints a council list.
- */
-export const ORCHESTRATION_REFERENCES = ["council", "workflow-scripts"]

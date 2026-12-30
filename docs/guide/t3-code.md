@@ -31,7 +31,7 @@ Inside a T3 Code thread (not in a plain terminal, including a terminal opened in
 
 When you use Claude Code, Codex, or `agy` in T3 Code, HolyAgent launches specialists as T3 child threads (`delegate_task`) instead of hidden background subagents. You can open any specialist thread to follow its progress, send it a message while it works, or stop it yourself.
 
-- On **Claude Code** and **`agy`**, hooks automatically apply the specialist's rules, block tools a specialist should not use (such as asking you questions directly or launching more agents, plus file edits for readers), and save its final message so the root can close the Assignment cleanly.
+- On **Claude Code** and **`agy`**, hooks automatically apply the specialist's rules, block tools a specialist should not use (such as asking you questions directly or launching more agents, plus file edits for readers). The root reads its final message when it closes the Assignment.
 - On **Codex**, the first message points the child thread to its `agents/holyagent-*.toml` profile, and the root copies the final report back.
 - A child thread opened without a HolyAgent Assignment behaves like a normal root thread.
 

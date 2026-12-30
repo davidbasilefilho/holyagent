@@ -198,19 +198,24 @@ const LAUNCH_TOOLS =
 const QUESTION_TOOLS = /^(?:AskUserQuestion|ask_question)$/
 
 /**
+ * The tools of Claude Code that {@link specialistDenial} can refuse, as the matcher of its hook, so
+ * that no other tool waits for one.
+ */
+export const SPECIALIST_LOCK_MATCHER =
+  "^(?:Agent|Workflow|AskUserQuestion|Edit|Write|NotebookEdit|mcp__.*_(?:delegate_task|create_threads|t3_thread_launch))$"
+
+/**
  * What a specialist's thread is told when it calls a tool it may not use, or undefined when it may.
  * The agent files of a host leave these tools out, and a T3 Code child starts with all of them.
- * `agent` is the one it was dispatched to, whose kind decides whether it edits files or runs
- * commands.
+ * `agent` is the one it was dispatched to, whose kind decides whether it edits files. An inspector
+ * keeps its shell, since a hook before each command would cost every thread time.
  */
 export const specialistDenial = (agent: string, tool: string): string | undefined => {
   const kind: AgentKind | undefined = baseAgentNamed(agent.replace(/^holyagent[:-]/, ""))?.kind
   const refused =
     LAUNCH_TOOLS.test(tool) ||
     QUESTION_TOOLS.test(tool) ||
-    (EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector")) ||
-    // On `agy` an inspector keeps its shell, which it gets its brief through.
-    (tool === "Bash" && kind === "inspector")
+    (EDIT_TOOLS.test(tool) && (kind === "reader" || kind === "inspector"))
   return refused
     ? `Refused: \`${tool}\` is outside a ${kind === undefined ? "" : `\`${kind}\` `}specialist's role. Report this in \`blockers\` or \`questions\`.`
     : undefined

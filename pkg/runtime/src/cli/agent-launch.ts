@@ -25,8 +25,8 @@ export const PLUGIN_NAMESPACE = "holyagent"
 
 /**
  * The transition that records the launch of a Running Assignment: binds the agent id, or with none
- * returns the Assignment to Ready because the launch failed. The `record` command and the launch
- * hook both come through here, so they cannot differ. With `launchedAs` (the hook's case) the agent
+ * returns the Assignment to Ready because the launch failed. The `record` command and
+ * {@link recordedLaunch} both come through here, so they cannot differ. With `launchedAs` the agent
  * type that was launched must be one the Assignment's route allows, and the record keeps what the
  * launch really ran as: the base agent's tier and kind from that type, the model of the tier (opus
  * included) and the effort the launch passed, else the agent file's own; on Pi or Codex the model
@@ -122,7 +122,7 @@ export interface LaunchedAgent {
 /**
  * Records the launch of a dispatched Assignment's specialist and returns the line to add to the
  * root's context when it has something to do: the launch could not be recorded, or it ran above the
- * dispatched tier with no reason. The Claude hook and the Pi launcher both come through here, so
+ * dispatched tier with no reason. A T3 Code thread and the Pi launcher both come through here, so
  * the marker test, the checks and the texts cannot differ. A launch whose prompt does not start
  * with the dispatch marker records nothing. Recording is bookkeeping and authorizes nothing, so
  * every failure only hands the step back; the effect itself never fails.

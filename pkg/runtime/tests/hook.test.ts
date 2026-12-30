@@ -61,6 +61,5 @@ describe("the hook input", () => {
       expect(result.code, JSON.stringify(odd)).toBe(0)
       expect(result.stderr).toBe("")
     }
-    expect((await hook("agent-launch", { tool_name: "Agent", model: 5 })).code).toBe(0)
   })
 })

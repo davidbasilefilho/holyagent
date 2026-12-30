@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
-import { chmod, cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, utimes } from "node:fs/promises"
+import { cp, mkdir, mkdtemp, readdir, realpath, rm, symlink, utimes } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -19,7 +19,7 @@ type Env = Record<string, string>
 /** What a case changes in its place before the hook runs. */
 interface Case {
   /** `root-rules` when absent. */
-  readonly hook?: "root-rules" | "push-check" | "stop-reminder" | "session-start"
+  readonly hook?: "root-rules" | "stop-reminder" | "session-start"
   readonly payload: unknown
   readonly env?: (root: string) => Env
   readonly prepare?: (root: string) => Promise<unknown>
@@ -262,93 +262,6 @@ const CASES: Record<string, Case> = {
   },
 }
 
-const PULL = {
-  number: 7,
-  url: "https://github.com/acme/app/pull/7",
-  state: "OPEN",
-  labels: [] as ReadonlyArray<object>,
-  autoMergeRequest: null as object | null,
-  comments: [] as ReadonlyArray<object>,
-}
-const comment = (authorAssociation: string, body: string, extra: object = {}) => ({
-  author: { login: "sam" },
-  authorAssociation,
-  body,
-  createdAt: "2026-01-02T03:04:05Z",
-  viewerDidAuthor: false,
-  ...extra,
-})
-/** A `gh` that answers with `pull`, or fails, and keeps what it was asked and where. */
-const answering = (pull?: object) => async (root: string) => {
-  const answer = pull === undefined ? "exit 1" : `cat <<'END'\n${JSON.stringify(pull)}\nEND`
-  const gh = join(root, "bin/gh")
-  await Bun.write(gh, `#!/bin/sh\necho "$PWD $1 $2 $3 $NO_COLOR" > "$HOME/asked"\n${answer}\n`)
-  await chmod(gh, 0o755)
-}
-const pushing = (command: unknown = "git push", extra: Record<string, unknown> = {}) => ({
-  hook_event_name: "PreToolUse",
-  session_id: "s1",
-  tool_name: "Bash",
-  tool_input: { command, description: "x" },
-  cwd: "$ROOT/project",
-  ...extra,
-})
-const labelled = { ...PULL, labels: [{ name: "taking over" }, { name: "ação" }] }
-
-const PUSHES: Record<string, Omit<Case, "hook">> = {
-  "a push to a pull request with labels, twice": {
-    payload: pushing(),
-    prepare: answering(labelled),
-    times: 2,
-  },
-  "a push to one others wrote on": {
-    payload: pushing("cd .. && git -C project push -u origin x"),
-    prepare: answering({
-      ...PULL,
-      autoMergeRequest: { enabledBy: { login: "kim" } },
-      comments: [
-        comment("OWNER", "the first of four"),
-        comment("MEMBER", 'I will\n\n  "finish" this \\ </b>'),
-        comment("COLLABORATOR", "é".repeat(300)),
-        comment("NONE", "a bot's report"),
-        comment("OWNER", "mine", { viewerDidAuthor: true }),
-        comment("OWNER", "last", { author: null }),
-      ],
-    }),
-  },
-  "a push to one that merges by itself, set by nobody known": {
-    payload: pushing(),
-    prepare: answering({ ...PULL, autoMergeRequest: { enabledBy: null } }),
-  },
-  "a push to one nobody else has a part in": { payload: pushing(), prepare: answering(PULL) },
-  "a push to a merged one": {
-    payload: pushing(),
-    prepare: answering({ ...labelled, state: "MERGED" }),
-  },
-  "a push with no answer from GitHub": { payload: pushing(), prepare: answering() },
-  "a push with an answer that is no pull request": {
-    payload: pushing(),
-    prepare: answering({ message: "x" }),
-  },
-  "a push from a folder only the shell can tell": {
-    payload: pushing('cd "$DIR" && git push'),
-    prepare: answering(labelled),
-  },
-  "a push that is only tried": {
-    payload: pushing("git push --dry-run"),
-    prepare: answering(labelled),
-  },
-  "a command that pushes nothing": {
-    payload: pushing("git stash push"),
-    prepare: answering(labelled),
-  },
-  "a command that is no text": { payload: pushing(1), prepare: answering(labelled) },
-  "a push with no session": {
-    payload: pushing("git push", { session_id: undefined }),
-    prepare: answering(labelled),
-  },
-}
-
 const stopping = (extra: Record<string, unknown> = {}) => ({
   hook_event_name: "Stop",
   session_id: "s1",
@@ -464,21 +377,19 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
       local: { "reminders/snoozes.json": "{" },
     }),
   },
-  "a stop told a moment ago": {
-    payload: stopping(),
-    prepare: withState({ local: { "reminders/fired/s1.json": told(0) } }),
-  },
-  "a stop told a while ago": {
+  "a stop told a minute ago": {
     payload: stopping(),
     prepare: withState({ local: { "reminders/fired/s1.json": told(MINUTE) } }),
   },
-  "a stop with a child session at work": {
+  "a stop told an hour ago": {
     payload: stopping(),
-    prepare: withState({ local: { "reminders/children/s1/c1.json": told(HOUR) } }),
+    prepare: withState({ local: { "reminders/fired/s1.json": told(HOUR) } }),
   },
-  "a stop with a child session not seen for a day": {
+  "a stop with work no agent was launched for": {
     payload: stopping(),
-    prepare: withState({ local: { "reminders/children/s1/c1.json": told(24 * HOUR) } }),
+    prepare: withState({
+      assignments: { b1: { specialist: { startedAt: "2026-01-02T03:04:05.000Z" } } },
+    }),
   },
   "a stop with a thread of T3 Code at work": {
     payload: stopping(),
@@ -609,9 +520,6 @@ const STOPS: Record<string, Omit<Case, "hook">> = {
 }
 
 describe("a hook in Blood does what the one in JavaScript does", () => {
-  const pushes = Object.entries(PUSHES).map(
-    ([name, item]) => [name, { ...item, hook: "push-check" as const }] as const,
-  )
   const stops = Object.entries(STOPS).map(
     ([name, item]) => [name, { ...item, hook: "stop-reminder" as const }] as const,
   )
@@ -619,7 +527,7 @@ describe("a hook in Blood does what the one in JavaScript does", () => {
     ([name, item]) =>
       [name, { handsOver: false, ...item, hook: "session-start" as const }] as const,
   )
-  for (const [name, item] of [...Object.entries(CASES), ...pushes, ...stops, ...starts])
+  for (const [name, item] of [...Object.entries(CASES), ...stops, ...starts])
     test(name, async () => {
       const [ours, theirs] = await Promise.all(
         [true, false].map(async (native) => {

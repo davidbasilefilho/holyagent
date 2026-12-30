@@ -210,6 +210,9 @@ export interface SpecialistHost {
 /** The file that holds the text of every specialist. */
 const SPECIALIST_FILE = "specialist.md"
 
+/** The file with what a review needs, for the agents that only read. */
+const REVIEWING_FILE = "reviewing.md"
+
 /**
  * One agent file for each base agent, on every host: the specialist text and what the host adds.
  * The brief names the role, so no agent is named after one: a launch under an old role name gets
@@ -223,7 +226,12 @@ export const specialistFiles = (host: SpecialistHost): ReadonlyArray<GeneratedFi
       instructionsFile(family, SPECIALIST_FILE),
       describe(agent, host.runs?.(agent) ?? ""),
     )
-    const body = [familyText(family, SPECIALIST_FILE), ...(host.appendix?.(agent) ?? [])]
+    const reviews = agent.kind === "reader" || agent.kind === "inspector"
+    const body = [
+      familyText(family, SPECIALIST_FILE),
+      ...(reviews ? [familyText(family, REVIEWING_FILE)] : []),
+      ...(host.appendix?.(agent) ?? []),
+    ]
     return { path: host.path(agent), content: `${head}\n\n${body.join("\n\n")}\n` }
   })
 

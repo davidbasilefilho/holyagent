@@ -20,7 +20,7 @@ When an agent commits through `vcs commit`, HolyAgent checks five things before 
 4. **Clean message:** strips AI attribution lines and checks for refused phrases ([listed below](#what-is-removed-and-what-is-refused)).
 5. **Commit and record:** runs `git commit` (respecting your repository's own Git hooks) and records the commit on the active Intent. If no Intent is active, it still commits and notes that it was unrecorded.
 
-`vcs pr` opens a ready-for-review pull request through `gh`, updates an existing one with `--update <number>`, or targets an upstream repository from a fork with `--repo <owner/name>`. When using `--body-file`, the file must be a non-ignored file inside the repository (up to 256 KiB, never under `.git`).
+`vcs pr` opens a ready-for-review pull request through `gh`, updates an existing one with `--update <number>`, or targets an upstream repository from a fork with `--repo <owner/name>`. When using `--body-file`, the file must be a non-ignored file inside the repository (up to 256 KiB, never under `.git`). After an update, it also prints who else has the pull request in hand (its labels, auto-merge, and recent comments from others) and blocks nothing.
 
 ## What is removed and what is refused
 

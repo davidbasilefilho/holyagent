@@ -10,11 +10,12 @@ type Env = Readonly<Record<string, string | undefined>>
  * reaches the CLI without that hook. It names the skill that makes the choice, so it loads while
  * the choice is still free.
  */
-export const STATE_MODE_NOTICE = "State mode is unset. Open `state-mode` before creating an Intent."
+export const STATE_MODE_NOTICE =
+  "State mode is unset. Open `project-records` before creating an Intent."
 
 /** The line that takes the place of {@link STATE_MODE_NOTICE} when the clone knows a state branch. */
 export const remoteStateNotice = (branch: string) =>
-  `\`origin\` already has state branch \`${branch}\`. Open \`state-mode\` to adopt it.`
+  `\`origin\` already has state branch \`${branch}\`. Open \`project-records\` to adopt it.`
 
 /**
  * The line in `branch` mode while the clone holds no Intent and does not know the state branch of

@@ -113,18 +113,21 @@ const openAssignment = async (
   )
 
 /**
- * An Assignment of the session that is Running: dispatched to a specialist, under a new Intent
- * unless `withIntent` is false (the session already has one in use).
+ * An Assignment of the session that is Running: dispatched to a specialist, whose agent started
+ * unless `launched` is false, under a new Intent unless `withIntent` is false (the session already
+ * has one in use).
  */
 const runningAssignment = async (
   session: string | undefined,
   objective = "Build the report",
   ownership = "src",
   withIntent = true,
+  launched = true,
 ) => {
   if (withIntent) await openIntent(session)
   const id = await openAssignment(session, objective, ownership)
   data(await holy(session, "assignment", "dispatch", `--id=${id}`))
+  if (launched) data(await holy(session, "assignment", "record", id, "--agent=a1"))
   return id
 }
 
@@ -165,6 +168,11 @@ describe("the Stop hook reminds only when nothing runs", () => {
     await writeFile(transcript, [...nothingNew, ...sent].join("\n"))
     expect(await reminder(payload)).toBeDefined()
     expect(await reminder(payload)).toBeUndefined()
+  })
+
+  test("an Assignment no agent was launched for wakes nobody", async () => {
+    await runningAssignment("session-a", undefined, undefined, true, false)
+    expect(await reminder(idle("session-a"))).toBeUndefined()
   })
 
   test("a background task that still runs keeps the hook silent", async () => {
@@ -350,111 +358,6 @@ describe("park", () => {
     const text = await reminder(idle("session-a"))
     expect(text).toContain(work)
     expect(data(await holy("session-a", "intent", "show", intent))["parked"]).toBeUndefined()
-  })
-})
-
-const SERVER = "mcp__claude-code-remote__"
-
-/**
- * The PostToolUse payload of a cloud-session tool call, with the result as the host passes MCP
- * text.
- */
-const sessionTool = (
-  session: string,
-  tool: string,
-  input: Record<string, unknown>,
-  result: unknown,
-) => ({
-  session_id: session,
-  hook_event_name: "PostToolUse",
-  tool_name: `${SERVER}${tool}`,
-  tool_input: input,
-  tool_response: [
-    { type: "text", text: typeof result === "string" ? result : JSON.stringify(result) },
-  ],
-})
-
-/** Runs the hook that follows child cloud sessions; it never says anything. */
-const follow = async (payload: unknown) => {
-  const result = await Effect.runPromise(
-    run(["hook", "cloud-child"], host({}, JSON.stringify(payload)), "host"),
-  )
-  expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
-    code: 0,
-    stdout: "",
-    stderr: "",
-  })
-}
-
-const createChild = (session: string, child = "session_01ChildA", status = "running") =>
-  follow(sessionTool(session, "create_session", { prompt: "do it" }, { session_id: child, status }))
-
-describe("a child cloud session keeps the reminder silent while it works", () => {
-  test("from its creation until the session archives it", async () => {
-    await runningAssignment("session-a")
-    await createChild("session-a")
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    await follow(
-      sessionTool("session-a", "archive_session", { session_id: "session_01ChildA" }, "ok"),
-    )
-    expect(await reminder(idle("session-a"))).toBeDefined()
-  })
-
-  test("until a check shows it completed or failed, and not for a working or blocked one", async () => {
-    await runningAssignment("session-a")
-    for (const [bucket, ends] of [
-      ["working", false],
-      ["blocked", false],
-      ["review_ready", false],
-      ["completed", true],
-      ["failed", true],
-    ] as const) {
-      await rm(reminderFiles("children"), { recursive: true, force: true })
-      await rm(reminderFiles("fired"), { recursive: true, force: true })
-      await createChild("session-a")
-      await follow(
-        sessionTool(
-          "session-a",
-          "get_session",
-          { session_id: "session_01ChildA" },
-          { id: "session_01ChildA", status: "idle", status_bucket: bucket },
-        ),
-      )
-      expect((await reminder(idle("session-a"))) !== undefined, bucket).toBe(ends)
-    }
-  })
-
-  test("holds back only the session that created it", async () => {
-    const work = await runningAssignment("session-a")
-    await holy("session-b", "assignment", "record", work, "--agent=agent-b")
-    await createChild("session-a")
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-    expect(await reminder(idle("session-b"))).toBeDefined()
-  })
-
-  test("stops holding it back after the window, so a child nobody checks cannot silence it for good", async () => {
-    await runningAssignment("session-a")
-    await createChild("session-a")
-    const file = reminderFiles("children", "session-a", "session_01ChildA.json")
-    const day = 24 * 60 * 60 * 1000
-    await writeFile(file, JSON.stringify({ at: Date.now() - day }))
-    expect(await reminder(idle("session-a"))).toBeDefined()
-    await writeFile(file, JSON.stringify({ at: Date.now() }))
-    await rm(reminderFiles("fired"), { recursive: true, force: true })
-    expect(await reminder(idle("session-a"))).toBeUndefined()
-  })
-
-  test("records nothing for other tools, other sessions' ids that are unsafe, or a project with no state", async () => {
-    await follow({
-      session_id: "session-a",
-      hook_event_name: "PostToolUse",
-      tool_name: `${SERVER}send_message`,
-      tool_response: "session_01Other",
-    })
-    await follow(sessionTool("../escape", "create_session", {}, { session_id: "session_01A" }))
-    await follow(sessionTool("session-a", "create_session", {}, { session_id: "session_01A" }))
-    await expect(readdir(join(project, ".holyagent"))).rejects.toMatchObject({ code: "ENOENT" })
   })
 })
 

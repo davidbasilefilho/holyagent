@@ -18,15 +18,13 @@ priv fn hand_over(command: Vec<str>, input: [u8]) -> u8
 
 /// The hooks this program answers.
 @derive(Copy, Eq, Show)
-priv enum Hook { RootRules, PushCheck, StopReminder, SessionStart, WorkTree }
+priv enum Hook { RootRules, StopReminder, SessionStart }
 
 priv fn hook_named(name: str) -> Option<Hook> {
     match name {
         "root-rules" => .Some(.RootRules),
-        "push-check" => .Some(.PushCheck),
         "stop-reminder" => .Some(.StopReminder),
         "session-start" => .Some(.SessionStart),
-        "work-tree" => .Some(.WorkTree),
         _ => .None,
     }
 }
@@ -56,7 +54,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let is_hook = words.len() > 3 && words[0] == "hook" && words[2] == "--"
         let name = if is_hook { words[1].clone() } else { "" }
         let .Some(hook) = hook_named(name) else {
-            std.sys.Stdio.eprintln("usage: holyagent hook root-rules|push-check|stop-reminder|session-start|work-tree -- <command>")
+            std.sys.Stdio.eprintln("usage: holyagent hook root-rules|stop-reminder|session-start -- <command>")
             return 2
         }
         let input = std.sys.Stdio.read_all_bytes(std.u64.MAX)?
@@ -67,18 +65,12 @@ pub fn main() -> u8 fails { std.sys.IoError } {
         let payload = (try std.json.decode<Payload>(input.to_str() ?? "")).ok()
         let is_ready = match hook {
             .RootRules => !is_t3_child() && is_there(std.path.join(root, "agents/holyagent.md")),
-            .PushCheck | .WorkTree => true,
             .StopReminder => !is_t3_child() && !(in_cloud() && to is .On { .. }),
             .SessionStart => !in_cloud() && is_there(std.path.join(root, "agents/holyagent.md")),
         }
         if payload is .Some(read) && version is .Some(running) && to != Recording.Unready && is_ready {
             let answer = match hook {
                 .RootRules => prompt_reply(read, root),
-                .PushCheck => push_reply(read),
-                .WorkTree => {
-                    note_work_trees(read)
-                    Option<str>.None
-                },
                 .StopReminder => stop_reply(read) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
                 .SessionStart => session_start_reply(read, root, running, to, otherwise) catch { NotYet {} => return hand_over(otherwise, input.view_of())? },
             }

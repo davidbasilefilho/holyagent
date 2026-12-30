@@ -55,7 +55,7 @@ const openIntent = async (session: string, objective = "Ship the report") => {
   return id ?? ""
 }
 
-/** An Intent of the session with one Assignment dispatched and so Running: work in flight. */
+/** An Intent of the session with one Running Assignment and its agent launched: work in flight. */
 const runningWork = async (session: string, objective = "Ship the report") => {
   const intent = await openIntent(session, objective)
   const created = await holy(
@@ -72,6 +72,8 @@ const runningWork = async (session: string, objective = "Ship the report") => {
   expect(work).not.toBe("")
   const dispatched = await holy(session, "assignment", "dispatch", `--id=${work}`)
   expect(dispatched.code, dispatched.stdout).toBe(0)
+  const launched = await holy(session, "assignment", "record", work, "--agent=pi:agent-1")
+  expect(launched.code, launched.stdout).toBe(0)
   return { intent, work }
 }
 

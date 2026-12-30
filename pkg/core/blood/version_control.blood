@@ -43,6 +43,8 @@ pub struct PullResult {
     pub unrecorded: Option<str>
     @std.Json(omit_empty)
     pub notice: Option<str>
+    @std.Json(rename: "inHand", omit_empty)
+    pub in_hand: Option<vcs.InHand>
 }
 
 /// A step to record.
@@ -79,7 +81,7 @@ fn Context.record(context: Context, place: state.Place, step: Step) -> (Option<s
         }
         let open = [intent.id.clone() for intent in found.project.intents if intent.state == .Open].len()
         if open == 0 {
-            "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the state-mode skill and run `intent create`"
+            "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the project-records skill and run `intent create`"
         } else {
             "no Intent is in use, so only this conversation knows of this work. $open open: run `intent use <id>` for the one that matches, or `intent create`"
         }
@@ -119,5 +121,5 @@ pub fn Context.send_pull(context: Context, input: PullInput) -> PullResult
     }
     let draft = state.PullDraft { number: sent.number, url: sent.url.clone(), branch: sent.branch.clone(), base: sent.base.clone(), created: sent.is_created }
     let (intent, unrecorded) = context.record(place, .Pull(draft))
-    PullResult { number: sent.number, url: sent.url, created: sent.is_created, intent, unrecorded, notice: sent.notice }
+    PullResult { number: sent.number, url: sent.url, created: sent.is_created, intent, unrecorded, notice: sent.notice, in_hand: sent.in_hand }
 }

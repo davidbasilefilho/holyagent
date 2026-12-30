@@ -8,7 +8,11 @@ import { Effect } from "effect"
 
 import { PRICE_ROWS } from "../../core/src/pricing/prices.ts"
 import { agyThreadReport } from "../../core/src/usage/agy-thread.ts"
-import { claudeAgentReport, measureClaudeAgent } from "../../core/src/usage/claude-agent.ts"
+import {
+  claudeAgentReport,
+  claudeLaunchFor,
+  measureClaudeAgent,
+} from "../../core/src/usage/claude-agent.ts"
 import { loadSessions } from "../../runtime/src/usage/load.ts"
 import { renderUsageJson, renderUsageText, usageReport } from "../../runtime/src/usage/report.ts"
 import { buildTrial } from "../../state/tests/build.ts"
@@ -353,6 +357,53 @@ describe("the report of an agent", () => {
     expect(await run(["agents", "a"], { CLAUDE_CONFIG_DIR: join(home, "none") })).toEqual([
       { spent: null, report: null },
     ])
+  })
+})
+
+describe("the agent that was launched for an Assignment", () => {
+  const since = "2026-12-20T10:00:00.700Z"
+  const task = "assignment-0abc-12de"
+  const prompt = `Role: Reviewer.code (holyagent:default-reader). Assignment: ${task}.\nRead the brief.`
+  const begins = (content: unknown, timestamp: unknown = "2026-12-20T10:00:01.000Z"): Line => ({
+    type: "user",
+    timestamp,
+    message: { role: "user", content },
+  })
+  const bothFind = async (session: string) => {
+    const more = { CLAUDE_CODE_SESSION_ID: session }
+    const found = await Effect.runPromise(claudeLaunchFor({ HOME: home, ...more }, task, since))
+    const { agentId: agent, type: kind = null, model = null, effort = null } = found ?? {}
+    expect(await run(["launch", task, since], more)).toEqual([
+      agent === undefined ? null : { agent, kind, model, effort },
+    ])
+    return found
+  }
+
+  test("by the first line of its prompt, the last one since the dispatch", async () => {
+    await put(agentFile("early"), [begins(prompt, "2026-12-20T10:00:00.699Z")])
+    await put(agentFile("said"), [begins(`Do this:\n${prompt}`)])
+    await put(agentFile("parts"), [begins([{ type: "text", text: prompt }])])
+    await put(agentFile("other"), [begins(prompt.replace("12de", "12df"))])
+    await put(agentFile("late"), [says("a", text("Hi.")), begins(prompt)])
+    await put(agentFile("cut"), JSON.stringify(begins(prompt)).slice(0, -9))
+    await put(agentFile("timeless"), [begins(prompt, 5)])
+    expect(await bothFind("s1")).toBeUndefined()
+
+    await put(agentFile("one"), [begins(prompt)])
+    await put(agentFile("two"), [begins(prompt, "2026-12-20T10:00:02.000Z")])
+    await put(agentFile("three", "s2"), [begins(prompt, "2026-12-20T10:00:03.000Z")])
+    expect(await bothFind("s1")).toEqual({ agentId: "two" })
+    expect(await bothFind("s2")).toEqual({ agentId: "three" })
+    expect(await bothFind("s3")).toEqual({ agentId: "three" })
+
+    const meta = agentFile("two").replace(".jsonl", ".meta.json")
+    const launch = { agentType: "holyagent:default-reader", model: "claude-opus-5-6" }
+    await put(meta, JSON.stringify({ ...launch, effort: "high", spawnDepth: 1 }))
+    expect(await bothFind("s1")).toMatchObject({ type: launch.agentType, effort: "high" })
+    await put(meta, JSON.stringify(launch))
+    expect(await bothFind("s1")).toMatchObject({ model: launch.model })
+    await put(meta, "{")
+    expect(await bothFind("s1")).toEqual({ agentId: "two" })
   })
 })
 

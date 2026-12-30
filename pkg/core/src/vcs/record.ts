@@ -34,7 +34,7 @@ export type Recorded = { readonly intent: string } | { readonly unrecorded: stri
 /** Why a step was not recorded when no Intent is in use, and the command that settles it. */
 const noIntentInUse = (open: number) =>
   open === 0
-    ? "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the state-mode skill and run `intent create`"
+    ? "no Intent is in use, so only this conversation knows of this work. If anything is left after it, an open pull request included, load the project-records skill and run `intent create`"
     : `no Intent is in use, so only this conversation knows of this work. ${open} open: run \`intent use <id>\` for the one that matches, or \`intent create\``
 
 /** Why a step was not recorded when the only open Intent is the choice of another session. */

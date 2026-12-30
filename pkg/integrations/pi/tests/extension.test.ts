@@ -2094,7 +2094,6 @@ describe("under the Codex provider", () => {
     expect(delivered?.systemPrompt).toEndWith(`\n\n${PI_T3_RULES}\n\n${PI_PROMPT}`)
     // The rules on the tools that are off for Pi stay out, and the ones on what it shows are in.
     expect(PI_T3_RULES).toContain("`html_render`")
-    expect(PI_T3_RULES).toContain("`preview_*`")
     expect(PI_T3_RULES).not.toMatch(/delegate_task|t3_thread|watch_pull_request/)
   })
 

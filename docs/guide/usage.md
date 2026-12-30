@@ -175,7 +175,7 @@ HolyAgent comes with opinionated defaults (explained in [Decisions](../reference
 - **400K compaction window:** keeps prompt-cache reread costs in check; override with `/autocompact`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, or `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`.
 - **Conventional branches, atomic commits, squash merges:** any convention written in your repository's `AGENTS.md`, `CLAUDE.md`, or `CONTRIBUTING` always wins over HolyAgent's defaults.
 - **No AI attribution:** setup clears Claude Code's attribution keys, and `vcs commit` and `commit-msg` strip AI trailers ([commit authorship](commit-authorship.md)).
-- **Daily cleanup:** in Claude Code, merged work trees that agents made and folders such as `node_modules` in ended sessions' scratch folders are removed once a day; `holyagent settings set leftovers.enable false` keeps them ([rules](hooks.md#work-tree)).
+- **Daily cleanup:** in Claude Code, merged work trees that agents committed in and folders such as `node_modules` in ended sessions' scratch folders are removed once a day; `holyagent settings set leftovers.enable false` keeps them ([rules](hooks.md#the-daily-cleanup)).
 - **1-hour specialist cache:** prevents 5-minute prompt caches from expiring during long test runs; pass `--subagent-cache-ttl 5m` if your commands always finish quickly ([cache and workflows](../reference/cache-and-workflows.md)).
 
 ## Run the root on Sonnet

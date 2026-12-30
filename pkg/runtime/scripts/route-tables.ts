@@ -1,7 +1,6 @@
 import { join } from "node:path"
 
 import { PROVIDER_ROUTES, profileRoute, type PiProvider } from "@holyagent/core/config/schema.ts"
-import { ROLE_METHODS } from "@holyagent/core/domain/methods.ts"
 import { BASE_AGENTS, RoleTask, ROUTES, Tier } from "@holyagent/core/domain/route.ts"
 import { T3_DRIVERS, T3_MODELS, T3_OTHER_MODELS } from "@holyagent/core/domain/t3.ts"
 import { DOMAIN_ORDER, ROLE_DOMAIN } from "@holyagent/core/pi/domains.ts"
@@ -154,13 +153,6 @@ ${choices("fast")}
 /// Whether \`name\` is an agent of HolyAgent, or was one in an earlier version.
 pub fn is_own_agent(name: str) -> bool {
     name is ${ownAgents.map(text).join(" | ")}
-}
-
-/// The files of the skill \`methods\` that a role works by, without their extension.
-pub fn methods_of(role: state.RoleTask) -> Vec<str> {
-    match role {
-${byRole((role) => list((ROLE_METHODS[role] ?? []).map(text)))}
-    }
 }
 
 /// What a brief for Pi starts with, for a role that has a prompt of its own there.

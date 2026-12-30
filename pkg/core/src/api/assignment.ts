@@ -18,7 +18,7 @@ import { BUDGET_VARIABLE, pinnedBudget, writerBudget } from "../domain/budget.ts
 import { InvalidDraft } from "../domain/errors.ts"
 import { type AgentHost, launchedAgent, pinsAgents, wordsFor } from "../domain/host.ts"
 import { AssignmentId, IntentId, newId } from "../domain/ids.ts"
-import { agentTypeName, launchedModel, launchProfile } from "../domain/launch.ts"
+import { agentTypeName, launchedModel, launchProfile, passedEffort } from "../domain/launch.ts"
 import {
   closeAssignment,
   dispatch as dispatchDomain,
@@ -64,7 +64,7 @@ import type { Snapshot } from "../state/store.ts"
 import { t3Providers } from "../state/t3-providers.ts"
 import { isWorkTreeTop, operationalGitDirectory, operationalWorktrees } from "../state/tree.ts"
 import { agyThreadReport } from "../usage/agy-thread.ts"
-import { claudeAgentReport, measureClaudeAgent } from "../usage/claude-agent.ts"
+import { claudeAgentReport, claudeLaunchFor, measureClaudeAgent } from "../usage/claude-agent.ts"
 import { type Context, decode, requireCapability, resolveIntent, withState } from "./context.ts"
 import { councilFor } from "./council.ts"
 import {
@@ -591,8 +591,6 @@ export const dispatch = (context: Context, input: typeof schemas.dispatch.Encode
                 firstPass,
                 yield* servedGoal(project, started.assignment),
                 { root: workTree, branch, known },
-                // The method files name the tools of the host they are written for.
-                launchHost === context.host ? context.methods : undefined,
                 (yield* findIntent(project, started.assignment.intentId)).requirements,
                 context.execution.systemScreen,
                 sharedTree,
@@ -719,99 +717,101 @@ export const start = (context: Context, input: typeof schemas.start.Encoded) =>
     )
   })
 
+/** {@link record} for a decoded request, with the model the launch passed when that is known. */
+const recordAs = (context: Context, request: typeof schemas.record.Type, model?: string) =>
+  withState(context, "assignment.record", "ifPresent", ({ root, update }) =>
+    update((snapshot) =>
+      Effect.gen(function* () {
+        const found = yield* findAssignment(snapshot.project, request.id)
+        const route = routeFor(found.roleTask)
+        // A T3 Code thread runs on the host its Assignment was dispatched to, not on this one.
+        const inThread = "agent" in request && isT3Child(request.agent)
+        const host = inThread ? (found.specialist?.host ?? "claude") : context.host
+        if ("agent" in request) {
+          const agent = request.agent
+          if (
+            request.type !== undefined &&
+            !isAgentFor(route, found.screen, agentTypeName(request.type, host))
+          )
+            return yield* new InvalidDraft({
+              message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(
+                route,
+                found.screen,
+              )
+                .map((name) => launchedAgent(host, name))
+                .join(" or ")}`,
+            })
+          const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
+          const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
+          if (
+            !/\S/.test(agent) ||
+            (context.host === "pi" &&
+              !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:"))) ||
+            (context.host === "pi" && prefix === "workflow:") ||
+            (pinsAgents(context.host) && prefix !== undefined) ||
+            (prefix !== undefined &&
+              (pieces.length !== 2 ||
+                !/^\S+$/.test(pieces[0] ?? "") ||
+                pieces[1] !== request.id)) ||
+            (agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
+          )
+            return yield* new InvalidDraft({
+              message:
+                pinsAgents(context.host) && prefix !== undefined
+                  ? `${wordsFor(context.host).workflowsUnavailable}: record an agent as the id ${wordsFor(context.host).agentTool} returns, as it is`
+                  : context.host === "pi" && prefix === "workflow:"
+                    ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
+                    : prefix !== undefined
+                      ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
+                      : !pinsAgents(context.host) && agent.startsWith("pi:")
+                        ? "A pi agent is recorded as pi:<agent-id>"
+                        : pinsAgents(context.host)
+                          ? `Under the ${context.host} host an agent is recorded as the id ${wordsFor(context.host).agentTool} returns, as it is`
+                          : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
+            })
+        }
+        return yield* recordDomain(
+          snapshot.project,
+          snapshot.specialists,
+          request.id,
+          "agent" in request
+            ? {
+                launched: true,
+                agentId: request.agent,
+                ...launchProfile(
+                  route,
+                  {
+                    type: request.type,
+                    effort: request.effort,
+                    model,
+                    host,
+                    route:
+                      inThread && host !== "pi"
+                        ? yield* t3TargetFor(
+                            host,
+                            host,
+                            launchedAgent(host, route.baseAgent),
+                            route.tier,
+                            context.env,
+                          ).pipe(
+                            Effect.map(({ model, options }) =>
+                              launchedModel({ model, effort: Object.values(options ?? {})[0] }),
+                            ),
+                          )
+                        : yield* hostRoute(host, found, root, context.env, request.type),
+                  },
+                  snapshot.specialists.find((entry) => entry.agentId === request.agent),
+                ),
+              }
+            : { launched: false },
+        )
+      }),
+    ).pipe(Effect.map(({ assignment }) => assignment)),
+  )
+
 /** Records a launch or returns a failed launch to Ready. */
 export const record = (context: Context, input: typeof schemas.record.Encoded) =>
-  Effect.gen(function* () {
-    const request = yield* decode(schemas.record, input)
-    return yield* withState(context, "assignment.record", "ifPresent", ({ root, update }) =>
-      update((snapshot) =>
-        Effect.gen(function* () {
-          const found = yield* findAssignment(snapshot.project, request.id)
-          const route = routeFor(found.roleTask)
-          // A T3 Code thread runs on the host its Assignment was dispatched to, not on this one.
-          const inThread = "agent" in request && isT3Child(request.agent)
-          const host = inThread ? (found.specialist?.host ?? "claude") : context.host
-          if ("agent" in request) {
-            const agent = request.agent
-            if (
-              request.type !== undefined &&
-              !isAgentFor(route, found.screen, agentTypeName(request.type, host))
-            )
-              return yield* new InvalidDraft({
-                message: `${request.type} is not an agent that can run ${found.roleTask}: launch ${agentsFor(
-                  route,
-                  found.screen,
-                )
-                  .map((name) => launchedAgent(host, name))
-                  .join(" or ")}`,
-              })
-            const prefix = ["workflow:", "pi-workflow:"].find((value) => agent.startsWith(value))
-            const pieces = prefix === undefined ? [] : agent.slice(prefix.length).split("/")
-            if (
-              !/\S/.test(agent) ||
-              (context.host === "pi" &&
-                !(agent.startsWith("pi:") || agent.startsWith("pi-workflow:"))) ||
-              (context.host === "pi" && prefix === "workflow:") ||
-              (pinsAgents(context.host) && prefix !== undefined) ||
-              (prefix !== undefined &&
-                (pieces.length !== 2 ||
-                  !/^\S+$/.test(pieces[0] ?? "") ||
-                  pieces[1] !== request.id)) ||
-              (agent.startsWith("pi:") && !/^\S+$/.test(agent.slice(3)))
-            )
-              return yield* new InvalidDraft({
-                message:
-                  pinsAgents(context.host) && prefix !== undefined
-                    ? `${wordsFor(context.host).workflowsUnavailable}: record an agent as the id ${wordsFor(context.host).agentTool} returns, as it is`
-                    : context.host === "pi" && prefix === "workflow:"
-                      ? `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`
-                      : prefix !== undefined
-                        ? `A workflow agent is recorded as ${prefix}<run-id>/${request.id}`
-                        : !pinsAgents(context.host) && agent.startsWith("pi:")
-                          ? "A pi agent is recorded as pi:<agent-id>"
-                          : pinsAgents(context.host)
-                            ? `Under the ${context.host} host an agent is recorded as the id ${wordsFor(context.host).agentTool} returns, as it is`
-                            : `Under the pi host an agent is recorded as pi:<agent-id>, or as pi-workflow:<run-id>/${request.id} for a workflow's agent`,
-              })
-          }
-          return yield* recordDomain(
-            snapshot.project,
-            snapshot.specialists,
-            request.id,
-            "agent" in request
-              ? {
-                  launched: true,
-                  agentId: request.agent,
-                  ...launchProfile(
-                    route,
-                    {
-                      type: request.type,
-                      effort: request.effort,
-                      host,
-                      route:
-                        inThread && host !== "pi"
-                          ? yield* t3TargetFor(
-                              host,
-                              host,
-                              launchedAgent(host, route.baseAgent),
-                              route.tier,
-                              context.env,
-                            ).pipe(
-                              Effect.map(({ model, options }) =>
-                                launchedModel({ model, effort: Object.values(options ?? {})[0] }),
-                              ),
-                            )
-                          : yield* hostRoute(host, found, root, context.env, request.type),
-                    },
-                    snapshot.specialists.find((entry) => entry.agentId === request.agent),
-                  ),
-                }
-              : { launched: false },
-          )
-        }),
-      ).pipe(Effect.map(({ assignment }) => assignment)),
-    )
-  })
+  decode(schemas.record, input).pipe(Effect.flatMap((request) => recordAs(context, request)))
 
 /**
  * What the agent of an Assignment spent, measured from its Claude Code transcript when the
@@ -823,6 +823,39 @@ const spentBy = (context: Context, found: Assignment) =>
   context.host !== "claude" || found.usage !== undefined || found.specialist?.agentId === undefined
     ? Effect.succeed(undefined)
     : measureClaudeAgent(context.env, found.specialist.agentId)
+
+/**
+ * Records the agent of a Running Assignment that Claude Code launched and nobody recorded, as its
+ * transcript and the file beside it tell. One that cannot run the Assignment is refused for a
+ * success, and is left out of any other end.
+ */
+const recordLaunched = (context: Context, id: string, required: boolean) =>
+  Effect.gen(function* () {
+    if (context.host !== "claude") return
+    const { state, specialist } = yield* show(context, { id })
+    if (
+      state !== "Running" ||
+      specialist === undefined ||
+      specialist.agentId !== undefined ||
+      specialist.direct === true ||
+      specialist.host !== undefined
+    )
+      return
+    const launch = yield* claudeLaunchFor(context.env, id, specialist.startedAt)
+    if (launch === undefined) return
+    const effort = passedEffort(launch.effort)
+    const recorded = recordAs(
+      context,
+      {
+        id,
+        agent: launch.agentId,
+        ...(launch.type === undefined ? {} : { type: launch.type }),
+        ...(effort === undefined ? {} : { effort }),
+      },
+      launch.model,
+    )
+    yield* required ? recorded : recorded.pipe(Effect.catchTag("InvalidDraft", () => Effect.void))
+  })
 
 /**
  * The final report of the Assignment's agent, so the root never copies it: from the agent's
@@ -864,7 +897,7 @@ const agentsReport = (context: Context, id: string, required: boolean) =>
         return yield* refuse(
           found.specialist?.direct === true
             ? "it ran as the root's direct work, which has no agent"
-            : "no agent is recorded for it (the launch hook or `assignment record` records one)",
+            : "no agent is recorded for it, and no session here launched one with its prompt (`assignment record` records one)",
         )
       const returned = yield* claudeAgentReport(context.env, agentId)
       if ("report" in returned) return returned.report
@@ -911,6 +944,8 @@ export const close = (context: Context, input: typeof schemas.close.Encoded) =>
       return yield* new InvalidDraft({
         message: "Provide the report or fromAgent, not both",
       })
+    if (request.fromAgent === true)
+      yield* recordLaunched(context, request.id, request.outcome === "success")
     const fromAgent =
       request.fromAgent === true
         ? yield* agentsReport(context, request.id, request.outcome === "success")
@@ -1057,7 +1092,7 @@ export const brief = (context: Context, input: typeof schemas.show.Encoded) =>
 
 /**
  * True when a launch note for the Assignment still waits to be written into its record: every read
- * lays the note over the record, so only this tells a recorded agent from one the hook noted.
+ * lays the note over the record, so only this tells a recorded agent from one that was noted.
  */
 export const launchPending = (context: Context, id: string) =>
   withState(context, "assignment.show", "ifPresent", ({ directory }) =>

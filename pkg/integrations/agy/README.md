@@ -36,7 +36,7 @@ T3 Code gives each Antigravity account a folder of its own, which `~/.gemini` do
 
 1. The plugin's `SessionStart` hook runs `holyagent-cli hook agy-session-start`. In a terminal, its text sends the main conversation to `agents/holyagent.md`, which `agy` can read without asking. A specialist gets nothing from the hook, because its own file holds its rules.
 2. In a T3 Code thread, the hook gives the root's rules themselves, with the T3 Code rules after them. T3 Code starts `agy` with no agent, and Gemini did not open the file when a thread began with a simple question. The hook knows a thread by `T3_ACP_MCP_ENDPOINT` and `T3CODE_THREAD_ID` together, because a terminal opened in T3 Code has only the second.
-3. A T3 Code thread opened for an Assignment gets the rules of its specialist and none of the root's. `holyagent-cli hook agy-tool-gate` then refuses the tools that start an agent or ask you, and `holyagent-cli hook agy-stop` saves its last message as the report.
+3. A T3 Code thread opened for an Assignment gets the rules of its specialist and none of the root's. `holyagent-cli hook agy-tool-gate` then refuses the tools that start an agent or ask you. The root reads its last message as the report when it closes the Assignment.
 4. `agy --agent holyagent` starts the root directly, with its text as the system prompt.
 
 The root file has to fit one read of `agy` (46,080 bytes), and a skill has to fit the 24,000 bytes it loads. `holyagent-cli telemetry context` shows the first. Setup moves the end of a longer skill to `references/continued.md`, and the skill says to read it.

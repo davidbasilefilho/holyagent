@@ -170,7 +170,7 @@ describe("the launch record", () => {
     expect(await agentOf(context, id)).toBeUndefined()
   })
 
-  test("hands the step back, as the Claude hook does, when the launch cannot be recorded", async () => {
+  test("hands the step back when the launch cannot be recorded", async () => {
     const { id, prompt, agent, context } = await dispatched()
     const { emit } = register()
     const text = async (event: unknown) => {
@@ -192,7 +192,7 @@ describe("the launch record", () => {
       expect(note).toContain(`holyagent-cli assignment record ${id} --agent pi:<agent-id>\``)
       expect(note).not.toContain("rm -rf")
     }
-    // The Assignment is not the project's: the same text as the hook.
+    // The Assignment is not the project's: the step goes back to the root.
     const unknown = prompt.replace(id, "assignment-0000000000-zzzz")
     expect(await text(launched(unknown, agent))).toContain(
       "Could not record `assignment-0000000000-zzzz`",

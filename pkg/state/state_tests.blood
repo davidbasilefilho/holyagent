@@ -46,17 +46,6 @@ test "a snooze leaves work out for its number of stops, and a new one starts aga
     assert ids(project.due(touched, counts)) == "assignment-1"
 }
 
-test "a child session is running until its last sign is twelve hours old" {
-    provide { std.sys.MemFs, std.sys.Clock.Fixed } {
-        let now = now_ms()
-        std.sys.Fs.make_dir_all("/s/local/reminders/children/me")?
-        std.sys.write_text("/s/local/reminders/children/me/a.json", "{\"at\":${now - CHILD_MS}}")?
-        assert !has_running_child("/s", "me")?
-        std.sys.write_text("/s/local/reminders/children/me/b.json", "{\"at\":${now - CHILD_MS + 1}}")?
-        assert has_running_child("/s", "me")?
-    }
-}
-
 test "every address of a repository gives one name" {
     for address in [
         "git@GitHub.com:Acme/App.git", "https://sam:x@github.com:443/acme/app", "ssh://git@github.com/acme/app.git/",

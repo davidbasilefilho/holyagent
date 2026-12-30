@@ -71,13 +71,7 @@ const threads = async () => {
     call,
     cli,
     dispatch,
-    /** What Claude Code's hook says once `delegate_task` returned. */
-    launched: (task: string, result: object) =>
-      call("host", root, ["hook", "agent-launch"], {
-        tool_name: "mcp__t3-code__delegate_task",
-        tool_input: { task },
-        tool_response: JSON.stringify({ childThreadId: child, ...result }),
-      }),
+    child,
     /** A hook of the opened thread, on Claude Code. */
     claude: (name: string, payload: object) =>
       call("host", { ...root, T3CODE_THREAD_ID: child }, ["hook", name], {
@@ -106,18 +100,22 @@ const received = (task: string) =>
   `[T3 Code: the agent in T3 thread "thread:root" sent this message, not the user.]\n\n${task}`
 
 test("a dispatched Claude Code thread works as its specialist and its last message closes the Assignment", async () => {
-  const { cli, dispatch, launched, claude } = await threads()
+  const { child, cli, dispatch, claude } = await threads()
   const { id, target, prompt } = await dispatch()
   expect(target).toEqual({ model: "claude-sonnet-5-6", options: { effort: "low" } })
   // A T3 Code specialist on a provider with HolyAgent hooks gets only the role line.
   expect(prompt.split("\n")).toHaveLength(1)
   expect(prompt).toBe(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
-  expect(
-    await launched(prompt, {
-      model: "claude-sonnet-5-6",
-      options: [{ id: "effort", value: "medium" }],
-    }),
-  ).toBe("")
+  await cli(
+    "assignment",
+    "record",
+    id,
+    "--agent",
+    child,
+    "--type",
+    "light-reader",
+    "--effort=medium",
+  )
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
     launch: { model: "sonnet", effort: "medium", tier: "light" },
   })
@@ -136,7 +134,7 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
   // Same folder as the Assignment's work tree: no Work tree line.
   expect(first).not.toContain("Work tree:")
   expect(first).not.toContain("# T3 Code")
-  // Must not overwrite the richer effort that agent-launch recorded.
+  // Must not overwrite the effort that the root recorded.
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
     launch: { model: "sonnet", effort: "medium", tier: "light" },
   })
@@ -176,7 +174,7 @@ test("a Claude Code specialist thread starting in another project gets the brief
         cwd: other,
         ...payload,
       })
-    // No agent-launch ran: UserPromptSubmit delivers the brief with Work tree and records the thread.
+    // UserPromptSubmit delivers the brief with Work tree and records the thread.
     const first = await hook("root-rules", {
       hook_event_name: "UserPromptSubmit",
       prompt: received(prompt),
@@ -217,7 +215,7 @@ test("an agy specialist with the plugin gets a one-line prompt, receives the bri
     expect(start).toContain("# Reader")
     expect(start).toContain("Objective: Find it")
     expect(start).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
-    // Thread recorded itself without agent-launch.
+    // The thread recorded itself.
     expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
       launch: { host: "agy", tier: "light", kind: "reader" },
     })
@@ -271,15 +269,10 @@ test("the status of a Codex thread holds the rules for T3 Code, and a terminal's
 })
 
 test("an Assignment dispatched to another provider runs as its specialist on agy", async () => {
-  const { cli, dispatch, launched, agy } = await threads()
+  const { cli, dispatch, agy } = await threads()
   const { id, target, prompt } = await dispatch("--provider", "agy")
   expect(target).toMatchObject({ driverKind: "antigravity", model: "gemini-helium" })
   expect(prompt).toContain(`holyagent-cli assignment brief ${id}`)
-  await launched(prompt, { model: "gemini-helium" })
-  expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
-    launch: { host: "agy", model: "gemini-helium", tier: "light" },
-  })
-
   await Bun.write(join(folder, "plugin/agents/holyagent.md"), "---\nname: x\n---\n\n# Root")
   await Bun.write(
     join(folder, "plugin/agents/holyagent-light-reader.md"),
@@ -287,29 +280,21 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
   )
   const lastUserInput = `<user_request>\n${received(prompt)}\n</user_request>\n\nMore`
   const start = await agy("agy-session-start", { lastUserInput })
+  expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
+    launch: { host: "agy", model: "gemini-helium", tier: "light" },
+  })
   expect(start).toContain("# Reader")
   expect(start).not.toContain("# Root")
   const use = (name: string, args = {}) => agy("agy-tool-gate", { toolCall: { name, args } })
   expect(await use("invoke_subagent")).toContain('"deny"')
   expect(await use("mcp_t3-code_tool_call", { name: "delegate_task" })).toContain('"deny"')
   expect((await use("mcp_t3-code_tool_call", { name: "html_render" })).trim()).toBe("{}")
-
-  const transcriptPath = join(folder, "transcript.jsonl")
-  const steps = [
-    { type: "PLANNER_RESPONSE", content: "Looking.", tool_calls: [{ name: "read_file" }] },
-    { type: "PLANNER_RESPONSE", content: REPORT },
-  ]
-  await Bun.write(transcriptPath, steps.map((step) => JSON.stringify(step)).join("\n"))
-  // The thread starts in its own project, which need not be the one of the Assignment.
-  await agy("agy-stop", { transcriptPath, cwd: tmpdir() })
-  await cli("assignment", "close", id, "--outcome=success", "--accept=It is there", "--from-agent")
-  expect(await cli("assignment", "show", id, "--full")).toContain("src/a.ts line 1")
 }, 60_000)
 
 test("the report of an agy thread without HolyAgent's hooks is read from its transcript", async () => {
-  const { cli, dispatch, launched } = await threads()
+  const { child, cli, dispatch } = await threads()
   const { id, prompt } = await dispatch("--provider", "agy")
-  await launched(prompt, { model: "gemini-helium" })
+  await cli("assignment", "record", id, "--agent", child)
   const brain = join(folder, ".t3/userdata/providers/antigravity", "a".repeat(64))
   const write = (conversation: string, file: string, steps: ReadonlyArray<object>) =>
     Bun.write(

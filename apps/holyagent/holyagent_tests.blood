@@ -76,33 +76,6 @@ test "an input that is no payload is a failure" {
     assert !is_main_thread(std.json.decode<Payload>("{\"session_id\":\"s\",\"agent_id\":\"a\"}")?)
 }
 
-test "a push is read with the folder it runs in" {
-    let cases: [(str, Option<str>); 15] = [
-        ("git push", .Some("/work/site")),
-        ("git add -A && git commit -m x && git push -u origin fix/a", .Some("/work/site")),
-        ("cd ../app && git push", .Some("/work/app")),
-        ("cd /srv; cd 'my app' && git push", .Some("/srv/my app")),
-        ("(cd -- a/b\n  git push)", .Some("/work/site/a/b")),
-        ("git -C \"/work/my app\" push origin HEAD", .Some("/work/my app")),
-        ("cd /srv && git -c a=b -C app push", .Some("/srv/app")),
-        ("git -c push.default=current push", .Some("/work/site")),
-        ("echo cd /srv && git push", .Some("/work/site")),
-        ("cd \"$$DIR\" && git push", .None),
-        ("git push --dry-run", .None),
-        ("git push -n origin", .None),
-        ("git stash push", .None),
-        ("mygit push", .None),
-        ("git status", .None),
-    ]
-    for item in cases { assert push_folder(item.0, "/work/site") == item.1 }
-}
-
-test "a long comment is one line of 200 characters" {
-    assert one_line(" a\n\n b ") == "a b"
-    let long = one_line("é".repeat(300))
-    assert long.char_count() == 200 && long.ends_with("é…")
-}
-
 test "a new message is one a person sent to the session itself" {
     let at = "\"timestamp\":\"2026-01-01T00:00:01Z\""
     for line in [

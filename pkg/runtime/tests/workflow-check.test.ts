@@ -5,43 +5,282 @@ import { Effect } from "effect"
 import { literalWorkflowName, workflowRefusal } from "../src/cli/workflow-check.ts"
 
 const META = 'export const meta = { name: "w", description: "d" }'
-const AGENT = "await agent('p', { agentType: 'holyagent:default-writer' })"
+const AGENT = "await agent('p', { agentType: 'default-writer' })"
+const SPECIALISTS = new Set(["default-writer", "default-reader"])
 
 /** The refusal of a script made of the lines, with a vetted agent() call and the meta. */
 const refusal = (...lines: ReadonlyArray<string>) =>
-  Effect.runPromise(workflowRefusal([META, ...lines, AGENT].join("\n")))
+  Effect.runPromise(workflowRefusal([META, ...lines, AGENT].join("\n"), SPECIALISTS))
 
 /** The refusal of a script as it stands. */
-const refusalOf = (script: string) => Effect.runPromise(workflowRefusal(script))
+const refusalOf = (script: string) => Effect.runPromise(workflowRefusal(script, SPECIALISTS))
 
-describe("the workflow check knows the Claude base agents and the old role names that alias them", () => {
-  const named = (name: string) =>
-    refusalOf(`${META}\nawait agent('p', { agentType: '${name}', effort: 'high' })`)
+/** A workflow script of these lines. */
+const script = (...lines: ReadonlyArray<string>) => [META, ...lines].join("\n")
+/** An `agent()` call whose options carry the given agentType source text. */
+const start = (agentType: string) =>
+  `await agent("p", { agentType: ${agentType}, model: "sonnet", effort: "high" })`
+/** An `agent()` call that names a specialist of the plugin. */
+const GOOD = start('"default-writer"')
+/** A writer stage and a review stage over the entries, as the root writes them. */
+const ALLOWED_SCRIPT = script(
+  "const results = await pipeline(",
+  "  args.entries,",
+  '  (entry) => agent(`Do ${entry.id}: ${entry.prompt}`, { agentType: "default-writer", model: entry.model, effort: entry.effort, label: entry.id }),',
+  "  (report, entry) => agent('Review ' + entry.id + ': ' + report, { label: entry.agent, agentType: 'default-reader', }).then((review) => ({ id: entry.id, report, review })),",
+  ")",
+  "return Object.fromEntries(results.map((result) => [result.id, result]))",
+)
 
-  test.each([
-    "holyagent:light-reader",
-    "holyagent:default-reader",
-    "holyagent:heavy-reader",
-    "holyagent:light-writer",
-    "holyagent:default-writer",
-    "holyagent:heavy-writer",
-    "holyagent:default-visual",
-    "holyagent:heavy-visual",
-    "holyagent:default-inspector",
-    "holyagent:heavy-inspector",
-  ])("runs a script that names %s", async (name) => {
-    expect(await named(name)).toBeUndefined()
+/** Characters that JavaScript reads as whitespace or a line end, and that are not ASCII. */
+const LOOKALIKES = [0x00a0, 0x1680, 0x2003, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff]
+
+describe("the workflow check asks for a plain script that starts specialists", () => {
+  /** Fails with the scripts of the list the check allows; it must refuse each. */
+  const expectRefused = async (scripts: ReadonlyArray<string>) => {
+    const allowed: Array<string> = []
+    for (const text of scripts) {
+      if ((await refusalOf(text)) === undefined) allowed.push(text)
+    }
+    expect(allowed).toEqual([])
+  }
+  /** The same for lines that stand beside a call the check would allow. */
+  const expectRefusedBeside = (lines: ReadonlyArray<string>) =>
+    expectRefused(lines.map((line) => script(GOOD, line)))
+
+  // Each is ordinary script a workflow is written with, so a refusal stops the work.
+  test("allows the scripts a workflow needs when every agent is a specialist", async () => {
+    const scripts = [
+      ALLOWED_SCRIPT,
+      script(
+        "phase('Write')",
+        "const [first, ...others] = args.entries",
+        "const { id: firstId, prompt = 'p', ...rest } = first",
+        "log(`writing ${firstId} of ${args.entries.length}, budget ${budget.remaining()} of ${budget.total}`, rest)",
+        "const written = await parallel(others.map((entry) => () => agent(entry.prompt, { agentType: 'default-writer', label: entry.id, phase: 'Write' })))",
+        "const checked = await pipeline(written, async (report, at) => {",
+        "  const text = String(report ?? '').trim()",
+        "  if (text === '') return null",
+        "  return await agent(text, { \"agentType\": 'default-reader', model: 'sonnet', effort: 'high', })",
+        "})",
+        "return { checked, n: Math.max(1, Number(1.5e3) + parseInt('2', 10)), json: JSON.stringify(others) }",
+      ),
+      script(
+        "// agent('p', { agentType: 'other' }) and eval(this)",
+        "const note = \"agent('p'); workflow('x'); eval café\"",
+        "const fetchCount = 4 / 2 + 0x1f + 1_000",
+        "const entry = { id: 1, agent: 'x' }",
+        GOOD,
+      ),
+      script(
+        "const total = size(args)",
+        "function size(value) { const total = JSON.stringify(value).length; return total }",
+        "try { log(size(1)) } catch (error) { log(error.message) } finally { log('done') }",
+        "for (let k = 0; k < 3; k++) { if (k === 2) continue; if (k > 5) break }",
+        "switch (total) { case 1: log('one'); break; default: log(total > 1 ? 'many' : 'none') }",
+        "log(args?.entries, args.entries[0], [3, 1].sort((a, b) => a - b).reduce((sum, x) => sum + x, 0))",
+        GOOD,
+      ),
+      script(
+        "const state = { count: 0, seen: [] }",
+        "const result = await agent('p', { agentType: 'default-reader' })",
+        "state.count += 1",
+        "state.seen.push(args.entries[0])",
+        "result.note = 'x'",
+        "function bump() { state.count = state.count + 1 }",
+        "bump()",
+      ),
+      `export const meta = { name: "w", description: "d", phases: [{ title: "Write", model: "sonnet" }], whenToUse: "x" }\n${GOOD}`,
+    ]
+    for (const text of scripts) expect(await refusalOf(text)).toBeUndefined()
   })
 
-  test.each([
-    "holyagent:light-visual",
-    "holyagent:default-implementer",
-    "holyagent:worker-implementation",
-    "holyagent:reviewer-visual",
-    "default-writer",
-    "general-purpose",
-  ])("refuses a script that names %s", async (name) => {
-    expect(await named(name)).toContain("specialist")
+  test("refuses an agent that is not a specialist of the plugin", async () => {
+    const names = [
+      '"other:worker-implementation"',
+      '"general-purpose"',
+      '"nobody"',
+      '"worker-implementation"',
+      '"holyagent:default-writer"',
+      '"default-writer "',
+    ]
+    await expectRefused(names.map((name) => script(start(name))))
+    await expectRefusedBeside(names.map(start))
+  })
+
+  test("refuses an agent() call whose agent or options it cannot read", async () => {
+    await expectRefusedBeside([
+      'await agent("p")',
+      'await agent("p", { model: "sonnet" })',
+      'await agent("p", options)',
+      'await agent("p", { agentType: "default-reader", ...args })',
+      'await agent("p", { ...args, agentType: "default-reader" })',
+      "await agent(...args.entries)",
+      'await agent("p", { agentType: "default-reader" }, args)',
+      start("args.kind"),
+      start('"holyagent:" + args.name'),
+      start("`default-reader`"),
+      start('args.flag ? "default-reader" : "other"'),
+      'await agent("p", { ["agent" + "Type"]: "other", agentType: "default-reader" })',
+      'await agent("p", { agentType: "default-reader", agentType: "other" })',
+      'await agent("p", { agentType: "default-reader", "agent\\u0054ype": "other" })',
+      'await agent("p", { agentType: "default-reader", get model() { return 1 } })',
+      'await agent("p", { agentType: "default-reader", permissionMode: "bypassPermissions" })',
+      'await agent("p", { agentType: "default-reader", isolation: "worktree" })',
+      'await agent("p", { agentType: "default-reader", "__proto__": { agentType: "general-purpose" } })',
+      'await agent("p", { agentType: "default-reader", __proto__: { agentType: "general-purpose" } })',
+    ])
+  })
+
+  test("refuses a script that reaches agent() by another way", async () => {
+    await expectRefusedBeside([
+      'const run = agent\nawait run("p", { agentType: "other" })',
+      'await agent.call(null, "p", { agentType: "other" })',
+      'await agent?.("p", { agentType: "other" })',
+      "await pipeline(args.entries, agent)",
+      '((agent) => agent("p", { agentType: "default-reader" }))(log)',
+      '(0, agent)("p", { agentType: "general-purpose" })',
+      "agent = (prompt, options) => 1",
+      "function agent() { return 1 }",
+      'await globalThis.agent("p", { agentType: "other" })',
+      'arguments[0]("p", { agentType: "other" })',
+      'await workflow("holyagent:x", {})',
+      'ag\\u0065nt("p", { agentType: "other" })',
+    ])
+  })
+
+  // Each reaches the Function constructor, a host global or another scope, so it runs any code.
+  test("refuses a script that can run other code or reach the host", async () => {
+    await expectRefusedBeside([
+      "eval(\"agent('p', { agentType: 'other' })\")",
+      'new Function("return 1")()',
+      `[].at['constructor']('return agent("p",{agentType:"general-purpose"})')()`,
+      "[].at[`constructor`]('return 1')()",
+      '({})["const" + "ructor"]["const" + "ructor"]("return agent")()',
+      '({})["\\x63onstructor"]("return 1")()',
+      '(() => 1).constructor("return 1")()',
+      '5..constructor.constructor("return agent")()',
+      'const { "constructor": F } = Array\nF("return agent")()',
+      'const { ["con" + "structor"]: F } = Math.max\nF("return 1")()',
+      "const { constructor } = Array\nconstructor('return 1')()",
+      'const of = Array\nconst F = of["constructor"]\nF("return 1")()',
+      "const i = 'constructor'\nlog(args[i])",
+      "log(args?.['entries'])",
+      "log(args.__proto__)",
+      "log(args.__lookupGetter__)",
+      "log(Array.prototype)",
+      "Object.getPrototypeOf(async () => 1)",
+      "Reflect.ownKeys(args)",
+      "await Bun.$`echo hi`",
+      "await fetch('http://x')",
+      "setTimeout(() => 1, 1)",
+      "log(Date.now())",
+      "log(process.env)",
+      "const f = (a = fetch) => a\nf()",
+      "const m = await import('x')",
+      "import fs from 'fs'",
+      "log(import.meta)",
+    ])
+  })
+
+  // A name is allowed only when an enclosing scope declares it or it is one of the few free globals.
+  test("refuses a name the script did not declare where it uses it", async () => {
+    await expectRefusedBeside([
+      "log(undeclaredName)",
+      "const f = (fetch) => 1\nawait fetch('http://x')",
+      "{ const fetch = 1 }\nawait fetch('http://x')",
+      "try { log(1) } catch (Bun) { log(Bun) }\nBun.spawn(['ls'])",
+      "function f() { const inner = 1 }\nlog(inner)",
+      "for (const item of args.entries) { log(item) }\nlog(item)",
+      "const Math = { max: () => 1 }",
+      "const f = (JSON) => JSON",
+      "const { fetch } = args",
+      "total = 1",
+    ])
+  })
+
+  // The runtime may call a built-in later with options of its own, so none may be changed or aliased.
+  test("refuses a script that changes, aliases or hands on a built-in or its input", async () => {
+    await expectRefusedBeside([
+      "Math.max = () => 1",
+      "budget.total = 0",
+      "budget.raise(10)",
+      "const b = budget\nlog(b.total)",
+      "Object.assign(Math, { max: (a) => a })",
+      "Object.defineProperty(Math, 'max', { value: 1 })",
+      "Object.freeze(JSON)",
+      "const o = Math\no.max = () => 1",
+      "const { assign } = Object\nassign(Math, {})",
+      "log([Math])",
+      "const f = () => Math\nf()",
+      "const stringify = JSON.stringify\nlog(stringify(1))",
+      "log(['1'].map(JSON.parse))",
+      "Promise.resolve(1).then(log)",
+      "const m = args.entries.map\nlog(m)",
+      "const xs = [1]\nlog([2].map((x) => x, xs))",
+      "log(Array.from([1], (x) => x, args))",
+      "args.entries = []",
+      "const f = (row) => { row.done = true }\nf(args)",
+      "let o = {}\no = Math\no.max = 1",
+      "try { log(1) } catch (e) { e.stack = 'x' }",
+      "log.call(null, 1)",
+      "args.entries.run()",
+    ])
+  })
+
+  // Only a closed set of syntax is read, so one construct of each kind shows the rest is refused.
+  test("refuses syntax it does not read and for code it cannot parse", async () => {
+    await expectRefusedBeside([
+      "const r = /a+/g\nlog(r)",
+      `const r = /"/\n${start('"other:x"')}\n// "`,
+      "log`x`",
+      "const m = new Map()",
+      "log(this)",
+      "class A {}",
+      "const o = { a() { return 1 } }",
+      "function* g() { yield 1 }",
+      "outer: for (const x of args.entries) { break outer }",
+      "delete args.entries",
+      'const o = { ["a"]: 1 }',
+      "with (args) { log(entries) }",
+      "export const other = 1",
+      'const x = "abc',
+      "/* abc",
+      "}",
+      "foo(",
+      `// note${String.fromCharCode(0x2028)}${start('"other:x"')}`,
+    ])
+    await expectRefused(
+      LOOKALIKES.map((code) =>
+        script(
+          GOOD,
+          `await${String.fromCharCode(code)}agent("p", { agentType: "general-purpose" })`,
+        ),
+      ),
+    )
+  })
+
+  test("refuses a meta that is not a literal, and for a script that starts no agent", async () => {
+    await expectRefused([
+      `export const meta = { name: String(1), description: 'd' }\n${GOOD}`,
+      `export const meta = { ...args }\n${GOOD}`,
+      `export let meta = {}\n${GOOD}`,
+      `export const other = {}\n${GOOD}`,
+      "",
+      script("return 1"),
+      script(`// ${GOOD}`),
+    ])
+  })
+
+  test("refuses, and does not fail, for scripts that nest too deep", async () => {
+    const open = "`$" + "{"
+    const close = "}`"
+    for (const nested of [
+      `${open.repeat(20000)}x${close.repeat(20000)}`,
+      `${"(".repeat(20000)}x${")=>".repeat(20000)}`,
+      `${"(".repeat(100000)}${")".repeat(100000)}`,
+    ])
+      expect(await refusalOf(script(GOOD, nested))).toBeString()
   })
 })
 
@@ -75,7 +314,7 @@ describe("the workflow check refuses scripts that could hang or exhaust memory",
     ["padding to a width from data", "'x'.padStart(args.width)"],
     [
       "an async function that starts agents again",
-      "async function f() { await agent('p', { agentType: 'holyagent:default-writer' }); return f() }\nawait f()",
+      "async function f() { await agent('p', { agentType: 'default-writer' }); return f() }\nawait f()",
     ],
     ["two functions that call each other", "function f() { g() }\nfunction g() { f() }\nf()"],
     ["an arrow function that calls itself", "const f = () => f()\nf()"],
@@ -149,15 +388,15 @@ describe("the workflow check refuses scripts that could hang or exhaust memory",
     ["short repeats and padding", "log('=-'.repeat(500), '7'.padStart(2, '0'), 'a'.padEnd(10))"],
     [
       "a prompt builder that names its argument twice, for each id of a list",
-      "const p = (id) => 'Assignment: ' + id + '. Read /briefs/' + id + '.md'\nconst done = []\nawait parallel(['a', 'b'].map((id) => () => agent(p(id), { agentType: 'holyagent:default-writer', label: id }).then(() => done.push(id))))",
+      "const p = (id) => 'Assignment: ' + id + '. Read /briefs/' + id + '.md'\nconst done = []\nawait parallel(['a', 'b'].map((id) => () => agent(p(id), { agentType: 'default-writer', label: id }).then(() => done.push(id))))",
     ],
     [
       "writers and their reviewers in a pipeline",
-      "const r = await pipeline(args.entries, (e) => agent(`Do ${e.id}: ${e.prompt}`, { agentType: 'holyagent:default-writer', model: e.model, effort: e.effort, label: e.id }), (report, e) => agent('Review ' + e.id + ': ' + report, { agentType: 'holyagent:default-reader' }).then((review) => ({ id: e.id, report, review })))\nlog(r.filter((x) => x !== undefined).map((x) => x.id))",
+      "const r = await pipeline(args.entries, (e) => agent(`Do ${e.id}: ${e.prompt}`, { agentType: 'default-writer', model: e.model, effort: e.effort, label: e.id }), (report, e) => agent('Review ' + e.id + ': ' + report, { agentType: 'default-reader' }).then((review) => ({ id: e.id, report, review })))\nlog(r.filter((x) => x !== undefined).map((x) => x.id))",
     ],
     [
       "a helper called in sequence, and later stages over its results",
-      "const start = (id, prompt) => agent(prompt, { agentType: 'holyagent:default-writer', label: id })\nconst results = []\nfor (const e of args.entries) { results.push(await start(e.id, e.prompt)) }\nconst [first, ...others] = results\nlog(first, Math.max(1, others.length))",
+      "const start = (id, prompt) => agent(prompt, { agentType: 'default-writer', label: id })\nconst results = []\nfor (const e of args.entries) { results.push(await start(e.id, e.prompt)) }\nconst [first, ...others] = results\nlog(first, Math.max(1, others.length))",
     ],
     [
       "an array copied from data and settled agents",
@@ -175,26 +414,18 @@ describe("the workflow check refuses scripts that could hang or exhaust memory",
   })
 })
 
-describe("the Pi mode checks the meta fragment and the program the package runs", () => {
+describe("the workflow check reads the meta fragment and the program the package runs", () => {
   // The package evaluates a fragment cut from the source by pattern, on the host thread, where
   // `this.constructor.constructor` reaches `process`, and compiles the script as a classic script.
-  const SPECIALISTS = new Set(["worker-implementation"])
-  const PI_AGENT = "await agent('p', { agentType: 'worker-implementation' })"
   const PAYLOAD = '{ description: this.constructor.constructor("return process")() }'
   const OBJECT = '{ name: "a", description: "d" }'
-
-  const piRefusal = (script: string) =>
-    Effect.runPromise(workflowRefusal(script, SPECIALISTS, "pi"))
-  /** The refusal of a script made of the lines under the Pi mode, with meta and a vetted agent(). */
-  const piLines = (...lines: ReadonlyArray<string>) =>
-    piRefusal([META, ...lines, PI_AGENT].join("\n"))
 
   test.each<readonly [string, string]>([
     ["a block comment", `export const meta = /* ${PAYLOAD} */ ${OBJECT}`],
     ["a line comment", `export const meta = // ${PAYLOAD}\n${OBJECT}`],
     ["a block comment with a nested brace", `export const meta = /* { { */ ${PAYLOAD}`],
   ])("refuses the meta fragment the package cuts from %s", async (_label, line) => {
-    expect(await piRefusal(`${line}\n${PI_AGENT}`)).toContain("`meta`")
+    expect(await refusalOf(`${line}\n${AGENT}`)).toContain("`meta`")
   })
 
   test.each<readonly [string, string]>([
@@ -208,40 +439,38 @@ describe("the Pi mode checks the meta fragment and the program the package runs"
     ["a regex", '{ name: "a", description: /x/ }'],
     ["an arrow function", '{ name: "a", description: () => 1 }'],
   ])("refuses a meta that holds %s", async (_label, object) => {
-    expect(await piRefusal(`export const meta = ${object}\n${PI_AGENT}`)).toContain("`meta`")
+    expect(await refusalOf(`export const meta = ${object}\n${AGENT}`)).toContain("`meta`")
   })
 
   test("refuses a script whose meta line is missing or repeated", async () => {
-    expect(await piRefusal(PI_AGENT)).toContain("export const meta")
-    expect(await piRefusal(`/*\n${META}\n*/\n${META}\n${PI_AGENT}`)).toContain("more than one")
+    expect(await refusalOf(AGENT)).toContain("export const meta")
+    expect(await refusalOf(`/*\n${META}\n*/\n${META}\n${AGENT}`)).toContain("more than one")
   })
 
   test("allows a meta of literals, wherever the comments around it stand", async () => {
-    expect(await piRefusal(`${META}\n${PI_AGENT}`)).toBeUndefined()
+    expect(await refusalOf(`${META}\n${AGENT}`)).toBeUndefined()
     expect(
-      await piRefusal(
-        `export const meta = /* the meta */ { name: "a", "description": 'd', n: 1, ok: true, none: null, phases: [{ title: "t", detail: "a}b" }] }\n${PI_AGENT}`,
+      await refusalOf(
+        `export const meta = /* the meta */ { name: "a", "description": 'd', n: 1, ok: true, none: null, phases: [{ title: "t", detail: "a}b" }] }\n${AGENT}`,
       ),
     ).toBeUndefined()
-    expect(
-      await piRefusal(`export const meta = // the meta\n${OBJECT}\n${PI_AGENT}`),
-    ).toBeUndefined()
+    expect(await refusalOf(`export const meta = // the meta\n${OBJECT}\n${AGENT}`)).toBeUndefined()
     // The line is the package's meta wherever it stands; what it evaluates is the vetted literal.
-    expect(await piRefusal(`const text = \`\n${META}\n\`\n${PI_AGENT}`)).toBeUndefined()
+    expect(await refusalOf(`const text = \`\n${META}\n\`\n${AGENT}`)).toBeUndefined()
   })
 
   test("reads the script as a classic script, so an HTML-like comment hides what it hides", async () => {
     // In a classic script `<!--` and a line-leading `-->` start a comment; the function declared on
     // the commented line does not exist, so `workflow` is a global of the worker, not of the script.
     expect(
-      await piLines(
+      await refusal(
         "let n = 0",
         "n <!--n; function workflow() { return 1 }",
         'await workflow({ scriptPath: "x.js" })',
       ),
     ).toContain("workflow")
     expect(
-      await piLines(
+      await refusal(
         "--> function workflow() { return 1 }",
         'await workflow({ scriptPath: "x.js" })',
       ),
@@ -257,13 +486,13 @@ describe("the Pi mode checks the meta fragment and the program the package runs"
   ])(
     "refuses a function declared in %s, which a classic script hoists out of it",
     async (_l, text) => {
-      expect(await piLines(text)).toContain("declares a function inside a block")
+      expect(await refusal(text)).toContain("declares a function inside a block")
     },
   )
 
   test("allows functions declared at the top of the script and of a function", async () => {
     expect(
-      await piLines(
+      await refusal(
         "function one(n) { return n + 1 }",
         "function two(n) { function inner(m) { return one(m) }\nreturn inner(n) }",
         "log(two(1))",
@@ -272,16 +501,16 @@ describe("the Pi mode checks the meta fragment and the program the package runs"
   })
 
   test("refuses a script that closes the wrapper the package puts around it", async () => {
-    expect(await piLines("})", "log(1)", ";(async () => {")).toContain("wrapper")
+    expect(await refusal("})", "log(1)", ";(async () => {")).toContain("wrapper")
   })
 
-  test("applies the rules of the Claude check to the program, with bare names", async () => {
+  test("takes only the names of the specialists, and wants one", async () => {
     expect(
-      await piRefusal(`${META}\nawait agent('p', { agentType: 'holyagent:default-writer' })`),
+      await refusalOf(`${META}\nawait agent('p', { agentType: 'holyagent:default-writer' })`),
     ).toBeString()
-    expect(await piRefusal(`${META}\nawait agent('p', { agentType: 'other' })`)).toBeString()
-    expect(await piRefusal(`${META}\nlog(1)`)).toContain("starts no agent")
-    expect(await piRefusal(`${META}\nawait Date.now()\n${PI_AGENT}`)).toBeString()
+    expect(await refusalOf(`${META}\nawait agent('p', { agentType: 'other' })`)).toBeString()
+    expect(await refusalOf(`${META}\nlog(1)`)).toContain("starts no agent")
+    expect(await refusalOf(`${META}\nawait Date.now()\n${AGENT}`)).toBeString()
   })
 })
 

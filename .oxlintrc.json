@@ -144,7 +144,6 @@
         "pkg/core/tests/revocation.test.ts",
         "pkg/core/tests/shell.test.ts",
         "pkg/integrations/claude/src/launch.ts",
-        "pkg/integrations/claude/tests/hook-locks.test.ts",
         "pkg/integrations/claude/tests/hooks.test.ts",
         "pkg/integrations/pi/publishing.test.ts",
         "pkg/integrations/pi/src/bash.ts",

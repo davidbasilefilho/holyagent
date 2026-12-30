@@ -37,14 +37,14 @@ const reportedAgent = (details: unknown): string | undefined =>
     : undefined
 
 /**
- * Registers the launch record, the Pi counterpart of the Claude `agent-launch` hook. When the
- * launch tool (`agent`) returns for a prompt that came from `assignment dispatch`, it records the
- * launched agent as `pi:<agent-id>` through the same code as the Claude hook, and adds one line to
- * the result that says so; when the launch cannot be recorded the line says why and what the root
- * does about it. A launch that is not a dispatched Assignment's, a failed launch, a `resume`
- * (recorded by hand, as a Claude `SendMessage` is), a specialist's session and a session with
- * HolyAgent switched off leave the result alone. The handler never throws into Pi: anything it
- * cannot handle leaves no line, and the root records by hand when no line says the launcher did.
+ * Registers the launch record. When the launch tool (`agent`) returns for a prompt that came from
+ * `assignment dispatch`, it records the launched agent as `pi:<agent-id>` through the code a T3
+ * Code thread records itself with, and adds one line to the result that says so; when the launch
+ * cannot be recorded the line says why and what the root does about it. A launch that is not a
+ * dispatched Assignment's, a failed launch, a `resume` (recorded by hand, as a Claude `SendMessage`
+ * is), a specialist's session and a session with HolyAgent switched off leave the result alone. The
+ * handler never throws into Pi: anything it cannot handle leaves no line, and the root records by
+ * hand when no line says the launcher did.
  */
 export const registerLaunchRecord = (pi: ExtensionAPI, options: LaunchRecordOptions): void => {
   pi.on("tool_result", (event, ctx) => {

@@ -17,7 +17,7 @@ Many choices come from **the HolyClaude audit** (one long session: 299 specialis
 
 ### Ten base agents instead of 18 fixed roles
 
-Claude Code, Pi, Codex, and `agy` all share ten base agents: four kinds (`reader`, `writer`, `visual`, `inspector`) across up to three tiers (`light`, `default`, `heavy`; `visual` and `inspector` have no `light` tier). Role-specific procedures moved into the `methods` skill (referenced by path in briefs so specialists avoid discovery overhead), cutting repeated prompt text.
+Claude Code, Pi, Codex, and `agy` all share ten base agents: four kinds (`reader`, `writer`, `visual`, `inspector`) across up to three tiers (`light`, `default`, `heavy`; `visual` and `inspector` have no `light` tier). A reader and an inspector also carry a short section on reviewing; the brief says the rest of what a role needs.
 
 - Capability is the boundary: `Reviewer.visual` always runs as an `inspector` so a reviewer cannot modify what it judges.
 - Legacy per-role aliases were removed to save per-session context (existing state records still load).
@@ -74,21 +74,20 @@ Settings must exist before session startup (hooks cannot alter a live session's 
 - **A native program in Blood:** hooks and commands run many times in a session, and each one started Bun. On Linux x64, a session start fell from 89 to 4 ms and a waiting `lease run` from about 40 to 4 MB of memory. Parts move over one at a time, and tests hold both versions to the same answers, so JavaScript stays the fallback ([how it starts](../maintain/aot-builds.md)).
 - **Linux and macOS on Apple silicon only:** Windows and Intel macOS were dropped in 0.6.0, because every platform branch would have had to be written and tested again in Blood.
 - **One provider per Pi session:** choosing among providers inside a session by evidence, price, quota, and cache was a lot of code for few setups. T3 Code still picks the provider of each specialist.
-- **A daily cleanup that keeps what is in doubt:** it removes only merged work trees that agents made and folders that tools make again. An early version that also removed clones and pushed branches could lose work, so those parts were taken out.
+- **A daily cleanup that keeps what is in doubt:** it removes only merged work trees that agents committed in and folders that tools make again. An early version that also removed clones and pushed branches could lose work, so those parts were taken out.
 
 ## Hooks
 
 - **No broad Bash/file-write guard:** HolyClaude ran 11,949 hook processes (1,456 s) with ~78% false denials (`mechanisms-3`). Replaced by instructions (`vcs commit`, no unauthorized force-push).
 - **No destructive-Git confirmation hook:** removed from 0.5.1 dev builds because it stalled authorized work; use Claude Code `permissions.ask` if desired.
-- **Narrow launch tracking only:** replaced noisy start/stop watcher hooks (1,281 starts / 326 s, `mechanisms-4`) with lock-free `agent-launch`.
-- **On-the-spot AST-checked workflows:** inline scripts parsed with `acorn` skip prompts only for plain specialist calls (`cache-reuse-7`).
+- **As few hooks as possible:** each hook costs every session time and can fail, so only what must happen at a moment of its own stays one. In 0.6.7, `vcs commit` took over the note of a work tree, `vcs pr` the facts about who else has the pull request in hand, and `assignment close --from-agent` the record of a launch. Claude Code's own permission question replaced the approval of workflow scripts.
 
 ## Git, pull requests, and state
 
 - **Commits via `holyagent-cli vcs`:** strips AI attribution and refuses agent/user prose (`stacks-vcs-4`); removed GitHub API committing due to cloud blocks and signature drift.
 - **Claude Code's built-in git instructions stay on:** avoids mutating non-HolyAgent sessions; root rules explicitly govern where they differ.
 - **One reason per PR, stacked only when dependent:** keeps PRs mergeable and avoids floods of tiny PRs while still supporting stacks (`2026-12-19`).
-- **`delivery` owns end-to-end delivery:** merges only on explicit user approval (`stacks-vcs-6`).
+- **One skill, `commits-and-pull-requests`, covers delivery to the end:** merges only on explicit user approval (`stacks-vcs-6`).
 - **Cloud sessions keep the assigned checkout clean:** work happens in worktrees so the claude.ai panel shows no stray diff.
 - **Three state modes (`branch`, `work`, `local`):** eliminates record-only commits on work branches (328 of 397 HolyClaude commits, `stacks-vcs-1`). Unset defaults to `local` so nothing creates/pushes branches unasked; root selects automatically only from clear repo signals.
 

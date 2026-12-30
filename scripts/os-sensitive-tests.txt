@@ -63,7 +63,6 @@ pkg/core/tests/migration-files-publish.test.ts
 pkg/core/tests/migration-worktrees.test.ts
 pkg/core/tests/revocation.test.ts
 pkg/runtime/tests/state-hook-locks.test.ts
-pkg/integrations/claude/tests/hook-locks.test.ts
 pkg/integrations/claude/tests/aot.test.ts
 # The rest of these two files is hook logic that does not depend on the OS.
 pkg/integrations/claude/tests/hooks.test.ts :: the hooks as the host runs them

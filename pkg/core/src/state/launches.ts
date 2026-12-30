@@ -14,9 +14,9 @@ import { hasCode, io, readText, commitFile, encodeJson } from "./files.ts"
 import { localFile } from "./layout.ts"
 import { ensureLocalDirectory } from "./local.ts"
 
-// A launch hook runs while other agents are launching and committing, and the state lock is held
-// across each state commit, so a hook that waited for the lock could be killed first. It writes a
-// note instead: one file per Assignment under `local/launches`, made through a rename like every
+// A launch is recorded by a hook of its host while other agents are launching and committing, and the
+// state lock is held across each state commit, so one that waited for the lock could be killed
+// first. It writes a note instead: one file per Assignment under `local/launches`, made through a rename like every
 // state file, so it needs no lock. Every read of the state lays the notes over the Assignments they
 // name, as if the launch had been recorded, and the next transition that holds the lock writes
 // them into the records and removes them.

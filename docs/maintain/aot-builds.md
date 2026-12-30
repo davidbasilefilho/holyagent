@@ -11,7 +11,7 @@ Without a matching build, the plain JavaScript runs with the same output. Codex 
 
 | Caller            | Answered in Blood                                                                                                                                                                                                 |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Code hooks | `session-start`, `root-rules`, `push-check`, `stop-reminder`, `work-tree`                                                                                                                                         |
+| Claude Code hooks | `session-start`, `root-rules`, `stop-reminder`                                                                                                                                                                    |
 | `holyagent-cli`   | `status`, `reconcile`, `plan`, `intent`, `assignment`, `hillclimb`, `state`, `note`, `vcs`, `lease`, `machine`, `settings`, and `telemetry usage`                                                                 |
 | `holyagent`       | `setup claude`, with its preview and its undo, where the Claude Code plugin has downloaded the same build                                                                                                         |
 | Pi's native tools | The same operations, through `holyagent operation pi <name>`                                                                                                                                                      |
@@ -27,7 +27,7 @@ What it does not know, such as help, a wrong call, a dispatch with the council o
 
 ## Startup and fallback
 
-`pkg/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `workflow-hook.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
+`pkg/integrations/claude/src/launch.ts` generates the small launcher for `scripts/hook.js`, `root-rules.js`, `holyagent.js`, and `holyagent-cli.js`. It checks local file stats only (no network, no reads), replacing itself with `bun --aot-program-file <build>` when a verified `.ok` build exists, and otherwise loading `<name>.bundle.js`.
 
 The program in Blood starts through `scripts/start-hook.sh` (hooks) and the wrapper `scripts/holyagent-cli` (commands). Both find it with `scripts/native.sh`, which looks at local files only and starts no process. With an `.ok` file for this system, the program runs and receives the JavaScript command for what it cannot answer; otherwise that command runs. It does not depend on the version of Bun or on `BUN_OPTIONS`. A damaged program is found and removed at the next session start.
 

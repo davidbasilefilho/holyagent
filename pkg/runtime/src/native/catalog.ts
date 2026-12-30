@@ -318,13 +318,8 @@ export const CAPABILITIES: Readonly<Record<string, Capability>> = {
   },
   "hook session-start": hook,
   "hook root-rules": hook,
-  "hook agent-launch": hook,
-  "hook cloud-child": hook,
   "hook stop-reminder": hook,
   "hook commit-msg": hook,
-  "hook workflow": hook,
-  "hook push-check": hook,
-  "hook work-tree": hook,
 }
 
 /** A denied or unknown native operation. */

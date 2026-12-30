@@ -99,7 +99,7 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   "pkg/core/src/state/t3-providers.ts": { count: 3, reason: HOST_FILE },
   "pkg/core/src/state/unrecorded.ts": { count: 2, reason: HOST_FILE },
   "pkg/core/src/usage/agy-thread.ts": { count: 1, reason: HOST_FILE },
-  "pkg/core/src/usage/claude-agent.ts": { count: 3, reason: HOST_FILE },
+  "pkg/core/src/usage/claude-agent.ts": { count: 5, reason: HOST_FILE },
   "pkg/core/src/vcs/github.ts": { count: 3, reason: TOOL_OUTPUT },
   "pkg/core/src/vcs/settings-notice.ts": { count: 1, reason: PARTIAL },
   "apps/designbench-app/scripts/deploy.ts": { count: 2, reason: TOOL_OUTPUT },
@@ -111,7 +111,6 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
   },
   "pkg/runtime/src/cli/args.ts": { count: 1, reason: CALLER },
   "pkg/runtime/src/cli/claude-plan.ts": { count: 1, reason: TOOL_OUTPUT },
-  "pkg/runtime/src/cli/cloud-children.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/cli/config.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/cli/context.ts": { count: 1, reason: LEAF },
   "pkg/runtime/src/cli/core.ts": { count: 1, reason: LEAF },
@@ -120,12 +119,10 @@ const OPEN_DECODES: Readonly<Record<string, Allowed>> = {
     reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "pkg/runtime/src/cli/hook.ts": {
-    count: 3,
-    reason:
-      "reads a hook payload and what a tool of T3 Code answered, to which each adds fields between versions",
+    count: 1,
+    reason: "reads a hook payload, to which the host adds fields between versions",
   },
   "pkg/runtime/src/cli/public-maintenance.ts": { count: 1, reason: TOOL_OUTPUT },
-  "pkg/runtime/src/cli/push-hook.ts": { count: 1, reason: TOOL_OUTPUT },
   "pkg/runtime/src/cli/root-rules-hook.ts": {
     count: 1,
     reason: "reads a line of the host's transcript, whose other fields are the host's own",
@@ -232,7 +229,6 @@ const DIRECT_SPAWNS: Readonly<Record<string, string>> = {
   "pkg/core/tests/shell.test.ts": ONE_SHOT,
   "pkg/integrations/claude/src/launch.ts":
     "runs before every hook and command, where loading spawnProcess and the Effect it brings would cost more than the start it saves",
-  "pkg/integrations/claude/tests/hook-locks.test.ts": ONE_SHOT,
   "pkg/integrations/claude/tests/hooks.test.ts": ONE_SHOT,
   "pkg/integrations/pi/publishing.test.ts": ONE_SHOT,
   "pkg/integrations/pi/src/bash.ts": `${STREAMS}; the child is the shell of Pi's bash tool, which runs command text the model chose through a shell, as that tool is for`,

@@ -132,19 +132,6 @@ pub fn is_own_agent(name: str) -> bool {
     name is "default-inspector" | "default-reader" | "default-visual" | "default-writer" | "explorer-lookup" | "explorer-map" | "explorer-trace" | "heavy-inspector" | "heavy-reader" | "heavy-visual" | "heavy-writer" | "librarian-lookup" | "librarian-research" | "light-reader" | "light-writer" | "reviewer-artifact" | "reviewer-audit" | "reviewer-code" | "reviewer-security" | "reviewer-testing" | "reviewer-visual" | "worker-debugging" | "worker-implementation" | "worker-integration" | "worker-mechanical" | "worker-operations" | "worker-validation" | "worker-visual"
 }
 
-/// The files of the skill `methods` that a role works by, without their extension.
-pub fn methods_of(role: state.RoleTask) -> Vec<str> {
-    match role {
-        .ExplorerMap | .ExplorerLookup | .ExplorerTrace | .LibrarianLookup | .LibrarianResearch | .WorkerMechanical | .WorkerImplementation | .WorkerIntegration | .WorkerDebugging => []
-        .WorkerOperations | .WorkerValidation => ["operations"]
-        .WorkerVisual => ["visual"]
-        .ReviewerVisual => ["visual", "reviewing"]
-        .ReviewerCode | .ReviewerTesting | .ReviewerAudit => ["code-review", "reviewing"]
-        .ReviewerSecurity => ["security-review", "reviewing"]
-        .ReviewerArtifact => ["reviewing"]
-    }
-}
-
 /// What a brief for Pi starts with, for a role that has a prompt of its own there.
 pub fn first_pass(role: state.RoleTask) -> Option<str> {
     match role {

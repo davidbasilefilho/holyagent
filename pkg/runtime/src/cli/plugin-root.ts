@@ -39,16 +39,3 @@ export const putOnPath = (env: Call["env"]) => {
     ),
   )
 }
-
-/**
- * The folder of the plugin's method references, which a brief sends a specialist to by path;
- * undefined when the plugin is not found or holds none, and the brief then names no method file.
- */
-export const methodsFolder = (call: Pick<Call, "env">): Effect.Effect<string | undefined> =>
-  Effect.gen(function* () {
-    const root = yield* claudeRootOf(call)
-    if (root === undefined) return undefined
-    const folder = join(root, "skills", "methods", "references")
-    const present = yield* Effect.promise(() => fileExists(join(folder, "reviewing.md")))
-    return present ? folder : undefined
-  })

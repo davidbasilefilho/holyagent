@@ -3,12 +3,14 @@ import { join, resolve } from "node:path"
 
 import { briefNow } from "@holyagent/core/domain/aim.ts"
 import { findAssignment } from "@holyagent/core/domain/project.ts"
+import { routeFor } from "@holyagent/core/domain/route.ts"
 import {
   type DispatchedTask,
   specialistDenial,
   stripWorkTreeLine,
   t3ChildThread,
   t3DispatchedTask,
+  t3Target,
 } from "@holyagent/core/domain/t3.ts"
 import {
   readDispatchNote,
@@ -60,8 +62,8 @@ export const threadTask = (env: Env): Effect.Effect<DispatchedTask | undefined> 
 }
 
 /**
- * Records this specialist thread on its Assignment when nothing has recorded it yet, so the thread
- * does not overwrite richer model or effort metadata that `agent-launch` already saved.
+ * Records this specialist thread on its Assignment when nothing has recorded it yet, so a record
+ * that has its model and effort stays as it is.
  */
 const recordThreadLaunch = (
   thread: string,
@@ -77,9 +79,13 @@ const recordThreadLaunch = (
     const snapshot = yield* readOpenState(directory)
     const found = yield* findAssignment(snapshot.project, task.assignmentId)
     if (found.specialist?.agentId === thread) return
+    // Dispatch gave the thread the model and the effort of its tier.
+    const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier)
     yield* recordedLaunch({
       prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
       type: task.agent,
+      model,
+      effort: Object.values(options ?? {})[0],
       agentId: thread,
       host,
       cwd: folder,

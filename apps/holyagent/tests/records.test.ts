@@ -445,6 +445,13 @@ test("records a pull request on the Intent in use", async () => {
     ])
       said.push(await start(command, line.words, {}))
     const ids = [...(said[0]?.stdout ?? "").matchAll(ID)].map(([, id = ""]) => id)
+    expect(said.map(({ stdout }) => stdout.includes("labels: hold"))).toEqual([
+      false,
+      false,
+      true,
+      false,
+      false,
+    ])
     return steady({ said, calls: await readFile(join(root, "gh-calls"), "utf8") }, ids)
   }
   const javascript = await after("JavaScript")

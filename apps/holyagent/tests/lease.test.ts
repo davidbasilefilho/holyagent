@@ -109,7 +109,8 @@ const run = async (command: ReadonlyArray<string>, { words, files, env }: Call) 
 const steady = ({ said, took }: Awaited<ReturnType<typeof run>>): unknown => {
   const [own = "", machine = ""] = said.stdout.split(/(?=^busyCores)/m)
   const stdout = own + machine.replaceAll(/\d+(?:\.\d+)?/g, "N")
-  const stderr = said.stderr.replace(/used [\d.]+ of/, "used N of")
+  // What else the machine did while a program measured is said only when it was enough to matter.
+  const stderr = said.stderr.replace(/^holyagent: other programs used .*\n/m, "")
   const text = times(JSON.stringify({ ...said, stdout, stderr }), (time) => {
     const into = (time - START) % 30_000
     return into <= took ? time - into : time

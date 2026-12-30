@@ -48,13 +48,6 @@ const wholeText = (path: string, answer: Step & { readonly content: string }) =>
       )
     : Effect.succeed(answer.content)
 
-/** The last answer in a transcript of `agy`; undefined when it holds none. */
-export const lastAgyAnswer = (path: string) =>
-  Effect.gen(function* () {
-    const answer = (yield* readSteps(path)).findLast(isAnswer)
-    return answer === undefined ? undefined : yield* wholeText(path, answer)
-  })
-
 /**
  * The report in one transcript, when its first message handed the thread the Assignment at `since`
  * or later and the agent is not working now. The last answer with an `evidence:` block comes before
@@ -80,9 +73,8 @@ const reportIn = (path: string, assignmentId: string, since: number) =>
 
 /**
  * The final report of the `agy` thread T3 Code opened for an Assignment started at `startedAt`,
- * read from the conversations T3 Code keeps for its Antigravity accounts. It serves a thread that
- * saved no report, because the account has no HolyAgent plugin or an older one without the Stop
- * hook. Undefined when there is no such thread or it has not finished; it never fails.
+ * read from the conversations T3 Code keeps for its Antigravity accounts. Such a thread saves no
+ * report itself. Undefined when there is no such thread or it has not finished; it never fails.
  */
 export const agyThreadReport = (
   env: Env,

@@ -6,10 +6,9 @@ export const T3_RULES: string = source.trim()
 /** How each part of the rules that holds under Pi opens, in order. */
 const PI_PARTS = [
   "# T3 Code",
-  "You are working inside",
-  "## Visuals",
-  "Show a drawn or interactive",
-  "- **Browser and devices**",
+  "You are the root agent inside",
+  "## Answers and visuals",
+  "The person understands most answers",
 ]
 
 /**

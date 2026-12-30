@@ -1,6 +1,6 @@
 import { VCS_COMMANDS } from "../vcs/commands.ts"
 import { adaptAgentInput, agentInputHelp } from "./agent-input.ts"
-import { AGY_SESSION_START, AGY_STOP, AGY_TOOL_GATE } from "./agy-session-hook.ts"
+import { AGY_SESSION_START, AGY_TOOL_GATE } from "./agy-session-hook.ts"
 import { ASSIGNMENT_COMMANDS } from "./assignment.ts"
 import { CODEX_CLOUD_SETUP } from "./codex-cloud.ts"
 import type { Profile } from "./engine.ts"
@@ -47,7 +47,6 @@ export const AGENT_COMMANDS: ReadonlyArray<Command> = [
   SETUP_STATUS,
   AGY_SESSION_START,
   AGY_TOOL_GATE,
-  AGY_STOP,
 ]
 
 /** What the agent CLI runs: its commands and the adapters of its flag input. */
