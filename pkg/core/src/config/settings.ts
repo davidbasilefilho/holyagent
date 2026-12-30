@@ -239,6 +239,10 @@ const DESCRIPTIONS: ReadonlyArray<readonly [string, string]> = [
     "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it",
   ],
   [
+    "claude.heavyEffort",
+    "How much Claude thinks in a specialist dispatched as heavy: low, medium, high or xhigh; medium by default, and only your own config decides it",
+  ],
+  [
     "pi.enable",
     "Whether the Pi integration is enabled (true or false); false takes back what its setup recorded, and doctor and setup skip it",
   ],

@@ -123,12 +123,12 @@ priv fn Context.prepare(
         }
     }
     let model: Option<ModelChoice> = .None
-    if !is_in_thread && context.host == .Claude { model = .Some(ModelChoice { model: role.tier().model(), effort: role.tier().effort() }) }
+    if !is_in_thread && context.host == .Claude { model = .Some(ModelChoice { model: role.tier().model(), effort: route.claude_effort(role, config.heavy_effort) }) }
     if on_pi is .Some(launch) && config.pi.is_on { model = .Some(ModelChoice { model: launch.model.clone(), effort: launch.effort.clone() }) }
     let taken = if chosen.place is .Some(found) { found.name.clone() } else { state.word_of(chosen.host) }
     let start = state.Start { host: chosen.host.in_records(), intended_launch: if config.pi.profile.is_some() { on_pi } else { .None } }
     (.Go(start), .Some(Launch {
-        target: if is_in_thread { .Some(chosen.target(context.host, role, it.name)) } else { .None }
+        target: if is_in_thread { .Some(chosen.target(context.host, role, it.name, config.heavy_effort)) } else { .None }
         offered: if places.is_empty() { .None } else { .Some(Offered { places, taken, reason: chosen.reason.clone() }) }
         why: .None
         agent: it.name.clone(), note: it.note.clone(), model, where, records_root: place.root.clone(), brief_path, prompt: std.text.join(prompt, "\n")

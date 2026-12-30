@@ -7974,7 +7974,11 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
   decode: transform(withProviderRoutes),
   encode: transform((pi) => pi)
 })), {});
-var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var ClaudeSection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  heavyEffort: defaulted(Effort, TIER_EFFORTS.heavy),
+  ...INTEGRATION_OVERRIDES
+}), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var AgySection = defaulted(Struct({
   enable: defaulted(Enabled, true),

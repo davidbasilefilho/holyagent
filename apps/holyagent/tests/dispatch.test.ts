@@ -305,6 +305,11 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
         ...dispatch("Explorer.lookup", "--provider agy"),
         files: { [AGY_PLUGIN]: '{"version":"0.6.5-dev.1"}' },
       },
+      // How much heavy work thinks on Claude is the person's to set.
+      {
+        ...dispatch("Reviewer.security", "--provider claude"),
+        files: { "../home/.holyagent/config.json": '{"claude":{"heavyEffort":"low"}}' },
+      },
     ],
     "local",
   )
@@ -313,6 +318,7 @@ test("in a thread of T3 Code, by the room of each plan", async () => {
     const line = /^prompt: (.+)$/m.exec(out)?.[1] ?? ""
     return line.startsWith('"') ? (JSON.parse(line) as string) : line
   }
+  expect(told.at(-1)?.stdout).toContain("effort: low")
   // agy (with plugin) and claude get the one-line prompt; codex and unknown providers keep the longer one.
   expect(promptOf(1)).toMatch(
     /^Role: Worker\.mechanical \(holyagent-light-writer\)\. Assignment: assignment-/,

@@ -163,7 +163,7 @@ export const T3_OTHER_MODELS: Readonly<
 /**
  * Where `delegate_task` runs an agent of `tier` on `host`. The provider is named only when it is
  * not the calling thread's own, whose account the child then keeps. `profile` is what a Codex agent
- * profile pins, since Codex's models come from there.
+ * profile pins, since Codex's models come from there, or the effort the person set for Claude.
  */
 export const t3Target = (
   host: T3Host,
@@ -174,7 +174,7 @@ export const t3Target = (
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier]
   const options =
     host === "claude"
-      ? { effort: TIER_EFFORTS[tier] }
+      ? { effort: profile.effort ?? TIER_EFFORTS[tier] }
       : host === "agy"
         ? { thought_level: "high" }
         : profile.effort === undefined

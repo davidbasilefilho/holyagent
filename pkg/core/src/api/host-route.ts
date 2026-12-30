@@ -205,8 +205,9 @@ export const hostRoute = (
 
 /**
  * The `target` a T3 Code thread of `caller` launches an agent on `host` with: the model and effort
- * of its tier, which for Codex are those of the installed profile. It never fails; what is not
- * known is left out, and T3 Code then takes the provider's own.
+ * of its tier, which for Codex are those of the installed profile, and for heavy work on Claude the
+ * effort the person set. It never fails; what is not known is left out, and T3 Code then takes the
+ * provider's own.
  */
 export const t3TargetFor = (
   host: T3Host,
@@ -217,5 +218,11 @@ export const t3TargetFor = (
 ): Effect.Effect<T3Target> =>
   (host === "codex"
     ? codexRoute(agent, env).pipe(Effect.orElseSucceed((): HostRoute => ({})))
-    : Effect.succeed<HostRoute>({})
+    : host === "claude" && tier === "heavy"
+      ? // Only the person's own file decides the setting, so no project folder is read.
+        loadConfig({ projectDirectories: [], env }).pipe(
+          Effect.map(({ claude }): HostRoute => ({ effort: claude.heavyEffort })),
+          Effect.orElseSucceed((): HostRoute => ({})),
+        )
+      : Effect.succeed<HostRoute>({})
   ).pipe(Effect.map((profile) => t3Target(host, caller, tier, profile)))

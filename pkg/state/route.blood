@@ -26,6 +26,11 @@ pub fn RoleTask.tier(role: RoleTask) -> Tier {
 /// The model a tier runs on in Claude Code.
 pub fn Tier.model(tier: Tier) -> str { if tier == .Light { "sonnet" } else { "opus" } }
 
+/// How much a model of Claude thinks.
+@derive(Copy, Eq, Show, std.Json)
+@std.Json(rename_all: "lowercase")
+pub enum Effort { Low, Medium, High, Xhigh }
+
 /// The effort a tier runs at in Claude Code when a launch names none.
 pub fn Tier.effort(tier: Tier) -> str { if tier == .Heavy { "medium" } else { "low" } }
 

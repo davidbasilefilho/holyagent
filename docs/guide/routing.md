@@ -35,6 +35,7 @@ Only security reviews (`Reviewer.security`) start at `heavy` by default. If the 
 
 ## Changing models and profiles
 
+- **Heavy work on Claude:** `claude.heavyEffort` sets the effort that dispatch gives a `heavy` specialist (`medium` by default). In T3 Code the thread is opened with it; in Claude Code itself dispatch prints it, and an agent launched without an effort keeps the one of its file.
 - **Root model:** in Claude Code, use `/model` for one session or set [`ANTHROPIC_DEFAULT_OPUS_MODEL`](usage.md#run-the-root-on-sonnet) in your settings. On Pi and T3 Code, setup fills the startup model once from `pi.routes.root` when unset, and keeps whatever you pick afterward.
 - **Per-role Pi override:** set `pi.routes.<row>.{provider,model,thinking}` in `~/.holyagent/config.json` or `.holyagent/config.json`.
 - **Routing profiles (`normal` and `fast`):** tune model choice for roughly ~$100/month vs. ~$20/month subscription budgets (they are routing preferences, not hard spending caps). Set `HOLYAGENT_ROUTING_PROFILE=normal` or `fast`, or set `pi.profile` on Pi (the environment variable takes precedence). `fast` leaves the root unchanged and moves heavy specialists to faster models or lower thinking.

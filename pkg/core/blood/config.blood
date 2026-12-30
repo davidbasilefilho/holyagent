@@ -4,6 +4,10 @@ namespace core
 @derive(Copy, std.Json)
 priv struct CouncilSection { enable: Option<bool> }
 
+@derive(Copy, std.Json)
+@std.Json(rename_all: "camelCase")
+priv struct ClaudeSection { heavy_effort: Option<state.Effort> }
+
 /// What the person pays for each plan, by the name of the place in T3 Code.
 @derive(std.Json)
 priv struct T3Section { plans: Option<Map<str, f64>> }
@@ -18,10 +22,11 @@ priv struct PiSection {
 }
 
 @derive(std.Json)
-priv struct ConfigFile { council: Option<CouncilSection>, t3: Option<T3Section>, pi: Option<PiSection> }
+priv struct ConfigFile { council: Option<CouncilSection>, t3: Option<T3Section>, claude: Option<ClaudeSection>, pi: Option<PiSection> }
 
-/// The person's file is asked alone for what is theirs to say: the plans, and the council.
-struct Config { plans: Map<str, f64>, pi: route.PiSettings }
+/// The person's file is asked alone for what is theirs to say: the plans, the effort of heavy work on Claude, and
+/// the council.
+struct Config { plans: Map<str, f64>, heavy_effort: Option<state.Effort>, pi: route.PiSettings }
 
 /// The config in `folder`, empty when it has none. One that this version does not read right is for the TypeScript to
 /// check.
@@ -29,7 +34,7 @@ priv fn file_in(folder: str) -> ConfigFile needs { std.sys.Fs } fails { NotHere 
     try {
         std.json.decode<ConfigFile>(std.sys.Fs.read_text(std.path.join(folder, ".holyagent/config.json"))?)?
     } catch {
-        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => ConfigFile { council: .None, t3: .None, pi: .None }
+        std.sys.IoError { kind: std.sys.IoKind.NotFound, .. } => ConfigFile { council: .None, t3: .None, claude: .None, pi: .None }
         _ => fail NotHere {}
     }
 }
@@ -65,9 +70,10 @@ fn Context.config(context: Context, root: str) -> Config needs { std.sys.Fs, std
     if own.council is .Some(council) && council.enable == .Some(true) { fail NotHere {} }
     let plans = if own.t3 is .Some(section) { section.plans.clone() ?? Map.new() } else { Map.new() }
     for price in plans.values_view() { if price <= 0.0 { fail NotHere {} } }
+    let heavy_effort: Option<state.Effort> = if own.claude is .Some(section) { section.heavy_effort } else { .None }
     let asked = asked_profile()?
-    if context.host != .Pi { return Config { plans, pi: route.PiSettings { profile: .None } } }
+    if context.host != .Pi { return Config { plans, heavy_effort, pi: route.PiSettings { profile: .None } } }
     let pi = pi_settings(own.pi, project.pi)?
     if asked.is_some() { pi.profile = asked }
-    Config { plans, pi }
+    Config { plans, heavy_effort, pi }
 }

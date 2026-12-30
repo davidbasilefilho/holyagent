@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises"
 import { join, resolve } from "node:path"
 
+import { t3TargetFor } from "@holyagent/core/api/host-route.ts"
 import { briefNow } from "@holyagent/core/domain/aim.ts"
 import { findAssignment } from "@holyagent/core/domain/project.ts"
 import { routeFor } from "@holyagent/core/domain/route.ts"
@@ -10,7 +11,6 @@ import {
   stripWorkTreeLine,
   t3ChildThread,
   t3DispatchedTask,
-  t3Target,
 } from "@holyagent/core/domain/t3.ts"
 import {
   readDispatchNote,
@@ -80,7 +80,8 @@ const recordThreadLaunch = (
     const found = yield* findAssignment(snapshot.project, task.assignmentId)
     if (found.specialist?.agentId === thread) return
     // Dispatch gave the thread the model and the effort of its tier.
-    const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier)
+    const { tier } = routeFor(found.roleTask)
+    const { model, options } = yield* t3TargetFor(host, host, task.agent, tier, env)
     yield* recordedLaunch({
       prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
       type: task.agent,

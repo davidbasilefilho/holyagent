@@ -102,6 +102,8 @@ const USER_ONLY: ReadonlyArray<ReadonlyArray<string>> = [
   // per project, which may turn Pi off for itself but not back on once the user turned it off
   // (see `FINAL_OFF`).
   ["claude", "enable"],
+  // How much the person's plan spends on heavy work is theirs to say.
+  ["claude", "heavyEffort"],
   ["codex", "enable"],
   ["agy", "enable"],
   // The council spends the person's other subscriptions, so the person alone decides whether it is

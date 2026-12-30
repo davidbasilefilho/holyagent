@@ -1,7 +1,7 @@
 import { Effect, Schema, SchemaGetter } from "effect"
 
 import { CouncilRole } from "../domain/council.ts"
-import type { RoleTask } from "../domain/route.ts"
+import { Effort, type RoleTask, TIER_EFFORTS } from "../domain/route.ts"
 import { CODEX_ROUTES } from "../pi/codex/routes.ts"
 import { orchestrationOrder } from "../pi/domains.ts"
 import { fastRoute } from "../pi/fast.ts"
@@ -444,10 +444,15 @@ const PiSection = defaulted(
 /**
  * The `claude` section: read only by the Claude plugin. It holds the integration's switch, `enable`
  * (on until the user turns it off; only the user's config decides it, see `USER_ONLY` in
- * `load.ts`), and its overrides of shared settings.
+ * `load.ts`), the effort its `heavy` specialists are dispatched at, and its overrides of shared
+ * settings.
  */
 const ClaudeSection = defaulted(
-  Schema.Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }),
+  Schema.Struct({
+    enable: defaulted(Enabled, true),
+    heavyEffort: defaulted(Effort, TIER_EFFORTS.heavy),
+    ...INTEGRATION_OVERRIDES,
+  }),
   {},
 )
 

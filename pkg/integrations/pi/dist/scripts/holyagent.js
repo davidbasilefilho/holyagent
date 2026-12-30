@@ -13944,6 +13944,7 @@ var defaulted = (schema, value) => schema.pipe(withDecodingDefaultKey(succeed6(v
 var init_schema = __esm(() => {
   init_dist2();
   init_council();
+  init_route();
   init_routes();
   init_domains();
   init_fast();
@@ -14060,7 +14061,11 @@ var init_schema = __esm(() => {
     decode: transform(withProviderRoutes),
     encode: transform((pi) => pi)
   })), {});
-  ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+  ClaudeSection = defaulted(Struct({
+    enable: defaulted(Enabled, true),
+    heavyEffort: defaulted(Effort, TIER_EFFORTS.heavy),
+    ...INTEGRATION_OVERRIDES
+  }), {});
   CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
   AgySection = defaulted(Struct({
     enable: defaulted(Enabled, true),
@@ -14164,6 +14169,7 @@ var init_load = __esm(() => {
     ["codex", "telemetry"],
     ["agy", "telemetry"],
     ["claude", "enable"],
+    ["claude", "heavyEffort"],
     ["codex", "enable"],
     ["agy", "enable"],
     ["council"],
@@ -14225,7 +14231,7 @@ var inT3Thread = (host, env) => Boolean(env["T3CODE_THREAD_ID"]) && (host === "c
   return task === undefined || folder === undefined ? task : { ...task, folder };
 }, T3_DRIVERS, driverOf = (host) => host === "pi" ? "pi" : T3_DRIVERS[host], T3_MODELS, T3_OTHER_MODELS, t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
-  const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
+  const options = host === "claude" ? { effort: profile.effort ?? TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
   return {
     ...host === caller ? {} : { driverKind: T3_DRIVERS[host] },
     ...model === undefined ? {} : { model },
@@ -19830,7 +19836,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.17", package_default;
+var version = "0.6.18", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -24487,7 +24493,7 @@ var CodexProfile, codexProfileFile = (launched, env) => join34(codexHome(env), "
     const route = routeModel(config, assignment.roleTask, { screen: assignment.screen === true });
     return { model: subagentModel(route), effort: route.thinking };
   }), orElseSucceed2(() => ({})));
-}, t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : succeed6({})).pipe(map5((profile) => t3Target(host, caller, tier, profile)));
+}, t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : host === "claude" && tier === "heavy" ? loadConfig({ projectDirectories: [], env }).pipe(map5(({ claude }) => ({ effort: claude.heavyEffort })), orElseSucceed2(() => ({}))) : succeed6({})).pipe(map5((profile) => t3Target(host, caller, tier, profile)));
 var init_host_route = __esm(() => {
   init_dist2();
   init_load();
@@ -36575,7 +36581,8 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
   const found = yield* findAssignment(snapshot.project, task.assignmentId);
   if (found.specialist?.agentId === thread)
     return;
-  const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier);
+  const { tier } = routeFor(found.roleTask);
+  const { model, options } = yield* t3TargetFor(host, host, task.agent, tier, env);
   yield* recordedLaunch({
     prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
     type: task.agent,
@@ -36610,6 +36617,7 @@ var enrichTask = (task) => task.folder !== undefined && task.briefPath !== undef
 ${brief}`;
 })), threadDenial = (env, tool) => tool === undefined ? succeed6(undefined) : threadTask(env).pipe(map5((task) => task === undefined ? undefined : specialistDenial(task.agent, tool)));
 var init_t3_child = __esm(() => {
+  init_host_route();
   init_aim();
   init_project();
   init_route();
@@ -38602,6 +38610,10 @@ var init_settings6 = __esm(() => {
     [
       "claude.enable",
       "Whether the Claude Code integration is enabled (true or false); false takes back what its setup recorded, and doctor and the SessionStart notice skip it"
+    ],
+    [
+      "claude.heavyEffort",
+      "How much Claude thinks in a specialist dispatched as heavy: low, medium, high or xhigh; medium by default, and only your own config decides it"
     ],
     [
       "pi.enable",
@@ -45897,7 +45909,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-c78aaf3fc852", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-d03f2f9f4fa2", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

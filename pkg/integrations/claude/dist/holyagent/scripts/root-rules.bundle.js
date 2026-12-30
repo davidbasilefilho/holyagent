@@ -9112,7 +9112,7 @@ var cronScheduler = () => {
     return;
   return Object.assign((script, pattern, title) => bun.cron(script, pattern, title), { remove: (title) => bun.cron.remove(title) });
 };
-var version = "0.6.17";
+var version = "0.6.18";
 var package_default = {
   name: "holyagent",
   version,
@@ -10182,7 +10182,7 @@ var T3_MODELS = {
 };
 var t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
-  const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
+  const options = host === "claude" ? { effort: profile.effort ?? TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
   return {
     ...host === caller ? {} : { driverKind: T3_DRIVERS[host] },
     ...model === undefined ? {} : { model },
@@ -11034,3002 +11034,9 @@ var bareContext = (lead, cloud, notice) => [lead, cloud, notice].filter((text) =
 import { realpath as realpath5 } from "fs/promises";
 import { join as join31, resolve as resolve11 } from "path";
 
-var AIM = /^Time aim: about (\d+) /m;
-var briefNow = (brief) => AIM.test(brief) ? `${brief.trimEnd()}
-It is now ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.` : brief.trimEnd();
+import { join as join22 } from "path";
 
-var findAssignment = (project, id) => {
-  const found = project.assignments.find((assignment) => assignment.id === id);
-  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
-};
-
-import { join as join23, relative as relative2 } from "path";
-
-var problemsOf = (error) => error.message.replace(/\n\s+at /g, " at ").replace(/\n/g, "; ");
-var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError3((error) => new InvalidDraft({ message: problemsOf(error) })));
-
-var Text = String4.check(isPattern2(/\S/));
-var Revision = Int.check(isGreaterThanOrEqualTo2(1));
-var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
-var isInstant = (text) => {
-  const match = INSTANT.exec(text);
-  if (match === null || Number.isNaN(Date.parse(text)))
-    return false;
-  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
-  const date = new Date(text);
-  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
-};
-var Timestamp = String4.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
-var TextList = ArraySchema(Text);
-
-var CouncilRole = Literals(["delegate", "review", "opine"]);
-var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
-var CouncilStep = Struct({
-  member: Literals(COUNCIL_INTEGRATIONS),
-  role: CouncilRole,
-  launch: IntendedLaunch,
-  startedAt: Timestamp,
-  finishedAt: optionalKey2(Timestamp),
-  outcome: CouncilOutcome,
-  result: Text
-}).check(makeFilter2((step) => {
-  if (step.launch.host !== step.member)
-    return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
-  if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
-    return "launch needs a provider, a model and an effort";
-  return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
-}));
-
-var CriterionId = String4.check(isPattern2(/^c[1-9]\d*$/));
-var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
-var AdditionWhy = Literals(["checkable", "guardrail"]);
-var GoalCriterion = Struct({
-  id: CriterionId,
-  text: Text,
-  source: Literals(["user", "addition"]),
-  why: optionalKey2(AdditionWhy),
-  kind: CriterionKind,
-  target: optionalKey2(Text),
-  stretch: optionalKey2(Text)
-}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.target !== undefined ? undefined : "a stretch goes with a target"));
-var StoredCriterion = Struct({
-  ...GoalCriterion.fields,
-  threshold: optionalKey2(Text)
-}).pipe(decodeTo2(GoalCriterion, {
-  decode: transform(({ threshold, stretch, ...criterion }) => ({
-    ...threshold === undefined ? {} : { target: threshold },
-    ...criterion,
-    ...stretch === undefined ? {} : { stretch }
-  })),
-  encode: transform((criterion) => criterion)
-}));
-var Baseline = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text),
-  revision: Revision,
-  at: Timestamp
-});
-var Goal = Struct({
-  criteria: ArraySchema(StoredCriterion),
-  issued: Int.check(isGreaterThanOrEqualTo2(0)),
-  assumptions: TextList,
-  baseline: optionalKey2(Baseline)
-}).check(makeFilter2((goal) => {
-  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
-  if (new Set(numbers).size !== numbers.length)
-    return "goal criteria have distinct ids";
-  if (numbers.some((number) => number > goal.issued))
-    return "a goal criterion id is within the ids issued";
-  return;
-}));
-var CriterionInput = Struct({
-  text: Text,
-  kind: optionalKey2(CriterionKind),
-  target: optionalKey2(Text),
-  stretch: optionalKey2(Text)
-});
-var AdditionInput = Struct({
-  ...CriterionInput.fields,
-  why: optionalKey2(AdditionWhy)
-});
-var CriterionEdit = Struct({
-  id: CriterionId,
-  text: optionalKey2(Text),
-  kind: optionalKey2(CriterionKind),
-  target: optionalKey2(Text),
-  stretch: optionalKey2(Text)
-});
-var GoalDraftFields = {
-  criteria: optionalKey2(ArraySchema(CriterionInput)),
-  additions: optionalKey2(ArraySchema(AdditionInput)),
-  assumptions: optionalKey2(TextList)
-};
-var GoalUpdateFields = {
-  ...GoalDraftFields,
-  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
-  removeCriteria: optionalKey2(ArraySchema(CriterionId))
-};
-var BaselineInput = Struct({
-  summary: Text,
-  evidence: Text,
-  sha: optionalKey2(Text)
-});
-
-var identifier2 = (kind) => String4.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
-  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
-}));
-var IntentId = identifier2("intent");
-var AssignmentId = identifier2("assignment");
-var BranchId = identifier2("branch");
-var PullId = identifier2("pull");
-var AgentId = String4.check(isPattern2(/\S/));
-
-var NAMESPACE_PREFIX = "holyagent:";
-var FILE_PREFIX = "holyagent-";
-var AGY_HEAVY_SUFFIX = "-heavy";
-var agentTypeName = (type, host) => {
-  const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
-  const prefix = prefixes.find((value) => type.startsWith(value));
-  const name = prefix === undefined ? type : type.slice(prefix.length);
-  const copied = host === "agy" ? ROUTES.find(({ agent }) => name === agent + AGY_HEAVY_SUFFIX) : undefined;
-  return copied === undefined ? name : `heavy-${copied.agentKind}`;
-};
-var ModelHost = Literals(["pi", "codex", "agy"]);
-var launchedFields = {
-  host: optionalKey2(ModelHost),
-  model: optionalKey2(Text),
-  effort: optionalKey2(Text)
-};
-var launchedModel = ({
-  host,
-  model,
-  effort
-}) => ({
-  ...host === undefined ? {} : { host },
-  ...model === undefined ? {} : { model },
-  ...effort === undefined ? {} : { effort }
-});
-var claudeLaunchCheck = makeFilter2((launch) => launch.host !== undefined || is2(AgentModel)(launch.model) && is2(LaunchEffort)(launch.effort) ? undefined : "a launch without a host has a Claude model alias and an effort level");
-var passedEffort = (value) => {
-  const level = typeof value === "string" ? value.trim().toLowerCase() : value;
-  return is2(LaunchEffort)(level) ? level : undefined;
-};
-var passedAlias = (value) => typeof value === "string" ? AgentModel.literals.find((alias) => value.toLowerCase().includes(alias)) : undefined;
-var HostEffort = Literals(["off", "minimal", ...LaunchEffort.literals]);
-var hostModel = (host, facts, known) => {
-  const model = typeof facts.model === "string" ? facts.model.trim() : "";
-  const effort = typeof facts.effort === "string" ? facts.effort.trim().toLowerCase() : undefined;
-  const earlier = known?.host === host ? known : undefined;
-  return launchedModel({
-    host,
-    model: model === "" ? earlier?.model ?? facts.route?.model : model,
-    effort: is2(HostEffort)(effort) ? effort : earlier?.effort ?? facts.route?.effort
-  });
-};
-var launchProfile = (route, facts, known) => {
-  const host = is2(ModelHost)(facts.host) ? facts.host : undefined;
-  if (host === undefined && known !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
-    return {
-      ...known.tier === undefined ? {} : { tier: known.tier, kind: route.agentKind },
-      ...launchedModel(known)
-    };
-  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
-  const base = name === undefined ? undefined : baseAgentNamed(name);
-  const passed = passedEffort(facts.effort);
-  const unnamed = host === undefined ? undefined : known?.tier;
-  const tier = base?.tier ?? (name === undefined ? unnamed : route.tier);
-  const kind = base?.kind ?? (tier === undefined ? undefined : route.agentKind);
-  return {
-    ...tier === undefined ? {} : { tier },
-    ...kind === undefined ? {} : { kind },
-    ...host === undefined ? {
-      model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
-      effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
-    } : hostModel(host, facts, known)
-  };
-};
-var unexplainedRaise = (specialist) => {
-  const { tier, dispatchedTier, raiseReason } = specialist;
-  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
-    return;
-  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
-};
-
-var Position = Int.check(isGreaterThanOrEqualTo2(1));
-var ItemRef = Union2([Position, Text]);
-var listEdit = (item) => Struct({
-  add: optionalKey2(ArraySchema(item)),
-  remove: optionalKey2(ArraySchema(ItemRef)),
-  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
-});
-var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
-
-var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
-var pathProblem = (path) => {
-  if (path.startsWith("/"))
-    return "absolute path";
-  if (UNSAFE_CHARACTERS.test(path))
-    return "character that is not portable";
-  for (const segment of path.split("/")) {
-    if (segment === "")
-      return "empty segment";
-    if (segment === "." || segment === "..")
-      return `"${segment}" segment`;
-    if (segment.endsWith(".") || segment.endsWith(" "))
-      return "trailing dot or space";
-  }
-  return;
-};
-var PortablePath = String4.check(makeFilter2((path) => pathProblem(path) ?? undefined));
-var WHOLE_TREE = ".";
-var ownershipProblem = (path) => {
-  if (path === WHOLE_TREE)
-    return;
-  const problem = pathProblem(path);
-  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
-};
-var OwnershipPath = String4.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
-var OwnershipPathInput = Text.pipe(decodeTo2(Text, {
-  decode: transform((path) => path.replace(/(?<=.)\/(?:\*\*)?$/u, "")),
-  encode: passthrough2()
-}));
-var pathsOverlap = (a, b) => {
-  if (a === WHOLE_TREE || b === WHOLE_TREE)
-    return true;
-  const left = a.toLowerCase();
-  const right = b.toLowerCase();
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
-};
-
-var MAX_SNOOZE_STOPS = 100;
-var Snooze = Struct({
-  stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
-  userAnswer: Text,
-  at: Timestamp
-});
-var Parked = Struct({
-  reason: Text,
-  userAnswer: Text,
-  at: Timestamp
-});
-var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
-var ParkInput = Struct({ reason: Text, userAnswer: Text });
-var DAY_MS = 24 * 60 * 60 * 1000;
-
-var AssignmentRole = Struct({
-  name: Text,
-  kind: AgentKind,
-  focus: optionalKey2(Text)
-});
-
-var Count = Int.check(isGreaterThanOrEqualTo2(0));
-var AgentUsage = Struct({
-  input: Count,
-  cacheRead: Count,
-  cacheWrite: Count,
-  output: Count,
-  calls: Count,
-  apiEquivalentUsd: optionalKey2(Finite.check(isGreaterThanOrEqualTo2(0))),
-  unpricedCalls: optionalKey2(Count)
-});
-
-var Dimension = Literals([
-  "behavior",
-  "regressions",
-  "tests",
-  "scope",
-  "style",
-  "repo-standards"
-]);
-var Criterion = Struct({
-  text: Text,
-  blocking: Boolean3,
-  dimension: Dimension
-});
-var CriterionInput2 = Union2([
-  Text.pipe(decodeTo2(Criterion, {
-    decode: transform((text) => ({
-      text,
-      blocking: true,
-      dimension: "behavior"
-    })),
-    encode: transform(({ text }) => text)
-  })),
-  Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") })
-]).annotate({
-  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
-});
-var Acceptance = Struct({
-  revision: Revision,
-  carriedFrom: optionalKey2(Revision),
-  rationale: Text,
-  criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text })),
-  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
-});
-var Specialist = Struct({
-  agentId: optionalKey2(AgentId),
-  direct: optionalKey2(Literal2(true)),
-  ...launchedFields,
-  tier: optionalKey2(Tier),
-  kind: optionalKey2(AgentKind),
-  dispatchedTier: optionalKey2(Tier),
-  raiseReason: optionalKey2(Text),
-  intendedLaunch: optionalKey2(IntendedLaunch),
-  startedAt: Timestamp,
-  finishedAt: optionalKey2(Timestamp),
-  workTree: optionalKey2(Text)
-}).check(claudeLaunchCheck);
-var AssignmentState = Literals([
-  "Ready",
-  "Running",
-  "Succeeded",
-  "Failed",
-  "Cancelled"
-]);
-var OperationalResource = Struct({
-  kind: Literal2("local-path"),
-  target: Text
-});
-var AssignmentDraft = Struct({
-  intentId: IntentId,
-  intentRevision: Revision,
-  roleTask: RoleTaskName,
-  role: optionalKey2(Text),
-  objective: Text,
-  minutes: optionalKey2(Int.check(isGreaterThan2(0))),
-  scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  criteria: NonEmptyArray(CriterionInput2),
-  evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
-  ownershipPaths: ArraySchema(OwnershipPathInput).pipe(withDecodingDefaultKey(succeed6([]))),
-  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
-  dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
-  independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
-  followUpOf: optionalKey2(AssignmentId),
-  serves: optionalKey2(ArraySchema(CriterionId)),
-  screen: optionalKey2(Boolean3)
-});
-var fields = {
-  id: AssignmentId,
-  intentId: IntentId,
-  intentRevision: Revision,
-  roleTask: RoleTask,
-  role: optionalKey2(AssignmentRole),
-  slug: Slug,
-  objective: Text,
-  state: AssignmentState,
-  scope: TextList,
-  constraints: TextList,
-  criteria: NonEmptyArray(Criterion),
-  evidence: TextList,
-  ownershipPaths: ArraySchema(OwnershipPath),
-  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
-  dependencies: ArraySchema(AssignmentId),
-  independentFrom: ArraySchema(AssignmentId),
-  followUpOf: optionalKey2(AssignmentId),
-  serves: optionalKey2(ArraySchema(CriterionId)),
-  screen: optionalKey2(Boolean3),
-  specialist: optionalKey2(Specialist),
-  result: optionalKey2(Text),
-  acceptance: optionalKey2(Acceptance),
-  usage: optionalKey2(AgentUsage),
-  snooze: optionalKey2(Snooze),
-  council: optionalKey2(ArraySchema(CouncilStep)),
-  createdAt: Timestamp
-};
-var coherenceProblem = (row) => {
-  const { state, specialist, result, acceptance, usage } = row;
-  if (state === "Ready")
-    return specialist || result || acceptance || usage ? "a Ready Assignment has no run yet" : undefined;
-  if (state === "Running")
-    return specialist && !specialist.finishedAt && !result && !acceptance && !usage ? undefined : "a Running Assignment has a started specialist and no result";
-  if (!result)
-    return `a ${state} Assignment records its result`;
-  if (acceptance && state !== "Succeeded")
-    return "only a Succeeded Assignment can be accepted";
-  return;
-};
-var Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
-var relatedIds = (assignment) => [
-  ...assignment.dependencies,
-  ...assignment.independentFrom,
-  ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
-];
-var Creation = Struct({ id: AssignmentId, now: Timestamp });
-var IMMUTABLE_ASSIGNMENT_FIELDS = {
-  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
-  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
-  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
-  slug: "it names the record's file and stays as the first objective made it",
-  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
-  specialist: "dispatch and record bind the specialist",
-  result: "the result is the specialist's report, recorded by assignment close",
-  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
-  usage: "it is measured from the agent's transcript when the Assignment closes",
-  snooze: "the reminder snooze changes only through assignment snooze",
-  council: "council steps are added only through assignment council",
-  createdAt: "the creation time is a record of history"
-};
-var AssignmentUpdate = Struct({
-  objective: optionalKey2(Text),
-  role: optionalKey2(Text),
-  scope: optionalKey2(listEdit(Text)),
-  constraints: optionalKey2(listEdit(Text)),
-  criteria: optionalKey2(listEdit(CriterionInput2)),
-  evidence: optionalKey2(listEdit(Text)),
-  ownershipPaths: optionalKey2(listEdit(OwnershipPathInput)),
-  operationalResources: optionalKey2(listEdit(OperationalResource)),
-  dependencies: optionalKey2(listEdit(AssignmentId)),
-  independentFrom: optionalKey2(listEdit(AssignmentId)),
-  serves: optionalKey2(listEdit(CriterionId)),
-  followUpOf: optionalKey2(NullOr(AssignmentId)),
-  screen: optionalKey2(Boolean3),
-  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
-});
-var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
-
-var SpecialistEntry = Struct({
-  agentId: AgentId,
-  roleTask: RoleTask,
-  ...launchedFields,
-  tier: optionalKey2(Tier),
-  intendedLaunch: optionalKey2(IntendedLaunch),
-  assignments: ArraySchema(AssignmentId),
-  related: ArraySchema(AssignmentId),
-  paths: ArraySchema(Text),
-  domains: optionalKey2(ArraySchema(Text)),
-  lastFinishedAt: optionalKey2(Timestamp),
-  running: Boolean3,
-  screen: optionalKey2(Boolean3)
-}).check(claudeLaunchCheck);
-var union2 = (a, b) => [
-  ...new Set([...a, ...b])
-];
-var update = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
-var releaseSpecialist = (registry, agentId, options = {}) => update(registry, agentId, (entry) => ({
-  ...entry,
-  running: false,
-  assignments: entry.assignments.filter((id) => id !== options.forget),
-  ...options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }
-}));
-var pinned = ({ model, effort }) => `${model ?? "unknown"}/${effort ?? "unknown"}`;
-var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
-  const known = registry.find((entry) => entry.agentId === launch.agentId);
-  const paths = assignment.ownershipPaths;
-  if (known === undefined)
-    return [
-      ...registry,
-      {
-        agentId: launch.agentId,
-        roleTask: assignment.roleTask,
-        ...launchedModel(launch),
-        ...launch.tier === undefined ? {} : { tier: launch.tier },
-        ...assignment.specialist?.intendedLaunch === undefined ? {} : { intendedLaunch: assignment.specialist.intendedLaunch },
-        assignments: [assignment.id],
-        related: relatedIds(assignment),
-        paths,
-        running: true,
-        ...assignment.screen === true ? { screen: true } : {}
-      }
-    ];
-  if (assignment.specialist?.intendedLaunch !== undefined && JSON.stringify(known.intendedLaunch) !== JSON.stringify(assignment.specialist.intendedLaunch))
-    return yield* new SpecialistMismatch({
-      agentId: launch.agentId,
-      detail: "the recorded intended launch identity is missing or differs"
-    });
-  const older = known.host === undefined && launch.host !== undefined;
-  if (known.roleTask !== assignment.roleTask || !older && (known.host !== launch.host || known.model !== launch.model || known.effort !== launch.effort) || known.screen === true !== (assignment.screen === true))
-    return yield* new SpecialistMismatch({
-      agentId: launch.agentId,
-      detail: `registered as ${known.roleTask} on ${pinned(known)}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${pinned(launch)}${assignment.screen === true ? " with the screen capability" : ""}`
-    });
-  if (known.running && !known.assignments.includes(assignment.id))
-    return yield* new SpecialistMismatch({
-      agentId: launch.agentId,
-      detail: "it is still running another Assignment"
-    });
-  return update(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
-    ...entry,
-    ...launchedModel(older ? launch : { host, model, effort }),
-    running: true,
-    assignments: union2(entry.assignments, [assignment.id]),
-    related: union2(entry.related, relatedIds(assignment)),
-    paths: union2(entry.paths, paths)
-  }));
-});
-
-var IntentState = Literals(["Open", "Closed"]);
-var Intent = Struct({
-  id: IntentId,
-  slug: Slug,
-  objective: Text,
-  requirements: TextList,
-  revision: Revision,
-  state: IntentState,
-  closeReason: optionalKey2(Text),
-  status: optionalKey2(Text),
-  ship: optionalKey2(Ship),
-  goal: optionalKey2(Goal),
-  snooze: optionalKey2(Snooze),
-  parked: optionalKey2(Parked),
-  council: optionalKey2(ArraySchema(CouncilStep)),
-  createdAt: Timestamp
-}).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
-var IntentDraft = Struct({
-  id: IntentId,
-  objective: Text,
-  requirements: optionalKey2(TextList),
-  ship: optionalKey2(Ship),
-  ...GoalDraftFields,
-  now: Timestamp
-});
-var IMMUTABLE_INTENT_FIELDS = {
-  slug: "it names the Intent's folder and stays as the first objective made it",
-  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
-  state: "an Intent opens and closes only through intent close and intent reopen",
-  closeReason: "the reason is recorded by intent close",
-  createdAt: "the creation time is a record of history",
-  snooze: "the reminder snooze changes only through intent snooze",
-  parked: "parking changes only through intent park and intent resume",
-  council: "council steps are added only through intent council",
-  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
-  baseline: "the baseline is recorded once per revision by intent baseline"
-};
-var IntentUpdate = Struct({
-  objective: optionalKey2(Text),
-  status: optionalKey2(Text),
-  editStatus: optionalKey2(listEdit(Text)),
-  ship: optionalKey2(NullOr(Ship)),
-  requirements: optionalKey2(TextList),
-  editRequirements: optionalKey2(listEdit(Text)),
-  ...GoalUpdateFields,
-  editAssumptions: optionalKey2(listEdit(Text)),
-  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
-  material: Boolean3
-});
-var IntentClosing = Struct({
-  reason: Text,
-  cancel: optionalKey2(Text)
-});
-
-var BranchRecord = Struct({
-  id: BranchId,
-  intentId: IntentId,
-  branch: Text,
-  commit: Text,
-  committedAt: Timestamp
-});
-var PullRecord = Struct({
-  id: PullId,
-  intentId: IntentId,
-  number: Int.check(isGreaterThanOrEqualTo2(1)),
-  url: Text,
-  branch: Text,
-  base: optionalKey2(Text),
-  created: Boolean3,
-  recordedAt: Timestamp
-});
-
-import { readdir as readdir3, rm as rm4 } from "fs/promises";
 import { join as join16 } from "path";
-
-var AcceptanceInput = Struct({
-  rationale: Text,
-  criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
-  evidence: ArraySchema(Struct({ label: Text, support: Text })),
-  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text }))),
-  carryForward: optionalKey2(Boolean3)
-});
-
-var Launch = Union2([
-  Struct({
-    launched: Literal2(true),
-    agentId: AgentId,
-    ...launchedFields,
-    tier: optionalKey2(Tier),
-    kind: optionalKey2(AgentKind)
-  }).check(claudeLaunchCheck),
-  Struct({ launched: Literal2(false) })
-]);
-var record2 = (project, registry, assignmentId, input) => gen2(function* () {
-  const launch = yield* decodeInput(Launch, input);
-  const assignment = yield* findAssignment(project, assignmentId);
-  if (assignment.state !== "Running" || assignment.specialist === undefined)
-    return yield* new InvalidTransition({
-      id: assignment.id,
-      state: assignment.state,
-      action: "record the launch of"
-    });
-  if (assignment.specialist.direct === true)
-    return yield* new InvalidTransition({
-      id: assignment.id,
-      state: "Running as direct work",
-      action: "record the launch of"
-    });
-  const taken = assignment.specialist.agentId;
-  const dropTaken = (agentId) => releaseSpecialist(registry, agentId, { forget: assignment.id });
-  if (!launch.launched) {
-    const { specialist: _specialist, ...rest } = assignment;
-    const ready = { ...rest, state: "Ready" };
-    return {
-      assignment: ready,
-      assignments: [ready],
-      registry: taken === undefined ? registry : dropTaken(taken)
-    };
-  }
-  const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken);
-  const bound = yield* bindSpecialist(base, assignment, launch);
-  const {
-    tier: _tier,
-    kind: _kind,
-    host: _host,
-    model: _model,
-    effort: _effort,
-    ...pins
-  } = assignment.specialist;
-  const recorded = {
-    ...assignment,
-    specialist: {
-      ...pins,
-      agentId: launch.agentId,
-      ...launchedModel(launch),
-      ...launch.tier === undefined ? {} : { tier: launch.tier },
-      ...launch.kind === undefined ? {} : { kind: launch.kind }
-    }
-  };
-  return { assignment: recorded, assignments: [recorded], registry: bound };
-});
-var TierRaise = Struct({ reason: Text });
-var Closing = Struct({
-  outcome: Outcome,
-  result: Text,
-  accept: optionalKey2(AcceptanceInput),
-  again: optionalKey2(Boolean3),
-  usage: optionalKey2(AgentUsage)
-});
-
-import { createHash as createHash3 } from "crypto";
-import { lstat as lstat4, readdir as readdir2 } from "fs/promises";
-var ActiveIntentFile = Struct({ intentId: IntentId });
-var SpecialistsFile = Struct({ specialists: ArraySchema(SpecialistEntry) });
-var WorkTreesFile = Struct({ workTrees: Record(AssignmentId, Text) });
-var WorkTree = Reference("holyagent/state/WorkTree", {
-  defaultValue: () => {
-    return;
-  }
-});
-var Session = Reference("holyagent/state/Session", {
-  defaultValue: () => {
-    return;
-  }
-});
-var workTreeKey = (workTree) => createHash3("sha1").update(workTree).digest("hex").slice(0, 16);
-var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
-var sessionIntentFile = (directory, sessionId) => localFile(directory, `active-intent/session-${sessionId}.json`);
-var LEGACY_ACTIVE_INTENT = "active-intent.json";
-var requireRealDirectory = (folder, reason) => io(folder, () => lstat4(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
-var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
-var ensureLocalDirectory = (directory, authorize = void_3) => {
-  const ignore = localFile(directory, ".gitignore");
-  return requireRealLocalDirectory(directory).pipe(andThen2(readText2(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
-`)))));
-};
-var AskedWorkTreeFile = Struct({ workTree: Text });
-var readLocal = (directory) => gen2(function* () {
-  const workTree = yield* WorkTree;
-  const own = workTree === undefined ? undefined : yield* readJson2(ActiveIntentFile, activeIntentFile(directory, workTree));
-  const active = own ?? (yield* readJson2(ActiveIntentFile, localFile(directory, LEGACY_ACTIVE_INTENT)));
-  const session = yield* Session;
-  const chosen = session === undefined ? undefined : yield* readJson2(ActiveIntentFile, sessionIntentFile(directory, session));
-  const specialists = yield* readJson2(SpecialistsFile, localFile(directory, "specialists.json"));
-  const workTrees = yield* readJson2(WorkTreesFile, localFile(directory, "work-trees.json"));
-  return {
-    ...active === undefined ? {} : { activeIntent: active.intentId },
-    ...chosen === undefined ? {} : { sessionIntent: chosen.intentId },
-    specialists: specialists?.specialists ?? [],
-    workTrees: workTrees?.workTrees ?? {}
-  };
-});
-
-var LaunchNote = Struct({
-  assignmentId: AssignmentId,
-  agentId: AgentId,
-  ...launchedFields,
-  tier: optionalKey2(Tier),
-  kind: optionalKey2(AgentKind)
-}).check(claudeLaunchCheck);
-var launchesFolder = (directory) => localFile(directory, "launches");
-var noteFile = (directory, assignmentId) => join16(launchesFolder(directory), `${assignmentId}.json`);
-var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
-var pendingLaunches = (directory) => gen2(function* () {
-  const folder = launchesFolder(directory);
-  const names = yield* io(folder, () => readdir3(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-  const read = [];
-  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
-    const text = yield* readText2(join16(folder, name)).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (text === undefined)
-      continue;
-    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
-      onExcessProperty: "error"
-    })(text).pipe(orElseSucceed2(() => {
-      return;
-    }));
-    if (note !== undefined && `${note.assignmentId}.json` === name)
-      read.push({ note, text });
-  }
-  return read;
-});
-var overlayLaunches = (project, registry, pending) => gen2(function* () {
-  let current = project;
-  let bound = registry;
-  const recorded = [];
-  for (const { note } of pending) {
-    const done = yield* record2(current, bound, note.assignmentId, {
-      launched: true,
-      agentId: note.agentId,
-      ...launchedModel(note),
-      ...note.tier === undefined ? {} : { tier: note.tier },
-      ...note.kind === undefined ? {} : { kind: note.kind }
-    }).pipe(match4({
-      onFailure: () => {
-        return;
-      },
-      onSuccess: (result) => result
-    }));
-    if (done === undefined)
-      continue;
-    current = {
-      ...current,
-      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
-    };
-    bound = done.registry;
-    recorded.push(done.assignment);
-  }
-  return { project: current, registry: bound, recorded, seen: pending };
-});
-
-import { link, lstat as lstat5, mkdir as mkdir5, open as open4, rename as rename2, rm as rm5, stat as stat3 } from "fs/promises";
-import { dirname as dirname12 } from "path";
-var LockOwner = Struct({
-  pid: Int,
-  token: String4,
-  acquiredAt: Int
-});
-var UNREADABLE_STALE_MS = 30000;
-var readOwner = (file) => readJson2(LockOwner, file).pipe(orElseSucceed2(() => {
-  return;
-}));
-var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
-var inTheWay = (file) => tryPromise2({ try: () => lstat5(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
-var putBack = (taken, file) => io(file, () => link(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename2(taken, file))))), ignore2);
-var breakIfStale = (file, authorize) => gen2(function* () {
-  const owner = yield* readOwner(file);
-  const stale = owner ? !(yield* processAlive(owner.pid)) : yield* io(file, () => stat3(file)).pipe(zipWith2(currentTimeMillis2, (item, now) => now - item.mtimeMs > UNREADABLE_STALE_MS), orElseSucceed2(() => false));
-  if (!stale)
-    return;
-  yield* authorize;
-  const taken = `${file}.stale-${crypto.randomUUID()}`;
-  const moved = yield* io(file, () => rename2(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
-  if (!moved)
-    return;
-  const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
-  if (claimedMeanwhile)
-    yield* putBack(taken, file);
-  yield* io(taken, () => rm5(taken, { force: true }));
-}).pipe(catchTag2("StateIo", () => void_3));
-var BLOCKED_CODES = ["EPERM", "EACCES", "EBUSY"];
-var create2 = (file, retry = true) => tryPromise2({ try: () => open4(file, "wx"), catch: (cause) => cause }).pipe(catch_2((cause) => {
-  if (hasCode(cause, "EEXIST"))
-    return fail5(new StateLocked({ lockFile: file }));
-  if (!BLOCKED_CODES.some((code) => hasCode(cause, code)))
-    return fail5(new StateIo({ path: file, cause }));
-  return inTheWay(file).pipe(flatMap2((present) => present ? fail5(new StateLocked({ lockFile: file })) : retry ? create2(file, false) : fail5(new StateIo({ path: file, cause }))));
-}));
-var claim = (file, authorize) => gen2(function* () {
-  const owner = {
-    pid: process.pid,
-    token: crypto.randomUUID(),
-    acquiredAt: yield* currentTimeMillis2
-  };
-  const content = yield* encodeJson(LockOwner, owner).pipe(orDie2);
-  yield* authorize;
-  const handle = yield* create2(file);
-  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm5(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
-  return owner.token;
-});
-var HOOK_WAIT_MS = 5000;
-var deadlineIn = (ms) => map4(currentTimeMillis2, (now) => ({ until: now + ms }));
-var STATE_PATIENCE = "short";
-var WORKTREE_PATIENCE = "long";
-var WAITS = {
-  short: { delay: 25, limit: 30000, stuck: true },
-  long: { delay: 50, limit: 60000, stuck: false }
-};
-var DEADLINE_WAIT = { delay: 25, limit: HOOK_WAIT_MS, stuck: true };
-var holderBusy = (file, limit) => gen2(function* () {
-  const owner = yield* readOwner(file);
-  return owner === undefined || (yield* currentTimeMillis2) - owner.acquiredAt < limit;
-});
-var acquire = (file, patience, authorize) => {
-  const named = typeof patience === "string";
-  const { delay, limit, stuck } = named ? WAITS[patience] : DEADLINE_WAIT;
-  return authorize.pipe(andThen2(claim(file, authorize)), catchTag2("StateLocked", (locked) => authorize.pipe(andThen2(breakIfStale(file, authorize)), andThen2(fail5(locked)))), retry2({
-    schedule: spaced(delay),
-    ...named ? { times: limit / delay } : {},
-    while: (error) => gen2(function* () {
-      if (!(error instanceof StateLocked))
-        return false;
-      if (!named && (yield* currentTimeMillis2) >= patience.until)
-        return false;
-      return stuck ? yield* holderBusy(file, limit) : true;
-    })
-  }));
-};
-var RELEASE_RETRY = { delay: 50, times: 60 };
-var release = (file, token) => gen2(function* () {
-  const owner = yield* readOwner(file);
-  if (owner !== undefined) {
-    if (owner.token === token)
-      yield* io(file, () => rm5(file, { force: true }));
-    return;
-  }
-  if (yield* inTheWay(file))
-    return yield* new StateIo({ path: file, cause: "lock unreadable" });
-}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2);
-var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir5(dirname12(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release(file, token));
-var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release(localFile(directory, "lock"), token));
-
-import { mkdir as mkdir6, readdir as readdir4, readFile as readFile5, rename as rename3, rm as rm6, rmdir } from "fs/promises";
-import { dirname as dirname13, join as join17 } from "path";
-var entriesOf = (path) => io(path, () => readdir4(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
-var moveFile = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir6(dirname13(to), { recursive: true }));
-    yield* io(from, () => rename3(from, to));
-    return;
-  }
-  const [a, b] = yield* all2([io(from, () => readFile5(from)), io(to, () => readFile5(to))]);
-  if (!a.equals(b))
-    return yield* new CorruptRecord({
-      path: from,
-      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
-    });
-  yield* io(from, () => rm6(from));
-});
-var moveFolder = (from, to) => gen2(function* () {
-  if (!(yield* exists(to))) {
-    yield* io(to, () => mkdir6(dirname13(to), { recursive: true }));
-    yield* io(from, () => rename3(from, to));
-    return;
-  }
-  for (const entry of yield* entriesOf(from))
-    yield* entry.isDirectory() ? moveFolder(join17(from, entry.name), join17(to, entry.name)) : moveFile(join17(from, entry.name), join17(to, entry.name));
-  yield* io(from, () => rmdir(from));
-});
-var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
-var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
-  for (const file of yield* entriesOf(join17(folder, kind))) {
-    if (!file.isFile() || !file.name.endsWith(".json"))
-      continue;
-    const path = join17(folder, kind, file.name);
-    const record = yield* readable(readJson2(schema, path));
-    if (record === undefined)
-      continue;
-    const move = moveOf(record);
-    if (path !== move.from || move.from === move.to)
-      continue;
-    yield* moveFile(move.from, move.to);
-    renamed.push(move);
-  }
-});
-var renameLegacyNames = (directory) => gen2(function* () {
-  const renamed = [];
-  const intentsFolder = join17(directory, "intents");
-  for (const entry of yield* entriesOf(intentsFolder)) {
-    if (!entry.isDirectory())
-      continue;
-    const folder = join17(intentsFolder, entry.name);
-    const intent = yield* readable(readJson2(Intent, join17(folder, "intent.json")));
-    if (intent === undefined)
-      continue;
-    const current = intentFolder(directory, intent);
-    if (folder === legacyIntentFolder(directory, intent)) {
-      yield* moveFolder(folder, current);
-      renamed.push({ from: folder, to: current });
-    } else if (folder !== current)
-      continue;
-    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
-      from: legacyAssignmentFile(current, record),
-      to: assignmentFile(current, record)
-    }));
-    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
-      from: legacyBranchFile(current, record),
-      to: branchFile(current, record)
-    }));
-    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
-      from: legacyPullFile(current, record),
-      to: pullFile(current, record)
-    }));
-  }
-  return renamed;
-});
-
-import { createHash as createHash7 } from "crypto";
-import {
-  lstat as lstat8,
-  mkdir as mkdir9,
-  open as open8,
-  readdir as readdir7,
-  readFile as readFile7,
-  realpath as realpath4,
-  rm as rm10,
-  rmdir as rmdir2,
-  stat as stat4,
-  writeFile as writeFile4
-} from "fs/promises";
-import { basename as basename8, dirname as dirname16, join as join22, relative, sep } from "path";
-
-var GitAnswers = Reference("holyagent/state/GitAnswers", {
-  defaultValue: () => {
-    return;
-  }
-});
-var remembered = (pick, key, ask) => gen2(function* () {
-  const answers = yield* GitAnswers;
-  const kept = answers === undefined ? undefined : pick(answers);
-  const known = kept?.get(key);
-  if (known !== undefined)
-    return known;
-  const found = yield* ask;
-  if (found !== undefined)
-    kept?.set(key, found);
-  return found;
-});
-var forgetSettings = map4(GitAnswers, (answers) => answers?.settings.clear());
-
-import { createHash as createHash5, randomUUID } from "crypto";
-import { constants as constants5 } from "fs";
-import { link as link3, lstat as lstat7, mkdir as mkdir8, open as open6, realpath as realpath3, rename as rename5, rm as rm8, unlink as unlink2 } from "fs/promises";
-import { dirname as dirname15, isAbsolute as isAbsolute6, join as join19, resolve as resolve8 } from "path";
-
-var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
-
-import { createHash as createHash4 } from "crypto";
-import { constants as constants4 } from "fs";
-import { link as link2, lstat as lstat6, mkdir as mkdir7, open as open5, readdir as readdir5, realpath as realpath2, rename as rename4, rm as rm7 } from "fs/promises";
-import { basename as basename7, dirname as dirname14, isAbsolute as isAbsolute5, join as join18, resolve as resolve7 } from "path";
-var MigrationJournalFile = Struct({
-  path: String4,
-  before: NullOr(String4),
-  after: String4,
-  content: String4,
-  mode: Int
-});
-var MigrationJournalSource = Struct({
-  path: String4,
-  digest: String4,
-  tracked: Boolean3
-});
-var MigrationJournalPhase = Literals([
-  "prepared",
-  "ref-published",
-  "target-published",
-  "source-cleaned"
-]);
-var MigrationJournal = Struct({
-  version: Literal2(1),
-  transaction: String4,
-  sourceRoot: String4,
-  targetRoot: String4,
-  branch: String4,
-  parent: String4,
-  commit: String4,
-  tree: String4,
-  indexBefore: String4,
-  indexAfter: String4,
-  files: ArraySchema(MigrationJournalFile),
-  source: ArraySchema(MigrationJournalSource),
-  phase: MigrationJournalPhase
-});
-
-class MigrationJournalError extends TaggedError2("MigrationJournalError") {
-  get message() {
-    return `Migration recovery journal at ${this.path}: ${this.reason}`;
-  }
-}
-var MAX_BYTES = 16 * 1024 * 1024;
-var OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-var FINGERPRINT = /^[0-9a-f]{64}$/;
-var PHASES = [
-  "prepared",
-  "ref-published",
-  "target-published",
-  "source-cleaned"
-];
-var decode = decodeUnknownSync(MigrationJournal, { onExcessProperty: "error" });
-var invalid3 = (location, reason) => new MigrationJournalError({ path: location.path, reason });
-var canonicalAbsolute = (path) => isAbsolute5(path) && resolve7(path) === path;
-var isMissing = (cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT";
-var validate2 = (location, value) => {
-  let record;
-  try {
-    record = decode(value);
-  } catch {
-    throw invalid3(location, "invalid or unsupported journal; inspect it before retrying");
-  }
-  const validBranch = record.branch.length > 0 && !record.branch.startsWith("-") && !record.branch.startsWith("/") && !record.branch.endsWith("/") && !record.branch.endsWith(".") && !record.branch.includes("..") && !record.branch.includes("@{") && !Array.from(record.branch).some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127) && !["~", "^", ":", "?", "*", "[", "\\"].some((char) => record.branch.includes(char)) && record.branch.split("/").every((part) => part !== "" && !part.startsWith(".") && !part.endsWith(".lock"));
-  const validContent = (content) => /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content) && Buffer.from(content, "base64").toString("base64") === content;
-  const matchesBlob = (file) => {
-    const bytes = Buffer.from(file.content, "base64");
-    return createHash4(file.after.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex") === file.after;
-  };
-  const filePaths = record.files.map((file) => file.path);
-  const sourcePaths = record.source.map((file) => file.path);
-  const unique = (paths) => paths.every((path, i) => pathProblem(path) === undefined && !paths.slice(0, i).some((prior) => pathsOverlap(prior, path)));
-  if (!canonicalAbsolute(record.sourceRoot) || !canonicalAbsolute(record.targetRoot) || record.sourceRoot !== location.sourceRoot || record.targetRoot !== location.targetRoot || !/^[A-Za-z0-9_-]{1,128}$/.test(record.transaction) || !validBranch || ![record.parent, record.commit, record.tree].every((oid) => OID.test(oid)) || ![record.indexBefore, record.indexAfter].every((hash) => FINGERPRINT.test(hash)) || !unique(filePaths) || !unique(sourcePaths) || !record.files.every((file) => (file.before === null || OID.test(file.before)) && OID.test(file.after) && (file.mode === 33188 || file.mode === 33261) && validContent(file.content) && matchesBlob(file)) || !record.source.every((file) => OID.test(file.digest)))
-    throw invalid3(location, "invalid journal fields or root binding; inspect it before retrying");
-  return record;
-};
-var owner = (info) => (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) && (info.mode & 0o022n) === 0n;
-var ensureMigrationJournalDirectory = async (directory) => {
-  try {
-    await mkdir7(directory, { mode: 448 });
-  } catch (cause) {
-    if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
-      throw cause;
-  }
-};
-var temporaryAlias = async (location, info) => {
-  const prefix = `${basename7(location.path)}.`;
-  const names = await readdir5(dirname14(location.path));
-  const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
-  const aliases = [];
-  for (const name of candidates) {
-    const path = join18(dirname14(location.path), name);
-    try {
-      const entry = await lstat6(path, { bigint: true });
-      if (entry.isFile() && !entry.isSymbolicLink() && sameMigrationIdentity(entry, info))
-        aliases.push(path);
-    } catch (cause) {
-      if (!isMissing(cause))
-        throw cause;
-    }
-  }
-  return aliases;
-};
-var removeTemporaryAlias = async (location) => {
-  const info = await lstat6(location.path, { bigint: true });
-  if (info.nlink === 2n) {
-    const aliases = await temporaryAlias(location, info);
-    if (aliases.length !== 1)
-      throw invalid3(location, "journal has an unexpected hard link");
-    await rm7(aliases[0]);
-  }
-};
-var checkLocation = async (location) => {
-  if (![location.path, location.sourceRoot, location.targetRoot].every(canonicalAbsolute))
-    throw invalid3(location, "journal path and trusted roots must be canonical absolute paths");
-  try {
-    const parent = dirname14(location.path);
-    const [directory, actualParent, source, target, sourceInfo, targetInfo] = await Promise.all([
-      lstat6(parent, { bigint: true }),
-      realpath2(parent),
-      realpath2(location.sourceRoot),
-      realpath2(location.targetRoot),
-      lstat6(location.sourceRoot, { bigint: true }),
-      lstat6(location.targetRoot, { bigint: true })
-    ]);
-    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || !owner(directory))
-      throw invalid3(location, "journal parent or trusted roots are not private canonical directories");
-  } catch (cause) {
-    if (cause instanceof MigrationJournalError)
-      throw cause;
-    throw invalid3(location, "cannot verify journal parent and trusted roots");
-  }
-};
-var read = async (location) => {
-  await checkLocation(location);
-  let handle;
-  try {
-    handle = await open5(location.path, constants4.O_RDONLY | (constants4.O_NOFOLLOW ?? 0));
-  } catch (cause) {
-    if (isMissing(cause))
-      return;
-    throw invalid3(location, "cannot safely open journal; inspect it before retrying");
-  }
-  try {
-    const [info, pathInfo] = await Promise.all([
-      handle.stat({ bigint: true }),
-      lstat6(location.path, { bigint: true })
-    ]);
-    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || !owner(info) || (info.mode & 0o077n) !== 0n || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
-      throw invalid3(location, "journal is not an owned private regular file");
-    if (info.nlink !== 1n && !(info.nlink === 2n && (await temporaryAlias(location, info)).length === 1))
-      throw invalid3(location, "journal has an unexpected hard link");
-    const text = await handle.readFile("utf8");
-    if (Buffer.byteLength(text) > MAX_BYTES)
-      throw invalid3(location, "journal exceeds size limit");
-    let value;
-    try {
-      value = JSON.parse(text);
-    } catch {
-      throw invalid3(location, "journal is corrupt; inspect it before retrying");
-    }
-    return validate2(location, value);
-  } finally {
-    await handle.close();
-  }
-};
-var syncDirectory = async (location) => {
-  const directory = await open5(dirname14(location.path), "r");
-  try {
-    await directory.sync();
-  } finally {
-    await directory.close();
-  }
-};
-var encoded2 = (location, record) => {
-  validate2(location, record);
-  const contents = `${JSON.stringify(record)}
-`;
-  if (Buffer.byteLength(contents) > MAX_BYTES)
-    throw invalid3(location, "journal exceeds size limit");
-  return contents;
-};
-var write2 = async (location, record, create) => {
-  const contents = encoded2(location, record);
-  const temporary = `${location.path}.${crypto.randomUUID()}.tmp`;
-  let handle;
-  try {
-    handle = await open5(temporary, "wx", 384);
-    await handle.writeFile(contents, "utf8");
-    await handle.sync();
-    await handle.close();
-    handle = undefined;
-    if (create) {
-      await link2(temporary, location.path);
-      await rm7(temporary);
-    } else
-      await rename4(temporary, location.path);
-    await syncDirectory(location);
-  } finally {
-    await handle?.close().catch(() => {});
-    await rm7(temporary, { force: true }).catch(() => {});
-  }
-};
-var operation = (location, run) => tryPromise2({
-  try: run,
-  catch: (cause) => cause instanceof MigrationJournalError ? cause : invalid3(location, "journal I/O failed; inspect it before retrying")
-});
-var readMigrationJournal = (location) => operation(location, () => read(location));
-var beginMigrationJournal = (location, record, authorize) => gen2(function* () {
-  if (record.phase !== "prepared")
-    return yield* invalid3(location, "a new journal must be prepared");
-  yield* operation(location, async () => {
-    encoded2(location, record);
-    if (await read(location) !== undefined)
-      throw invalid3(location, "a journal already exists; recover it first");
-  });
-  yield* authorize;
-  yield* uninterruptible2(operation(location, () => write2(location, record, true)));
-});
-var advanceMigrationJournal = (location, transaction, expected, next, authorize) => gen2(function* () {
-  if (PHASES.indexOf(next) !== PHASES.indexOf(expected) + 1)
-    return yield* invalid3(location, "invalid journal phase transition");
-  const current = yield* operation(location, () => read(location));
-  if (current === undefined || current.transaction !== transaction || current.phase !== expected)
-    return yield* invalid3(location, "journal changed or is missing; reload recovery state");
-  yield* authorize;
-  return yield* uninterruptible2(operation(location, async () => {
-    const latest = await read(location);
-    if (latest === undefined || JSON.stringify(latest) !== JSON.stringify(current))
-      throw invalid3(location, "journal changed during authorization; reload recovery state");
-    await removeTemporaryAlias(location);
-    const updated = { ...current, phase: next };
-    await write2(location, updated, false);
-    return updated;
-  }));
-});
-var finishMigrationJournal = (location, transaction, authorize) => gen2(function* () {
-  const current = yield* operation(location, () => read(location));
-  if (current === undefined || current.transaction !== transaction || current.phase !== "source-cleaned")
-    return yield* invalid3(location, "journal is missing, changed, or not complete");
-  yield* authorize;
-  yield* uninterruptible2(operation(location, async () => {
-    const latest = await read(location);
-    if (latest === undefined || JSON.stringify(latest) !== JSON.stringify(current))
-      throw invalid3(location, "journal changed during authorization; reload recovery state");
-    await removeTemporaryAlias(location);
-    await rm7(location.path);
-    await syncDirectory(location);
-  }));
-});
-
-class MigrationFilesError extends TaggedError2("MigrationFilesError") {
-  get message() {
-    return `Migration file ${this.path}: ${this.reason}`;
-  }
-}
-var fail6 = (path, reason) => new MigrationFilesError({ path, reason });
-var oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-var blob = (bytes, id) => createHash5(id.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
-var operation2 = (path, run) => tryPromise2({
-  try: run,
-  catch: (cause) => cause instanceof MigrationFilesError ? cause : fail6(path, "filesystem operation failed; inspect and retry")
-});
-var missing2 = (cause) => hasCode(cause, "ENOENT");
-var infoOrMissing = async (path) => {
-  try {
-    return await lstat7(path, { bigint: true });
-  } catch (cause) {
-    if (missing2(cause))
-      return;
-    throw cause;
-  }
-};
-var validatePaths = (root, paths) => {
-  if (!isAbsolute6(root) || resolve8(root) !== root)
-    throw fail6(root, "root must be canonical and absolute");
-  for (const [i, path] of paths.entries())
-    if (pathProblem(path) !== undefined || paths.slice(0, i).some((other) => pathsOverlap(path, other)))
-      throw fail6(path, "invalid or overlapping path");
-};
-var validateFiles = (root, input) => {
-  let files;
-  try {
-    files = decodeUnknownSync(ArraySchema(MigrationJournalFile), {
-      onExcessProperty: "error"
-    })(input);
-  } catch {
-    throw fail6(root, "invalid file records");
-  }
-  validatePaths(root, files.map((file) => file.path));
-  for (const file of files) {
-    const bytes = Buffer.from(file.content, "base64");
-    if (!oid.test(file.after) || file.before !== null && !oid.test(file.before) || file.mode !== 33188 && file.mode !== 33261 || bytes.toString("base64") !== file.content || blob(bytes, file.after) !== file.after)
-      throw fail6(file.path, "invalid file postimage");
-  }
-  return files;
-};
-var validateSources = (root, input) => {
-  let source;
-  try {
-    source = decodeUnknownSync(ArraySchema(MigrationJournalSource), {
-      onExcessProperty: "error"
-    })(input);
-  } catch {
-    throw fail6(root, "invalid source records");
-  }
-  validatePaths(root, source.map((file) => file.path));
-  for (const file of source)
-    if (!oid.test(file.digest))
-      throw fail6(file.path, "invalid source digest");
-  return source;
-};
-var parents = async (root, path) => {
-  const rootInfo = await lstat7(root, { bigint: true });
-  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink() || await realpath3(root) !== root)
-    throw fail6(root, "root is not a canonical directory");
-  const checked = [{ path: root, info: rootInfo }];
-  let current = root;
-  for (const part of path.split("/").slice(0, -1)) {
-    current = join19(current, part);
-    const info = await infoOrMissing(current);
-    if (info === undefined)
-      break;
-    if (!info.isDirectory() || info.isSymbolicLink() || await realpath3(current) !== current)
-      throw fail6(path, "parent is not a canonical directory");
-    checked.push({ path: current, info });
-  }
-  return checked;
-};
-var recheck = async (checked, path) => {
-  for (const entry of checked) {
-    const latest = await lstat7(entry.path, { bigint: true });
-    if (!latest.isDirectory() || latest.isSymbolicLink() || !sameMigrationIdentity(entry.info, latest) || await realpath3(entry.path) !== entry.path)
-      throw fail6(path, "parent changed");
-  }
-};
-var readRegular = async (path) => {
-  const before = await infoOrMissing(path);
-  if (before === undefined)
-    return;
-  if (!before.isFile() || before.isSymbolicLink())
-    throw fail6(path, "path is not a regular file");
-  const handle = await open6(path, constants5.O_RDONLY | (constants5.O_NOFOLLOW ?? 0));
-  try {
-    const info = await handle.stat({ bigint: true });
-    const latest = await lstat7(path, { bigint: true });
-    if (!info.isFile() || !latest.isFile() || latest.isSymbolicLink() || !sameMigrationIdentity(before, info) || !sameMigrationIdentity(info, latest))
-      throw fail6(path, "file changed while reading");
-    return { bytes: await handle.readFile(), info };
-  } finally {
-    await handle.close();
-  }
-};
-var terminal = (path, authorize, guard) => {
-  if (guard === undefined ? authorize !== void_3 : guard() !== true)
-    throw fail6(path, "terminal migration authority is unavailable or revoked");
-};
-var initialTerminal = (path, authorize, supplied, guard) => try_2({
-  try: () => {
-    if (supplied && typeof guard !== "function" || !supplied && authorize !== void_3)
-      throw fail6(path, "terminal migration authority is required");
-    terminal(path, authorize, guard);
-  },
-  catch: (cause) => cause instanceof MigrationFilesError ? cause : fail6(path, "terminal migration authority is unavailable or revoked")
-});
-var matchesMode = (mode, expected) => (mode & 0o111n) === BigInt(expected & 73);
-var publishMigrationFiles = (options) => gen2(function* () {
-  yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
-  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
-  for (const file of files) {
-    const path = join19(options.root, file.path);
-    let checked = yield* operation2(path, () => parents(options.root, file.path));
-    const existing = yield* operation2(path, () => readRegular(path));
-    if (existing !== undefined) {
-      if (blob(existing.bytes, file.after) === file.after && matchesMode(existing.info.mode, file.mode)) {
-        yield* operation2(path, () => recheck(checked, path));
-        continue;
-      }
-      if (file.before === null || blob(existing.bytes, file.before) !== file.before || !matchesMode(existing.info.mode, file.mode))
-        return yield* fail6(file.path, "existing file differs from preimage");
-    } else if (file.before !== null)
-      return yield* fail6(file.path, "preexisting file was deleted");
-    const components = file.path.split("/").slice(0, -1);
-    for (let i = checked.length - 1;i < components.length; i++) {
-      const dir = join19(options.root, ...components.slice(0, i + 1));
-      yield* options.authorize;
-      yield* operation2(dir, () => recheck(checked, path));
-      yield* operation2(dir, async () => {
-        terminal(dir, options.authorize, options.terminalAuthorize);
-        try {
-          await mkdir8(dir);
-        } catch (cause) {
-          if (!hasCode(cause, "EEXIST"))
-            throw cause;
-        }
-      }).pipe(uninterruptible2);
-      checked = yield* operation2(dir, () => parents(options.root, file.path));
-    }
-    yield* options.authorize;
-    yield* operation2(path, () => recheck(checked, path));
-    const temporary = join19(dirname15(path), `.holyagent-migration-${randomUUID()}.tmp`);
-    let identity;
-    yield* acquireUseRelease2(sync2(() => {
-      const preparation = (async () => {
-        terminal(path, options.authorize, options.terminalAuthorize);
-        const handle = await open6(temporary, "wx", file.mode & 511);
-        try {
-          const info = await handle.stat({ bigint: true });
-          identity = { dev: info.dev, ino: info.ino };
-          await handle.writeFile(Buffer.from(file.content, "base64"));
-          await handle.chmod(file.mode & 511);
-          await handle.sync();
-        } finally {
-          await handle.close();
-        }
-      })();
-      preparation.catch(() => {});
-      return preparation;
-    }), (preparation) => gen2(function* () {
-      yield* operation2(path, () => preparation);
-      yield* options.authorize;
-      yield* operation2(path, () => recheck(checked, path));
-      if (existing !== undefined) {
-        const latest = yield* operation2(path, () => readRegular(path));
-        if (latest === undefined || !sameMigrationIdentity(existing.info, latest.info) || file.before === null || blob(latest.bytes, file.before) !== file.before || !matchesMode(latest.info.mode, file.mode))
-          return yield* fail6(file.path, "preexisting file changed during publication");
-      }
-      yield* operation2(path, () => {
-        terminal(path, options.authorize, options.terminalAuthorize);
-        return existing === undefined ? link3(temporary, path) : rename5(temporary, path);
-      }).pipe(uninterruptible2);
-    }), (preparation) => sync2(() => {
-      preparation.catch(() => {}).then(async () => {
-        if (identity === undefined)
-          return;
-        const current = await infoOrMissing(temporary).catch(() => {
-          return;
-        });
-        if (current?.isFile() && !current.isSymbolicLink() && sameMigrationIdentity(identity, current))
-          await rm8(temporary, { force: true }).catch(() => {});
-      });
-    }));
-  }
-});
-var cleanupMigrationSources = (options) => gen2(function* () {
-  yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
-  const source = yield* operation2(options.root, () => Promise.resolve().then(() => validateSources(options.root, options.source)));
-  const removed = [];
-  const retained = [];
-  for (const file of source) {
-    const path = join19(options.root, file.path);
-    const checked = yield* operation2(path, () => parents(options.root, file.path));
-    const current = yield* operation2(path, () => readRegular(path));
-    if (current === undefined)
-      continue;
-    if (file.tracked || options.isTracked === undefined || (yield* options.isTracked(file.path))) {
-      retained.push({ path: file.path, reason: "tracked or tracking unknown" });
-      continue;
-    }
-    if (blob(current.bytes, file.digest) !== file.digest) {
-      retained.push({ path: file.path, reason: "changed" });
-      continue;
-    }
-    yield* options.authorize;
-    if (yield* options.isTracked(file.path)) {
-      retained.push({ path: file.path, reason: "tracked" });
-      continue;
-    }
-    yield* options.authorize;
-    const latest = yield* operation2(path, async () => {
-      await recheck(checked, path);
-      return readRegular(path);
-    });
-    if (latest === undefined)
-      continue;
-    if (!sameMigrationIdentity(current.info, latest.info) || blob(latest.bytes, file.digest) !== file.digest) {
-      retained.push({ path: file.path, reason: "changed" });
-      continue;
-    }
-    yield* operation2(path, () => {
-      terminal(path, options.authorize, options.terminalAuthorize);
-      return unlink2(path);
-    }).pipe(uninterruptible2);
-    removed.push(file.path);
-  }
-  return { removed, retained };
-});
-var verifyMigrationFiles = (options) => gen2(function* () {
-  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
-  for (const file of files) {
-    const path = join19(options.root, file.path);
-    yield* operation2(path, async () => {
-      const checked = await parents(options.root, file.path);
-      const actual = await readRegular(path);
-      if (actual === undefined || blob(actual.bytes, file.after) !== file.after || !matchesMode(actual.info.mode, file.mode))
-        throw fail6(file.path, "file does not match postimage");
-      await recheck(checked, path);
-    });
-  }
-});
-var verifyMigrationFilePreimages = (options) => gen2(function* () {
-  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
-  for (const file of files) {
-    const path = join19(options.root, file.path);
-    yield* operation2(path, async () => {
-      const checked = await parents(options.root, file.path);
-      const actual = await readRegular(path);
-      if (actual === undefined ? file.before !== null : file.before === null || !matchesMode(actual.info.mode, file.mode) || blob(actual.bytes, file.before) !== file.before)
-        throw fail6(file.path, "file does not match a recorded migration preimage");
-      await recheck(checked, path);
-    });
-  }
-});
-var readMigrationSource = (options) => operation2(options.root, async () => {
-  validatePaths(options.root, [options.path]);
-  const checked = await parents(options.root, options.path);
-  const value = await readRegular(join19(options.root, options.path));
-  if (value === undefined)
-    throw fail6(options.path, "source disappeared during preparation");
-  await recheck(checked, options.path);
-  return {
-    bytes: value.bytes,
-    mode: (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
-  };
-});
-
-import { createHash as createHash6, randomUUID as randomUUID2 } from "crypto";
-import { constants as constants6 } from "fs";
-import { copyFile, mkdtemp, open as open7, readFile as readFile6, rename as rename6, rm as rm9, writeFile as writeFile3 } from "fs/promises";
-import { tmpdir as tmpdir2 } from "os";
-import { isAbsolute as isAbsolute7, join as join20, resolve as resolve9 } from "path";
-var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env, stdin }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))));
-var repositoryVariables = new Set([
-  "GIT_DIR",
-  "GIT_WORK_TREE",
-  "GIT_INDEX_FILE",
-  "GIT_PREFIX",
-  "GIT_COMMON_DIR",
-  "GIT_OBJECT_DIRECTORY",
-  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-  "GIT_NAMESPACE",
-  "GIT_QUARANTINE_PATH"
-]);
-var fail7 = (path, cause) => new StateIo({ path, cause });
-var validPath = (path) => path !== "" && !isAbsolute7(path) && !path.includes("\\") && !path.includes("\x00") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
-var oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
-var validContent = (content) => Buffer.from(content, "base64").toString("base64") === content;
-var validMode = (mode) => mode === 33188 || mode === 33261;
-var validate3 = (cwd, files) => {
-  const seen = new Set;
-  for (const file of files) {
-    if (!validPath(file.path) || seen.has(file.path) || !validMode(file.mode) || !validContent(file.content))
-      return fail7(cwd, `invalid or duplicate migration path, mode, or content: ${file.path}`);
-    if ([...seen].some((other) => other.startsWith(`${file.path}/`) || file.path.startsWith(`${other}/`)))
-      return fail7(cwd, `overlapping migration paths: ${file.path}`);
-    seen.add(file.path);
-  }
-  return;
-};
-var environment = (env, index) => {
-  const result = {};
-  for (const [key, value] of Object.entries({ ...process.env, ...env }))
-    if (value !== undefined && !repositoryVariables.has(key))
-      result[key] = value;
-  if (index !== undefined)
-    result.GIT_INDEX_FILE = index;
-  result.GIT_NO_REPLACE_OBJECTS = "1";
-  return result;
-};
-var git = (options, args, index, stdin) => (options.runGit ?? defaultRunner)({
-  cwd: options.cwd,
-  args,
-  env: environment(options.env, index),
-  ...stdin === undefined ? {} : { stdin }
-}).pipe(flatMap2((result) => result.code === 0 ? try_2({
-  try: () => new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(result.stdout),
-  catch: () => fail7(options.cwd, "git returned output that is not valid UTF-8")
-}) : fail5(fail7(options.cwd, `git ${args[0]} exited ${result.code}: ${result.stderr.trim()}`))));
-var entries = (options, index, readOnly = false) => git(options, [...readOnly ? ["-c", "core.fsmonitor=false"] : [], "ls-files", "--stage", "-z"], index).pipe(flatMap2((output) => {
-  const found = new Map;
-  for (const record of output.split("\x00")) {
-    if (record === "")
-      continue;
-    const match = /^(\d+) ([0-9a-f]+) ([0-3])\t([\s\S]+)$/.exec(record);
-    if (match === null || !oidPattern.test(match[2]))
-      return fail5(fail7(options.cwd, "git returned an invalid index entry"));
-    const path = match[4];
-    const list = found.get(path) ?? [];
-    list.push({ mode: Number.parseInt(match[1], 8), oid: match[2], stage: Number(match[3]) });
-    found.set(path, list);
-  }
-  return succeed6(found);
-}));
-var same = (actual, oid, mode) => oid === null ? actual === undefined : actual?.length === 1 && actual[0]?.stage === 0 && actual[0].oid === oid && actual[0].mode === mode;
-var conflictingPath = (entries, path) => [...entries.keys()].some((other) => other !== path && (other.startsWith(`${path}/`) || path.startsWith(`${other}/`)));
-var fingerprint = (files, after) => createHash6("sha256").update(JSON.stringify([...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => [
-  file.path,
-  after ? file.after : file.before,
-  after || file.before !== null ? file.mode : null
-]))).digest("hex");
-var temporary = (options, use) => acquireUseRelease2(options.authorize.pipe(andThen2(io(tmpdir2(), () => mkdtemp(join20(tmpdir2(), "holyagent-migration-"))))), use, (dir) => io(dir, () => rm9(dir, { recursive: true, force: true })).pipe(ignore2));
-var prepareMigrationCommit = (options) => gen2(function* () {
-  const invalid = validate3(options.cwd, options.files);
-  if (invalid !== undefined)
-    return yield* invalid;
-  return yield* temporary(options, (dir) => gen2(function* () {
-    const index = join20(dir, "index");
-    const parent = (yield* git(options, ["rev-parse", "--verify", "HEAD"])).trim();
-    if (!oidPattern.test(parent))
-      return yield* fail7(options.cwd, "invalid HEAD object id");
-    yield* options.authorize;
-    yield* git(options, ["read-tree", parent], index);
-    const base = yield* entries(options, index);
-    const live = yield* entries(options);
-    const files = [];
-    for (const file of options.files) {
-      const contentPath = join20(dir, randomUUID2());
-      yield* options.authorize;
-      yield* io(contentPath, () => writeFile3(contentPath, Buffer.from(file.content, "base64")));
-      yield* options.authorize;
-      const after = (yield* git(options, [
-        "hash-object",
-        "-w",
-        "--no-filters",
-        "--",
-        contentPath
-      ])).trim();
-      if (!oidPattern.test(after))
-        return yield* fail7(options.cwd, "invalid blob object id");
-      if (conflictingPath(base, file.path) || conflictingPath(live, file.path))
-        return yield* fail7(file.path, "migration target conflicts with another index path");
-      const prior = base.get(file.path);
-      if (prior !== undefined && (prior.length !== 1 || prior[0]?.stage !== 0 || prior[0].mode !== file.mode))
-        return yield* fail7(file.path, "migration target has an incompatible committed mode");
-      const before = prior === undefined ? null : prior[0].oid;
-      if (!same(live.get(file.path), before, file.mode))
-        return yield* fail7(file.path, "migration target has an unexpected index entry");
-      files.push({ ...file, before, after });
-    }
-    if (files.length > 0) {
-      yield* options.authorize;
-      yield* git(options, ["update-index", "-z", "--index-info"], index, files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
-    }
-    yield* options.authorize;
-    const tree = (yield* git(options, ["write-tree"], index)).trim();
-    yield* options.authorize;
-    const commit = (yield* git(options, [
-      "-c",
-      "commit.gpgsign=false",
-      "commit-tree",
-      tree,
-      "-p",
-      parent,
-      "-m",
-      options.message
-    ])).trim();
-    if (!oidPattern.test(tree) || !oidPattern.test(commit))
-      return yield* fail7(options.cwd, "invalid tree or commit object id");
-    return {
-      parent,
-      tree,
-      commit,
-      indexBefore: fingerprint(files, false),
-      indexAfter: fingerprint(files, true),
-      files
-    };
-  }));
-});
-var publishMigrationIndex = (options) => gen2(function* () {
-  const invalid = validate3(options.cwd, options.files);
-  if (invalid !== undefined)
-    return yield* invalid;
-  for (const file of options.files)
-    if (!oidPattern.test(file.after) || file.before !== null && !oidPattern.test(file.before))
-      return yield* fail7(file.path, "invalid migration index preimage");
-  const name = (yield* git(options, [
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-path",
-    "index"
-  ])).trim();
-  if (!isAbsolute7(name))
-    return yield* fail7(options.cwd, "git returned a relative index path");
-  const index = resolve9(name);
-  const lock = `${index}.lock`;
-  let published = false;
-  return yield* acquireUseRelease2(options.authorize.pipe(andThen2(tryPromise2({
-    try: () => open7(lock, constants6.O_WRONLY | constants6.O_CREAT | constants6.O_EXCL | (constants6.O_NOFOLLOW ?? 0), 438),
-    catch: (cause) => hasCode(cause, "EEXIST") ? new StateLocked({ lockFile: lock }) : new StateIo({ path: lock, cause })
-  }))), (handle) => temporary(options, (dir) => gen2(function* () {
-    const copy = join20(dir, "index");
-    yield* options.authorize;
-    const copied = yield* io(index, () => copyFile(index, copy)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-    if (!copied) {
-      yield* options.authorize;
-      yield* git(options, ["read-tree", "--empty"], copy);
-    }
-    const live = yield* entries(options, copy);
-    for (const file of options.files) {
-      if (conflictingPath(live, file.path) || !same(live.get(file.path), file.before, file.mode) && !same(live.get(file.path), file.after, file.mode))
-        return yield* fail7(file.path, "migration index entry changed; inspect and retry");
-    }
-    if (options.files.length > 0) {
-      yield* options.authorize;
-      yield* git(options, ["update-index", "-z", "--index-info"], copy, options.files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
-    }
-    const bytes = yield* io(copy, () => readFile6(copy));
-    yield* options.authorize;
-    yield* io(lock, async () => {
-      await handle.writeFile(bytes);
-      await handle.sync();
-      await handle.close();
-    });
-    yield* options.authorize;
-    yield* io(index, async () => {
-      await rename6(lock, index);
-      published = true;
-    }).pipe(uninterruptible2);
-  })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm9(lock, { force: true })).pipe(ignore2)))));
-});
-var treeEntries = (options, tree) => git(options, ["ls-tree", "-r", "-t", "-z", "--full-tree", tree]).pipe(flatMap2((output) => {
-  const found = new Map;
-  for (const record of output.split("\x00")) {
-    if (record === "")
-      continue;
-    const match = /^([0-7]{6}) (blob|tree|commit) ([0-9a-f]+)\t([\s\S]+)$/.exec(record);
-    if (match === null || !oidPattern.test(match[3]) || found.has(match[4]))
-      return fail5(fail7(options.cwd, "git returned an invalid tree entry"));
-    found.set(match[4], {
-      mode: Number.parseInt(match[1], 8),
-      type: match[2],
-      oid: match[3]
-    });
-  }
-  return succeed6(found);
-}));
-var sameTreeEntry = (left, right) => left === undefined ? right === undefined : right !== undefined && left.mode === right.mode && left.type === right.type && left.oid === right.oid;
-var validateRecordedFiles = (cwd, files) => {
-  if (validate3(cwd, files) !== undefined)
-    return fail7(cwd, "invalid recorded migration files");
-  for (const file of files) {
-    if (!oidPattern.test(file.after) || file.before !== null && !oidPattern.test(file.before))
-      return fail7(cwd, "invalid recorded migration object id");
-    const bytes = Buffer.from(file.content, "base64");
-    const actual = createHash6(file.after.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
-    if (actual !== file.after)
-      return fail7(cwd, "recorded migration content does not match its blob");
-  }
-  return;
-};
-var verifyMigrationIndex = (options) => gen2(function* () {
-  const invalid = validateRecordedFiles(options.cwd, options.files);
-  if (invalid !== undefined)
-    return yield* invalid;
-  const readOnly = { ...options, env: { ...options.env, GIT_OPTIONAL_LOCKS: "0" } };
-  const live = yield* entries(readOnly, undefined, true);
-  for (const file of options.files)
-    if (conflictingPath(live, file.path) || !same(live.get(file.path), file.after, file.mode))
-      return yield* fail7(options.cwd, "migration index postimage differs; inspect the index before retrying");
-});
-var verifyMigrationCommit = (options) => gen2(function* () {
-  const invalid = validateRecordedFiles(options.cwd, options.files);
-  if (invalid !== undefined)
-    return yield* invalid;
-  if (![options.parent, options.tree, options.commit].every((oid) => oidPattern.test(oid)))
-    return yield* fail7(options.cwd, "invalid recorded migration commit object id");
-  const readOnly = { ...options, env: { ...options.env, GIT_OPTIONAL_LOCKS: "0" } };
-  const kind = (yield* git(readOnly, ["cat-file", "-t", options.commit])).trim();
-  if (kind !== "commit")
-    return yield* fail7(options.cwd, "recorded migration object is not a commit");
-  const header = (yield* git(readOnly, ["cat-file", "-p", options.commit])).split(`
-
-`, 1)[0] ?? "";
-  const lines = header.split(`
-`);
-  const trees = lines.filter((line) => line.startsWith("tree "));
-  const parents = lines.filter((line) => line.startsWith("parent "));
-  if (trees.length !== 1 || trees[0] !== `tree ${options.tree}` || parents.length !== 1 || parents[0] !== `parent ${options.parent}`)
-    return yield* fail7(options.cwd, "migration commit parent or tree differs from the journal");
-  const before = yield* treeEntries(readOnly, options.parent);
-  const after = yield* treeEntries(readOnly, options.tree);
-  const owned = new Map(options.files.map((file) => [file.path, file]));
-  for (const file of options.files) {
-    const preimage = before.get(file.path);
-    const postimage = after.get(file.path);
-    if ((file.before === null ? preimage !== undefined : preimage?.type !== "blob" || preimage.mode !== file.mode || preimage.oid !== file.before) || postimage?.type !== "blob" || postimage.mode !== file.mode || postimage.oid !== file.after)
-      return yield* fail7(options.cwd, "migration commit owned file differs from the journal");
-  }
-  for (const path of new Set([...before.keys(), ...after.keys()])) {
-    const prior = before.get(path);
-    const current = after.get(path);
-    if (sameTreeEntry(prior, current) || owned.has(path))
-      continue;
-    const ancestor = options.files.some((file) => file.path.startsWith(`${path}/`));
-    if (ancestor && (prior === undefined || prior.type === "tree") && (current === undefined || current.type === "tree"))
-      continue;
-    return yield* fail7(options.cwd, "migration commit contains an unrelated tree change");
-  }
-});
-
-import { randomUUID as randomUUID3 } from "crypto";
-class MigrationRunnerConflict extends TaggedError2("MigrationRunnerConflict") {
-  get message() {
-    return `Migration needs recovery: ${this.reason}`;
-  }
-}
-var runMigrationTransaction = (options) => gen2(function* () {
-  const { location, branch, authorize, services } = options;
-  let journal = yield* readMigrationJournal(location);
-  if (journal === undefined) {
-    yield* authorize;
-    const prepared = yield* services.prepare(authorize);
-    journal = {
-      version: 1,
-      transaction: randomUUID3(),
-      sourceRoot: location.sourceRoot,
-      targetRoot: location.targetRoot,
-      branch,
-      parent: prepared.parent,
-      commit: prepared.commit,
-      tree: prepared.tree,
-      indexBefore: prepared.indexBefore,
-      indexAfter: prepared.indexAfter,
-      files: prepared.files,
-      source: prepared.source,
-      phase: "prepared"
-    };
-    yield* beginMigrationJournal(location, journal, authorize);
-  }
-  if (journal.branch !== branch)
-    return yield* new MigrationRunnerConflict({
-      reason: "journal names another state branch; inspect it before retrying"
-    });
-  yield* services.verifyCommit(journal);
-  const checkCommitted = (record) => services.readRef(branch).pipe(flatMap2((actual) => actual === record.commit ? void_3 : fail5(new MigrationRunnerConflict({
-    reason: "state branch changed during migration; inspect it before retrying"
-  }))));
-  if (journal.phase === "prepared") {
-    const actual = yield* services.readRef(branch);
-    if (actual !== journal.commit) {
-      if (actual !== journal.parent)
-        return yield* new MigrationRunnerConflict({
-          reason: "state branch is neither the recorded parent nor migration commit"
-        });
-      yield* authorize;
-      const record = journal;
-      yield* services.compareAndSwapRef(branch, record.parent, record.commit, authorize).pipe(catch_2((error) => services.readRef(branch).pipe(flatMap2((after) => after === record.commit ? void_3 : after === record.parent ? fail5(error) : fail5(new MigrationRunnerConflict({
-        reason: "state branch changed while publishing the ref"
-      }))))));
-    }
-    yield* checkCommitted(journal);
-    journal = yield* advanceMigrationJournal(location, journal.transaction, "prepared", "ref-published", authorize);
-  }
-  if (journal.phase === "ref-published") {
-    yield* checkCommitted(journal);
-    yield* authorize;
-    yield* services.publishFiles(journal, authorize);
-    yield* checkCommitted(journal);
-    yield* authorize;
-    yield* services.publishIndex(journal, authorize);
-    yield* checkCommitted(journal);
-    yield* services.verifyTarget(journal);
-    yield* checkCommitted(journal);
-    journal = yield* advanceMigrationJournal(location, journal.transaction, "ref-published", "target-published", authorize);
-  }
-  if (journal.phase === "target-published") {
-    yield* checkCommitted(journal);
-    yield* services.verifyTarget(journal);
-    yield* checkCommitted(journal);
-    yield* authorize;
-    yield* services.cleanupSource(journal, authorize);
-    yield* checkCommitted(journal);
-    yield* services.verifyTarget(journal);
-    journal = yield* advanceMigrationJournal(location, journal.transaction, "target-published", "source-cleaned", authorize);
-  }
-  if (journal.phase === "source-cleaned") {
-    yield* checkCommitted(journal);
-    yield* services.verifyTarget(journal);
-    yield* checkCommitted(journal);
-    yield* finishMigrationJournal(location, journal.transaction, authorize);
-  }
-});
-
-var StateMode = Literals(["branch", "work", "local"]);
-var STATE_MODE_KEY = "holyagent.stateMode";
-var STATE_BRANCH_KEY = "holyagent.stateBranch";
-var parseStateMode = (value, where = `${STATE_MODE_KEY} in git config`) => value === undefined || value.trim() === "" ? succeed6(undefined) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError3(() => new StateIo({
-  path: STATE_MODE_KEY,
-  cause: `"${value.trim()}" is not a state mode; set ${where} to branch, work or local`
-})));
-
-var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
-
-import { readdir as readdir6 } from "fs/promises";
-import { join as join21 } from "path";
-var scanFiles = async (directory) => {
-  const visit = async (prefix) => {
-    const entries = await readdir6(join21(directory, prefix), { withFileTypes: true });
-    const rows = await Promise.all(entries.map(async (entry) => {
-      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      return entry.isDirectory() ? visit(path) : entry.isFile() ? [path] : [];
-    }));
-    return rows.flat();
-  };
-  return (await visit("")).toSorted();
-};
-var matchesPattern = (path, pattern) => {
-  const quote = (part) => part.replace(/[|\\{}()[\]^$+?.]/g, "\\$&").replaceAll("*", "[^/]*");
-  return new RegExp(`^${pattern.split("/").map(quote).join("/")}$`).test(path);
-};
-var scanMatching = async (directory, pattern) => {
-  const parts = pattern.split("/");
-  const visit = async (prefix, index) => {
-    const segment = parts[index];
-    if (segment === undefined)
-      return [];
-    const entries = await readdir6(join21(directory, prefix), { withFileTypes: true }).catch((error) => {
-      if (error.code === "ENOENT" || error.code === "ENOTDIR")
-        return [];
-      throw error;
-    });
-    const rows = await Promise.all(entries.map(async (entry) => {
-      if (entry.name.startsWith(".") && !segment.startsWith("."))
-        return [];
-      if (!matchesPattern(entry.name, segment))
-        return [];
-      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      if (index === parts.length - 1)
-        return entry.isFile() ? [path] : [];
-      return entry.isDirectory() ? visit(path, index + 1) : [];
-    }));
-    return rows.flat();
-  };
-  return (await visit("", 0)).toSorted();
-};
-
-var PROJECT_FILE = `refs/remotes/origin/HEAD:${STATE_DIRECTORY}/${CONFIG_FILE}`;
-var PROJECT_FILE_NAME = `${STATE_DIRECTORY}/${CONFIG_FILE} on origin/HEAD`;
-var ProjectFile = fromJsonString2(Struct({
-  vcs: optionalKey2(Struct({
-    stateMode: optionalKey2(String4),
-    stateBranch: optionalKey2(String4)
-  }))
-}));
-var entries2 = (stdout) => {
-  const found = new Map;
-  for (const item of stdout.split("\x00")) {
-    if (item === "")
-      continue;
-    const at = item.indexOf(`
-`);
-    found.set((at < 0 ? item : item.slice(0, at)).toLowerCase(), at < 0 ? "" : item.slice(at + 1));
-  }
-  return found;
-};
-var projectEntry = (url) => {
-  const text = url.trim();
-  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]*)(?::\d*)?(\/.*)?$/i.exec(text);
-  const scp = /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)(.*)$/.exec(text);
-  const joined = scheme !== null ? `${scheme[1] ?? ""}/${scheme[2] ?? ""}` : scp !== null ? `${scp[1] ?? ""}/${scp[2] ?? ""}` : text;
-  return joined.replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "").toLowerCase();
-};
-var userKey = (entry, setting) => `holyagent.${entry}.${setting}`;
-var originEntry = (run) => run(["remote", "get-url", "origin"]).pipe(map4((ran) => {
-  const entry = ran.code === 0 ? projectEntry(ran.stdout) : "";
-  return entry === "" ? undefined : entry;
-}));
-var userEntries = (run) => run(["config", "--global", "-z", "--get-regexp", "^holyagent\\..+\\.state(mode|branch)$"]).pipe(map4((ran) => ran.code === 0 ? entries2(ran.stdout) : new Map));
-var orNone = (effect, lenient) => lenient ? effect.pipe(orElseSucceed2(() => {
-  return;
-})) : effect;
-var projectValues = (run, lenient) => run(["show", PROJECT_FILE]).pipe(flatMap2((ran) => ran.code !== 0 ? succeed6(undefined) : orNone(decodeUnknownEffect2(ProjectFile)(ran.stdout).pipe(map4((file) => file.vcs ?? {}), mapError3((error) => new StateIo({
-  path: PROJECT_FILE_NAME,
-  cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`
-}))), lenient)));
-var trimmed = (value) => {
-  const text = value?.trim() ?? "";
-  return text === "" ? undefined : text;
-};
-var resolveSettings = (run, lenient = false) => gen2(function* () {
-  const local = entries2((yield* run(["config", "--local", "-z", "--get-regexp", "^holyagent\\.state(mode|branch)$"])).stdout);
-  let mode = yield* parseStateMode(local.get(STATE_MODE_KEY.toLowerCase()));
-  let modeSource = mode === undefined ? "unset" : "clone";
-  let branch = trimmed(local.get(STATE_BRANCH_KEY.toLowerCase()));
-  let branchSource = branch === undefined ? "unset" : "clone";
-  if (mode === undefined || mode === "branch" && branch === undefined) {
-    const [entry, user] = yield* all2([originEntry(run), userEntries(run)], {
-      concurrency: "unbounded"
-    });
-    const own = (setting) => entry === undefined ? undefined : user.get(userKey(entry, setting).toLowerCase());
-    if (mode === undefined) {
-      mode = yield* parseStateMode(own("stateMode"), `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`);
-      if (mode !== undefined)
-        modeSource = "user";
-    }
-    if (branch === undefined) {
-      branch = trimmed(own("stateBranch"));
-      if (branch !== undefined)
-        branchSource = "user";
-    }
-    if (mode === undefined || branch === undefined) {
-      const project = yield* projectValues(run, lenient);
-      if (mode === undefined) {
-        mode = yield* orNone(parseStateMode(project?.stateMode, PROJECT_FILE_NAME), lenient);
-        if (mode !== undefined)
-          modeSource = "project";
-      }
-      if (branch === undefined) {
-        branch = trimmed(project?.stateBranch);
-        if (branch !== undefined)
-          branchSource = "project";
-      }
-    }
-  }
-  return { mode, modeSource, branch, branchSource };
-});
-
-var DEFAULT_STATE_BRANCH = "holyagent/state";
-var REPOSITORY_VARIABLES = new Set([
-  "GIT_DIR",
-  "GIT_WORK_TREE",
-  "GIT_INDEX_FILE",
-  "GIT_PREFIX",
-  "GIT_COMMON_DIR",
-  "GIT_OBJECT_DIRECTORY",
-  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-  "GIT_NAMESPACE",
-  "GIT_QUARANTINE_PATH"
-]);
-var gitEnvironment = (env) => definedEnv2({ ...process.env, ...env }, REPOSITORY_VARIABLES);
-var git2 = (cwd, env, args, input) => spawn("git", args, {
-  cwd,
-  env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
-  stdin: input
-}).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), map4((output) => ({
-  code: output.code,
-  stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
-  stderr: output.stderr
-})));
-var detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
-${ran.stdout}`.trim().split(`
-`).slice(-10).join(`
-`)}`;
-var failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) });
-var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran))));
-var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map4((ran) => ran.code === 0));
-var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
-var NOT_A_REPOSITORY = /not a git repository|command not found/i;
-var stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient);
-var stateModeOf = (top, env, read) => gen2(function* () {
-  return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
-});
-var EXCLUDE_LINE = `/${STATE_DIRECTORY}/`;
-var EXCLUDE_MARK = "# added by holyagent (state mode local)";
-var gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, "");
-var isMark = (line) => gitPattern(line) === EXCLUDE_MARK;
-var isEntry2 = (line) => gitPattern(line) === EXCLUDE_LINE;
-var hasEntry = (lines) => lines.some(isEntry2);
-var withEntry = (lines) => {
-  if (hasEntry(lines))
-    return lines;
-  const orphan = lines.findIndex(isMark);
-  return orphan >= 0 ? [...lines.slice(0, orphan + 1), EXCLUDE_LINE, ...lines.slice(orphan + 1)] : [...lines, EXCLUDE_MARK, EXCLUDE_LINE];
-};
-var excludePath = (top, env) => gitText(top, env, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).pipe();
-var linesOf = (text) => text === undefined || text === "" ? [] : text.replace(/\n$/, "").split(`
-`);
-var editExclude = (top, common, env, edit, done, patience = WORKTREE_PATIENCE, authorize = void_3) => gen2(function* () {
-  const path = yield* excludePath(top, env);
-  if (done?.(linesOf(yield* readText2(path))) === true)
-    return;
-  yield* withFileLock(join22(common, "holyagent", "exclude.lock"), gen2(function* () {
-    const before = linesOf(yield* readText2(path));
-    const lines = yield* edit(before);
-    if (lines.join(`
-`) === before.join(`
-`))
-      return;
-    const body = lines.length === 0 ? "" : `${lines.join(`
-`)}
-`;
-    yield* authorize;
-    yield* commitFile(path, body);
-  }), patience, authorize);
-});
-var ensureExcluded = (top, common, env, patience, authorize) => editExclude(top, common, env, (lines) => authorize.pipe(andThen2(stateModeOf(top, env)), map4((mode) => mode === "local" ? withEntry(lines) : lines)), hasEntry, patience, authorize);
-var isDirectory = (path) => io(path, () => stat4(path)).pipe(map4((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-var isWorkBranch = (top, env, branch) => gen2(function* () {
-  for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
-    const listed = yield* git2(top, env, [
-      "ls-tree",
-      "-z",
-      "--name-only",
-      ref,
-      "--",
-      `${STATE_DIRECTORY}/`
-    ]);
-    if (listed.code !== 0)
-      continue;
-    return !listed.stdout.split("\x00").some((path) => path !== "" && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}`);
-  }
-  return false;
-});
-var stateBranch = (top, env, read) => gen2(function* () {
-  const configured = (read ?? (yield* stateSettings(top, env))).branch;
-  const branch = configured ?? DEFAULT_STATE_BRANCH;
-  const valid = !branch.startsWith("-") && (branch === DEFAULT_STATE_BRANCH || (yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])));
-  if (!valid)
-    return yield* new StateIo({
-      path: top,
-      cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`
-    });
-  if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
-    return yield* new StateIo({
-      path: top,
-      cause: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to a name no branch has`
-    });
-  return branch;
-});
-var listWorktrees = (cwd, env) => gitText(cwd, env, ["worktree", "list", "--porcelain", "-z"]).pipe(map4((text) => text.split("\x00\x00").map((block) => block.split("\x00")).map((lines) => {
-  const field = (name) => lines.find((line) => line.startsWith(`${name} `))?.slice(name.length + 1);
-  return {
-    path: field("worktree") ?? "",
-    branch: field("branch"),
-    prunable: lines.some((line) => line === "prunable" || line.startsWith("prunable "))
-  };
-}).filter((entry) => entry.path !== "")));
-var checkedOut = (listed, branch) => gen2(function* () {
-  for (const entry of listed)
-    if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory(entry.path)))
-      return entry.path;
-  return;
-});
-var refExists = (cwd, env, ref) => gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref]);
-var hasBranchRef = (cwd, env, branch) => gen2(function* () {
-  return (yield* refExists(cwd, env, `refs/heads/${branch}`)) || (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`));
-});
-var NEUTRAL_IDENTITY = {
-  GIT_AUTHOR_NAME: "holyagent",
-  GIT_AUTHOR_EMAIL: "holyagent@localhost",
-  GIT_COMMITTER_NAME: "holyagent",
-  GIT_COMMITTER_EMAIL: "holyagent@localhost"
-};
-var committing = (cwd, env) => git2(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map4((ran) => {
-  const ident = /^(.*) <(.*)> \d+ [+-]\d{4}$/.exec(ran.stdout.trim());
-  return ran.code === 0 && ident !== null && !looksLikeAgent({ name: ident[1] ?? "", email: ident[2] ?? "" }) ? env : { ...env, ...NEUTRAL_IDENTITY };
-}));
-var baseStart = (top, env) => gen2(function* () {
-  const head = yield* git2(top, env, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
-  const named = head.code === 0 ? head.stdout.trim().replace("refs/remotes/origin/", "") : "";
-  const initial = yield* git2(top, env, ["config", "--get", "init.defaultBranch"]);
-  const configured = initial.code === 0 ? initial.stdout.trim() : "";
-  for (const name of [named, configured, "main", "master"]) {
-    if (name === "")
-      continue;
-    if (yield* refExists(top, env, `refs/heads/${name}`))
-      return `refs/heads/${name}`;
-    if (yield* refExists(top, env, `refs/remotes/origin/${name}`))
-      return `refs/remotes/origin/${name}`;
-  }
-  return;
-});
-var holdsRecords = (top, listed) => gen2(function* () {
-  for (const entry of [
-    top,
-    ...listed.filter((tree) => !tree.prunable).map((tree) => tree.path)
-  ]) {
-    const folder = stateDirectory(entry);
-    if (!(yield* isDirectory(folder)))
-      continue;
-    const names = yield* io(folder, () => readdir7(folder));
-    if (names.some((name) => name !== CONFIG_FILE))
-      return true;
-  }
-  return false;
-});
-var keepsState = (top, env, branch, listed) => gen2(function* () {
-  if (yield* hasBranchRef(top, env, branch))
-    return true;
-  return yield* holdsRecords(top, listed);
-});
-var worktreeFolder = (branch) => `${branch.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${createHash7("sha1").update(branch).digest("hex").slice(0, 10)}`;
-var canonical = (path) => io(path, () => realpath4(path)).pipe(orElseSucceed2(() => path));
-var samePath = (a, b) => all2([canonical(a), canonical(b)]).pipe(map4(([left, right]) => left === right));
-var requireFree = (listed, path, branch) => gen2(function* () {
-  for (const entry of listed) {
-    if (entry.prunable || !(yield* isDirectory(entry.path)))
-      continue;
-    if (!(yield* samePath(entry.path, path)))
-      continue;
-    const on = entry.branch === undefined ? "a detached head" : entry.branch.replace("refs/heads/", "");
-    return yield* new StateIo({
-      path,
-      cause: `this work tree is registered with git but is on ${on}, not on ${branch}; switch it back with \`git -C ${path} switch ${branch}\` or remove it with \`git worktree remove\``
-    });
-  }
-});
-var FETCH_TIMEOUT_MS = 8000;
-var NON_INTERACTIVE_SSH_OPTIONS = "-o BatchMode=yes -o ConnectTimeout=5";
-var ASKPASS_VARIABLES = new Set(["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"]);
-var fetchEnvironment = (env, configured) => {
-  const base = Object.fromEntries(Object.entries(gitEnvironment(env)).filter(([name]) => !ASKPASS_VARIABLES.has(name)));
-  const chosen = base["GIT_SSH_COMMAND"] !== undefined || configured === undefined && base["GIT_SSH"] !== undefined;
-  return {
-    ...base,
-    GIT_TERMINAL_PROMPT: "0",
-    GIT_ASKPASS: "",
-    GCM_INTERACTIVE: "never",
-    ...chosen ? {} : { GIT_SSH_COMMAND: `${configured ?? "ssh"} ${NON_INTERACTIVE_SSH_OPTIONS}` }
-  };
-};
-var gitBounded = (cwd, env, args, timeout) => spawn("git", args, { cwd, env, discard: true }).pipe(map4((result) => result.code), catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), timeoutOption2(timeout), map4((code) => code._tag === "Some" ? code.value : -1));
-var fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize = void_3) => git2(top, env, ["config", "--get", "core.sshCommand"]).pipe(map4((ran) => ran.code === 0 ? ran.stdout.trim() : ""), flatMap2((configured) => authorize.pipe(andThen2(gitBounded(top, fetchEnvironment(env, configured === "" ? undefined : configured), [
-  "-c",
-  "core.askPass=",
-  "fetch",
-  "-q",
-  "--no-tags",
-  "origin",
-  `+refs/heads/${branch}:refs/remotes/origin/${branch}`
-], timeout)))), flatMap2((code) => code === 0 ? refExists(top, env, `refs/remotes/origin/${branch}`) : succeed6(false)));
-var migrationSweepPath = (common, branch) => join22(common, "holyagent", `${worktreeFolder(branch)}.migration-sweep`);
-var checkSweepFile = (path, info) => {
-  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || (info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid())
-    throw new Error(`unsafe migration sweep marker: ${path}`);
-};
-var syncSweepDirectory = async (path) => {
-  const dir = await open8(dirname16(path), "r");
-  try {
-    await dir.sync();
-  } finally {
-    await dir.close();
-  }
-};
-var beginMigrationSweep = (common, branch, authorize) => gen2(function* () {
-  const path = migrationSweepPath(common, branch);
-  const parent = dirname16(path);
-  const commonRoot = yield* io(common, () => realpath4(common));
-  const info = yield* io(parent, () => lstat8(parent));
-  const actual = yield* io(parent, () => realpath4(parent));
-  if (!info.isDirectory() || info.isSymbolicLink() || actual !== join22(commonRoot, "holyagent"))
-    return yield* new StateIo({
-      path: parent,
-      cause: "migration marker parent is not a canonical directory"
-    });
-  yield* authorize;
-  yield* io(path, async () => {
-    let handle;
-    try {
-      try {
-        handle = await open8(path, "wx", 384);
-      } catch (cause) {
-        if (!hasCode(cause, "EEXIST"))
-          throw cause;
-      }
-      if (handle !== undefined)
-        await handle.sync();
-      const marker = await lstat8(path);
-      checkSweepFile(path, marker);
-    } finally {
-      await handle?.close();
-    }
-    await syncSweepDirectory(path);
-  }).pipe(uninterruptible2);
-});
-var finishMigrationSweep = (common, branch, authorize, terminalAuthorize) => gen2(function* () {
-  const path = migrationSweepPath(common, branch);
-  const before = yield* io(path, async () => {
-    const info = await lstat8(path);
-    checkSweepFile(path, info);
-    return { dev: info.dev, ino: info.ino };
-  });
-  yield* authorize;
-  yield* io(path, async () => {
-    const current = await lstat8(path);
-    checkSweepFile(path, current);
-    if (current.dev !== before.dev || current.ino !== before.ino)
-      throw new Error("migration sweep marker changed during authorization");
-    if (terminalAuthorize() !== true)
-      throw new Error("terminal migration authority is unavailable or revoked");
-    await rm10(path);
-    await syncSweepDirectory(path);
-  }).pipe(uninterruptible2);
-});
-var readyMarker = (path) => `${path}.ready`;
-var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTREE_PATIENCE, authorize = void_3) => withFileLock(join22(common, "holyagent", "worktree.lock"), gen2(function* () {
-  yield* authorize;
-  const ready = readyMarker(path);
-  const again = yield* checkedOut(yield* listWorktrees(top, env), branch);
-  if (again !== undefined) {
-    if (!options.peek && (yield* samePath(again, path)) && !(yield* fileExists2(ready))) {
-      yield* authorize;
-      yield* io(ready, () => mkdir9(dirname16(ready), { recursive: true }).then(() => writeFile4(ready, "")));
-    }
-    return { kind: "ready", path: again, created: false };
-  }
-  if (!options.make)
-    return { kind: "absent" };
-  if ((yield* stateModeOf(top, env)) !== "branch")
-    return { kind: "deferred" };
-  yield* authorize;
-  yield* git2(top, env, ["worktree", "prune"]);
-  yield* requireFree(yield* listWorktrees(top, env), path, branch);
-  const add = [...BOOKKEEPING, "worktree", "add", "-q"];
-  const local = yield* refExists(top, env, `refs/heads/${branch}`);
-  const remote = (yield* refExists(top, env, `refs/remotes/origin/${branch}`)) || !local && options.online && (yield* authorize.pipe(andThen2(fetchRemoteBranch(top, env, branch, undefined, authorize))));
-  if (!local && !remote && !options.online)
-    return { kind: "absent" };
-  const start = local || remote ? undefined : yield* baseStart(top, env);
-  const target = local ? [path, branch] : remote ? ["--no-track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
-  if (target === undefined)
-    return { kind: "deferred" };
-  yield* beginMigrationSweep(common, branch, authorize);
-  yield* authorize;
-  yield* io(ready, () => rm10(ready, { force: true }));
-  yield* authorize;
-  yield* io(path, () => rm10(path, { recursive: true, force: true }));
-  yield* authorize;
-  yield* io(path, () => mkdir9(dirname16(path), { recursive: true }));
-  yield* authorize;
-  yield* gitText(top, env, [...add, ...target]);
-  if (!local && remote) {
-    yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"]);
-    yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
-  }
-  yield* uninterruptible2(io(ready, () => mkdir9(dirname16(ready), { recursive: true }).then(() => writeFile4(ready, ""))));
-  return { kind: "ready", path, created: true };
-}), patience, authorize);
-var LOCAL_FILES = new Set(["local/specialists.json"]);
-var fileExists2 = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-var kindAt = (path) => io(path, () => lstat8(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
-var realStateFolder = (root) => canonical(dirname16(root)).pipe(map4((parent) => join22(parent, basename8(root))));
-var requireStateFolder = (root) => kindAt(root).pipe(flatMap2((kind) => kind === undefined || kind === "directory" ? void_3 : fail5(new StateIo({
-  path: root,
-  cause: `a ${kind} stands where the state folder is to be; the state worktree must hold a real folder, so remove it`
-}))));
-var isPlainFile = (root, relative) => gen2(function* () {
-  const path = join22(root, relative);
-  if ((yield* kindAt(root)) !== "directory" || (yield* kindAt(path)) !== "file")
-    return false;
-  const [real, base] = yield* all2([canonical(path), realStateFolder(root)]);
-  return real === join22(base, relative);
-});
-var requirePlainTarget = (root, relative) => gen2(function* () {
-  yield* requireStateFolder(root);
-  const parts = relative.split("/");
-  let current = root;
-  for (const [index, part] of parts.entries()) {
-    current = join22(current, part);
-    const kind = yield* kindAt(current);
-    if (kind === undefined)
-      return;
-    if (kind !== (index === parts.length - 1 ? "file" : "directory"))
-      return yield* new StateIo({
-        path: current,
-        cause: `a ${kind} stands where state is to be written; the state worktree must hold only plain files and folders, so remove it`
-      });
-  }
-});
-var workTreeEntries = (top, env) => gen2(function* () {
-  const folder = stateDirectory(top);
-  if (!(yield* isDirectory(folder)))
-    return [];
-  const files = yield* io(folder, () => scanFiles(folder)).pipe();
-  const status = new Map;
-  const listing = yield* git2(top, env, [
-    "status",
-    "--porcelain=v1",
-    "-z",
-    "--untracked-files=all",
-    "--",
-    STATE_DIRECTORY
-  ]);
-  if (listing.code !== 0)
-    return yield* failed(top, ["status"], listing);
-  const parts = listing.stdout.split("\x00");
-  for (let index = 0;index < parts.length; index++) {
-    const part = parts[index] ?? "";
-    if (part.length < 4)
-      continue;
-    const code = part.slice(0, 2);
-    status.set(part.slice(3 + STATE_DIRECTORY.length + 1), code);
-    if (code.includes("R") || code.includes("C"))
-      index++;
-  }
-  return files.filter((path) => path !== CONFIG_FILE).filter((path) => !path.startsWith("local/") || LOCAL_FILES.has(path)).toSorted().map((path) => ({ path, status: status.get(path) }));
-});
-var migrationMarker = (common, top) => io(top, () => realpath4(top)).pipe(map4((real) => join22(common, "holyagent", "migrated", createHash7("sha1").update(real).digest("hex").slice(0, 16))));
-var copyMark = (common, top) => migrationMarker(common, top).pipe(map4((marker) => join22(common, "holyagent", "copied", basename8(marker))));
-var dropCopies = (common, top, worktree, env) => gen2(function* () {
-  const mark = yield* copyMark(common, top);
-  const commit = (yield* readText2(mark))?.trim();
-  if (commit === undefined)
-    return;
-  const listing = yield* git2(worktree, env, [
-    "ls-tree",
-    "-r",
-    "-z",
-    "--full-tree",
-    commit,
-    `${STATE_DIRECTORY}/`
-  ]);
-  const copied = new Map(listing.stdout.split("\x00").map((row) => {
-    const [facts = "", path = ""] = row.split("\t");
-    return [path, facts.split(" ")[2]];
-  }));
-  const source = stateDirectory(top);
-  for (const { path, status } of yield* workTreeEntries(top, env)) {
-    const blob = copied.get(`${STATE_DIRECTORY}/${path}`);
-    if (blob === undefined || status !== "??" || !(yield* isPlainFile(source, path)))
-      continue;
-    if ((yield* kindAt(join22(stateDirectory(worktree), path))) === undefined)
-      continue;
-    const file = join22(source, path);
-    const bytes = yield* io(file, () => readFile7(file));
-    const digest = createHash7(blob.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
-    if (digest !== blob)
-      continue;
-    yield* io(file, () => rm10(file));
-    for (let folder = dirname16(file);folder.startsWith(source); folder = dirname16(folder)) {
-      const emptied = folder;
-      const removed = yield* io(emptied, () => rmdir2(emptied)).pipe(as2(true), orElseSucceed2(() => false));
-      if (!removed)
-        break;
-    }
-  }
-  yield* io(mark, () => rm10(mark));
-});
-var migrationJournalPath = (common) => join22(common, "holyagent", "migration", "journal.json");
-var pendingMigration = (common) => kindAt(migrationJournalPath(common)).pipe(map4((kind) => kind !== undefined));
-var pendingReadMigration = (common, branch) => gen2(function* () {
-  if (yield* pendingMigration(common))
-    return true;
-  return (yield* kindAt(migrationSweepPath(common, branch))) !== undefined;
-});
-var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATIENCE, authorize = void_3, terminalAuthorize = () => false) => gen2(function* () {
-  const source = stateDirectory(top);
-  const target = stateDirectory(worktree);
-  const marker = yield* migrationMarker(common, top);
-  if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
-    return;
-  yield* requireStateFolder(target);
-  const sourceKind = yield* kindAt(source);
-  if (sourceKind !== undefined && sourceKind !== "directory") {
-    if (yield* pendingMigration(common))
-      return yield* new StateIo({
-        path: source,
-        cause: "migration source is no longer a real directory; inspect it before recovery"
-      });
-    return;
-  }
-  yield* withStateLock(target, gen2(function* () {
-    if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
-      return;
-    if (!(yield* pendingMigration(common))) {
-      yield* authorize;
-      yield* dropCopies(common, top, worktree, env);
-    }
-    if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
-      yield* authorize;
-      yield* io(marker, () => mkdir9(dirname16(marker), { recursive: true }).then(() => writeFile4(marker, "")));
-      return;
-    }
-    const sourceRoot = yield* io(top, () => realpath4(top));
-    const targetRoot = yield* io(worktree, () => realpath4(worktree));
-    const journalPath = migrationJournalPath(common);
-    const commonRoot = yield* io(common, () => realpath4(common));
-    const privateRoot = join22(commonRoot, "holyagent");
-    for (const directory of [privateRoot, join22(privateRoot, "migration")]) {
-      yield* authorize;
-      if (directory === privateRoot) {
-        yield* io(directory, () => mkdir9(directory, { mode: 448 })).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
-      } else {
-        yield* io(directory, () => ensureMigrationJournalDirectory(directory));
-      }
-      const info = yield* io(directory, () => lstat8(directory));
-      const actual = yield* io(directory, () => realpath4(directory));
-      if (!info.isDirectory() || info.isSymbolicLink() || actual !== directory)
-        return yield* new StateIo({
-          path: directory,
-          cause: "migration journal parent is not a canonical directory"
-        });
-    }
-    const location = {
-      path: join22(commonRoot, "holyagent", "migration", "journal.json"),
-      sourceRoot,
-      targetRoot
-    };
-    const identity = yield* committing(targetRoot, env);
-    const local = (path) => path.startsWith(`${STATE_DIRECTORY}/local/`);
-    const indexFiles = (files) => files.filter((file) => !local(file.path));
-    const run = runMigrationTransaction({
-      location,
-      branch,
-      authorize,
-      services: {
-        prepare: (begin) => gen2(function* () {
-          const entries = yield* workTreeEntries(sourceRoot, env);
-          const trackedText = yield* gitText(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, ["ls-files", "-z", "--", STATE_DIRECTORY]);
-          const tracked = new Set(trackedText.split("\x00"));
-          const algorithm = (yield* gitText(targetRoot, env, [
-            "rev-parse",
-            "--show-object-format"
-          ])).trim();
-          if (algorithm !== "sha1" && algorithm !== "sha256")
-            return yield* new StateIo({
-              path: targetRoot,
-              cause: "unsupported Git object format"
-            });
-          const files = [];
-          const sourceFiles = [];
-          for (const entry of entries) {
-            if (!(yield* isPlainFile(source, entry.path)))
-              continue;
-            yield* requirePlainTarget(target, entry.path);
-            const path = `${STATE_DIRECTORY}/${entry.path}`;
-            const to = join22(target, entry.path);
-            const there = (yield* kindAt(to)) !== undefined;
-            const dirty = entry.status !== undefined && !entry.status.includes("D");
-            if (local(path) && there)
-              continue;
-            if (there && !dirty)
-              continue;
-            const { bytes, mode } = yield* readMigrationSource({ root: sourceRoot, path });
-            files.push({ path, content: bytes.toString("base64"), mode });
-            if (dirty && !local(path))
-              sourceFiles.push({
-                path,
-                digest: createHash7(algorithm).update(`blob ${bytes.length}\x00`).update(bytes).digest("hex"),
-                tracked: tracked.has(path)
-              });
-          }
-          const prepared = yield* prepareMigrationCommit({
-            cwd: targetRoot,
-            env: identity,
-            files: indexFiles(files),
-            message: "chore(state): migrate the state found in a work tree",
-            authorize: begin
-          });
-          const localFiles = files.filter((file) => local(file.path)).map((file) => {
-            const bytes = Buffer.from(file.content, "base64");
-            return {
-              ...file,
-              before: null,
-              after: createHash7(algorithm).update(`blob ${bytes.length}\x00`).update(bytes).digest("hex")
-            };
-          });
-          const planned = [...prepared.files, ...localFiles];
-          yield* verifyMigrationFilePreimages({ root: targetRoot, files: planned });
-          return { ...prepared, files: planned, source: sourceFiles };
-        }),
-        readRef: (name) => gitText(targetRoot, env, ["rev-parse", "--verify", `refs/heads/${name}`]),
-        compareAndSwapRef: (name, parent, commit, begin) => begin.pipe(andThen2(gitText(targetRoot, env, ["update-ref", `refs/heads/${name}`, commit, parent])), asVoid2),
-        verifyCommit: (journal) => gen2(function* () {
-          const planned = new Map(journal.files.map((file) => [file.path, file]));
-          const allowed = (path) => path.startsWith(`${STATE_DIRECTORY}/`) && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}` && (!local(path) || path === `${STATE_DIRECTORY}/local/specialists.json`);
-          if (journal.files.some((file) => !allowed(file.path)) || journal.source.some((file) => !allowed(file.path) || local(file.path) || planned.get(file.path)?.after !== file.digest))
-            return yield* new StateIo({
-              path: journalPath,
-              cause: "migration journal contains unowned or inconsistent paths; inspect it before recovery"
-            });
-          yield* verifyMigrationCommit({
-            cwd: targetRoot,
-            env,
-            parent: journal.parent,
-            tree: journal.tree,
-            commit: journal.commit,
-            files: indexFiles(journal.files)
-          });
-        }),
-        publishFiles: (journal, begin) => publishMigrationFiles({
-          root: targetRoot,
-          files: journal.files,
-          authorize: begin,
-          terminalAuthorize
-        }),
-        publishIndex: (journal, begin) => publishMigrationIndex({
-          cwd: targetRoot,
-          env,
-          files: indexFiles(journal.files),
-          authorize: begin
-        }),
-        verifyTarget: (journal) => verifyMigrationFiles({ root: targetRoot, files: journal.files }).pipe(andThen2(verifyMigrationIndex({ cwd: targetRoot, env, files: indexFiles(journal.files) }))),
-        cleanupSource: (journal, begin) => gen2(function* () {
-          const cleaned = yield* cleanupMigrationSources({
-            root: sourceRoot,
-            source: journal.source,
-            authorize: begin,
-            terminalAuthorize,
-            isTracked: (path) => git2(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
-              "--literal-pathspecs",
-              "ls-files",
-              "--error-unmatch",
-              "--",
-              path
-            ]).pipe(flatMap2((result) => result.code === 0 ? succeed6(true) : result.code === 1 ? succeed6(false) : fail5(failed(sourceRoot, ["ls-files"], result))))
-          });
-          if (cleaned.retained.some((file) => file.reason === "changed"))
-            return yield* new StateIo({
-              path: sourceRoot,
-              cause: "source state changed during migration; inspect and retry"
-            });
-          for (const path of cleaned.removed) {
-            let folder = dirname16(join22(sourceRoot, path));
-            while (folder.startsWith(`${source}${sep}`)) {
-              yield* begin;
-              const removed = yield* io(folder, () => rmdir2(folder)).pipe(as2(true), orElseSucceed2(() => false));
-              if (!removed)
-                break;
-              folder = dirname16(folder);
-            }
-          }
-          yield* begin;
-          yield* io(source, () => rmdir2(source)).pipe(ignore2);
-          yield* begin;
-          yield* io(marker, () => mkdir9(dirname16(marker), { recursive: true }).then(() => writeFile4(marker, "")));
-        })
-      }
-    });
-    yield* run.pipe(mapError3((error) => error instanceof MigrationJournalError || error instanceof MigrationRunnerConflict || error instanceof MigrationFilesError ? new StateIo({ path: journalPath, cause: error.message }) : error));
-  }), patience, authorize);
-});
-var STATE_FILE = /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
-var stageState = (worktree, env, copied, begin) => gen2(function* () {
-  const tracked = [STATE_DIRECTORY, `:(exclude)${STATE_DIRECTORY}/local`];
-  if ((yield* gitText(worktree, env, ["ls-files", "--", ...tracked])) !== "") {
-    yield* begin;
-    yield* gitText(worktree, env, ["add", "-u", "--", ...tracked]);
-  }
-  const folder = stateDirectory(worktree);
-  const files = yield* io(folder, () => scanFiles(folder));
-  const named = copied.map((path) => relative(folder, path)).filter((path) => path !== "" && !path.startsWith("../") && !/^local(?:\/|$)/.test(path));
-  const wanted = [...new Set([...files.filter((path) => STATE_FILE.test(path)), ...named])].map((path) => `${STATE_DIRECTORY}/${path}`);
-  if (wanted.length > 0) {
-    yield* begin;
-    yield* gitText(worktree, env, ["--literal-pathspecs", "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], wanted.map((path) => `${path}\x00`).join(""));
-  }
-});
-var commitState = (directory, env, message, copied = [], resolved, begin = void_3) => gen2(function* () {
-  const worktree = dirname16(directory);
-  if (!(yield* isDirectory(worktree)))
-    return false;
-  const top = yield* git2(worktree, env, ["rev-parse", "--show-toplevel"]);
-  if (top.code !== 0)
-    return false;
-  const own = yield* all2([
-    io(worktree, () => realpath4(worktree)),
-    io(worktree, () => realpath4(top.stdout.trim()))
-  ]).pipe(map4(([a, b]) => a === b));
-  if (!own)
-    return false;
-  const settings = resolved === undefined ? yield* stateSettings(worktree, env) : undefined;
-  const known = resolved ?? { mode: yield* stateModeOf(worktree, env, settings) };
-  if (known.mode !== "branch")
-    return false;
-  const current = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
-  const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env, settings);
-  if (current.code !== 0 || current.stdout.trim() !== branch)
-    return false;
-  yield* stageState(worktree, env, copied, begin);
-  if (yield* gitSucceeds(worktree, env, ["diff", "--cached", "--quiet", "--", STATE_DIRECTORY]))
-    return false;
-  const identity = yield* committing(worktree, env);
-  yield* begin;
-  yield* gitText(worktree, identity, [
-    ...BOOKKEEPING,
-    "commit",
-    "-q",
-    "--no-verify",
-    "-m",
-    message,
-    "--",
-    STATE_DIRECTORY
-  ]);
-  return true;
-});
-var locate = (cwd, env) => gen2(function* () {
-  const both = yield* git2(cwd, env, [
-    "rev-parse",
-    "--path-format=absolute",
-    "--show-toplevel",
-    "--git-common-dir"
-  ]);
-  if (both.code !== 0)
-    return yield* locateByParts(cwd, env);
-  const [top = "", common = "", rest, ...more] = both.stdout.split(`
-`);
-  if (rest !== "" || more.length > 0 || top === "" || common === "")
-    return yield* locateByParts(cwd, env);
-  return { top, common };
-});
-var locateByParts = (cwd, env) => gen2(function* () {
-  const located = yield* git2(cwd, env, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
-  if (located.code !== 0) {
-    const complaint = located.stderr.trim();
-    if (NOT_A_REPOSITORY.test(complaint))
-      return;
-    return yield* new StateIo({ path: cwd, cause: `git: ${complaint}` });
-  }
-  const commonResult = yield* git2(cwd, env, [
-    "rev-parse",
-    "--path-format=absolute",
-    "--git-common-dir"
-  ]);
-  if (commonResult.code !== 0)
-    return yield* failed(cwd, ["rev-parse"], commonResult);
-  const gitPath = (text) => text.endsWith(`
-`) ? text.slice(0, -1) : text;
-  const top = gitPath(located.stdout);
-  const common = gitPath(commonResult.stdout);
-  if (top === "" || common === "")
-    return yield* new StateIo({ path: cwd, cause: "git returned an empty repository path" });
-  return { top, common };
-});
-function resolveState(cwd, env, ensure, online = true, patience, authorize = void_3, terminalAuthorize) {
-  const guardSupplied = arguments.length >= 7;
-  return gen2(function* () {
-    if (ensure !== "peek" && (guardSupplied && typeof terminalAuthorize !== "function" || !guardSupplied && authorize !== void_3))
-      return yield* new StateIo({ path: cwd, cause: "terminal migration authority is required" });
-    const guard = typeof terminalAuthorize === "function" ? terminalAuthorize : () => true;
-    if (ensure !== "peek") {
-      const allowed = yield* try_2({
-        try: guard,
-        catch: () => new StateIo({
-          path: cwd,
-          cause: "terminal migration authority is unavailable or revoked"
-        })
-      });
-      if (allowed !== true)
-        return yield* new StateIo({
-          path: cwd,
-          cause: "terminal migration authority is unavailable or revoked"
-        });
-    }
-    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
-    if (repository === undefined)
-      return { root: cwd, directory: stateDirectory(cwd) };
-    const { top, common } = repository;
-    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
-    const mode = yield* stateModeOf(top, env, settings);
-    if (mode !== "branch") {
-      if (mode === "local" && ensure !== "peek") {
-        yield* authorize;
-        yield* ensureExcluded(top, common, env, patience, authorize);
-      }
-      return { root: top, directory: stateDirectory(top), resolved: { mode } };
-    }
-    const branch = yield* stateBranch(top, env, settings);
-    if (ensure === "peek" && (yield* pendingReadMigration(common, branch)))
-      return yield* new StateIo({
-        path: migrationJournalPath(common),
-        cause: "state migration is incomplete; run an authorized state command to recover it"
-      });
-    const resolved = { mode, branch };
-    const listed = yield* listWorktrees(top, env);
-    const found = yield* checkedOut(listed, branch);
-    const standard = join22(common, "holyagent", worktreeFolder(branch));
-    const settled = found !== undefined && (!(yield* samePath(found, standard)) || (yield* fileExists2(readyMarker(standard))));
-    if (ensure === "peek" && found !== undefined && !settled)
-      return yield* new StateIo({
-        path: found,
-        cause: "the state worktree is not ready; wait for its checkout to finish and retry"
-      });
-    const ensured = found !== undefined && settled ? { kind: "ready", path: found, created: false } : yield* gen2(function* () {
-      const make = ensure === "create" || ensure === "ifPresent" && ((yield* pendingReadMigration(common, branch)) || (yield* keepsState(top, env, branch, listed)));
-      return found === undefined && !make ? { kind: "absent" } : yield* authorize.pipe(andThen2(ensureWorktree(top, common, env, branch, standard, {
-        make,
-        peek: ensure === "peek",
-        online
-      }, patience, authorize)));
-    });
-    if (ensured.kind === "deferred")
-      return { root: top, directory: stateDirectory(top), resolved };
-    if (ensured.kind === "absent") {
-      yield* requireFree(listed, standard, branch);
-      return { root: top, directory: stateDirectory(standard), resolved };
-    }
-    const worktree = ensured.path;
-    const directory = stateDirectory(worktree);
-    if (ensure !== "peek") {
-      yield* withFileLock(join22(common, "holyagent", "migration-sweep.lock"), gen2(function* () {
-        const pending = yield* pendingMigration(common);
-        let sweeping = (yield* kindAt(migrationSweepPath(common, branch))) !== undefined;
-        if (pending && !sweeping) {
-          yield* beginMigrationSweep(common, branch, authorize);
-          sweeping = true;
-        }
-        const targetRoot = yield* io(worktree, () => realpath4(worktree));
-        if (!pending && !sweeping) {
-          const source = yield* io(top, () => realpath4(top));
-          if (source !== targetRoot)
-            yield* migrateWorkTree(source, common, worktree, env, branch, patience, authorize, guard);
-          return;
-        }
-        const sweepPath = migrationSweepPath(common, branch);
-        yield* io(sweepPath, async () => checkSweepFile(sweepPath, await lstat8(sweepPath)));
-        const registered = yield* listWorktrees(top, env);
-        const own = join22(yield* io(common, () => realpath4(common)), "holyagent");
-        const commonRoot = yield* io(common, () => realpath4(common));
-        const candidates = [];
-        for (const entry of registered) {
-          if (entry.prunable || entry.path.startsWith(`${own}${sep}`))
-            continue;
-          const kind = yield* kindAt(entry.path);
-          if (kind !== "directory")
-            return yield* new StateIo({
-              path: entry.path,
-              cause: "a registered worktree is not a real directory; inspect it before migration"
-            });
-          const sourceRoot = yield* io(entry.path, () => realpath4(entry.path));
-          if (sourceRoot === targetRoot)
-            continue;
-          const sourceRepo = yield* locate(sourceRoot, env);
-          if (sourceRepo === undefined)
-            return yield* new StateIo({
-              path: entry.path,
-              cause: "a registered worktree no longer belongs to this clone"
-            });
-          const [sourceTop, sourceCommon] = yield* all2([
-            io(sourceRepo.top, () => realpath4(sourceRepo.top)),
-            io(sourceRepo.common, () => realpath4(sourceRepo.common))
-          ]);
-          if (sourceTop !== sourceRoot || sourceCommon !== commonRoot)
-            return yield* new StateIo({
-              path: entry.path,
-              cause: "a registered worktree no longer belongs to this clone"
-            });
-          if (!candidates.includes(sourceRoot))
-            candidates.push(sourceRoot);
-        }
-        const primary = yield* io(top, () => realpath4(top));
-        const primaryIndex = candidates.indexOf(primary);
-        if (primaryIndex > 0) {
-          candidates.splice(primaryIndex, 1);
-          candidates.unshift(primary);
-        }
-        if (pending) {
-          let recorded;
-          for (const sourceRoot of candidates) {
-            const matches = yield* readMigrationJournal({
-              path: join22(commonRoot, "holyagent", "migration", "journal.json"),
-              sourceRoot,
-              targetRoot
-            }).pipe(match4({
-              onFailure: () => false,
-              onSuccess: (journal) => journal !== undefined
-            }));
-            if (matches) {
-              recorded = sourceRoot;
-              break;
-            }
-          }
-          if (recorded === undefined)
-            return yield* new StateIo({
-              path: migrationJournalPath(common),
-              cause: "migration journal does not match a registered worktree of this clone; inspect it before recovery"
-            });
-          yield* migrateWorkTree(recorded, common, worktree, env, branch, patience, authorize, guard);
-        }
-        for (const source of candidates)
-          yield* migrateWorkTree(source, common, worktree, env, branch, patience, authorize, guard);
-        yield* finishMigrationSweep(common, branch, authorize, guard);
-      }), patience, authorize);
-    }
-    return { root: top, directory, resolved };
-  });
-}
-
-var TouchedFile = Struct({
-  intents: ArraySchema(IntentId),
-  assignments: ArraySchema(AssignmentId)
-});
-var FiredFile = Struct({ at: Number5 });
-var CountsFile = Struct({ counts: Record(String4, Int) });
-var STALE_MS = 30 * 24 * 60 * 60 * 1000;
-
-var StatusTime = Struct({ at: String4, of: String4 });
-
-var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map4((paths) => paths.toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
-var requireLocation = (path, expected, legacy, old) => {
-  if (path === expected)
-    return void_3;
-  if (!old.includes(path))
-    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
-  legacy.seen = true;
-  return void_3;
-};
-var folderNames = (directory, intent) => ({
-  current: intentFolder(directory, intent),
-  old: legacyIntentFolder(directory, intent)
-});
-var READ_CONCURRENCY = 16;
-var loadIntents = (directory, legacy) => gen2(function* () {
-  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
-    const path = join23(directory, file);
-    const intent = yield* readJson2(Intent, path);
-    if (intent === undefined)
-      return [];
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, join23(current, "intent.json"), legacy, [
-      join23(old, "intent.json")
-    ]);
-    return [intent];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-});
-var loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
-  const read = yield* forEach2(relatives, (file) => gen2(function* () {
-    const path = join23(directory, file);
-    const assignment = yield* readJson2(Assignment, path);
-    if (assignment === undefined)
-      return [];
-    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
-    if (intent === undefined)
-      return yield* new CorruptRecord({
-        path,
-        reason: `Intent ${assignment.intentId} does not exist`
-      });
-    const { current, old } = folderNames(directory, intent);
-    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
-      legacyAssignmentFile(current, assignment),
-      assignmentFile(old, assignment),
-      legacyAssignmentFile(old, assignment)
-    ]);
-    return [assignment];
-  }), { concurrency: READ_CONCURRENCY });
-  return read.flat();
-});
-var loadLinks = (directory, intents, legacy) => gen2(function* () {
-  const branches = [];
-  const pulls = [];
-  for (const intent of intents) {
-    const { current, old } = folderNames(directory, intent);
-    for (const folder of [current, old]) {
-      const prefix = relative2(directory, folder);
-      for (const file of yield* scan(directory, `${prefix}/branches/*.json`)) {
-        const path = join23(directory, file);
-        const record = yield* readJson2(BranchRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, branchFile(current, record), legacy, [
-          legacyBranchFile(current, record),
-          branchFile(old, record),
-          legacyBranchFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        branches.push(record);
-      }
-      for (const file of yield* scan(directory, `${prefix}/pulls/*.json`)) {
-        const path = join23(directory, file);
-        const record = yield* readJson2(PullRecord, path);
-        if (record === undefined)
-          continue;
-        yield* requireLocation(path, pullFile(current, record), legacy, [
-          legacyPullFile(current, record),
-          pullFile(old, record),
-          legacyPullFile(old, record)
-        ]);
-        if (record.intentId !== intent.id)
-          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
-        pulls.push(record);
-      }
-    }
-  }
-  return { branches, pulls };
-});
-var loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = yield* loadIntents(directory, legacy);
-  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
-  return { intents, assignments };
-});
-var loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
-  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
-  const relatives = yield* forEach2(intents, (intent) => {
-    const { current, old } = folderNames(directory, intent);
-    return forEach2([current, old], (folder) => scan(directory, `${relative2(directory, folder)}/assignments/*.json`)).pipe(map4((rows) => rows.flat()));
-  });
-  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
-  return { intents, assignments };
-});
-var withWorkTrees = (project, workTrees) => ({
-  ...project,
-  assignments: project.assignments.map((row) => {
-    const workTree = workTrees[row.id];
-    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
-  })
-});
-var readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
-  const loaded = yield* load(directory, legacy);
-  const links = yield* loadLinks(directory, loaded.intents, legacy);
-  const local = yield* readLocal(directory);
-  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
-  return {
-    snapshot: {
-      ...local,
-      specialists: overlaid.registry,
-      project: overlaid.project,
-      links
-    },
-    overlaid
-  };
-});
-var migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
-  const renamed = yield* renameLegacyNames(directory);
-  if (renamed.length === 0)
-    return false;
-  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
-  return true;
-}));
-var readSnapshot = (directory, load = loadProject) => gen2(function* () {
-  const legacy = { seen: false };
-  const { snapshot } = yield* readOverlaid(directory, load, legacy);
-  if (!legacy.seen)
-    return snapshot;
-  const patience = yield* deadlineIn(HOOK_WAIT_MS);
-  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
-  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
-});
-var retryCorrupt = {
-  schedule: spaced("25 millis"),
-  times: 3,
-  while: (error) => error._tag === "CorruptRecord"
-};
-var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt));
-
-import { stat as stat5 } from "fs/promises";
-var hasStateFolder = (directory) => io(directory, () => stat5(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
-
-import { join as join30 } from "path";
-
-import { join as join24 } from "path";
 
 class ConfigInvalid extends TaggedError2("ConfigInvalid") {
   get message() {
@@ -14121,6 +11128,46 @@ var currentModel = (id) => {
   }
   return id;
 };
+
+var problemsOf = (error) => error.message.replace(/\n\s+at /g, " at ").replace(/\n/g, "; ");
+var decodeInput = (schema, input) => decodeUnknownEffect2(schema, { onExcessProperty: "error", errors: "all" })(input).pipe(mapError3((error) => new InvalidDraft({ message: problemsOf(error) })));
+
+var Text = String4.check(isPattern2(/\S/));
+var Revision = Int.check(isGreaterThanOrEqualTo2(1));
+var INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/;
+var isInstant = (text) => {
+  const match = INSTANT.exec(text);
+  if (match === null || Number.isNaN(Date.parse(text)))
+    return false;
+  const [year, month, day, hour, minute, second] = match.slice(1).map(Number);
+  const date = new Date(text);
+  return date.getUTCFullYear() === year && date.getUTCMonth() + 1 === month && date.getUTCDate() === day && date.getUTCHours() === hour && date.getUTCMinutes() === minute && date.getUTCSeconds() === second;
+};
+var Timestamp = String4.check(makeFilter2((text) => isInstant(text) || "a real UTC instant such as 2026-01-02T03:04:05Z"));
+var TextList = ArraySchema(Text);
+
+var findAssignment = (project, id) => {
+  const found = project.assignments.find((assignment) => assignment.id === id);
+  return found === undefined ? fail5(new UnknownRecord({ kind: "assignment", id })) : succeed6(found);
+};
+
+var CouncilRole = Literals(["delegate", "review", "opine"]);
+var CouncilOutcome = Literals(["accepted", "rejected", "failed", "stopped"]);
+var CouncilStep = Struct({
+  member: Literals(COUNCIL_INTEGRATIONS),
+  role: CouncilRole,
+  launch: IntendedLaunch,
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  outcome: CouncilOutcome,
+  result: Text
+}).check(makeFilter2((step) => {
+  if (step.launch.host !== step.member)
+    return `a council member runs in its own harness: launch.host is ${step.launch.host}, member is ${step.member}`;
+  if ([step.launch.provider, step.launch.model, step.launch.effort].some((word) => word.trim() === ""))
+    return "launch needs a provider, a model and an effort";
+  return step.finishedAt !== undefined && Date.parse(step.finishedAt) < Date.parse(step.startedAt) ? `finishedAt ${step.finishedAt} is before startedAt ${step.startedAt}` : undefined;
+}));
 
 var ROLE_DOMAIN = {
   "Explorer.map": "light",
@@ -14343,6 +11390,14 @@ var fastRoute = (provider, role, row) => {
     return { ...row, thinking: stepDown(row.thinking, levels(row.model)) };
   return { ...row, model: flash, thinking: clamp(row.thinking, levels(flash)) };
 };
+
+var StateMode = Literals(["branch", "work", "local"]);
+var STATE_MODE_KEY = "holyagent.stateMode";
+var STATE_BRANCH_KEY = "holyagent.stateBranch";
+var parseStateMode = (value, where = `${STATE_MODE_KEY} in git config`) => value === undefined || value.trim() === "" ? succeed6(undefined) : decodeUnknownEffect2(StateMode)(value.trim()).pipe(mapError3(() => new StateIo({
+  path: STATE_MODE_KEY,
+  cause: `"${value.trim()}" is not a state mode; set ${where} to branch, work or local`
+})));
 
 var BILLION_CONTEXT_GUARDRAILS_FILE = {
   guardrails: { bashTimeout: 0, maxOutputBytes: 0, repetition: false }
@@ -14969,7 +12024,11 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
   decode: transform(withProviderRoutes),
   encode: transform((pi) => pi)
 })), {});
-var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var ClaudeSection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  heavyEffort: defaulted(Effort, TIER_EFFORTS.heavy),
+  ...INTEGRATION_OVERRIDES
+}), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var AgySection = defaulted(Struct({
   enable: defaulted(Enabled, true),
@@ -15021,6 +12080,7 @@ var USER_ONLY = [
   ["codex", "telemetry"],
   ["agy", "telemetry"],
   ["claude", "enable"],
+  ["claude", "heavyEffort"],
   ["codex", "enable"],
   ["agy", "enable"],
   ["council"],
@@ -15059,7 +12119,7 @@ var readConfigLayers = ({ projectDirectories, env = process.env }) => gen2(funct
   let project;
   let projectPath;
   for (const directory of projectDirectories) {
-    const path = join24(directory, CONFIG_FILE);
+    const path = join16(directory, CONFIG_FILE);
     project = yield* readConfigFile(path);
     if (project !== undefined) {
       projectPath = path;
@@ -15075,6 +12135,77 @@ var mergeConfigLayers = ({ userPath, user, projectPath, project }) => gen2(funct
 });
 var loadConfigWithSource = (sources) => readConfigLayers(sources).pipe(flatMap2(mergeConfigLayers));
 var loadConfig = (sources) => loadConfigWithSource(sources).pipe(map4(({ config }) => config));
+
+var NAMESPACE_PREFIX = "holyagent:";
+var FILE_PREFIX = "holyagent-";
+var AGY_HEAVY_SUFFIX = "-heavy";
+var agentTypeName = (type, host) => {
+  const prefixes = host !== undefined && pinsAgents(host) ? [NAMESPACE_PREFIX, FILE_PREFIX] : [NAMESPACE_PREFIX];
+  const prefix = prefixes.find((value) => type.startsWith(value));
+  const name = prefix === undefined ? type : type.slice(prefix.length);
+  const copied = host === "agy" ? ROUTES.find(({ agent }) => name === agent + AGY_HEAVY_SUFFIX) : undefined;
+  return copied === undefined ? name : `heavy-${copied.agentKind}`;
+};
+var ModelHost = Literals(["pi", "codex", "agy"]);
+var launchedFields = {
+  host: optionalKey2(ModelHost),
+  model: optionalKey2(Text),
+  effort: optionalKey2(Text)
+};
+var launchedModel = ({
+  host,
+  model,
+  effort
+}) => ({
+  ...host === undefined ? {} : { host },
+  ...model === undefined ? {} : { model },
+  ...effort === undefined ? {} : { effort }
+});
+var claudeLaunchCheck = makeFilter2((launch) => launch.host !== undefined || is2(AgentModel)(launch.model) && is2(LaunchEffort)(launch.effort) ? undefined : "a launch without a host has a Claude model alias and an effort level");
+var passedEffort = (value) => {
+  const level = typeof value === "string" ? value.trim().toLowerCase() : value;
+  return is2(LaunchEffort)(level) ? level : undefined;
+};
+var passedAlias = (value) => typeof value === "string" ? AgentModel.literals.find((alias) => value.toLowerCase().includes(alias)) : undefined;
+var HostEffort = Literals(["off", "minimal", ...LaunchEffort.literals]);
+var hostModel = (host, facts, known) => {
+  const model = typeof facts.model === "string" ? facts.model.trim() : "";
+  const effort = typeof facts.effort === "string" ? facts.effort.trim().toLowerCase() : undefined;
+  const earlier = known?.host === host ? known : undefined;
+  return launchedModel({
+    host,
+    model: model === "" ? earlier?.model ?? facts.route?.model : model,
+    effort: is2(HostEffort)(effort) ? effort : earlier?.effort ?? facts.route?.effort
+  });
+};
+var launchProfile = (route, facts, known) => {
+  const host = is2(ModelHost)(facts.host) ? facts.host : undefined;
+  if (host === undefined && known !== undefined && facts.type === undefined && passedEffort(facts.effort) === undefined)
+    return {
+      ...known.tier === undefined ? {} : { tier: known.tier, kind: route.agentKind },
+      ...launchedModel(known)
+    };
+  const name = facts.type === undefined ? undefined : agentTypeName(facts.type, facts.host);
+  const base = name === undefined ? undefined : baseAgentNamed(name);
+  const passed = passedEffort(facts.effort);
+  const unnamed = host === undefined ? undefined : known?.tier;
+  const tier = base?.tier ?? (name === undefined ? unnamed : route.tier);
+  const kind = base?.kind ?? (tier === undefined ? undefined : route.agentKind);
+  return {
+    ...tier === undefined ? {} : { tier },
+    ...kind === undefined ? {} : { kind },
+    ...host === undefined ? {
+      model: passedAlias(facts.model) ?? (tier === undefined ? route.model : TIER_MODELS[tier]),
+      effort: passed ?? (tier === undefined ? route.effort : TIER_EFFORTS[tier])
+    } : hostModel(host, facts, known)
+  };
+};
+var unexplainedRaise = (specialist) => {
+  const { tier, dispatchedTier, raiseReason } = specialist;
+  if (tier === undefined || dispatchedTier === undefined || raiseReason !== undefined)
+    return;
+  return Tier.literals.indexOf(tier) > Tier.literals.indexOf(dispatchedTier) ? { from: dispatchedTier, to: tier } : undefined;
+};
 
 var APPLY_PATCH_TOOL = "apply_patch";
 
@@ -15164,12 +12295,12 @@ var enabledPiProviders = (config) => config.pi.providers === undefined ? [
   ])
 ] : orchestrationOrder(config.pi.providers);
 
-import { join as join29 } from "path";
+import { join as join21 } from "path";
 
-import { constants as constants8 } from "fs";
+import { constants as constants5 } from "fs";
 import { posix as posix3 } from "path";
 
-import { constants as constants7 } from "fs";
+import { constants as constants4 } from "fs";
 import { posix as posix2 } from "path";
 
 var added = (text) => `+ ${text}`;
@@ -15229,7 +12360,7 @@ var probeAndroidVideo = fn2("probeAndroidVideo")(function* (env, options) {
     const binary = fs.realpathSync(candidate);
     if (!trusted(binary) || !fs.statSync(binary).isFile())
       return;
-    fs.accessSync(binary, constants7.X_OK);
+    fs.accessSync(binary, constants4.X_OK);
     return binary;
   }).pipe(option2);
   const binary = getOrUndefined(verified);
@@ -15258,7 +12389,7 @@ ${stderr}`))
   };
 });
 
-import { release as release2 } from "os";
+import { release } from "os";
 
 var Server = Struct({
   command: String4,
@@ -15272,7 +12403,7 @@ var inCi = (env) => {
   const value = env["CI"]?.trim().toLowerCase();
   return value !== undefined && !["", "0", "false", "no", "off"].includes(value);
 };
-var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release2()) => {
+var localGraphicalHostUnavailable = (env, platform = process.platform, kernel = release()) => {
   const remote = [
     "SSH_CLIENT",
     "SSH_CONNECTION",
@@ -15360,7 +12491,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
   const program = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)) || !(yield* regular(candidate)))
       return false;
-    return yield* try_2(() => fs.accessSync(candidate, constants8.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    return yield* try_2(() => fs.accessSync(candidate, constants5.X_OK)).pipe(as2(true), orElseSucceed2(() => false));
   });
   const textFile = (candidate, root) => gen2(function* () {
     if (!(yield* secure(candidate, root)))
@@ -15468,7 +12599,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
       }
     }
     const licensed = yield* textFile(posix3.join(root, "licenses", "android-sdk-license"), root);
-    const writable = yield* try_2(() => fs.accessSync(root, constants8.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
+    const writable = yield* try_2(() => fs.accessSync(root, constants5.W_OK)).pipe(as2(true), orElseSucceed2(() => false));
     const userPrefs = firstNonEmpty(env["ANDROID_USER_HOME"]);
     const legacyPrefs = firstNonEmpty(env["ANDROID_SDK_HOME"]);
     const prefs = new Set([
@@ -15617,7 +12748,7 @@ var deviceToolchains = fn2("deviceToolchains")(function* (env, options) {
 class SetupFailure extends TaggedError2("SetupFailure") {
 }
 
-import { basename as basename9, dirname as dirname17, join as join25 } from "path";
+import { basename as basename7, dirname as dirname12, join as join17 } from "path";
 var JsonObjectText = fromJsonString2(Record(String4, Unknown2), {
   space: 2
 });
@@ -15663,8 +12794,8 @@ var replaceJsonObject = (path, value, options, snapshot) => gen2(function* () {
   const mode = options?.mode ?? (exists ? (yield* fileOperation(target, "write", () => fs.stat(target))).mode & 511 : undefined);
   const text = (yield* encodeEffect(JsonObjectText)(value, strict2).pipe(mapError3((error) => new SetupFailure({ message: `cannot encode ${path}: ${error.message}` })))) + `
 `;
-  const temporary = join25(dirname17(target), `.${basename9(target)}.${process.pid}.tmp`);
-  yield* fileOperation(dirname17(target), "write", () => fs.mkdir(dirname17(target), { recursive: true }));
+  const temporary = join17(dirname12(target), `.${basename7(target)}.${process.pid}.tmp`);
+  yield* fileOperation(dirname12(target), "write", () => fs.mkdir(dirname12(target), { recursive: true }));
   yield* tryPromise2({
     try: () => fs.writeFile(temporary, text, { flag: "wx", ...mode === undefined ? {} : { mode } }),
     catch: (cause) => cause
@@ -15720,8 +12851,8 @@ var applyDefaults = (existing, defaults) => {
   return { merged, entries: [...entries.values()] };
 };
 
-import { dirname as dirname18, isAbsolute as isAbsolute8, join as join26 } from "path";
-var browseReceiptFile = (env) => join26(dirname18(userConfigFile(env)), "browse-setup.json");
+import { dirname as dirname13, isAbsolute as isAbsolute5, join as join18 } from "path";
+var browseReceiptFile = (env) => join18(dirname13(userConfigFile(env)), "browse-setup.json");
 var forgetBrowse = fn2("forgetBrowse")(function* (env, dryRun) {
   const file = browseReceiptFile(env);
   const text = yield* readJsonText(file);
@@ -15769,10 +12900,10 @@ var Preferences = fromJsonString2(StructWithRest(Struct({
   extensions: optionalKey2(StructWithRest(Struct({ settings: optionalKey2(Record(String4, Open)) }), [Open]))
 }), [Open]));
 
-import { constants as constants9 } from "fs";
-import { mkdtemp as mkdtemp2, rm as rm11, writeFile as writeFile5 } from "fs/promises";
-import { tmpdir as tmpdir3 } from "os";
-import { join as join27, posix as posix5 } from "path";
+import { constants as constants6 } from "fs";
+import { mkdtemp, rm as rm4, writeFile as writeFile3 } from "fs/promises";
+import { tmpdir as tmpdir2 } from "os";
+import { join as join19, posix as posix5 } from "path";
 
 import { posix as posix4 } from "path";
 import { fileURLToPath as fileURLToPath2 } from "url";
@@ -15818,7 +12949,7 @@ var SAFE_FLAGS = ["--offline", "--no-session", "--no-extensions", "--no-approve"
 var VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 var TIMEOUT_MS = 7000;
 var MAX_AUTOMATIC_PROBES = 6;
-var fail8 = (message) => new SetupFailure({ message });
+var fail6 = (message) => new SetupFailure({ message });
 
 class PiProbeTransport extends Service()("holyagent/PiProbeTransport") {
 }
@@ -15841,7 +12972,7 @@ var t3PiInstance = (file) => file === undefined ? succeed6(undefined) : readJson
     return;
   const config = isJsonObject(instance["config"]) ? instance["config"] : undefined;
   return config?.["enabled"] === false ? undefined : { instance, config };
-}), mapError3(() => fail8(T3_PI_SETTINGS_UNREADABLE)));
+}), mapError3(() => fail6(T3_PI_SETTINGS_UNREADABLE)));
 var configuredLauncher = (file) => t3PiInstance(file).pipe(map4((provider) => {
   const config = provider?.config;
   if (config === undefined || !Object.hasOwn(config, "binaryPath"))
@@ -15914,7 +13045,7 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
       return home;
     const override = opaque(homeEntry) ? undefined : homeEntry["value"];
     if (typeof override !== "string" || !fullyQualified(override))
-      return yield* fail8(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
+      return yield* fail6(`T3 Pi\u2019s ${homeVariable} override does not identify a verifiable native home. ${profileGuidance}`);
     return posix5.normalize(override);
   });
   const usesHome = (value) => value === "~" || value.startsWith("~/");
@@ -15922,28 +13053,28 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     const selectedHome = usesHome(value) || value === "" ? yield* providerHome : home;
     const directory = yield* try_2({
       try: () => value === "" ? posix5.join(selectedHome, ".pi", "agent") : normalizePiProfilePath(value, selectedHome),
-      catch: () => fail8(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
+      catch: () => fail6(`Could not resolve the profile configured in ${source}. ${profileGuidance}`)
     });
     if (!fullyQualified(directory))
-      return yield* fail8(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
+      return yield* fail6(`The profile in ${source} may be relative to each T3 worktree. ${profileGuidance}`);
     return { directory: posix5.normalize(directory), source };
   });
   if (typeof launch === "string" && launch.includes(profileFlag)) {
     const args = t3Tokens(launch);
     if (args === undefined)
-      return yield* fail8(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
+      return yield* fail6(`Could not read the quoted T3 Pi launch arguments. ${profileGuidance}`);
     let argument;
     for (let index = 0;index < args.length; index++) {
       const flag = args[index];
       if (flag === "--")
         break;
       if (flag.startsWith(`${profileFlag}=`))
-        return yield* fail8(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
+        return yield* fail6(`T3 Code does not reliably pass the equals form of ${profileFlag}. ${profileGuidance}`);
       if (flag !== profileFlag)
         continue;
       argument = args[++index];
       if (argument === undefined || argument === "" || argument.startsWith("-"))
-        return yield* fail8(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
+        return yield* fail6(`The T3 Pi launch argument ${profileFlag} needs a directory. ${profileGuidance}`);
     }
     if (argument !== undefined)
       return yield* selected(argument, "T3 Pi launch arguments");
@@ -15957,17 +13088,17 @@ var resolveT3PiProfile = fn2("resolveT3PiProfile")(function* (env, file) {
     return ambient !== "" && !usesHome(ambient) ? undefined : profile;
   }
   if (opaque(entry))
-    return yield* fail8(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
+    return yield* fail6(`The T3 Pi profile is configured as a secret and was not resolved. ${profileGuidance}`);
   const value = entry["value"] === undefined ? "" : entry["value"];
   if (typeof value !== "string")
-    return yield* fail8(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
+    return yield* fail6(`The T3 Pi provider profile is not a path. ${profileGuidance}`);
   return yield* selected(value, "T3 Pi provider environment");
 });
 var temporaryLauncher = (file) => /(?:^|\/)(?:node_modules\/\.bin(?:\/|$)|\.?bunx-\d+(?:[-/]|$)|_npx(?:\/|$))/i.test(file);
 var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   const override = yield* configuredLauncher(options.t3Settings);
   if (override === false)
-    return yield* fail8("the configured T3 Pi Binary path is invalid; no fallback was used");
+    return yield* fail6("the configured T3 Pi Binary path is invalid; no fallback was used");
   const transport = yield* serviceOption2(PiProbeTransport);
   const fixture = isSome2(transport) ? transport.value.fixturePath : undefined;
   if (override === undefined && fixture !== undefined) {
@@ -15993,7 +13124,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     ...isSome2(knownHome) ? { home } : {}
   }, f);
   if (excluded === undefined)
-    return yield* fail8("could not verify the launcher search against this checkout");
+    return yield* fail6("could not verify the launcher search against this checkout");
   const notes = [];
   const note = (message) => {
     if (!notes.includes(message))
@@ -16017,7 +13148,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     if (!localAbsolute(candidate) || ignored(candidate))
       return;
     try {
-      f.accessSync(candidate, constants9.X_OK);
+      f.accessSync(candidate, constants6.X_OK);
       if (!f.statSync(candidate).isFile())
         return;
       const path = f.realpathSync(candidate);
@@ -16033,7 +13164,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
   if (override !== undefined && localAbsolute(override)) {
     const path = temporaryLauncher(override) ? undefined : verified(override);
     if (path === undefined)
-      return yield* fail8("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
+      return yield* fail6("the configured T3 Pi Binary path is not a verified permanent executable; no fallback was used");
     return {
       candidates: [{ path, source: "T3 Binary path" }],
       notes,
@@ -16042,7 +13173,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     };
   }
   if (override !== undefined && !/^[a-z0-9][a-z0-9._+-]*$/i.test(override))
-    return yield* fail8("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
+    return yield* fail6("the configured T3 Pi Binary path must name an executable on PATH or use a local absolute path; no fallback was used");
   const directories = [];
   const addDir = (path, source) => {
     if (path === undefined || !localAbsolute(path))
@@ -16082,7 +13213,7 @@ var discoverLaunchers = fn2("discoverPiLaunchers")(function* (env, options) {
     }
   }
   if (override !== undefined)
-    return yield* fail8("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
+    return yield* fail6("the configured T3 Pi Binary path was not found in a verified PATH directory; no fallback was used");
   return { candidates: resolved, notes, explicit: false, path: cleanPath };
 });
 var isolatedEnv = (env, directory, path) => definedEnv({
@@ -16125,8 +13256,8 @@ var hasRpc = (text) => {
   return hasState(state?.data) && hasCommands(commands) && commands.commands.some(({ name }) => name === PROBE_COMMAND);
 };
 var probeLauncher = (path, env, searchPath, requireAgentDir, run) => acquireUseRelease2(tryPromise2({
-  try: () => mkdtemp2(join27(tmpdir3(), "holyagent-pi-probe-")),
-  catch: () => fail8("could not create a disposable Pi probe profile")
+  try: () => mkdtemp(join19(tmpdir2(), "holyagent-pi-probe-")),
+  catch: () => fail6("could not create a disposable Pi probe profile")
 }), (directory) => gen2(function* () {
   const childEnv = isolatedEnv(env, directory, searchPath);
   const invoke = (args, stdin) => run({
@@ -16135,30 +13266,30 @@ var probeLauncher = (path, env, searchPath, requireAgentDir, run) => acquireUseR
     cwd: directory,
     env: childEnv,
     ...stdin === undefined ? {} : { stdin }
-  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail8(`isolated Pi ${args[0] ?? "probe"} timed out`))));
+  }).pipe(timeoutOption2(TIMEOUT_MS), flatMap2((result) => isSome2(result) ? succeed6(result.value) : fail5(fail6(`isolated Pi ${args[0] ?? "probe"} timed out`))));
   const versionResult = yield* invoke(["--version"]);
   const version = versionResult.stdout.trim();
   if (versionResult.exitCode !== 0 || version.length > 96 || !VERSION.test(version))
-    return yield* fail8(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
+    return yield* fail6(`${path} did not report a version for --version (exit ${versionResult.exitCode})`);
   const helpResult = yield* invoke(["--help"]);
   const help = helpResult.stdout;
   if (helpResult.exitCode !== 0 || !/\bpi install\b[^\r\n]*\[-l\]/.test(help) || !/\bpi remove\b[^\r\n]*\[-l\]/.test(help))
-    return yield* fail8(`${version} at ${path} does not advertise local package install and remove`);
+    return yield* fail6(`${version} at ${path} does not advertise local package install and remove`);
   const options = new Set(help.match(/--[a-z][a-z0-9-]*/g));
   if (![...SAFE_FLAGS, "--mode", "--extension"].every((flag) => options.has(flag)))
-    return yield* fail8(`${version} at ${path} does not advertise isolated RPC and extension options`);
+    return yield* fail6(`${version} at ${path} does not advertise isolated RPC and extension options`);
   if (requireAgentDir && !options.has("--agent-dir"))
-    return yield* fail8(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
-  const extension = join27(directory, "probe.mjs");
+    return yield* fail6(`${version} at ${path} does not advertise --agent-dir required by T3 Code\u2019s Pi profile`);
+  const extension = join19(directory, "probe.mjs");
   yield* tryPromise2({
-    try: () => writeFile5(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
-    catch: () => fail8("could not stage the disposable Pi probe extension")
+    try: () => writeFile3(extension, PROBE_EXTENSION, { mode: 384, flag: "wx" }),
+    catch: () => fail6("could not stage the disposable Pi probe extension")
   });
   const rpc = yield* invoke(["--mode", "rpc", ...SAFE_FLAGS, "--extension", extension], RPC_INPUT);
   if (rpc.exitCode !== 0 || !hasRpc(rpc.stdout))
-    return yield* fail8(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
+    return yield* fail6(`${version} at ${path} did not complete the isolated RPC/extension capability check`);
   return version;
-}), (directory) => tryPromise2(() => rm11(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
+}), (directory) => tryPromise2(() => rm4(directory, { force: true, recursive: true, maxRetries: 3 })).pipe(ignore2));
 var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
   const { candidates, notes, explicit, path: searchPath } = yield* discoverLaunchers(env, options);
   const rejected = [...notes];
@@ -16179,12 +13310,12 @@ var probePiHost = fn2("probePiHost")(function* (env, options = {}) {
       };
     }
     if (explicit)
-      return yield* fail8(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
+      return yield* fail6(`${result.failure.message}; the configured T3 Pi Binary path was kept and no fallback was used`);
     rejected.push(result.failure.message);
   }
   if (candidates.length > MAX_AUTOMATIC_PROBES)
     rejected.push("additional installed launchers were not probed; set T3 Code\u2019s Binary path explicitly");
-  return yield* fail8(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
+  return yield* fail6(rejected.length === 0 ? "not found on PATH" : rejected.join("; "));
 });
 
 var PI_MINIMUM_NODE = "22.19.0";
@@ -16219,7 +13350,7 @@ var loadPiConfig = (env, cwd, scope, choices = {}, providers) => {
   })), mapError3((error) => new SetupFailure({ message: error.message })));
 };
 
-import { isAbsolute as isAbsolute9, join as join28, resolve as resolve10 } from "path";
+import { isAbsolute as isAbsolute6, join as join20, resolve as resolve7 } from "path";
 var GIT_ANSWERS = ["apply", "keep"];
 var COMPACTION_ANSWERS = ["apply", "keep"];
 var RecordedKey = Struct({
@@ -16227,7 +13358,7 @@ var RecordedKey = Struct({
   value: Unknown2
 });
 var NPM_PACKAGE_SOURCE = /^npm:(?:@[A-Za-z0-9][\w.~-]*\/)?[A-Za-z0-9][\w.~-]*(?:@[\w.^~+-]+)?$/;
-var isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute9(source));
+var isPackageSource = (source) => !source.startsWith("-") && (NPM_PACKAGE_SOURCE.test(source) || isAbsolute6(source));
 var PackageSource = String4.check(makeFilter2((source) => isPackageSource(source) ? undefined : "a package must be npm:<name>[@<specifier>] or an absolute path"));
 var RecordFile = Struct({
   files: Record(String4, Struct({
@@ -16237,8 +13368,8 @@ var RecordFile = Struct({
     packages: optionalKey2(ArraySchema(PackageSource))
   }))
 });
-var recordPath = (env) => join28(userFiles(env).claudeDir, "holyagent", "setup-records.json");
-var keyOf2 = (file) => resolve10(file);
+var recordPath = (env) => join20(userFiles(env).claudeDir, "holyagent", "setup-records.json");
+var keyOf2 = (file) => resolve7(file);
 var load = (env) => gen2(function* () {
   const path = recordPath(env);
   const raw = yield* readJsonObject(path);
@@ -16724,8 +13855,8 @@ var restoreSettings = (path, previous, unchangedSince) => previous === undefined
 var writeSettings = (path, value, unchangedSince) => writeJsonObjectIfUnchanged(path, value, unchangedSince).pipe(flatMap2((wrote) => wrote ? void_3 : fail5(new SetupFailure({
   message: `${path} changed while setup was working on it, so nothing was written. Close T3 Code and run setup again`
 }))));
-var t3Home = (env) => firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join29(nativeUserHome(env), ".t3");
-var t3SettingsFile = (env) => join29(t3Home(env), "userdata", "settings.json");
+var t3Home = (env) => firstNonEmpty(nativeEnvValue(env, "T3CODE_HOME")) ?? join21(nativeUserHome(env), ".t3");
+var t3SettingsFile = (env) => join21(t3Home(env), "userdata", "settings.json");
 var refusedDeviceSettings = (settings) => {
   for (const key of ["enableDeviceSupport", "enableAgentDeviceAccess"]) {
     if (settings[key] !== undefined && settings[key] !== true)
@@ -16739,7 +13870,7 @@ var devicePreparationRefusal = fn2("t3DevicePreparationRefusal")(function* (env)
   const snapshot = yield* readJsonObjectSnapshot(t3SettingsFile(env));
   return refusedDeviceSettings(snapshot.value);
 });
-var isDirectory2 = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map4((info) => info.isDirectory()), orElseSucceed2(() => false));
+var isDirectory = (path) => fileSystem.pipe(flatMap2((fs) => tryPromise2(() => fs.stat(path))), map4((info) => info.isDirectory()), orElseSucceed2(() => false));
 var initializedT3Home = fn2("initializedT3Home")(function* (path) {
   const fs = yield* fileSystem;
   const status = yield* tryPromise2({
@@ -16759,12 +13890,12 @@ var initializedT3Home = fn2("initializedT3Home")(function* (path) {
 var deviceHost = fn2("t3DeviceHost")(function* (env, platform) {
   if (platform === "darwin") {
     const developer = firstNonEmpty(env["DEVELOPER_DIR"]) ?? "/Applications/Xcode.app/Contents/Developer";
-    const simulator = join29(developer, "Platforms", "iPhoneSimulator.platform");
-    if (yield* isDirectory2(simulator))
+    const simulator = join21(developer, "Platforms", "iPhoneSimulator.platform");
+    if (yield* isDirectory(simulator))
       return `Xcode (${developer})`;
   }
   const folder = androidSdkLocation(env, platform);
-  return (yield* isDirectory2(folder)) ? `the Android SDK (${folder})` : undefined;
+  return (yield* isDirectory(folder)) ? `the Android SDK (${folder})` : undefined;
 });
 var BALANCED = {
   pauseWhenHostLocked: true,
@@ -17050,7 +14181,7 @@ var installChosenT3Settings = fn2("installChosenT3Settings")(function* (env, cho
 });
 var chosenRecord = (env) => readRecorded(env, t3SettingsFile(env)).pipe(map4((recorded) => recorded.filter(({ path }) => !PI_KEYS.includes(path[0]))));
 var offerT3Settings = fn2("offerT3Settings")(function* (env) {
-  if (!(yield* isDirectory2(t3Home(env))))
+  if (!(yield* isDirectory(t3Home(env))))
     return [];
   if ((yield* chosenRecord(env)).length > 0)
     return [];
@@ -17059,7 +14190,7 @@ var offerT3Settings = fn2("offerT3Settings")(function* (env) {
   ];
 });
 var checkChosenT3Settings = fn2("checkChosenT3Settings")(function* (env) {
-  if (!(yield* isDirectory2(t3Home(env))))
+  if (!(yield* isDirectory(t3Home(env))))
     return [];
   const recorded = yield* chosenRecord(env);
   if (recorded.length === 0)
@@ -17141,7 +14272,7 @@ var CodexProfile = Struct({
   model: optionalKey2(Text),
   model_reasoning_effort: optionalKey2(Text)
 });
-var codexProfileFile = (launched, env) => join30(codexHome(env), "agents", `${launched}.toml`);
+var codexProfileFile = (launched, env) => join22(codexHome(env), "agents", `${launched}.toml`);
 var codexProfile = (launched, env) => readText2(codexProfileFile(launched, env));
 var codexAgent = (route, env) => {
   const agent = launchedAgent("codex", route.baseAgent);
@@ -17183,6 +14314,2881 @@ var hostRoute = (host, assignment, root, env, type) => {
     return { model: subagentModel(route), effort: route.thinking };
   }), orElseSucceed2(() => ({})));
 };
+var t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : host === "claude" && tier === "heavy" ? loadConfig({ projectDirectories: [], env }).pipe(map4(({ claude }) => ({ effort: claude.heavyEffort })), orElseSucceed2(() => ({}))) : succeed6({})).pipe(map4((profile) => t3Target(host, caller, tier, profile)));
+
+var AIM = /^Time aim: about (\d+) /m;
+var briefNow = (brief) => AIM.test(brief) ? `${brief.trimEnd()}
+It is now ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC.` : brief.trimEnd();
+
+import { join as join30, relative as relative2 } from "path";
+
+var CriterionId = String4.check(isPattern2(/^c[1-9]\d*$/));
+var CriterionKind = Literals(["metric", "check", "rubric", "observation"]);
+var AdditionWhy = Literals(["checkable", "guardrail"]);
+var GoalCriterion = Struct({
+  id: CriterionId,
+  text: Text,
+  source: Literals(["user", "addition"]),
+  why: optionalKey2(AdditionWhy),
+  kind: CriterionKind,
+  target: optionalKey2(Text),
+  stretch: optionalKey2(Text)
+}).check(makeFilter2((criterion) => criterion.source === "addition" === (criterion.why !== undefined) ? undefined : "an addition says why it was added, and a user criterion does not"), makeFilter2((criterion) => criterion.stretch === undefined || criterion.target !== undefined ? undefined : "a stretch goes with a target"));
+var StoredCriterion = Struct({
+  ...GoalCriterion.fields,
+  threshold: optionalKey2(Text)
+}).pipe(decodeTo2(GoalCriterion, {
+  decode: transform(({ threshold, stretch, ...criterion }) => ({
+    ...threshold === undefined ? {} : { target: threshold },
+    ...criterion,
+    ...stretch === undefined ? {} : { stretch }
+  })),
+  encode: transform((criterion) => criterion)
+}));
+var Baseline = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text),
+  revision: Revision,
+  at: Timestamp
+});
+var Goal = Struct({
+  criteria: ArraySchema(StoredCriterion),
+  issued: Int.check(isGreaterThanOrEqualTo2(0)),
+  assumptions: TextList,
+  baseline: optionalKey2(Baseline)
+}).check(makeFilter2((goal) => {
+  const numbers = goal.criteria.map((criterion) => Number(criterion.id.slice(1)));
+  if (new Set(numbers).size !== numbers.length)
+    return "goal criteria have distinct ids";
+  if (numbers.some((number) => number > goal.issued))
+    return "a goal criterion id is within the ids issued";
+  return;
+}));
+var CriterionInput = Struct({
+  text: Text,
+  kind: optionalKey2(CriterionKind),
+  target: optionalKey2(Text),
+  stretch: optionalKey2(Text)
+});
+var AdditionInput = Struct({
+  ...CriterionInput.fields,
+  why: optionalKey2(AdditionWhy)
+});
+var CriterionEdit = Struct({
+  id: CriterionId,
+  text: optionalKey2(Text),
+  kind: optionalKey2(CriterionKind),
+  target: optionalKey2(Text),
+  stretch: optionalKey2(Text)
+});
+var GoalDraftFields = {
+  criteria: optionalKey2(ArraySchema(CriterionInput)),
+  additions: optionalKey2(ArraySchema(AdditionInput)),
+  assumptions: optionalKey2(TextList)
+};
+var GoalUpdateFields = {
+  ...GoalDraftFields,
+  editCriteria: optionalKey2(ArraySchema(CriterionEdit)),
+  removeCriteria: optionalKey2(ArraySchema(CriterionId))
+};
+var BaselineInput = Struct({
+  summary: Text,
+  evidence: Text,
+  sha: optionalKey2(Text)
+});
+
+var identifier2 = (kind) => String4.check(isPattern2(new RegExp(`^${kind}-[a-z0-9]+(?:-[a-z0-9]+)*$`), {
+  expected: `the id of a record, such as ${kind}-0mg8k2x1a-7f3q`
+}));
+var IntentId = identifier2("intent");
+var AssignmentId = identifier2("assignment");
+var BranchId = identifier2("branch");
+var PullId = identifier2("pull");
+var AgentId = String4.check(isPattern2(/\S/));
+
+var Position = Int.check(isGreaterThanOrEqualTo2(1));
+var ItemRef = Union2([Position, Text]);
+var listEdit = (item) => Struct({
+  add: optionalKey2(ArraySchema(item)),
+  remove: optionalKey2(ArraySchema(ItemRef)),
+  replace: optionalKey2(ArraySchema(Struct({ at: Position, with: item })))
+});
+var immutableFields = (reasons) => Object.fromEntries(Object.keys(reasons).map((key) => [key, optionalKey2(Unknown2)]));
+
+var UNSAFE_CHARACTERS = /[\\:*?"<>|\p{Cc}]/u;
+var pathProblem = (path) => {
+  if (path.startsWith("/"))
+    return "absolute path";
+  if (UNSAFE_CHARACTERS.test(path))
+    return "character that is not portable";
+  for (const segment of path.split("/")) {
+    if (segment === "")
+      return "empty segment";
+    if (segment === "." || segment === "..")
+      return `"${segment}" segment`;
+    if (segment.endsWith(".") || segment.endsWith(" "))
+      return "trailing dot or space";
+  }
+  return;
+};
+var PortablePath = String4.check(makeFilter2((path) => pathProblem(path) ?? undefined));
+var WHOLE_TREE = ".";
+var ownershipProblem = (path) => {
+  if (path === WHOLE_TREE)
+    return;
+  const problem = pathProblem(path);
+  return problem === "absolute path" ? "absolute path: give a path relative to the work tree, and name another work tree with --work-tree <path> (workTree in a JSON input) when the work belongs in it" : problem;
+};
+var OwnershipPath = String4.check(makeFilter2((path) => ownershipProblem(path) ?? undefined));
+var OwnershipPathInput = Text.pipe(decodeTo2(Text, {
+  decode: transform((path) => path.replace(/(?<=.)\/(?:\*\*)?$/u, "")),
+  encode: passthrough2()
+}));
+var pathsOverlap = (a, b) => {
+  if (a === WHOLE_TREE || b === WHOLE_TREE)
+    return true;
+  const left = a.toLowerCase();
+  const right = b.toLowerCase();
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+};
+
+var MAX_SNOOZE_STOPS = 100;
+var Snooze = Struct({
+  stops: Int.check(isBetween({ minimum: 1, maximum: MAX_SNOOZE_STOPS })),
+  userAnswer: Text,
+  at: Timestamp
+});
+var Parked = Struct({
+  reason: Text,
+  userAnswer: Text,
+  at: Timestamp
+});
+var SnoozeInput = Struct({ stops: Snooze.fields.stops, userAnswer: Text });
+var ParkInput = Struct({ reason: Text, userAnswer: Text });
+var DAY_MS = 24 * 60 * 60 * 1000;
+
+var AssignmentRole = Struct({
+  name: Text,
+  kind: AgentKind,
+  focus: optionalKey2(Text)
+});
+
+var Count = Int.check(isGreaterThanOrEqualTo2(0));
+var AgentUsage = Struct({
+  input: Count,
+  cacheRead: Count,
+  cacheWrite: Count,
+  output: Count,
+  calls: Count,
+  apiEquivalentUsd: optionalKey2(Finite.check(isGreaterThanOrEqualTo2(0))),
+  unpricedCalls: optionalKey2(Count)
+});
+
+var Dimension = Literals([
+  "behavior",
+  "regressions",
+  "tests",
+  "scope",
+  "style",
+  "repo-standards"
+]);
+var Criterion = Struct({
+  text: Text,
+  blocking: Boolean3,
+  dimension: Dimension
+});
+var CriterionInput2 = Union2([
+  Text.pipe(decodeTo2(Criterion, {
+    decode: transform((text) => ({
+      text,
+      blocking: true,
+      dimension: "behavior"
+    })),
+    encode: transform(({ text }) => text)
+  })),
+  Struct({ ...Criterion.fields, dimension: caseInsensitive(Dimension, "Dimension") })
+]).annotate({
+  message: `Expected a criterion: "<what must hold>", or {"text": "<what must hold>", "blocking": true, "dimension": "behavior"} (dimensions: ${Dimension.literals.join(", ")})`
+});
+var Acceptance = Struct({
+  revision: Revision,
+  carriedFrom: optionalKey2(Revision),
+  rationale: Text,
+  criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
+  evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text })))
+});
+var Specialist = Struct({
+  agentId: optionalKey2(AgentId),
+  direct: optionalKey2(Literal2(true)),
+  ...launchedFields,
+  tier: optionalKey2(Tier),
+  kind: optionalKey2(AgentKind),
+  dispatchedTier: optionalKey2(Tier),
+  raiseReason: optionalKey2(Text),
+  intendedLaunch: optionalKey2(IntendedLaunch),
+  startedAt: Timestamp,
+  finishedAt: optionalKey2(Timestamp),
+  workTree: optionalKey2(Text)
+}).check(claudeLaunchCheck);
+var AssignmentState = Literals([
+  "Ready",
+  "Running",
+  "Succeeded",
+  "Failed",
+  "Cancelled"
+]);
+var OperationalResource = Struct({
+  kind: Literal2("local-path"),
+  target: Text
+});
+var AssignmentDraft = Struct({
+  intentId: IntentId,
+  intentRevision: Revision,
+  roleTask: RoleTaskName,
+  role: optionalKey2(Text),
+  objective: Text,
+  minutes: optionalKey2(Int.check(isGreaterThan2(0))),
+  scope: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
+  constraints: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
+  criteria: NonEmptyArray(CriterionInput2),
+  evidence: TextList.pipe(withDecodingDefaultKey(succeed6([]))),
+  ownershipPaths: ArraySchema(OwnershipPathInput).pipe(withDecodingDefaultKey(succeed6([]))),
+  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
+  dependencies: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
+  independentFrom: ArraySchema(AssignmentId).pipe(withDecodingDefaultKey(succeed6([]))),
+  followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
+  screen: optionalKey2(Boolean3)
+});
+var fields = {
+  id: AssignmentId,
+  intentId: IntentId,
+  intentRevision: Revision,
+  roleTask: RoleTask,
+  role: optionalKey2(AssignmentRole),
+  slug: Slug,
+  objective: Text,
+  state: AssignmentState,
+  scope: TextList,
+  constraints: TextList,
+  criteria: NonEmptyArray(Criterion),
+  evidence: TextList,
+  ownershipPaths: ArraySchema(OwnershipPath),
+  operationalResources: optionalKey2(ArraySchema(OperationalResource)),
+  dependencies: ArraySchema(AssignmentId),
+  independentFrom: ArraySchema(AssignmentId),
+  followUpOf: optionalKey2(AssignmentId),
+  serves: optionalKey2(ArraySchema(CriterionId)),
+  screen: optionalKey2(Boolean3),
+  specialist: optionalKey2(Specialist),
+  result: optionalKey2(Text),
+  acceptance: optionalKey2(Acceptance),
+  usage: optionalKey2(AgentUsage),
+  snooze: optionalKey2(Snooze),
+  council: optionalKey2(ArraySchema(CouncilStep)),
+  createdAt: Timestamp
+};
+var coherenceProblem = (row) => {
+  const { state, specialist, result, acceptance, usage } = row;
+  if (state === "Ready")
+    return specialist || result || acceptance || usage ? "a Ready Assignment has no run yet" : undefined;
+  if (state === "Running")
+    return specialist && !specialist.finishedAt && !result && !acceptance && !usage ? undefined : "a Running Assignment has a started specialist and no result";
+  if (!result)
+    return `a ${state} Assignment records its result`;
+  if (acceptance && state !== "Succeeded")
+    return "only a Succeeded Assignment can be accepted";
+  return;
+};
+var Assignment = Struct(fields).check(makeFilter2((row) => coherenceProblem(row)));
+var relatedIds = (assignment) => [
+  ...assignment.dependencies,
+  ...assignment.independentFrom,
+  ...assignment.followUpOf === undefined ? [] : [assignment.followUpOf]
+];
+var Creation = Struct({ id: AssignmentId, now: Timestamp });
+var IMMUTABLE_ASSIGNMENT_FIELDS = {
+  roleTask: "it picks the agent and route and names the record's file; plan a new Assignment for another role",
+  intentId: "an Assignment belongs to the Intent that holds its record; plan a new one under another",
+  intentRevision: "it records the revision the work was planned against, which is how stale work is told; plan a new Assignment at the live revision",
+  slug: "it names the record's file and stays as the first objective made it",
+  state: "an Assignment moves only through dispatch, start, record, close and accept, which keep its specialist, report and registry in step",
+  specialist: "dispatch and record bind the specialist",
+  result: "the result is the specialist's report, recorded by assignment close",
+  acceptance: "acceptance is the review of the report, recorded by assignment close --accept",
+  usage: "it is measured from the agent's transcript when the Assignment closes",
+  snooze: "the reminder snooze changes only through assignment snooze",
+  council: "council steps are added only through assignment council",
+  createdAt: "the creation time is a record of history"
+};
+var AssignmentUpdate = Struct({
+  objective: optionalKey2(Text),
+  role: optionalKey2(Text),
+  scope: optionalKey2(listEdit(Text)),
+  constraints: optionalKey2(listEdit(Text)),
+  criteria: optionalKey2(listEdit(CriterionInput2)),
+  evidence: optionalKey2(listEdit(Text)),
+  ownershipPaths: optionalKey2(listEdit(OwnershipPathInput)),
+  operationalResources: optionalKey2(listEdit(OperationalResource)),
+  dependencies: optionalKey2(listEdit(AssignmentId)),
+  independentFrom: optionalKey2(listEdit(AssignmentId)),
+  serves: optionalKey2(listEdit(CriterionId)),
+  followUpOf: optionalKey2(NullOr(AssignmentId)),
+  screen: optionalKey2(Boolean3),
+  ...immutableFields(IMMUTABLE_ASSIGNMENT_FIELDS)
+});
+var Outcome = Literals(["Succeeded", "Failed", "Cancelled"]);
+
+var SpecialistEntry = Struct({
+  agentId: AgentId,
+  roleTask: RoleTask,
+  ...launchedFields,
+  tier: optionalKey2(Tier),
+  intendedLaunch: optionalKey2(IntendedLaunch),
+  assignments: ArraySchema(AssignmentId),
+  related: ArraySchema(AssignmentId),
+  paths: ArraySchema(Text),
+  domains: optionalKey2(ArraySchema(Text)),
+  lastFinishedAt: optionalKey2(Timestamp),
+  running: Boolean3,
+  screen: optionalKey2(Boolean3)
+}).check(claudeLaunchCheck);
+var union2 = (a, b) => [
+  ...new Set([...a, ...b])
+];
+var update = (registry, agentId, change) => registry.map((entry) => entry.agentId === agentId ? change(entry) : entry);
+var releaseSpecialist = (registry, agentId, options = {}) => update(registry, agentId, (entry) => ({
+  ...entry,
+  running: false,
+  assignments: entry.assignments.filter((id) => id !== options.forget),
+  ...options.finishedAt === undefined ? {} : { lastFinishedAt: options.finishedAt }
+}));
+var pinned = ({ model, effort }) => `${model ?? "unknown"}/${effort ?? "unknown"}`;
+var bindSpecialist = (registry, assignment, launch) => gen2(function* () {
+  const known = registry.find((entry) => entry.agentId === launch.agentId);
+  const paths = assignment.ownershipPaths;
+  if (known === undefined)
+    return [
+      ...registry,
+      {
+        agentId: launch.agentId,
+        roleTask: assignment.roleTask,
+        ...launchedModel(launch),
+        ...launch.tier === undefined ? {} : { tier: launch.tier },
+        ...assignment.specialist?.intendedLaunch === undefined ? {} : { intendedLaunch: assignment.specialist.intendedLaunch },
+        assignments: [assignment.id],
+        related: relatedIds(assignment),
+        paths,
+        running: true,
+        ...assignment.screen === true ? { screen: true } : {}
+      }
+    ];
+  if (assignment.specialist?.intendedLaunch !== undefined && JSON.stringify(known.intendedLaunch) !== JSON.stringify(assignment.specialist.intendedLaunch))
+    return yield* new SpecialistMismatch({
+      agentId: launch.agentId,
+      detail: "the recorded intended launch identity is missing or differs"
+    });
+  const older = known.host === undefined && launch.host !== undefined;
+  if (known.roleTask !== assignment.roleTask || !older && (known.host !== launch.host || known.model !== launch.model || known.effort !== launch.effort) || known.screen === true !== (assignment.screen === true))
+    return yield* new SpecialistMismatch({
+      agentId: launch.agentId,
+      detail: `registered as ${known.roleTask} on ${pinned(known)}${known.screen === true ? " with the screen capability" : ""}, not ${assignment.roleTask} on ${pinned(launch)}${assignment.screen === true ? " with the screen capability" : ""}`
+    });
+  if (known.running && !known.assignments.includes(assignment.id))
+    return yield* new SpecialistMismatch({
+      agentId: launch.agentId,
+      detail: "it is still running another Assignment"
+    });
+  return update(registry, launch.agentId, ({ host, model, effort, ...entry }) => ({
+    ...entry,
+    ...launchedModel(older ? launch : { host, model, effort }),
+    running: true,
+    assignments: union2(entry.assignments, [assignment.id]),
+    related: union2(entry.related, relatedIds(assignment)),
+    paths: union2(entry.paths, paths)
+  }));
+});
+
+var IntentState = Literals(["Open", "Closed"]);
+var Intent = Struct({
+  id: IntentId,
+  slug: Slug,
+  objective: Text,
+  requirements: TextList,
+  revision: Revision,
+  state: IntentState,
+  closeReason: optionalKey2(Text),
+  status: optionalKey2(Text),
+  ship: optionalKey2(Ship),
+  goal: optionalKey2(Goal),
+  snooze: optionalKey2(Snooze),
+  parked: optionalKey2(Parked),
+  council: optionalKey2(ArraySchema(CouncilStep)),
+  createdAt: Timestamp
+}).check(makeFilter2((intent) => intent.state === "Closed" === (intent.closeReason !== undefined) ? undefined : "a closed Intent records why it closed, and an open one does not"));
+var IntentDraft = Struct({
+  id: IntentId,
+  objective: Text,
+  requirements: optionalKey2(TextList),
+  ship: optionalKey2(Ship),
+  ...GoalDraftFields,
+  now: Timestamp
+});
+var IMMUTABLE_INTENT_FIELDS = {
+  slug: "it names the Intent's folder and stays as the first objective made it",
+  revision: "it moves only with a material update (--material), which makes open work stale, and with a reopen",
+  state: "an Intent opens and closes only through intent close and intent reopen",
+  closeReason: "the reason is recorded by intent close",
+  createdAt: "the creation time is a record of history",
+  snooze: "the reminder snooze changes only through intent snooze",
+  parked: "parking changes only through intent park and intent resume",
+  council: "council steps are added only through intent council",
+  goal: "the goal changes through its criteria (--criterion, --addition, --edit-criterion, --remove-criterion) and its assumptions",
+  baseline: "the baseline is recorded once per revision by intent baseline"
+};
+var IntentUpdate = Struct({
+  objective: optionalKey2(Text),
+  status: optionalKey2(Text),
+  editStatus: optionalKey2(listEdit(Text)),
+  ship: optionalKey2(NullOr(Ship)),
+  requirements: optionalKey2(TextList),
+  editRequirements: optionalKey2(listEdit(Text)),
+  ...GoalUpdateFields,
+  editAssumptions: optionalKey2(listEdit(Text)),
+  ...immutableFields(IMMUTABLE_INTENT_FIELDS),
+  material: Boolean3
+});
+var IntentClosing = Struct({
+  reason: Text,
+  cancel: optionalKey2(Text)
+});
+
+var BranchRecord = Struct({
+  id: BranchId,
+  intentId: IntentId,
+  branch: Text,
+  commit: Text,
+  committedAt: Timestamp
+});
+var PullRecord = Struct({
+  id: PullId,
+  intentId: IntentId,
+  number: Int.check(isGreaterThanOrEqualTo2(1)),
+  url: Text,
+  branch: Text,
+  base: optionalKey2(Text),
+  created: Boolean3,
+  recordedAt: Timestamp
+});
+
+import { readdir as readdir3, rm as rm5 } from "fs/promises";
+import { join as join23 } from "path";
+
+var AcceptanceInput = Struct({
+  rationale: Text,
+  criteria: ArraySchema(Struct({ criterion: Text, support: Text })),
+  evidence: ArraySchema(Struct({ label: Text, support: Text })),
+  goal: optionalKey2(ArraySchema(Struct({ criterion: CriterionId, support: Text }))),
+  carryForward: optionalKey2(Boolean3)
+});
+
+var Launch = Union2([
+  Struct({
+    launched: Literal2(true),
+    agentId: AgentId,
+    ...launchedFields,
+    tier: optionalKey2(Tier),
+    kind: optionalKey2(AgentKind)
+  }).check(claudeLaunchCheck),
+  Struct({ launched: Literal2(false) })
+]);
+var record2 = (project, registry, assignmentId, input) => gen2(function* () {
+  const launch = yield* decodeInput(Launch, input);
+  const assignment = yield* findAssignment(project, assignmentId);
+  if (assignment.state !== "Running" || assignment.specialist === undefined)
+    return yield* new InvalidTransition({
+      id: assignment.id,
+      state: assignment.state,
+      action: "record the launch of"
+    });
+  if (assignment.specialist.direct === true)
+    return yield* new InvalidTransition({
+      id: assignment.id,
+      state: "Running as direct work",
+      action: "record the launch of"
+    });
+  const taken = assignment.specialist.agentId;
+  const dropTaken = (agentId) => releaseSpecialist(registry, agentId, { forget: assignment.id });
+  if (!launch.launched) {
+    const { specialist: _specialist, ...rest } = assignment;
+    const ready = { ...rest, state: "Ready" };
+    return {
+      assignment: ready,
+      assignments: [ready],
+      registry: taken === undefined ? registry : dropTaken(taken)
+    };
+  }
+  const base = taken === undefined || taken === launch.agentId ? registry : dropTaken(taken);
+  const bound = yield* bindSpecialist(base, assignment, launch);
+  const {
+    tier: _tier,
+    kind: _kind,
+    host: _host,
+    model: _model,
+    effort: _effort,
+    ...pins
+  } = assignment.specialist;
+  const recorded = {
+    ...assignment,
+    specialist: {
+      ...pins,
+      agentId: launch.agentId,
+      ...launchedModel(launch),
+      ...launch.tier === undefined ? {} : { tier: launch.tier },
+      ...launch.kind === undefined ? {} : { kind: launch.kind }
+    }
+  };
+  return { assignment: recorded, assignments: [recorded], registry: bound };
+});
+var TierRaise = Struct({ reason: Text });
+var Closing = Struct({
+  outcome: Outcome,
+  result: Text,
+  accept: optionalKey2(AcceptanceInput),
+  again: optionalKey2(Boolean3),
+  usage: optionalKey2(AgentUsage)
+});
+
+import { createHash as createHash3 } from "crypto";
+import { lstat as lstat4, readdir as readdir2 } from "fs/promises";
+var ActiveIntentFile = Struct({ intentId: IntentId });
+var SpecialistsFile = Struct({ specialists: ArraySchema(SpecialistEntry) });
+var WorkTreesFile = Struct({ workTrees: Record(AssignmentId, Text) });
+var WorkTree = Reference("holyagent/state/WorkTree", {
+  defaultValue: () => {
+    return;
+  }
+});
+var Session = Reference("holyagent/state/Session", {
+  defaultValue: () => {
+    return;
+  }
+});
+var workTreeKey = (workTree) => createHash3("sha1").update(workTree).digest("hex").slice(0, 16);
+var activeIntentFile = (directory, workTree) => localFile(directory, `active-intent/${workTreeKey(workTree)}.json`);
+var sessionIntentFile = (directory, sessionId) => localFile(directory, `active-intent/session-${sessionId}.json`);
+var LEGACY_ACTIVE_INTENT = "active-intent.json";
+var requireRealDirectory = (folder, reason) => io(folder, () => lstat4(folder)).pipe(flatMap2((info) => info.isDirectory() && !info.isSymbolicLink() ? void_3 : fail5(new StateIo({ path: folder, cause: reason }))), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => void_3));
+var requireRealLocalDirectory = (directory) => requireRealDirectory(localFile(directory, ""), "the per-clone folder must be a real directory, not a link or a file, because writes into it would leave the state worktree; remove it");
+var ensureLocalDirectory = (directory, authorize = void_3) => {
+  const ignore = localFile(directory, ".gitignore");
+  return requireRealLocalDirectory(directory).pipe(andThen2(readText2(ignore)), flatMap2((text) => text !== undefined ? void_3 : authorize.pipe(andThen2(commitFile(ignore, `*
+`)))));
+};
+var AskedWorkTreeFile = Struct({ workTree: Text });
+var readLocal = (directory) => gen2(function* () {
+  const workTree = yield* WorkTree;
+  const own = workTree === undefined ? undefined : yield* readJson2(ActiveIntentFile, activeIntentFile(directory, workTree));
+  const active = own ?? (yield* readJson2(ActiveIntentFile, localFile(directory, LEGACY_ACTIVE_INTENT)));
+  const session = yield* Session;
+  const chosen = session === undefined ? undefined : yield* readJson2(ActiveIntentFile, sessionIntentFile(directory, session));
+  const specialists = yield* readJson2(SpecialistsFile, localFile(directory, "specialists.json"));
+  const workTrees = yield* readJson2(WorkTreesFile, localFile(directory, "work-trees.json"));
+  return {
+    ...active === undefined ? {} : { activeIntent: active.intentId },
+    ...chosen === undefined ? {} : { sessionIntent: chosen.intentId },
+    specialists: specialists?.specialists ?? [],
+    workTrees: workTrees?.workTrees ?? {}
+  };
+});
+
+var LaunchNote = Struct({
+  assignmentId: AssignmentId,
+  agentId: AgentId,
+  ...launchedFields,
+  tier: optionalKey2(Tier),
+  kind: optionalKey2(AgentKind)
+}).check(claudeLaunchCheck);
+var launchesFolder = (directory) => localFile(directory, "launches");
+var noteFile = (directory, assignmentId) => join23(launchesFolder(directory), `${assignmentId}.json`);
+var writeLaunchNote = (directory, note) => ensureLocalDirectory(directory).pipe(andThen2(encodeJson(LaunchNote, note)), flatMap2((text) => commitFile(noteFile(directory, note.assignmentId), text).pipe(retry2({ schedule: spaced("25 millis"), times: 3 }))));
+var pendingLaunches = (directory) => gen2(function* () {
+  const folder = launchesFolder(directory);
+  const names = yield* io(folder, () => readdir3(folder)).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+  const read = [];
+  for (const name of names.filter((item) => item.endsWith(".json")).toSorted()) {
+    const text = yield* readText2(join23(folder, name)).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (text === undefined)
+      continue;
+    const note = yield* decodeUnknownEffect2(fromJsonString2(LaunchNote), {
+      onExcessProperty: "error"
+    })(text).pipe(orElseSucceed2(() => {
+      return;
+    }));
+    if (note !== undefined && `${note.assignmentId}.json` === name)
+      read.push({ note, text });
+  }
+  return read;
+});
+var overlayLaunches = (project, registry, pending) => gen2(function* () {
+  let current = project;
+  let bound = registry;
+  const recorded = [];
+  for (const { note } of pending) {
+    const done = yield* record2(current, bound, note.assignmentId, {
+      launched: true,
+      agentId: note.agentId,
+      ...launchedModel(note),
+      ...note.tier === undefined ? {} : { tier: note.tier },
+      ...note.kind === undefined ? {} : { kind: note.kind }
+    }).pipe(match4({
+      onFailure: () => {
+        return;
+      },
+      onSuccess: (result) => result
+    }));
+    if (done === undefined)
+      continue;
+    current = {
+      ...current,
+      assignments: current.assignments.map((row) => row.id === done.assignment.id ? done.assignment : row)
+    };
+    bound = done.registry;
+    recorded.push(done.assignment);
+  }
+  return { project: current, registry: bound, recorded, seen: pending };
+});
+
+import { link, lstat as lstat5, mkdir as mkdir5, open as open4, rename as rename2, rm as rm6, stat as stat3 } from "fs/promises";
+import { dirname as dirname14 } from "path";
+var LockOwner = Struct({
+  pid: Int,
+  token: String4,
+  acquiredAt: Int
+});
+var UNREADABLE_STALE_MS = 30000;
+var readOwner = (file) => readJson2(LockOwner, file).pipe(orElseSucceed2(() => {
+  return;
+}));
+var processAlive = (pid) => try_2({ try: () => process.kill(pid, 0), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ESRCH"))));
+var inTheWay = (file) => tryPromise2({ try: () => lstat5(file), catch: (cause) => cause }).pipe(as2(true), catch_2((cause) => succeed6(!hasCode(cause, "ENOENT"))));
+var putBack = (taken, file) => io(file, () => link(taken, file)).pipe(catch_2((error) => hasCode(error.cause, "EEXIST") ? void_3 : inTheWay(file).pipe(flatMap2((present) => present ? void_3 : io(file, () => rename2(taken, file))))), ignore2);
+var breakIfStale = (file, authorize) => gen2(function* () {
+  const owner = yield* readOwner(file);
+  const stale = owner ? !(yield* processAlive(owner.pid)) : yield* io(file, () => stat3(file)).pipe(zipWith2(currentTimeMillis2, (item, now) => now - item.mtimeMs > UNREADABLE_STALE_MS), orElseSucceed2(() => false));
+  if (!stale)
+    return;
+  yield* authorize;
+  const taken = `${file}.stale-${crypto.randomUUID()}`;
+  const moved = yield* io(file, () => rename2(file, taken)).pipe(as2(true), catch_2(() => succeed6(false)));
+  if (!moved)
+    return;
+  const claimedMeanwhile = (yield* readOwner(taken))?.token !== owner?.token;
+  if (claimedMeanwhile)
+    yield* putBack(taken, file);
+  yield* io(taken, () => rm6(taken, { force: true }));
+}).pipe(catchTag2("StateIo", () => void_3));
+var BLOCKED_CODES = ["EPERM", "EACCES", "EBUSY"];
+var create2 = (file, retry = true) => tryPromise2({ try: () => open4(file, "wx"), catch: (cause) => cause }).pipe(catch_2((cause) => {
+  if (hasCode(cause, "EEXIST"))
+    return fail5(new StateLocked({ lockFile: file }));
+  if (!BLOCKED_CODES.some((code) => hasCode(cause, code)))
+    return fail5(new StateIo({ path: file, cause }));
+  return inTheWay(file).pipe(flatMap2((present) => present ? fail5(new StateLocked({ lockFile: file })) : retry ? create2(file, false) : fail5(new StateIo({ path: file, cause }))));
+}));
+var claim = (file, authorize) => gen2(function* () {
+  const owner = {
+    pid: process.pid,
+    token: crypto.randomUUID(),
+    acquiredAt: yield* currentTimeMillis2
+  };
+  const content = yield* encodeJson(LockOwner, owner).pipe(orDie2);
+  yield* authorize;
+  const handle = yield* create2(file);
+  yield* io(file, () => handle.writeFile(content)).pipe(tapError2(() => io(file, () => rm6(file, { force: true })).pipe(ignore2)), ensuring2(io(file, () => handle.close()).pipe(ignore2)));
+  return owner.token;
+});
+var HOOK_WAIT_MS = 5000;
+var deadlineIn = (ms) => map4(currentTimeMillis2, (now) => ({ until: now + ms }));
+var STATE_PATIENCE = "short";
+var WORKTREE_PATIENCE = "long";
+var WAITS = {
+  short: { delay: 25, limit: 30000, stuck: true },
+  long: { delay: 50, limit: 60000, stuck: false }
+};
+var DEADLINE_WAIT = { delay: 25, limit: HOOK_WAIT_MS, stuck: true };
+var holderBusy = (file, limit) => gen2(function* () {
+  const owner = yield* readOwner(file);
+  return owner === undefined || (yield* currentTimeMillis2) - owner.acquiredAt < limit;
+});
+var acquire = (file, patience, authorize) => {
+  const named = typeof patience === "string";
+  const { delay, limit, stuck } = named ? WAITS[patience] : DEADLINE_WAIT;
+  return authorize.pipe(andThen2(claim(file, authorize)), catchTag2("StateLocked", (locked) => authorize.pipe(andThen2(breakIfStale(file, authorize)), andThen2(fail5(locked)))), retry2({
+    schedule: spaced(delay),
+    ...named ? { times: limit / delay } : {},
+    while: (error) => gen2(function* () {
+      if (!(error instanceof StateLocked))
+        return false;
+      if (!named && (yield* currentTimeMillis2) >= patience.until)
+        return false;
+      return stuck ? yield* holderBusy(file, limit) : true;
+    })
+  }));
+};
+var RELEASE_RETRY = { delay: 50, times: 60 };
+var release2 = (file, token) => gen2(function* () {
+  const owner = yield* readOwner(file);
+  if (owner !== undefined) {
+    if (owner.token === token)
+      yield* io(file, () => rm6(file, { force: true }));
+    return;
+  }
+  if (yield* inTheWay(file))
+    return yield* new StateIo({ path: file, cause: "lock unreadable" });
+}).pipe(retry2({ schedule: spaced(RELEASE_RETRY.delay), times: RELEASE_RETRY.times }), ignore2);
+var withFileLock = (file, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(authorize.pipe(andThen2(io(file, () => mkdir5(dirname14(file), { recursive: true }))), andThen2(acquire(file, patience, authorize))), () => use, (token) => release2(file, token));
+var withStateLock = (directory, use, patience = STATE_PATIENCE, authorize = void_3) => acquireUseRelease2(ensureLocalDirectory(directory, authorize).pipe(andThen2(acquire(localFile(directory, "lock"), patience, authorize))), () => use, (token) => release2(localFile(directory, "lock"), token));
+
+import { mkdir as mkdir6, readdir as readdir4, readFile as readFile5, rename as rename3, rm as rm7, rmdir } from "fs/promises";
+import { dirname as dirname15, join as join24 } from "path";
+var entriesOf = (path) => io(path, () => readdir4(path, { withFileTypes: true })).pipe(catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6([])));
+var moveFile = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir6(dirname15(to), { recursive: true }));
+    yield* io(from, () => rename3(from, to));
+    return;
+  }
+  const [a, b] = yield* all2([io(from, () => readFile5(from)), io(to, () => readFile5(to))]);
+  if (!a.equals(b))
+    return yield* new CorruptRecord({
+      path: from,
+      reason: `the record exists under both names with different content; delete the copy you do not want, ${to} or this one`
+    });
+  yield* io(from, () => rm7(from));
+});
+var moveFolder = (from, to) => gen2(function* () {
+  if (!(yield* exists(to))) {
+    yield* io(to, () => mkdir6(dirname15(to), { recursive: true }));
+    yield* io(from, () => rename3(from, to));
+    return;
+  }
+  for (const entry of yield* entriesOf(from))
+    yield* entry.isDirectory() ? moveFolder(join24(from, entry.name), join24(to, entry.name)) : moveFile(join24(from, entry.name), join24(to, entry.name));
+  yield* io(from, () => rmdir(from));
+});
+var readable = (read) => read.pipe(catchIf2((error) => error._tag === "CorruptRecord", () => succeed6(undefined)));
+var renameRecords = (folder, kind, schema, renamed, moveOf) => gen2(function* () {
+  for (const file of yield* entriesOf(join24(folder, kind))) {
+    if (!file.isFile() || !file.name.endsWith(".json"))
+      continue;
+    const path = join24(folder, kind, file.name);
+    const record = yield* readable(readJson2(schema, path));
+    if (record === undefined)
+      continue;
+    const move = moveOf(record);
+    if (path !== move.from || move.from === move.to)
+      continue;
+    yield* moveFile(move.from, move.to);
+    renamed.push(move);
+  }
+});
+var renameLegacyNames = (directory) => gen2(function* () {
+  const renamed = [];
+  const intentsFolder = join24(directory, "intents");
+  for (const entry of yield* entriesOf(intentsFolder)) {
+    if (!entry.isDirectory())
+      continue;
+    const folder = join24(intentsFolder, entry.name);
+    const intent = yield* readable(readJson2(Intent, join24(folder, "intent.json")));
+    if (intent === undefined)
+      continue;
+    const current = intentFolder(directory, intent);
+    if (folder === legacyIntentFolder(directory, intent)) {
+      yield* moveFolder(folder, current);
+      renamed.push({ from: folder, to: current });
+    } else if (folder !== current)
+      continue;
+    yield* renameRecords(current, "assignments", Assignment, renamed, (record) => ({
+      from: legacyAssignmentFile(current, record),
+      to: assignmentFile(current, record)
+    }));
+    yield* renameRecords(current, "branches", BranchRecord, renamed, (record) => ({
+      from: legacyBranchFile(current, record),
+      to: branchFile(current, record)
+    }));
+    yield* renameRecords(current, "pulls", PullRecord, renamed, (record) => ({
+      from: legacyPullFile(current, record),
+      to: pullFile(current, record)
+    }));
+  }
+  return renamed;
+});
+
+import { createHash as createHash7 } from "crypto";
+import {
+  lstat as lstat8,
+  mkdir as mkdir9,
+  open as open8,
+  readdir as readdir7,
+  readFile as readFile7,
+  realpath as realpath4,
+  rm as rm11,
+  rmdir as rmdir2,
+  stat as stat4,
+  writeFile as writeFile5
+} from "fs/promises";
+import { basename as basename9, dirname as dirname18, join as join29, relative, sep } from "path";
+
+var GitAnswers = Reference("holyagent/state/GitAnswers", {
+  defaultValue: () => {
+    return;
+  }
+});
+var remembered = (pick, key, ask) => gen2(function* () {
+  const answers = yield* GitAnswers;
+  const kept = answers === undefined ? undefined : pick(answers);
+  const known = kept?.get(key);
+  if (known !== undefined)
+    return known;
+  const found = yield* ask;
+  if (found !== undefined)
+    kept?.set(key, found);
+  return found;
+});
+var forgetSettings = map4(GitAnswers, (answers) => answers?.settings.clear());
+
+import { createHash as createHash5, randomUUID } from "crypto";
+import { constants as constants8 } from "fs";
+import { link as link3, lstat as lstat7, mkdir as mkdir8, open as open6, realpath as realpath3, rename as rename5, rm as rm9, unlink as unlink2 } from "fs/promises";
+import { dirname as dirname17, isAbsolute as isAbsolute8, join as join26, resolve as resolve9 } from "path";
+
+var sameMigrationIdentity = (left, right) => left.ino !== 0n && left.dev === right.dev && left.ino === right.ino;
+
+import { createHash as createHash4 } from "crypto";
+import { constants as constants7 } from "fs";
+import { link as link2, lstat as lstat6, mkdir as mkdir7, open as open5, readdir as readdir5, realpath as realpath2, rename as rename4, rm as rm8 } from "fs/promises";
+import { basename as basename8, dirname as dirname16, isAbsolute as isAbsolute7, join as join25, resolve as resolve8 } from "path";
+var MigrationJournalFile = Struct({
+  path: String4,
+  before: NullOr(String4),
+  after: String4,
+  content: String4,
+  mode: Int
+});
+var MigrationJournalSource = Struct({
+  path: String4,
+  digest: String4,
+  tracked: Boolean3
+});
+var MigrationJournalPhase = Literals([
+  "prepared",
+  "ref-published",
+  "target-published",
+  "source-cleaned"
+]);
+var MigrationJournal = Struct({
+  version: Literal2(1),
+  transaction: String4,
+  sourceRoot: String4,
+  targetRoot: String4,
+  branch: String4,
+  parent: String4,
+  commit: String4,
+  tree: String4,
+  indexBefore: String4,
+  indexAfter: String4,
+  files: ArraySchema(MigrationJournalFile),
+  source: ArraySchema(MigrationJournalSource),
+  phase: MigrationJournalPhase
+});
+
+class MigrationJournalError extends TaggedError2("MigrationJournalError") {
+  get message() {
+    return `Migration recovery journal at ${this.path}: ${this.reason}`;
+  }
+}
+var MAX_BYTES = 16 * 1024 * 1024;
+var OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var FINGERPRINT = /^[0-9a-f]{64}$/;
+var PHASES = [
+  "prepared",
+  "ref-published",
+  "target-published",
+  "source-cleaned"
+];
+var decode = decodeUnknownSync(MigrationJournal, { onExcessProperty: "error" });
+var invalid3 = (location, reason) => new MigrationJournalError({ path: location.path, reason });
+var canonicalAbsolute = (path) => isAbsolute7(path) && resolve8(path) === path;
+var isMissing = (cause) => typeof cause === "object" && cause !== null && "code" in cause && cause.code === "ENOENT";
+var validate2 = (location, value) => {
+  let record;
+  try {
+    record = decode(value);
+  } catch {
+    throw invalid3(location, "invalid or unsupported journal; inspect it before retrying");
+  }
+  const validBranch = record.branch.length > 0 && !record.branch.startsWith("-") && !record.branch.startsWith("/") && !record.branch.endsWith("/") && !record.branch.endsWith(".") && !record.branch.includes("..") && !record.branch.includes("@{") && !Array.from(record.branch).some((char) => char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127) && !["~", "^", ":", "?", "*", "[", "\\"].some((char) => record.branch.includes(char)) && record.branch.split("/").every((part) => part !== "" && !part.startsWith(".") && !part.endsWith(".lock"));
+  const validContent = (content) => /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(content) && Buffer.from(content, "base64").toString("base64") === content;
+  const matchesBlob = (file) => {
+    const bytes = Buffer.from(file.content, "base64");
+    return createHash4(file.after.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex") === file.after;
+  };
+  const filePaths = record.files.map((file) => file.path);
+  const sourcePaths = record.source.map((file) => file.path);
+  const unique = (paths) => paths.every((path, i) => pathProblem(path) === undefined && !paths.slice(0, i).some((prior) => pathsOverlap(prior, path)));
+  if (!canonicalAbsolute(record.sourceRoot) || !canonicalAbsolute(record.targetRoot) || record.sourceRoot !== location.sourceRoot || record.targetRoot !== location.targetRoot || !/^[A-Za-z0-9_-]{1,128}$/.test(record.transaction) || !validBranch || ![record.parent, record.commit, record.tree].every((oid) => OID.test(oid)) || ![record.indexBefore, record.indexAfter].every((hash) => FINGERPRINT.test(hash)) || !unique(filePaths) || !unique(sourcePaths) || !record.files.every((file) => (file.before === null || OID.test(file.before)) && OID.test(file.after) && (file.mode === 33188 || file.mode === 33261) && validContent(file.content) && matchesBlob(file)) || !record.source.every((file) => OID.test(file.digest)))
+    throw invalid3(location, "invalid journal fields or root binding; inspect it before retrying");
+  return record;
+};
+var owner = (info) => (typeof process.getuid !== "function" || info.uid === BigInt(process.getuid())) && (info.mode & 0o022n) === 0n;
+var ensureMigrationJournalDirectory = async (directory) => {
+  try {
+    await mkdir7(directory, { mode: 448 });
+  } catch (cause) {
+    if (!(typeof cause === "object" && cause !== null && ("code" in cause) && cause.code === "EEXIST"))
+      throw cause;
+  }
+};
+var temporaryAlias = async (location, info) => {
+  const prefix = `${basename8(location.path)}.`;
+  const names = await readdir5(dirname16(location.path));
+  const candidates = names.filter((name) => name.startsWith(prefix) && /^[0-9a-f-]{36}\.tmp$/.test(name.slice(prefix.length)));
+  const aliases = [];
+  for (const name of candidates) {
+    const path = join25(dirname16(location.path), name);
+    try {
+      const entry = await lstat6(path, { bigint: true });
+      if (entry.isFile() && !entry.isSymbolicLink() && sameMigrationIdentity(entry, info))
+        aliases.push(path);
+    } catch (cause) {
+      if (!isMissing(cause))
+        throw cause;
+    }
+  }
+  return aliases;
+};
+var removeTemporaryAlias = async (location) => {
+  const info = await lstat6(location.path, { bigint: true });
+  if (info.nlink === 2n) {
+    const aliases = await temporaryAlias(location, info);
+    if (aliases.length !== 1)
+      throw invalid3(location, "journal has an unexpected hard link");
+    await rm8(aliases[0]);
+  }
+};
+var checkLocation = async (location) => {
+  if (![location.path, location.sourceRoot, location.targetRoot].every(canonicalAbsolute))
+    throw invalid3(location, "journal path and trusted roots must be canonical absolute paths");
+  try {
+    const parent = dirname16(location.path);
+    const [directory, actualParent, source, target, sourceInfo, targetInfo] = await Promise.all([
+      lstat6(parent, { bigint: true }),
+      realpath2(parent),
+      realpath2(location.sourceRoot),
+      realpath2(location.targetRoot),
+      lstat6(location.sourceRoot, { bigint: true }),
+      lstat6(location.targetRoot, { bigint: true })
+    ]);
+    if (!directory.isDirectory() || directory.isSymbolicLink() || actualParent !== parent || !sourceInfo.isDirectory() || !targetInfo.isDirectory() || source !== location.sourceRoot || target !== location.targetRoot || !owner(directory))
+      throw invalid3(location, "journal parent or trusted roots are not private canonical directories");
+  } catch (cause) {
+    if (cause instanceof MigrationJournalError)
+      throw cause;
+    throw invalid3(location, "cannot verify journal parent and trusted roots");
+  }
+};
+var read = async (location) => {
+  await checkLocation(location);
+  let handle;
+  try {
+    handle = await open5(location.path, constants7.O_RDONLY | (constants7.O_NOFOLLOW ?? 0));
+  } catch (cause) {
+    if (isMissing(cause))
+      return;
+    throw invalid3(location, "cannot safely open journal; inspect it before retrying");
+  }
+  try {
+    const [info, pathInfo] = await Promise.all([
+      handle.stat({ bigint: true }),
+      lstat6(location.path, { bigint: true })
+    ]);
+    if (!info.isFile() || !pathInfo.isFile() || pathInfo.isSymbolicLink() || !owner(info) || (info.mode & 0o077n) !== 0n || !sameMigrationIdentity(info, pathInfo) || info.size > MAX_BYTES)
+      throw invalid3(location, "journal is not an owned private regular file");
+    if (info.nlink !== 1n && !(info.nlink === 2n && (await temporaryAlias(location, info)).length === 1))
+      throw invalid3(location, "journal has an unexpected hard link");
+    const text = await handle.readFile("utf8");
+    if (Buffer.byteLength(text) > MAX_BYTES)
+      throw invalid3(location, "journal exceeds size limit");
+    let value;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      throw invalid3(location, "journal is corrupt; inspect it before retrying");
+    }
+    return validate2(location, value);
+  } finally {
+    await handle.close();
+  }
+};
+var syncDirectory = async (location) => {
+  const directory = await open5(dirname16(location.path), "r");
+  try {
+    await directory.sync();
+  } finally {
+    await directory.close();
+  }
+};
+var encoded2 = (location, record) => {
+  validate2(location, record);
+  const contents = `${JSON.stringify(record)}
+`;
+  if (Buffer.byteLength(contents) > MAX_BYTES)
+    throw invalid3(location, "journal exceeds size limit");
+  return contents;
+};
+var write2 = async (location, record, create) => {
+  const contents = encoded2(location, record);
+  const temporary = `${location.path}.${crypto.randomUUID()}.tmp`;
+  let handle;
+  try {
+    handle = await open5(temporary, "wx", 384);
+    await handle.writeFile(contents, "utf8");
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    if (create) {
+      await link2(temporary, location.path);
+      await rm8(temporary);
+    } else
+      await rename4(temporary, location.path);
+    await syncDirectory(location);
+  } finally {
+    await handle?.close().catch(() => {});
+    await rm8(temporary, { force: true }).catch(() => {});
+  }
+};
+var operation = (location, run) => tryPromise2({
+  try: run,
+  catch: (cause) => cause instanceof MigrationJournalError ? cause : invalid3(location, "journal I/O failed; inspect it before retrying")
+});
+var readMigrationJournal = (location) => operation(location, () => read(location));
+var beginMigrationJournal = (location, record, authorize) => gen2(function* () {
+  if (record.phase !== "prepared")
+    return yield* invalid3(location, "a new journal must be prepared");
+  yield* operation(location, async () => {
+    encoded2(location, record);
+    if (await read(location) !== undefined)
+      throw invalid3(location, "a journal already exists; recover it first");
+  });
+  yield* authorize;
+  yield* uninterruptible2(operation(location, () => write2(location, record, true)));
+});
+var advanceMigrationJournal = (location, transaction, expected, next, authorize) => gen2(function* () {
+  if (PHASES.indexOf(next) !== PHASES.indexOf(expected) + 1)
+    return yield* invalid3(location, "invalid journal phase transition");
+  const current = yield* operation(location, () => read(location));
+  if (current === undefined || current.transaction !== transaction || current.phase !== expected)
+    return yield* invalid3(location, "journal changed or is missing; reload recovery state");
+  yield* authorize;
+  return yield* uninterruptible2(operation(location, async () => {
+    const latest = await read(location);
+    if (latest === undefined || JSON.stringify(latest) !== JSON.stringify(current))
+      throw invalid3(location, "journal changed during authorization; reload recovery state");
+    await removeTemporaryAlias(location);
+    const updated = { ...current, phase: next };
+    await write2(location, updated, false);
+    return updated;
+  }));
+});
+var finishMigrationJournal = (location, transaction, authorize) => gen2(function* () {
+  const current = yield* operation(location, () => read(location));
+  if (current === undefined || current.transaction !== transaction || current.phase !== "source-cleaned")
+    return yield* invalid3(location, "journal is missing, changed, or not complete");
+  yield* authorize;
+  yield* uninterruptible2(operation(location, async () => {
+    const latest = await read(location);
+    if (latest === undefined || JSON.stringify(latest) !== JSON.stringify(current))
+      throw invalid3(location, "journal changed during authorization; reload recovery state");
+    await removeTemporaryAlias(location);
+    await rm8(location.path);
+    await syncDirectory(location);
+  }));
+});
+
+class MigrationFilesError extends TaggedError2("MigrationFilesError") {
+  get message() {
+    return `Migration file ${this.path}: ${this.reason}`;
+  }
+}
+var fail8 = (path, reason) => new MigrationFilesError({ path, reason });
+var oid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var blob = (bytes, id) => createHash5(id.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
+var operation2 = (path, run) => tryPromise2({
+  try: run,
+  catch: (cause) => cause instanceof MigrationFilesError ? cause : fail8(path, "filesystem operation failed; inspect and retry")
+});
+var missing2 = (cause) => hasCode(cause, "ENOENT");
+var infoOrMissing = async (path) => {
+  try {
+    return await lstat7(path, { bigint: true });
+  } catch (cause) {
+    if (missing2(cause))
+      return;
+    throw cause;
+  }
+};
+var validatePaths = (root, paths) => {
+  if (!isAbsolute8(root) || resolve9(root) !== root)
+    throw fail8(root, "root must be canonical and absolute");
+  for (const [i, path] of paths.entries())
+    if (pathProblem(path) !== undefined || paths.slice(0, i).some((other) => pathsOverlap(path, other)))
+      throw fail8(path, "invalid or overlapping path");
+};
+var validateFiles = (root, input) => {
+  let files;
+  try {
+    files = decodeUnknownSync(ArraySchema(MigrationJournalFile), {
+      onExcessProperty: "error"
+    })(input);
+  } catch {
+    throw fail8(root, "invalid file records");
+  }
+  validatePaths(root, files.map((file) => file.path));
+  for (const file of files) {
+    const bytes = Buffer.from(file.content, "base64");
+    if (!oid.test(file.after) || file.before !== null && !oid.test(file.before) || file.mode !== 33188 && file.mode !== 33261 || bytes.toString("base64") !== file.content || blob(bytes, file.after) !== file.after)
+      throw fail8(file.path, "invalid file postimage");
+  }
+  return files;
+};
+var validateSources = (root, input) => {
+  let source;
+  try {
+    source = decodeUnknownSync(ArraySchema(MigrationJournalSource), {
+      onExcessProperty: "error"
+    })(input);
+  } catch {
+    throw fail8(root, "invalid source records");
+  }
+  validatePaths(root, source.map((file) => file.path));
+  for (const file of source)
+    if (!oid.test(file.digest))
+      throw fail8(file.path, "invalid source digest");
+  return source;
+};
+var parents = async (root, path) => {
+  const rootInfo = await lstat7(root, { bigint: true });
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink() || await realpath3(root) !== root)
+    throw fail8(root, "root is not a canonical directory");
+  const checked = [{ path: root, info: rootInfo }];
+  let current = root;
+  for (const part of path.split("/").slice(0, -1)) {
+    current = join26(current, part);
+    const info = await infoOrMissing(current);
+    if (info === undefined)
+      break;
+    if (!info.isDirectory() || info.isSymbolicLink() || await realpath3(current) !== current)
+      throw fail8(path, "parent is not a canonical directory");
+    checked.push({ path: current, info });
+  }
+  return checked;
+};
+var recheck = async (checked, path) => {
+  for (const entry of checked) {
+    const latest = await lstat7(entry.path, { bigint: true });
+    if (!latest.isDirectory() || latest.isSymbolicLink() || !sameMigrationIdentity(entry.info, latest) || await realpath3(entry.path) !== entry.path)
+      throw fail8(path, "parent changed");
+  }
+};
+var readRegular = async (path) => {
+  const before = await infoOrMissing(path);
+  if (before === undefined)
+    return;
+  if (!before.isFile() || before.isSymbolicLink())
+    throw fail8(path, "path is not a regular file");
+  const handle = await open6(path, constants8.O_RDONLY | (constants8.O_NOFOLLOW ?? 0));
+  try {
+    const info = await handle.stat({ bigint: true });
+    const latest = await lstat7(path, { bigint: true });
+    if (!info.isFile() || !latest.isFile() || latest.isSymbolicLink() || !sameMigrationIdentity(before, info) || !sameMigrationIdentity(info, latest))
+      throw fail8(path, "file changed while reading");
+    return { bytes: await handle.readFile(), info };
+  } finally {
+    await handle.close();
+  }
+};
+var terminal = (path, authorize, guard) => {
+  if (guard === undefined ? authorize !== void_3 : guard() !== true)
+    throw fail8(path, "terminal migration authority is unavailable or revoked");
+};
+var initialTerminal = (path, authorize, supplied, guard) => try_2({
+  try: () => {
+    if (supplied && typeof guard !== "function" || !supplied && authorize !== void_3)
+      throw fail8(path, "terminal migration authority is required");
+    terminal(path, authorize, guard);
+  },
+  catch: (cause) => cause instanceof MigrationFilesError ? cause : fail8(path, "terminal migration authority is unavailable or revoked")
+});
+var matchesMode = (mode, expected) => (mode & 0o111n) === BigInt(expected & 73);
+var publishMigrationFiles = (options) => gen2(function* () {
+  yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
+  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
+  for (const file of files) {
+    const path = join26(options.root, file.path);
+    let checked = yield* operation2(path, () => parents(options.root, file.path));
+    const existing = yield* operation2(path, () => readRegular(path));
+    if (existing !== undefined) {
+      if (blob(existing.bytes, file.after) === file.after && matchesMode(existing.info.mode, file.mode)) {
+        yield* operation2(path, () => recheck(checked, path));
+        continue;
+      }
+      if (file.before === null || blob(existing.bytes, file.before) !== file.before || !matchesMode(existing.info.mode, file.mode))
+        return yield* fail8(file.path, "existing file differs from preimage");
+    } else if (file.before !== null)
+      return yield* fail8(file.path, "preexisting file was deleted");
+    const components = file.path.split("/").slice(0, -1);
+    for (let i = checked.length - 1;i < components.length; i++) {
+      const dir = join26(options.root, ...components.slice(0, i + 1));
+      yield* options.authorize;
+      yield* operation2(dir, () => recheck(checked, path));
+      yield* operation2(dir, async () => {
+        terminal(dir, options.authorize, options.terminalAuthorize);
+        try {
+          await mkdir8(dir);
+        } catch (cause) {
+          if (!hasCode(cause, "EEXIST"))
+            throw cause;
+        }
+      }).pipe(uninterruptible2);
+      checked = yield* operation2(dir, () => parents(options.root, file.path));
+    }
+    yield* options.authorize;
+    yield* operation2(path, () => recheck(checked, path));
+    const temporary = join26(dirname17(path), `.holyagent-migration-${randomUUID()}.tmp`);
+    let identity;
+    yield* acquireUseRelease2(sync2(() => {
+      const preparation = (async () => {
+        terminal(path, options.authorize, options.terminalAuthorize);
+        const handle = await open6(temporary, "wx", file.mode & 511);
+        try {
+          const info = await handle.stat({ bigint: true });
+          identity = { dev: info.dev, ino: info.ino };
+          await handle.writeFile(Buffer.from(file.content, "base64"));
+          await handle.chmod(file.mode & 511);
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+      })();
+      preparation.catch(() => {});
+      return preparation;
+    }), (preparation) => gen2(function* () {
+      yield* operation2(path, () => preparation);
+      yield* options.authorize;
+      yield* operation2(path, () => recheck(checked, path));
+      if (existing !== undefined) {
+        const latest = yield* operation2(path, () => readRegular(path));
+        if (latest === undefined || !sameMigrationIdentity(existing.info, latest.info) || file.before === null || blob(latest.bytes, file.before) !== file.before || !matchesMode(latest.info.mode, file.mode))
+          return yield* fail8(file.path, "preexisting file changed during publication");
+      }
+      yield* operation2(path, () => {
+        terminal(path, options.authorize, options.terminalAuthorize);
+        return existing === undefined ? link3(temporary, path) : rename5(temporary, path);
+      }).pipe(uninterruptible2);
+    }), (preparation) => sync2(() => {
+      preparation.catch(() => {}).then(async () => {
+        if (identity === undefined)
+          return;
+        const current = await infoOrMissing(temporary).catch(() => {
+          return;
+        });
+        if (current?.isFile() && !current.isSymbolicLink() && sameMigrationIdentity(identity, current))
+          await rm9(temporary, { force: true }).catch(() => {});
+      });
+    }));
+  }
+});
+var cleanupMigrationSources = (options) => gen2(function* () {
+  yield* initialTerminal(options.root, options.authorize, "terminalAuthorize" in options, options.terminalAuthorize);
+  const source = yield* operation2(options.root, () => Promise.resolve().then(() => validateSources(options.root, options.source)));
+  const removed = [];
+  const retained = [];
+  for (const file of source) {
+    const path = join26(options.root, file.path);
+    const checked = yield* operation2(path, () => parents(options.root, file.path));
+    const current = yield* operation2(path, () => readRegular(path));
+    if (current === undefined)
+      continue;
+    if (file.tracked || options.isTracked === undefined || (yield* options.isTracked(file.path))) {
+      retained.push({ path: file.path, reason: "tracked or tracking unknown" });
+      continue;
+    }
+    if (blob(current.bytes, file.digest) !== file.digest) {
+      retained.push({ path: file.path, reason: "changed" });
+      continue;
+    }
+    yield* options.authorize;
+    if (yield* options.isTracked(file.path)) {
+      retained.push({ path: file.path, reason: "tracked" });
+      continue;
+    }
+    yield* options.authorize;
+    const latest = yield* operation2(path, async () => {
+      await recheck(checked, path);
+      return readRegular(path);
+    });
+    if (latest === undefined)
+      continue;
+    if (!sameMigrationIdentity(current.info, latest.info) || blob(latest.bytes, file.digest) !== file.digest) {
+      retained.push({ path: file.path, reason: "changed" });
+      continue;
+    }
+    yield* operation2(path, () => {
+      terminal(path, options.authorize, options.terminalAuthorize);
+      return unlink2(path);
+    }).pipe(uninterruptible2);
+    removed.push(file.path);
+  }
+  return { removed, retained };
+});
+var verifyMigrationFiles = (options) => gen2(function* () {
+  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
+  for (const file of files) {
+    const path = join26(options.root, file.path);
+    yield* operation2(path, async () => {
+      const checked = await parents(options.root, file.path);
+      const actual = await readRegular(path);
+      if (actual === undefined || blob(actual.bytes, file.after) !== file.after || !matchesMode(actual.info.mode, file.mode))
+        throw fail8(file.path, "file does not match postimage");
+      await recheck(checked, path);
+    });
+  }
+});
+var verifyMigrationFilePreimages = (options) => gen2(function* () {
+  const files = yield* operation2(options.root, () => Promise.resolve().then(() => validateFiles(options.root, options.files)));
+  for (const file of files) {
+    const path = join26(options.root, file.path);
+    yield* operation2(path, async () => {
+      const checked = await parents(options.root, file.path);
+      const actual = await readRegular(path);
+      if (actual === undefined ? file.before !== null : file.before === null || !matchesMode(actual.info.mode, file.mode) || blob(actual.bytes, file.before) !== file.before)
+        throw fail8(file.path, "file does not match a recorded migration preimage");
+      await recheck(checked, path);
+    });
+  }
+});
+var readMigrationSource = (options) => operation2(options.root, async () => {
+  validatePaths(options.root, [options.path]);
+  const checked = await parents(options.root, options.path);
+  const value = await readRegular(join26(options.root, options.path));
+  if (value === undefined)
+    throw fail8(options.path, "source disappeared during preparation");
+  await recheck(checked, options.path);
+  return {
+    bytes: value.bytes,
+    mode: (value.info.mode & 0o111n) !== 0n ? 33261 : 33188
+  };
+});
+
+import { createHash as createHash6, randomUUID as randomUUID2 } from "crypto";
+import { constants as constants9 } from "fs";
+import { copyFile, mkdtemp as mkdtemp2, open as open7, readFile as readFile6, rename as rename6, rm as rm10, writeFile as writeFile4 } from "fs/promises";
+import { tmpdir as tmpdir3 } from "os";
+import { isAbsolute as isAbsolute9, join as join27, resolve as resolve10 } from "path";
+var defaultRunner = ({ cwd, args, env, stdin }) => spawn("git", args, { cwd, env, stdin }).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))));
+var repositoryVariables = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_PREFIX",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_NAMESPACE",
+  "GIT_QUARANTINE_PATH"
+]);
+var fail9 = (path, cause) => new StateIo({ path, cause });
+var validPath = (path) => path !== "" && !isAbsolute9(path) && !path.includes("\\") && !path.includes("\x00") && path.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+var oidPattern = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+var validContent = (content) => Buffer.from(content, "base64").toString("base64") === content;
+var validMode = (mode) => mode === 33188 || mode === 33261;
+var validate3 = (cwd, files) => {
+  const seen = new Set;
+  for (const file of files) {
+    if (!validPath(file.path) || seen.has(file.path) || !validMode(file.mode) || !validContent(file.content))
+      return fail9(cwd, `invalid or duplicate migration path, mode, or content: ${file.path}`);
+    if ([...seen].some((other) => other.startsWith(`${file.path}/`) || file.path.startsWith(`${other}/`)))
+      return fail9(cwd, `overlapping migration paths: ${file.path}`);
+    seen.add(file.path);
+  }
+  return;
+};
+var environment = (env, index) => {
+  const result = {};
+  for (const [key, value] of Object.entries({ ...process.env, ...env }))
+    if (value !== undefined && !repositoryVariables.has(key))
+      result[key] = value;
+  if (index !== undefined)
+    result.GIT_INDEX_FILE = index;
+  result.GIT_NO_REPLACE_OBJECTS = "1";
+  return result;
+};
+var git = (options, args, index, stdin) => (options.runGit ?? defaultRunner)({
+  cwd: options.cwd,
+  args,
+  env: environment(options.env, index),
+  ...stdin === undefined ? {} : { stdin }
+}).pipe(flatMap2((result) => result.code === 0 ? try_2({
+  try: () => new TextDecoder("utf-8", { ignoreBOM: true, fatal: true }).decode(result.stdout),
+  catch: () => fail9(options.cwd, "git returned output that is not valid UTF-8")
+}) : fail5(fail9(options.cwd, `git ${args[0]} exited ${result.code}: ${result.stderr.trim()}`))));
+var entries = (options, index, readOnly = false) => git(options, [...readOnly ? ["-c", "core.fsmonitor=false"] : [], "ls-files", "--stage", "-z"], index).pipe(flatMap2((output) => {
+  const found = new Map;
+  for (const record of output.split("\x00")) {
+    if (record === "")
+      continue;
+    const match = /^(\d+) ([0-9a-f]+) ([0-3])\t([\s\S]+)$/.exec(record);
+    if (match === null || !oidPattern.test(match[2]))
+      return fail5(fail9(options.cwd, "git returned an invalid index entry"));
+    const path = match[4];
+    const list = found.get(path) ?? [];
+    list.push({ mode: Number.parseInt(match[1], 8), oid: match[2], stage: Number(match[3]) });
+    found.set(path, list);
+  }
+  return succeed6(found);
+}));
+var same = (actual, oid, mode) => oid === null ? actual === undefined : actual?.length === 1 && actual[0]?.stage === 0 && actual[0].oid === oid && actual[0].mode === mode;
+var conflictingPath = (entries, path) => [...entries.keys()].some((other) => other !== path && (other.startsWith(`${path}/`) || path.startsWith(`${other}/`)));
+var fingerprint = (files, after) => createHash6("sha256").update(JSON.stringify([...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0).map((file) => [
+  file.path,
+  after ? file.after : file.before,
+  after || file.before !== null ? file.mode : null
+]))).digest("hex");
+var temporary = (options, use) => acquireUseRelease2(options.authorize.pipe(andThen2(io(tmpdir3(), () => mkdtemp2(join27(tmpdir3(), "holyagent-migration-"))))), use, (dir) => io(dir, () => rm10(dir, { recursive: true, force: true })).pipe(ignore2));
+var prepareMigrationCommit = (options) => gen2(function* () {
+  const invalid = validate3(options.cwd, options.files);
+  if (invalid !== undefined)
+    return yield* invalid;
+  return yield* temporary(options, (dir) => gen2(function* () {
+    const index = join27(dir, "index");
+    const parent = (yield* git(options, ["rev-parse", "--verify", "HEAD"])).trim();
+    if (!oidPattern.test(parent))
+      return yield* fail9(options.cwd, "invalid HEAD object id");
+    yield* options.authorize;
+    yield* git(options, ["read-tree", parent], index);
+    const base = yield* entries(options, index);
+    const live = yield* entries(options);
+    const files = [];
+    for (const file of options.files) {
+      const contentPath = join27(dir, randomUUID2());
+      yield* options.authorize;
+      yield* io(contentPath, () => writeFile4(contentPath, Buffer.from(file.content, "base64")));
+      yield* options.authorize;
+      const after = (yield* git(options, [
+        "hash-object",
+        "-w",
+        "--no-filters",
+        "--",
+        contentPath
+      ])).trim();
+      if (!oidPattern.test(after))
+        return yield* fail9(options.cwd, "invalid blob object id");
+      if (conflictingPath(base, file.path) || conflictingPath(live, file.path))
+        return yield* fail9(file.path, "migration target conflicts with another index path");
+      const prior = base.get(file.path);
+      if (prior !== undefined && (prior.length !== 1 || prior[0]?.stage !== 0 || prior[0].mode !== file.mode))
+        return yield* fail9(file.path, "migration target has an incompatible committed mode");
+      const before = prior === undefined ? null : prior[0].oid;
+      if (!same(live.get(file.path), before, file.mode))
+        return yield* fail9(file.path, "migration target has an unexpected index entry");
+      files.push({ ...file, before, after });
+    }
+    if (files.length > 0) {
+      yield* options.authorize;
+      yield* git(options, ["update-index", "-z", "--index-info"], index, files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
+    }
+    yield* options.authorize;
+    const tree = (yield* git(options, ["write-tree"], index)).trim();
+    yield* options.authorize;
+    const commit = (yield* git(options, [
+      "-c",
+      "commit.gpgsign=false",
+      "commit-tree",
+      tree,
+      "-p",
+      parent,
+      "-m",
+      options.message
+    ])).trim();
+    if (!oidPattern.test(tree) || !oidPattern.test(commit))
+      return yield* fail9(options.cwd, "invalid tree or commit object id");
+    return {
+      parent,
+      tree,
+      commit,
+      indexBefore: fingerprint(files, false),
+      indexAfter: fingerprint(files, true),
+      files
+    };
+  }));
+});
+var publishMigrationIndex = (options) => gen2(function* () {
+  const invalid = validate3(options.cwd, options.files);
+  if (invalid !== undefined)
+    return yield* invalid;
+  for (const file of options.files)
+    if (!oidPattern.test(file.after) || file.before !== null && !oidPattern.test(file.before))
+      return yield* fail9(file.path, "invalid migration index preimage");
+  const name = (yield* git(options, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "index"
+  ])).trim();
+  if (!isAbsolute9(name))
+    return yield* fail9(options.cwd, "git returned a relative index path");
+  const index = resolve10(name);
+  const lock = `${index}.lock`;
+  let published = false;
+  return yield* acquireUseRelease2(options.authorize.pipe(andThen2(tryPromise2({
+    try: () => open7(lock, constants9.O_WRONLY | constants9.O_CREAT | constants9.O_EXCL | (constants9.O_NOFOLLOW ?? 0), 438),
+    catch: (cause) => hasCode(cause, "EEXIST") ? new StateLocked({ lockFile: lock }) : new StateIo({ path: lock, cause })
+  }))), (handle) => temporary(options, (dir) => gen2(function* () {
+    const copy = join27(dir, "index");
+    yield* options.authorize;
+    const copied = yield* io(index, () => copyFile(index, copy)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+    if (!copied) {
+      yield* options.authorize;
+      yield* git(options, ["read-tree", "--empty"], copy);
+    }
+    const live = yield* entries(options, copy);
+    for (const file of options.files) {
+      if (conflictingPath(live, file.path) || !same(live.get(file.path), file.before, file.mode) && !same(live.get(file.path), file.after, file.mode))
+        return yield* fail9(file.path, "migration index entry changed; inspect and retry");
+    }
+    if (options.files.length > 0) {
+      yield* options.authorize;
+      yield* git(options, ["update-index", "-z", "--index-info"], copy, options.files.map((file) => `${file.mode.toString(8)} ${file.after}	${file.path}\x00`).join(""));
+    }
+    const bytes = yield* io(copy, () => readFile6(copy));
+    yield* options.authorize;
+    yield* io(lock, async () => {
+      await handle.writeFile(bytes);
+      await handle.sync();
+      await handle.close();
+    });
+    yield* options.authorize;
+    yield* io(index, async () => {
+      await rename6(lock, index);
+      published = true;
+    }).pipe(uninterruptible2);
+  })), (handle) => io(lock, () => handle.close()).pipe(ignore2, andThen2(suspend2(() => published ? void_3 : io(lock, () => rm10(lock, { force: true })).pipe(ignore2)))));
+});
+var treeEntries = (options, tree) => git(options, ["ls-tree", "-r", "-t", "-z", "--full-tree", tree]).pipe(flatMap2((output) => {
+  const found = new Map;
+  for (const record of output.split("\x00")) {
+    if (record === "")
+      continue;
+    const match = /^([0-7]{6}) (blob|tree|commit) ([0-9a-f]+)\t([\s\S]+)$/.exec(record);
+    if (match === null || !oidPattern.test(match[3]) || found.has(match[4]))
+      return fail5(fail9(options.cwd, "git returned an invalid tree entry"));
+    found.set(match[4], {
+      mode: Number.parseInt(match[1], 8),
+      type: match[2],
+      oid: match[3]
+    });
+  }
+  return succeed6(found);
+}));
+var sameTreeEntry = (left, right) => left === undefined ? right === undefined : right !== undefined && left.mode === right.mode && left.type === right.type && left.oid === right.oid;
+var validateRecordedFiles = (cwd, files) => {
+  if (validate3(cwd, files) !== undefined)
+    return fail9(cwd, "invalid recorded migration files");
+  for (const file of files) {
+    if (!oidPattern.test(file.after) || file.before !== null && !oidPattern.test(file.before))
+      return fail9(cwd, "invalid recorded migration object id");
+    const bytes = Buffer.from(file.content, "base64");
+    const actual = createHash6(file.after.length === 40 ? "sha1" : "sha256").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
+    if (actual !== file.after)
+      return fail9(cwd, "recorded migration content does not match its blob");
+  }
+  return;
+};
+var verifyMigrationIndex = (options) => gen2(function* () {
+  const invalid = validateRecordedFiles(options.cwd, options.files);
+  if (invalid !== undefined)
+    return yield* invalid;
+  const readOnly = { ...options, env: { ...options.env, GIT_OPTIONAL_LOCKS: "0" } };
+  const live = yield* entries(readOnly, undefined, true);
+  for (const file of options.files)
+    if (conflictingPath(live, file.path) || !same(live.get(file.path), file.after, file.mode))
+      return yield* fail9(options.cwd, "migration index postimage differs; inspect the index before retrying");
+});
+var verifyMigrationCommit = (options) => gen2(function* () {
+  const invalid = validateRecordedFiles(options.cwd, options.files);
+  if (invalid !== undefined)
+    return yield* invalid;
+  if (![options.parent, options.tree, options.commit].every((oid) => oidPattern.test(oid)))
+    return yield* fail9(options.cwd, "invalid recorded migration commit object id");
+  const readOnly = { ...options, env: { ...options.env, GIT_OPTIONAL_LOCKS: "0" } };
+  const kind = (yield* git(readOnly, ["cat-file", "-t", options.commit])).trim();
+  if (kind !== "commit")
+    return yield* fail9(options.cwd, "recorded migration object is not a commit");
+  const header = (yield* git(readOnly, ["cat-file", "-p", options.commit])).split(`
+
+`, 1)[0] ?? "";
+  const lines = header.split(`
+`);
+  const trees = lines.filter((line) => line.startsWith("tree "));
+  const parents = lines.filter((line) => line.startsWith("parent "));
+  if (trees.length !== 1 || trees[0] !== `tree ${options.tree}` || parents.length !== 1 || parents[0] !== `parent ${options.parent}`)
+    return yield* fail9(options.cwd, "migration commit parent or tree differs from the journal");
+  const before = yield* treeEntries(readOnly, options.parent);
+  const after = yield* treeEntries(readOnly, options.tree);
+  const owned = new Map(options.files.map((file) => [file.path, file]));
+  for (const file of options.files) {
+    const preimage = before.get(file.path);
+    const postimage = after.get(file.path);
+    if ((file.before === null ? preimage !== undefined : preimage?.type !== "blob" || preimage.mode !== file.mode || preimage.oid !== file.before) || postimage?.type !== "blob" || postimage.mode !== file.mode || postimage.oid !== file.after)
+      return yield* fail9(options.cwd, "migration commit owned file differs from the journal");
+  }
+  for (const path of new Set([...before.keys(), ...after.keys()])) {
+    const prior = before.get(path);
+    const current = after.get(path);
+    if (sameTreeEntry(prior, current) || owned.has(path))
+      continue;
+    const ancestor = options.files.some((file) => file.path.startsWith(`${path}/`));
+    if (ancestor && (prior === undefined || prior.type === "tree") && (current === undefined || current.type === "tree"))
+      continue;
+    return yield* fail9(options.cwd, "migration commit contains an unrelated tree change");
+  }
+});
+
+import { randomUUID as randomUUID3 } from "crypto";
+class MigrationRunnerConflict extends TaggedError2("MigrationRunnerConflict") {
+  get message() {
+    return `Migration needs recovery: ${this.reason}`;
+  }
+}
+var runMigrationTransaction = (options) => gen2(function* () {
+  const { location, branch, authorize, services } = options;
+  let journal = yield* readMigrationJournal(location);
+  if (journal === undefined) {
+    yield* authorize;
+    const prepared = yield* services.prepare(authorize);
+    journal = {
+      version: 1,
+      transaction: randomUUID3(),
+      sourceRoot: location.sourceRoot,
+      targetRoot: location.targetRoot,
+      branch,
+      parent: prepared.parent,
+      commit: prepared.commit,
+      tree: prepared.tree,
+      indexBefore: prepared.indexBefore,
+      indexAfter: prepared.indexAfter,
+      files: prepared.files,
+      source: prepared.source,
+      phase: "prepared"
+    };
+    yield* beginMigrationJournal(location, journal, authorize);
+  }
+  if (journal.branch !== branch)
+    return yield* new MigrationRunnerConflict({
+      reason: "journal names another state branch; inspect it before retrying"
+    });
+  yield* services.verifyCommit(journal);
+  const checkCommitted = (record) => services.readRef(branch).pipe(flatMap2((actual) => actual === record.commit ? void_3 : fail5(new MigrationRunnerConflict({
+    reason: "state branch changed during migration; inspect it before retrying"
+  }))));
+  if (journal.phase === "prepared") {
+    const actual = yield* services.readRef(branch);
+    if (actual !== journal.commit) {
+      if (actual !== journal.parent)
+        return yield* new MigrationRunnerConflict({
+          reason: "state branch is neither the recorded parent nor migration commit"
+        });
+      yield* authorize;
+      const record = journal;
+      yield* services.compareAndSwapRef(branch, record.parent, record.commit, authorize).pipe(catch_2((error) => services.readRef(branch).pipe(flatMap2((after) => after === record.commit ? void_3 : after === record.parent ? fail5(error) : fail5(new MigrationRunnerConflict({
+        reason: "state branch changed while publishing the ref"
+      }))))));
+    }
+    yield* checkCommitted(journal);
+    journal = yield* advanceMigrationJournal(location, journal.transaction, "prepared", "ref-published", authorize);
+  }
+  if (journal.phase === "ref-published") {
+    yield* checkCommitted(journal);
+    yield* authorize;
+    yield* services.publishFiles(journal, authorize);
+    yield* checkCommitted(journal);
+    yield* authorize;
+    yield* services.publishIndex(journal, authorize);
+    yield* checkCommitted(journal);
+    yield* services.verifyTarget(journal);
+    yield* checkCommitted(journal);
+    journal = yield* advanceMigrationJournal(location, journal.transaction, "ref-published", "target-published", authorize);
+  }
+  if (journal.phase === "target-published") {
+    yield* checkCommitted(journal);
+    yield* services.verifyTarget(journal);
+    yield* checkCommitted(journal);
+    yield* authorize;
+    yield* services.cleanupSource(journal, authorize);
+    yield* checkCommitted(journal);
+    yield* services.verifyTarget(journal);
+    journal = yield* advanceMigrationJournal(location, journal.transaction, "target-published", "source-cleaned", authorize);
+  }
+  if (journal.phase === "source-cleaned") {
+    yield* checkCommitted(journal);
+    yield* services.verifyTarget(journal);
+    yield* checkCommitted(journal);
+    yield* finishMigrationJournal(location, journal.transaction, authorize);
+  }
+});
+
+var definedEnv2 = (env, omit = new Set) => Object.fromEntries(Object.entries(env).filter((entry) => entry[1] !== undefined && !omit.has(entry[0])));
+
+import { readdir as readdir6 } from "fs/promises";
+import { join as join28 } from "path";
+var scanFiles = async (directory) => {
+  const visit = async (prefix) => {
+    const entries = await readdir6(join28(directory, prefix), { withFileTypes: true });
+    const rows = await Promise.all(entries.map(async (entry) => {
+      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      return entry.isDirectory() ? visit(path) : entry.isFile() ? [path] : [];
+    }));
+    return rows.flat();
+  };
+  return (await visit("")).toSorted();
+};
+var matchesPattern = (path, pattern) => {
+  const quote = (part) => part.replace(/[|\\{}()[\]^$+?.]/g, "\\$&").replaceAll("*", "[^/]*");
+  return new RegExp(`^${pattern.split("/").map(quote).join("/")}$`).test(path);
+};
+var scanMatching = async (directory, pattern) => {
+  const parts = pattern.split("/");
+  const visit = async (prefix, index) => {
+    const segment = parts[index];
+    if (segment === undefined)
+      return [];
+    const entries = await readdir6(join28(directory, prefix), { withFileTypes: true }).catch((error) => {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR")
+        return [];
+      throw error;
+    });
+    const rows = await Promise.all(entries.map(async (entry) => {
+      if (entry.name.startsWith(".") && !segment.startsWith("."))
+        return [];
+      if (!matchesPattern(entry.name, segment))
+        return [];
+      const path = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      if (index === parts.length - 1)
+        return entry.isFile() ? [path] : [];
+      return entry.isDirectory() ? visit(path, index + 1) : [];
+    }));
+    return rows.flat();
+  };
+  return (await visit("", 0)).toSorted();
+};
+
+var PROJECT_FILE = `refs/remotes/origin/HEAD:${STATE_DIRECTORY}/${CONFIG_FILE}`;
+var PROJECT_FILE_NAME = `${STATE_DIRECTORY}/${CONFIG_FILE} on origin/HEAD`;
+var ProjectFile = fromJsonString2(Struct({
+  vcs: optionalKey2(Struct({
+    stateMode: optionalKey2(String4),
+    stateBranch: optionalKey2(String4)
+  }))
+}));
+var entries2 = (stdout) => {
+  const found = new Map;
+  for (const item of stdout.split("\x00")) {
+    if (item === "")
+      continue;
+    const at = item.indexOf(`
+`);
+    found.set((at < 0 ? item : item.slice(0, at)).toLowerCase(), at < 0 ? "" : item.slice(at + 1));
+  }
+  return found;
+};
+var projectEntry = (url) => {
+  const text = url.trim();
+  const scheme = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?([^/:]*)(?::\d*)?(\/.*)?$/i.exec(text);
+  const scp = /^(?:[^/@:]+@)?([^/:]+):(?!\/\/)(.*)$/.exec(text);
+  const joined = scheme !== null ? `${scheme[1] ?? ""}/${scheme[2] ?? ""}` : scp !== null ? `${scp[1] ?? ""}/${scp[2] ?? ""}` : text;
+  return joined.replace(/\/+/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "").toLowerCase();
+};
+var userKey = (entry, setting) => `holyagent.${entry}.${setting}`;
+var originEntry = (run) => run(["remote", "get-url", "origin"]).pipe(map4((ran) => {
+  const entry = ran.code === 0 ? projectEntry(ran.stdout) : "";
+  return entry === "" ? undefined : entry;
+}));
+var userEntries = (run) => run(["config", "--global", "-z", "--get-regexp", "^holyagent\\..+\\.state(mode|branch)$"]).pipe(map4((ran) => ran.code === 0 ? entries2(ran.stdout) : new Map));
+var orNone = (effect, lenient) => lenient ? effect.pipe(orElseSucceed2(() => {
+  return;
+})) : effect;
+var projectValues = (run, lenient) => run(["show", PROJECT_FILE]).pipe(flatMap2((ran) => ran.code !== 0 ? succeed6(undefined) : orNone(decodeUnknownEffect2(ProjectFile)(ran.stdout).pipe(map4((file) => file.vcs ?? {}), mapError3((error) => new StateIo({
+  path: PROJECT_FILE_NAME,
+  cause: `it cannot be read for the state settings (${error.message}); fix it on the default branch`
+}))), lenient)));
+var trimmed = (value) => {
+  const text = value?.trim() ?? "";
+  return text === "" ? undefined : text;
+};
+var resolveSettings = (run, lenient = false) => gen2(function* () {
+  const local = entries2((yield* run(["config", "--local", "-z", "--get-regexp", "^holyagent\\.state(mode|branch)$"])).stdout);
+  let mode = yield* parseStateMode(local.get(STATE_MODE_KEY.toLowerCase()));
+  let modeSource = mode === undefined ? "unset" : "clone";
+  let branch = trimmed(local.get(STATE_BRANCH_KEY.toLowerCase()));
+  let branchSource = branch === undefined ? "unset" : "clone";
+  if (mode === undefined || mode === "branch" && branch === undefined) {
+    const [entry, user] = yield* all2([originEntry(run), userEntries(run)], {
+      concurrency: "unbounded"
+    });
+    const own = (setting) => entry === undefined ? undefined : user.get(userKey(entry, setting).toLowerCase());
+    if (mode === undefined) {
+      mode = yield* parseStateMode(own("stateMode"), `${entry === undefined ? "" : userKey(entry, "stateMode")} in the global git config`);
+      if (mode !== undefined)
+        modeSource = "user";
+    }
+    if (branch === undefined) {
+      branch = trimmed(own("stateBranch"));
+      if (branch !== undefined)
+        branchSource = "user";
+    }
+    if (mode === undefined || branch === undefined) {
+      const project = yield* projectValues(run, lenient);
+      if (mode === undefined) {
+        mode = yield* orNone(parseStateMode(project?.stateMode, PROJECT_FILE_NAME), lenient);
+        if (mode !== undefined)
+          modeSource = "project";
+      }
+      if (branch === undefined) {
+        branch = trimmed(project?.stateBranch);
+        if (branch !== undefined)
+          branchSource = "project";
+      }
+    }
+  }
+  return { mode, modeSource, branch, branchSource };
+});
+
+var DEFAULT_STATE_BRANCH = "holyagent/state";
+var REPOSITORY_VARIABLES = new Set([
+  "GIT_DIR",
+  "GIT_WORK_TREE",
+  "GIT_INDEX_FILE",
+  "GIT_PREFIX",
+  "GIT_COMMON_DIR",
+  "GIT_OBJECT_DIRECTORY",
+  "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+  "GIT_NAMESPACE",
+  "GIT_QUARANTINE_PATH"
+]);
+var gitEnvironment = (env) => definedEnv2({ ...process.env, ...env }, REPOSITORY_VARIABLES);
+var git2 = (cwd, env, args, input) => spawn("git", args, {
+  cwd,
+  env: { ...gitEnvironment(env), LC_ALL: "C", LANGUAGE: "C" },
+  stdin: input
+}).pipe(catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), map4((output) => ({
+  code: output.code,
+  stdout: new TextDecoder("utf-8", { ignoreBOM: true }).decode(output.stdout),
+  stderr: output.stderr
+})));
+var detailOf = (args, ran) => `git ${args.join(" ")} exited ${ran.code}: ${`${ran.stderr}
+${ran.stdout}`.trim().split(`
+`).slice(-10).join(`
+`)}`;
+var failed = (cwd, args, ran) => new StateIo({ path: cwd, cause: detailOf(args, ran) });
+var gitText = (cwd, env, args, input) => git2(cwd, env, args, input).pipe(flatMap2((ran) => ran.code === 0 ? succeed6(ran.stdout.trim()) : fail5(failed(cwd, args, ran))));
+var gitSucceeds = (cwd, env, args) => git2(cwd, env, args).pipe(map4((ran) => ran.code === 0));
+var BOOKKEEPING = ["-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false"];
+var NOT_A_REPOSITORY = /not a git repository|command not found/i;
+var stateSettings = (top, env, lenient = false) => resolveSettings((args) => git2(top, env, args), lenient);
+var stateModeOf = (top, env, read) => gen2(function* () {
+  return (read ?? (yield* stateSettings(top, env))).mode ?? "local";
+});
+var EXCLUDE_LINE = `/${STATE_DIRECTORY}/`;
+var EXCLUDE_MARK = "# added by holyagent (state mode local)";
+var gitPattern = (line) => line.replace(/\r$/, "").replace(/ +$/, "");
+var isMark = (line) => gitPattern(line) === EXCLUDE_MARK;
+var isEntry2 = (line) => gitPattern(line) === EXCLUDE_LINE;
+var hasEntry = (lines) => lines.some(isEntry2);
+var withEntry = (lines) => {
+  if (hasEntry(lines))
+    return lines;
+  const orphan = lines.findIndex(isMark);
+  return orphan >= 0 ? [...lines.slice(0, orphan + 1), EXCLUDE_LINE, ...lines.slice(orphan + 1)] : [...lines, EXCLUDE_MARK, EXCLUDE_LINE];
+};
+var excludePath = (top, env) => gitText(top, env, ["rev-parse", "--path-format=absolute", "--git-path", "info/exclude"]).pipe();
+var linesOf = (text) => text === undefined || text === "" ? [] : text.replace(/\n$/, "").split(`
+`);
+var editExclude = (top, common, env, edit, done, patience = WORKTREE_PATIENCE, authorize = void_3) => gen2(function* () {
+  const path = yield* excludePath(top, env);
+  if (done?.(linesOf(yield* readText2(path))) === true)
+    return;
+  yield* withFileLock(join29(common, "holyagent", "exclude.lock"), gen2(function* () {
+    const before = linesOf(yield* readText2(path));
+    const lines = yield* edit(before);
+    if (lines.join(`
+`) === before.join(`
+`))
+      return;
+    const body = lines.length === 0 ? "" : `${lines.join(`
+`)}
+`;
+    yield* authorize;
+    yield* commitFile(path, body);
+  }), patience, authorize);
+});
+var ensureExcluded = (top, common, env, patience, authorize) => editExclude(top, common, env, (lines) => authorize.pipe(andThen2(stateModeOf(top, env)), map4((mode) => mode === "local" ? withEntry(lines) : lines)), hasEntry, patience, authorize);
+var isDirectory2 = (path) => io(path, () => stat4(path)).pipe(map4((info) => info.isDirectory()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+var isWorkBranch = (top, env, branch) => gen2(function* () {
+  for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
+    const listed = yield* git2(top, env, [
+      "ls-tree",
+      "-z",
+      "--name-only",
+      ref,
+      "--",
+      `${STATE_DIRECTORY}/`
+    ]);
+    if (listed.code !== 0)
+      continue;
+    return !listed.stdout.split("\x00").some((path) => path !== "" && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}`);
+  }
+  return false;
+});
+var stateBranch = (top, env, read) => gen2(function* () {
+  const configured = (read ?? (yield* stateSettings(top, env))).branch;
+  const branch = configured ?? DEFAULT_STATE_BRANCH;
+  const valid = !branch.startsWith("-") && (branch === DEFAULT_STATE_BRANCH || (yield* gitSucceeds(top, env, ["check-ref-format", `refs/heads/${branch}`])));
+  if (!valid)
+    return yield* new StateIo({
+      path: top,
+      cause: `"${branch}" is not a branch name; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to one`
+    });
+  if (branch !== DEFAULT_STATE_BRANCH && (yield* isWorkBranch(top, env, branch)))
+    return yield* new StateIo({
+      path: top,
+      cause: `"${branch}" is an existing branch that holds no state records, so state would land on a work branch; set ${STATE_BRANCH_KEY} in git config (or the stateBranch setting of the project) to a name no branch has`
+    });
+  return branch;
+});
+var listWorktrees = (cwd, env) => gitText(cwd, env, ["worktree", "list", "--porcelain", "-z"]).pipe(map4((text) => text.split("\x00\x00").map((block) => block.split("\x00")).map((lines) => {
+  const field = (name) => lines.find((line) => line.startsWith(`${name} `))?.slice(name.length + 1);
+  return {
+    path: field("worktree") ?? "",
+    branch: field("branch"),
+    prunable: lines.some((line) => line === "prunable" || line.startsWith("prunable "))
+  };
+}).filter((entry) => entry.path !== "")));
+var checkedOut = (listed, branch) => gen2(function* () {
+  for (const entry of listed)
+    if (entry.branch === `refs/heads/${branch}` && !entry.prunable && (yield* isDirectory2(entry.path)))
+      return entry.path;
+  return;
+});
+var refExists = (cwd, env, ref) => gitSucceeds(cwd, env, ["show-ref", "--verify", "--quiet", ref]);
+var hasBranchRef = (cwd, env, branch) => gen2(function* () {
+  return (yield* refExists(cwd, env, `refs/heads/${branch}`)) || (yield* refExists(cwd, env, `refs/remotes/origin/${branch}`));
+});
+var NEUTRAL_IDENTITY = {
+  GIT_AUTHOR_NAME: "holyagent",
+  GIT_AUTHOR_EMAIL: "holyagent@localhost",
+  GIT_COMMITTER_NAME: "holyagent",
+  GIT_COMMITTER_EMAIL: "holyagent@localhost"
+};
+var committing = (cwd, env) => git2(cwd, env, ["var", "GIT_COMMITTER_IDENT"]).pipe(map4((ran) => {
+  const ident = /^(.*) <(.*)> \d+ [+-]\d{4}$/.exec(ran.stdout.trim());
+  return ran.code === 0 && ident !== null && !looksLikeAgent({ name: ident[1] ?? "", email: ident[2] ?? "" }) ? env : { ...env, ...NEUTRAL_IDENTITY };
+}));
+var baseStart = (top, env) => gen2(function* () {
+  const head = yield* git2(top, env, ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]);
+  const named = head.code === 0 ? head.stdout.trim().replace("refs/remotes/origin/", "") : "";
+  const initial = yield* git2(top, env, ["config", "--get", "init.defaultBranch"]);
+  const configured = initial.code === 0 ? initial.stdout.trim() : "";
+  for (const name of [named, configured, "main", "master"]) {
+    if (name === "")
+      continue;
+    if (yield* refExists(top, env, `refs/heads/${name}`))
+      return `refs/heads/${name}`;
+    if (yield* refExists(top, env, `refs/remotes/origin/${name}`))
+      return `refs/remotes/origin/${name}`;
+  }
+  return;
+});
+var holdsRecords = (top, listed) => gen2(function* () {
+  for (const entry of [
+    top,
+    ...listed.filter((tree) => !tree.prunable).map((tree) => tree.path)
+  ]) {
+    const folder = stateDirectory(entry);
+    if (!(yield* isDirectory2(folder)))
+      continue;
+    const names = yield* io(folder, () => readdir7(folder));
+    if (names.some((name) => name !== CONFIG_FILE))
+      return true;
+  }
+  return false;
+});
+var keepsState = (top, env, branch, listed) => gen2(function* () {
+  if (yield* hasBranchRef(top, env, branch))
+    return true;
+  return yield* holdsRecords(top, listed);
+});
+var worktreeFolder = (branch) => `${branch.replace(/[^\w.-]+/g, "-").slice(0, 40)}-${createHash7("sha1").update(branch).digest("hex").slice(0, 10)}`;
+var canonical = (path) => io(path, () => realpath4(path)).pipe(orElseSucceed2(() => path));
+var samePath = (a, b) => all2([canonical(a), canonical(b)]).pipe(map4(([left, right]) => left === right));
+var requireFree = (listed, path, branch) => gen2(function* () {
+  for (const entry of listed) {
+    if (entry.prunable || !(yield* isDirectory2(entry.path)))
+      continue;
+    if (!(yield* samePath(entry.path, path)))
+      continue;
+    const on = entry.branch === undefined ? "a detached head" : entry.branch.replace("refs/heads/", "");
+    return yield* new StateIo({
+      path,
+      cause: `this work tree is registered with git but is on ${on}, not on ${branch}; switch it back with \`git -C ${path} switch ${branch}\` or remove it with \`git worktree remove\``
+    });
+  }
+});
+var FETCH_TIMEOUT_MS = 8000;
+var NON_INTERACTIVE_SSH_OPTIONS = "-o BatchMode=yes -o ConnectTimeout=5";
+var ASKPASS_VARIABLES = new Set(["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"]);
+var fetchEnvironment = (env, configured) => {
+  const base = Object.fromEntries(Object.entries(gitEnvironment(env)).filter(([name]) => !ASKPASS_VARIABLES.has(name)));
+  const chosen = base["GIT_SSH_COMMAND"] !== undefined || configured === undefined && base["GIT_SSH"] !== undefined;
+  return {
+    ...base,
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_ASKPASS: "",
+    GCM_INTERACTIVE: "never",
+    ...chosen ? {} : { GIT_SSH_COMMAND: `${configured ?? "ssh"} ${NON_INTERACTIVE_SSH_OPTIONS}` }
+  };
+};
+var gitBounded = (cwd, env, args, timeout) => spawn("git", args, { cwd, env, discard: true }).pipe(map4((result) => result.code), catchDefect2((cause) => fail5(new StateIo({ path: cwd, cause }))), timeoutOption2(timeout), map4((code) => code._tag === "Some" ? code.value : -1));
+var fetchRemoteBranch = (top, env, branch, timeout = FETCH_TIMEOUT_MS, authorize = void_3) => git2(top, env, ["config", "--get", "core.sshCommand"]).pipe(map4((ran) => ran.code === 0 ? ran.stdout.trim() : ""), flatMap2((configured) => authorize.pipe(andThen2(gitBounded(top, fetchEnvironment(env, configured === "" ? undefined : configured), [
+  "-c",
+  "core.askPass=",
+  "fetch",
+  "-q",
+  "--no-tags",
+  "origin",
+  `+refs/heads/${branch}:refs/remotes/origin/${branch}`
+], timeout)))), flatMap2((code) => code === 0 ? refExists(top, env, `refs/remotes/origin/${branch}`) : succeed6(false)));
+var migrationSweepPath = (common, branch) => join29(common, "holyagent", `${worktreeFolder(branch)}.migration-sweep`);
+var checkSweepFile = (path, info) => {
+  if (!info.isFile() || info.isSymbolicLink() || info.nlink !== 1 || (info.mode & 63) !== 0 || typeof process.getuid === "function" && info.uid !== process.getuid())
+    throw new Error(`unsafe migration sweep marker: ${path}`);
+};
+var syncSweepDirectory = async (path) => {
+  const dir = await open8(dirname18(path), "r");
+  try {
+    await dir.sync();
+  } finally {
+    await dir.close();
+  }
+};
+var beginMigrationSweep = (common, branch, authorize) => gen2(function* () {
+  const path = migrationSweepPath(common, branch);
+  const parent = dirname18(path);
+  const commonRoot = yield* io(common, () => realpath4(common));
+  const info = yield* io(parent, () => lstat8(parent));
+  const actual = yield* io(parent, () => realpath4(parent));
+  if (!info.isDirectory() || info.isSymbolicLink() || actual !== join29(commonRoot, "holyagent"))
+    return yield* new StateIo({
+      path: parent,
+      cause: "migration marker parent is not a canonical directory"
+    });
+  yield* authorize;
+  yield* io(path, async () => {
+    let handle;
+    try {
+      try {
+        handle = await open8(path, "wx", 384);
+      } catch (cause) {
+        if (!hasCode(cause, "EEXIST"))
+          throw cause;
+      }
+      if (handle !== undefined)
+        await handle.sync();
+      const marker = await lstat8(path);
+      checkSweepFile(path, marker);
+    } finally {
+      await handle?.close();
+    }
+    await syncSweepDirectory(path);
+  }).pipe(uninterruptible2);
+});
+var finishMigrationSweep = (common, branch, authorize, terminalAuthorize) => gen2(function* () {
+  const path = migrationSweepPath(common, branch);
+  const before = yield* io(path, async () => {
+    const info = await lstat8(path);
+    checkSweepFile(path, info);
+    return { dev: info.dev, ino: info.ino };
+  });
+  yield* authorize;
+  yield* io(path, async () => {
+    const current = await lstat8(path);
+    checkSweepFile(path, current);
+    if (current.dev !== before.dev || current.ino !== before.ino)
+      throw new Error("migration sweep marker changed during authorization");
+    if (terminalAuthorize() !== true)
+      throw new Error("terminal migration authority is unavailable or revoked");
+    await rm11(path);
+    await syncSweepDirectory(path);
+  }).pipe(uninterruptible2);
+});
+var readyMarker = (path) => `${path}.ready`;
+var ensureWorktree = (top, common, env, branch, path, options, patience = WORKTREE_PATIENCE, authorize = void_3) => withFileLock(join29(common, "holyagent", "worktree.lock"), gen2(function* () {
+  yield* authorize;
+  const ready = readyMarker(path);
+  const again = yield* checkedOut(yield* listWorktrees(top, env), branch);
+  if (again !== undefined) {
+    if (!options.peek && (yield* samePath(again, path)) && !(yield* fileExists2(ready))) {
+      yield* authorize;
+      yield* io(ready, () => mkdir9(dirname18(ready), { recursive: true }).then(() => writeFile5(ready, "")));
+    }
+    return { kind: "ready", path: again, created: false };
+  }
+  if (!options.make)
+    return { kind: "absent" };
+  if ((yield* stateModeOf(top, env)) !== "branch")
+    return { kind: "deferred" };
+  yield* authorize;
+  yield* git2(top, env, ["worktree", "prune"]);
+  yield* requireFree(yield* listWorktrees(top, env), path, branch);
+  const add = [...BOOKKEEPING, "worktree", "add", "-q"];
+  const local = yield* refExists(top, env, `refs/heads/${branch}`);
+  const remote = (yield* refExists(top, env, `refs/remotes/origin/${branch}`)) || !local && options.online && (yield* authorize.pipe(andThen2(fetchRemoteBranch(top, env, branch, undefined, authorize))));
+  if (!local && !remote && !options.online)
+    return { kind: "absent" };
+  const start = local || remote ? undefined : yield* baseStart(top, env);
+  const target = local ? [path, branch] : remote ? ["--no-track", "-b", branch, path, `origin/${branch}`] : start === undefined ? undefined : ["--no-track", "-b", branch, path, start];
+  if (target === undefined)
+    return { kind: "deferred" };
+  yield* beginMigrationSweep(common, branch, authorize);
+  yield* authorize;
+  yield* io(ready, () => rm11(ready, { force: true }));
+  yield* authorize;
+  yield* io(path, () => rm11(path, { recursive: true, force: true }));
+  yield* authorize;
+  yield* io(path, () => mkdir9(dirname18(path), { recursive: true }));
+  yield* authorize;
+  yield* gitText(top, env, [...add, ...target]);
+  if (!local && remote) {
+    yield* gitText(top, env, ["config", `branch.${branch}.remote`, "origin"]);
+    yield* gitText(top, env, ["config", `branch.${branch}.merge`, `refs/heads/${branch}`]);
+  }
+  yield* uninterruptible2(io(ready, () => mkdir9(dirname18(ready), { recursive: true }).then(() => writeFile5(ready, ""))));
+  return { kind: "ready", path, created: true };
+}), patience, authorize);
+var LOCAL_FILES = new Set(["local/specialists.json"]);
+var fileExists2 = (path) => io(path, () => stat4(path)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
+var kindAt = (path) => io(path, () => lstat8(path)).pipe(map4((info) => info.isSymbolicLink() ? "link" : info.isFile() ? "file" : info.isDirectory() ? "directory" : "other"), catchIf2((error) => hasCode(error.cause, "ENOENT") || hasCode(error.cause, "ENOTDIR"), () => succeed6(undefined)));
+var realStateFolder = (root) => canonical(dirname18(root)).pipe(map4((parent) => join29(parent, basename9(root))));
+var requireStateFolder = (root) => kindAt(root).pipe(flatMap2((kind) => kind === undefined || kind === "directory" ? void_3 : fail5(new StateIo({
+  path: root,
+  cause: `a ${kind} stands where the state folder is to be; the state worktree must hold a real folder, so remove it`
+}))));
+var isPlainFile = (root, relative) => gen2(function* () {
+  const path = join29(root, relative);
+  if ((yield* kindAt(root)) !== "directory" || (yield* kindAt(path)) !== "file")
+    return false;
+  const [real, base] = yield* all2([canonical(path), realStateFolder(root)]);
+  return real === join29(base, relative);
+});
+var requirePlainTarget = (root, relative) => gen2(function* () {
+  yield* requireStateFolder(root);
+  const parts = relative.split("/");
+  let current = root;
+  for (const [index, part] of parts.entries()) {
+    current = join29(current, part);
+    const kind = yield* kindAt(current);
+    if (kind === undefined)
+      return;
+    if (kind !== (index === parts.length - 1 ? "file" : "directory"))
+      return yield* new StateIo({
+        path: current,
+        cause: `a ${kind} stands where state is to be written; the state worktree must hold only plain files and folders, so remove it`
+      });
+  }
+});
+var workTreeEntries = (top, env) => gen2(function* () {
+  const folder = stateDirectory(top);
+  if (!(yield* isDirectory2(folder)))
+    return [];
+  const files = yield* io(folder, () => scanFiles(folder)).pipe();
+  const status = new Map;
+  const listing = yield* git2(top, env, [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--untracked-files=all",
+    "--",
+    STATE_DIRECTORY
+  ]);
+  if (listing.code !== 0)
+    return yield* failed(top, ["status"], listing);
+  const parts = listing.stdout.split("\x00");
+  for (let index = 0;index < parts.length; index++) {
+    const part = parts[index] ?? "";
+    if (part.length < 4)
+      continue;
+    const code = part.slice(0, 2);
+    status.set(part.slice(3 + STATE_DIRECTORY.length + 1), code);
+    if (code.includes("R") || code.includes("C"))
+      index++;
+  }
+  return files.filter((path) => path !== CONFIG_FILE).filter((path) => !path.startsWith("local/") || LOCAL_FILES.has(path)).toSorted().map((path) => ({ path, status: status.get(path) }));
+});
+var migrationMarker = (common, top) => io(top, () => realpath4(top)).pipe(map4((real) => join29(common, "holyagent", "migrated", createHash7("sha1").update(real).digest("hex").slice(0, 16))));
+var copyMark = (common, top) => migrationMarker(common, top).pipe(map4((marker) => join29(common, "holyagent", "copied", basename9(marker))));
+var dropCopies = (common, top, worktree, env) => gen2(function* () {
+  const mark = yield* copyMark(common, top);
+  const commit = (yield* readText2(mark))?.trim();
+  if (commit === undefined)
+    return;
+  const listing = yield* git2(worktree, env, [
+    "ls-tree",
+    "-r",
+    "-z",
+    "--full-tree",
+    commit,
+    `${STATE_DIRECTORY}/`
+  ]);
+  const copied = new Map(listing.stdout.split("\x00").map((row) => {
+    const [facts = "", path = ""] = row.split("\t");
+    return [path, facts.split(" ")[2]];
+  }));
+  const source = stateDirectory(top);
+  for (const { path, status } of yield* workTreeEntries(top, env)) {
+    const blob = copied.get(`${STATE_DIRECTORY}/${path}`);
+    if (blob === undefined || status !== "??" || !(yield* isPlainFile(source, path)))
+      continue;
+    if ((yield* kindAt(join29(stateDirectory(worktree), path))) === undefined)
+      continue;
+    const file = join29(source, path);
+    const bytes = yield* io(file, () => readFile7(file));
+    const digest = createHash7(blob.length === 64 ? "sha256" : "sha1").update(`blob ${bytes.length}\x00`).update(bytes).digest("hex");
+    if (digest !== blob)
+      continue;
+    yield* io(file, () => rm11(file));
+    for (let folder = dirname18(file);folder.startsWith(source); folder = dirname18(folder)) {
+      const emptied = folder;
+      const removed = yield* io(emptied, () => rmdir2(emptied)).pipe(as2(true), orElseSucceed2(() => false));
+      if (!removed)
+        break;
+    }
+  }
+  yield* io(mark, () => rm11(mark));
+});
+var migrationJournalPath = (common) => join29(common, "holyagent", "migration", "journal.json");
+var pendingMigration = (common) => kindAt(migrationJournalPath(common)).pipe(map4((kind) => kind !== undefined));
+var pendingReadMigration = (common, branch) => gen2(function* () {
+  if (yield* pendingMigration(common))
+    return true;
+  return (yield* kindAt(migrationSweepPath(common, branch))) !== undefined;
+});
+var migrateWorkTree = (top, common, worktree, env, branch, patience = STATE_PATIENCE, authorize = void_3, terminalAuthorize = () => false) => gen2(function* () {
+  const source = stateDirectory(top);
+  const target = stateDirectory(worktree);
+  const marker = yield* migrationMarker(common, top);
+  if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
+    return;
+  yield* requireStateFolder(target);
+  const sourceKind = yield* kindAt(source);
+  if (sourceKind !== undefined && sourceKind !== "directory") {
+    if (yield* pendingMigration(common))
+      return yield* new StateIo({
+        path: source,
+        cause: "migration source is no longer a real directory; inspect it before recovery"
+      });
+    return;
+  }
+  yield* withStateLock(target, gen2(function* () {
+    if (!(yield* pendingMigration(common)) && (yield* fileExists2(marker)))
+      return;
+    if (!(yield* pendingMigration(common))) {
+      yield* authorize;
+      yield* dropCopies(common, top, worktree, env);
+    }
+    if (!(yield* pendingMigration(common)) && (yield* workTreeEntries(top, env)).length === 0) {
+      yield* authorize;
+      yield* io(marker, () => mkdir9(dirname18(marker), { recursive: true }).then(() => writeFile5(marker, "")));
+      return;
+    }
+    const sourceRoot = yield* io(top, () => realpath4(top));
+    const targetRoot = yield* io(worktree, () => realpath4(worktree));
+    const journalPath = migrationJournalPath(common);
+    const commonRoot = yield* io(common, () => realpath4(common));
+    const privateRoot = join29(commonRoot, "holyagent");
+    for (const directory of [privateRoot, join29(privateRoot, "migration")]) {
+      yield* authorize;
+      if (directory === privateRoot) {
+        yield* io(directory, () => mkdir9(directory, { mode: 448 })).pipe(catchIf2((error) => hasCode(error.cause, "EEXIST"), () => void_3));
+      } else {
+        yield* io(directory, () => ensureMigrationJournalDirectory(directory));
+      }
+      const info = yield* io(directory, () => lstat8(directory));
+      const actual = yield* io(directory, () => realpath4(directory));
+      if (!info.isDirectory() || info.isSymbolicLink() || actual !== directory)
+        return yield* new StateIo({
+          path: directory,
+          cause: "migration journal parent is not a canonical directory"
+        });
+    }
+    const location = {
+      path: join29(commonRoot, "holyagent", "migration", "journal.json"),
+      sourceRoot,
+      targetRoot
+    };
+    const identity = yield* committing(targetRoot, env);
+    const local = (path) => path.startsWith(`${STATE_DIRECTORY}/local/`);
+    const indexFiles = (files) => files.filter((file) => !local(file.path));
+    const run = runMigrationTransaction({
+      location,
+      branch,
+      authorize,
+      services: {
+        prepare: (begin) => gen2(function* () {
+          const entries = yield* workTreeEntries(sourceRoot, env);
+          const trackedText = yield* gitText(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, ["ls-files", "-z", "--", STATE_DIRECTORY]);
+          const tracked = new Set(trackedText.split("\x00"));
+          const algorithm = (yield* gitText(targetRoot, env, [
+            "rev-parse",
+            "--show-object-format"
+          ])).trim();
+          if (algorithm !== "sha1" && algorithm !== "sha256")
+            return yield* new StateIo({
+              path: targetRoot,
+              cause: "unsupported Git object format"
+            });
+          const files = [];
+          const sourceFiles = [];
+          for (const entry of entries) {
+            if (!(yield* isPlainFile(source, entry.path)))
+              continue;
+            yield* requirePlainTarget(target, entry.path);
+            const path = `${STATE_DIRECTORY}/${entry.path}`;
+            const to = join29(target, entry.path);
+            const there = (yield* kindAt(to)) !== undefined;
+            const dirty = entry.status !== undefined && !entry.status.includes("D");
+            if (local(path) && there)
+              continue;
+            if (there && !dirty)
+              continue;
+            const { bytes, mode } = yield* readMigrationSource({ root: sourceRoot, path });
+            files.push({ path, content: bytes.toString("base64"), mode });
+            if (dirty && !local(path))
+              sourceFiles.push({
+                path,
+                digest: createHash7(algorithm).update(`blob ${bytes.length}\x00`).update(bytes).digest("hex"),
+                tracked: tracked.has(path)
+              });
+          }
+          const prepared = yield* prepareMigrationCommit({
+            cwd: targetRoot,
+            env: identity,
+            files: indexFiles(files),
+            message: "chore(state): migrate the state found in a work tree",
+            authorize: begin
+          });
+          const localFiles = files.filter((file) => local(file.path)).map((file) => {
+            const bytes = Buffer.from(file.content, "base64");
+            return {
+              ...file,
+              before: null,
+              after: createHash7(algorithm).update(`blob ${bytes.length}\x00`).update(bytes).digest("hex")
+            };
+          });
+          const planned = [...prepared.files, ...localFiles];
+          yield* verifyMigrationFilePreimages({ root: targetRoot, files: planned });
+          return { ...prepared, files: planned, source: sourceFiles };
+        }),
+        readRef: (name) => gitText(targetRoot, env, ["rev-parse", "--verify", `refs/heads/${name}`]),
+        compareAndSwapRef: (name, parent, commit, begin) => begin.pipe(andThen2(gitText(targetRoot, env, ["update-ref", `refs/heads/${name}`, commit, parent])), asVoid2),
+        verifyCommit: (journal) => gen2(function* () {
+          const planned = new Map(journal.files.map((file) => [file.path, file]));
+          const allowed = (path) => path.startsWith(`${STATE_DIRECTORY}/`) && path !== `${STATE_DIRECTORY}/${CONFIG_FILE}` && (!local(path) || path === `${STATE_DIRECTORY}/local/specialists.json`);
+          if (journal.files.some((file) => !allowed(file.path)) || journal.source.some((file) => !allowed(file.path) || local(file.path) || planned.get(file.path)?.after !== file.digest))
+            return yield* new StateIo({
+              path: journalPath,
+              cause: "migration journal contains unowned or inconsistent paths; inspect it before recovery"
+            });
+          yield* verifyMigrationCommit({
+            cwd: targetRoot,
+            env,
+            parent: journal.parent,
+            tree: journal.tree,
+            commit: journal.commit,
+            files: indexFiles(journal.files)
+          });
+        }),
+        publishFiles: (journal, begin) => publishMigrationFiles({
+          root: targetRoot,
+          files: journal.files,
+          authorize: begin,
+          terminalAuthorize
+        }),
+        publishIndex: (journal, begin) => publishMigrationIndex({
+          cwd: targetRoot,
+          env,
+          files: indexFiles(journal.files),
+          authorize: begin
+        }),
+        verifyTarget: (journal) => verifyMigrationFiles({ root: targetRoot, files: journal.files }).pipe(andThen2(verifyMigrationIndex({ cwd: targetRoot, env, files: indexFiles(journal.files) }))),
+        cleanupSource: (journal, begin) => gen2(function* () {
+          const cleaned = yield* cleanupMigrationSources({
+            root: sourceRoot,
+            source: journal.source,
+            authorize: begin,
+            terminalAuthorize,
+            isTracked: (path) => git2(sourceRoot, { ...env, GIT_OPTIONAL_LOCKS: "0" }, [
+              "--literal-pathspecs",
+              "ls-files",
+              "--error-unmatch",
+              "--",
+              path
+            ]).pipe(flatMap2((result) => result.code === 0 ? succeed6(true) : result.code === 1 ? succeed6(false) : fail5(failed(sourceRoot, ["ls-files"], result))))
+          });
+          if (cleaned.retained.some((file) => file.reason === "changed"))
+            return yield* new StateIo({
+              path: sourceRoot,
+              cause: "source state changed during migration; inspect and retry"
+            });
+          for (const path of cleaned.removed) {
+            let folder = dirname18(join29(sourceRoot, path));
+            while (folder.startsWith(`${source}${sep}`)) {
+              yield* begin;
+              const removed = yield* io(folder, () => rmdir2(folder)).pipe(as2(true), orElseSucceed2(() => false));
+              if (!removed)
+                break;
+              folder = dirname18(folder);
+            }
+          }
+          yield* begin;
+          yield* io(source, () => rmdir2(source)).pipe(ignore2);
+          yield* begin;
+          yield* io(marker, () => mkdir9(dirname18(marker), { recursive: true }).then(() => writeFile5(marker, "")));
+        })
+      }
+    });
+    yield* run.pipe(mapError3((error) => error instanceof MigrationJournalError || error instanceof MigrationRunnerConflict || error instanceof MigrationFilesError ? new StateIo({ path: journalPath, cause: error.message }) : error));
+  }), patience, authorize);
+});
+var STATE_FILE = /^(?:config\.json|hillclimbs\/[^/]+\.json|intents\/[^/]+\/(?:intent\.json|(?:assignments|branches|pulls)\/[^/]+\.json|resume-notes\.md|notes\/(?:.+\/)?[^/]+(?<!\.tmp)))$/;
+var stageState = (worktree, env, copied, begin) => gen2(function* () {
+  const tracked = [STATE_DIRECTORY, `:(exclude)${STATE_DIRECTORY}/local`];
+  if ((yield* gitText(worktree, env, ["ls-files", "--", ...tracked])) !== "") {
+    yield* begin;
+    yield* gitText(worktree, env, ["add", "-u", "--", ...tracked]);
+  }
+  const folder = stateDirectory(worktree);
+  const files = yield* io(folder, () => scanFiles(folder));
+  const named = copied.map((path) => relative(folder, path)).filter((path) => path !== "" && !path.startsWith("../") && !/^local(?:\/|$)/.test(path));
+  const wanted = [...new Set([...files.filter((path) => STATE_FILE.test(path)), ...named])].map((path) => `${STATE_DIRECTORY}/${path}`);
+  if (wanted.length > 0) {
+    yield* begin;
+    yield* gitText(worktree, env, ["--literal-pathspecs", "add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], wanted.map((path) => `${path}\x00`).join(""));
+  }
+});
+var commitState = (directory, env, message, copied = [], resolved, begin = void_3) => gen2(function* () {
+  const worktree = dirname18(directory);
+  if (!(yield* isDirectory2(worktree)))
+    return false;
+  const top = yield* git2(worktree, env, ["rev-parse", "--show-toplevel"]);
+  if (top.code !== 0)
+    return false;
+  const own = yield* all2([
+    io(worktree, () => realpath4(worktree)),
+    io(worktree, () => realpath4(top.stdout.trim()))
+  ]).pipe(map4(([a, b]) => a === b));
+  if (!own)
+    return false;
+  const settings = resolved === undefined ? yield* stateSettings(worktree, env) : undefined;
+  const known = resolved ?? { mode: yield* stateModeOf(worktree, env, settings) };
+  if (known.mode !== "branch")
+    return false;
+  const current = yield* git2(worktree, env, ["symbolic-ref", "--short", "-q", "HEAD"]);
+  const branch = "branch" in known ? known.branch : yield* stateBranch(worktree, env, settings);
+  if (current.code !== 0 || current.stdout.trim() !== branch)
+    return false;
+  yield* stageState(worktree, env, copied, begin);
+  if (yield* gitSucceeds(worktree, env, ["diff", "--cached", "--quiet", "--", STATE_DIRECTORY]))
+    return false;
+  const identity = yield* committing(worktree, env);
+  yield* begin;
+  yield* gitText(worktree, identity, [
+    ...BOOKKEEPING,
+    "commit",
+    "-q",
+    "--no-verify",
+    "-m",
+    message,
+    "--",
+    STATE_DIRECTORY
+  ]);
+  return true;
+});
+var locate = (cwd, env) => gen2(function* () {
+  const both = yield* git2(cwd, env, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--show-toplevel",
+    "--git-common-dir"
+  ]);
+  if (both.code !== 0)
+    return yield* locateByParts(cwd, env);
+  const [top = "", common = "", rest, ...more] = both.stdout.split(`
+`);
+  if (rest !== "" || more.length > 0 || top === "" || common === "")
+    return yield* locateByParts(cwd, env);
+  return { top, common };
+});
+var locateByParts = (cwd, env) => gen2(function* () {
+  const located = yield* git2(cwd, env, ["rev-parse", "--path-format=absolute", "--show-toplevel"]);
+  if (located.code !== 0) {
+    const complaint = located.stderr.trim();
+    if (NOT_A_REPOSITORY.test(complaint))
+      return;
+    return yield* new StateIo({ path: cwd, cause: `git: ${complaint}` });
+  }
+  const commonResult = yield* git2(cwd, env, [
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir"
+  ]);
+  if (commonResult.code !== 0)
+    return yield* failed(cwd, ["rev-parse"], commonResult);
+  const gitPath = (text) => text.endsWith(`
+`) ? text.slice(0, -1) : text;
+  const top = gitPath(located.stdout);
+  const common = gitPath(commonResult.stdout);
+  if (top === "" || common === "")
+    return yield* new StateIo({ path: cwd, cause: "git returned an empty repository path" });
+  return { top, common };
+});
+function resolveState(cwd, env, ensure, online = true, patience, authorize = void_3, terminalAuthorize) {
+  const guardSupplied = arguments.length >= 7;
+  return gen2(function* () {
+    if (ensure !== "peek" && (guardSupplied && typeof terminalAuthorize !== "function" || !guardSupplied && authorize !== void_3))
+      return yield* new StateIo({ path: cwd, cause: "terminal migration authority is required" });
+    const guard = typeof terminalAuthorize === "function" ? terminalAuthorize : () => true;
+    if (ensure !== "peek") {
+      const allowed = yield* try_2({
+        try: guard,
+        catch: () => new StateIo({
+          path: cwd,
+          cause: "terminal migration authority is unavailable or revoked"
+        })
+      });
+      if (allowed !== true)
+        return yield* new StateIo({
+          path: cwd,
+          cause: "terminal migration authority is unavailable or revoked"
+        });
+    }
+    const repository = yield* remembered((kept) => kept.repositories, cwd, locate(cwd, env));
+    if (repository === undefined)
+      return { root: cwd, directory: stateDirectory(cwd) };
+    const { top, common } = repository;
+    const settings = yield* remembered((kept) => kept.settings, top, stateSettings(top, env));
+    const mode = yield* stateModeOf(top, env, settings);
+    if (mode !== "branch") {
+      if (mode === "local" && ensure !== "peek") {
+        yield* authorize;
+        yield* ensureExcluded(top, common, env, patience, authorize);
+      }
+      return { root: top, directory: stateDirectory(top), resolved: { mode } };
+    }
+    const branch = yield* stateBranch(top, env, settings);
+    if (ensure === "peek" && (yield* pendingReadMigration(common, branch)))
+      return yield* new StateIo({
+        path: migrationJournalPath(common),
+        cause: "state migration is incomplete; run an authorized state command to recover it"
+      });
+    const resolved = { mode, branch };
+    const listed = yield* listWorktrees(top, env);
+    const found = yield* checkedOut(listed, branch);
+    const standard = join29(common, "holyagent", worktreeFolder(branch));
+    const settled = found !== undefined && (!(yield* samePath(found, standard)) || (yield* fileExists2(readyMarker(standard))));
+    if (ensure === "peek" && found !== undefined && !settled)
+      return yield* new StateIo({
+        path: found,
+        cause: "the state worktree is not ready; wait for its checkout to finish and retry"
+      });
+    const ensured = found !== undefined && settled ? { kind: "ready", path: found, created: false } : yield* gen2(function* () {
+      const make = ensure === "create" || ensure === "ifPresent" && ((yield* pendingReadMigration(common, branch)) || (yield* keepsState(top, env, branch, listed)));
+      return found === undefined && !make ? { kind: "absent" } : yield* authorize.pipe(andThen2(ensureWorktree(top, common, env, branch, standard, {
+        make,
+        peek: ensure === "peek",
+        online
+      }, patience, authorize)));
+    });
+    if (ensured.kind === "deferred")
+      return { root: top, directory: stateDirectory(top), resolved };
+    if (ensured.kind === "absent") {
+      yield* requireFree(listed, standard, branch);
+      return { root: top, directory: stateDirectory(standard), resolved };
+    }
+    const worktree = ensured.path;
+    const directory = stateDirectory(worktree);
+    if (ensure !== "peek") {
+      yield* withFileLock(join29(common, "holyagent", "migration-sweep.lock"), gen2(function* () {
+        const pending = yield* pendingMigration(common);
+        let sweeping = (yield* kindAt(migrationSweepPath(common, branch))) !== undefined;
+        if (pending && !sweeping) {
+          yield* beginMigrationSweep(common, branch, authorize);
+          sweeping = true;
+        }
+        const targetRoot = yield* io(worktree, () => realpath4(worktree));
+        if (!pending && !sweeping) {
+          const source = yield* io(top, () => realpath4(top));
+          if (source !== targetRoot)
+            yield* migrateWorkTree(source, common, worktree, env, branch, patience, authorize, guard);
+          return;
+        }
+        const sweepPath = migrationSweepPath(common, branch);
+        yield* io(sweepPath, async () => checkSweepFile(sweepPath, await lstat8(sweepPath)));
+        const registered = yield* listWorktrees(top, env);
+        const own = join29(yield* io(common, () => realpath4(common)), "holyagent");
+        const commonRoot = yield* io(common, () => realpath4(common));
+        const candidates = [];
+        for (const entry of registered) {
+          if (entry.prunable || entry.path.startsWith(`${own}${sep}`))
+            continue;
+          const kind = yield* kindAt(entry.path);
+          if (kind !== "directory")
+            return yield* new StateIo({
+              path: entry.path,
+              cause: "a registered worktree is not a real directory; inspect it before migration"
+            });
+          const sourceRoot = yield* io(entry.path, () => realpath4(entry.path));
+          if (sourceRoot === targetRoot)
+            continue;
+          const sourceRepo = yield* locate(sourceRoot, env);
+          if (sourceRepo === undefined)
+            return yield* new StateIo({
+              path: entry.path,
+              cause: "a registered worktree no longer belongs to this clone"
+            });
+          const [sourceTop, sourceCommon] = yield* all2([
+            io(sourceRepo.top, () => realpath4(sourceRepo.top)),
+            io(sourceRepo.common, () => realpath4(sourceRepo.common))
+          ]);
+          if (sourceTop !== sourceRoot || sourceCommon !== commonRoot)
+            return yield* new StateIo({
+              path: entry.path,
+              cause: "a registered worktree no longer belongs to this clone"
+            });
+          if (!candidates.includes(sourceRoot))
+            candidates.push(sourceRoot);
+        }
+        const primary = yield* io(top, () => realpath4(top));
+        const primaryIndex = candidates.indexOf(primary);
+        if (primaryIndex > 0) {
+          candidates.splice(primaryIndex, 1);
+          candidates.unshift(primary);
+        }
+        if (pending) {
+          let recorded;
+          for (const sourceRoot of candidates) {
+            const matches = yield* readMigrationJournal({
+              path: join29(commonRoot, "holyagent", "migration", "journal.json"),
+              sourceRoot,
+              targetRoot
+            }).pipe(match4({
+              onFailure: () => false,
+              onSuccess: (journal) => journal !== undefined
+            }));
+            if (matches) {
+              recorded = sourceRoot;
+              break;
+            }
+          }
+          if (recorded === undefined)
+            return yield* new StateIo({
+              path: migrationJournalPath(common),
+              cause: "migration journal does not match a registered worktree of this clone; inspect it before recovery"
+            });
+          yield* migrateWorkTree(recorded, common, worktree, env, branch, patience, authorize, guard);
+        }
+        for (const source of candidates)
+          yield* migrateWorkTree(source, common, worktree, env, branch, patience, authorize, guard);
+        yield* finishMigrationSweep(common, branch, authorize, guard);
+      }), patience, authorize);
+    }
+    return { root: top, directory, resolved };
+  });
+}
+
+var TouchedFile = Struct({
+  intents: ArraySchema(IntentId),
+  assignments: ArraySchema(AssignmentId)
+});
+var FiredFile = Struct({ at: Number5 });
+var CountsFile = Struct({ counts: Record(String4, Int) });
+var STALE_MS = 30 * 24 * 60 * 60 * 1000;
+
+var StatusTime = Struct({ at: String4, of: String4 });
+
+var scan = (directory, pattern) => io(directory, () => scanMatching(directory, pattern)).pipe(map4((paths) => paths.toSorted()), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6([])));
+var requireLocation = (path, expected, legacy, old) => {
+  if (path === expected)
+    return void_3;
+  if (!old.includes(path))
+    return fail5(new CorruptRecord({ path, reason: `the record belongs in ${expected}` }));
+  legacy.seen = true;
+  return void_3;
+};
+var folderNames = (directory, intent) => ({
+  current: intentFolder(directory, intent),
+  old: legacyIntentFolder(directory, intent)
+});
+var READ_CONCURRENCY = 16;
+var loadIntents = (directory, legacy) => gen2(function* () {
+  const read = yield* forEach2(yield* scan(directory, "intents/*/intent.json"), (file) => gen2(function* () {
+    const path = join30(directory, file);
+    const intent = yield* readJson2(Intent, path);
+    if (intent === undefined)
+      return [];
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, join30(current, "intent.json"), legacy, [
+      join30(old, "intent.json")
+    ]);
+    return [intent];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+});
+var loadAssignments = (directory, relatives, intents, legacy) => gen2(function* () {
+  const read = yield* forEach2(relatives, (file) => gen2(function* () {
+    const path = join30(directory, file);
+    const assignment = yield* readJson2(Assignment, path);
+    if (assignment === undefined)
+      return [];
+    const intent = intents.find((candidate) => candidate.id === assignment.intentId);
+    if (intent === undefined)
+      return yield* new CorruptRecord({
+        path,
+        reason: `Intent ${assignment.intentId} does not exist`
+      });
+    const { current, old } = folderNames(directory, intent);
+    yield* requireLocation(path, assignmentFile(current, assignment), legacy, [
+      legacyAssignmentFile(current, assignment),
+      assignmentFile(old, assignment),
+      legacyAssignmentFile(old, assignment)
+    ]);
+    return [assignment];
+  }), { concurrency: READ_CONCURRENCY });
+  return read.flat();
+});
+var loadLinks = (directory, intents, legacy) => gen2(function* () {
+  const branches = [];
+  const pulls = [];
+  for (const intent of intents) {
+    const { current, old } = folderNames(directory, intent);
+    for (const folder of [current, old]) {
+      const prefix = relative2(directory, folder);
+      for (const file of yield* scan(directory, `${prefix}/branches/*.json`)) {
+        const path = join30(directory, file);
+        const record = yield* readJson2(BranchRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, branchFile(current, record), legacy, [
+          legacyBranchFile(current, record),
+          branchFile(old, record),
+          legacyBranchFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        branches.push(record);
+      }
+      for (const file of yield* scan(directory, `${prefix}/pulls/*.json`)) {
+        const path = join30(directory, file);
+        const record = yield* readJson2(PullRecord, path);
+        if (record === undefined)
+          continue;
+        yield* requireLocation(path, pullFile(current, record), legacy, [
+          legacyPullFile(current, record),
+          pullFile(old, record),
+          legacyPullFile(old, record)
+        ]);
+        if (record.intentId !== intent.id)
+          return yield* new CorruptRecord({ path, reason: `the record belongs to ${intent.id}` });
+        pulls.push(record);
+      }
+    }
+  }
+  return { branches, pulls };
+});
+var loadProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = yield* loadIntents(directory, legacy);
+  const assignments = yield* loadAssignments(directory, yield* scan(directory, "intents/*/assignments/*.json"), intents, legacy);
+  return { intents, assignments };
+});
+var loadOpenProject = (directory, legacy = { seen: false }) => gen2(function* () {
+  const intents = (yield* loadIntents(directory, legacy)).filter((intent) => intent.state === "Open");
+  const relatives = yield* forEach2(intents, (intent) => {
+    const { current, old } = folderNames(directory, intent);
+    return forEach2([current, old], (folder) => scan(directory, `${relative2(directory, folder)}/assignments/*.json`)).pipe(map4((rows) => rows.flat()));
+  });
+  const assignments = yield* loadAssignments(directory, relatives.flat(), intents, legacy);
+  return { intents, assignments };
+});
+var withWorkTrees = (project, workTrees) => ({
+  ...project,
+  assignments: project.assignments.map((row) => {
+    const workTree = workTrees[row.id];
+    return row.state === "Running" && row.specialist !== undefined && workTree !== undefined ? { ...row, specialist: { ...row.specialist, workTree } } : row;
+  })
+});
+var readOverlaid = (directory, load = loadProject, legacy = { seen: false }) => gen2(function* () {
+  const loaded = yield* load(directory, legacy);
+  const links = yield* loadLinks(directory, loaded.intents, legacy);
+  const local = yield* readLocal(directory);
+  const overlaid = yield* overlayLaunches(withWorkTrees(loaded, local.workTrees), local.specialists, yield* pendingLaunches(directory));
+  return {
+    snapshot: {
+      ...local,
+      specialists: overlaid.registry,
+      project: overlaid.project,
+      links
+    },
+    overlaid
+  };
+});
+var migrateNames = (directory, env, resolved) => uninterruptible2(gen2(function* () {
+  const renamed = yield* renameLegacyNames(directory);
+  if (renamed.length === 0)
+    return false;
+  yield* commitState(directory, env, `chore(state): rename ${renamed.length} records without their kind`, [], resolved);
+  return true;
+}));
+var readSnapshot = (directory, load = loadProject) => gen2(function* () {
+  const legacy = { seen: false };
+  const { snapshot } = yield* readOverlaid(directory, load, legacy);
+  if (!legacy.seen)
+    return snapshot;
+  const patience = yield* deadlineIn(HOOK_WAIT_MS);
+  const migrated = yield* withStateLock(directory, migrateNames(directory, {}), patience).pipe(catchIf2((error) => error._tag === "StateLocked" || error._tag === "StateIo", () => succeed6(false)));
+  return migrated ? (yield* readOverlaid(directory, load)).snapshot : snapshot;
+});
+var retryCorrupt = {
+  schedule: spaced("25 millis"),
+  times: 3,
+  while: (error) => error._tag === "CorruptRecord"
+};
+var readOpenState = (directory) => readSnapshot(directory, loadOpenProject).pipe(retry2(retryCorrupt));
+
+import { stat as stat5 } from "fs/promises";
+var hasStateFolder = (directory) => io(directory, () => stat5(directory)).pipe(as2(true), catchIf2((error) => hasCode(error.cause, "ENOENT"), () => succeed6(false)));
 
 var STOPWORDS = new Set(("a an and are as at be been but by can could did do does each every for from had has have how if in into is it its " + "may more most must no not of on one only or other our per same should so some such than that the their them then " + "there these they this those to up was we were what when where which while who will with without would you your").split(" "));
 
@@ -17355,7 +17361,8 @@ var recordThreadLaunch = (thread, task, env, cwd, host) => gen2(function* () {
   const found = yield* findAssignment(snapshot.project, task.assignmentId);
   if (found.specialist?.agentId === thread)
     return;
-  const { model, options } = t3Target(host, host, routeFor(found.roleTask).tier);
+  const { tier } = routeFor(found.roleTask);
+  const { model, options } = yield* t3TargetFor(host, host, task.agent, tier, env);
   yield* recordedLaunch({
     prompt: `Role: _ (${task.agent}). Assignment: ${task.assignmentId}.`,
     type: task.agent,

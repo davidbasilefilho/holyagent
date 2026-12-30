@@ -16204,7 +16204,11 @@ var PiSection = defaulted(PiAsWritten.pipe(decodeTo2(PiResolved, {
   decode: transform(withProviderRoutes),
   encode: transform((pi) => pi)
 })), {});
-var ClaudeSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
+var ClaudeSection = defaulted(Struct({
+  enable: defaulted(Enabled, true),
+  heavyEffort: defaulted(Effort, TIER_EFFORTS.heavy),
+  ...INTEGRATION_OVERRIDES
+}), {});
 var CodexSection = defaulted(Struct({ enable: defaulted(Enabled, true), ...INTEGRATION_OVERRIDES }), {});
 var AgySection = defaulted(Struct({
   enable: defaulted(Enabled, true),
@@ -16267,6 +16271,7 @@ var USER_ONLY = [
   ["codex", "telemetry"],
   ["agy", "telemetry"],
   ["claude", "enable"],
+  ["claude", "heavyEffort"],
   ["codex", "enable"],
   ["agy", "enable"],
   ["council"],
@@ -16692,7 +16697,7 @@ var T3_OTHER_MODELS = {
 };
 var t3Target = (host, caller, tier, profile = {}) => {
   const model = host === "codex" ? profile.model : T3_MODELS[host][tier];
-  const options = host === "claude" ? { effort: TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
+  const options = host === "claude" ? { effort: profile.effort ?? TIER_EFFORTS[tier] } : host === "agy" ? { thought_level: "high" } : profile.effort === undefined ? undefined : { reasoningEffort: profile.effort };
   return {
     ...host === caller ? {} : { driverKind: T3_DRIVERS[host] },
     ...model === undefined ? {} : { model },
@@ -21895,7 +21900,7 @@ var applyDefaults = (existing, defaults) => {
 
 init_dist();
 import { join as join20, resolve as resolve9 } from "node:path";
-var version = "0.6.17";
+var version = "0.6.18";
 var package_default = {
   name: "holyagent",
   version,
@@ -25120,7 +25125,7 @@ var hostRoute = (host, assignment, root, env, type) => {
     return { model: subagentModel(route), effort: route.thinking };
   }), orElseSucceed2(() => ({})));
 };
-var t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : succeed6({})).pipe(map5((profile) => t3Target(host, caller, tier, profile)));
+var t3TargetFor = (host, caller, agent, tier, env) => (host === "codex" ? codexRoute(agent, env).pipe(orElseSucceed2(() => ({}))) : host === "claude" && tier === "heavy" ? loadConfig({ projectDirectories: [], env }).pipe(map5(({ claude }) => ({ effort: claude.heavyEffort })), orElseSucceed2(() => ({}))) : succeed6({})).pipe(map5((profile) => t3Target(host, caller, tier, profile)));
 
 init_dist();
 var oneLine3 = (text) => text.replace(/\s+/g, " ").trim();
@@ -43027,7 +43032,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-c78aaf3fc852", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-d03f2f9f4fa2", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

@@ -189,14 +189,20 @@ pub fn choose(places: Vec<Place>, role: state.RoleTask, session: AgentHost, aske
     Chosen { host, place, reason: "you asked for it" }
 }
 
+/// The effort of a specialist of `role` on Claude. The person may have set that of `heavy` work.
+pub fn claude_effort(role: state.RoleTask, heavy: Option<state.Effort>) -> str {
+    if role.tier() == .Heavy && heavy is .Some(effort) { state.word_of(effort) } else { role.tier().effort() }
+}
+
 /// What the thread of a specialist is opened with. A provider is named only when it is not the one of the session, whose
 /// account the thread has then. `agent` is the name of the launch, whose profile says what Codex runs on.
-pub fn Chosen.target(chosen: Chosen, session: AgentHost, role: state.RoleTask, agent: str) -> Target needs { std.sys.Fs, std.sys.Env } {
+pub fn Chosen.target(chosen: Chosen, session: AgentHost, role: state.RoleTask, agent: str, heavy: Option<state.Effort> = .None) -> Target
+    needs { std.sys.Fs, std.sys.Env } {
     let target = Target { driver_kind: .None, model: .None, options: .None, provider_instance_id: .None }
     if chosen.host != session && chosen.host != .Pi { target.driver_kind = .Some(chosen.host.driver()) }
     let options = Options { effort: .None, thought_level: .None, reasoning_effort: .None }
     match chosen.host {
-        .Claude => options.effort = .Some(role.tier().effort())
+        .Claude => options.effort = .Some(claude_effort(role, heavy))
         .Agy => options.thought_level = .Some("high")
         .Codex => {
             let (model, effort) = codex_choice(agent)
