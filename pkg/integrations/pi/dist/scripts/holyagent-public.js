@@ -19602,7 +19602,7 @@ var init_json_file = __esm(() => {
   empty5 = {};
 });
 
-var version = "0.6.18", package_default;
+var version = "0.6.19", package_default;
 var init_package = __esm(() => {
   package_default = {
     name: "holyagent",
@@ -33670,39 +33670,35 @@ description: "Build and refine 3D models, characters, scenes, and animation in B
 
 # 3D Design
 
-## Aim and tools
+## Purpose, Concept, and Evidence
 
-Everything serves the aim of the work, whether it is a game, a scene, a product shot, or a print. Settle how the model will be used before building it: seen once in a still, seen from all sides, played in a game, animated, or printed. A render from one angle can look finished while the model cannot be used; a character with 1.4 million triangles fails in a game where a main character uses about 50,000.
+How a work will be used and seen governs its form, density, material, light, and method, so settle that first. A still, a full turnaround, a timed shot with known distance and light, a game, an animation, or a print each demands different care; one angle can look finished while the model is unusable, and detail belongs where something is seen large, close, and long while distant parts stay simple. Choose an idea for the brief rather than habitual motifs, exploring options that differ in form, not only color.
 
-Three.js is lighter and faster for simple scenes and previews. Blender gives more control over form, material, light, physics, and later changes. Start with rough blocks for proportion, layout, camera, and timing, and add detail only after those hold. A quick Three.js preview of a scene meant for Blender shows whether the timing works within minutes.
+Work from real-world evidence rather than memory: gather reference for the whole subject, close surfaces, and footage for moving things, state what defines it, and compare at matching angle and size. Check generated references against real measurements because they bring their own errors. Treat software the same way, since 3D tools change several times a year and memory lags behind the installed version; check the release and read its notes and manual for what the work needs before choosing a method, as something new may replace hand-built work.
 
-Weigh heavy technical work against the aim before starting it. Writing a simulation tool from scratch once produced the best water, but it took five hours and 55 GB of disk space. Blender also uses a lot of memory, so build scenes with that limit in mind and close Blender processes afterward.
+## Form and Consistent Finish
 
-## Ideas, references, and outside assets
+Dense geometry does not create form, as when an organic shape of 145,000 faces spread over a smoothed tube looked poorer than a mechanical one of 5,700. Establish silhouette and proportion first, then volumes, landmarks, and how parts grow or join, leaving surface detail for last. Judge each stage in neutral grey from reference angles before advancing, since texture or bump cannot replace missing form and extra subdivision smooths errors. When form fails, the modeling method is usually why, so change to one suited to the subject instead of tuning numbers, or use a human-made asset under an allowed license, with its use stated, when that fits better. Inspect the mesh alongside renders, because a good image hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over light meshes.
 
-Left to default habits, you repeat favourite motifs, such as putting bells everywhere. Choose an idea that belongs to the work, try a few options that differ in form rather than colour alone, and keep unusual choices only where they serve the aim. Ideas built around play in space work well, such as a room that is small and then giant, or a book page that turns under the player.
+Viewers see the whole and notice its weakest part, which lowers the rest, so elements seen alike need equal care in form, material, light, and movement. Compare them side by side and raise the weakest before improving the best. Shared procedural materials and geometry systems help by letting one base serve many parts, vary without repeating, and change late.
 
-References decide much of the result, and pictures from every side give a better model than words. Generated references introduce their own mistakes, such as a car 6 percent too long or six wheel nuts instead of five, so check generated references for real objects against real measurements first. A picture pasted onto a shape is not a 3D model.
+## Material, Light, and Rendering
 
-An existing asset made by a person is sometimes a better answer than building a new model. Use models and textures made by others only under a license that allows it, and state that they were used.
+Material and light are part of form: real surfaces vary across scales from how they were made, used, aged, or wetted, shifting in roughness as much as color, whereas one flat value reads as plastic. Light shows what matters in each shot, and choosing what stays dark matters as much because even light from everywhere flattens volume; study how photographers light that mood.
 
-## Mesh and real-time geometry
+Know what the renderer computes, because fast methods omit what lies outside the frame, behind objects, or through transparent layers, and helper lights can appear where physical objects should. Verify that reflections, shadows, indirect light, and haze match what is truly there. Where a shot depends on them, compare methods on that frame by picture and time before committing the whole, since a costlier method on a few shots can be cheaper than repairing a fast one.
 
-It is easy to get the rendered look right while getting the underlying geometry wrong. Good renders can hide edges that wander around the form, overly dense meshes, parts sticking through each other, gaps closed with a loose cube, misaligned buttons, and bent reflections.
+## Movement
 
-Inspect the mesh as well as the rendered picture. Check the wireframe, verify how edges run around eyes, mouths, and joints on models that will move, and inspect smooth surfaces such as car bodies under striped lighting, where a bend in the stripes shows a bump.
+Movement belongs to the whole body: it has a cause and weight, and travels through connected parts with delay so nothing stays rigid while its neighbor moves. Judge animation at real speed, and judge interactive work by playing it.
 
-For real-time use, bake detail into textures over a light mesh to keep the look within budget. Three models of 2 to 19 million triangles kept their appearance when reduced to 50,000 triangles each and ran in a browser.
+## Working While Changes Are Cheap
 
-## Review and iteration
+Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for quick previews or simple scenes and Blender for deeper control, and test one element alone while iteration is fast. Keep one session open or render several views per run, since startup and loading can cost more than checking; combine views into one image no larger than the question needs, because every image you read stays in context and costs again. Find early what slows a heavy frame by disabling parts one at a time, as when an unseen shadow took 16 of 19 seconds per frame, weigh technical work against the aim, and close started processes to free memory.
 
-A model improves by rendering it from several sides and close up, naming what is wrong, and fixing those faults. One dragon took 172 inspections. A separate reviewer that only judges finds mistakes the maker overlooks.
+## Reviewing as a Stranger
 
-Living beings are harder than machines and buildings, especially limbs, faces, hands, weight in movement, and people in the background. Water and other fluids look fake most easily. Inspect these areas first.
-
-Judge what will be played by playing it, and judge what will be animated by watching it move, not from stills. A recording of a person playing and talking is good feedback.
-
-Most quality comes in the first full round. Three later rounds of polishing can cost four times as much and lose what was already good, such as scales becoming softer or a thinner nose cutting into the cheeks. Thorough fixing and stopping early pull apart, and side-by-side comparison against the aim decides: keep every version, compare it directly with the previous one, and stop polishing once a round adds no gain the aim needs.
+Recognizing a subject does not mean the work succeeds, so review it at final size and light, from several sides and close up. Look first where people are hardest to fool, such as living bodies, faces, hands, weight, and fluids, then name what is weak and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach reproduces the fault. A separate reviewer who sees the reference beside the render catches what the maker overlooks. Most quality comes in the first full round while late polishing can cost four times as much and lose what worked, so keep versions, compare side by side, and stop when a round adds nothing the aim needs, but never while one element stays plainly weaker than its neighbors.
 `
     },
     {
@@ -34611,39 +34607,35 @@ description: "Build and refine 3D models, characters, scenes, and animation in B
 
 # 3D Design
 
-## Aim and tools
+## Purpose, Concept, and Evidence
 
-Everything serves the aim of the work, whether it is a game, a scene, a product shot, or a print. Settle how the model will be used before building it: seen once in a still, seen from all sides, played in a game, animated, or printed. A render from one angle can look finished while the model cannot be used; a character with 1.4 million triangles fails in a game where a main character uses about 50,000.
+How a work will be used and seen governs its form, density, material, light, and method, so settle that first. A still, a full turnaround, a timed shot with known distance and light, a game, an animation, or a print each demands different care; one angle can look finished while the model is unusable, and detail belongs where something is seen large, close, and long while distant parts stay simple. Choose an idea for the brief rather than habitual motifs, exploring options that differ in form, not only color.
 
-Three.js is lighter and faster for simple scenes and previews. Blender gives more control over form, material, light, physics, and later changes. Start with rough blocks for proportion, layout, camera, and timing, and add detail only after those hold. A quick Three.js preview of a scene meant for Blender shows whether the timing works within minutes.
+Work from real-world evidence rather than memory: gather reference for the whole subject, close surfaces, and footage for moving things, state what defines it, and compare at matching angle and size. Check generated references against real measurements because they bring their own errors. Treat software the same way, since 3D tools change several times a year and memory lags behind the installed version; check the release and read its notes and manual for what the work needs before choosing a method, as something new may replace hand-built work.
 
-Weigh heavy technical work against the aim before starting it. Writing a simulation tool from scratch once produced the best water, but it took five hours and 55 GB of disk space. Blender also uses a lot of memory, so build scenes with that limit in mind and close Blender processes afterward.
+## Form and Consistent Finish
 
-## Ideas, references, and outside assets
+Dense geometry does not create form, as when an organic shape of 145,000 faces spread over a smoothed tube looked poorer than a mechanical one of 5,700. Establish silhouette and proportion first, then volumes, landmarks, and how parts grow or join, leaving surface detail for last. Judge each stage in neutral grey from reference angles before advancing, since texture or bump cannot replace missing form and extra subdivision smooths errors. When form fails, the modeling method is usually why, so change to one suited to the subject instead of tuning numbers, or use a human-made asset under an allowed license, with its use stated, when that fits better. Inspect the mesh alongside renders, because a good image hides broken edges, intersecting parts, and density the use cannot carry; games bake detail into textures over light meshes.
 
-Left to default habits, you repeat favourite motifs, such as putting bells everywhere. Choose an idea that belongs to the work, try a few options that differ in form rather than colour alone, and keep unusual choices only where they serve the aim. Ideas built around play in space work well, such as a room that is small and then giant, or a book page that turns under the player.
+Viewers see the whole and notice its weakest part, which lowers the rest, so elements seen alike need equal care in form, material, light, and movement. Compare them side by side and raise the weakest before improving the best. Shared procedural materials and geometry systems help by letting one base serve many parts, vary without repeating, and change late.
 
-References decide much of the result, and pictures from every side give a better model than words. Generated references introduce their own mistakes, such as a car 6 percent too long or six wheel nuts instead of five, so check generated references for real objects against real measurements first. A picture pasted onto a shape is not a 3D model.
+## Material, Light, and Rendering
 
-An existing asset made by a person is sometimes a better answer than building a new model. Use models and textures made by others only under a license that allows it, and state that they were used.
+Material and light are part of form: real surfaces vary across scales from how they were made, used, aged, or wetted, shifting in roughness as much as color, whereas one flat value reads as plastic. Light shows what matters in each shot, and choosing what stays dark matters as much because even light from everywhere flattens volume; study how photographers light that mood.
 
-## Mesh and real-time geometry
+Know what the renderer computes, because fast methods omit what lies outside the frame, behind objects, or through transparent layers, and helper lights can appear where physical objects should. Verify that reflections, shadows, indirect light, and haze match what is truly there. Where a shot depends on them, compare methods on that frame by picture and time before committing the whole, since a costlier method on a few shots can be cheaper than repairing a fast one.
 
-It is easy to get the rendered look right while getting the underlying geometry wrong. Good renders can hide edges that wander around the form, overly dense meshes, parts sticking through each other, gaps closed with a loose cube, misaligned buttons, and bent reflections.
+## Movement
 
-Inspect the mesh as well as the rendered picture. Check the wireframe, verify how edges run around eyes, mouths, and joints on models that will move, and inspect smooth surfaces such as car bodies under striped lighting, where a bend in the stripes shows a bump.
+Movement belongs to the whole body: it has a cause and weight, and travels through connected parts with delay so nothing stays rigid while its neighbor moves. Judge animation at real speed, and judge interactive work by playing it.
 
-For real-time use, bake detail into textures over a light mesh to keep the look within budget. Three models of 2 to 19 million triangles kept their appearance when reduced to 50,000 triangles each and ran in a browser.
+## Working While Changes Are Cheap
 
-## Review and iteration
+Settle proportion, layout, camera, and timing with rough blocks before adding detail, using Three.js for quick previews or simple scenes and Blender for deeper control, and test one element alone while iteration is fast. Keep one session open or render several views per run, since startup and loading can cost more than checking; combine views into one image no larger than the question needs, because every image you read stays in context and costs again. Find early what slows a heavy frame by disabling parts one at a time, as when an unseen shadow took 16 of 19 seconds per frame, weigh technical work against the aim, and close started processes to free memory.
 
-A model improves by rendering it from several sides and close up, naming what is wrong, and fixing those faults. One dragon took 172 inspections. A separate reviewer that only judges finds mistakes the maker overlooks.
+## Reviewing as a Stranger
 
-Living beings are harder than machines and buildings, especially limbs, faces, hands, weight in movement, and people in the background. Water and other fluids look fake most easily. Inspect these areas first.
-
-Judge what will be played by playing it, and judge what will be animated by watching it move, not from stills. A recording of a person playing and talking is good feedback.
-
-Most quality comes in the first full round. Three later rounds of polishing can cost four times as much and lose what was already good, such as scales becoming softer or a thinner nose cutting into the cheeks. Thorough fixing and stopping early pull apart, and side-by-side comparison against the aim decides: keep every version, compare it directly with the previous one, and stop polishing once a round adds no gain the aim needs.
+Recognizing a subject does not mean the work succeeds, so review it at final size and light, from several sides and close up. Look first where people are hardest to fool, such as living bodies, faces, hands, weight, and fluids, then name what is weak and find whether form, joins, material, light, or movement failed before editing, since repeating the same approach reproduces the fault. A separate reviewer who sees the reference beside the render catches what the maker overlooks. Most quality comes in the first full round while late polishing can cost four times as much and lose what worked, so keep versions, compare side by side, and stop when a round adds nothing the aim needs, but never while one element stays plainly weaker than its neighbors.
 `
     },
     {
@@ -40639,7 +40631,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-4931e2e96263", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-fac82e9f4d6f", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -49574,7 +49566,7 @@ var REMINDER_GAP_MS = 30 * 60000;
 var isEmptyList = (value) => Array.isArray(value) && value.length === 0;
 var isIdleStop = (payload) => payload.hook_event_name === "Stop" && payload.stop_hook_active === false && isEmptyList(payload.background_tasks) && isEmptyList(payload.session_crons) && isMainThread(payload);
 var HOOK_COMMANDS = [
-  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`), in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
+  hook("session-start", "SessionStart: add the status of the open Intents as context, with the last activity of the open Intents of other sessions (their objectives are in the status), the reconcile result and the requirements of the Intent in use after a resume or compaction (and, when the holyagent agent is not the main thread, the line that sends the main thread to the root agent file; the root does not get it), the rules for working in T3 Code when it started the session (`CLAUDE_CODE_ENTRYPOINT=t3-code`) and it is not a resume, which still holds them, in a claude.ai cloud session, `CLAUDE_CODE_REMOTE=true`, the steps that set the commit author to the user, and one line when the primary checkout is on a detached HEAD or on a branch other than the one it started on; one line that says what setup is missing, when ctx7 or a required settings key is missing, in the user settings and in the project and local settings of the session's folder (nothing otherwise, nothing installed or written); in a claude.ai cloud session one line about the environment's setup run, which the script's `|| true` would otherwise hide: its failed steps, or that no run is on record, or that the release channel is not chosen; one line when the installed plugin is behind the marketplace Claude Code last fetched, with how to update it; one more line of the same kind while the telemetry choice is not saved (neither `telemetry.enable` in the user config nor `HOLYAGENT_TELEMETRY=off`); one more line while no layer has chosen the project's state mode and the project holds no Intent, which asks for the holyagent:project-records skill before an Intent is created and is absent once a mode is chosen or an Intent exists; one more when the clone knows a state branch on origin and holds no Intent, which names the skill that adopts it; in `branch` mode, one line when the clone holds no Intent and has not fetched the state branch, which names `state sync`; after a resume or a compaction with no Intent in use, one line that names `holyagent-cli status`; for a project with no .holyagent and a .holyclaude or .holycodex folder that holds state to convert, a notice naming `holyagent-cli migrate`, with the same line; for a project with none of the three, the takeover line when the holyagent agent is not the main thread, otherwise nothing; it also puts `holyagent-cli` and `holyagent` on the PATH of the session's shell commands (`CLAUDE_ENV_FILE`) and records the copy of the plugin the session runs, for the root-rules hook to compare with the installed one, and adds nothing for that", (payload, call) => {
     const cloud = inCloudSession(call.env) ? CLOUD_IDENTITY : undefined;
     const start = (lead) => gen2(function* () {
       const incomplete = yield* setupNotice(call.env, call.cwd, yield* setupGaps(call.env, call.cwd));
@@ -49585,7 +49577,7 @@ var HOOK_COMMANDS = [
         yield* scheduleNotice(call.env),
         yield* cloudCheckoutNotice(call),
         yield* waitingBranchesNotice(call),
-        inT3Thread("claude", call.env) ? T3_RULES : undefined
+        payload.source !== "resume" && inT3Thread("claude", call.env) ? T3_RULES : undefined
       ];
       const resumed = RESUMED.has(payload.source);
       const record = (empty) => sessionRecordNotice(call.cwd, call.env, { empty, resumed });
