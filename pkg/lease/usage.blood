@@ -31,8 +31,8 @@ priv fn linux_spent(pid: u64, stat: str) -> Option<Spent> {
     let words = stat[name_end + 1..].split_whitespace()
     let ticks: u64 = 0
     // utime, stime, cutime and cstime, in the hundredths of a second Linux shows programs.
-    for i in 11..15 { ticks += figure(words.get_cloned(i)?)? }
-    .Some(Spent { pid, parent: figure(words.get_cloned(1)?)?, seconds: ticks.to_f64() / 100.0 })
+    for i in 11..15 { ticks += figure(words.get_view(i)?)? }
+    .Some(Spent { pid, parent: figure(words.get_view(1)?)?, seconds: ticks.to_f64() / 100.0 })
 }
 
 /// Reads a line of `ps -A -o pid=,ppid=,time=`, whose time is minutes and seconds.

@@ -9,7 +9,7 @@ hk = "2"
 arbitre = "3"
 # The compiler of the Blood code, exact because before 1.0 any release can break it. `deps:update`
 # also copies its skill, so the one in .claude/skills describes the version in use.
-blood = "0.0.26"
+blood = "0.0.28"
 
 [settings]
 # mise.lock records what the ranges above resolved to, as bun.lock does for package.json. The
