@@ -10,14 +10,14 @@ This page shows why each agent runs the model it runs. HolyAgent picks a model a
 
 ## The picks at a glance
 
-| Where                   | Work                               | Model and effort                                 | Decided by                                                                               |
-| ----------------------- | ---------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Claude Code             | light, default and heavy tiers     | Sonnet 5.6 low, Opus 5.6 low, Opus 5.6 medium    | The maintainer, on [estimated scores and plan cost](#claude-code)                        |
-| Codex, native and on Pi | Every role but the light ones      | GPT-6.3 Astra xhigh                              | [The maintainer](#gpt-63-astra). The effort comes from the data                          |
-| Codex, native and on Pi | Light roles                        | GPT-6.3 Astra medium                             | The maintainer. The effort comes from the data and the [thinking floor](#thinking-floor) |
-| Pi with Kimi            | The root, visual and writing roles | Kimi K3.1 Pro high                               | The maintainer                                                                           |
-| Pi with Kimi            | Every other role                   | Kimi K3.2 Flash high                             | [The maintainer](#kimi-k32-flash)                                                        |
-| Pi with other providers | Every role                         | [One table for each provider](#per-role-records) | The ranking, with the data where it exists                                               |
+| Where                   | Work                               | Model and effort                                 | Decided by                                                        |
+| ----------------------- | ---------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| Claude Code             | default and heavy tiers            | Sonnet 5.6 low, Opus 5.6 low                     | The maintainer, on [estimated scores and plan cost](#claude-code) |
+| Codex, native and on Pi | default and heavy tiers            | GPT-6.2 Sol low, GPT-6.3 Astra medium            | [The maintainer](#gpt-63-astra), who set the efforts too          |
+| Codex, native and on Pi | The root                           | GPT-6.3 Astra xhigh                              | [The maintainer](#gpt-63-astra). The effort comes from the data   |
+| Pi with Kimi            | The root, visual and writing roles | Kimi K3.1 Pro high                               | The maintainer                                                    |
+| Pi with Kimi            | Every other role                   | Kimi K3.2 Flash high                             | [The maintainer](#kimi-k32-flash)                                 |
+| Pi with other providers | Every role                         | [One table for each provider](#per-role-records) | The ranking, with the data where it exists                        |
 
 **Three things to know before you read a number:**
 
@@ -45,19 +45,19 @@ These are the rules for Pi and Codex. Claude Code has [its own](#claude-code).
 **3. The effort comes from FrontierCode and the cost.** The candidates are medium, high and xhigh.
 
 - **Heavy roles**, which are all that are not light, take the cheapest effort within 2 FrontierCode points of the model's best. If one of the role's own boards has rows for two or more priced efforts, that board decides first. No routed model has such rows now: E7 has Astra at max and medium, and max is never a candidate.
-- **Light roles** (`Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.mechanical`, `Worker.operations` and `Worker.validation`) need a model with an index of at least 30 at max. GPT-6.3 Astra has no index yet, but its two published components alone put it at 37.43 or more, counting the missing one as zero. GPT-6 Luna has 29.57, so it is out. The role starts at the cheapest effort and steps up while each extra dollar still buys as many points as the model's best rate. Astra stops at medium: the step to high buys 178 points per dollar, and medium itself gives 1,536.
+- **Light roles** (`Explorer.map`, `Explorer.lookup`, `Librarian.lookup`, `Worker.mechanical`, `Worker.operations` and `Worker.validation`) need a model with an index of at least 30 at max. GPT-6.3 Astra has no index yet, but its two published components alone put it at 37.43 or more, counting the missing one as zero. GPT-6 Luna has 29.57, so it is out. The role starts at the cheapest effort and steps up while each extra dollar still buys as many points as the model's best rate. On Codex the maintainer's choice of 2026-12-29 comes before this rule and the one for heavy roles: GPT-6.2 Sol at `low` on the default tier and Astra at `medium` on the heavy one.
 
 **4. No data, no change.** Without a score and a cost at two efforts, the route keeps the effort it has. That covers Kimi, GLM, MiniMax and OpenCode Go. An unknown cost stays unknown and is never guessed.
 
-The two visual roles and the root run Astra too. Their own boards have it at no two efforts a route may run, so FrontierCode decides there as well, and gives xhigh.
+The two visual roles and the root run Astra too. Their own boards have it at no two efforts a route may run, so FrontierCode decides there as well. It gives xhigh, which the root keeps; the visual roles run at medium with the rest of the heavy tier.
 
 **5. The maintainer's ranking decides the rest.** It wins where data is missing or disagrees, and [each conflict is listed](#conflicts-between-the-ranking-and-the-data).
 
 ### Thinking floor
 
-No route of Pi or Codex uses `off`, `minimal` or `low`. The floor is `medium`, or `high` for the Kimi and GLM models, which have no `medium` on Pi. The same goes for the `fast` profile, the screen route and native Codex, and `fast` never changes the root.
+No route uses `off` or `minimal`, and only Claude Code and Codex use `low`. For the other providers of Pi the floor is `medium`, or `high` for the Kimi and GLM models, which have no `medium` on Pi. The same goes for the `fast` profile, which never changes the root, and the screen route never goes below `medium`.
 
-Only Claude Code uses `low`, for its light and default tiers. A test checks every provider, role and profile. The floor matters for the light roles on Codex: Astra at low gives 2,351 FrontierCode points per dollar against 1,536 at medium, but scores 18.29 against 35.30, close to GPT-6 Luna at medium (16.12). Your own `pi.routes` can still name any level.
+A test checks every provider, role and profile. What `low` costs on Codex is known: GPT-6.2 Sol has 33.14 on FrontierCode there against 38.29 at medium, for less than half the cost ($0.0098 against $0.0211). Your own `pi.routes` can still name any level.
 
 ### Thinking ceiling
 
@@ -86,25 +86,24 @@ Where this ranking and the data disagree, the ranking wins.
 
 ## Claude Code
 
-Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `pkg/core/src/domain/route.ts`. The maintainer decided them on 2026-12-22, and moved heavy from high to the root's effort on 2026-12-26:
+Claude Code sets a model and an effort for each tier, and a role takes those of its tier. They are `TIER_MODELS` and `TIER_EFFORTS` in `pkg/core/src/domain/route.ts`. The maintainer decided on 2026-12-29 that there are two, where there were three:
 
 | Tier    | Model and effort | Index (E13) | Plan cost per task (E2) |
 | ------- | ---------------- | ----------- | ----------------------- |
-| light   | Sonnet 5.6, low  | 52.5 est.   | $0.0066                 |
-| default | Opus 5.6, low    | 63.5 est.   | $0.0124                 |
-| heavy   | Opus 5.6, medium | 63.7 est.   | $0.0139                 |
+| default | Sonnet 5.6, low  | 52.5 est.   | $0.0066                 |
+| heavy   | Opus 5.6, low    | 63.5 est.   | $0.0124                 |
 
-**Why these models.** Haiku 5.5 left the tiers. At xhigh, its best effort below max, it has an estimated 37.9 for $0.0142, so Sonnet 5.6 at low is 14.6 points better for less than half the cost. Opus 5.6 at low is 1.1 points above Sonnet 5.6 at xhigh (62.4 for $0.0337) at 0.4 times the cost, so the default tier runs Opus too. Default and heavy differ only in effort.
+**Why these models.** Haiku 5.5 left the tiers. At xhigh, its best effort below max, it has an estimated 37.9 for $0.0142, so Sonnet 5.6 at low is 14.6 points better for less than half the cost. Opus 5.6 at low is 1.1 points above Sonnet 5.6 at xhigh (62.4 for $0.0337) at 0.4 times the cost, so the heavy tier runs Opus.
 
-**Why these efforts.** Light and default start at the cheapest effort and step up only while a step buys at least the model's best rate of points per dollar. That gives low for both. A test holds these two to the computation below.
+**Why these efforts.** A tier starts at the cheapest effort and steps up only while a step buys at least the model's best rate of points per dollar. That gives low for both. A test holds these two to the computation below.
 
-**Heavy follows the root.** It runs at the effort setup writes for the root on the same model, so the two move together. The rule for it, the cheapest effort within 2 points of the best, would pick high: Opus has 65.9 at xhigh, 64.5 at high and 63.7 at medium. The maintainer took medium, because it costs 26% less a task than high for 0.8 points of an estimated index.
+**Two tiers instead of three.** Up to 0.6.17 default ran Opus at low, heavy Opus at medium, and a third tier, light, ran Sonnet at low. Opus at medium has 63.7 for $0.0139 against 63.5 for $0.0124 at low, so heavy came down to low and was the same as default. The cheaper model took the name default, so that it is what comes first.
 
 **How far to trust this:**
 
 - **The index is estimated.** The 5.6 models have a published Terminal-Bench score at max only and no SWE-Atlas-QnA score, so both are filled in from AA's scores, brought to the publishers' scale ([E13](#e13-the-index-at-every-effort-estimates-marked)). FrontierCode is measured at every effort.
 - **Haiku's cost moved.** It rose 12 to 15 times between 2026-12-14 and 2026-12-22, and the page gives no reason. At API prices Haiku still costs about half of what Sonnet at low does for a FrontierCode task. The comparison holds on a plan, not on an API bill.
-- **The arena boards have few 5.6 rows.** Opus 5.6 is at high on WebDev (1861) and Task Outcome (1469) and at medium on the two text boards. Sonnet 5.6 is at max on Task Outcome (1395) and at medium on the text boards. None is at the effort the light and default tiers run, so the tiers rest on the coding index and not on these boards.
+- **The arena boards have few 5.6 rows.** Opus 5.6 is at high on WebDev (1861) and Task Outcome (1469) and at medium on the two text boards. Sonnet 5.6 is at max on Task Outcome (1395) and at medium on the text boards. None is at the effort the tiers run, so the tiers rest on the coding index and not on these boards.
 
 <!-- generated:efforts start -->
 
@@ -132,33 +131,31 @@ Claude Code sets a model and an effort for each tier, and a role takes those of 
 
 | Tier    | Model  | Effort | Derived | Rule                                                                                                         |
 | ------- | ------ | ------ | ------- | ------------------------------------------------------------------------------------------------------------ |
-| light   | sonnet | low    | low     | step up while a step buys at least 7,947 index points per dollar, the model's own best (low to medium 1,630) |
-| default | opus   | low    | low     | step up while a step buys at least 5,139 index points per dollar, the model's own best (low to medium 126)   |
-| heavy   | opus   | medium | high    | index best 65.9 est.; within 2 of it: high 64.5 est., xhigh 65.9 est.; cheapest high                         |
+| default | sonnet | low    | low     | step up while a step buys at least 7,947 index points per dollar, the model's own best (low to medium 1,630) |
+| heavy   | opus   | low    | low     | step up while a step buys at least 5,139 index points per dollar, the model's own best (low to medium 126)   |
 
-| Tier    | Roles                                                                                                                                                                               |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| light   | Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation, Reviewer.audit                                                            |
-| default | Explorer.trace, Librarian.research, Worker.implementation, Worker.integration, Worker.debugging, Worker.visual, Reviewer.visual, Reviewer.code, Reviewer.testing, Reviewer.artifact |
-| heavy   | Reviewer.security                                                                                                                                                                   |
+| Tier    | Roles                                                                                                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| default | Explorer.map, Explorer.lookup, Librarian.lookup, Librarian.research, Worker.mechanical, Worker.operations, Worker.validation, Reviewer.audit                                       |
+| heavy   | Explorer.trace, Worker.implementation, Worker.integration, Worker.debugging, Worker.visual, Reviewer.visual, Reviewer.code, Reviewer.testing, Reviewer.security, Reviewer.artifact |
 
 <!-- generated:efforts end -->
 
-`Reviewer.audit` is on light, because read-only checks against stated requirements are bounded work. `Reviewer.security` is on heavy, because a miss costs the most. Otherwise the root picks heavy for work that is open-ended, where a miss is costly or where an attempt fell short.
+`Reviewer.audit` is on default, because read-only checks against stated requirements are bounded work, and so is `Librarian.research`, whose sources can be opened. `Explorer.trace` is on heavy: on questions about code (SWE-Atlas-QnA, AA's run) Sonnet at low has 48.39 and Opus at low 59.95. The root moves default work up where an attempt fell short.
 
 ### The root's effort
 
-You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `pkg/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the rule of the heavy tier says:
+You choose the root's model, and setup writes an effort for each (`ROOT_EFFORTS` in `pkg/core/src/domain/route.ts`). That is the maintainer's choice, not a result of the data. For comparison, this is what the cheapest effort within 2 points of the best is:
 
 <!-- generated:root start -->
 
-| Model             | low                      | medium                   | high                    | xhigh                   | max (never chosen)      | Heavy rule picks | Setup writes |
-| ----------------- | ------------------------ | ------------------------ | ----------------------- | ----------------------- | ----------------------- | ---------------- | ------------ |
-| Claude Fable 5.2  | 57.9 est. at $0.0760177  | 63.1 est. at $0.092987   | 66.3 est. at $0.223639  | 67.7 est. at $0.370382  | 65.95 at $0.664039      | high             | high         |
-| Claude Opus 5.6   | 63.5 est. at $0.0123537  | 63.7 est. at $0.0138883  | 64.5 est. at $0.0188191 | 65.9 est. at $0.0297595 | 65.9 est. at $0.0987475 | high             | medium       |
-| Claude Sonnet 5.6 | 52.5 est. at $0.00660548 | 56.1 est. at $0.00880005 | 57.7 est. at $0.0169188 | 62.4 est. at $0.0337495 | 62.9 est. at $0.0945586 | xhigh            | xhigh        |
-| Claude Opus 5.5   | 31.5 est. at $0.0101598  | 52.5 est. at $0.0254075  | 53.8 est. at $0.036358  | 61.3 est. at $0.0645552 | 63.51 at $0.10665       | xhigh            | high         |
-| Claude Sonnet 5.5 | 25.0 est. at $0.00746325 | 32.3 est. at $0.0111784  | 41.4 est. at $0.0235106 | 54.9 est. at $0.0586832 | 60.12 at $0.145414      | xhigh            | xhigh        |
+| Model             | low                      | medium                   | high                    | xhigh                   | max (never chosen)      | Near-tie rule picks | Setup writes |
+| ----------------- | ------------------------ | ------------------------ | ----------------------- | ----------------------- | ----------------------- | ------------------- | ------------ |
+| Claude Fable 5.2  | 57.9 est. at $0.0760177  | 63.1 est. at $0.092987   | 66.3 est. at $0.223639  | 67.7 est. at $0.370382  | 65.95 at $0.664039      | high                | high         |
+| Claude Opus 5.6   | 63.5 est. at $0.0123537  | 63.7 est. at $0.0138883  | 64.5 est. at $0.0188191 | 65.9 est. at $0.0297595 | 65.9 est. at $0.0987475 | high                | medium       |
+| Claude Sonnet 5.6 | 52.5 est. at $0.00660548 | 56.1 est. at $0.00880005 | 57.7 est. at $0.0169188 | 62.4 est. at $0.0337495 | 62.9 est. at $0.0945586 | xhigh               | xhigh        |
+| Claude Opus 5.5   | 31.5 est. at $0.0101598  | 52.5 est. at $0.0254075  | 53.8 est. at $0.036358  | 61.3 est. at $0.0645552 | 63.51 at $0.10665       | xhigh               | high         |
+| Claude Sonnet 5.5 | 25.0 est. at $0.00746325 | 32.3 est. at $0.0111784  | 41.4 est. at $0.0235106 | 54.9 est. at $0.0586832 | 60.12 at $0.145414      | xhigh               | xhigh        |
 
 <!-- generated:root end -->
 
@@ -179,15 +176,15 @@ The two levels failed on different cases, one run each, and both failed two runs
 
 On native Codex the file of an agent (`agents/holyagent-<tier>-<kind>.toml`) fixes its model and effort, and one file serves several roles. So each agent runs the row of one role in the first table of the [per-role records](#per-role-records): the role that makes up most of its work. No number here is new. The files use the model names of Pi, on the assumption that Codex has the same ones, because the catalog we checked lists no models.
 
-| Agents                                               | Model and effort | Row used                                                                                                            | Why                                                                                                                       |
-| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `light-reader`, `light-writer`                       | Astra, medium    | `Explorer.lookup`, `Worker.mechanical`                                                                              | 35.30 on FrontierCode for $0.0229892, which is 1,536 points per dollar. No step up buys as much (medium to high buys 178) |
-| The `default` and `heavy` readers and writers        | Astra, xhigh     | `Reviewer.code` and `Reviewer.security` for the readers, `Worker.implementation` and `Worker.debugging` for writers | [The maintainer's choice](#gpt-63-astra), with the effort from FrontierCode                                               |
-| The `default` and `heavy` visual ones and inspectors | Astra, xhigh     | `Worker.visual`, `Reviewer.visual`                                                                                  | The best routed model on E5 (1936) and E9 (1361), with the effort from FrontierCode                                       |
+| Agents                               | Model and effort | Row used                                 | Why                                                                                                       |
+| ------------------------------------ | ---------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| The `default` reader and writer      | GPT-6.2 Sol, low | `Explorer.lookup`, `Worker.mechanical`   | The best value on FrontierCode over the index floor: 33.14 for $0.00983, which is 3,372 points per dollar |
+| The `heavy` reader and writer        | Astra, medium    | `Reviewer.code`, `Worker.implementation` | [The maintainer's choice](#gpt-63-astra): 35.30 for $0.0229892                                            |
+| The `heavy` visual one and inspector | Astra, medium    | `Worker.visual`, `Reviewer.visual`       | The best routed model on E5 (1936) and E9 (1361); the effort is the tier's                                |
 
-**`default` and `heavy` run the same on Codex for now.** The table has nothing above `xhigh`, because `max` is never chosen, so there is no stronger row for `heavy` to take. The two names stay apart, so that `heavy` can move when the evidence separates them.
+**`default` and `heavy` differ in model and in effort on Codex.** GPT-6.2 Sol runs at low and Astra at medium.
 
-**One role runs on another row than on Pi.** `Reviewer.audit` goes to `light-reader`, as on Claude Code, and so to Astra at medium. On Pi each launch names its model and effort, so it keeps its own row there.
+**One role runs on another row than on Pi.** `Reviewer.audit` goes to `default-reader`, as on Claude Code, and so to GPT-6.2 Sol at low. On Pi each launch names its model and effort, so it keeps its own row there.
 
 **The root-only mode is different.** This optional mode (`CODEX_ROOT_ONLY_MODEL` and `CODEX_ROOT_ONLY_EFFORT`) runs `gpt-6.1-sol` at `xhigh`. Its audited catalog, 0.172.0, lists GPT-6.1 Sol and not Astra, and the catalog shipped with 0.177.0 is the same file. The one shipped with 0.180.0 lists Astra, so the mode can move to it once that release is audited ([Codex setup](../../pkg/integrations/codex/README.md)). GPT-6.1 Sol has an index of 57.18 at max, the best of the models that catalog lists and that have one.
 
@@ -198,14 +195,14 @@ On native Codex the file of an agent (`agents/holyagent-<tier>-<kind>.toml`) fix
 
 ## GPT-6.3 Astra
 
-GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs every role on Codex: the root and all specialists on Pi's `openai-codex` provider, and every agent on [native Codex](#native-codex). It is the only tier of 6.3.
+GPT-6.3 Astra (`gpt-6.3-astra`, released 2026-12-11) runs the root on Pi's `openai-codex` provider and the heavy tier there and on [native Codex](#native-codex). Default work runs GPT-6.2 Sol. It is the only tier of 6.3.
 
-**One model is the maintainer's choice.** The rules need an index at max, and Astra has none, because Scale has not published its SWE-Atlas-QnA score. The arena boards support the choice: at max, Astra leads every routed model on WebDev (1936), Task Outcome (1503), Vision (1361), Creative Writing (1547) and Text Coding (1584). On Task Outcome its interval overlaps that of Opus 5.6.
+**The model is the maintainer's choice.** The rules need an index at max, and Astra has none, because Scale has not published its SWE-Atlas-QnA score. The arena boards support the choice: at max, Astra leads every routed model on WebDev (1936), Task Outcome (1503), Vision (1361), Creative Writing (1547) and Text Coding (1584). On Task Outcome its interval overlaps that of Opus 5.6.
 
 **The effort is the data's.** FrontierCode gives 35.30 at medium, 39.34 at high and 43.90 at xhigh.
 
-- **Every role but the light ones runs at xhigh.** The cheapest effort within 2 points of the best is xhigh itself.
-- **The light roles run at medium.** It is the best value of the efforts a route may run. Astra at low costs about a third of that, less than Terra at medium ($0.00778082 against $0.00909235), but the [thinking floor](#thinking-floor) excludes it.
+- **The heavy tier runs at medium, the maintainer's choice of 2026-12-29.** It has 35.30 on FrontierCode for $0.0230. The cheapest effort within 2 points of the best is xhigh, with 43.90 for $0.0644, and the root keeps it.
+- **The default tier runs GPT-6.2 Sol at low, by a choice of the same day.** It has 33.14 for $0.0098. Astra at low has 18.29 for $0.0078, about half the quality for a fifth less. AA's index has the two closer, 37.16 against 34.36, in the same order.
 
 What is known about it, all from the refresh of 2026-12-29:
 
@@ -223,7 +220,7 @@ What is known about it, all from the refresh of 2026-12-29:
 - **Pi 1.10.0 or later.** The 1.8.0 catalog does not list it, and the check at launch then says the model is missing. Update Pi, or name another model for the role in `pi.routes`.
 - **Codex CLI 0.177.0 or later** for native Codex, because the agent files name the model.
 
-It gets the instructions of the `gpt-6.3` family. A `pi.routes` row that still names a GPT-6.2 model runs Astra.
+It gets the instructions of the `gpt-6.3` family. A `pi.routes` row that still names `gpt-6.2` or `gpt-6.2-astra` runs Astra.
 
 ## Kimi K3.2 Flash
 
@@ -271,7 +268,7 @@ Roles: Worker.visual, Reviewer.visual.
 Roles: Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, Worker.operations, Worker.validation.
 
 1. MiniMax: Maintainer (2) cheap work goes to MiniMax M3.1 Flash first. E5, E7, E8: M3.1 Flash is below GLM-5.3-Flash on WebDev (1582 against 1612) and Task Outcome (1048 against 1077) and above it on Steering (1056 against 1030): mixed
-2. Codex: E12, E2, E4: GPT-6.3 Astra medium FrontierCode 35.3 (1 of 3 components) / $0.0229892 = 1,536 points per dollar, the best level a route may run; E1: its two published components alone put its index at max at 37.43 or more, over the floor of 30, and GPT-6 Luna's is 29.57, below it
+2. Codex: E12, E2, E4: GPT-6.2 Sol low FrontierCode 33.14 (1 of 3 components) / $0.00982668 = 3,372 points per dollar, against 2,351 for GPT-6.3 Astra at low; E1: its index at max is 55.52, over the floor of 30, and GPT-6 Luna's is 29.57, below it
 3. Z.ai: E2: MyPriors GLM-5.3-Flash $0.21 per task at max against Kimi K3.2 Flash $1.09
 4. Kimi: E2: MyPriors Kimi K3.2 Flash $0.53 per task at high, the level its rows run at, the dearest flash model with a published cost
 5. OpenCode Go: E3: MyPriors plan value, OpenCode Go 1.8x against Token Plan Plus 5.6x and Kimi Pro 7.8x, with the same models behind it
@@ -298,7 +295,7 @@ Roles: Explorer.trace, Worker.implementation, Worker.integration, Worker.debuggi
 
 <!-- generated:orders end -->
 
-An Assignment that needs the screen needs a model that can see, whichever provider runs it. On Codex that is Astra, as for every role (`screenRoute`).
+An Assignment that needs the screen needs a model that can see, whichever provider runs it. On Codex that is Astra, whatever model the role has (`screenRoute`).
 
 ## Per-role records
 
@@ -315,50 +312,50 @@ The `fast` profile follows from these rows. It moves heavy specialists to the pr
 
 #### Pi, provider `openai-codex`, whose rows native Codex's profiles run too, one for each base agent
 
-| Role                  | Model         | Effort | Boards       | Quality                                               | Cost                    | Arithmetic                                  |
-| --------------------- | ------------- | ------ | ------------ | ----------------------------------------------------- | ----------------------- | ------------------------------------------- |
-| root                  | gpt-6.3-astra | xhigh  | E7, E8       | E7 (max) 1503; E8 none                                | E2 $0.0644184 at xhigh  | n/a                                         |
-| Explorer.map          | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Explorer.lookup       | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Explorer.trace        | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Librarian.lookup      | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Librarian.research    | gpt-6.3-astra | xhigh  | E10          | E10 (max) 1547                                        | E2 $0.0644184 at xhigh  | n/a                                         |
-| Worker.mechanical     | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Worker.implementation | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Worker.integration    | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Worker.operations     | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Worker.validation     | gpt-6.3-astra | medium | E1, E12      | E1 none; E12 35.3 (1 of 3 components)                 | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $ |
-| Worker.debugging      | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Worker.visual         | gpt-6.3-astra | xhigh  | E5, E6, E9   | E5 (max) 1936; E6 none; E9 (max) 1361                 | E2 $0.0644184 at xhigh  | n/a                                         |
-| Reviewer.visual       | gpt-6.3-astra | xhigh  | E5, E6, E9   | E5 (max) 1936; E6 none; E9 (max) 1361                 | E2 $0.0644184 at xhigh  | n/a                                         |
-| Reviewer.code         | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Reviewer.testing      | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Reviewer.audit        | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Reviewer.security     | gpt-6.3-astra | xhigh  | E1, E12, E11 | E1 none; E12 43.9 (1 of 3 components); E11 (max) 1584 | E2 $0.0644184 at xhigh  | FrontierCode 43.9 / 0.0644184 = 681 per $   |
-| Reviewer.artifact     | gpt-6.3-astra | xhigh  | E10          | E10 (max) 1547                                        | E2 $0.0644184 at xhigh  | n/a                                         |
+| Role                  | Model         | Effort | Boards       | Quality                                                  | Cost                    | Arithmetic                                    |
+| --------------------- | ------------- | ------ | ------------ | -------------------------------------------------------- | ----------------------- | --------------------------------------------- |
+| root                  | gpt-6.3-astra | xhigh  | E7, E8       | E7 (max) 1503; E8 none                                   | E2 $0.0644184 at xhigh  | n/a                                           |
+| Explorer.map          | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Explorer.lookup       | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Explorer.trace        | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Librarian.lookup      | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Librarian.research    | gpt-6.2-sol   | low    | E10          | E10 none                                                 | E2 $0.00982668 at low   | n/a                                           |
+| Worker.mechanical     | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Worker.implementation | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Worker.integration    | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Worker.operations     | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Worker.validation     | gpt-6.2-sol   | low    | E1, E12      | E1 55.52 at max; E12 33.14 (1 of 3 components)           | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Worker.debugging      | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Worker.visual         | gpt-6.3-astra | medium | E5, E6, E9   | E5 (max) 1936; E6 none; E9 (max) 1361                    | E2 $0.0229892 at medium | n/a                                           |
+| Reviewer.visual       | gpt-6.3-astra | medium | E5, E6, E9   | E5 (max) 1936; E6 none; E9 (max) 1361                    | E2 $0.0229892 at medium | n/a                                           |
+| Reviewer.code         | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Reviewer.testing      | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Reviewer.audit        | gpt-6.2-sol   | low    | E1, E12, E11 | E1 55.52 at max; E12 33.14 (1 of 3 components); E11 none | E2 $0.00982668 at low   | FrontierCode 33.14 / 0.00982668 = 3,372 per $ |
+| Reviewer.security     | gpt-6.3-astra | medium | E1, E12, E11 | E1 none; E12 35.3 (1 of 3 components); E11 (max) 1584    | E2 $0.0229892 at medium | FrontierCode 35.3 / 0.0229892 = 1,536 per $   |
+| Reviewer.artifact     | gpt-6.3-astra | medium | E10          | E10 (max) 1547                                           | E2 $0.0229892 at medium | n/a                                           |
 
 #### Claude Code (the root is the session's own model, outside the table)
 
-| Role                  | Model  | Effort | Boards | Quality       | Cost                    | Arithmetic                                      |
-| --------------------- | ------ | ------ | ------ | ------------- | ----------------------- | ----------------------------------------------- |
-| Explorer.map          | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Explorer.lookup       | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Explorer.trace        | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Librarian.lookup      | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Librarian.research    | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Worker.mechanical     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Worker.implementation | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Worker.integration    | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Worker.operations     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Worker.validation     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Worker.debugging      | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Worker.visual         | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Reviewer.visual       | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Reviewer.code         | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Reviewer.testing      | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
-| Reviewer.audit        | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low   | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
-| Reviewer.security     | opus   | medium | E13    | E13 63.7 est. | E2 $0.0138883 at medium | Index 63.7 est. / 0.0138883 = 4,585 est. per $  |
-| Reviewer.artifact     | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low    | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Role                  | Model  | Effort | Boards | Quality       | Cost                  | Arithmetic                                      |
+| --------------------- | ------ | ------ | ------ | ------------- | --------------------- | ----------------------------------------------- |
+| Explorer.map          | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Explorer.lookup       | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Explorer.trace        | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Librarian.lookup      | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Librarian.research    | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Worker.mechanical     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Worker.implementation | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Worker.integration    | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Worker.operations     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Worker.validation     | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Worker.debugging      | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Worker.visual         | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Reviewer.visual       | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Reviewer.code         | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Reviewer.testing      | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Reviewer.audit        | sonnet | low    | E13    | E13 52.5 est. | E2 $0.00660548 at low | Index 52.5 est. / 0.00660548 = 7,947 est. per $ |
+| Reviewer.security     | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
+| Reviewer.artifact     | opus   | low    | E13    | E13 63.5 est. | E2 $0.0123537 at low  | Index 63.5 est. / 0.0123537 = 5,139 est. per $  |
 
 #### Pi, provider `minimax`
 
@@ -471,16 +468,16 @@ The ranking wins in each of these. They are listed so you can see where the data
 7. **Kimi below GLM-5.4 where the ranking says nothing.** For K3.1 Pro, E6 and E8 agree, and E5 and E7 are level. K3.2 Flash is above GLM-5.4 on E5 and E7, so for the engineering roles the data would put Kimi first.
 8. **K3.1 Pro for visual work on Kimi.** K3.2 Flash is above it on WebDev (1773 against 1683). E9 has only K3.2 Flash, and E6 only K3.1 Pro.
 
-**Also open.** On Codex, the best measured index at max is GPT-6.2 Astra with 58.02, then GPT-6.1 Sol with 57.18. No route runs GPT-6.2: its rows stay because the estimates of E13 are fitted on them.
+**Also open.** On Codex, the best measured index at max is GPT-6.2 Astra with 58.02, then GPT-6.1 Sol with 57.18. No route runs GPT-6.2 Astra: its rows stay because the estimates of E13 are fitted on them.
 
 ## Settled defaults
 
 These choices were open, and the recommended option was taken for each:
 
 - **The numbers of the rules:** a floor of 30 on the index at max, and a near-tie of 2 points of index or FrontierCode, or arena intervals that overlap.
-- **Light roles on Codex run Astra at medium**, not Luna, which is below the floor.
+- **Codex runs GPT-6.2 Sol at low and Astra at medium**, not Luna, which is below the floor.
 - **MiniMax, Kimi, Z.ai and OpenCode Go keep their efforts**, up to the ceiling, because no cost is published for them.
-- **`fast` has no flash model on Codex.** Heavy specialists stay on Astra, one effort down, because one model runs all work there.
+- **`fast` has no flash model on Codex.** Heavy specialists stay on Astra, one effort down, because default work has the only cheaper model and those are the ones it must not fall to.
 - **The screen route uses Astra** on Codex. Pi's catalog lists its image input, and E9 has it first.
 - **MyPriors' general score never places a provider.**
 

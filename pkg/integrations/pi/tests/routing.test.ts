@@ -54,7 +54,7 @@ test("explicit fallback remains available when native exposure is unknown or dis
   expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "default-writer")?.block).toBe(
     true,
   )
-  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "light-reader")).toBeUndefined()
+  expect(refuseUnassignedWebTool({ toolName: "moonshot_search" }, "default-reader")).toBeUndefined()
 })
 
 const launchFixture = async () => {
@@ -215,7 +215,7 @@ test("provider MCP servers register for the roles granted them, with the key var
   expect(JSON.stringify(registered)).not.toContain("zai-test")
 
   registered.length = 0
-  const visual = registerProviderServers(register as never, "default-inspector-screen", all, env)
+  const visual = registerProviderServers(register as never, "heavy-inspector-screen", all, env)
   expect(visual.registered).toEqual(["holyagent_minimax", "holyagent_zai_vision"])
 
   expect(registerProviderServers(register as never, undefined, all, env).registered).toEqual([])
@@ -225,7 +225,7 @@ test("provider MCP servers register for the roles granted them, with the key var
 
   const missing = registerProviderServers(
     register as never,
-    "light-reader",
+    "default-reader",
     [MINIMAX_MCP_SERVER],
     {},
   )

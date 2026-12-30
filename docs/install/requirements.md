@@ -32,7 +32,7 @@ Install your host's current stable release if you do not have one yet, and updat
 
 - **Pi:** the extension checks for the features it needs at startup and stays inactive if one is missing. Two providers need a newer Pi for their default models: Kimi K3.2 Flash needs Pi 1.12.0 and GPT-6.3 Astra needs Pi 1.10.0.
 - **Claude Code:** requires [2.1.295 or later](#claude-code-version).
-- **Codex:** setup checks that your Codex CLI includes its marketplace and plugin commands. Every specialist runs GPT-6.3 Astra, which requires Codex CLI 0.177.0 or later. Three optional setup features (`--root-only-catalog`, repairing old defaults, and new-profile prompts) require stable Codex 0.172.0 or later ([Codex startup guide](../../pkg/integrations/codex/README.md)).
+- **Codex:** setup checks that your Codex CLI includes its marketplace and plugin commands. The `heavy` specialists run GPT-6.3 Astra, which requires Codex CLI 0.177.0 or later. Three optional setup features (`--root-only-catalog`, repairing old defaults, and new-profile prompts) require stable Codex 0.172.0 or later ([Codex startup guide](../../pkg/integrations/codex/README.md)).
 
 ## Claude Code version
 
@@ -45,7 +45,7 @@ Install or update Claude Code to 2.1.295 or later ([Anthropic's setup guide](htt
 | Shorthand `attribution: false` (setup writes the object form)        | 2.1.281                     |
 | Per-model `autoCompactWindow` in `modelSettings` (100000 to 1000000) | 2.1.288                     |
 
-- **Models:** the root agent and the `default` and `heavy` specialists use Claude Code's `opus` alias, while `light` specialists use `sonnet`. On Claude Code 2.1.354 (observed 2026-12-21), those aliases resolve to Opus 5.6 and Sonnet 5.6 on the Anthropic API; earlier versions resolve to 5.5.
+- **Models:** the root agent and the `heavy` specialists use Claude Code's `opus` alias, while `default` specialists use `sonnet`. On Claude Code 2.1.354 (observed 2026-12-21), those aliases resolve to Opus 5.6 and Sonnet 5.6 on the Anthropic API; earlier versions resolve to 5.5.
 - **Workflows:** workflow support depends on your plan and Claude Code settings. Setting `enableWorkflows: false`, `disableWorkflows: true`, or `CLAUDE_CODE_DISABLE_WORKFLOWS=1` turns workflows off, and HolyAgent's `plan` command recommends direct specialist launches instead ([cache and workflows](../reference/cache-and-workflows.md)).
 - **Root agent:** because Claude Code is retiring plugin-set default agents, setup writes `agent: "holyagent:holyagent"` to your settings whenever `agent` is unset. You can also [start the root by name](claude-code.md#start-the-root-by-name).
 

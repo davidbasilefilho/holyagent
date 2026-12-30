@@ -122,7 +122,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
       expect(screen["model"], roleTask).toBe("openai-codex/gpt-6.3-astra")
       expect(["medium", "high", "xhigh", "max"], roleTask).toContain(String(screen["effort"]))
     }
-    // The light specialists stay at medium; an effort above medium stays.
+    // Default specialists, which run lower, come up to medium.
     const lookup = data(
       await cli(
         ["assignment", "dispatch"],
@@ -138,7 +138,7 @@ describe("dispatching a screen Assignment under the pi host", () => {
         PI,
       ),
     )
-    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "xhigh" })
+    expect(visual).toMatchObject({ model: "openai-codex/gpt-6.3-astra", effort: "medium" })
   })
 
   test("the brief file holds the screen line and the screen agent in its role line", async () => {
@@ -245,11 +245,11 @@ describe("recording the launch of a screen Assignment", () => {
       expect(await recorded(true, right), right).toBeUndefined()
   })
 
-  test("accepts a plain Assignment launched as its old role name or any base agent of its kind, namespaced or not, and refuses another kind", async () => {
+  test("accepts a plain Assignment launched as its old role name or any base agent of its kind (one of an old tier too), namespaced or not, and refuses another kind", async () => {
     // The Assignment is Worker.implementation, a writer: the root may launch it on any tier.
     for (const right of [
-      "default-writer",
       "light-writer",
+      "default-writer",
       "heavy-writer",
       "holyagent:default-writer",
       "holyagent:heavy-writer",
@@ -259,15 +259,15 @@ describe("recording the launch of a screen Assignment", () => {
     for (const wrong of [
       "default-reader",
       "heavy-reader",
-      "default-visual",
-      "holyagent:light-reader",
+      "heavy-visual",
+      "holyagent:default-reader",
       "holyagent:reviewer-code",
       "holyagent:light-visual",
     ]) {
       const error = await recorded(undefined, wrong)
       expect(error, wrong).toBeInstanceOf(AgentMismatch)
       expect(error).toMatchObject({
-        expected: "light-writer or default-writer or heavy-writer",
+        expected: "default-writer or heavy-writer",
       })
     }
   })

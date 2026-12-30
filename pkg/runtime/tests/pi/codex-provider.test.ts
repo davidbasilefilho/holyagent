@@ -25,7 +25,7 @@ describe("the Codex route table", () => {
     })
     expect(routeModel(config, "Worker.debugging").spec).toBe("openai-codex/gpt-6.3-astra:high")
     expect(routeModel(config, "root").spec).toBe("openai-codex/gpt-6.1-terra:xhigh")
-    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.3-astra:xhigh")
+    expect(routeModel(config, "Reviewer.security").spec).toBe("openai-codex/gpt-6.3-astra:medium")
   })
 })
 

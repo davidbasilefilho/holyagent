@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test"
 
-import type { RouteKey } from "@holyagent/core/config/schema.ts"
 import {
   BASE_AGENTS,
   ROOT_EFFORTS,
@@ -11,11 +10,8 @@ import {
 import { CODEX_ROUTES } from "@holyagent/core/pi/codex/routes.ts"
 import * as evidence from "@holyagent/core/pi/role-evidence.ts"
 import {
-  type CostEffort,
-  derivedEffort,
   effortChoice,
   indexAtLeast,
-  LIGHT_ROLES,
   MODEL_NAME,
   pointsPerDollar,
   QUALITY_FLOOR,
@@ -112,42 +108,44 @@ describe("docs/reference/routing-evidence.md", () => {
   })
 })
 
-describe("the Codex rows follow the stated rules over the collected data", () => {
-  const astra = "GPT-6.3 Astra"
-
-  test("a light role takes the best FrontierCode points per dollar among runnable levels of models above the index floor", () => {
+describe("the Codex rows", () => {
+  test("GPT-6.2 Sol at low has the best FrontierCode points per dollar among runnable levels of models above the index floor", () => {
     const candidates = Object.values(MODEL_NAME)
       .filter((name) => evidence.DATASET[name]?.harness === "Codex")
       .filter((name) => (indexAtLeast(name) ?? 0) >= QUALITY_FLOOR)
       .flatMap((name) =>
-        efforts.map((effort) => ({ name, effort, value: pointsPerDollar(name, effort) })),
+        (["low", ...efforts] as const).map((effort) => ({
+          name,
+          effort,
+          value: pointsPerDollar(name, effort),
+        })),
       )
       .filter((candidate) => candidate.value !== undefined)
       .toSorted((a, b) => (b.value ?? 0) - (a.value ?? 0))
-    expect(candidates[0]).toMatchObject({ name: astra, effort: "medium" })
+    expect(candidates[0]).toMatchObject({ name: "GPT-6.2 Sol", effort: "low" })
     // GPT-6 Luna has better value, and the floor is what keeps it out.
     expect(indexAtLeast("GPT-6 Luna")).toBeLessThan(QUALITY_FLOOR)
-    for (const key of LIGHT_ROLES)
-      expect(CODEX_ROUTES[key]).toEqual({ model: "gpt-6.3-astra", thinking: "medium" })
   })
 
-  test("every row runs GPT-6.3 Astra at the effort the evidence derives for the role", () => {
-    for (const [key, { model, thinking }] of Object.entries(CODEX_ROUTES)) {
-      expect(model, key).toBe("gpt-6.3-astra")
-      expect(derivedEffort(key as RouteKey, astra), key).toBe(thinking as CostEffort)
-    }
+  test("the default tier runs GPT-6.2 Sol at low and the heavy one GPT-6.3 Astra at medium", () => {
+    expect(CODEX_ROUTES.root).toEqual({ model: "gpt-6.3-astra", thinking: "xhigh" })
+    for (const { roleTask, tier } of ROUTES)
+      expect(CODEX_ROUTES[roleTask], roleTask).toEqual(
+        tier === "default"
+          ? { model: "gpt-6.2-sol", thinking: "low" }
+          : { model: "gpt-6.3-astra", thinking: "medium" },
+      )
   })
 })
 
 describe("the Claude Code tiers follow the index per effort", () => {
-  test("light and default start at the effort the evidence derives for their model, and heavy at the root's", () => {
-    for (const tier of ["light", "default"] as const)
+  test("each tier starts at the effort the evidence derives for its model", () => {
+    for (const tier of ["default", "heavy"] as const)
       expect(
-        tierChoice(tier, MODEL_NAME[TIER_MODELS[tier]] ?? "")?.effort as string | undefined,
+        tierChoice(MODEL_NAME[TIER_MODELS[tier]] ?? "")?.effort as string | undefined,
         tier,
       ).toBe(TIER_EFFORTS[tier])
-    expect(TIER_EFFORTS).toEqual({ light: "low", default: "low", heavy: "medium" })
-    expect(TIER_EFFORTS.heavy).toBe(ROOT_EFFORTS["claude-opus-5-6"])
+    expect(TIER_EFFORTS).toEqual({ default: "low", heavy: "low" })
   })
 
   test("an arena board that measured two efforts of a model decides before FrontierCode", () => {

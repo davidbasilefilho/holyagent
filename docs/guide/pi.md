@@ -4,7 +4,7 @@ On [Pi](https://pi.dev), HolyAgent installs as an npm Pi package (`holyagent`) t
 
 ## How Pi compares with Claude Code
 
-You get the same root workflow, ten tiered specialists, CLI, and `.holyagent/` task records. The main differences come from how Pi runs:
+You get the same root workflow, six tiered specialists, CLI, and `.holyagent/` task records. The main differences come from how Pi runs:
 
 | Area               | Claude Code                                       | Pi                                                                                        |
 | ------------------ | ------------------------------------------------- | ----------------------------------------------------------------------------------------- |

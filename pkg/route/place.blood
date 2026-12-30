@@ -165,14 +165,14 @@ pub struct Chosen { pub host: AgentHost, pub place: Option<Place>, pub reason: s
 
 /// The place of `places` that is best for `role`, or the session's own provider when none has room.
 priv fn best_place(places: Vec<Place>, role: state.RoleTask, session: AgentHost) -> Chosen {
-    let is_light = role.tier() == .Light
+    let is_small = role.tier() == .Default
     let own = session.driver()
-    let open = [place.clone() for place in places if place.room.takes == .Any || (is_light && place.room.takes == .Small)]
-    if is_light { open.sort_by { a, b => by_room(a, b, own) } } else { open.sort_by { a, b => by_rank(a, b, own) } }
+    let open = [place.clone() for place in places if place.room.takes == .Any || (is_small && place.room.takes == .Small)]
+    if is_small { open.sort_by { a, b => by_room(a, b, own) } } else { open.sort_by { a, b => by_rank(a, b, own) } }
     let .Some(best) = open.get_cloned(0) else { return Chosen { host: session, place: .None, reason: "no plan has room for this work" } }
     let is_passed_over = open.any { other => other.doubt(own) == 0 && other.rank < best.rank }
-    let reason = if is_light && best.room.pace.is_none() { "small work goes to the plan with the most left" }
-        else if is_light { "small work goes to the plan with the most room for its pace" }
+    let reason = if is_small && best.room.pace.is_none() { "small work goes to the plan with the most left" }
+        else if is_small { "small work goes to the plan with the most room for its pace" }
         else if !is_passed_over { "this work goes to who does it best among those with room" }
         else if best.is_ahead() { "every plan with room is ahead of its pace, so this goes to the one least ahead" }
         else { "the better-ranked plan is ahead of its pace, so this goes to the next one with room" }

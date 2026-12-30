@@ -1,7 +1,7 @@
 import { join } from "node:path"
 
 import { PROVIDER_ROUTES, profileRoute, type PiProvider } from "@holyagent/core/config/schema.ts"
-import { BASE_AGENTS, RoleTask, ROUTES, Tier } from "@holyagent/core/domain/route.ts"
+import { BASE_AGENT_ALIASES, BASE_AGENTS, RoleTask, Tier } from "@holyagent/core/domain/route.ts"
 import { T3_DRIVERS, T3_MODELS, T3_OTHER_MODELS } from "@holyagent/core/domain/t3.ts"
 import { DOMAIN_ORDER, ROLE_DOMAIN } from "@holyagent/core/pi/domains.ts"
 import { PROVIDERS } from "@holyagent/core/pi/provider.ts"
@@ -70,7 +70,7 @@ const others = Object.entries(T3_OTHER_MODELS).map(
 )
 
 const ownAgents = [
-  ...new Set([...BASE_AGENTS.map(({ name }) => name), ...ROUTES.map(({ agent }) => agent)]),
+  ...new Set([...BASE_AGENTS.map(({ name }) => name), ...Object.keys(BASE_AGENT_ALIASES)]),
 ].toSorted()
 
 const firstPass = byRole((role) => {

@@ -1079,7 +1079,7 @@ describe("the Agent tool", () => {
       "",
       "default-writer-screen-screen",
       "screen",
-      "light-reader-screens",
+      "default-reader-screens",
     ]) {
       const result = refuseNonSpecialist({ toolName: AGENT_TOOL, input: { subagent_type: type } })
       expect(result?.block).toBe(true)
@@ -1136,7 +1136,7 @@ describe("the SubagentWorkflow tool", () => {
       workflowScript(undefined),
       workflowScript("default-writer", undefined),
       workflowScript("general-purpose"),
-      workflowScript("light-reader-screens"),
+      workflowScript("default-reader-screens"),
       workflowScript("holyagent:default-writer"),
       `${META}const type = 'default-writer'\nreturn await agent('x', { agentType: type })`,
     ]
@@ -1148,7 +1148,7 @@ describe("the SubagentWorkflow tool", () => {
   })
 
   test("any input but script and args is refused, though the script alone would pass", async () => {
-    const script = workflowScript("light-reader")
+    const script = workflowScript("default-reader")
     expect(await refusedWorkflow({ script, args: { entries: [] } })).toBeUndefined()
     for (const extra of [
       { name: "saved" },
@@ -1675,13 +1675,13 @@ describe("the root's excluded tools", () => {
       else expect(replies).toEqual(name.startsWith("moonshot_") ? blocked : [undefined])
     }
     const librarian = await run(healthy("/missing"), {
-      sessionName: "light-reader#a1b2c3d4",
+      sessionName: "default-reader#a1b2c3d4",
       activeTools: ["moonshot_search", "moonshot_fetch"],
     })
     for (const name of ["moonshot_search", "moonshot_fetch"])
       expect(await librarian.api.emit("tool_call", call(name))).toEqual([undefined])
     const unavailable = await run(healthy("/missing"), {
-      sessionName: "light-reader#a1b2c3d4",
+      sessionName: "default-reader#a1b2c3d4",
       activeTools: [],
       startOnly: true,
     })
@@ -1977,7 +1977,7 @@ describe("under T3 Code", () => {
   })
 
   test("a child keeps its tools and is not refused its calls", async () => {
-    const { api } = await t3("full-access", { sessionName: "default-inspector#a1b2c3d4" })
+    const { api } = await t3("full-access", { sessionName: "heavy-inspector#a1b2c3d4" })
     expect(api.toolSets).toEqual([])
     expect(await api.emit("tool_call", call("mcp__t3-code__delegate_task"))).toEqual([undefined])
   })
@@ -2139,11 +2139,11 @@ describe("under the Codex provider", () => {
   test("a specialist that writes gets apply_patch beside the tools it has; the others and the root do not", async () => {
     const tools = ["read", "write", "edit", "bash", "apply_patch"]
     for (const [name, expected] of [
-      ["light-writer", ["read", "write", "bash", "apply_patch"]],
       ["default-writer", ["read", "write", "bash", "apply_patch"]],
-      ["default-visual", ["read", "write", "bash", "apply_patch"]],
-      ["light-reader", undefined],
-      ["default-inspector", undefined],
+      ["heavy-writer", ["read", "write", "bash", "apply_patch"]],
+      ["heavy-visual", ["read", "write", "bash", "apply_patch"]],
+      ["default-reader", undefined],
+      ["heavy-inspector", undefined],
     ] as const) {
       const { api } = await run(codexConfig(), {
         sessionName: `${name}#a1b2c3d4`,
@@ -2189,7 +2189,7 @@ describe("under the Codex provider", () => {
     const again = await failed.api.emit("before_agent_start", { prompt: "next", systemPrompt: "x" })
     expect(again.find((result) => result !== undefined)).toBeUndefined()
     // A specialist that never had apply_patch, and the root, hear nothing about it.
-    for (const sessionName of ["light-reader#a1b2c3d4", undefined]) {
+    for (const sessionName of ["default-reader#a1b2c3d4", undefined]) {
       const other = await run(codexConfig(), {
         ...(sessionName === undefined ? {} : { sessionName }),
         activeTools: ["read"],
@@ -2356,7 +2356,7 @@ describe("the MCP servers of the screen capability", () => {
   })
 
   test("a headless screen specialist registers holyagent's browser-server, which runs the browser-use server, from the home folder", async () => {
-    const [server] = await registered("default-visual-headless-screen#a1b2c3d4", {
+    const [server] = await registered("heavy-visual-headless-screen#a1b2c3d4", {
       env: { ...DISPLAY, HOME: "/home/neutral" },
     })
     expect(server?.name).toBe("browser_use")
@@ -2410,7 +2410,7 @@ describe("the MCP servers of the screen capability", () => {
 
   test("with no Bun and no Node (Pi runs on Bun) no server is registered and the specialist is told why", async () => {
     const { api, delivered } = await run(configWith({}), {
-      sessionName: "default-visual-headless-screen#a1b2c3d4",
+      sessionName: "heavy-visual-headless-screen#a1b2c3d4",
       env: DISPLAY,
       bunSearch: NO_BUN,
     })
@@ -2432,7 +2432,7 @@ describe("the MCP servers of the screen capability", () => {
       const env: Record<string, string> = { ...T3_HOSTED }
       await run(configWith({}), { env, mode: "rpc", startOnly: true })
       const { api, delivered } = await run(configWith({}), {
-        sessionName: "default-visual-headless-screen#a1b2c3d4",
+        sessionName: "heavy-visual-headless-screen#a1b2c3d4",
         env,
         mode: "print",
       })
@@ -2443,7 +2443,7 @@ describe("the MCP servers of the screen capability", () => {
     test("a specialist of a root T3 does not host registers browser-use and is refused T3's preview tools, T3's variables or not", async () => {
       const env: Record<string, string> = { ...T3_HOSTED }
       await run(configWith({}), { env, mode: "print", startOnly: true })
-      const { api } = await started("default-visual-headless-screen", env, "print")
+      const { api } = await started("heavy-visual-headless-screen", env, "print")
       expect(api.mcpServers.map((server) => server.name)).toEqual(["browser_use"])
       expect(
         await api.emit("tool_call", {
@@ -2466,7 +2466,7 @@ describe("the MCP servers of the screen capability", () => {
   })
 
   test("with the MCP extension off no server is registered, in either form, and the specialist is told", async () => {
-    for (const name of ["default-visual-screen", "default-visual-headless-screen"]) {
+    for (const name of ["heavy-visual-screen", "heavy-visual-headless-screen"]) {
       const { api, delivered } = await run(configWith({ mcp: false }), {
         sessionName: `${name}#a1b2c3d4`,
         env: DISPLAY,
@@ -2502,7 +2502,7 @@ describe("T3's preview tools for a screen specialist", () => {
     for (const env of [{}, { DISPLAY: ":0" }, T3_ENV]) {
       // An env with T3's variables but a mode that is not RPC is not T3's host either.
       const { api } = await run(healthy("/missing"), {
-        sessionName: "default-visual-screen#a1b2c3d4",
+        sessionName: "heavy-visual-screen#a1b2c3d4",
         env,
         mode: "print",
         startOnly: true,
@@ -2520,7 +2520,7 @@ describe("T3's preview tools for a screen specialist", () => {
     const env: Record<string, string> = { ...T3_ENV }
     await run(healthy("/missing"), { env, mode: "rpc", startOnly: true })
     const { api } = await run(healthy("/missing"), {
-      sessionName: "default-visual-screen#a1b2c3d4",
+      sessionName: "heavy-visual-screen#a1b2c3d4",
       env,
       mode: "print",
       startOnly: true,
@@ -2531,13 +2531,13 @@ describe("T3's preview tools for a screen specialist", () => {
 
   test("the gate is for screen specialists: another session, and another tool, pass", async () => {
     const { api } = await run(healthy("/missing"), {
-      sessionName: "default-visual#a1b2c3d4",
+      sessionName: "heavy-visual#a1b2c3d4",
       env: {},
       startOnly: true,
     })
     expect(await api.emit("tool_call", call("mcp__t3-code__preview_open"))).toEqual([undefined])
     const screen = await run(healthy("/missing"), {
-      sessionName: "default-visual-headless-screen#a1b2c3d4",
+      sessionName: "heavy-visual-headless-screen#a1b2c3d4",
       env: {},
       startOnly: true,
     })

@@ -23,17 +23,17 @@ describe("what a launch ran as", () => {
     expect(ran("default-writer", "Worker.implementation")).toEqual({
       tier: "default",
       kind: "writer",
-      model: "opus",
+      model: "sonnet",
       effort: "low",
     })
     expect(ran("holyagent:heavy-writer", "Worker.implementation")).toEqual({
       tier: "heavy",
       kind: "writer",
       model: "opus",
-      effort: "medium",
+      effort: "low",
     })
-    expect(ran("holyagent:light-reader", "Explorer.lookup")).toEqual({
-      tier: "light",
+    expect(ran("holyagent:default-reader", "Explorer.lookup")).toEqual({
+      tier: "default",
       kind: "reader",
       model: "sonnet",
       effort: "low",
@@ -42,19 +42,19 @@ describe("what a launch ran as", () => {
 
   test("a role-named agent is the route's tier and kind, at the tier's effort", () => {
     expect(launchProfile(writer, { type: "worker-implementation", host: "claude" })).toEqual({
-      tier: "default",
+      tier: "heavy",
       kind: "writer",
       model: "opus",
       effort: "low",
     })
     // On Pi the name gives the tier and kind only: the tier's model is Claude Code's.
     expect(launchProfile(writer, { type: "worker-implementation", host: "pi" })).toEqual({
-      tier: "default",
+      tier: "heavy",
       kind: "writer",
       host: "pi",
     })
     expect(launchProfile(routeFor("Explorer.map"), { type: "explorer-map" })).toMatchObject({
-      tier: "light",
+      tier: "default",
       kind: "reader",
       model: "sonnet",
     })

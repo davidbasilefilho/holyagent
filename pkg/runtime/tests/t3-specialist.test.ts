@@ -105,7 +105,7 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
   expect(target).toEqual({ model: "claude-sonnet-5-6", options: { effort: "low" } })
   // A T3 Code specialist on a provider with HolyAgent hooks gets only the role line.
   expect(prompt.split("\n")).toHaveLength(1)
-  expect(prompt).toBe(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
+  expect(prompt).toBe(`Role: Explorer.lookup (holyagent:default-reader). Assignment: ${id}.`)
   await cli(
     "assignment",
     "record",
@@ -113,11 +113,11 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
     "--agent",
     child,
     "--type",
-    "light-reader",
+    "default-reader",
     "--effort=medium",
   )
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
-    launch: { model: "sonnet", effort: "medium", tier: "light" },
+    launch: { model: "sonnet", effort: "medium", tier: "default" },
   })
 
   expect(await claude("session-start", { source: "startup" })).toBe("")
@@ -128,22 +128,22 @@ test("a dispatched Claude Code thread works as its specialist and its last messa
     hook_event_name: "UserPromptSubmit",
     prompt: received(prompt),
   })
-  expect(first).toContain("/plugin/agents/light-reader.md")
-  expect(first).toContain(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
+  expect(first).toContain("/plugin/agents/default-reader.md")
+  expect(first).toContain(`Role: Explorer.lookup (holyagent:default-reader). Assignment: ${id}.`)
   expect(first).toContain("Objective: Find it")
   // Same folder as the Assignment's work tree: no Work tree line.
   expect(first).not.toContain("Work tree:")
   expect(first).not.toContain("# T3 Code")
   // Must not overwrite the effort that the root recorded.
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
-    launch: { model: "sonnet", effort: "medium", tier: "light" },
+    launch: { model: "sonnet", effort: "medium", tier: "default" },
   })
   for (const tool of ["Agent", "mcp__t3-code__delegate_task", "AskUserQuestion", "Edit"])
     expect(await use(tool), tool).toContain('"permissionDecision":"deny"')
   expect(await use("Bash")).toBe("")
   // A compaction drops the first message, so the thread is told the rules and brief again.
   const compacted = await claude("session-start", { source: "compact" })
-  expect(compacted).toContain("light-reader.md")
+  expect(compacted).toContain("default-reader.md")
   expect(compacted).toContain("Objective: Find it")
   expect(compacted).not.toContain("Work tree:")
 
@@ -161,7 +161,7 @@ test("a Claude Code specialist thread starting in another project gets the brief
   const child = `thread:delegated-task:command%3Amcp%3A${crypto.randomUUID()}%3Adelegate-task`
   try {
     const { id, prompt } = await dispatch()
-    expect(prompt).toBe(`Role: Explorer.lookup (holyagent:light-reader). Assignment: ${id}.`)
+    expect(prompt).toBe(`Role: Explorer.lookup (holyagent:default-reader). Assignment: ${id}.`)
     const childEnv = {
       ...base,
       CLAUDE_CODE_ENTRYPOINT: "t3-code",
@@ -183,7 +183,7 @@ test("a Claude Code specialist thread starting in another project gets the brief
     expect(first).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
     expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
       agent: child,
-      launch: { model: "sonnet", effort: "low", tier: "light" },
+      launch: { model: "sonnet", effort: "low", tier: "default" },
     })
     // Resume from that other project delivers the brief with Work tree again.
     const resumed = await hook("session-start", { source: "resume" })
@@ -200,15 +200,15 @@ test("an agy specialist with the plugin gets a one-line prompt, receives the bri
   try {
     await turned({ antigravity: true, codex: false })
     const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
-    await Bun.write(join(folder, agents, "holyagent-light-reader.md"), "rules")
+    await Bun.write(join(folder, agents, "holyagent-default-reader.md"), "rules")
     await Bun.write(join(folder, agents, "../plugin.json"), '{"version":"0.6.5"}')
     await Bun.write(
-      join(folder, "plugin/agents/holyagent-light-reader.md"),
+      join(folder, "plugin/agents/holyagent-default-reader.md"),
       "---\nname: x\n---\n\n# Reader",
     )
     const { id, prompt } = await dispatch("--provider", "agy")
     expect(prompt.split("\n")).toHaveLength(1)
-    expect(prompt).toBe(`Role: Explorer.lookup (holyagent-light-reader). Assignment: ${id}.`)
+    expect(prompt).toBe(`Role: Explorer.lookup (holyagent-default-reader). Assignment: ${id}.`)
     const lastUserInput = `<user_request>\n${received(prompt)}\n</user_request>`
     // From another project: receives the brief with the Work tree line.
     const start = await agy("agy-session-start", { cwd: other, lastUserInput })
@@ -217,7 +217,7 @@ test("an agy specialist with the plugin gets a one-line prompt, receives the bri
     expect(start).toContain(`Work tree: ${folder} — stay in it and use absolute paths.`)
     // The thread recorded itself.
     expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
-      launch: { host: "agy", tier: "light", kind: "reader" },
+      launch: { host: "agy", tier: "default", kind: "reader" },
     })
     // From the Assignment's work tree (e.g., on resume): omits Work tree line.
     const same = await agy("agy-session-start", { cwd: folder })
@@ -275,13 +275,13 @@ test("an Assignment dispatched to another provider runs as its specialist on agy
   expect(prompt).toContain(`holyagent-cli assignment brief ${id}`)
   await Bun.write(join(folder, "plugin/agents/holyagent.md"), "---\nname: x\n---\n\n# Root")
   await Bun.write(
-    join(folder, "plugin/agents/holyagent-light-reader.md"),
+    join(folder, "plugin/agents/holyagent-default-reader.md"),
     "---\nname: x\n---\n\n# Reader",
   )
   const lastUserInput = `<user_request>\n${received(prompt)}\n</user_request>\n\nMore`
   const start = await agy("agy-session-start", { lastUserInput })
   expect(decode(await cli("assignment", "show", id, "--full"))).toMatchObject({
-    launch: { host: "agy", model: "gemini-helium", tier: "light" },
+    launch: { host: "agy", model: "gemini-helium", tier: "default" },
   })
   expect(start).toContain("# Reader")
   expect(start).not.toContain("# Root")
@@ -400,7 +400,7 @@ posix(
     // `agy` is offered once HolyAgent is set up in the folder T3 Code runs it on.
     expect(left(await dispatch())).toEqual({ claude: "30%", "pi/zai": "80%" })
     const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
-    for (const agent of ["light-reader", "default-reader"])
+    for (const agent of ["default-reader", "heavy-reader"])
       await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
 
     const small = await dispatch()
@@ -410,7 +410,7 @@ posix(
       provider: "pi/zai",
       target: { driverKind: "pi", model: "zai/glm-5.3-flash" },
     })
-    expect(small.prompt).toContain("/plugin/agents/light-reader.md")
+    expect(small.prompt).toContain("/plugin/agents/default-reader.md")
 
     const judged = ["--role-task", "Reviewer.code"]
     expect((await dispatch(...judged)).provider).toBe("claude")
@@ -436,7 +436,7 @@ test("dispatch weighs use against reset for small and judged work", async () => 
   const min = 60_000
   const at = (ms: number) => new Date(Date.now() + ms).toISOString()
   const agents = `.t3/userdata/providers/antigravity/${"a".repeat(64)}/config/plugins/holyagent/agents`
-  for (const agent of ["light-reader", "default-reader"])
+  for (const agent of ["default-reader", "heavy-reader"])
     await Bun.write(join(folder, agents, `holyagent-${agent}.md`), "rules")
   await turned({ antigravity: true, codex: false })
 

@@ -78,11 +78,10 @@ describe("the fast profile moves specialists, never the root", () => {
   })
 })
 
-describe("c16: no Pi or Codex route uses low thinking", () => {
-  const levels = ["off", "minimal", "low"]
-
-  test("no table row, profile or screen route of any provider is below medium", async () => {
+describe("c16: only Codex's specialists use low thinking", () => {
+  test("no table row, profile or screen route is below medium, or below low on Codex", async () => {
     for (const provider of PiProvider.literals) {
+      const levels = provider === "openai-codex" ? ["off", "minimal"] : ["off", "minimal", "low"]
       for (const [key, row] of Object.entries(PROVIDER_ROUTES[provider])) {
         expect(levels).not.toContain(row.thinking)
         expect(key.length).toBeGreaterThan(0)

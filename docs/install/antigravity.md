@@ -45,7 +45,7 @@ mise settings add trusted_config_paths <projects-dir>
 
 ## Models
 
-Pick **Gemini Neon** for your main conversation (`agy --agent holyagent --model gemini-4-neon`, or switch with `/model`). HolyAgent runs `light` and `default` specialists on Gemini Helium (`model: pro`), while `heavy` specialists inherit your main conversation's model ([model details](../../pkg/integrations/agy/README.md#models)). For multi-hour or stuck tasks, switch your conversation to Gemini Carbon with `/model`; `heavy` specialists will inherit Carbon as well.
+Pick **Gemini Neon** for your main conversation (`agy --agent holyagent --model gemini-4-neon`, or switch with `/model`). HolyAgent runs `default` specialists on Gemini Helium (`model: pro`), while `heavy` specialists inherit your main conversation's model ([model details](../../pkg/integrations/agy/README.md#models)). For multi-hour or stuck tasks, switch your conversation to Gemini Carbon with `/model`; `heavy` specialists will inherit Carbon as well.
 
 ## Update and uninstall
 

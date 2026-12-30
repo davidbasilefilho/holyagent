@@ -116,7 +116,7 @@ priv struct RoleView {
 @derive(std.Json)
 priv struct LaunchView {
     @std.Json(omit_empty)
-    tier: Option<state.Tier>,
+    tier: Option<state.RecordedTier>,
     @std.Json(omit_empty)
     kind: Option<state.AgentKind>,
     @std.Json(omit_empty)
@@ -161,7 +161,7 @@ priv struct AssignmentView {
     @std.Json(omit_empty)
     launch: Option<std.json.Value>,
     @std.Json(omit_empty)
-    dispatched_tier: Option<state.Tier>,
+    dispatched_tier: Option<state.RecordedTier>,
     @std.Json(omit_empty)
     raise_reason: Option<str>,
     @std.Json(omit_empty)

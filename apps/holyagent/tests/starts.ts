@@ -115,7 +115,7 @@ const WORK = {
     model: "opus",
     effort: "low",
   }),
-  b5: specialist({ agentId: "t", host: "codex", tier: "light", kind: "reader" }),
+  b5: specialist({ agentId: "t", host: "codex", tier: "default", kind: "reader" }),
   b6: specialist({ agentId: "x".repeat(100), host: "pi", model: "openai/gpt" }),
   b7: { state: "Succeeded", result: "done" },
   b8: { state: "Ready", specialist: undefined, intentRevision: 2 },

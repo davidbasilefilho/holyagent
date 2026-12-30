@@ -132,17 +132,16 @@ export const driverOf = (host: AgentHost): string => (host === "pi" ? "pi" : T3_
 /** The model of each tier as T3 Code's catalog names it. */
 export const T3_MODELS: Readonly<Record<"claude" | "agy", Readonly<Record<Tier, string>>>> = {
   claude: {
-    light: "claude-sonnet-5-6",
-    default: "claude-opus-5-6",
+    default: "claude-sonnet-5-6",
     heavy: "claude-opus-5-6",
   },
   // The models the agent files of the `agy` plugin run on, which cannot name them.
-  agy: { light: "gemini-helium", default: "gemini-helium", heavy: "gemini-4-neon" },
+  agy: { default: "gemini-helium", heavy: "gemini-4-neon" },
 }
 
 /**
  * The models of a provider that may have a limit apart from the one of {@link T3_MODELS}, so that
- * work can go on there. None for light work, which a cheaper model does.
+ * work can go on there. None for default work, which a cheaper model does.
  */
 export const T3_OTHER_MODELS: Readonly<
   Partial<
@@ -155,7 +154,6 @@ export const T3_OTHER_MODELS: Readonly<
   >
 > = {
   agy: {
-    default: [{ family: "claude", model: "claude-opus-5-5" }],
     heavy: [{ family: "claude", model: "claude-opus-5-5" }],
   },
 }

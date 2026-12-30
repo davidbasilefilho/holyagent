@@ -4,7 +4,7 @@ HolyAgent matches every specialist task to a model and reasoning effort that fit
 
 ## Tiers and kinds
 
-Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist agents built from four **kinds** (which tools they get) and up to three **tiers** (how hard they think).
+Every integration (Claude Code, Pi, Codex, and `agy`) shares six base specialist agents built from four **kinds** (which tools they get) and two **tiers** (which model does the work).
 
 | Kind        | What tools it has                                                    |
 | ----------- | -------------------------------------------------------------------- |
@@ -13,25 +13,24 @@ Every integration (Claude Code, Pi, Codex, and `agy`) shares ten base specialist
 | `visual`    | Writer tools plus browser, desktop, and device simulator tools       |
 | `inspector` | Read files plus browser, desktop, and device tools; no edit or shell |
 
-| Tier      | Claude Code default | Best suited for                                                                           |
-| --------- | ------------------- | ----------------------------------------------------------------------------------------- |
-| `light`   | Sonnet at `low`     | Bounded, easy-to-verify work: lookups, mechanical edits, builds, and captures             |
-| `default` | Opus at `low`       | Ordinary work needing judgment: implementation, debugging, reviews, research, visual work |
-| `heavy`   | Opus at `medium`    | High-stakes or subtle work: cross-cutting bugs, security reviews, hard trade-offs         |
+| Tier      | Claude Code default | Best suited for                                                                                                                                 |
+| --------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default` | Sonnet at `low`     | Settled work whose result is easy to check: lookups, research, mechanical edits, code the brief leaves nothing to decide in, builds, validation |
+| `heavy`   | Opus at `low`       | Work that needs judgment: other implementation, debugging, tracing, visual work, reviews, security                                              |
 
-`visual` and `inspector` have no `light` tier. Agent names are `holyagent:<tier>-<kind>` on Claude Code, `<tier>-<kind>` on Pi, and `holyagent-<tier>-<kind>` on Codex and `agy`; the Assignment brief tells the specialist its specific role. Visual reviews (`Reviewer.visual`) always run as an `inspector` so the reviewer cannot edit the files it is judging. A new `Worker.implementation` draft dispatched without `--decides` moves to `Worker.mechanical` (`light`) and prints why; pass `--decides "<what to judge>"` to keep `default` and append that text to the brief's objective.
+`visual` and `inspector` have only the `heavy` tier. Versions up to 0.6.17 had a third tier, `light`, which ran what `default` runs now; old records still show it. Agent names are `holyagent:<tier>-<kind>` on Claude Code, `<tier>-<kind>` on Pi, and `holyagent-<tier>-<kind>` on Codex and `agy`; the Assignment brief tells the specialist its specific role. Visual reviews (`Reviewer.visual`) always run as an `inspector` so the reviewer cannot edit the files it is judging. A new `Worker.implementation` draft dispatched without `--decides` moves to `Worker.mechanical` (`default`) and prints why; pass `--decides "<what to judge>"` to run it on `heavy` and append that text to the brief's objective.
 
 A dispatch also says how long the work should take: the number given with `--minutes <n>`, or one from past work. That is the middle time of the last 20 finished Assignments of the same role task plus a quarter, once at least 5 have finished; before that there is no aim. The `aim` line of the answer says where the number came from. The brief then carries that aim and the time it is read, and `assignment close` prints how long the work took beside it. The aim stops nothing: a specialist that needs longer reports what is done and what is left instead of rushing.
 
 ### How tiers map on Pi, Codex, and `agy`
 
-- **Pi:** the Assignment's role selects the model and thinking level from [`pi.routes`](settings.md#provider-and-models) or the [provider's default table](pi-providers.md#routing). Escalating to `heavy` steps thinking up one level.
-- **Codex:** each `agents/holyagent-<agent>.toml` file fixes its model and effort (GPT-6.3 Astra, at `medium` for `light` and at `xhigh` for every other agent). Because Codex cannot strip edit tools from subagents, readers and inspectors are read-only by instruction, and inspectors keep a shell.
-- **`agy`:** `light` and `default` run Gemini Helium (`model: pro`), while `heavy` inherits your main conversation's model (`model: inherit`, typically Gemini Neon or Carbon; [details](../../pkg/integrations/agy/README.md#models)). Inspectors keep a shell so they can read their brief.
+- **Pi:** the Assignment's role selects the model and thinking level from [`pi.routes`](settings.md#provider-and-models) or the [provider's default table](pi-providers.md#routing). The tier only says how the work is sorted.
+- **Codex:** each `agents/holyagent-<agent>.toml` file fixes its model and effort (GPT-6.2 Sol at `low` for `default`, GPT-6.3 Astra at `medium` for `heavy`). Because Codex cannot strip edit tools from subagents, readers and inspectors are read-only by instruction, and inspectors keep a shell.
+- **`agy`:** `default` runs Gemini Helium (`model: pro`), while `heavy` inherits your main conversation's model (`model: inherit`, typically Gemini Neon or Carbon; [details](../../pkg/integrations/agy/README.md#models)). Inspectors keep a shell so they can read their brief.
 
 ### Stepping up to `heavy`
 
-Only security reviews (`Reviewer.security`) start at `heavy` by default. If the root wants to escalate another Assignment above its recommended tier, it records why first with `holyagent-cli assignment raise <id> --reason "<why>"`. Launching without recording a reason still works, but adds a reminder; both the recommended tier and launched tier are saved on the Assignment ([Who did the work](state.md#who-did-the-work)).
+Lookups, maps, research, mechanical edits, operations, validation and audits start at `default`; everything that judges starts at `heavy`. If the root wants to move a `default` Assignment up, it records why first with `holyagent-cli assignment raise <id> --reason "<why>"`. Launching without recording a reason still works, but adds a reminder; both the recommended tier and launched tier are saved on the Assignment ([Who did the work](state.md#who-did-the-work)).
 
 ## Changing models and profiles
 

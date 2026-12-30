@@ -201,7 +201,7 @@ describe("the hooks", () => {
     }
     for (const tool of tools.refused) {
       expect(hostMatches(matcher, tool), tool).toBe(true)
-      expect(specialistDenial("holyagent:light-reader", tool), tool).toBeDefined()
+      expect(specialistDenial("holyagent:default-reader", tool), tool).toBeDefined()
     }
     for (const tool of tools.free) {
       expect(hostMatches(matcher, tool), tool).toBe(false)

@@ -40,7 +40,7 @@ priv fn unrecorded_launch(context: Context, row: state.Assignment) -> Option<sta
     let tier: Option<state.Tier> = .None
     if found.kind is .Some(name) {
         let agent = if name.starts_with("holyagent:") { name[10..].clone() } else { name.clone() }
-        for each in [state.Tier.Light, .Default, .Heavy] { if agent == "${state.word_of(each)}-${state.word_of(kind)}" { tier = .Some(each) } }
+        for each in [state.Tier.Default, .Heavy] { if agent == "${state.word_of(each)}-${state.word_of(kind)}" { tier = .Some(each) } }
         if tier.is_none() { fail NotHere {} }
     }
     let ran_on = tier ?? row.role_task.tier()
@@ -52,7 +52,7 @@ priv fn unrecorded_launch(context: Context, row: state.Assignment) -> Option<sta
     .Some(state.Launch {
         agent_id: found.agent, host: .None, model: .Some(model)
         effort: .Some(if EFFORTS.any({ level => level == effort }) { effort } else { ran_on.effort() })
-        tier, kind: if tier.is_some() { .Some(kind) } else { .None }
+        tier: if tier is .Some(each) { .Some(each.recorded()) } else { .None }, kind: if tier.is_some() { .Some(kind) } else { .None }
     })
 }
 

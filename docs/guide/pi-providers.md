@@ -19,15 +19,16 @@ Here is the default model and thinking level for each role and provider. You can
 | Role                                                                                 | Kimi              | Codex                  | MiniMax                     | Z.ai                 | OpenCode Go                 |
 | ------------------------------------------------------------------------------------ | ----------------- | ---------------------- | --------------------------- | -------------------- | --------------------------- |
 | Root                                                                                 | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Worker.implementation, .integration, .debugging                                      | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` xhigh          | `glm-5.4` high       | `minimax-m4` xhigh          |
-| Reviewer.code, .security                                                             | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` xhigh          | `glm-5.4` high       | `glm-5.4` high              |
-| Reviewer.testing, .audit                                                             | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
-| Explorer.trace                                                                       | `k3.2-flash` high | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Librarian.research                                                                   | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
-| Reviewer.artifact                                                                    | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
-| Worker.visual                                                                        | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` medium         | `glm-5.4` high       | `minimax-m4` medium         |
-| Reviewer.visual                                                                      | `k3.1-pro` high   | `gpt-6.3-astra` xhigh  | `MiniMax-M4` medium         | `glm-5.4` high       | `glm-5.4` high              |
-| Explorer.map, .lookup; Librarian.lookup; Worker.mechanical, .operations, .validation | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M3.1-Flash` medium | `glm-5.3-flash` high | `minimax-m3.1-flash` medium |
+| Worker.implementation, .integration, .debugging                                      | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M4` xhigh          | `glm-5.4` high       | `minimax-m4` xhigh          |
+| Reviewer.code, .security                                                             | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M4` xhigh          | `glm-5.4` high       | `glm-5.4` high              |
+| Reviewer.testing                                                                     | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Reviewer.audit                                                                       | `k3.2-flash` high | `gpt-6.2-sol` low      | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.trace                                                                       | `k3.2-flash` high | `gpt-6.3-astra` medium | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Librarian.research                                                                   | `k3.1-pro` high   | `gpt-6.2-sol` low      | `MiniMax-M4` high           | `glm-5.4` high       | `minimax-m4` high           |
+| Reviewer.artifact                                                                    | `k3.1-pro` high   | `gpt-6.3-astra` medium | `MiniMax-M4` high           | `glm-5.4` high       | `glm-5.4` high              |
+| Worker.visual                                                                        | `k3.1-pro` high   | `gpt-6.3-astra` medium | `MiniMax-M4` medium         | `glm-5.4` high       | `minimax-m4` medium         |
+| Reviewer.visual                                                                      | `k3.1-pro` high   | `gpt-6.3-astra` medium | `MiniMax-M4` medium         | `glm-5.4` high       | `glm-5.4` high              |
+| Explorer.map, .lookup; Librarian.lookup; Worker.mechanical, .operations, .validation | `k3.2-flash` high | `gpt-6.2-sol` low      | `MiniMax-M3.1-Flash` medium | `glm-5.3-flash` high | `minimax-m3.1-flash` medium |
 
 - Built-in defaults never use `low` or `max` thinking ([why](../reference/routing-evidence.md#thinking-floor)). Kimi and GLM have no `medium` level in Pi, so their floor is `high`.
 - Screen Assignments under Codex run on `gpt-6.3-astra` at `medium` or higher ([Asking for a screen](screen.md#asking-for-a-screen-screen-true)).
@@ -58,7 +59,7 @@ Kimi is the default provider when `pi.providers` is unset. Setup installs the `p
 
 ## Codex (`openai-codex`)
 
-Uses your ChatGPT subscription via `/login openai-codex` with no extra Pi package. If `gpt-6.3-astra` is missing from Pi's model list, update Pi (1.10.0+ includes `gpt-6.3-astra`) or run `pi update --models`. A `pi.routes` row that still names a GPT-6.2 model runs `gpt-6.3-astra`. For web search, set `pi.features.web` to `"pi-web-kit"`.
+Uses your ChatGPT subscription via `/login openai-codex` with no extra Pi package. If `gpt-6.3-astra` is missing from Pi's model list, update Pi (1.10.0+ includes `gpt-6.3-astra`) or run `pi update --models`. A `pi.routes` row that still names `gpt-6.2` or `gpt-6.2-astra` runs `gpt-6.3-astra`. For web search, set `pi.features.web` to `"pi-web-kit"`.
 
 ### `apply_patch`
 

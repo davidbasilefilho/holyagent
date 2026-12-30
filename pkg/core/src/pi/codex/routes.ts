@@ -5,61 +5,66 @@ import { THINKING_RANK } from "../thinking.ts"
 export const CODEX_PROVIDER_ID = "openai-codex"
 
 /**
- * GPT-6.3 Astra, the model of every route: the maintainer's choice, which the data does not make
- * (docs/reference/routing-evidence.md, "GPT-6.3 Astra"). Codex runs it from CLI 0.177.0, and Pi
- * from `@earendil-works/pi-ai` 1.10.0.
+ * GPT-6.3 Astra, the model of the root and of heavy work: the maintainer's choice, which the data
+ * does not make (docs/reference/routing-evidence.md, "GPT-6.3 Astra"). Codex runs it from CLI
+ * 0.177.0, and Pi from `@earendil-works/pi-ai` 1.10.0.
  */
 export const ASTRA = "gpt-6.3-astra"
+
+/**
+ * GPT-6.2 Sol, the model of default work. At `low` it has 33.1 on FrontierCode 2.0 for $0.0098 a
+ * task on a subscription, where Astra has 18.3 for $0.0078 and needs `medium` and $0.0230 for
+ * 35.3.
+ */
+export const SOL = "gpt-6.2-sol"
 
 const choice = (model: string, thinking: Thinking): RouteChoice => ({ model, thinking })
 
 /**
- * The default route table of the Codex provider: GPT-6.3 Astra on every row, at the efforts the
- * per-role records of docs/reference/routing-evidence.md give. Every row but the light ones runs at
- * `xhigh`, which the heavy rule gives over Astra's FrontierCode 2.0 (1 of the Coding Agent Index's
- * 3 components): no lower level is inside the 2-point near-tie. The light rows run at `medium`, the
- * lowest level a route takes, since the step to `high` buys fewer points per subscription dollar
- * than `medium` itself gives.
+ * The default route table of the Codex provider, the maintainer's choice of 2026-12-29: {@link SOL}
+ * at `low` for the roles of the default tier and {@link ASTRA} at `medium` for those of the heavy
+ * one. Astra at `xhigh`, which ran the heavy roles before, has 43.9 on FrontierCode 2.0 for $0.0644
+ * a task against 35.3 for $0.0230. The root stays there.
  */
 export const CODEX_ROUTES: Readonly<Record<RouteKey, RouteChoice>> = {
   // plans, decides and makes the final pass
   root: choice(ASTRA, "xhigh"),
   // reads and reports the layout
-  "Explorer.map": choice(ASTRA, "medium"),
+  "Explorer.map": choice(SOL, "low"),
   // answers a narrow question from files
-  "Explorer.lookup": choice(ASTRA, "medium"),
+  "Explorer.lookup": choice(SOL, "low"),
   // follows one flow through the code
-  "Explorer.trace": choice(ASTRA, "xhigh"),
+  "Explorer.trace": choice(ASTRA, "medium"),
   // fetches one fact from documentation
-  "Librarian.lookup": choice(ASTRA, "medium"),
+  "Librarian.lookup": choice(SOL, "low"),
   // gathers and compares sources
-  "Librarian.research": choice(ASTRA, "xhigh"),
+  "Librarian.research": choice(SOL, "low"),
   // bounded edits with a known recipe
-  "Worker.mechanical": choice(ASTRA, "medium"),
+  "Worker.mechanical": choice(SOL, "low"),
   // writes the change that gets merged
-  "Worker.implementation": choice(ASTRA, "xhigh"),
+  "Worker.implementation": choice(ASTRA, "medium"),
   // spans several systems and contracts
-  "Worker.integration": choice(ASTRA, "xhigh"),
+  "Worker.integration": choice(ASTRA, "medium"),
   // runs commands along a documented procedure
-  "Worker.operations": choice(ASTRA, "medium"),
+  "Worker.operations": choice(SOL, "low"),
   // runs the gates and reports their output
-  "Worker.validation": choice(ASTRA, "medium"),
+  "Worker.validation": choice(SOL, "low"),
   // root-cause work
-  "Worker.debugging": choice(ASTRA, "xhigh"),
+  "Worker.debugging": choice(ASTRA, "medium"),
   // builds what a person sees and checks its render
-  "Worker.visual": choice(ASTRA, "xhigh"),
+  "Worker.visual": choice(ASTRA, "medium"),
   // judges a render
-  "Reviewer.visual": choice(ASTRA, "xhigh"),
+  "Reviewer.visual": choice(ASTRA, "medium"),
   // finds defects in the change
-  "Reviewer.code": choice(ASTRA, "xhigh"),
+  "Reviewer.code": choice(ASTRA, "medium"),
   // judges whether the tests prove the behavior
-  "Reviewer.testing": choice(ASTRA, "xhigh"),
+  "Reviewer.testing": choice(ASTRA, "medium"),
   // checks records against evidence
-  "Reviewer.audit": choice(ASTRA, "xhigh"),
+  "Reviewer.audit": choice(SOL, "low"),
   // judges trust boundaries
-  "Reviewer.security": choice(ASTRA, "xhigh"),
+  "Reviewer.security": choice(ASTRA, "medium"),
   // judges instruction text against its requirements
-  "Reviewer.artifact": choice(ASTRA, "xhigh"),
+  "Reviewer.artifact": choice(ASTRA, "medium"),
 }
 
 /** The lowest reasoning level a screen Assignment runs at under Codex. */

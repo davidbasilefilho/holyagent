@@ -42,10 +42,10 @@ describe("registering them", () => {
 
   test("only graphical visual specialists register the official desktop transport", () => {
     for (const [agent, authorized] of [
-      ["default-visual", true],
-      ["default-inspector-screen", true],
+      ["heavy-visual", true],
+      ["heavy-inspector-screen", true],
       ["default-writer-screen", false],
-      ["default-visual-headless-screen", false],
+      ["heavy-visual-headless-screen", false],
       [undefined, false],
     ] as const) {
       const { calls, register } = recorder()

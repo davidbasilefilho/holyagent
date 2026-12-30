@@ -194,7 +194,7 @@ test("the packed npm package installs distinct human and structured agent CLIs",
       codexHome: env.CODEX_HOME,
       cloudActivation: "unverified",
       steps: expect.arrayContaining([
-        expect.stringContaining("agents/holyagent-light-reader.toml"),
+        expect.stringContaining("agents/holyagent-default-reader.toml"),
       ]),
     })
     expect(toon(cloudPreview)).toMatchObject({
