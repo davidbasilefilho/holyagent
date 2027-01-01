@@ -20,8 +20,8 @@ import"./as2t3r26.js";
 import {
   CODEX_ASSET_VERSION,
   codexSkillFiles
-} from "./c164nhxc.js";
-import"./wwz4emmp.js";
+} from "./cahayfra.js";
+import"./x8hgndqa.js";
 import {
   tryPromise,
   succeed2,
