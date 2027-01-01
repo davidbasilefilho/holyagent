@@ -9,7 +9,7 @@ struct Name { name: str, scope: state.Whose }
 
 @derive(std.Json)
 @std.Json(rename_all: "camelCase")
-struct Asked { scope: Option<state.Whose>, fork: Option<bool>, admin: Option<bool>, failed: Option<str> }
+struct Asked { scope: Option<state.Whose>, fork: Option<bool>, admin: Option<bool>, private: Option<bool>, failed: Option<str> }
 
 @derive(std.Json)
 struct Saving { draft: Option<state.HillclimbDraft>, text: Option<str>, force: bool = false }
@@ -40,7 +40,7 @@ priv fn ready(move it: state.HillclimbReady) -> str {
 
 priv fn github(asked: Asked) -> Option<state.GitHubSays> {
     if asked.failed is .Some(why) { return .Some(.Nothing(why.clone())) }
-    if asked.fork is .Some(is_fork) { .Some(.Repository { is_fork, is_admin: asked.admin }) } else { .None }
+    if asked.fork is .Some(is_fork) { .Some(.Repository { is_fork, is_admin: asked.admin, is_private: asked.private }) } else { .None }
 }
 
 priv fn place_change(folder: str, home: str, name: str, input: str) -> str needs { Host } fails {

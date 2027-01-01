@@ -64,6 +64,7 @@ type Ownership = "owned" | "unowned" | "unknown"
 
 const RepoInfo = Schema.Struct({
   fork: Schema.Boolean,
+  private: Schema.optionalKey(Schema.Boolean),
   permissions: Schema.optionalKey(Schema.Struct({ admin: Schema.optionalKey(Schema.Boolean) })),
 })
 
@@ -95,14 +96,20 @@ const classifyOrigin = (raw: string | undefined): Origin => {
 /** Checks ownership with one GitHub repo call: not a fork and `permissions.admin` true is owned. */
 const checkOwnership = (
   origin: Origin,
-): Effect.Effect<{ readonly status: Ownership; readonly detail: string }, never, GitHub> => {
-  if (origin.kind === "none") return Effect.succeed({ status: "owned", detail: "no origin remote" })
+): Effect.Effect<
+  { readonly status: Ownership; readonly detail: string; readonly isPublic: boolean },
+  never,
+  GitHub
+> => {
+  if (origin.kind === "none")
+    return Effect.succeed({ status: "owned", detail: "no origin remote", isPublic: false })
   if (origin.kind === "local")
-    return Effect.succeed({ status: "owned", detail: "origin is a local path" })
+    return Effect.succeed({ status: "owned", detail: "origin is a local path", isPublic: false })
   if (origin.kind === "remote")
     return Effect.succeed({
       status: "unknown",
       detail: `origin is on ${origin.host}; ownership cannot be verified automatically`,
+      isPublic: false,
     })
   const { slug } = origin
   return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(
@@ -111,16 +118,19 @@ const checkOwnership = (
       onFailure: (error) => ({
         status: "unknown" as const,
         detail: `could not verify ownership of ${slug} (${error.reason})`,
+        isPublic: false,
       }),
       onSuccess: (repo) => {
-        if (repo.fork) return { status: "unowned" as const, detail: `${slug} is a fork` }
+        const isPublic = repo.private === false
+        if (repo.fork) return { status: "unowned" as const, detail: `${slug} is a fork`, isPublic }
         if (repo.permissions?.admin === true)
-          return { status: "owned" as const, detail: `you administer ${slug}` }
+          return { status: "owned" as const, detail: `you administer ${slug}`, isPublic }
         if (repo.permissions?.admin === false)
-          return { status: "unowned" as const, detail: `you do not own ${slug}` }
+          return { status: "unowned" as const, detail: `you do not own ${slug}`, isPublic }
         return {
           status: "unknown" as const,
           detail: `could not verify ownership of ${slug} (no permissions in answer)`,
+          isPublic,
         }
       },
     }),
@@ -188,32 +198,33 @@ const unsettledOptions = (
   branch: string,
   cloud: boolean,
   flag: string,
-): ReadonlyArray<StateModeOption> => [
-  {
-    option: `Separate branch (${branch})`,
-    leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
-    command: `holyagent-cli state mode branch${flag}`,
-  },
-  {
-    option: "Separate branch (other name)",
-    leadsTo: "Same as above on a branch name the user chooses.",
-    command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`,
-  },
-  {
-    option: "Committed with the work (work)",
-    leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
-    command: `holyagent-cli state mode work${flag}`,
-  },
-  ...(cloud
-    ? []
-    : [
-        {
-          option: "Local only (local)",
-          leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
-          command: `holyagent-cli state mode local${flag}`,
-        },
-      ]),
-]
+  isPublic: boolean,
+): ReadonlyArray<StateModeOption> => {
+  const local: StateModeOption = {
+    option: "Local only (local)",
+    leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
+    command: `holyagent-cli state mode local${flag}`,
+  }
+  const shared: ReadonlyArray<StateModeOption> = [
+    {
+      option: `Separate branch (${branch})`,
+      leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
+      command: `holyagent-cli state mode branch${flag}`,
+    },
+    {
+      option: "Separate branch (other name)",
+      leadsTo: "Same as above on a branch name the user chooses.",
+      command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`,
+    },
+    {
+      option: "Committed with the work (work)",
+      leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
+      command: `holyagent-cli state mode work${flag}`,
+    },
+  ]
+  if (cloud) return shared
+  return isPublic ? [local, ...shared] : [...shared, local]
+}
 
 /**
  * Evaluates the ordered state-mode signals for the repository `cwd` is in and returns either the
@@ -311,19 +322,27 @@ export const chooseStateMode = (
         ? "no automatic signal settled the mode; check guidance files for an independent-PR rule"
         : "no signal settled the mode"
 
+    const isPublic = ownership.isPublic
+    const recommendLocal = isPublic && !cloud
     const nextParts = [
       ...(unknown
         ? [
             `Confirm whether the user controls this repository; if not, run \`holyagent-cli state mode local${flag}\` (unless .holyagent/ is tracked)${remoteBranch ? `, and if they do, run \`holyagent-cli state mode branch${flag}\` then \`state sync\`` : tracked ? `, and if they do, run \`holyagent-cli state mode work${flag}\`` : ""}.`,
           ]
         : []),
-      "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
+      recommendLocal
+        ? "The user's words come first; otherwise ask once recommending local so task records stay off the public history, and run the command for their choice."
+        : "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
       ...(cloud
         ? [
             "In a claude.ai cloud session local records vanish with the container, so local is omitted.",
           ]
         : []),
     ]
+
+    const askPrefix = isPublic
+      ? "This repository is public, so a state branch or work mode publishes every task record and its history to everyone. "
+      : ""
 
     return {
       kind: "ask",
@@ -337,8 +356,9 @@ export const chooseStateMode = (
               ? "Read these if not already read; in a cloud session local records vanish, so still ask below."
               : `Read these if not already read; if the project asks for independent PRs from the base, run \`holyagent-cli state mode local${flag}\` with no question.`,
           }),
-      ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)",
-      options: unsettledOptions(branch, cloud, flag),
+      ask: `${askPrefix}Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)`,
+      ...(recommendLocal ? { recommend: "first" as const } : {}),
+      options: unsettledOptions(branch, cloud, flag, isPublic),
       ...(origin.kind === "none"
         ? {}
         : {

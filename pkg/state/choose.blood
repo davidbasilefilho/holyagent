@@ -4,7 +4,7 @@ namespace state
 /// What GitHub says of the repository that `origin` is, asked by the caller: `GET repos/<owner>/<name>`.
 @derive(Eq, Show)
 pub enum GitHubSays {
-    Repository { is_fork: bool, is_admin: Option<bool> }
+    Repository { is_fork: bool, is_admin: Option<bool>, is_private: Option<bool> }
     /// The request failed, and why.
     Nothing(str)
 }
@@ -99,22 +99,23 @@ pub fn repository_to_ask(folder: str) -> Option<str> needs { std.sys.Process, st
 }
 
 /// Whether the person controls the project: none when nobody can tell.
-priv fn ownership(origin: Origin, said: Option<GitHubSays>) -> (Option<bool>, str) {
+priv fn ownership(origin: Origin, said: Option<GitHubSays>) -> (Option<bool>, str, bool) {
     match origin {
-        .Missing => (.Some(true), "no origin remote")
-        .Folder => (.Some(true), "origin is a local path")
-        .Other { host } => (.None, "origin is on $host; ownership cannot be verified automatically")
+        .Missing => (.Some(true), "no origin remote", false)
+        .Folder => (.Some(true), "origin is a local path", false)
+        .Other { host } => (.None, "origin is on $host; ownership cannot be verified automatically", false)
         .GitHub { slug } => match said {
-            .Some(.Repository { is_fork, is_admin }) => {
-                if is_fork { return (.Some(false), "$slug is a fork") }
+            .Some(.Repository { is_fork, is_admin, is_private }) => {
+                let is_public = is_private is .Some(false)
+                if is_fork { return (.Some(false), "$slug is a fork", is_public) }
                 match is_admin {
-                    .Some(true) => (.Some(true), "you administer $slug")
-                    .Some(false) => (.Some(false), "you do not own $slug")
-                    .None => (.None, "could not verify ownership of $slug (no permissions in answer)")
+                    .Some(true) => (.Some(true), "you administer $slug", is_public)
+                    .Some(false) => (.Some(false), "you do not own $slug", is_public)
+                    .None => (.None, "could not verify ownership of $slug (no permissions in answer)", is_public)
                 }
             }
-            .Some(.Nothing(why)) => (.None, "could not verify ownership of $slug ($why)")
-            .None => (.None, "could not verify ownership of $slug (GitHub was not asked)")
+            .Some(.Nothing(why)) => (.None, "could not verify ownership of $slug ($why)", false)
+            .None => (.None, "could not verify ownership of $slug (GitHub was not asked)", false)
         }
     }
 }
@@ -143,31 +144,30 @@ priv fn guidance(root: str) -> Vec<str> needs { std.sys.Fs } {
     found
 }
 
-priv fn mode_options(branch: str, is_cloud: bool, flag: str) -> Vec<ModeOption> {
-    let options: Vec<ModeOption> = [
-        ModeOption {
-            option: "Separate branch ($branch)"
-            leads_to: "Shared state worktree on $branch, synced with `state sync` from every session (cloud included); never on work branches."
-            command: .Some("holyagent-cli state mode branch$flag")
-        },
-        ModeOption {
-            option: "Separate branch (other name)"
-            leads_to: "Same as above on a branch name the user chooses."
-            command: .Some("holyagent-cli state branch <name>$flag && holyagent-cli state mode branch$flag")
-        },
-        ModeOption {
-            option: "Committed with the work (work)"
-            leads_to: "Lives in .holyagent/ and `vcs commit` stages changes with work commits."
-            command: .Some("holyagent-cli state mode work$flag")
-        },
-    ]
-    if !is_cloud {
-        options.push(ModeOption {
-            option: "Local only (local)"
-            leads_to: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed."
-            command: .Some("holyagent-cli state mode local$flag")
-        })
+priv fn mode_options(branch: str, is_cloud: bool, flag: str, is_public: bool) -> Vec<ModeOption> {
+    let local = ModeOption {
+        option: "Local only (local)"
+        leads_to: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed."
+        command: .Some("holyagent-cli state mode local$flag")
     }
+    let options: Vec<ModeOption> = []
+    if !is_cloud && is_public { options.push(local.clone()) }
+    options.push(ModeOption {
+        option: "Separate branch ($branch)"
+        leads_to: "Shared state worktree on $branch, synced with `state sync` from every session (cloud included); never on work branches."
+        command: .Some("holyagent-cli state mode branch$flag")
+    })
+    options.push(ModeOption {
+        option: "Separate branch (other name)"
+        leads_to: "Same as above on a branch name the user chooses."
+        command: .Some("holyagent-cli state branch <name>$flag && holyagent-cli state mode branch$flag")
+    })
+    options.push(ModeOption {
+        option: "Committed with the work (work)"
+        leads_to: "Lives in .holyagent/ and `vcs commit` stages changes with work commits."
+        command: .Some("holyagent-cli state mode work$flag")
+    })
+    if !is_cloud && !is_public { options.push(local) }
     options
 }
 
@@ -206,7 +206,7 @@ pub fn choose_mode(
     let has_origin = origin != .Missing
     let whose = scope ?? (if has_origin { Whose.User } else { Whose.Clone })
     let flag = if whose == .Clone { " --scope clone" } else { "" }
-    let (is_own, why) = ownership(origin, github)
+    let (is_own, why, is_public) = ownership(origin, github)
     let tracked = answer(root, ["ls-files", "-z", "--", ".holyagent", ":(exclude).holyagent/config.json"])? ?? ""
     let is_tracked = !tracked.is_empty()
     if is_own is .Some(false) {
@@ -222,9 +222,14 @@ pub fn choose_mode(
         return .Record { mode: .Work, scope: whose, signal: "git already tracks state under .holyagent/", next: .None }
     }
     let is_cloud = std.sys.Env.var("CLAUDE_CODE_REMOTE") is .Some(value) && value == "true"
+    let recommends_local = is_public && !is_cloud
     let guides = if is_remote || is_tracked { [] } else { guidance(root) }
     let signal = if guides.is_empty() { "no signal settled the mode" } else { "no automatic signal settled the mode; check guidance files for an independent-PR rule" }
-    let next = "The user's words come first; otherwise ask once with no recommendation and run the command for their choice."
+    let next = if recommends_local {
+        "The user's words come first; otherwise ask once recommending local so task records stay off the public history, and run the command for their choice."
+    } else {
+        "The user's words come first; otherwise ask once with no recommendation and run the command for their choice."
+    }
     let is_unknown = is_own.is_none()
     if is_unknown {
         let more = if is_remote { "; origin holds refs/heads/$branch" } else if is_tracked { "; git tracks .holyagent/ state" } else { "" }
@@ -238,9 +243,10 @@ pub fn choose_mode(
         else { "Read these if not already read; if the project asks for independent PRs from the base, run `holyagent-cli state mode local$flag` with no question." }
     let file = if is_unknown { "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." }
         else { "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere." }
+    let ask_prefix = if is_public { "This repository is public, so a state branch or work mode publishes every task record and its history to everyone. " } else { "" }
     .Ask(ModeQuestion {
-        view, signal, check_before_asking: if guides.is_empty() { .None } else { .Some(check) }, guidance_files: guides, recommends_first: false
-        ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)"
-        options: mode_options(branch, is_cloud, flag), project_file: if has_origin { .Some(file) } else { .None }, next
+        view, signal, check_before_asking: if guides.is_empty() { .None } else { .Some(check) }, guidance_files: guides, recommends_first: recommends_local
+        ask: "${ask_prefix}Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)"
+        options: mode_options(branch, is_cloud, flag, is_public), project_file: if has_origin { .Some(file) } else { .None }, next
     })
 }

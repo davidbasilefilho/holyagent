@@ -10526,12 +10526,16 @@ var AFTER = String.raw`(?![\w-]|\.[\w-])`;
 var FACT_WORDS = {
   home: "a home folder of a person",
   email: "an email address",
-  name: "the name git has for the person here"
+  name: "the name git has for the person here",
+  secret: "a secret or credential",
+  session: "a live session or conversation identifier"
 };
 var FACT_ADVICE = {
   home: "write the path from the root of the project, or with ~ for the home folder",
   email: "leave it out, or say what the person does in the project",
-  name: 'leave it out, or write "the maintainer"'
+  name: 'leave it out, or write "the maintainer"',
+  secret: "remove it, and rotate it if it was shared",
+  session: "leave out live thread, conversation, and scratchpad identifiers"
 };
 var LISTS = {
   accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),

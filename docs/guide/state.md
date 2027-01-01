@@ -46,13 +46,13 @@ In `work` and `local` modes, `state sync` reports that nothing needs syncing and
 
 ## What stays out of shared records
 
-In the modes `branch` and `work` your records are published with the project, so HolyAgent keeps three facts about people out of the text it adds to them: a home folder (`/home/<name>/`, `/Users/<name>/`, or your own), an email address (example and no-reply addresses are fine), and the name or the email that Git has for you.
+In the modes `branch` and `work` your records are published with the project, so HolyAgent keeps five unambiguous kinds of sensitive data out of the text it adds to them: a home folder (`/home/<name>/`, `/Users/<name>/`, `/mnt/<drive>/Users/<name>/`, `<drive>:\Users\<name>\`, or your own), an email address (example and no-reply addresses are fine), the name or email that Git has for you, an unambiguous secret or credential (tokens, API keys, private key headers), and a live session, thread, conversation, or scratchpad identifier.
 
 - **Text you or an agent writes** is refused before anything is saved, with the field, the kind of fact, and what to write instead.
 - **Reports of specialists** are kept: a home folder becomes `~` and the rest a neutral word, and the answer says so.
 - **`state sync` looks once more** at the commits it is about to send, whoever wrote them, paths of operational resources included. A fact it finds becomes a neutral word, and those commits become a single one, so none of them publishes it. The answer names what it replaced.
 
-Older records that hold such a fact stay readable and editable. Records in the mode `local` and machine notes (`note add`) are never checked. Only these three facts are recognized: read records that `state mode` moves out of `local` before you send them, as they may say something else that is private.
+Older records that hold such a fact stay readable and editable. Records in the mode `local` and machine notes (`note add`) are never checked. Only these unambiguous patterns are recognized automatically: read records that `state mode` moves out of `local` before you send them, as they may say something else that is private (quotes, routine, plan use, or other projects).
 
 ## Council records
 

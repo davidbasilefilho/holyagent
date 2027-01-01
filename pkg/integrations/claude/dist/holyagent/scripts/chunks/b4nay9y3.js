@@ -7,7 +7,7 @@ import {
 import {
   cachePlace,
   copyName
-} from "./dzpn6qx3.js";
+} from "./1pphcgfe.js";
 import {
   version
 } from "./45ych0ap.js";

@@ -64,7 +64,7 @@ import {
   addAssignmentCouncilStep,
   addIntentCouncilStep,
   StateMode
-} from "./chunks/m2tnc3ne.js";
+} from "./chunks/1xkn01ch.js";
 import"./chunks/as2t3r26.js";
 import"./chunks/8w9dhenj.js";
 import {
@@ -239,11 +239,11 @@ import {
   printable,
   userApproval,
   SETTINGS_COMMANDS
-} from "./chunks/qt9ss754.js";
+} from "./chunks/40e2c1v3.js";
 import {
   agentScreen,
   describeScreen
-} from "./chunks/xvh8rfsf.js";
+} from "./chunks/kmb0kyj9.js";
 import {
   fileExists2,
   readStdin,
@@ -254,7 +254,7 @@ import {
 } from "./chunks/t4j4g0zh.js";
 import {
   screenExecution
-} from "./chunks/77ckqbh4.js";
+} from "./chunks/dx2dy310.js";
 import {
   Usage
 } from "./chunks/d72zj83a.js";
@@ -269,8 +269,8 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./chunks/a78kvpv4.js";
-import"./chunks/9h3e7h80.js";
+} from "./chunks/0873qgj8.js";
+import"./chunks/zsnh9q4h.js";
 import {
   oneLine,
   STATUS_CHARS,
@@ -280,7 +280,7 @@ import {
 import {
   cliVersion,
   shownVersion
-} from "./chunks/stsb7cya.js";
+} from "./chunks/b4nay9y3.js";
 import"./chunks/y217bqd1.js";
 import {
   savedRemoteProblem,
@@ -306,7 +306,7 @@ import {
   CLAUDE_WORDS,
   wordsFor
 } from "./chunks/wwz4emmp.js";
-import"./chunks/dzpn6qx3.js";
+import"./chunks/1pphcgfe.js";
 import {
   harnessOf,
   telemetryFolder
@@ -3182,7 +3182,7 @@ var CODEX_CLOUD_SETUP = {
         message: "Cloud profile setup requires an absolute CODEX_HOME supplied by the environment.",
         hint: "Use the environment's startup profile. Cloud setup does not fall back to a local home."
       });
-    const { codexPlan } = yield* promise(() => import("./chunks/6h32m5jg.js"));
+    const { codexPlan } = yield* promise(() => import("./chunks/pxs0nx5g.js"));
     const report = yield* codexPlan(args, env, cwd, installedPackageRoot, dryRun, undefined, undefined, undefined, undefined, true, true);
     if (!report.ok)
       return yield* new CodexCloudProfileFailure({
@@ -5246,13 +5246,14 @@ var SETUP_STATUS = {
   flags: {},
   stateless: true,
   positionals: 0,
-  run: ({ env, cwd }) => promise(() => import("./chunks/qvrfnw3f.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
+  run: ({ env, cwd }) => promise(() => import("./chunks/h523ye6d.js")).pipe(flatMap(({ setupStatus }) => setupStatus(env, cwd)))
 };
 
 import { readdir as readdir2 } from "fs/promises";
 import { join as join12 } from "path";
 var RepoInfo = Struct({
   fork: Boolean2,
+  private: optionalKey(Boolean2),
   permissions: optionalKey(Struct({ admin: optionalKey(Boolean2) }))
 });
 var NONINTERACTIVE = {
@@ -5278,30 +5279,34 @@ var classifyOrigin = (raw) => {
 };
 var checkOwnership = (origin) => {
   if (origin.kind === "none")
-    return succeed2({ status: "owned", detail: "no origin remote" });
+    return succeed2({ status: "owned", detail: "no origin remote", isPublic: false });
   if (origin.kind === "local")
-    return succeed2({ status: "owned", detail: "origin is a local path" });
+    return succeed2({ status: "owned", detail: "origin is a local path", isPublic: false });
   if (origin.kind === "remote")
     return succeed2({
       status: "unknown",
-      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
+      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`,
+      isPublic: false
     });
   const { slug } = origin;
   return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match({
     onFailure: (error) => ({
       status: "unknown",
-      detail: `could not verify ownership of ${slug} (${error.reason})`
+      detail: `could not verify ownership of ${slug} (${error.reason})`,
+      isPublic: false
     }),
     onSuccess: (repo) => {
+      const isPublic = repo.private === false;
       if (repo.fork)
-        return { status: "unowned", detail: `${slug} is a fork` };
+        return { status: "unowned", detail: `${slug} is a fork`, isPublic };
       if (repo.permissions?.admin === true)
-        return { status: "owned", detail: `you administer ${slug}` };
+        return { status: "owned", detail: `you administer ${slug}`, isPublic };
       if (repo.permissions?.admin === false)
-        return { status: "unowned", detail: `you do not own ${slug}` };
+        return { status: "unowned", detail: `you do not own ${slug}`, isPublic };
       return {
         status: "unknown",
-        detail: `could not verify ownership of ${slug} (no permissions in answer)`
+        detail: `could not verify ownership of ${slug} (no permissions in answer)`,
+        isPublic
       };
     }
   }));
@@ -5339,30 +5344,33 @@ var scanDir = (dir, prefix, root) => tryPromise({
 }).pipe(map3((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed(() => []));
 var findGuidanceFiles = (top) => all([scanDir(top, "", true), scanDir(join12(top, ".github"), ".github/", false)]).pipe(map3(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y))));
 var flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "";
-var unsettledOptions = (branch, cloud, flag) => [
-  {
-    option: `Separate branch (${branch})`,
-    leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
-    command: `holyagent-cli state mode branch${flag}`
-  },
-  {
-    option: "Separate branch (other name)",
-    leadsTo: "Same as above on a branch name the user chooses.",
-    command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
-  },
-  {
-    option: "Committed with the work (work)",
-    leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
-    command: `holyagent-cli state mode work${flag}`
-  },
-  ...cloud ? [] : [
+var unsettledOptions = (branch, cloud, flag, isPublic) => {
+  const local = {
+    option: "Local only (local)",
+    leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
+    command: `holyagent-cli state mode local${flag}`
+  };
+  const shared = [
     {
-      option: "Local only (local)",
-      leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
-      command: `holyagent-cli state mode local${flag}`
+      option: `Separate branch (${branch})`,
+      leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
+      command: `holyagent-cli state mode branch${flag}`
+    },
+    {
+      option: "Separate branch (other name)",
+      leadsTo: "Same as above on a branch name the user chooses.",
+      command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
+    },
+    {
+      option: "Committed with the work (work)",
+      leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
+      command: `holyagent-cli state mode work${flag}`
     }
-  ]
-];
+  ];
+  if (cloud)
+    return shared;
+  return isPublic ? [local, ...shared] : [...shared, local];
+};
 var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
   const { top } = yield* requireRepository(cwd, env);
   const view = yield* readStateMode(top, env);
@@ -5428,15 +5436,18 @@ var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
   const unknown = ownership.status === "unknown";
   const extra = remoteBranch ? `; origin holds refs/heads/${branch}` : tracked ? "; git tracks .holyagent/ state" : "";
   const signal = unknown ? `${ownership.detail}${extra}` : guidance.length > 0 ? "no automatic signal settled the mode; check guidance files for an independent-PR rule" : "no signal settled the mode";
+  const isPublic = ownership.isPublic;
+  const recommendLocal = isPublic && !cloud;
   const nextParts = [
     ...unknown ? [
       `Confirm whether the user controls this repository; if not, run \`holyagent-cli state mode local${flag}\` (unless .holyagent/ is tracked)${remoteBranch ? `, and if they do, run \`holyagent-cli state mode branch${flag}\` then \`state sync\`` : tracked ? `, and if they do, run \`holyagent-cli state mode work${flag}\`` : ""}.`
     ] : [],
-    "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
+    recommendLocal ? "The user's words come first; otherwise ask once recommending local so task records stay off the public history, and run the command for their choice." : "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
     ...cloud ? [
       "In a claude.ai cloud session local records vanish with the container, so local is omitted."
     ] : []
   ];
+  const askPrefix = isPublic ? "This repository is public, so a state branch or work mode publishes every task record and its history to everyone. " : "";
   return {
     kind: "ask",
     view,
@@ -5445,8 +5456,9 @@ var chooseStateMode = (cwd, env, explicitScope) => gen(function* () {
       guidanceFiles: guidance,
       checkBeforeAsking: cloud ? "Read these if not already read; in a cloud session local records vanish, so still ask below." : `Read these if not already read; if the project asks for independent PRs from the base, run \`holyagent-cli state mode local${flag}\` with no question.`
     },
-    ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)",
-    options: unsettledOptions(branch, cloud, flag),
+    ask: `${askPrefix}Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)`,
+    ...recommendLocal ? { recommend: "first" } : {},
+    options: unsettledOptions(branch, cloud, flag, isPublic),
     ...origin.kind === "none" ? {} : {
       projectFile: unknown ? "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." : "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere."
     },
@@ -5772,11 +5784,11 @@ var STATE_COMMANDS = [
 
 import { existsSync as existsSync2 } from "fs";
 import { resolve as resolve5 } from "path";
-var repository = () => promise(() => import("./chunks/s2s96zfb.js"));
+var repository = () => promise(() => import("./chunks/v8y31a15.js"));
 var scheduler = () => promise(() => import("./chunks/bz3a1ghf.js"));
 var folderOf = (call) => telemetryFolder(harnessOf(call.env), call.env, mainScript());
 var reporting = () => all([
-  promise(() => import("./chunks/rdsps3xx.js")),
+  promise(() => import("./chunks/7ksx7spy.js")),
   promise(() => import("./chunks/a8hz56sy.js"))
 ]);
 var SESSION_HOSTS = ["claude", "pi", "codex", "agy"];
@@ -5967,7 +5979,7 @@ var TELEMETRY_SUBCOMMANDS = [
     run: (call) => gen(function* () {
       const [from, to] = [stringFlag(call.args, "from"), stringFlag(call.args, "to")];
       const host = stringFlag(call.args, "host");
-      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/8yh5dtfd.js"));
+      const { collectBetween, collectSessions } = yield* promise(() => import("./chunks/6ngsgwag.js"));
       if (from !== undefined && to !== undefined) {
         const [source, target] = [resolve5(call.cwd, from), resolve5(call.cwd, to)];
         if (!existsSync2(source))
@@ -6024,7 +6036,7 @@ var TELEMETRY_SUBCOMMANDS = [
     stateless: true,
     positionals: 0,
     run: (call) => gen(function* () {
-      const { scheduledRun } = yield* promise(() => import("./chunks/125275sb.js"));
+      const { scheduledRun } = yield* promise(() => import("./chunks/b6xsex68.js"));
       const { describeSchedule } = yield* scheduler();
       const done = yield* scheduledRun(call.env, mainScript());
       return {
@@ -6056,7 +6068,7 @@ var TELEMETRY_COMMANDS = [
 import { dirname as dirname6 } from "path";
 import { fileURLToPath } from "url";
 var usageModules = () => all([
-  promise(() => import("./chunks/0vvvfx20.js")),
+  promise(() => import("./chunks/tcqbd2hb.js")),
   promise(() => import("./chunks/5h9txbed.js"))
 ]);
 var meterModule = () => promise(() => import("./chunks/24b5deb6.js"));

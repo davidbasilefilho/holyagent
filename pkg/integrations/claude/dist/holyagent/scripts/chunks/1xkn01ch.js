@@ -176,14 +176,24 @@ var asRecordText = (value, env, root) => mapStrings(value, recordSwapper(env, ro
 var FACT_WORDS = {
   home: "a home folder of a person",
   email: "an email address",
-  name: "the name git has for the person here"
+  name: "the name git has for the person here",
+  secret: "a secret or credential",
+  session: "a live session or conversation identifier"
 };
 var FACT_ADVICE = {
   home: "write the path from the root of the project, or with ~ for the home folder",
   email: "leave it out, or say what the person does in the project",
-  name: 'leave it out, or write "the maintainer"'
+  name: 'leave it out, or write "the maintainer"',
+  secret: "remove it, and rotate it if it was shared",
+  session: "leave out live thread, conversation, and scratchpad identifiers"
 };
-var NEUTRAL = { home: "~", email: "[email]", name: "[name]" };
+var NEUTRAL = {
+  home: "~",
+  email: "[email]",
+  name: "[name]",
+  secret: "[secret]",
+  session: "[session]"
+};
 var LISTS = {
   accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),
   examples: "agent alice bob claude codex dev name you".split(" "),
@@ -208,11 +218,146 @@ var goesOn = (text, index) => {
   const after = at(text, index + 1);
   return isLetter(next) || next === "-" || next === "." && (isLetter(after) || after === "-");
 };
+var isAsciiAlpha = (c) => /^[A-Za-z]$/.test(c);
+var isAsciiDigit = (c) => /^[0-9]$/.test(c);
+var isAsciiHex = (c) => /^[0-9A-Fa-f]$/.test(c);
+var isWordAscii = (c) => /^\w$/.test(c);
+var isListedUser = (name) => name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name));
+var userFolderEnd = (text, from) => {
+  let to = from;
+  while (to < text.length && (isWordAscii(at(text, to)) || to > from && ".-".includes(at(text, to))))
+    to += 1;
+  return isListedUser(text.slice(from, to)) ? undefined : to;
+};
 var homeEnd = (text, index) => {
-  const pattern = /\/(?:home|Users)\/(\w[\w.-]*)/y;
-  pattern.lastIndex = index;
-  const name = pattern.exec(text)?.[1];
-  return name === undefined || name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name)) ? undefined : pattern.lastIndex;
+  let from;
+  if (text.startsWith("/home/", index))
+    from = index + 6;
+  else if (text.startsWith("/Users/", index))
+    from = index + 7;
+  else if (text.startsWith("/mnt/", index) && isAsciiAlpha(at(text, index + 5)) && hasAt(text, index + 6, "/users/", false))
+    from = index + 13;
+  else
+    return;
+  return userFolderEnd(text, from);
+};
+var windowsHomeEnd = (text, index) => {
+  if (!isAsciiAlpha(at(text, index)) || at(text, index + 1) !== ":")
+    return;
+  const before = at(text, index - 1);
+  if (isLetter(before) || ".~-})>:/\\".includes(before))
+    return;
+  let cursor = index + 2;
+  const sep = at(text, cursor);
+  if (sep !== "\\" && sep !== "/")
+    return;
+  const doubled = sep === "\\" && at(text, cursor + 1) === "\\";
+  cursor += doubled ? 2 : 1;
+  if (!hasAt(text, cursor, "users", false))
+    return;
+  cursor += 5;
+  if (doubled) {
+    if (at(text, cursor) !== "\\" || at(text, cursor + 1) !== "\\")
+      return;
+    cursor += 2;
+  } else if (at(text, cursor) !== sep)
+    return;
+  else
+    cursor += 1;
+  const end = userFolderEnd(text, cursor);
+  if (end === undefined)
+    return;
+  return at(text, end) === sep ? end : undefined;
+};
+var hasUuidAt = (text, index) => {
+  if (index + 36 > text.length)
+    return false;
+  for (let i = 0;i < 36; i += 1) {
+    const c = text[index + i] ?? "";
+    if (i === 8 || i === 13 || i === 18 || i === 23) {
+      if (c !== "-")
+        return false;
+    } else if (!isAsciiHex(c))
+      return false;
+  }
+  return !isAsciiHex(at(text, index + 36));
+};
+var startsToken = (text, index) => {
+  const before = at(text, index - 1);
+  return !isLetter(before) && before !== "-" && before !== "_";
+};
+var runWhile = (text, from, allow) => {
+  let to = from;
+  while (to < text.length && allow(text[to] ?? ""))
+    to += 1;
+  return to;
+};
+var secretEnd = (text, index) => {
+  if (text.startsWith("-----BEGIN ", index)) {
+    const start = index + 11;
+    let to = start;
+    while (to < text.length && to - start < 40 && /^[A-Z0-9 ]$/.test(text[to] ?? ""))
+      to += 1;
+    if (text.startsWith("-----", to) && text.slice(start, to).includes("PRIVATE KEY"))
+      return to + 5;
+    return;
+  }
+  if (!startsToken(text, index))
+    return;
+  for (const prefix of ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, isWordAscii);
+    return to - (index + prefix.length) >= 20 ? to : undefined;
+  }
+  for (const prefix of ["sk-ant-", "sk-proj-", "sk-live-", "sk-test-"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, (c) => isWordAscii(c) || c === "-");
+    return to - (index + prefix.length) >= 16 ? to : undefined;
+  }
+  if (text.startsWith("AIza", index)) {
+    const to = runWhile(text, index + 4, (c) => isWordAscii(c) || c === "-");
+    return to - (index + 4) >= 30 ? to : undefined;
+  }
+  if (text.startsWith("AKIA", index)) {
+    const to = runWhile(text, index + 4, (c) => /^[0-9A-Z]$/.test(c));
+    return to - (index + 4) === 16 && !isLetter(at(text, to)) ? to : undefined;
+  }
+  for (const prefix of ["xoxb-", "xoxp-", "xoxa-", "xoxr-", "xoxs-"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, (c) => /^[0-9A-Za-z-]$/.test(c));
+    return to - (index + prefix.length) >= 12 ? to : undefined;
+  }
+  return;
+};
+var isPathSegChar = (c) => isWordAscii(c) || c === "." || c === "-";
+var sessionEnd = (text, index) => {
+  if (text.startsWith("mcp:launch:", index) && !isLetter(at(text, index - 1))) {
+    const to = runWhile(text, index + 11, isAsciiHex);
+    return to - (index + 11) >= 16 ? to : undefined;
+  }
+  if (text.startsWith("conversation://", index) && !isLetter(at(text, index - 1)) && hasUuidAt(text, index + 15))
+    return index + 51;
+  if (text.startsWith("/tmp/claude-", index) && startsPath(text, index)) {
+    const digitsEnd = runWhile(text, index + 12, isAsciiDigit);
+    if (digitsEnd === index + 12 || at(text, digitsEnd) !== "/")
+      return;
+    const segEnd = runWhile(text, digitsEnd + 1, isPathSegChar);
+    if (segEnd === digitsEnd + 1 || at(text, segEnd) !== "/")
+      return;
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined;
+  }
+  if (text.startsWith(".claude/projects/", index)) {
+    const segEnd = runWhile(text, index + 17, isPathSegChar);
+    if (segEnd === index + 17 || at(text, segEnd) !== "/")
+      return;
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined;
+  }
+  if (text.startsWith("antigravity-acp/brain/", index) && hasUuidAt(text, index + 22))
+    return index + 58;
+  return;
 };
 var isMailDomain = (domain) => {
   const labels = domain.split(".");
@@ -293,6 +438,9 @@ var find = (person, text) => {
   const next = (index) => {
     const c = text[index];
     if (c === "/") {
+      const session = sessionEnd(text, index);
+      if (session !== undefined)
+        return { fact: "session", from: index, to: session };
       if (!startsPath(text, index))
         return;
       if (home !== undefined && text.startsWith(home, index) && !goesOn(text, index + home.length))
@@ -300,6 +448,15 @@ var find = (person, text) => {
       const to = homeEnd(text, index);
       return to !== undefined && text[to] === "/" ? { fact: "home", from: index, to } : undefined;
     }
+    const secret = secretEnd(text, index);
+    if (secret !== undefined)
+      return { fact: "secret", from: index, to: secret };
+    const session = sessionEnd(text, index);
+    if (session !== undefined)
+      return { fact: "session", from: index, to: session };
+    const winHome = windowsHomeEnd(text, index);
+    if (winHome !== undefined)
+      return { fact: "home", from: index, to: winHome };
     if (c === "@")
       return (email === undefined ? undefined : knownAddressAt(text, index, email)) ?? addressAt(text, index);
     return name !== undefined && hasNameAt(text, index, name) ? { fact: "name", from: index, to: index + name.length } : undefined;
@@ -322,7 +479,28 @@ var without = (text, found) => {
   return { text: written + text.slice(from), facts: found.map(({ fact }) => fact) };
 };
 var neutral = (person, text) => without(text, find(person, text));
-var neutralFile = (person, text) => without(text, find(person, text.replaceAll(/\\[\\nrt]/g, "  ")));
+var spaceEscapes = (text) => {
+  let out = "";
+  for (let i = 0;i < text.length; ) {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      const next = text[i + 1];
+      if (next === "n" || next === "r" || next === "t") {
+        out += "  ";
+        i += 2;
+        continue;
+      }
+      if (next === "\\") {
+        out += "\\\\";
+        i += 2;
+        continue;
+      }
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+};
+var neutralFile = (person, text) => without(text, find(person, spaceEscapes(text)));
 var factWords = (facts) => [...new Set(facts)].map((fact) => FACT_WORDS[fact]).join(" and ");
 var UNJUDGED = new Set(["operationalResources", "ownershipPaths", "slug"]);
 var textsOf = (value, field = "") => {

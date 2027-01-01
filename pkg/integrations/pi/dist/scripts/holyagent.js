@@ -12719,11 +12719,133 @@ var FACT_WORDS, FACT_ADVICE, NEUTRAL, LISTS, lower = (text) => text.replace(/[A-
   const next = at(text, index);
   const after = at(text, index + 1);
   return isLetter(next) || next === "-" || next === "." && (isLetter(after) || after === "-");
+}, isAsciiAlpha = (c) => /^[A-Za-z]$/.test(c), isAsciiDigit = (c) => /^[0-9]$/.test(c), isAsciiHex = (c) => /^[0-9A-Fa-f]$/.test(c), isWordAscii = (c) => /^\w$/.test(c), isListedUser = (name) => name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name)), userFolderEnd = (text, from) => {
+  let to = from;
+  while (to < text.length && (isWordAscii(at(text, to)) || to > from && ".-".includes(at(text, to))))
+    to += 1;
+  return isListedUser(text.slice(from, to)) ? undefined : to;
 }, homeEnd = (text, index) => {
-  const pattern = /\/(?:home|Users)\/(\w[\w.-]*)/y;
-  pattern.lastIndex = index;
-  const name = pattern.exec(text)?.[1];
-  return name === undefined || name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name)) ? undefined : pattern.lastIndex;
+  let from;
+  if (text.startsWith("/home/", index))
+    from = index + 6;
+  else if (text.startsWith("/Users/", index))
+    from = index + 7;
+  else if (text.startsWith("/mnt/", index) && isAsciiAlpha(at(text, index + 5)) && hasAt(text, index + 6, "/users/", false))
+    from = index + 13;
+  else
+    return;
+  return userFolderEnd(text, from);
+}, windowsHomeEnd = (text, index) => {
+  if (!isAsciiAlpha(at(text, index)) || at(text, index + 1) !== ":")
+    return;
+  const before = at(text, index - 1);
+  if (isLetter(before) || ".~-})>:/\\".includes(before))
+    return;
+  let cursor = index + 2;
+  const sep = at(text, cursor);
+  if (sep !== "\\" && sep !== "/")
+    return;
+  const doubled = sep === "\\" && at(text, cursor + 1) === "\\";
+  cursor += doubled ? 2 : 1;
+  if (!hasAt(text, cursor, "users", false))
+    return;
+  cursor += 5;
+  if (doubled) {
+    if (at(text, cursor) !== "\\" || at(text, cursor + 1) !== "\\")
+      return;
+    cursor += 2;
+  } else if (at(text, cursor) !== sep)
+    return;
+  else
+    cursor += 1;
+  const end = userFolderEnd(text, cursor);
+  if (end === undefined)
+    return;
+  return at(text, end) === sep ? end : undefined;
+}, hasUuidAt = (text, index) => {
+  if (index + 36 > text.length)
+    return false;
+  for (let i = 0;i < 36; i += 1) {
+    const c = text[index + i] ?? "";
+    if (i === 8 || i === 13 || i === 18 || i === 23) {
+      if (c !== "-")
+        return false;
+    } else if (!isAsciiHex(c))
+      return false;
+  }
+  return !isAsciiHex(at(text, index + 36));
+}, startsToken = (text, index) => {
+  const before = at(text, index - 1);
+  return !isLetter(before) && before !== "-" && before !== "_";
+}, runWhile = (text, from, allow) => {
+  let to = from;
+  while (to < text.length && allow(text[to] ?? ""))
+    to += 1;
+  return to;
+}, secretEnd = (text, index) => {
+  if (text.startsWith("-----BEGIN ", index)) {
+    const start = index + 11;
+    let to = start;
+    while (to < text.length && to - start < 40 && /^[A-Z0-9 ]$/.test(text[to] ?? ""))
+      to += 1;
+    if (text.startsWith("-----", to) && text.slice(start, to).includes("PRIVATE KEY"))
+      return to + 5;
+    return;
+  }
+  if (!startsToken(text, index))
+    return;
+  for (const prefix of ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, isWordAscii);
+    return to - (index + prefix.length) >= 20 ? to : undefined;
+  }
+  for (const prefix of ["sk-ant-", "sk-proj-", "sk-live-", "sk-test-"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, (c) => isWordAscii(c) || c === "-");
+    return to - (index + prefix.length) >= 16 ? to : undefined;
+  }
+  if (text.startsWith("AIza", index)) {
+    const to = runWhile(text, index + 4, (c) => isWordAscii(c) || c === "-");
+    return to - (index + 4) >= 30 ? to : undefined;
+  }
+  if (text.startsWith("AKIA", index)) {
+    const to = runWhile(text, index + 4, (c) => /^[0-9A-Z]$/.test(c));
+    return to - (index + 4) === 16 && !isLetter(at(text, to)) ? to : undefined;
+  }
+  for (const prefix of ["xoxb-", "xoxp-", "xoxa-", "xoxr-", "xoxs-"]) {
+    if (!text.startsWith(prefix, index))
+      continue;
+    const to = runWhile(text, index + prefix.length, (c) => /^[0-9A-Za-z-]$/.test(c));
+    return to - (index + prefix.length) >= 12 ? to : undefined;
+  }
+  return;
+}, isPathSegChar = (c) => isWordAscii(c) || c === "." || c === "-", sessionEnd = (text, index) => {
+  if (text.startsWith("mcp:launch:", index) && !isLetter(at(text, index - 1))) {
+    const to = runWhile(text, index + 11, isAsciiHex);
+    return to - (index + 11) >= 16 ? to : undefined;
+  }
+  if (text.startsWith("conversation://", index) && !isLetter(at(text, index - 1)) && hasUuidAt(text, index + 15))
+    return index + 51;
+  if (text.startsWith("/tmp/claude-", index) && startsPath(text, index)) {
+    const digitsEnd = runWhile(text, index + 12, isAsciiDigit);
+    if (digitsEnd === index + 12 || at(text, digitsEnd) !== "/")
+      return;
+    const segEnd = runWhile(text, digitsEnd + 1, isPathSegChar);
+    if (segEnd === digitsEnd + 1 || at(text, segEnd) !== "/")
+      return;
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined;
+  }
+  if (text.startsWith(".claude/projects/", index)) {
+    const segEnd = runWhile(text, index + 17, isPathSegChar);
+    if (segEnd === index + 17 || at(text, segEnd) !== "/")
+      return;
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined;
+  }
+  if (text.startsWith("antigravity-acp/brain/", index) && hasUuidAt(text, index + 22))
+    return index + 58;
+  return;
 }, isMailDomain = (domain) => {
   const labels = domain.split(".");
   const last = labels.at(-1) ?? "";
@@ -12795,6 +12917,9 @@ var FACT_WORDS, FACT_ADVICE, NEUTRAL, LISTS, lower = (text) => text.replace(/[A-
   const next = (index) => {
     const c = text[index];
     if (c === "/") {
+      const session = sessionEnd(text, index);
+      if (session !== undefined)
+        return { fact: "session", from: index, to: session };
       if (!startsPath(text, index))
         return;
       if (home !== undefined && text.startsWith(home, index) && !goesOn(text, index + home.length))
@@ -12802,6 +12927,15 @@ var FACT_WORDS, FACT_ADVICE, NEUTRAL, LISTS, lower = (text) => text.replace(/[A-
       const to = homeEnd(text, index);
       return to !== undefined && text[to] === "/" ? { fact: "home", from: index, to } : undefined;
     }
+    const secret = secretEnd(text, index);
+    if (secret !== undefined)
+      return { fact: "secret", from: index, to: secret };
+    const session = sessionEnd(text, index);
+    if (session !== undefined)
+      return { fact: "session", from: index, to: session };
+    const winHome = windowsHomeEnd(text, index);
+    if (winHome !== undefined)
+      return { fact: "home", from: index, to: winHome };
     if (c === "@")
       return (email === undefined ? undefined : knownAddressAt(text, index, email)) ?? addressAt(text, index);
     return name !== undefined && hasNameAt(text, index, name) ? { fact: "name", from: index, to: index + name.length } : undefined;
@@ -12821,7 +12955,27 @@ var FACT_WORDS, FACT_ADVICE, NEUTRAL, LISTS, lower = (text) => text.replace(/[A-
     from = one.to;
   }
   return { text: written + text.slice(from), facts: found.map(({ fact }) => fact) };
-}, neutral = (person, text) => without(text, find(person, text)), neutralFile = (person, text) => without(text, find(person, text.replaceAll(/\\[\\nrt]/g, "  "))), factWords = (facts) => [...new Set(facts)].map((fact) => FACT_WORDS[fact]).join(" and "), UNJUDGED, textsOf = (value, field = "") => {
+}, neutral = (person, text) => without(text, find(person, text)), spaceEscapes = (text) => {
+  let out = "";
+  for (let i = 0;i < text.length; ) {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      const next = text[i + 1];
+      if (next === "n" || next === "r" || next === "t") {
+        out += "  ";
+        i += 2;
+        continue;
+      }
+      if (next === "\\") {
+        out += "\\\\";
+        i += 2;
+        continue;
+      }
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+}, neutralFile = (person, text) => without(text, find(person, spaceEscapes(text))), factWords = (facts) => [...new Set(facts)].map((fact) => FACT_WORDS[fact]).join(" and "), UNJUDGED, textsOf = (value, field = "") => {
   if (typeof value === "string")
     return [{ field, text: value }];
   if (Array.isArray(value))
@@ -12863,14 +13017,24 @@ var init_personal_fact = __esm(() => {
   FACT_WORDS = {
     home: "a home folder of a person",
     email: "an email address",
-    name: "the name git has for the person here"
+    name: "the name git has for the person here",
+    secret: "a secret or credential",
+    session: "a live session or conversation identifier"
   };
   FACT_ADVICE = {
     home: "write the path from the root of the project, or with ~ for the home folder",
     email: "leave it out, or say what the person does in the project",
-    name: 'leave it out, or write "the maintainer"'
+    name: 'leave it out, or write "the maintainer"',
+    secret: "remove it, and rotate it if it was shared",
+    session: "leave out live thread, conversation, and scratchpad identifiers"
   };
-  NEUTRAL = { home: "~", email: "[email]", name: "[name]" };
+  NEUTRAL = {
+    home: "~",
+    email: "[email]",
+    name: "[name]",
+    secret: "[secret]",
+    session: "[session]"
+  };
   LISTS = {
     accounts: "codespace circleci gitpod linuxbrew node runner runneradmin shared ubuntu user username vscode".split(" "),
     examples: "agent alice bob claude codex dev name you".split(" "),
@@ -45845,7 +46009,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-8b9b8d835314", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-049ff5d87f61", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {
@@ -49700,30 +49864,34 @@ var RepoInfo, NONINTERACTIVE, LOCAL_HOSTS, classifyOrigin = (raw) => {
   return slug === undefined ? { kind: "remote", host } : { kind: "github", slug };
 }, checkOwnership = (origin) => {
   if (origin.kind === "none")
-    return succeed6({ status: "owned", detail: "no origin remote" });
+    return succeed6({ status: "owned", detail: "no origin remote", isPublic: false });
   if (origin.kind === "local")
-    return succeed6({ status: "owned", detail: "origin is a local path" });
+    return succeed6({ status: "owned", detail: "origin is a local path", isPublic: false });
   if (origin.kind === "remote")
     return succeed6({
       status: "unknown",
-      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`
+      detail: `origin is on ${origin.host}; ownership cannot be verified automatically`,
+      isPublic: false
     });
   const { slug } = origin;
   return GitHub.use((github) => github.rest({ method: "GET", path: `repos/${slug}` })).pipe(flatMap2((answer) => decodeAnswer(RepoInfo, `GET repos/${slug}`, answer)), match4({
     onFailure: (error) => ({
       status: "unknown",
-      detail: `could not verify ownership of ${slug} (${error.reason})`
+      detail: `could not verify ownership of ${slug} (${error.reason})`,
+      isPublic: false
     }),
     onSuccess: (repo) => {
+      const isPublic = repo.private === false;
       if (repo.fork)
-        return { status: "unowned", detail: `${slug} is a fork` };
+        return { status: "unowned", detail: `${slug} is a fork`, isPublic };
       if (repo.permissions?.admin === true)
-        return { status: "owned", detail: `you administer ${slug}` };
+        return { status: "owned", detail: `you administer ${slug}`, isPublic };
       if (repo.permissions?.admin === false)
-        return { status: "unowned", detail: `you do not own ${slug}` };
+        return { status: "unowned", detail: `you do not own ${slug}`, isPublic };
       return {
         status: "unknown",
-        detail: `could not verify ownership of ${slug} (no permissions in answer)`
+        detail: `could not verify ownership of ${slug} (no permissions in answer)`,
+        isPublic
       };
     }
   }));
@@ -49755,30 +49923,33 @@ var RepoInfo, NONINTERACTIVE, LOCAL_HOSTS, classifyOrigin = (raw) => {
   catch: () => {
     return;
   }
-}).pipe(map5((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed2(() => [])), findGuidanceFiles = (top) => all2([scanDir(top, "", true), scanDir(join89(top, ".github"), ".github/", false)]).pipe(map5(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y)))), flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "", unsettledOptions = (branch, cloud, flag) => [
-  {
-    option: `Separate branch (${branch})`,
-    leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
-    command: `holyagent-cli state mode branch${flag}`
-  },
-  {
-    option: "Separate branch (other name)",
-    leadsTo: "Same as above on a branch name the user chooses.",
-    command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
-  },
-  {
-    option: "Committed with the work (work)",
-    leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
-    command: `holyagent-cli state mode work${flag}`
-  },
-  ...cloud ? [] : [
+}).pipe(map5((entries) => entries.filter((e) => (e.isFile() || e.isSymbolicLink()) && isGuidance(e.name, root)).map((e) => `${prefix}${e.name}`)), orElseSucceed2(() => [])), findGuidanceFiles = (top) => all2([scanDir(top, "", true), scanDir(join89(top, ".github"), ".github/", false)]).pipe(map5(([a, b]) => [...a, ...b].toSorted((x, y) => x.localeCompare(y)))), flagFor = (scope, origin) => scope === "clone" || scope === undefined && origin.kind === "none" ? " --scope clone" : "", unsettledOptions = (branch, cloud, flag, isPublic) => {
+  const local = {
+    option: "Local only (local)",
+    leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
+    command: `holyagent-cli state mode local${flag}`
+  };
+  const shared = [
     {
-      option: "Local only (local)",
-      leadsTo: "Stays in .holyagent/ via .git/info/exclude; never committed or pushed.",
-      command: `holyagent-cli state mode local${flag}`
+      option: `Separate branch (${branch})`,
+      leadsTo: `Shared state worktree on ${branch}, synced with \`state sync\` from every session (cloud included); never on work branches.`,
+      command: `holyagent-cli state mode branch${flag}`
+    },
+    {
+      option: "Separate branch (other name)",
+      leadsTo: "Same as above on a branch name the user chooses.",
+      command: `holyagent-cli state branch <name>${flag} && holyagent-cli state mode branch${flag}`
+    },
+    {
+      option: "Committed with the work (work)",
+      leadsTo: "Lives in .holyagent/ and `vcs commit` stages changes with work commits.",
+      command: `holyagent-cli state mode work${flag}`
     }
-  ]
-], chooseStateMode = (cwd, env, explicitScope) => gen2(function* () {
+  ];
+  if (cloud)
+    return shared;
+  return isPublic ? [local, ...shared] : [...shared, local];
+}, chooseStateMode = (cwd, env, explicitScope) => gen2(function* () {
   const { top } = yield* requireRepository(cwd, env);
   const view = yield* readStateMode(top, env);
   const { branch } = yield* readStateBranch(top, env);
@@ -49843,15 +50014,18 @@ var RepoInfo, NONINTERACTIVE, LOCAL_HOSTS, classifyOrigin = (raw) => {
   const unknown = ownership.status === "unknown";
   const extra = remoteBranch ? `; origin holds refs/heads/${branch}` : tracked ? "; git tracks .holyagent/ state" : "";
   const signal = unknown ? `${ownership.detail}${extra}` : guidance.length > 0 ? "no automatic signal settled the mode; check guidance files for an independent-PR rule" : "no signal settled the mode";
+  const isPublic = ownership.isPublic;
+  const recommendLocal = isPublic && !cloud;
   const nextParts = [
     ...unknown ? [
       `Confirm whether the user controls this repository; if not, run \`holyagent-cli state mode local${flag}\` (unless .holyagent/ is tracked)${remoteBranch ? `, and if they do, run \`holyagent-cli state mode branch${flag}\` then \`state sync\`` : tracked ? `, and if they do, run \`holyagent-cli state mode work${flag}\`` : ""}.`
     ] : [],
-    "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
+    recommendLocal ? "The user's words come first; otherwise ask once recommending local so task records stay off the public history, and run the command for their choice." : "The user's words come first; otherwise ask once with no recommendation and run the command for their choice.",
     ...cloud ? [
       "In a claude.ai cloud session local records vanish with the container, so local is omitted."
     ] : []
   ];
+  const askPrefix = isPublic ? "This repository is public, so a state branch or work mode publishes every task record and its history to everyone. " : "";
   return {
     kind: "ask",
     view,
@@ -49860,8 +50034,9 @@ var RepoInfo, NONINTERACTIVE, LOCAL_HOSTS, classifyOrigin = (raw) => {
       guidanceFiles: guidance,
       checkBeforeAsking: cloud ? "Read these if not already read; in a cloud session local records vanish, so still ask below." : `Read these if not already read; if the project asks for independent PRs from the base, run \`holyagent-cli state mode local${flag}\` with no question.`
     },
-    ask: "Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)",
-    options: unsettledOptions(branch, cloud, flag),
+    ask: `${askPrefix}Where should HolyAgent keep task records for this project? (Choosing branch is your yes to creating and pushing it from every session, cloud included.)`,
+    ...recommendLocal ? { recommend: "first" } : {},
+    options: unsettledOptions(branch, cloud, flag, isPublic),
     ...origin.kind === "none" ? {} : {
       projectFile: unknown ? "Only if the user controls this repository, ask in the same question whether to also save it in .holyagent/config.json on the default branch through a PR." : "In the same question, ask whether to also save it in .holyagent/config.json on the default branch through a PR so it holds everywhere."
     },
@@ -49877,6 +50052,7 @@ var init_choose = __esm(() => {
   init_tree();
   RepoInfo = Struct({
     fork: Boolean3,
+    private: optionalKey2(Boolean3),
     permissions: optionalKey2(Struct({ admin: optionalKey2(Boolean3) }))
   });
   NONINTERACTIVE = {

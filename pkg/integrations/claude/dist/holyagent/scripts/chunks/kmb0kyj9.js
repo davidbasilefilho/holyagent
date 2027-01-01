@@ -8,7 +8,7 @@ import {
   SYSTEM_SCREEN_SERVER,
   defaultRootRoute,
   profileRoute
-} from "./m2tnc3ne.js";
+} from "./1xkn01ch.js";
 import {
   CODEX_PROVIDER_ID,
   screenRoute

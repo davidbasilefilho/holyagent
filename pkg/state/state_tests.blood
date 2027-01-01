@@ -80,7 +80,13 @@ test "a fact about a person is told from what only looks like one" {
             let person = them.known.person()
             for each in them.cases {
                 let (text, facts) = person.neutral(each[0])
-                let words = [match fact { .HomeFolder => "home", .Email => "email", .Name => "name" } for fact in facts]
+                let words = [match fact {
+                    .HomeFolder => "home"
+                    .Email => "email"
+                    .Name => "name"
+                    .Secret => "secret"
+                    .Session => "session"
+                } for fact in facts]
                 let said = std.text.join(words, " ")
                 let want = if each[1].is_empty() { each[0].clone() } else { each[2].clone() }
                 if said != each[1] || text != want { wrong.push("\n${each[0]}\n  $said: $text") }

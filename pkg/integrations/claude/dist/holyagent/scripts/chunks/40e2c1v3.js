@@ -193,7 +193,7 @@ import {
   missingSettingKeys,
   outdatedSettings,
   compactionOverride
-} from "./m2tnc3ne.js";
+} from "./1xkn01ch.js";
 import {
   CODEX_ROUTES,
   screenRoute
@@ -210,7 +210,7 @@ import {
   enabledPiProviders,
   agentScreen,
   describeScreen
-} from "./xvh8rfsf.js";
+} from "./kmb0kyj9.js";
 import {
   parseToml,
   semverOrder,
@@ -262,7 +262,7 @@ import {
   checkChosenT3Settings,
   undoT3Settings,
   checkT3Settings
-} from "./77ckqbh4.js";
+} from "./dx2dy310.js";
 import {
   Usage
 } from "./d72zj83a.js";
@@ -276,12 +276,12 @@ import {
   switchOf,
   integrationEnabled,
   integrationOffLine
-} from "./a78kvpv4.js";
+} from "./0873qgj8.js";
 import {
   SCOPES,
   refuseLinks,
   settingsFile
-} from "./9h3e7h80.js";
+} from "./zsnh9q4h.js";
 import {
   OFF_FILE2,
   markerSet2,
@@ -315,7 +315,7 @@ import {
   agyUserTarget,
   agyT3Profiles,
   agyT3Targets
-} from "./dzpn6qx3.js";
+} from "./1pphcgfe.js";
 import {
   HARNESSES,
   harnessOf,
@@ -11025,7 +11025,7 @@ var claudeRootOf = (call) => gen(function* () {
 
 import { join as join33 } from "path";
 
-var loadSettings = () => promise(() => import("./2epzmnd7.js"));
+var loadSettings = () => promise(() => import("./sq43yd94.js"));
 
 var printable = (text) => text.replaceAll(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (char) => `\\u{${char.codePointAt(0)?.toString(16) ?? ""}}`);
 var userApproval = (call, usage, writes = true) => {
@@ -11285,7 +11285,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./6h32m5jg.js"));
+var setupCommands = () => promise(() => import("./pxs0nx5g.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));
