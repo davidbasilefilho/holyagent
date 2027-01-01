@@ -1,0 +1,100 @@
+{
+  "id": "assignment-0my6elox3-mmki",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "remover of tests that catch nothing",
+    "kind": "writer",
+    "focus": "integrations and core"
+  },
+  "slug": "remove-from-packages-integrations-and",
+  "objective": "Remove from packages/integrations and packages/core every test that catches nothing worth its cost, so that the suite holds only what protects the program. The suite has 379 files and 123,514 lines, more than the source it tests, and the maintainer has asked several times for the needless ones to go. A test is there to catch a break that would matter and that nothing else here would show: not the type-check, the lint, the build (which compares the generated files) or another test. Whoever changes the code later has to run it, read it and repair it. Judge each test by the break it would catch and by whether someone would care, and merge the ones that check one behavior value by value.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "The machine is in use. Run tests one file group at a time as `systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 -- nice -n 19 bun test --timeout 30000 <files>`, with LC_ALL=C and MISE_TRUSTED_CONFIG_PATHS set to the work tree. The full suite runs in CI.",
+    "scripts/codex-cloud-install.test.ts and the npm pack test of packages/integrations/pi/tests/scoped-skills.test.ts fail for local reasons only. A failure that was there before is not yours.",
+    "Leave scripts/os-sensitive-tests.txt, scripts/test-timings.json and other files that several writers would touch to the root, and name in the report what they need."
+  ],
+  "criteria": [
+    {
+      "text": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+      "blocking": true,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "The final run of the changed test files"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/pi/tests",
+    "packages/integrations/claude/tests",
+    "packages/integrations/codex",
+    "packages/integrations/agy",
+    "packages/core/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "acf8f3780aa085236",
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:12:13.287Z",
+    "finishedAt": "2026-12-27T22:28:08.555Z"
+  },
+  "result": "```\nresult: The owned test files went from 27,356 to 19,948 lines and from 911 to 653 test declarations. Everything left in them passes except 5 tests that fail because of the environment. The root must still update two file lists, or `scripts/source-policy.test.ts` fails.\n\nchanged (all under holyagent-needless-tests):\n- packages/integrations/pi/tests: 21 test files edited, `fixtures/record.ts` cut to one function. Deleted: `contract.test.ts`, `t3-rpc.test.ts`, every `fixtures/*.jsonl`, all of `fixtures/t3/`.\n- packages/integrations/claude/tests: `design-skills`, `hook-locks`, `hooks`, `hooks-session`, `open-intents`, `plugin` and `standalone` (.test.ts). `aot.test.ts` was judged and kept whole.\n- packages/integrations/codex/tests: `assets`, `marketplace`, `setup` (.test.ts)\n- packages/integrations/agy/tests/plugin.test.ts\n- packages/core/tests: `android-video`, `application`, `atomic-file`, `hillclimb`, `lease`, `migration-files`, `migration-files-publish`, `migration-runner`, `migration-worktrees`, `platform.node`, `process-group`, `process-output`, `state-files`, `sync-interval`, `version-range` (.test.ts). Deleted: `process-taskkill.test.ts`, whose case moved into `process-group.test.ts`.\n\nchecks:\n- `bun check --no-script` -> no errors\n- `bun lint --no-script <owned paths>` -> no errors\n- `bun fmt --no-script --check <owned paths>` -> clean, 86 files\n- tests: see the last evidence line\n- scripts/source-policy.test.ts -> 6 pass, 1 fail, caused by my deletions. The root fixes it with the list edits below.\n- build not run: I changed no plugin source. The full suite and the macOS and Windows jobs are left to CI.\n\nblockers: the source-policy failure above; its files are outside my paths.\n- Remove `packages/integrations/pi/tests/contract.test.ts` and `packages/integrations/pi/tests/pi.test.ts` from `.oxlintrc.json` (lines 154 and 162) and from `scripts/source-policy.test.ts` (lines 226 and 234). The first file is gone; the second no longer starts a process directly.\n\nquestions: none\n\nnotes:\nFiles the root should update:\n- `scripts/test-timings.json` still lists the deleted `contract.test.ts`, `t3-rpc.test.ts` and `process-taskkill.test.ts` (lines 104, 105, 216).\n- `scripts/os-sensitive-tests.txt` needs no change; both of its name patterns still match tests.\n- `docs/maintain/development.md` 197-219 (\"Re-recording the Pi fixtures\") is obsolete.\n- `docs/pi/orchestration.md:109` and `docs/pi/t3-code.md:262` still describe the recorded sessions.\n- The comment above `PLUGIN_NAMESPACE` in `packages/runtime/src/cli/workflow-check.ts` says the Pi tests pin it. Now only the Claude `hooks.test.ts` shows a wrong value, through literal `holyagent:` names.\n\nFindings:\n- `stageCodexStartup` (`packages/runtime/src/setup/codex/startup.ts`) has no caller except its wrapper `packages/integrations/codex/src/startup.ts`, whose only tests I removed. It looks like dead code.\n- `fixtures/record.ts` holds only `installedPiVersion`, because `packages/runtime/tests/setup-fixture.ts` imports it. Moving the function there lets the file go.\n- The tests in `extension.test.ts` for Pi being switched on read the developer's own `~/.holyagent`. They fail on a machine where Pi is off there, and did so before my change, so I ran that file with an empty HOME.\n\nevidence:\n1: I judged every test in the owned files by the break it would catch. The helpers, fixtures and imports only the removed tests used are gone; the linter reports nothing unused. In core I kept most of the state migration, revocation, lease and hillclimb-link tests, because their breaks lose or overwrite a person's files. I also kept the pricing and routing rules the maintenance docs name.\n\n2: What still shows each removed break, or why it does not matter (from reading the code; I did not break the code to test it):\n- Generated files, manifests, versions, commit-hook path lists: the CI build comparison. One marketplace test still checks that every entry points to a real plugin and carries no version.\n- Constant and wording copies (agent names, models, section order, hooks.json): the build comparison, and the coverage test that each requirement reaches its agents. A smaller test still holds each agent's tool rights, and another that no read-only role launches an agent that can edit.\n- Claude workflow approval: about 220 single-value cases became 11 tests with one list per rule. Each way to reach another agent, other code, a host global or a changed built-in keeps examples; some near-duplicate spellings are gone.\n- Repeats of a hook through a second bundle: one test compares each hook's own bundle with the full CLI, and all hooks still run as the host starts them.\n- agent-launch: a refusal by the state and a failing git no longer have tests of their own. The missing-id, wrong-agent and no-state-folder reports remain.\n- Lock contention: the tests that hold every lock during agent-launch, in both state modes, and the parallel-launch test.\n- Telemetry and usage output of the built bundles: the runtime `usage.test.ts` and `usage-cli.test.ts`, including that no secret is printed.\n- Pi command-launching tests: they exercised a mock of a CLI the extension no longer starts. Process lifetime is now tested with git through the real code.\n- Recorded Pi and T3 sessions: they replayed old recordings, so a Pi update could not break them. The type-check against the installed Pi and the live handler tests remain.\n- Three Codex tests that need a local Codex or catalogue: skipped unless a variable is set, and I found nothing in the repository that sets it. Setup's refusals to overwrite a person's files stay tested.\n- Migration guards given malformed values: the type-check. The revocation tests stay.\n- Ranked Pi routing in core: the runtime `routing-dispatch.test.ts` and `routing.test.ts`.\n- Nobody would care: the 20-hillclimb warning, the list of names for an unknown hillclimb, and similar message details.\n\n3: Only files under the owned `tests` folders changed; `git status` shows no other change of mine, and `mise.lock` and `bun.lock` are untouched. The remaining tests pass, apart from the machine failures in the last line.\n\n4: Lines and test declarations, before -> after (a table counts as one, so run totals are higher):\n- pi/tests: 12,798 -> 8,323 lines (recordings included); 420 -> 268 tests\n- claude/tests: 5,294 -> 3,596; 156 -> 103\n- codex/tests: 687 -> 241; 24 -> 11\n- agy/tests: 287 -> 259; 20 -> 17\n- core/tests: 8,290 -> 7,529; 291 -> 254\n- Test files deleted whole: pi `contract.test.ts` and `t3-rpc.test.ts`, core `process-taskkill.test.ts`. Also 10 Pi recordings and `fixtures/t3/record.ts`.\n- Kinds removed: copies of constants and generated files, wording pins, value-by-value duplicates, the same behavior through several bundles, tests of a mock, replays of old recordings, tests that never run in CI, and cases the type-check covers.\n\nThe final run of the changed test files: 2 GB memory limit, low priority, on the final tree.\n- packages/core/tests -> 314 pass, 3 skip, 1 fail\n- packages/integrations/pi/tests without `extension.test.ts` -> 166 pass, 4 fail\n- packages/integrations/pi/tests/extension.test.ts (empty HOME) -> 120 pass, 0 fail\n- claude, codex and agy tests -> 133 pass, 0 fail\n- Under Node, the three `*.node.test.ts` files -> 34 pass, 0 fail\n- The 5 failures:\n  - `host-application.test.ts` (1): its Node fixture stops on calls to the Pi installed at `/usr/bin/pi`. I changed neither the test, its fixture nor the core source. I did not run it on the base.\n  - `launcher.test.ts` (2): a missing `src/empty-bunfig.toml` and mise's node shim. File unchanged.\n  - `native-direct.test.ts`, \"Node bundle executes…\" (1): mise prints to stderr. I edited this file but not this test.\n  - `scoped-skills.test.ts`, npm pack (1): the failure the brief names.\n```",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Every kept test passes apart from failures caused by the local environment; each removal is justified by what still shows the break",
+    "criteria": [
+      {
+        "criterion": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+        "support": "I judged every test in the owned files by the break it would catch. The helpers, fixtures and imports only the removed tests used are gone; the linter reports nothing unused. In core I kept most of the state migration, revocation, lease and hillclimb-link tests, because their breaks lose or overwrite a person's files. I also kept the pricing and routing rules the maintenance docs name."
+      },
+      {
+        "criterion": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+        "support": "What still shows each removed break, or why it does not matter (from reading the code; I did not break the code to test it):"
+      },
+      {
+        "criterion": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+        "support": "Only files under the owned `tests` folders changed; `git status` shows no other change of mine, and `mise.lock` and `bun.lock` are untouched. The remaining tests pass, apart from the machine failures in the last line."
+      },
+      {
+        "criterion": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+        "support": "Lines and test declarations, before -> after (a table counts as one, so run totals are higher):"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The final run of the changed test files",
+        "support": "2 GB memory limit, low priority, on the final tree."
+      }
+    ]
+  },
+  "usage": {
+    "input": 88,
+    "cacheRead": 9348022,
+    "cacheWrite": 671434,
+    "output": 75166,
+    "calls": 44,
+    "apiEquivalentUsd": 8.744748
+  },
+  "createdAt": "2026-12-27T22:12:13.287Z"
+}

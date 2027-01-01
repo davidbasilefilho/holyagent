@@ -1,0 +1,33 @@
+{
+  "id": "assignment-0mx1wo97z-hgns",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-the-exact-holyagent-skills-and",
+  "objective": "Verify the exact HolyAgent skills and comparison on managed Codex Cloud",
+  "state": "Cancelled",
+  "scope": [
+    "Native current-task inventory or load receipt, exact package inventory, and non-personal bounded use case."
+  ],
+  "constraints": [
+    "Owner: release owner for host eligibility and selection; independent reviewer verifies. Blocked in this turn because the native inventory contains none of the skills and opening another task or changing account settings is prohibited.",
+    "ZIP, npm install, on-disk files and mocks cannot satisfy this gate."
+  ],
+  "criteria": [
+    {
+      "text": "Identify the loaded versions from native inventory before opening a skill file and verify the requested comparison without mutation",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "Native receipt tied to exact package version"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx1wo6jo-lkkx"
+  ],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The separate Cloud intent owns the one managed cold-start check, now assignment-0mx3hq9cj-qny2. Do not start a second test. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-29T13:59:32.784Z"
+}

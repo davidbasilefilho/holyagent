@@ -1,0 +1,18 @@
+{
+  "id": "intent-0my7wdhed-hxi3",
+  "slug": "waiting-in-the-heavy-work-line-costs-a",
+  "objective": "Waiting in the heavy-work line costs a session nothing: it goes on with other open work, keeps its place, and a measurement gets the memory it needs.",
+  "requirements": [
+    "Seen on 2026-12-28: a session with measurements in line stood idle for about 31 minutes although it had open light work. When a turn ends with a lease waiting, the open work that needs no slot is named.",
+    "What counts as light beside a measurement is said plainly (Git, reading and records do; compiling does not).",
+    "A lease run started in the background is killed by the host's background limit (30 minutes by default in Claude Code) and loses its place: the place outlives the process, or the wait message says that a longer limit is needed.",
+    "A measurement can say how much free memory it needs and waits for it, or its result says that memory was short.",
+    "A heavy job leaves memory for the person's own programs: a benchmark process of 5.3 GB can push the desktop's pages into swap and make the app in use very slow. An idea to check: a memory limit (MemoryHigh) for the job's scope, set from what is free when it starts; for a measurement a warning or a wait instead, since a limit would change its figures.",
+    "The user, 2026-12-30: a heavy job uses the machine it has. Seen that day in another project: a Rust build under the lease ran with a fixed -j 1 and a 5 GB MemoryHigh of its own, written after a freeze two days earlier, and used 0.95 of 16 cores over its first 450 s, peak 2.8 GB, with about 11 GB available. The lease decides when a job starts and its memory ceiling, but passes no number of parallel jobs to the command, and nothing noticed that the machine stood idle. Idea, not tried: the lease gives the command a parallel job count from free cores and memory, says at the end when a long job left most cores idle, and the agent rechecks old fixed limits; the few crates that need much memory stay limited, since four at once held over 9 GB."
+  ],
+  "revision": 2,
+  "state": "Open",
+  "status": "The lease is in Blood since 0.6.0: a job gets what is free less 2 GiB, all heavy jobs share one ceiling, and a waiting job says why it waits. Open: a measurement says how much memory it needs, and a lease keeps its place when the host stops a command in the background.",
+  "ship": "future",
+  "createdAt": "2026-12-28T23:17:29.557Z"
+}

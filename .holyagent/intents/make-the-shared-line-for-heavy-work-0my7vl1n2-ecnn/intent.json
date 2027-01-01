@@ -1,0 +1,23 @@
+{
+  "id": "intent-0my7vl1n2-ecnn",
+  "slug": "make-the-shared-line-for-heavy-work",
+  "objective": "Make the shared line for heavy work follow what matters to the person instead of the order of arrival",
+  "requirements": [
+    "What the maintainer is using or waiting for goes first, and work nobody waits for comes after it. A job that already runs is left to finish.",
+    "The line no longer goes by arrival alone. It has to bring this up when a job is queued, because --first exists and an agent forgets it.",
+    "Weigh letting a short job pass a long measurement when it holds back several agents, without disturbing a measurement.",
+    "Work that is heavy on the disk takes turns, and nothing new starts beside what runs while the disk is busy (three installs at once kept it at 100% on 2026-12-28)."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "Merged into dev as #613, with turns for the disk.",
+  "ship": "0.5.3",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Relayed on 2026-12-28 by the T3 Code fork session as the maintainer's decision; the design is left to HolyAgent. Not started: 0.5.3 is paused, and this one does not go ahead of it."
+    ]
+  },
+  "createdAt": "2026-12-28T22:55:22.766Z"
+}

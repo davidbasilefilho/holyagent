@@ -1,0 +1,17 @@
+{
+  "id": "intent-0my90hh3c-mmof",
+  "slug": "write-holyagent-s-blood-code-again-in-a",
+  "objective": "Write HolyAgent's Blood code again in a clean room, with the same behavior and less code, after the features nobody needs are gone",
+  "requirements": [
+    "2026-12-29, the maintainer: it comes after everything more urgent that is asked for now or may still come.",
+    "First it is decided which features are unnecessary; the list is shown to the maintainer before anything goes. The cleanup of the instructions and this one share the question of what a model of today needs.",
+    "The behavior that stays is described from outside: commands, output, files, hooks, exit codes. The writers get that description and never the old code, as with instruction text.",
+    "The new code replaces the old one only when tests that compare both agree. Measured: lines of code, and speed no worse.",
+    "2026-12-29, the maintainer: patched-on code is as bad as patched-on instructions; what needs a correction is written again as a whole where the correction reaches.",
+    "Tests run by part: what did not change, and is used by nothing that changed, is not tested again, for the parts in Blood and in Bun alike. Check what the pipeline does today first."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "createdAt": "2026-12-29T18:00:20.424Z"
+}

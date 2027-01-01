@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my6evi6t-5fob",
+  "slug": "improve-agents-md-and-the-repository",
+  "objective": "Improve AGENTS.md and the repository skills under .claude/skills so rules explain their purpose, drop duplication and stale claims, and keep every project limit intact.",
+  "requirements": [
+    "Start from origin/next on branch release/0.5.2/docs/repository-rules and open a ready-for-review PR into next without merging.",
+    "Check every statement against the repository; remove wrong, stale, duplicated, already-enforced, or generic text while keeping every meaning that changes a decision.",
+    "Preserve the AGENTS.md bullet 'A test earns its place by catching a failure' and the line about naming tests verbatim, because another open branch removes/shortens them.",
+    "Keep every limit intact: approvals, prohibitions, version and dependency rules, and pinned README sections.",
+    "Leave packages/runtime/src/instructions untouched and add no tests.",
+    "Do not touch other worktrees or stop processes not started here; run heavy commands one at a time under systemd-run with MemoryMax=3G, MemorySwapMax=0, nice -n 19, LC_ALL=C, and MISE_TRUSTED_CONFIG_PATHS set to this checkout.",
+    "Keep commits and the PR free of agent, model, or request references."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: #574 merged into next on 2026-12-27 (b26b4be3b), and dev has it.",
+  "ship": "0.5.2",
+  "createdAt": "2026-12-27T22:19:51.125Z"
+}

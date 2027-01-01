@@ -1,0 +1,66 @@
+{
+  "id": "assignment-0mxnbecg9-iuuw",
+  "intentId": "intent-0mxj3oslp-069y",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer",
+    "kind": "writer",
+    "focus": "the reconcile workflow's token check and self-healing dev run"
+  },
+  "slug": "make-the-reconcile-script-accept-github",
+  "objective": "Make the reconcile script accept GitHub's current installation tokens and let the dev run merge main into dev when the main run could not.",
+  "state": "Cancelled",
+  "scope": [
+    "scripts/reconcile-branches.ts, its test, docs/development.md and, only if needed, .github/workflows/reconcile.yml"
+  ],
+  "constraints": [
+    "Keep every existing guard of reconcileMainIntoDev (tree check, -s ours, neutral check, fast-forward push, never forced); the dev run must not weaken them",
+    "Treat the token as opaque: no hardcoded fixed length; a generous upper bound against garbage input is fine"
+  ],
+  "criteria": [
+    {
+      "text": "scripts/reconcile-branches.ts accepts a GitHub App installation token of GitHub's current stateless format (ghs_ followed by an APPID and a JWT, about 520 characters, two dots) and still refuses an empty or whitespace token, with a message that tells an absent token from a malformed one",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A reconcile run on dev first makes main an ancestor of dev with the same checks as the main run (reconcileMainIntoDev) when main is not already in dev, then refreshes the open pull requests as before; a dev run with main already in dev behaves as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests in scripts/reconcile-branches.test.ts fail without the change and pass with it: a realistic ~520-character token is accepted, an empty token is refused with the absent-token message, and a dev run reconciles main when main is missing from dev",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "docs/development.md (Reconciling after a squash) describes that the dev run also heals a missing main merge, and mise run verify passes",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "diff-file",
+    "verify-log"
+  ],
+  "ownershipPaths": [
+    "scripts/reconcile-branches.ts",
+    "scripts/reconcile-branches.test.ts",
+    "docs/development.md",
+    ".github/workflows/reconcile.yml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a2aa424f82a25b036",
+    "model": "sonnet",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-14T13:35:02.326Z",
+    "finishedAt": "2026-12-14T13:39:12.284Z"
+  },
+  "result": "stopped: result: stopped by the root before completion; the maintainer moved the fix to the 0.5.1 work. A partial, unreviewed and unverified draft remains in the worktree on branch fix/reconcile-token-length (not committed, not pushed).\n\nchanged:\n- scripts/reconcile-branches.ts: token bound raised to 4096 printable characters; empty and malformed tokens get separate messages; a new reconcileDev runs reconcileMainIntoDev before the pull request refresh on a dev run.\n- scripts/reconcile-branches.test.ts, docs/development.md, .github/workflows/reconcile.yml: tests and text for the above (comment wrapping in the workflow left unformatted).\n\nchecks: none run to completion; mise run verify not run.\nblockers: stopped by the root.\n",
+  "createdAt": "2026-12-14T13:34:54.345Z"
+}

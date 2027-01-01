@@ -1,0 +1,45 @@
+{
+  "id": "intent-0myakjwr4-5uvh",
+  "slug": "an-agent-asked-to-improve-what-already",
+  "objective": "An agent's first answer is already the checked one: it does the whole request and looks before it says how things are, so asking again never brings out a different answer or the work that was missing",
+  "requirements": [
+    "Asked for later, not now: recorded on 2026-12-30, nothing changed in code or texts.",
+    "Main problem, the behavior: the agent stated something it had not checked, chose the smaller job from it, and did the right thing only after the person doubted it. It is general, not about goals or hillclimbs.",
+    "Seen on 2026-12-30 in another project's T3 Code thread (Claude Code, Opus 5.6): asked to give each goal a target and a stretch and to adjust the saved hillclimbs where needed, the agent answered that almost all already had a goal, so it would only fill in what was missing. Asked whether they were all well formulated, it reread them one by one, answered 16 seconds later that five were not, and said it would correct them. The first request already called for that reading.",
+    "Second problem, the records: the goals in Intents and saved hillclimbs should have been well formulated when written. The five faults were there before: no measure; several things mixed in one goal; a wait on the rest of the computer that counted only the processor; judged only on a recorded replay, not in real use; a case in real use with no goal at all.",
+    "Open point: neither cause is investigated. Not known whether the root text, the hillclimb or records skills, a reminder, the program accepting such goals, or the model alone led to it. Recommended first step: read that thread's activity between the request and the first answer, and how the five goals came to be written, before proposing any change.",
+    "Seen again minutes later, inside the correction itself: the agent had said it corrected the goals, and the person, not the agent, found one still bad. Its rewritten target allowed up to 5% more noise with a feature on than off. Only when asked whether others were like it did the agent reread them all: none other accepted getting worse, but two it had just written were weak.",
+    "Three more faults of a goal, from those three: a target that accepts being worse than today or than the feature turned off; a target that only ties with off, for a feature that has a cost; a target that measures a step being done (chosen by comparing photos) instead of the result. Measurement tolerance belongs to how it is measured, not to the target.",
+    "How the three were mended, as reported by that session: no added noise, with less noise and a lower cost as stretch; no worse than off and also more detail; right light and color and a better picture than off."
+  ],
+  "revision": 3,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Given a request whose first look suggests most is already done, the agent checks each item before answering, and a follow-up doubt does not change the answer",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Goals written into Intents and saved hillclimbs say one thing each and how it is measured, with any tolerance kept in the measuring; their target is a result better than today, worth what it costs, never a step done; and they are judged where the result is really used, from the first time they are written",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "When the agent says it corrected something, it has already checked the correction against the same fault, so the person does not find it there again",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": [
+      "The facts come from reading the thread's messages and the account of the session that made the mistake; its tool calls and the corrected goals were not checked."
+    ]
+  },
+  "createdAt": "2026-12-30T20:09:52.528Z"
+}

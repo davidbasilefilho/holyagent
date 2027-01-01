@@ -1,0 +1,18 @@
+{
+  "id": "intent-0my9bwhjy-yeqa",
+  "slug": "a-wait-for-checks-never-blocks-a-session",
+  "objective": "A wait for checks never blocks a session, and a check that was cancelled or failed for a reason outside the project is recognised and run again without anyone looking",
+  "requirements": [
+    "Asked by the owner on 2026-12-29 through the t1omarchy work, as automatic behaviour and not as text: the instructions of the host and of the root already forbid it and did not stop it.",
+    "Seen: a root waited up to 200 s in the foreground with a loop of gh pr checks and sleep, though the pull request was already watched; minutes later a trial of about 2 minutes ran in the foreground too. In both the person's message waited until the host moved the command to the background.",
+    "Seen: a required check was cancelled at its 10-minute limit because a package mirror was slow, so the program was never tested; no wake had told it, and it was found and restarted by hand.",
+    "Possible form, to be judged: the hook before Bash refuses a command that polls checks or sleeps in a loop and names the watch instead (a hook that already runs, no new one); a cancelled check wakes the thread, with one automatic rerun when the cause was the time limit or the network. The wake belongs to the host's watch, which this project cannot change by itself.",
+    "Added by the owner on 2026-12-29: whoever takes this first counts how often it happened in other sessions and at other moments, not only in the cases named: Bash calls with sleep in a loop, gh --watch, gh pr checks or gh run in a loop, tail -f, long foreground runs, and results that say 'manually backgrounded by user'. An agent just corrected for it, which had written the report itself, did it again minutes later, which speaks for an automatic guard over one more sentence.",
+    "Counted on one machine, Claude Code only, 2026-12-23 to 29, roots and specialists together, foreground Bash calls of 20 s or more: waiting for the checks of the forge in a loop 67 times in 25 sessions (85 min); another loop with sleep 420 times in 76 sessions (1002 min); a plain sleep of 10 s or more 379 times in 57 sessions (522 min); other commands over 60 s 687 times in 112 sessions (2112 min). At least 358 of the calls with a sleep were moved to the background by the host so that a message could arrive. So the wait for checks is the smaller part, and the guard has to be about sleep in the foreground."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The refusal of long waits is in 0.6.14 (pull request 673). A fault seen there: a sleep of 2 to 9 s after a loop, or after the word for or while in a text, was refused as if it were in the loop, and the whole command with it, a kill included. Mended on release/0.6.16/feat/shared-things, where the refusal also names its limits and says that nothing ran. Left: ship it; count again after some days; the wake and rerun of a cancelled check belong to the host's watch.",
+  "ship": "future",
+  "createdAt": "2026-12-29T23:19:56.638Z"
+}

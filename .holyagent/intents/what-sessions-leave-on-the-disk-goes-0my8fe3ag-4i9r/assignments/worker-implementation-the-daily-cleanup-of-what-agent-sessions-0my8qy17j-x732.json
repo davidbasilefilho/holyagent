@@ -1,0 +1,73 @@
+{
+  "id": "assignment-0my8qy17j-x732",
+  "intentId": "intent-0my8fe3ag-4i9r",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "the-daily-cleanup-of-what-agent-sessions",
+  "objective": "The daily cleanup of what agent sessions leave on the disk is written (pkg/leftovers, apps/holyagent/leftovers.blood, the hook work-tree; read pkg/leftovers/README.md and the Intent intent-0my8fe3ag-4i9r) but no removal in it has ever run. Write its tests, run them, and correct what they show. The maintainer has allowed these tests now, after the permission check of the host refused them once: they make repositories and folders of their own under one temporary folder, and only there remove files, push with force to a made-up local remote, delete a branch of it, and end processes that the test itself started. Keep to exactly that: each test takes its folders, HOME included, from that temporary folder, no path of a real project, cache or scratch folder is ever given to the cleanup, and the temporary folder goes at the end. If a command is refused again, stop and report the words of the refusal; do not look for another way. Remote access: none, local folders act as remotes and a small stand-in for gh answers. Cover first what must stay: uncommitted, untracked and ignored-but-handwritten files, stashes, commits on no remote (detached, reset and rebased ones too), a remote that does not answer, a work tree that no agent made or that has a new one at its path, a live session's folder, a process that works in it or enters between the check and the removal, a file that changes in between, symbolic links that lead out, a run that is killed half way and the next one. Then what must go: each kind in the README table. Then two runs at once, once a day, the setting that turns it off, and the way from the session start hook to the finished removal with the built program, so that it is known that the program finds itself. Measure the session start with and without a due run (holyagent-cli lease run --measure) and report both. Look critically at the design as well: say where it could remove something a person wants, for example large files of a session that were results and not build output, and make it stay when that cannot be told; note that a session can be stopped for days and go on later. Tests that need the system's process list must work on Linux and macOS, as CI runs both. Facts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood and AGENTS.md; Blood's own idioms; HOLYAGENT_TELEMETRY=off; heavy work through 'holyagent-cli lease run'; generated files only by 'mise run build'; no version control writes in this repository itself.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each thing that must stay, in the Intent and in the brief, has a test that runs the real removal and fails when its safeguard is taken out",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "What is to go does go, from the real session start hook on, once a day, with two runs at once, and the session start is not measurably slower",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The new tests, types, lint and the tests of the hooks and settings pass, and no test touched anything outside its temporary folder",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A2875f6fe-b660-4e6c-84ff-6dace32c60dd%3Adelegate-task%3A801faadd-cacc-481b-ab92-bd4692d624e4",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T13:33:16.831Z",
+    "finishedAt": "2026-12-29T13:53:59.364Z"
+  },
+  "result": "result: The daily cleanup now has 90 tests that run real removals, and all pass on Linux. They exposed six faults, now fixed, including that the session start hook could never start the cleanup. macOS has not been run. One early test failure stays unexplained.\n\nchanged:\n- `pkg/leftovers/{aside,repository,scratch,work_tree}.blood`, `pkg/leftovers/README.md`\n- `pkg/leftovers/tests/leftovers.test.ts` and `pkg/leftovers/tests/trial/` (new)\n- `apps/holyagent/leftovers.blood`, `apps/holyagent/tests/leftovers.test.ts` (new)\n- `pkg/core/src/config/settings.ts` (description text), `docs/guide/hooks.md`, `scripts/os-sensitive-tests.txt` (both new test files, for the macOS job)\n- generated files under `pkg/integrations/{claude,pi}/dist`, written only by `mise run build`\n\nchecks:\n- `bun test pkg/leftovers apps/holyagent/tests/leftovers.test.ts apps/holyagent/tests/hooks.test.ts`: 234 pass, 0 fail.\n- `bun test` on 11 files (Claude hooks, settings, source policy, test impact): 235 pass, 0 fail.\n- `mise run lint` and `fmt:check`: clean on the final code. `blood check`: ok on the final code. `bun check`: no type errors, run after the last TypeScript edit.\n- `mise run test:blood`: 42 passed.\n- Safeguards taken out one at a time in a copy: 42 of 43 made a test fail. The other was a second stash check in clones that the check of all names already covers, so I removed it. I did not repeat the full round after that; I repeated three process safeguards after changing how the tests start a process, and all three were caught.\n- Session start, `lease run --measure`, 150 starts each in random order, median / 90th percentile:\n  - turned off: 3.47 / 3.66 ms\n  - on, no run due: 3.48 / 3.70 ms\n  - on, run due: 3.63 / 3.83 ms\n- Left to CI: the full suite and macOS.\n\nblockers: none. No command was refused.\n\nquestions:\n- Should a work tree stay when a commit was amended or rebased away and no remote has it? I followed the brief, so it stays. The cost is that many merged work trees of agents will stay, as agents amend often. The earlier code let them go, because the branch's own log in the main repository still holds those commits for a while.\n\nnotes:\n- Faults found and fixed:\n  1. The hook took its first argument (`hook`) for its own path, so no cleanup ever started. It now asks the system for its path.\n  2. A work tree with a reset or rebased commit that no remote has was removed.\n  3. A missing or unreadable Git log counted as \"nothing to lose\".\n  4. A clone or work tree stayed for good once its remote had newer commits. The run now fetches the newest commits of the remote's main branch to compare. This uses the network and adds objects to the repository, but moves no branch.\n  5. A local tag with a message was lost with its clone.\n  6. A run stopped at the wrong moment could leave a work tree under its temporary name, or put back half a clone. The next run now repairs the first and finishes the second.\n- Design changes, so that what cannot be told apart stays:\n  - Files above 1 MB in scratch folders are no longer removed, as they may be results. This frees less space than the Intent expected; the host removes them later with the transcript.\n  - An ignored `out/` folder keeps its repository.\n  - A Python environment made directly in a folder of scripts stays.\n  - A session left open for days stays, read from Claude Code's own `sessions` folder. I saw that folder on this machine but did not look for documentation of it. A leftover file of a crashed session keeps that session's folder until the host removes it.\n- Remaining risks:\n  - Ignored `dist/`, `build/`, `target/` and `coverage/` still count as build output, so a result kept only there goes with its repository.\n  - If git itself is stopped while deleting a work tree, a partly deleted one can remain. Its commits are safe.\n- The unexplained failure: the first run of \"what an agent left goes after the start of later sessions, once\" waited 10 seconds without seeing both removals. It then passed in more than 300 repeats, including on a busy machine and after rebuilds. The log of that failure was not kept. The test now shows what was removed if it fails again.\n- The tests use a clock four days ahead, since a folder's change time cannot be set. The hook test does this on Linux only, so on macOS it proves that the run starts, while the removals are proven through the package tests.\n- The fixtures, HOME and remotes were all in temporary folders. The compiler's store is in the user cache, as for the other packages.\n\nevidence:\n1: `pkg/leftovers/tests/leftovers.test.ts` runs the real removal for each case of the brief that must stay (87 tests, all pass on Linux). 42 of 43 safeguards taken out made a test fail, and the 43rd was a duplicate, now removed.\n2: `apps/holyagent/tests/leftovers.test.ts` goes from the `work-tree` and `session-start` hooks through `start-hook.sh` and the built program to the finished removal, with two sessions starting at once, and also covers the off setting; the package tests cover two runs at once and once a day. It failed once, unexplained, then passed in more than 300 repeats. Session start median: 3.47 ms off, 3.48 ms with no run due, 3.63 ms with a run due, so about 0.15 ms once a day.\n3: 234 and 235 tests pass with 0 failures, and types, lint, format and `test:blood` are clean. Every folder given to the cleanup, HOME included, is below a temporary folder that each test file removes; none of those folders was left in the system's temporary folder after the runs I checked.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Its result was read and merged with pull request #653, whose checks passed.",
+    "criteria": [
+      {
+        "criterion": "Each thing that must stay, in the Intent and in the brief, has a test that runs the real removal and fails when its safeguard is taken out",
+        "support": "`pkg/leftovers/tests/leftovers.test.ts` runs the real removal for each case of the brief that must stay (87 tests, all pass on Linux). 42 of 43 safeguards taken out made a test fail, and the 43rd was a duplicate, now removed."
+      },
+      {
+        "criterion": "What is to go does go, from the real session start hook on, once a day, with two runs at once, and the session start is not measurably slower",
+        "support": "`apps/holyagent/tests/leftovers.test.ts` goes from the `work-tree` and `session-start` hooks through `start-hook.sh` and the built program to the finished removal, with two sessions starting at once, and also covers the off setting; the package tests cover two runs at once and once a day. It failed once, unexplained, then passed in more than 300 repeats. Session start median: 3.47 ms off, 3.48 ms with no run due, 3.63 ms with a run due, so about 0.15 ms once a day."
+      },
+      {
+        "criterion": "The new tests, types, lint and the tests of the hooks and settings pass, and no test touched anything outside its temporary folder",
+        "support": "234 and 235 tests pass with 0 failures, and types, lint, format and `test:blood` are clean. Every folder given to the cleanup, HOME included, is below a temporary folder that each test file removes; none of those folders was left in the system's temporary folder after the runs I checked."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T13:33:16.831Z"
+}

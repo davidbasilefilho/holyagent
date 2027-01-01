@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx2ck4qm-4257",
+  "slug": "prepare-a-fresh-user-scope-android-sdk",
+  "objective": "Prepare a fresh user-scope Android SDK when T3 simulator is explicitly selected",
+  "requirements": [
+    "Owner decision 2026-12-03: no real-SDK test on a disposable host will be done. #194 proceeds on its local and CI evidence (unit tests, simulated SDK refusal); the real Windows SDK consent/resume, AVD boot and T3 live video checks and the optional Android CLI provider proof are dropped.",
+    "Prepare a fresh user-scope Android SDK when T3 simulator is explicitly selected, as implemented in #194."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "Delivered by #194, merged into dev; real-host SDK checks dropped by the owner.",
+  "createdAt": "2026-11-29T21:24:14.206Z"
+}

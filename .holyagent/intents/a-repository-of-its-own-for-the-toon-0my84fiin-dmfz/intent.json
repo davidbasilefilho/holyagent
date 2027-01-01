@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my84fiin-dmfz",
+  "slug": "a-repository-of-its-own-for-the-toon",
+  "objective": "A repository of its own for the TOON package in Blood, which HolyAgent and t1omarchy then use as a dependency.",
+  "requirements": [
+    "It starts only after the rewrite has reached the stable release of HolyAgent, which needs the maintainer's yes of its own.",
+    "The repository is made with the worker app and follows what HolyAgent's repository already does: settings in a file, commits, pull requests, checks, README and the rest.",
+    "HolyAgent uses the package from its next version on, and t1omarchy takes it in its 0.3.1."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The repository davidbasilefilho/toon-blood exists since 2026-12-29 (package toon, 0.1.0 published as a GitHub release, Validation passed on Linux). Open: the environments and secrets for the reconcile and settings Apps, the branch dev; until then those two workflows skip or fail. Then HolyAgent and t1omarchy depend on it: blood pkg add github:davidbasilefilho/toon-blood@v0.1.0 --name toon, and pkg/toon goes.",
+  "ship": "future",
+  "createdAt": "2026-12-29T03:03:01.247Z"
+}

@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0my92a14k-linu",
+  "intentId": "intent-0my91z6f3-ttwt",
+  "intentRevision": 1,
+  "roleTask": "Worker.mechanical",
+  "role": {
+    "name": "mechanical worker",
+    "kind": "writer"
+  },
+  "slug": "in-holyagent-make-holyagent-cli",
+  "objective": "In HolyAgent, make `holyagent-cli assignment dispatch` send code work to the light tier unless the brief leaves something to judge.\n\nWhy: nearly all code goes out as Worker.implementation, which always runs on the default tier, although much of it is well specified and the light model does it for half the price. The choice has to follow from the brief, not from an agent remembering the role name Worker.mechanical.\n\nWanted behavior: a new draft takes an optional text `decides` (flag `--decides <text>`, field `decides` in the JSON of --file): what the specialist has to judge for itself. (1) A NEW draft with roleTask Worker.implementation and no `decides` is created and started as Worker.mechanical, so tier, agent, model, plan and state all follow with no other change. (2) With `decides`, Worker.implementation stays as it is, and the brief shows the text: append it to the stored objective as a last paragraph `Left to you to decide: <text>`, so the saved format does not change and older versions read it. (3) `decides` on another role is only added to the objective the same way. (4) An existing Assignment started with --id keeps its role. (5) The printed `why` of a launch that was moved says in a few words that the brief leaves nothing to decide, so it runs on light, and that `--decides` names what is left. (6) `assignment create` and `plan` keep the role they are given.\n\nStart at pkg/runtime/src/cli/agent-input.ts (flags near line 526), pkg/runtime/src/cli/assignment.ts (DRAFT_SHAPE and help), pkg/core/src/api/assignment.ts (dispatch, near line 362) and, for the part already in Blood, pkg/core/blood/dispatch.blood, pkg/state/assignment_change.blood and apps/holyagent. Both implementations must behave the same; if the Blood program hands dispatch of a draft to the JavaScript CLI, say so and change only what is needed. Read AGENTS.md first, and .agents/skills or .claude/skills blood before Blood code. Do not touch pkg/runtime/src/instructions or any dist folder: the root does both. Update docs/guide/routing.md (tiers table) and the comment of the role table in route.ts in one or two plain sentences. Run heavy commands through `holyagent-cli lease run --minutes 10 -- ...`; if that fails with RuntimeUnavailable, run them with `nice -n 15`, one at a time. Always set HOLYAGENT_TELEMETRY=off.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A test at the public entry shows a new Worker.implementation draft without decides running on light as Worker.mechanical, one with decides on default with the text in its brief, and --id keeping its role",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The saved record format is unchanged and create and plan behave as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "bunx --no-install mise run check, lint and the tests of the changed packages pass; existing tests that dispatch Worker.implementation are updated by meaning and not weakened",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/core/src",
+    "pkg/core/tests",
+    "pkg/core/blood",
+    "pkg/state",
+    "pkg/runtime/src/cli",
+    "pkg/runtime/tests",
+    "apps/holyagent",
+    "docs/guide",
+    "docs/reference"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3A6800732b-8a71-43fa-9813-bde9462a9f9a",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "light",
+    "kind": "writer",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-29T18:50:32.372Z",
+    "finishedAt": "2026-12-29T18:57:08.226Z"
+  },
+  "result": "result: Implemented optional `decides` on new `assignment dispatch` drafts in both TypeScript and Blood so `Worker.implementation` without `decides` runs on `light` as `Worker.mechanical` with `why` printed, while `decides` keeps the role and appends `Left to you to decide: <text>` to the stored objective.\nchanged: pkg/core/src/api/assignment.ts, pkg/core/src/domain/route.ts, pkg/core/blood/dispatch.blood, pkg/core/blood/operation.blood, pkg/runtime/src/cli/agent-input.ts, pkg/runtime/src/cli/assignment.ts, pkg/runtime/src/cli/core.ts, apps/holyagent/dispatch_commands.blood, apps/holyagent/dispatch_view.blood, docs/guide/routing.md, pkg/runtime/tests/dispatch-decides.test.ts, pkg/runtime/tests/agent-input.test.ts, pkg/runtime/tests/agy-host.test.ts, pkg/runtime/tests/cli.test.ts, pkg/runtime/tests/cli/brief.test.ts, pkg/runtime/tests/codex-host.test.ts, pkg/runtime/tests/council-output.test.ts, pkg/runtime/tests/host-launch.test.ts, pkg/runtime/tests/host.test.ts, pkg/runtime/tests/pi-reports-e2e.test.ts, pkg/runtime/tests/screen.test.ts, apps/holyagent/tests/dispatch.test.ts\nchecks: `HOLYAGENT_TELEMETRY=off bunx --no-install mise run check` exit 0 (`blood check` ok; `bun check` 0 errors in 1,082 files); `HOLYAGENT_TELEMETRY=off bunx --no-install mise run lint` exit 0 (`blood lint` only pre-existing `pkg/telemetry` advice; `bun lint` 0 problems in 1,098 files); `HOLYAGENT_TELEMETRY=off bun fmt --no-script --check pkg/core/src pkg/runtime/src/cli pkg/runtime/tests apps/holyagent/tests/dispatch.test.ts` exit 0 (all matched files formatted); `HOLYAGENT_TELEMETRY=off bunx --no-install mise run test:blood` exit 0 (57/57 passed); `HOLYAGENT_TELEMETRY=off nice -n 15 bun test --timeout 120000 apps/holyagent/tests/dispatch.test.ts` exit 0 (6/6 passed, Blood vs JS parity); `HOLYAGENT_TELEMETRY=off nice -n 15 bun test --timeout 30000 pkg/core/tests pkg/runtime/tests/agent-input.test.ts pkg/runtime/tests/dispatch-decides.test.ts` exit 0 (323 passed, 1 skipped, 0 failed); `HOLYAGENT_TELEMETRY=off nice -n 15 bun test --timeout 30000 pkg/runtime/tests/dispatch-decides.test.ts pkg/runtime/tests/cli.test.ts pkg/runtime/tests/council-output.test.ts` exit 0 (46/46 passed); earlier run of the 20 affected TS test files showed the 9 updated `Worker.implementation` test files passing (the only 4 failures then were `assignment create` rightly rejecting `decides` from test helpers and a missing `async` in the new test, all subsequently fixed and re-run green)\nblockers: none\nquestions: none\nnotes: Blood handles dispatch of a new draft directly (no handoff to JS), so `pkg/core/blood/dispatch.blood`, `pkg/core/blood/operation.blood`, `apps/holyagent/dispatch_commands.blood`, and `apps/holyagent/dispatch_view.blood` were updated for parity; `pkg/state/assignment_change.blood` and the saved `Assignment` schema needed no change. `pkg/runtime/src/instructions` and `dist/` were left untouched as requested. `holyagent-cli lease run --minutes 10 -- bun test ...` exited 1 with no test output on the first attempt, so test runs used `nice -n 15`, one at a time. The full test suite and `pkg/integrations/pi/tests/` (outside ownership paths) were not run; check `pkg/integrations/pi/tests/routing.test.ts`, `launch-record.test.ts`, and `extension.test.ts` if they dispatch `Worker.implementation` without `decides` expecting `default-writer`.\nevidence:\n1: `pkg/runtime/tests/dispatch-decides.test.ts` (5/5 passed via `bun test`, exercising `run(..., \"agent\")` public CLI entry) proves a new `Worker.implementation` draft without `decides` (flags and `--file` JSON) runs on `light` as `Worker.mechanical` (`holyagent:light-writer`, `sonnet`, `low`) with `why` containing `nothing to decide`, `light`, and `--decides`; one with `decides` (flags and `--file` JSON) stays `Worker.implementation` (`holyagent:default-writer`, `opus`, `low`) with no `why` and `\\n\\nLeft to you to decide: <text>` in its stored objective and brief; `decides` on `Reviewer.code` only appends to its objective; `assignment dispatch --id` keeps `Worker.implementation` on `default`. `apps/holyagent/tests/dispatch.test.ts` (6/6 passed) confirms Blood and JS CLI parity for all roles including `Worker.implementation` without `--decides`, `Worker.implementation` with `--decides`, and `Reviewer.code` with `--decides`.\n2: `pkg/state/assignment_change.blood` and `pkg/core/src/domain/assignment.ts` are untouched; `decides` lives only on `assignment.schemas.dispatch` member 1 (`pkg/core/src/api/assignment.ts`), `core.Dispatch` (`pkg/core/blood/dispatch.blood`), and `DispatchPlace` (`pkg/core/blood/operation.blood`). `pkg/runtime/tests/dispatch-decides.test.ts` and `pkg/runtime/tests/agent-input.test.ts` confirm saved records have no `decides` field, `assignment create` keeps the given role and refuses `--decides`, `plan` keeps the given role, and `assignment dispatch --id --decides` and blank `--decides` are refused.\n3: `bunx --no-install mise run check` exit 0, `bunx --no-install mise run lint` exit 0, `bun fmt --no-script --check` exit 0 on changed files, `mise run test:blood` exit 0 (57/57), `apps/holyagent/tests/dispatch.test.ts` exit 0 (6/6), and affected `pkg/core/tests` and `pkg/runtime/tests` pass; existing `Worker.implementation` dispatch tests in `agy-host.test.ts`, `cli.test.ts`, `cli/brief.test.ts`, `codex-host.test.ts`, `council-output.test.ts`, `host-launch.test.ts`, `host.test.ts`, `pi-reports-e2e.test.ts`, and `screen.test.ts` were updated with meaningful `decides` text on their dispatch calls without weakening assertions.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Diff read; tests at the command cover both cases and --id, in both implementations",
+    "criteria": [
+      {
+        "criterion": "A test at the public entry shows a new Worker.implementation draft without decides running on light as Worker.mechanical, one with decides on default with the text in its brief, and --id keeping its role",
+        "support": "`pkg/runtime/tests/dispatch-decides.test.ts` (5/5 passed via `bun test`, exercising `run(..., \"agent\")` public CLI entry) proves a new `Worker.implementation` draft without `decides` (flags and `--file` JSON) runs on `light` as `Worker.mechanical` (`holyagent:light-writer`, `sonnet`, `low`) with `why` containing `nothing to decide`, `light`, and `--decides`; one with `decides` (flags and `--file` JSON) stays `Worker.implementation` (`holyagent:default-writer`, `opus`, `low`) with no `why` and `\\n\\nLeft to you to decide: <text>` in its stored objective and brief; `decides` on `Reviewer.code` only appends to its objective; `assignment dispatch --id` keeps `Worker.implementation` on `default`. `apps/holyagent/tests/dispatch.test.ts` (6/6 passed) confirms Blood and JS CLI parity for all roles including `Worker.implementation` without `--decides`, `Worker.implementation` with `--decides`, and `Reviewer.code` with `--decides`."
+      },
+      {
+        "criterion": "The saved record format is unchanged and create and plan behave as before",
+        "support": "`pkg/state/assignment_change.blood` and `pkg/core/src/domain/assignment.ts` are untouched; `decides` lives only on `assignment.schemas.dispatch` member 1 (`pkg/core/src/api/assignment.ts`), `core.Dispatch` (`pkg/core/blood/dispatch.blood`), and `DispatchPlace` (`pkg/core/blood/operation.blood`). `pkg/runtime/tests/dispatch-decides.test.ts` and `pkg/runtime/tests/agent-input.test.ts` confirm saved records have no `decides` field, `assignment create` keeps the given role and refuses `--decides`, `plan` keeps the given role, and `assignment dispatch --id --decides` and blank `--decides` are refused."
+      },
+      {
+        "criterion": "bunx --no-install mise run check, lint and the tests of the changed packages pass; existing tests that dispatch Worker.implementation are updated by meaning and not weakened",
+        "support": "`bunx --no-install mise run check` exit 0, `bunx --no-install mise run lint` exit 0, `bun fmt --no-script --check` exit 0 on changed files, `mise run test:blood` exit 0 (57/57), `apps/holyagent/tests/dispatch.test.ts` exit 0 (6/6), and affected `pkg/core/tests` and `pkg/runtime/tests` pass; existing `Worker.implementation` dispatch tests in `agy-host.test.ts`, `cli.test.ts`, `cli/brief.test.ts`, `codex-host.test.ts`, `council-output.test.ts`, `host-launch.test.ts`, `host.test.ts`, `pi-reports-e2e.test.ts`, and `screen.test.ts` were updated with meaningful `decides` text on their dispatch calls without weakening assertions."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T18:50:32.372Z"
+}

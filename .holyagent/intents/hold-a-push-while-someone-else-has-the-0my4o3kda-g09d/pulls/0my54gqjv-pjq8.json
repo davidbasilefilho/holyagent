@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my54gqjv-pjq8",
+  "intentId": "intent-0my4o3kda-g09d",
+  "number": 565,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/565",
+  "branch": "release/0.5.2/fix/aot-tag-creation",
+  "base": "next",
+  "created": false,
+  "recordedAt": "2026-12-27T00:40:39.788Z"
+}

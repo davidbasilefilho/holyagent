@@ -1,0 +1,20 @@
+{
+  "id": "intent-0myag8hy8-e16r",
+  "slug": "every-text-agents-read-has-shown-by",
+  "objective": "Every text agents read has shown by comparison that it helps: the same tasks run with and without it, and what does not help is deleted",
+  "requirements": [
+    "Start after the weekly plan reset (2 January 2027). Method to adapt: the no-prose skill of pstack (github.com/cursor/plugins): first turn enforceable rules into code or checks, then compare full text, domain text only and minimal root text, 3 fresh runs each on 1 or 2 real tasks.",
+    "The rule for deleting is fixed before any run; results are graded without knowing which text made them; security and approval rules are never deleted on speculation."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Fits the saved hillclimb Instructions (.claude/skills/hillclimb-instructions); run it there. Baseline known: one spreadsheet task, 82 s and 11 turns without HolyAgent, 128 s and 15 turns with 0.6.19."
+    ]
+  },
+  "createdAt": "2026-12-30T18:09:01.666Z"
+}

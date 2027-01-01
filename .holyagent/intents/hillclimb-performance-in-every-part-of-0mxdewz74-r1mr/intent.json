@@ -1,0 +1,92 @@
+{
+  "id": "intent-0mxdewz74-r1mr",
+  "slug": "hillclimb-performance-in-every-part-of",
+  "objective": "Hillclimb performance in every part of HolyAgent that can become a bottleneck: hooks, the CLI, and anything else on a hot path",
+  "requirements": [],
+  "revision": 5,
+  "state": "Closed",
+  "closeReason": "Delivered: the performance work landed on dev through its PRs (test purge #239 merged as 4cb9ced with its review findings restored); all Assignments accepted.",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "also hillclimb the performance of every part of the project: hooks, CLI, anything that can become a bottleneck",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Wall time per hook invocation (SessionStart, PreToolUse, PostToolUse, Stop and the others) and per common CLI command (status, assignment dispatch/close, intent update, vcs commit), measured cold and warm over repeated runs against a recorded baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric",
+        "threshold": "p50 -20%"
+      },
+      {
+        "id": "c3",
+        "text": "Behavior unchanged: mise run verify passes and outputs of the measured commands and hooks match the baseline",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Each kept change carries its before and after numbers, sample count and noise, and a regression check where one is practical",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "from CI too. delete unnecessary tests, repeated steps, unnecessary steps, etc. in CI keep only what adds value to the process. and optimize the ones that bring value",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "CI wall time per PR (critical path of the required checks) and total runner minutes, measured on recent runs against a baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric",
+        "threshold": "-30%"
+      },
+      {
+        "id": "c7",
+        "text": "The required check job ids (check, windows, installers, branch-model, version) stay, the SHA pinning and least-permission rules stay, and every deleted test is shown redundant with the test that still covers its behavior",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "the duplicate tests among check, macos and windows may be removed",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c9",
+        "text": "Test purge like the maintainer's reference: remove every test that does not give a useful, clear signal (slow ones, ones using timers, ones testing trivial JS logic, ones confirming what types already confirm, duplicates), identified by a swarm of Haiku subagents per category, delivered as a ready PR with a massive reduction that makes tests run much faster with fewer useless failures and more signal",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "drop the handoff skill; there is no reason for it if an agent can create a new session",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "The holyagent-cli handoff command, docs/handoff.md, its tests and every mention are removed; the state-branch push and the status kept in the Intent stay, renamed as state durability without the word handoff",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 11,
+    "assumptions": [
+      "Open choices take the recommended default and are reported"
+    ]
+  },
+  "createdAt": "2026-12-07T15:15:40.721Z"
+}

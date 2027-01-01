@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0my8f75ii-ao6b",
+  "intentId": "intent-0my7oerqp-utwi",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "bring-two-prompting-guides-under-pkg",
+  "objective": "Bring two prompting guides under pkg/runtime/src/instructions up to date with the models HolyAgent now routes to. Open the skill instruction-writing first and read pkg/runtime/AGENTS.md. (1) gpt-6.3/guide.md: GPT-6.3 now has a family of its own (families.ts, already changed) and serves all Codex work, and GPT-6.2 is retired, so this guide has to stand alone without gpt-6.2/guide.md, which goes away. Keep its points N1 to N7. Take over from the 6.2 guide what still holds for 6.3, since OpenAI says that 6.3 keeps the 6.2 prompt, tools and reasoning effort: result and acceptance bar; when to act or ask; effort setting and parallel work, with no effort in Assignment prose; project conventions; writing for the reader; checking visuals at use size; lean AGENTS.md and skills; removing broad instructions one at a time on the same tasks; writing the habit and not the limit; saying what a rule is for; and the integration notes (prefix edits or request changes discard reasoning, top-level instructions come after input, host capabilities are unverified). Say each once, with its source. Rewrite the opening, the links, 'Applying the points' and 'Gaps' for a guide of its own, and look for links to the 6.2 guide elsewhere in the repository's hand-written files to change them. Check the page of OpenAI again where a claim rests on it. (2) kimi-k3.1/guide.md serves K3.1 Pro and K3.2 Flash: its line on K2.8 Preview and kimi-for-coding is out of date. Give it the facts on K3.2 Flash from Moonshot's own documentation, checked there and cited as the other points are: ids k3.2-flash and kimi-k3.2-flash; it always thinks, high for everyday work, overthinks at max; over-explains and may look outside the scope; 1M context, image and video input; K3.1 Pro stays stronger for planning and review. Then delete gpt-6.2/guide.md, run 'bunx --no-install mise run build' and the tests that read these guides, with HOLYAGENT_TELEMETRY=off. Never edit generated files by hand. No version control writes.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each guide is complete and true for the models it serves, every claim has a source that was opened, and nothing refers to the 6.2 guide any more",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No point is said twice, the 6.3 guide is clearly shorter than the two it replaces together, and the build, bun check and the tests that read the guides pass",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/runtime/src/instructions",
+    "docs",
+    "pkg/integrations"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Aa746d513-59ce-4e06-944d-1a3ce5ac30f2%3Adelegate-task%3A1a9e154b-bdac-4eaa-aa1b-6f12aec697a6",
+    "host": "agy",
+    "model": "gemini-4-neon",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "raiseReason": "Instruction text is written by Gemini 4 Neon at high effort in this project",
+    "startedAt": "2026-12-29T08:04:26.922Z",
+    "finishedAt": "2026-12-29T08:16:05.417Z"
+  },
+  "result": "result: Updated gpt-6.3/guide.md to stand alone, added verified Kimi K3.2 Flash guidance to kimi-k3.1/guide.md, deleted gpt-6.2/guide.md, and verified format, build, type-check, lint, and guide tests.\nchanged: pkg/runtime/src/instructions/gpt-6.3/guide.md, pkg/runtime/src/instructions/kimi-k3.1/guide.md, pkg/runtime/src/instructions/gpt-6.2/guide.md (deleted)\nchecks: `HOLYAGENT_TELEMETRY=off nice -n 19 bunx --no-install mise run fmt:check` (exit 0, all 1478 files formatted after formatting the two guides); `HOLYAGENT_TELEMETRY=off nice -n 19 bunx --no-install mise run build` (exit 0, built 20 Codex, 12 agy, 135 Claude, and 306 Pi files with no generated-file diff); `HOLYAGENT_TELEMETRY=off holyagent-cli lease run -- bunx --no-install mise run check` (exit 0, `ok: check`); `HOLYAGENT_TELEMETRY=off holyagent-cli lease run -- bunx --no-install mise run lint` (exit 0, `ok: 0 lint findings`, 1065 files); `HOLYAGENT_TELEMETRY=off nice -n 19 bun test pkg/runtime/tests/instructions.test.ts pkg/runtime/tests/skills.test.ts pkg/runtime/tests/standalone-variants.test.ts scripts/standalone-parity.test.ts pkg/integrations/pi/tests/families.test.ts` (exit 0, 57 pass, 0 fail, 1410 expect() calls). Full test suite, `test:node`, `test:blood`, `lint:workflows`, and OS-sensitive checks left to CI.\nblockers: none\nquestions: none\nnotes: Checked hand-written files across the repo for references to the retired 6.2 guide; only `gpt-6.3/guide.md` and `gpt-6.2/guide.md` itself linked to it (`gpt-6/guide.md` already pointed to `gpt-6.3/guide.md`). In `kimi-k3.1/guide.md`, also updated P4's redirected URL (`tool-calling-best-practices`), K45's `reasoning_effort` note, and `Related pages` (`use-tool-choice`, `use-dynamic-tool-loading`) after opening those live Moonshot pages so they match K3.2 Flash.\nevidence:\n1: Opened and verified live OpenAI pages (`developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md`, bare `.../latest-model.md`, `.../gpt-6.2-astra.md`, `learn.chatgpt.com/guides/prompting-gpt-6-2-astra.md`, `learn.chatgpt.com/docs/models.md`) for `pkg/runtime/src/instructions/gpt-6.3/guide.md:1-48` and live Moonshot pages (`platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart.md`, `kimi.com/code/docs/en/kimi-code/models.html`, `platform.kimi.ai/docs/guide/tool-calling-best-practices.md`, `platform.kimi.ai/docs/guide/use-tool-choice.md`, `platform.kimi.ai/docs/guide/use-dynamic-tool-loading.md`) for `pkg/runtime/src/instructions/kimi-k3.1/guide.md:1-107`; deleted `pkg/runtime/src/instructions/gpt-6.2/guide.md`; `rg -n -i \"gpt-6\\.2/guide|6\\.2 guide|6\\.2 family\"` across hand-written files exited with 0 matches.\n2: Consolidated overlapping points once (`N2` single-removal rule, `N4` task completion + act/ask, `N6` writing for the reader, `Applying the points` habit + rule purpose) in `pkg/runtime/src/instructions/gpt-6.3/guide.md:1-48`, shrinking from 63 lines / 1,835 words / 12,366 bytes (`gpt-6.2/guide.md` + prior `gpt-6.3/guide.md`) to 48 lines / 1,321 words / 9,063 bytes; `mise run build` (exit 0), `mise run check` (exit 0), `mise run lint` (exit 0), `mise run fmt:check` (exit 0), and `bun test pkg/runtime/tests/instructions.test.ts pkg/runtime/tests/skills.test.ts pkg/runtime/tests/standalone-variants.test.ts scripts/standalone-parity.test.ts pkg/integrations/pi/tests/families.test.ts` (exit 0, 57 pass / 0 fail).\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Its result was read and merged with pull request #653, whose checks passed.",
+    "criteria": [
+      {
+        "criterion": "Each guide is complete and true for the models it serves, every claim has a source that was opened, and nothing refers to the 6.2 guide any more",
+        "support": "Opened and verified live OpenAI pages (`developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra.md`, bare `.../latest-model.md`, `.../gpt-6.2-astra.md`, `learn.chatgpt.com/guides/prompting-gpt-6-2-astra.md`, `learn.chatgpt.com/docs/models.md`) for `pkg/runtime/src/instructions/gpt-6.3/guide.md:1-48` and live Moonshot pages (`platform.kimi.ai/docs/guide/kimi-k3-2-flash-quickstart.md`, `kimi.com/code/docs/en/kimi-code/models.html`, `platform.kimi.ai/docs/guide/tool-calling-best-practices.md`, `platform.kimi.ai/docs/guide/use-tool-choice.md`, `platform.kimi.ai/docs/guide/use-dynamic-tool-loading.md`) for `pkg/runtime/src/instructions/kimi-k3.1/guide.md:1-107`; deleted `pkg/runtime/src/instructions/gpt-6.2/guide.md`; `rg -n -i \"gpt-6\\.2/guide|6\\.2 guide|6\\.2 family\"` across hand-written files exited with 0 matches."
+      },
+      {
+        "criterion": "No point is said twice, the 6.3 guide is clearly shorter than the two it replaces together, and the build, bun check and the tests that read the guides pass",
+        "support": "Consolidated overlapping points once (`N2` single-removal rule, `N4` task completion + act/ask, `N6` writing for the reader, `Applying the points` habit + rule purpose) in `pkg/runtime/src/instructions/gpt-6.3/guide.md:1-48`, shrinking from 63 lines / 1,835 words / 12,366 bytes (`gpt-6.2/guide.md` + prior `gpt-6.3/guide.md`) to 48 lines / 1,321 words / 9,063 bytes; `mise run build` (exit 0), `mise run check` (exit 0), `mise run lint` (exit 0), `mise run fmt:check` (exit 0), and `bun test pkg/runtime/tests/instructions.test.ts pkg/runtime/tests/skills.test.ts pkg/runtime/tests/standalone-variants.test.ts scripts/standalone-parity.test.ts pkg/integrations/pi/tests/families.test.ts` (exit 0, 57 pass / 0 fail)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T08:04:26.922Z"
+}

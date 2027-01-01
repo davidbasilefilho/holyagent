@@ -1,0 +1,86 @@
+{
+  "id": "assignment-0my8dn6dz-axux",
+  "intentId": "intent-0my7oerqp-utwi",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "holyagent-s-model-support-moves-to-gpt-6",
+  "objective": "HolyAgent's model support moves to GPT-6.3 Astra and Kimi K3.2 Flash, and GPT-6.2 goes completely, as a model in use and as an instruction family. All decisions, sources and findings, with a list of next steps, are in the status and requirements of intent-0my7oerqp-utwi (run 'holyagent-cli intent show intent-0my7oerqp-utwi' in the repository checkout): follow them; where a later requirement contradicts an earlier one, the later counts. Steps 1 to 5, 7 and 8 there are the work; step 6 only as far as it can be read, since Codex is not installed. The routing and price data are refreshed only by the tasks AGENTS.md names, into a new empty folder each, never by hand; read docs/maintain/routing-data-refresh.md and pricing-refresh.md first. The recorded prices and rows of GPT-6.2 that recorded sessions or the estimates need stay. Instruction text is written by another model: do not write any. Where GPT-6.2's folder is the base of another family, say in the report exactly what facts each family's text must keep or gain (GPT-6.3, Kimi K3.2, and what Pi and Codex read from the folder), leave that folder in place, and make everything else work around its removal, so the text can be written next. The repository is on the branch blood: packages are in pkg/, not packages/. Another specialist is changing apps/holyagent, pkg/state, pkg/vcs and pkg/core/*.blood; leave those. Facts: 'mise run build' refreshes generated files, never edit them by hand; set HOLYAGENT_TELEMETRY=off; run anything heavy through 'holyagent-cli lease run' and few processes at once; run tests with 'bun test --timeout 30000' on the files concerned. No version control writes; nothing is sent to a model provider's paid API.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every route on Codex uses GPT-6.3 Astra and every Kimi role that used kimi-for-coding names K3.2 Flash itself, with K3.1 Pro as root, and efforts that follow the refreshed data; the report shows the choice per role with its numbers.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A saved config or record that names GPT-6.2 or kimi-for-coding still loads and leads to a model that exists, and the price of recorded sessions stays.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Data files come only from the refresh tasks, unpublished values stay missing, and the report lists what each source lacked.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "bun check, bun lint and the tests of the parts changed pass.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/core/src",
+    "pkg/core/tests",
+    "pkg/runtime/src",
+    "pkg/runtime/tests",
+    "pkg/runtime/scripts",
+    "pkg/integrations",
+    "scripts/routing-data",
+    "scripts/pricing",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ad5e9e3df-376a-44c3-ab93-56b21f9dd5a6%3Adelegate-task%3Ac0cc292d-86b0-4ce8-809d-7b1888b39b65",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T07:20:55.319Z",
+    "finishedAt": "2026-12-29T08:01:36.971Z"
+  },
+  "result": "result: Every Codex route now runs GPT-6.3 Astra. The Kimi roles that used `kimi-for-coding` now name `k3.2-flash`, and K3.1 Pro stays as root. GPT-6.2 is gone as a model in use, and no code reads its instruction folder. The folder is still there for the text writer. All four criteria are met. No real Codex or Pi session was run.\nchanged: **Core:** the Codex and Kimi route tables, fast routes, role evidence, the retired-model mapping (`pkg/core/src/config/retired-models.ts`), Moonshot prices, and the refreshed data files. **Runtime:** family choice, setup, context meter, the model names telemetry accepts, and the Codex repository-skills script. Root-only mode moved from GPT-6.2 Sol to GPT-6.1 Sol. **Integrations:** Pi and Codex family choice, plus rebuilt generated files. **Refresh scripts:** they now read the arena boards, accept the new short summaries on Artificial Analysis (AA) pages, and retry a failed board download. **Tests and docs:** updated to match, including a rewritten `docs/reference/routing-evidence.md`. Nothing is committed.\nchecks: `bun check`, `bun lint --no-script`, the format check and `mise run build` pass. On the final code, core, Codex, Pi and refresh-script tests gave 627 pass, 1 skip, 0 fail. The affected runtime tests plus the Claude and agy integrations gave 1,113 pass, 0 fail (94 files). The full suite and other platforms are left to CI.\nblockers: none for this Assignment. GPT-6.2's folder can be deleted once the text facts in the notes are moved.\nquestions: Should light Codex roles run Astra at `low`? The intent's cost claim holds ($0.00778 against $0.00909 for Terra at medium), but the standing floor for routes is `medium`, so I kept `medium`. `low` scores 18.29 on FrontierCode against 35.30 at `medium`, for about a third of the cost.\nnotes:\n- **Text, GPT-6.3 family:** it now serves all Codex work, but its folder has only `guide.md`, which still says it has no family of its own and defers to the GPT-6.2 guide.\n  - It must keep the GPT-6.2 guide's writing points: result and acceptance bar; when to act or ask; effort setting and parallel work, with no effort in Assignment prose; project conventions; writing for the reader; checking visuals at use size; lean AGENTS.md and skills; removing broad instructions one at a time on the same tasks; writing the habit, not the limit; saying what a rule is for.\n  - It must also keep the integration notes: prefix edits or request changes discard reasoning, top-level `instructions` are positioned after `input`, and host capabilities are unverified.\n  - Its own points N1–N7 stay. Its links, \"Applying the points\", \"Gaps\" and the sentence about `families.ts` need rewriting.\n- **Text, GPT-6 family:** its guide does not mention 6.2, so it needs nothing.\n- **Text, Kimi family:** `kimi-k3.1` serves both models. Line 94 of its guide, on K2.8 Preview and `kimi-for-coding`, is out of date. It must gain these K3.2 Flash facts:\n  - The ids are `k3.2-flash` and `kimi-k3.2-flash`.\n  - It always thinks; high is for everyday work, and it overthinks at max.\n  - It over-explains and may look outside the scope.\n  - It has a 1M context and takes image and video input.\n  - K3.1 Pro stays stronger for planning and review.\n- **Text, Pi and Codex:** both now read the `gpt-6.3` family. Pi also maps GPT-6.2 ids to it. Nothing is read from `gpt-6.2`.\n- **Root-only mode (step 6, read only):** the 0.172.0 and 0.177.0 catalogs are the same file and do not list Astra; the 0.180.0 catalog does. Moving the mode to Astra needs a new audit. GPT-6.1 Sol was chosen from the catalog, and its behavior was not run.\n- **Pi versions:** `pi-ai` lists K3.2 Flash from 1.12.0, not 1.11.0. I left the `pi-provider-kimi-code` range at `^0.6.0`; 0.6.15 and later handle the model properly.\n- **GPT-6.2 names left on purpose:** the measured rows the estimates are fitted on, the recorded prices, the mapping, and a prefix in Codex setup that recognizes old files.\n- **Personal model choices:** a startup model someone picked in Pi's or T3's own settings is not changed, even if it names an old model.\n- **Dated record:** `docs/reference/decisions.md` keeps its 2026-12-22 Claude tier numbers. The refreshed ones differ slightly, and the tiers do not change.\n\nevidence:\n1: The route test confirms every Codex row runs Astra at the effort the evidence gives.\n   - **Codex, `xhigh`:** root, Explorer.trace, Librarian.research, Worker.implementation, integration, debugging and visual, and all six Reviewer roles. FrontierCode is 43.90 at $0.0644 a task, against 39.34 at high and 44.12 at max ($0.166). It is the cheapest effort within 2 points of the best.\n   - **Codex, `medium`:** Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, operations and validation. FrontierCode is 35.30 at $0.0230, or 1,536 points per dollar; the step to high buys only 178 per dollar.\n   - **K3.1 Pro, `high`:** root, Librarian.research, Worker.visual, Reviewer.visual and Reviewer.artifact. Arena scores are WebDev 1683, Task Outcome 1169, Creative Writing 1453 and Coding 1542; it has no published cost.\n   - **K3.2 Flash, `high`:** the other 14 roles. Cost is $0.533 a task ($1.09 at max). Arena scores are WebDev 1773, Task Outcome 1273, Vision 1258, Creative Writing 1426 and Coding 1507.\n   - **Why Kimi runs at `high`:** its Pi levels are low, high and max, and the project's limits rule out low and max. No index or FrontierCode score exists to choose by.\n2: A config test loads routes naming GPT-6.2 and `kimi-for-coding` and gets `gpt-6.3-astra` and `k3.2-flash`, keeping any provider prefix. It fails with the mapping disabled and passes with it restored. The price table still has its four GPT-6.2 lines. Compared with the old table, only the dates changed and one K3.2 Flash row was added.\n3: `mise run pricing:refresh` and `mise run routing:refresh` wrote every data file on 2026-12-29, each into a new folder, and unpublished values read `missing`. What each source lacked:\n   - **Terminal-Bench 4.1:** everything below max, and all of K3.2 Flash.\n   - **SWE-Atlas-QnA:** everything below max, and all of Opus 5.6, Sonnet 5.6, Astra and K3.2 Flash.\n   - **FrontierCode:** GPT-6.1 Terra, MiniMax M4 and K3.2 Flash at any effort; GLM-5.3, GLM-5.3-Flash and K3.1 Pro at medium and xhigh.\n   - **MyPriors cost:** GPT-6.1 Sol, K3.1 Pro and GLM-5.3 have none; MiniMax M4 has low and max only, and GLM-5.3-Flash max only.\n   - **AA:** no entry for K3.2 Flash, MiniMax M4, MiniMax M3.1 Flash or GLM-5.4.\n   - **arena.ai:** WebDev 3D and Agent Steering are not in its dataset, so those older rows were read by hand on 2026-12-07. MiniMax M4 is missing from WebDev 3D, K3.1 Pro from Vision, GLM-5.4 from both text boards, and MiniMax M3.1 Flash from Vision and both text boards.\n   - **Moonshot prices:** no cache-write price for K3.2 Flash.\n4: `bun check` reports no type errors in 1,048 files and `bun lint` exits 0. The test runs above cover the parts changed, with 0 failures.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Its result was read and merged with pull request #653, whose checks passed.",
+    "criteria": [
+      {
+        "criterion": "Every route on Codex uses GPT-6.3 Astra and every Kimi role that used kimi-for-coding names K3.2 Flash itself, with K3.1 Pro as root, and efforts that follow the refreshed data; the report shows the choice per role with its numbers.",
+        "support": "The route test confirms every Codex row runs Astra at the effort the evidence gives.; **Codex, `xhigh`:** root, Explorer.trace, Librarian.research, Worker.implementation, integration, debugging and visual, and all six Reviewer roles. FrontierCode is 43.90 at $0.0644 a task, against 39.34 at high and 44.12 at max ($0.166). It is the cheapest effort within 2 points of the best.; **Codex, `medium`:** Explorer.map, Explorer.lookup, Librarian.lookup, Worker.mechanical, operations and validation. FrontierCode is 35.30 at $0.0230, or 1,536 points per dollar; the step to high buys only 178 per dollar.; **K3.1 Pro, `high`:** root, Librarian.research, Worker.visual, Reviewer.visual and Reviewer.artifact. Arena scores are WebDev 1683, Task Outcome 1169, Creative Writing 1453 and Coding 1542; it has no published cost.; **K3.2 Flash, `high`:** the other 14 roles. Cost is $0.533 a task ($1.09 at max). Arena scores are WebDev 1773, Task Outcome 1273, Vision 1258, Creative Writing 1426 and Coding 1507.; **Why Kimi runs at `high`:** its Pi levels are low, high and max, and the project's limits rule out low and max. No index or FrontierCode score exists to choose by."
+      },
+      {
+        "criterion": "A saved config or record that names GPT-6.2 or kimi-for-coding still loads and leads to a model that exists, and the price of recorded sessions stays.",
+        "support": "A config test loads routes naming GPT-6.2 and `kimi-for-coding` and gets `gpt-6.3-astra` and `k3.2-flash`, keeping any provider prefix. It fails with the mapping disabled and passes with it restored. The price table still has its four GPT-6.2 lines. Compared with the old table, only the dates changed and one K3.2 Flash row was added."
+      },
+      {
+        "criterion": "Data files come only from the refresh tasks, unpublished values stay missing, and the report lists what each source lacked.",
+        "support": "`mise run pricing:refresh` and `mise run routing:refresh` wrote every data file on 2026-12-29, each into a new folder, and unpublished values read `missing`. What each source lacked: **Terminal-Bench 4.1:** everything below max, and all of K3.2 Flash.; **SWE-Atlas-QnA:** everything below max, and all of Opus 5.6, Sonnet 5.6, Astra and K3.2 Flash.; **FrontierCode:** GPT-6.1 Terra, MiniMax M4 and K3.2 Flash at any effort; GLM-5.3, GLM-5.3-Flash and K3.1 Pro at medium and xhigh.; **MyPriors cost:** GPT-6.1 Sol, K3.1 Pro and GLM-5.3 have none; MiniMax M4 has low and max only, and GLM-5.3-Flash max only.; **AA:** no entry for K3.2 Flash, MiniMax M4, MiniMax M3.1 Flash or GLM-5.4.; **arena.ai:** WebDev 3D and Agent Steering are not in its dataset, so those older rows were read by hand on 2026-12-07. MiniMax M4 is missing from WebDev 3D, K3.1 Pro from Vision, GLM-5.4 from both text boards, and MiniMax M3.1 Flash from Vision and both text boards.; **Moonshot prices:** no cache-write price for K3.2 Flash."
+      },
+      {
+        "criterion": "bun check, bun lint and the tests of the parts changed pass.",
+        "support": "`bun check` reports no type errors in 1,048 files and `bun lint` exits 0. The test runs above cover the parts changed, with 0 failures."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T07:20:55.319Z"
+}

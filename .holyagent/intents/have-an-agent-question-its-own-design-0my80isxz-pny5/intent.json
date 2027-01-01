@@ -1,0 +1,24 @@
+{
+  "id": "intent-0my80isxz-pny5",
+  "slug": "have-an-agent-question-its-own-design",
+  "objective": "Have an agent question its own design before it shows it: for a choice that is costly to change later, compare it with the simplest alternative, including not making the new part, and show the choice with its reason and cost.",
+  "requirements": [
+    "Text written by Gemini 4 Neon at high effort, in one place of the root's instructions; small reversible work gets no extra step.",
+    "Merging into dev waits for the maintainer's yes.",
+    "The smallest change is about the code in the files: the edits that lead to a design are as small as they can be. A design itself has to be simple, working and efficient, and is not chosen for being the smallest change from what is there. The present sentence reads as if it covered both, so it is rewritten.",
+    "Seen again right after: the design left a check to the agent ('the agent will check the text arrived'), and the maintainer had to ask whether the command could do it by itself, then whether a third step was needed at all. So a design also puts what must always happen in the program, not in someone's memory, and keeps only the parts it needs.",
+    "The root of both cases is ergonomics: what the maintainer had to add should have been thought of while designing. Before showing a design, the agent goes through its real use as whoever will use it, person or agent, including failure, and settles what they would have to remember, check or ask for.",
+    "The two parts of the instructions on this (how to do the work, and how to share the machine) are written again from the facts, without seeing the present text, by Gemini 4 Neon at high effort; the size stays near that of 0.5.2 and no limit of a host shortens the text.",
+    "The heavy-work line needs no word from the maintainer: a session with heavy work uses it by itself, and the line sorts out the order.",
+    "The saved hillclimb of the instructions can measure this again: cases for the design shown first and for the use of the line, and the writing from facts as its method.",
+    "Inside T3 Code an answer is nearly always shown with a visual too. Since the texts were written again (#601) no session showed one by itself (0 of 196 closing answers in 7 sessions, against 21 of 162 in 8 before; counted in Claude Code transcripts on 2026-12-29): the rule lost its reason and that a table does not take the place of a visual. The skill t3code-design is unchanged since #606. The section is written from the facts with the other two, and the count is made again afterwards.",
+    "The lead of a visual in a thread stays its largest text, at the size of a heading (about 24 to 28 px on desktop) and with its figure inside the sentence; read as the largest element of the frame, it came out as a lone number of 44 px, from Opus 5.6 and from Gemini 4 Neon. Written into t3code-design with #623.",
+    "13% of closing answers with a visual, as before #601, was already too few. The aim is that most have one; the hillclimb measures the share against that and not against the old text.",
+    "Rules on design are principles that hold for any subject and adapt to the context, not pixel values or rules drawn from one picture. The size of the lead and the alignment of what is compared go to common-design in that form; t3code-design keeps what is particular to a thread."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done with #623, on main since 0.6.x. The share of answers with a visual is measured again after the rewrite of the texts, intent-0my8xqr8g-tmyy.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-29T01:13:36.263Z"
+}

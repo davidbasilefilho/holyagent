@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "name": "speed",
+  "title": "Faster and lighter HolyAgent",
+  "trigger": "before a stable release is published, or when HolyAgent's hooks, commands, staying processes, installed size, or CI feel slow or heavy",
+  "objective": "Make what HolyAgent does faster and lighter—both through better code inside the present architecture and through changes of the architecture itself, tried in the same run. Supported platforms are Linux and macOS on Apple silicon; nothing is measured, kept, or added for Windows.",
+  "criteria": [
+    {
+      "text": "What HolyAgent does gets faster and lighter inside the present architecture: hooks (session start, before every acting tool, before a push, and at turn end) stay well within Claude Code's 10-second timeout even on a busy machine—past that, Claude Code goes on without the check—frequent `holyagent-cli` commands run faster, staying processes use less memory and processor, the install is smaller, and CI takes fewer minutes.",
+      "source": "user",
+      "kind": "metric",
+      "checks": [
+        "k1",
+        "k2",
+        "k6"
+      ]
+    },
+    {
+      "text": "Gains that only a change of the architecture can bring are weighed and tried too, in the same run.",
+      "source": "user",
+      "kind": "rubric",
+      "checks": [
+        "k3"
+      ]
+    },
+    {
+      "text": "Security stays at least as strong: every protection (input checks, permission limits, verified downloads, pinned versions, secrets kept to the step that needs them) is still there, or the change shows where the same protection now is.",
+      "source": "user",
+      "kind": "rubric",
+      "checks": [
+        "k7"
+      ]
+    },
+    {
+      "text": "Every contract holds: commands keep their output and exit codes, hooks make the same decisions, saved records stay readable by older sessions and other machines, and the project's gate passes.",
+      "source": "addition",
+      "why": "guardrail",
+      "kind": "check",
+      "checks": [
+        "k4"
+      ]
+    },
+    {
+      "text": "The code does not get harder to read or larger without a measured gain that pays for what it adds.",
+      "source": "addition",
+      "why": "guardrail",
+      "kind": "rubric",
+      "checks": [
+        "k5"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "k1",
+      "judges": "Median and slowest time of each hook and of the most used `holyagent-cli` commands on a quiet and on a loaded machine, and installed size.",
+      "how": "command",
+      "command": "mise run bench:speed",
+      "repeat": 3,
+      "cost": "Queues itself through `holyagent-cli lease run --measure` so other heavy work does not disturb the numbers, and keeps every core busy for part of the run."
+    },
+    {
+      "id": "k2",
+      "judges": "Minutes that each job of the last CI run took.",
+      "how": "command",
+      "command": "gh run list --workflow ci.yml --limit 1 --json databaseId --jq '.[0].databaseId' | xargs gh run view --json jobs",
+      "cost": "Seconds."
+    },
+    {
+      "id": "k3",
+      "judges": "Architecture changes were weighed with their expected gain and cost, and the most promising ones were tried and measured in the same run.",
+      "how": "rubric"
+    },
+    {
+      "id": "k4",
+      "judges": "The project's gate passes.",
+      "how": "command",
+      "command": "mise run verify"
+    },
+    {
+      "id": "k5",
+      "judges": "The diff reads as clearly as before, and every added piece names the measured gain that pays for it.",
+      "how": "rubric"
+    },
+    {
+      "id": "k6",
+      "judges": "Memory and processor of each HolyAgent process that stays running during a session, before and after.",
+      "how": "observation"
+    },
+    {
+      "id": "k7",
+      "judges": "Someone who did not make the change reviews the diff for a protection removed, loosened, or skipped for speed, starting with workflows, scripts that publish, and code that runs what comes from outside.",
+      "how": "rubric"
+    }
+  ],
+  "levers": [
+    "Startup, I/O, parsing, and subprocess work inside hooks (session start, pre-tool, pre-push, turn end) and frequent `holyagent-cli` commands.",
+    "Memory and processor use of anything that stays running, and what ships in the installed package.",
+    "Architecture boundaries: where state is read or cached, what runs per call versus once, and how hosts invoke HolyAgent.",
+    "CI steps that repeat work, run serially when they can run side by side, or target unsupported platforms (only Linux and macOS on Apple silicon are supported)."
+  ],
+  "frozen": [
+    "What `holyagent-cli` commands print and their exit codes, and what each hook decides.",
+    "The format of saved records (older sessions and other machines read them) and the settings of the person.",
+    "The tests and the measuring script (`mise run bench:speed`) during a run."
+  ],
+  "stop": {
+    "noGain": 4
+  },
+  "record": "benchmark/history/speed.md",
+  "revision": 2,
+  "createdAt": "2026-12-29T02:40:05.845Z",
+  "updatedAt": "2026-12-29T18:05:20.173Z"
+}

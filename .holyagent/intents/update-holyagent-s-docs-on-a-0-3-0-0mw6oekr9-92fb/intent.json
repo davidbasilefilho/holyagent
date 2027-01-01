@@ -1,0 +1,17 @@
+{
+  "id": "intent-0mw6oekr9-92fb",
+  "slug": "update-holyagent-s-docs-on-a-0-3-0",
+  "objective": "Update HolyAgent's docs on a 0.3.0 release branch so they describe the decided pi integration plan, without implementing it.",
+  "requirements": [
+    "Requirement: update the docs in a 0.3.0 release branch, and ask questions for everything still open; 0.3.0 itself is not implemented here; HolyAgent on pi must be compatible with T3 Code; T3 Code is the primary interface for the pi integration; 0.3.0 supports both local and global installations for HolyAgent in Claude and pi; the docs also say that HolyAgent works correctly in Claude chat and cowork, which are now unified.",
+    "The docs record the plan as decided in the 0.3.0 pi Intents (decisions in /home/user/holyagent-work/pi-decisions.md, Intents in /home/user/holyagent-work/pi-intents-final.jsonl, now twelve with the T3 Code and install-scope Intents) and the sourced research facts; they describe it as the plan for 0.3.0, not as shipped behavior, and change no code.",
+    "Release model (repository convention): release/0.3.0/integration from main; the first PR (merged as #70) carried the bump made with mise run bump:minor; the T3 Code, install-scope and chat/Cowork docs follow on release/0.3.0/docs/t3-and-install-scopes into release/0.3.0/integration.",
+    "Do not change .claude/CLAUDE.md; keep the README's six fixed sections; detail goes in docs/.",
+    "Done means mise run verify passes with the build in sync and CI green including Windows.",
+    "Default (standing instruction: merge when merge ready): the root squash-merges each reviewed, green docs PR into release/0.3.0/integration; the integration to main PR waits until the maintainer's 0.3.0 implementation lands, since main publishes a stable release."
+  ],
+  "revision": 3,
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: superseded ( PR #70 merged the plan wording; PR #97 replaced it with \"describe 0.3.0 as built\" (in main via #98) )",
+  "createdAt": "2026-11-07T17:27:12.789Z"
+}

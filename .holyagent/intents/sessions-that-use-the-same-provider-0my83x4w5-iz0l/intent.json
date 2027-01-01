@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my83x4w5-iz0l",
+  "slug": "sessions-that-use-the-same-provider",
+  "objective": "Sessions that use the same provider share its limit by themselves: each sees who runs on it now, who waits and who is next, and dispatch gives a place in line for when the limit is back.",
+  "requirements": [
+    "Same idea as the lease for heavy work on the machine, for the limits of a provider's plan; sessions settle it without writing to each other."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Raised from a real case: dispatch showed the limit of a provider was almost used up and when it resets, but not that another session had a specialist running on it, nor who was next."
+    ]
+  },
+  "createdAt": "2026-12-29T02:48:43.782Z"
+}

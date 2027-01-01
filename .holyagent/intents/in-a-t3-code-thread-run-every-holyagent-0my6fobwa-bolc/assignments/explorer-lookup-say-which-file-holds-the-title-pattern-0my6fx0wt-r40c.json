@@ -1,0 +1,51 @@
+{
+  "id": "assignment-0my6fx0wt-r40c",
+  "intentId": "intent-0my6fobwa-bolc",
+  "intentRevision": 1,
+  "roleTask": "Explorer.lookup",
+  "role": {
+    "name": "lookup explorer",
+    "kind": "reader"
+  },
+  "slug": "say-which-file-holds-the-title-pattern",
+  "objective": "Say which file holds the title pattern of commits and which emoji a fix takes",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Read only; run no test and no build"
+  ],
+  "criteria": [
+    {
+      "text": "The file and the emoji are named with the line they were read at",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A21cd971b-542b-480d-b4fa-77fc770bd39d%3Adelegate-task%3Aab3d3c5b-e999-4c70-a0ac-90291401c015",
+    "model": "sonnet",
+    "effort": "low",
+    "tier": "light",
+    "kind": "reader",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-27T22:49:01.662Z",
+    "finishedAt": "2026-12-27T22:49:41.007Z"
+  },
+  "result": "result: the commit title pattern is in `scripts/commit-title.ts` (`TITLE_PATTERN`, line 62), and a fix takes `:wrench:` (line 9).\nchanged: none\nchecks: none run; the brief is read only, with no test and no build\nblockers: none\nquestions: none\nnotes: `.github/workflows/validation.yml` holds a copy of the pattern, according to the comment at `scripts/commit-title.ts` lines 57-61. I did not open the workflow to confirm that the copy matches.\nevidence:\n1: `scripts/commit-title.ts` line 62 reads `export const TITLE_PATTERN = ...`, built from the pairs; line 9 reads `\":wrench:\": [\"fix\"],` (both read directly).\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Both facts match scripts/commit-title.ts",
+    "criteria": [
+      {
+        "criterion": "The file and the emoji are named with the line they were read at",
+        "support": "`scripts/commit-title.ts` line 62 reads `export const TITLE_PATTERN = ...`, built from the pairs; line 9 reads `\":wrench:\": [\"fix\"],` (both read directly)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-27T22:49:01.662Z"
+}

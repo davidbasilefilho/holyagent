@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my98bibn-j96z",
+  "slug": "a-catch-up-tells-the-person-by-itself",
+  "objective": "A catch-up tells the person by itself which changes a project carries on top of another one are no longer needed",
+  "requirements": [
+    "For a project that carries changes on top of another one, each carried change is held against what the original did since: taken in, replaced, or solved another way, which a comparison of patches does not see.",
+    "The report says without being asked which are no longer needed and why, how many stay, and which were compared only by a tool or not at all. Seen: a tool's output listed the replaced patches and the catch-up did not report them.",
+    "The catch-up skill is written again whole from facts, like the other texts."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "In the catch-up skill since 0.6.9, written whole from facts. Left: see it happen in a real catch-up of a project with carried changes, without the person asking for it; then close.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:39:39.011Z"
+}

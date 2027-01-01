@@ -1,0 +1,36 @@
+{
+  "id": "intent-0my073x0p-4pes",
+  "slug": "wire-telemetry-v2-into-the-product-in-0",
+  "objective": "Wire telemetry v2 into the product in 0.5.3, following docs/maintain/telemetry-v2.md (build order V1 to V8).",
+  "requirements": [
+    "2026-12-28: moved to 0.5.3, to be worked on from dev in parallel with the other 0.5.3 pieces.",
+    "The code under packages/runtime/src/telemetry/v2 landed in #365 and only tests reach it; steps V4 on are not wired",
+    "Follow docs/maintain/telemetry-v2.md in its order, V1 to V8, each step a change that can merge into dev on its own; only V2 and V3 were meant to go side by side. End when all are merged or what is left waits for the maintainer.",
+    "Merging into dev is allowed when a pull request is ready and green. main, publishing, deleting anything and GitHub settings need the maintainer's yes.",
+    "V4 moves data that people already have: it must lose none, and its limits are a security setting, so a fresh security reviewer reviews it before it merges.",
+    "The migrations from old versions are another piece of 0.5.3 and declare every migration in one place, adoptFlatFiles in packages/runtime/src/telemetry/repository.ts included: agree with it before changing that function. Change no instruction or skill text (it is rewritten for 0.5.2 elsewhere), and stay out of the new models and the headless mode.",
+    "Use no real person's telemetry or transcript in tests, commits, pull requests or records.",
+    "Run quick checks and the tests of what changed here, one at a time at low priority; the full suite is CI's. Use few tokens: one step at a time and no specialist but the V4 security review, which may wait for the plan's limit to reset. After each merge check the plan's limit; under 30% of the five-hour window, record the state here and stop.",
+    "2026-12-28: a test of the older sync could change the real telemetry folder of Claude Code. The cause is fixed: a command given a test folder uses it or refuses.",
+    "2026-12-28: telemetry v2 covers every integration. The plan names Claude Code, Pi and Codex and leaves out Antigravity (agy), which gets its own step: find out what its sessions record (times, tokens, model, subagents), add it to the list of harnesses, and show what it does not give as not measured, never as zero. Its harness name is settled in V4 or V5, before records exist that would need a change.",
+    "2026-12-28, approved by the maintainer: merge #599 into dev, and the later steps V5 to V9 too, each when it is ready and its checks pass. main, publishing, deleting anything and GitHub settings still need a yes of their own.",
+    "2026-12-28: 0.5.3 is paused until 0.5.2 is released, to continue it afterwards."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done with the program in Blood: telemetry v2 collects Claude Code, Antigravity and Codex and syncs them; on 2026-12-29 the synced folder held sessions of all three.",
+  "ship": "0.5.3",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The product records and renders usage through telemetry v2 as the plan describes",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-23T13:55:49.610Z"
+}

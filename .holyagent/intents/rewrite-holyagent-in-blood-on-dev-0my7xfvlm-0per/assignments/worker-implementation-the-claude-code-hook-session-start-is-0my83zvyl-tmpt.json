@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0my83zvyl-tmpt",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "the-claude-code-hook-session-start-is",
+  "objective": "The Claude Code hook session-start is answered by the HolyAgent program in Blood. It runs at every start, resume, clear and compaction of a session, takes about 114 ms and 400 ms on a busy machine because it starts Bun and a large bundle, and Claude Code goes on without a hook that is late. The hooks root-rules, push-check and stop-reminder already moved: apps/holyagent/main.blood, prompt.blood, stop.blood and pkg/state show the pattern, pkg/integrations/claude/src/start-hook.sh starts the program, and apps/holyagent/tests/hooks.test.ts runs every case through both programs and compares their answers.",
+  "state": "Succeeded",
+  "scope": [
+    "Start from the hook in JavaScript (pkg/runtime/src/cli/hook.ts, hook-commands.ts and what they call) and list what it reads, prints, writes and starts, in every mode of the state and for root, specialist, T3 Code and cloud sessions.",
+    "Port the common path whole. What would pull a large part along (setup checks, migrations, cloud sessions) may hand over to the JavaScript command, decided before anything is written; say in the report what hands over and how often that is on a normal machine.",
+    "What belongs to records goes into pkg/state, which the commands of the agent CLI will use next, and what belongs to the hook into apps/holyagent."
+  ],
+  "constraints": [
+    "Blood in its own idioms, not translated JavaScript: read the Blood skill in .agents/skills or run 'mise x -- blood guide style' and 'mise x -- blood guide naming', and look at the present code. No layer, option or fallback that nothing needs.",
+    "Same answer, same files and same formats as the JavaScript hook: older sessions and other machines read the records.",
+    "Only Linux and macOS on Apple silicon. Nothing for Windows.",
+    "Set HOLYAGENT_TELEMETRY=off for every run. Builds and test runs go through 'holyagent-cli lease run -- <command>', one at a time; run the tests of what changed, not the whole suite.",
+    "Another specialist removes Windows parts in another work tree, in pkg/runtime/src and pkg/core/src: change nothing there unless the port needs it, and say so. No generated files by hand; no version control writes."
+  ],
+  "criteria": [
+    {
+      "text": "For each case of the comparison test, both programs give the same answer and leave the same files, for new cases that cover session-start in every state mode, resumed and compacted sessions, damaged records and T3 Code sessions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "hooks.json starts session-start through start-hook.sh, and 'bun scripts/speed.ts 10' shows it well below the time in JavaScript for the common path, with the numbers in the report; note that the script turns the program off for SessionStart, which has to change with this work",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The tests of apps/holyagent, pkg/state and pkg/integrations/claude pass, with 'bun check', 'bun lint', 'bun fmt --check' and the Blood checks",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The new Blood reads like the code around it",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "apps/holyagent",
+    "pkg/state",
+    "pkg/integrations/claude",
+    "docs/guide/hooks.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A8dc0d163-98ab-47c4-a310-b2b79a286041%3Adelegate-task%3Ada537854-ddbc-47a1-8232-736058060dfe",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T02:50:52.173Z",
+    "finishedAt": "2026-12-29T04:48:57.478Z"
+  },
+  "result": "result: The program in Blood now answers the Claude Code hook `session-start` on the common path. It gives the same answer and leaves the same files as the JavaScript hook in every compared case. The median start is 4.0 ms, against 89.3 ms with the program off. All three blocking criteria are met on Linux. I also fixed an older bug: the name of the ahead-of-time builds never covered the Blood sources, so this change would have shipped under the old build's name.\n\nchanged:\n- `apps/holyagent`, new: `session_start.blood`, `context.blood`, `open_intents.blood`, `plugin_channel.blood`, `setup.blood`, `t3_rules.blood`, `tests/starts.ts`.\n- `apps/holyagent`, edited: `main.blood`, `package.blood`, `prompt.blood`, `sessions.blood`, `plugin_copy.blood`, `telemetry.blood`, `files.blood`, `text.blood`, `tests/hooks.test.ts`.\n- `pkg/state`, new: `status.blood`.\n- `pkg/state`, edited: `assignment.blood`, `launch.blood`, `files.blood`, `text.blood`, `local.blood`, `place.blood`, `README.md`.\n- `pkg/integrations/claude`, edited: `src/generate.ts` (starts `session-start` through `start-hook.sh`), `src/aot-source.ts` (the build name fix) and `tests/aot.test.ts` (a test for that fix).\n- `pkg/integrations/claude/dist`: rebuilt by the build script, not by hand. `hooks.json` has the new start command, and seven scripts carry the new build id.\n- `docs/guide/hooks.md`.\n- `scripts/speed.ts`: this is outside the ownership paths. I changed it because criterion 2 says it has to change with this work. It no longer turns the program off for SessionStart, and it measures in a set-up home and a project with an open Intent.\n\nchecks:\n- `bun test apps/holyagent`: exit 0, 144 pass, 0 fail.\n- `bun test pkg/integrations/claude`: exit 0, 105 pass, 0 fail.\n- `mise run test:blood`: exit 0, 32 passed, including `pkg/state`. Run before the build name fix, which changed no Blood source.\n- `mise run build:blood`: succeeded, also before that fix.\n- `bun check`: exit 0. It includes `blood check`.\n- `bun lint`: exit 0. It includes `blood lint`.\n- `bun fmt --no-script --check`: exit 0, all files use the correct format.\n- `bun pkg/integrations/claude/build.ts`: exit 0, 134 files written. The build id went from `1.5.0-a1e882470cef` to `1.5.0-08aa4538c541`.\n- `bun scripts/speed.ts 10`: exit 0. Run before the build name fix and not repeated.\n\n| `session-start` | Median | Slowest | Median, every core busy | Slowest, every core busy |\n|---|---|---|---|---|\n| Blood | 4.0 ms | 7.0 ms | 11.8 ms | 13.3 ms |\n| Program off (JavaScript) | 89.3 ms | 95.3 ms | 280.7 ms | 299.5 ms |\n\n- The \"program off\" row comes from a temporary copy of the script with `HOLYAGENT_AOT=off`, since removed.\n- Not checked: the full suite, macOS and the slow checks, which are left to CI.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Build name bug:** Bun's file scan finds nothing when a `{…}` group in the pattern contains a `/`, so the id covered no Blood source. A published build cannot be replaced, so machines would have kept the old program. Any later edit to a Blood source now changes the id, so rebuild the plugin before committing one.\n- **Hands over to JavaScript, by session or payload:**\n  - cloud sessions\n  - an unreadable payload\n  - a missing root agent file\n- **Hands over, by setup and telemetry:**\n  - incomplete setup, or a setting that may enlarge the compaction window\n  - the Claude integration turned off, or unreadable user settings\n  - telemetry that is not ready to record, or whose job is missing, failed or on the wrong interval\n  - a saved telemetry remote that is not adopted yet\n- **Hands over, by records:**\n  - an error in the state mode or place, or a pending migration\n  - damaged records or old record names\n  - waiting launch notes\n  - leftover `.holyclaude` or `.holycodex`\n- **Hands over once:** the first start in a clone in local mode, and the first start in a work tree not yet marked as migrated.\n- **Hands over every time:** branch mode, until a state work tree exists.\n- **How often on a normal machine:** I tried three places with telemetry off and scratch data folders. Two existing repositories were answered in Blood, and the brand-new work tree handed over. I did not run it with telemetry on. From reading the setup here, that condition should be met too.\n- **Known small differences:**\n  - With an otherwise invalid config that sets `intents.requireShip: true`, Blood says a ship target is required and JavaScript says it is not.\n  - Intents with the same last activity may be ordered differently when one folder name is the start of another.\n  - A text cut may differ when it falls inside a surrogate pair.\n- **Copies in Blood:** the T3 Code rules and the list of required settings are copied from the JavaScript side. The comparison tests fail if either drifts.\n- Nothing in `pkg/runtime/src` or `pkg/core/src` changed, and nothing is committed.\n\nevidence:\n1: `bun test apps/holyagent` exits 0 with 144 pass. It compares the answers and files of both programs for session-start in every state mode, resumed and compacted sessions, damaged records and T3 Code threads, and checks which cases hand over.\n2: The generated `hooks.json` starts `session-start` through `start-hook.sh`. `bun scripts/speed.ts 10` shows a median of 4.0 ms against 89.3 ms with the program off, and 11.8 ms against 280.7 ms with every core busy.\n3: The tests of `apps/holyagent` (144 pass), `pkg/integrations/claude` (105 pass) and the Blood packages including `pkg/state` (32 passed) all exit 0, as do `bun check`, `bun lint` and `bun fmt --no-script --check`. The first two include the Blood check and lint.\n",
+  "createdAt": "2026-12-29T02:50:52.173Z"
+}

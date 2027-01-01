@@ -1,0 +1,22 @@
+{
+  "id": "intent-0mw6muu20-ygf9",
+  "slug": "0-3-0-pi-2-10-make-the-runtime-cli-host",
+  "objective": "0.3.0 pi 2/10: Make the runtime CLI host-neutral wherever it assumes Claude Code, so a Pi session can use Intents, Assignments, workflows and hook commands without Claude-specific behavior.",
+  "requirements": [
+    "Decided: Intents are added for the 0.3.0 release, which implements the Pi extension integration; the maintainer implements 0.3.0, so these Intents record the work and carry no Assignments until the maintainer starts it.",
+    "Maintainer, 2026-11-07: implement 0.3.0 now, every part except the dropped auto-mode gate (pi 8/10); test with unit tests and recorded or synthesized fixtures only, no live Kimi runs; merge each PR once it is reviewed and green.",
+    "Decided: docs/pi/ relies on extensions that already exist for the required functionality, and the first provider to implement is Kimi for Coding (global).",
+    "Release model: work lands on release/0.3.0/integration cut from main, as one release/0.3.0/<type>/<change> branch and one PR per change; the first PR of the release carries the version bump made with mise run bump:minor.",
+    "Done means mise run verify passes with the generated output in sync (mise run build) and CI green on every required check, including the windows job.",
+    "The workflow-availability check in cli/config.ts (Claude settings, CLAUDE_CODE_DISABLE_WORKFLOWS) becomes a host-neutral switch the Pi extension can set; the plan prints the direct-subagent fallback when workflows are unavailable.",
+    "The agent-id prefix and namespace for workflow-launched specialists accept the ids the @tintinweb/pi-subagents launcher assigns, and CLI help shown to a Pi session does not name Claude's Workflow tool.",
+    "The Claude plugin output is unchanged by this work: the Claude sync test passes.",
+    "New runtime code follows the repository rules: Effect and tagged errors, Effect Schema at boundaries, JSDoc on exports, tests for each changed behavior.",
+    "Decided: pi handlers call HolyAgent's domain functions directly rather than synthesizing Claude-style hook payloads.",
+    "Decided: the commit-message cleaner also strips pi's attribution lines."
+  ],
+  "revision": 4,
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #73 into release/0.3.0; in main via release PR #98 (2026-11-09) )",
+  "createdAt": "2026-11-07T16:43:52.104Z"
+}

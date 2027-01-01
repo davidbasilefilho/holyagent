@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mydkm7sh-gsy5",
+  "slug": "claude-opus-runs-at-medium-effort",
+  "objective": "Claude Opus runs at medium effort instead of low as the root agent and on the heavy tier",
+  "requirements": [
+    "The person decided on 1 January 2027: Opus as root and as heavy goes from low to medium effort"
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Decided by the person, nothing changed in the code yet. Left: change the effort of Opus for the root and for the heavy tier where setup and the routing set it, with the tests and docs that name it, and release.",
+  "ship": "future",
+  "createdAt": "2027-01-01T22:34:58.673Z"
+}

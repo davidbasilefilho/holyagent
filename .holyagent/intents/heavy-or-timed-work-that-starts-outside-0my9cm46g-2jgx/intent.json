@@ -1,0 +1,17 @@
+{
+  "id": "intent-0my9cm46g-2jgx",
+  "slug": "heavy-or-timed-work-that-starts-outside",
+  "objective": "Heavy or timed work that starts outside the lease is noticed, so sessions on one machine take turns by themselves and a measurement is alone",
+  "requirements": [
+    "Seen on 2026-12-29: two sessions each started a timed benchmark on the same shared screen within a minute, the first of them outside the lease (the second not known); both were disturbed, and the cleanup of one ended the program of the other after 2 minutes.",
+    "What exists already covers a measurement that uses it: lease run --measure waits until it is alone and keeps heavy work from starting beside it, --minutes says how long, lease reserve keeps a turn and lease status shows who runs and waits. Missing is that anything notices work that goes around it.",
+    "To judge: a named shared thing such as a screen as part of a lease, so that two jobs on it never overlap and nobody ends the work of another; and a sign, without a new hook where one that runs already can carry it, that a long or heavy command ran without a lease.",
+    "The person can see who has the machine and until when, and can put their own use, such as a game, in the line.",
+    "Asked by the owner on 2026-12-29 through the t1omarchy work: the project the person puts first keeps the machine until all of its work is done. Two sessions handed the turn back and forth although the order was given; it lived only in one thread, the line was free between two jobs, one 25 minute run was lost and the order had to be given three times."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Shipped in 0.6.16 (pull request 675), installed from the dev channel and the commands seen there; the t1omarchy work was told of them. Left: see a real hand-over kept by lease hold, then close. The command lease hold itself is in JavaScript only.",
+  "ship": "future",
+  "createdAt": "2026-12-29T23:39:52.360Z"
+}

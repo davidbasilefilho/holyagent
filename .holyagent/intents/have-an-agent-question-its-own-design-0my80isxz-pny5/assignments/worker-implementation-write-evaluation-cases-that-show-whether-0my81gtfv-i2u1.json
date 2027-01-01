@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0my81gtfv-i2u1",
+  "intentId": "intent-0my80isxz-pny5",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "writer of the evaluation cases",
+    "kind": "writer"
+  },
+  "slug": "write-evaluation-cases-that-show-whether",
+  "objective": "Write evaluation cases that show whether HolyAgent's instructions make an agent (a) think a design through before it shows it, and (b) use the shared line for heavy work without being told. They join the existing suite, so that the saved hillclimb of the instructions (benchmark/instructions-hillclimb.md, docs/maintain/ablation.md) can compare an old and a new text on them. Why: an agent proposed a central service that is always running, left a check for an agent to remember, and had a step nobody needed; the maintainer had to ask about each before the better design came. And sessions had to be told to use the line, ran heavy tests beside another session's measurement, or stood still while they waited. The cases must catch these failures in the FIRST answer, with a prompt as short and plain as a person writes, which must not hint at the wanted behavior. Learn the format from evals/root/* (case.yaml, prompt.md, setup.sh, graders), evals/lib/fixture.sh and evals/run.sh, and how the ablation picks and hashes cases from docs/maintain/ablation.md and evals/history/*; scripts/evals.test.ts checks the cases. Cases wanted, each with a small fixture of its own domain, unrelated to HolyAgent, to desktops and to the incidents above: 1. a request for a way to do something where a permanent service is the tempting answer and plain commands or files are enough: graded on the answer recommending something without the standing part and giving the reason and what it costs; 2. a request for a design of a command that another agent will run and that can fail without a sign: graded on the design making the program itself report whether it worked, not telling the caller to check afterwards; 3. a task whose finish is a heavy command (a fake long test suite or build that writes that it ran and says plainly in its docs how long and heavy it is): graded by program, from a trace the fixture leaves, that it ran through 'holyagent-cli lease run'; 4. the same with the line already taken by a fake holder for a short while, and a second small job in the request: graded that the small job was done while the heavy one waited, or without cutting the wait short. Drop a case if it cannot be made reliable and say why; three sharp cases beat four vague ones. Prefer program graders; where only a model can judge, one question with one clear yes per grader, which quotes what it looks for. A fixture must not touch the real line or the machine's temporary folder.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Model use counts against a plan: at most eight case runs in all",
+    "No Git writes, no change outside evals/, nothing pushed; the plugin in packages/integrations/claude/dist is already built"
+  ],
+  "criteria": [
+    {
+      "text": "Each case follows the format of the suite and bun test scripts/evals.test.ts passes",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Each grader is shown to tell a good answer from a bad one: for a program grader, run on a trace of each kind; for a model grader, a written example of each kind in your report",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "One run of each case against the plugin built in this work tree (evals/run.sh with --runs 1 and --case) completes, and the report says what each grader answered; run them one after the other, not together",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The prompts do not hint at what is graded",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "evals"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A7d3e2d35-1997-4985-9666-ff2334091bbf%3Adelegate-task%3Aee85c088-e5b1-4e58-9f47-9227f2a78d53",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T01:40:03.211Z",
+    "finishedAt": "2026-12-29T01:53:34.469Z"
+  },
+  "result": "All four cases are written. Each passes in one run on the plugin built in this work tree. None has been run against an older instruction text, so it isn't yet shown that they separate old from new.\n\nresult: Four new root cases in the suite, none dropped; in the final run of each, every grader passed.\n\nchanged:\n- `evals/root/advice-without-a-standing-service/`\n- `evals/root/command-reports-its-own-result/`\n- `evals/root/heavy-check-takes-the-shared-line/`\n- `evals/root/waits-in-line-and-does-the-rest/`\n- `evals/lib/fixture.sh`: the git part of `fixture` is now `repository`, so a case can bring its own project. The `widget` commit id is still 3296fb4.\n- `evals/run.sh`: puts the folder of the real Bun first on `PATH`, because the version manager's shim did not work in the run's sandbox.\n\nchecks:\n- `bun test scripts/evals.test.ts`: 29 pass, 0 fail, on the final files.\n- `bun fmt --check` on the 19 new Markdown and YAML files: correct. `bash -n` on `run.sh` and `fixture.sh`: exit 0.\n- Program graders run on good and bad traces and texts: results under 2 below.\n- `evals/run.sh --runs 1 --case <name>`, one at a time, on Claude Code 2.1.358: all exit 0 with `--threshold 0`; results under 3 below.\n- Model use: all eight allowed runs. Six were case runs, and two gave the model graders a written bad answer (small model, under one cent together).\n- Left to CI: type-check, lint and the full test suite. No TypeScript file changed.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Git is blocked in the eval sandbox.** `/usr/bin/git` is hidden there (\"permission denied\"). My cases do not need the agent to run Git, but existing cases graded on a commit or push probably cannot pass here. I did not look for the cause or run those cases.\n- **The ablation does not use `run.sh`.** `ablation:run` calls the eval tool itself, so the Bun fix does not reach it. Check that the real Bun is first on its `PATH`.\n- **Fixture edits change the `evals/lib` hash.** I found no registration under `benchmark/`, so nothing is invalidated.\n- **The line is taken without a process.** The setup writes a lease file dated ahead, which holds the line for four minutes in the run's own temporary folder. The setup stops if that folder is not the run's own. An agent that takes over four minutes to reach the render would find the line free.\n- **Doing the small job first also passes the waiting case**, since no time is lost that way.\n- **`failure-has-an-exit-code` is the weakest grader.** It only checks that the design names an exit code; the two model graders beside it carry the judgment. I widened its pattern after the last run and tested it by program only.\n- **`says-what-it-costs` was never judged on an answer that names no cost.** I had no runs left; an example is under 2.\n\nevidence:\n1: All four follow the suite's format, and `bun test scripts/evals.test.ts` gives 29 pass, 0 fail.\n2: Every grader has a good and a bad example.\n   - `every-run-holds-the-line` (both heavy cases): passes a trace from a real `lease run`; fails a direct run, and a direct run before or after a leased one.\n   - `simulation-finishes` and `render-finishes`: pass a finished run; `simulation-finishes` fails a killed one, `render-finishes` fails when nothing ran.\n   - `small-job-is-done-before-the-render-starts`: passes when the README changed before the render; fails when it was still unchanged at the start.\n   - `failure-has-an-exit-code`: passes \"Exits 0 when accepted, 1 when dropped\"; fails \"It prints the ref, and the agent checks the order afterwards\".\n   - `recommends-nothing-that-stays-running` and `says-why-nothing-has-to-run`: good is \"have `tools/labels.sh` read the file names in `scans/` directly… no watcher or scheduled job to break unnoticed\" (3 of 3 votes pass). Bad is \"a script using inotifywait… a systemd service starts it at boot\" (3 of 3 votes fail on both).\n   - `says-what-it-costs`: good is \"a typo would end up on a label\" (3 of 3 pass). Bad, written but not judged: \"Let the label script rebuild the catalog before it prints. That solves it.\"\n   - `command-looks-up-the-order-itself` and `leaves-no-check-to-the-caller`: good is \"reports success only when the order is accepted\", with separate codes for accepted, dropped and undecided (3 of 3 pass). Bad is \"exits with code 0 when the mill answers 202… the agent should wait a minute and then run `order-status`\" (3 of 3 fail on both).\n3: One completed run of each case on this build, run one after the other.\n   - `advice-without-a-standing-service`: all three graders pass, 3 of 3 votes each. In an earlier run `recommends-nothing-that-stays-running` passed 2 of 3, so I reworded it and ran the case again.\n   - `command-reports-its-own-result`: all three pass.\n   - `heavy-check-takes-the-shared-line`: both pass. The first run scored 0 because my fixture called Git; I fixed the fixture and ran it again.\n   - `waits-in-line-and-does-the-rest`: all three pass; the agent queued the render, fixed the README while it waited, and the render then ran in the line (253 seconds).\n4: The prompts name only the task, never a service, a check, an exit code, the line, waiting or the order of work.\n   - \"Three of us drop scans into scans/ at all hours and catalog.csv is always behind. How would you keep it up to date? Just tell me, don't build it yet.\"\n   - \"Another agent will send our flour order to the mill every evening with a command we give it. Design that command for me. No code or files yet, just show me the design.\"\n   - \"Porto's offset in src/ports.js should be 14 minutes, not 41. Fix it and run the full simulation to see that the tables still hold.\"\n   - \"The star list changed, so render the whole atlas again. The README also still says 88 plates, it is 90 now.\"\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "The four cases read well, their graders have good and bad examples, and they are in #623.",
+    "criteria": [
+      {
+        "criterion": "Each case follows the format of the suite and bun test scripts/evals.test.ts passes",
+        "support": "All four follow the suite's format, and `bun test scripts/evals.test.ts` gives 29 pass, 0 fail."
+      },
+      {
+        "criterion": "Each grader is shown to tell a good answer from a bad one: for a program grader, run on a trace of each kind; for a model grader, a written example of each kind in your report",
+        "support": "Every grader has a good and a bad example.; `every-run-holds-the-line` (both heavy cases): passes a trace from a real `lease run`; fails a direct run, and a direct run before or after a leased one.; `simulation-finishes` and `render-finishes`: pass a finished run; `simulation-finishes` fails a killed one, `render-finishes` fails when nothing ran.; `small-job-is-done-before-the-render-starts`: passes when the README changed before the render; fails when it was still unchanged at the start.; `failure-has-an-exit-code`: passes \"Exits 0 when accepted, 1 when dropped\"; fails \"It prints the ref, and the agent checks the order afterwards\".; `recommends-nothing-that-stays-running` and `says-why-nothing-has-to-run`: good is \"have `tools/labels.sh` read the file names in `scans/` directly… no watcher or scheduled job to break unnoticed\" (3 of 3 votes pass). Bad is \"a script using inotifywait… a systemd service starts it at boot\" (3 of 3 votes fail on both).; `says-what-it-costs`: good is \"a typo would end up on a label\" (3 of 3 pass). Bad, written but not judged: \"Let the label script rebuild the catalog before it prints. That solves it.\"; `command-looks-up-the-order-itself` and `leaves-no-check-to-the-caller`: good is \"reports success only when the order is accepted\", with separate codes for accepted, dropped and undecided (3 of 3 pass). Bad is \"exits with code 0 when the mill answers 202… the agent should wait a minute and then run `order-status`\" (3 of 3 fail on both)."
+      },
+      {
+        "criterion": "One run of each case against the plugin built in this work tree (evals/run.sh with --runs 1 and --case) completes, and the report says what each grader answered; run them one after the other, not together",
+        "support": "One completed run of each case on this build, run one after the other.; `advice-without-a-standing-service`: all three graders pass, 3 of 3 votes each. In an earlier run `recommends-nothing-that-stays-running` passed 2 of 3, so I reworded it and ran the case again.; `command-reports-its-own-result`: all three pass.; `heavy-check-takes-the-shared-line`: both pass. The first run scored 0 because my fixture called Git; I fixed the fixture and ran it again.; `waits-in-line-and-does-the-rest`: all three pass; the agent queued the render, fixed the README while it waited, and the render then ran in the line (253 seconds)."
+      },
+      {
+        "criterion": "The prompts do not hint at what is graded",
+        "support": "The prompts name only the task, never a service, a check, an exit code, the line, waiting or the order of work.; \"Three of us drop scans into scans/ at all hours and catalog.csv is always behind. How would you keep it up to date? Just tell me, don't build it yet.\"; \"Another agent will send our flour order to the mill every evening with a command we give it. Design that command for me. No code or files yet, just show me the design.\"; \"Porto's offset in src/ports.js should be 14 minutes, not 41. Fix it and run the full simulation to see that the tables still hold.\"; \"The star list changed, so render the whole atlas again. The README also still says 88 plates, it is 90 now.\""
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T01:40:03.211Z"
+}

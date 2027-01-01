@@ -1,0 +1,17 @@
+{
+  "id": "intent-0my8fe3ag-4i9r",
+  "slug": "what-sessions-leave-on-the-disk-goes",
+  "objective": "What sessions leave on the disk goes away by itself: scratch folders, copies of repositories, build output and work trees that no session needs any more",
+  "requirements": [
+    "2026-12-29, the maintainer: sessions do not clean up what they make; find which work leaves what and fix the cause, and not only the leftovers.",
+    "Causes found on 2026-12-29 in 20 sessions of several projects: nothing owns the scratch folder of a session after it ends, neither the host nor HolyAgent; whole clones and before/after copies of a repository in place of work trees; Python environments, build output and raw frames kept after only the score was read; one Blood store of about 100 MB for each work tree; work trees of merged pull requests at about 450 MB each.",
+    "Never removed: the folder of a live session (its id in a process, or a process that works or has a file open in it) or of a recent one; a repository with uncommitted files, stashes or commits on no remote; what HolyAgent did not record as its own. Notes and scripts stay, since clones, environments, build output and files above 1 MB are nearly all of the size.",
+    "Sizes on btrfs come from df before and after, as du counts shared blocks once per file.",
+    "2026-12-29, the maintainer: the tests of the daily cleanup may run on made-up repositories, and the cleanup goes into the release if it works well."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into next and dev with #653 as part of 0.6.0; all checks passed on 36c7da4.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-29T08:09:50.632Z"
+}

@@ -1,0 +1,62 @@
+{
+  "id": "assignment-0my7nyyxb-k20q",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "CLI engineer",
+    "kind": "writer",
+    "focus": "work in linked work trees"
+  },
+  "slug": "find-and-fix-three-frictions-of",
+  "objective": "Find and fix three frictions of holyagent-cli that show when work happens in linked git work trees and in T3 Code threads of Antigravity. (a) assignment dispatch for several parallel writers names the parent checkout in the brief instead of the checkout each writer works in, when a T3 Code thread gives each its own work tree. (b) assignment close --from-agent finds no report when the specialist ran as an Antigravity thread, so the report has to be passed by hand. (c) vcs commit and vcs pr in a linked work tree of the clone say that no Intent is in use, although one is in use in the checkout the work came from. They were seen with the installed build of commit 212d22be4; check each on this branch first, because later commits may have fixed it.",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "Follow AGENTS.md and packages/runtime/AGENTS.md of the repository. No instruction or skill text is changed: another writer is rewriting all of it.",
+    "Run the type-check, the lint, the format and only the tests of what changed, one at a time and under nice; leave the full suite and mise run verify to CI. Rebuild the generated files with mise run build when a source they copy changed.",
+    "Read no conversation, credential or account file of any provider; where the format of a stored conversation matters, use the repository's own fixtures and the product's source."
+  ],
+  "criteria": [
+    {
+      "text": "Each friction that still exists on this branch is fixed at its cause, and each that no longer exists is named with the commit that fixed it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Two sessions that use different Intents in different work trees never record work in each other's Intent",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Nothing relies on a feature only a fork of T3 Code has; the original pingdotgg/t3code is the reference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A fix whose break nobody would notice has one test that fails before it and passes after it, added to the test that already covers the area where there is one",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A8dd7775a-bb25-4620-92a2-57c3da70ec45%3Adelegate-task%3A266f77af-134d-49f8-8099-c344280e2b18",
+    "host": "agy",
+    "model": "claude-opus-5-5",
+    "effort": "medium",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T19:22:15.503Z",
+    "finishedAt": "2026-12-28T19:28:37.957Z"
+  },
+  "result": "interrupted",
+  "createdAt": "2026-12-28T19:22:15.503Z"
+}

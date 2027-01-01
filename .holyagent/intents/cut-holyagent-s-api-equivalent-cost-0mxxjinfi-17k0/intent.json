@@ -1,0 +1,104 @@
+{
+  "id": "intent-0mxxjinfi-17k0",
+  "slug": "cut-holyagent-s-api-equivalent-cost",
+  "objective": "Cut HolyAgent's API-equivalent cost, latency and turn count across HolyAgent as a whole, without removing what makes it HolyAgent, through proposals P1-P10 of the web-4 cost analysis, and run a second run per condition when a round's gap is under 50 points.",
+  "requirements": [
+    "Implement all proposals P1-P10 of the web-4 cost analysis; the maintainer chose all of them.",
+    "Repeats: a second run of both conditions when a round's gap is under 50 points. This replaces the earlier decision of two runs per category per round with no repeats.",
+    "Fix the measurement as well.",
+    "Before acting on a proposal, say it first and separate what was the maintainer's decision (say so if it was a decision the maintainer made, and state every proposal beforehand, separating what the maintainer decided)."
+  ],
+  "revision": 2,
+  "state": "Open",
+  "status": "The hillclimb ended with round 21 by the maintainer's decision (judge 809 against 677 for the baseline); no new round runs before 0.5.1. It waits for the maintainer's grades of 2026-12-web-21-r1 and -r2 on the results site, which refine the design skills. The state of the release, what is merged, what is open and the next action are in the status of intent-0mxnbxlrg-5ial. For later: a before and after comparison for issue #522, a realistic evaluation of the hillclimb goals of #515, and one shared copy of the code that Pi's three near-equal bundles repeat.",
+  "ship": "future",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "in any case, an API-equivalent cost higher than the other is usually worse; it must be improved, along with latency and number of turns",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c2",
+        "text": "solve it without removing what makes HolyAgent itself",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "then propose how to do this so it generalizes to all of holyagent",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "On the next web round, the HolyAgent run's API-equivalent cost, wall time and turns move toward the baseline's from web-4's +$22.10, +23.4 min and +125 turns, measured by the fixed metrics (PR #420)",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c5",
+        "text": "The judge's and the maintainer's scores for HolyAgent do not fall against the baseline compared with web-4",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "metric"
+      },
+      {
+        "id": "c6",
+        "text": "Root ownership, Intents and Assignments, scoped specialists with tier routing, independent review where risk warrants it, evidence-based acceptance and the design skills' visual checks all stay",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "Each change is stated for any task and any harness family, not tuned to the design benchmark",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "the goal is to be cheaper than the baseline and to score better than the baseline by adjusting the skills and prompts",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c9",
+        "text": "and what happened must be investigated and solved definitively",
+        "source": "user",
+        "kind": "observation"
+      },
+      {
+        "id": "c10",
+        "text": "Cheaper and better are judged per benchmark round: the HolyAgent arm mean API-equivalent cost below the baseline arm mean, and its blind judged mean above the baseline mean, both arms on the same model, effort, commit and cache lifetime, with the repeat rule applied",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c11",
+        "text": "What happened is that no HolyAgent run on Opus 5.6 launched a specialist (4 of 4 in web-5, against 30 launches on Opus 5.5 in web-4); resolved means the cause is shown by a controlled run and the fix holds on a later round",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "observation"
+      }
+    ],
+    "issued": 11,
+    "assumptions": [
+      "The next web round (web-5) is the trial that measures the change; savings estimated from web-4 are not results until it runs.",
+      "The API-equivalent cost was verified on holyagent-web-r2: tokens times the Opus 5.6 rows of the price table give the recorded $10.95; both arms wrote the main conversation cache at the 1-hour lifetime, so the comparison is fair."
+    ],
+    "baseline": {
+      "summary": "Round 2026-12-web-5 at holyagent 29f3435, Opus 5.6, root effort high, 2 repeats, blind judge over 6 builds: holyagent 827 at $10.07 (207 turns, 45 min), holyagent-sonnet 823 at $11.10, baseline 764 at $9.24 (285 turns, 36 min). HolyAgent is +63 points and +9% cost; 0 of 4 HolyAgent runs launched a specialist.",
+      "evidence": "round 2026-12-web-5 judge/scores.json and metrics.json",
+      "sha": "29f343571f851a82c6993e6a06d94f71bab090f5",
+      "revision": 2,
+      "at": "2026-12-22T12:07:36.711Z"
+    }
+  },
+  "createdAt": "2026-12-21T17:19:53.886Z"
+}

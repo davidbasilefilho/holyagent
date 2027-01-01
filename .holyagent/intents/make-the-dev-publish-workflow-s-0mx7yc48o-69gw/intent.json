@@ -1,0 +1,14 @@
+{
+  "id": "intent-0mx7yc48o-69gw",
+  "slug": "make-the-dev-publish-workflow-s",
+  "objective": "Make the dev Publish workflow's prerelease recovery succeed, so a dev build whose npm readback timed out gets its tag and GitHub prerelease.",
+  "requirements": [
+    "Dev Publish runs 4795f122 (readback not confirmed in time, prerelease failed) and d06c5cd1 (recovery of 4795f122 failed with 'Cannot create the exact immutable dev tag') must not repeat: find the cause and fix it in the workflow or scripts, with a test.",
+    "Never overwrite or downgrade a published version; recover only after verifying identical identity and provenance (AGENTS.md release rules).",
+    "Part of intent-0mx7kpcry-wq5e; weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
+  "createdAt": "2026-12-03T19:32:42.744Z"
+}

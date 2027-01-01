@@ -1,0 +1,26 @@
+{
+  "id": "intent-0my91z6f3-ttwt",
+  "slug": "make-sessions-with-holyagent-use-less-of",
+  "objective": "Make sessions with HolyAgent use less of the Claude plan for the same work",
+  "requirements": [
+    "2026-12-29, the maintainer: from the measured causes of plan use, fix what belongs to HolyAgent. The causes: writing new material into the conversation and reading long conversations again are about 80% of the weighted use, output about 19%.",
+    "Command output that enters the conversation gets smaller, first where it is HolyAgent's own (intent show, assignment close, help, lists) and then by how agents are taught to read files and logs. Estimated 3 to 5%.",
+    "The compaction window that setup writes goes from 400000 to about 250000 tokens if a trial shows no loss of what the session was told; simulation gives 3 to 4%, and 150000 is worse than today. People who set their own value keep it.",
+    "A finished piece of work ends its session and the next one starts from the records. Estimated 2 to 4%.",
+    "Session start, skills and the root text get shorter; most of it comes with the clean-room rewrite. About 2%.",
+    "2026-12-29, the maintainer: the light tier (Sonnet) is used more, because it is capable enough for well-bounded work. Of 159 specialists since 2026-12-26, 16 were light, 110 default and 33 heavy, and nearly all code went out as Worker.implementation, which is always default. So a code change that is well specified and easy to check goes to light, by how dispatch classes it and not by the agent remembering a role name; what needs judgment stays on default and security on heavy. Sonnet 5.6 low costs 47% less a task than Opus 5.6 low (0.0066 against 0.0124 dollars, score 48.5 against 57.5), while Sonnet medium and high are not worth it beside Opus low. Try it on real tasks of both kinds and count redone work as part of the cost.",
+    "holyagent-cli lease run ended with RuntimeUnavailable (exit 4) inside Antigravity on 2026-12-29, even for 'true', while other commands worked. Find the cause and fix it.",
+    "Weigh Opus 5.6 low for the main session: 57.5 at 0.0124 dollars a task against 57.6 at 0.0139 for medium, about 11% less.",
+    "Compare the cost of the same small piece done by a specialist and by the main session before teaching when to hand work over; the difference known today is per call, not per task.",
+    "Order corrected by the maintainer on 2026-12-29: no trial first. What is decided goes into 0.6.5 now: a settled code brief runs on light, what is left to judge is named and runs on default, a light attempt that falls short moves up, and small pieces stay in the main session. The passages are written in the clean room. The next sessions, t1omarchy's included, use it, their real use is measured against the baseline, and only then is it judged whether the whole policy needs a new design.",
+    "2026-12-29, the maintainer, for 0.6.5: a specialist gets only what lets it manage on its own, in the prompt and in the brief: which Intent it belongs to, what its part is, and what matters for it. Rules it already has and how to do the work stay out. The generated prompt becomes the role line plus one line with the brief command, its folder and the rules file for whoever has none. The generated brief names the Intent, loses the standing rule about checks and the closing paragraph about evidence (both are in the specialist's rules), and states the work tree and the paths it may write briefly. Writing for people and writing for agents are told apart in the instructions, written in the clean room.",
+    "2026-12-29, prompt and brief, cut further at the maintainer's word: where hooks run, the prompt is the role line alone, and the hook that already tells the thread it is a specialist and which rules to follow gives it the brief too; the folder is named only when the records are in another project, and the brief command and rules file only on a host where no hook runs. The brief is the Intent's id, where to work, the result wanted and why, limits it could not find, and what done means. Paths it may write appear only when another writer shares the work tree. Nothing that the paths, the project's own rules, the specialist's rules or another line of the brief already says.",
+    "2026-12-29, the maintainer: what holds for the prompt and the brief holds for everything an agent reads: instructions, skills, hook messages, records, and the output, help and errors of commands. 0.6.5 teaches it (the instruction-writing skill and one sentence of the root) and applies it to the prompt and the brief; the rest is applied by the clean-room rewrite and by the work on smaller command output.",
+    "2026-12-29, the maintainer: the brief names the work tree only when the specialist's thread starts in another folder; the hook compares."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Lighter specialists are in since 0.6.5 and the first one launched with one line on Claude got its rules, its brief and its lock (2026-12-29). The root text and the skills are shorter with 0.6.8. Left: the same proof on Antigravity, smaller command output, the compaction window, and the comparison with the baseline after some days of use.",
+  "ship": "future",
+  "createdAt": "2026-12-29T18:42:06.015Z"
+}

@@ -1,0 +1,105 @@
+{
+  "id": "assignment-0my7pebg5-1vfi",
+  "intentId": "intent-0my073x0p-4pes",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader",
+    "focus": "the telemetry sync and its migration"
+  },
+  "slug": "judge-whether-pull-request-599-can-merge",
+  "objective": "Judge whether pull request 599 can merge: commits origin/dev...c5cd8787d4f725ddc7a43264761a91a16b21e35b, at Critical depth. It moves each machine's telemetry records from events/<id>/ to <id>/, merges what a shared Git remote holds, derives READMEs and summaries from it and pushes the result. The remote is untrusted: another machine, or whoever can write to it, controls every byte of its tree. The records are the only copy of what a person already has.",
+  "state": "Succeeded",
+  "scope": [
+    "packages/runtime/src/telemetry (repository.ts, runs.ts, derive.ts, tree.ts, limits.ts, machine.ts, load.ts, record.ts, discover.ts, v2/layout.ts, v2/render.ts), their tests, docs/guide/telemetry.md and the limits in docs/maintain/telemetry-v2.md. The files under dist are generated from them."
+  ],
+  "constraints": [
+    "Never read, sync or write the real telemetry of this machine, and use only made-up records. An installed HolyAgent CLI resolves the real folder from its own place on disk whatever HOME says, so never run an installed one. Use the test fixture packages/runtime/tests/telemetry-sync-fixture.ts, and set HOLYAGENT_TELEMETRY=off for every other command of the repository, mise tasks included",
+    "The machine is shared and in use: run the tests of what you check one at a time at low priority, and leave the full suite to CI",
+    "Put reproductions outside the repository, or in a temporary test file that you remove. Records and the report are public: no real path, telemetry or transcript in them",
+    "adoptFlatFiles belongs to another piece of work and is meant to stay as it is; report what is wrong in it, and separately"
+  ],
+  "criteria": [
+    {
+      "text": "No path loses a record a person already has: the move from events/<id>/, a move cut short at any point, a machine id that changes, a merge that is settled, aborted or killed, an older version that still writes to events/, two agents of one machine, and a write that lands during any of these",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A hostile remote cannot write outside the telemetry folder, put a file there that the sync does not know, change this machine's identity or settings, run anything, or get content of its own shown as a link or as this machine's data in the pages",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The limits hold before anything is written, and no tree within them can exhaust memory or time in the merge, in the derived pages or in the report, or stop the sync for good",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Only files the sync knows leave the machine, and none of them can carry a path, a credential or text of a conversation",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The data loss and hostile remote cases that would break unseen have a test that fails without the code",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Say whether refusing no merge for the number of machine folders, where the plan named 100, is safe with the other limits as they are",
+      "blocking": false,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "reproduction"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Acd6f664c-4fef-49b3-8a9d-623f3d4c1b50%3Adelegate-task%3A67e7230c-3eef-4387-9081-aacc4152db33",
+    "model": "opus",
+    "effort": "medium",
+    "tier": "heavy",
+    "kind": "reader",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-28T20:02:11.189Z",
+    "finishedAt": "2026-12-28T20:16:28.243Z"
+  },
+  "result": "result: **Do not merge.** One ordinary upgrade path permanently deletes a day of notes, two CI jobs fail because of this change, and a hostile remote can stop the sync, stop recording or crash the page step.\n\nchanged: none. The work tree is clean at `c5cd8787d`. The reproductions are in `/tmp/v4-review-WfFO` (`a`, `b`, `c` and `d.test.ts`, `perf.ts`, `mutate.py`).\n\nchecks:\n- `mise run check`, `mise run lint`, `mise run fmt:check` -> exit 0 each.\n- Seven telemetry test files, on a scratch copy of the head -> 110 pass, 0 fail.\n- CI on this head -> `tests (2)`, `tests (4)` and `check` fail (blocker 2). The full suite was left to CI.\n- Random mixes of old and new versions on two machines, 40 seeds -> no record lost or doubled, provided the upgraded agent syncs before it records. If it records first, blocker 1 happens.\n- 750 records landing during a sync, and 750 during two overlapping syncs -> none lost. Overlapping syncs do fail on `index.lock`, and a later sync recovers.\n- The built-in `/security-review` was not run. It reviews the session's own folder, which is another checkout that had to stay untouched.\n\nblockers:\n\n**A. Introduced by this change**\n\n1. **Upgrading one agent before the other deletes a day of notes, with no attacker** (`repository.ts:365`, `applyPatterns`; criterion 1).\n   - Scenario, run with the real base code: Claude Code is upgraded and syncs. Pi, still old, merges that, so Git holds `<id>/<today>.jsonl` without writing it to disk. Pi is upgraded and records one run, which creates that file with one line. Its sync commits the file as if every other line had been deleted.\n   - Result: `main` went from 5 records to 1. Claude Code's next sync then removed its own copies from disk as well. Every sync reported success, and only Git history still holds the lines.\n   - Fix: before committing, put back any line of `HEAD` that a day file lacks, at least for files that were left out of the working tree. Add this scenario as a test.\n2. **CI fails because of this change.**\n   - `scripts/node-runtime.test.ts:159`: `v2/session.ts:646` uses `Bun.CryptoHasher`, and that file is now reachable from code that must run on Node. The test only checks source, but on Node that call has no `Bun` to use.\n   - `packages/integrations/claude/tests/open-intents.test.ts:178` still reads `telemetry/events`.\n3. **One impossible date in another machine's summary stops every later push** (`v2/session.ts:270`, `v2/aggregate.ts:214`; criterion 3).\n   - `Day` checks only the shape, so `\"9999-99-99\"` in `byDay` makes `foldDays` throw `RangeError: Invalid Date`. `arrange` catches failures but not a throw.\n   - Both syncs I ran crashed before the push, and `push.json` kept the earlier success, so the status shows nothing wrong.\n   - Fix: make `Day` a real date, and let no defect in the page step stop the sync.\n4. **A move cut short, followed by a new machine id, strands records** (`machine.ts:196`; criterion 1).\n   - `moveRuns` skips `<day>.jsonl.moving`, and `moveEvents` looks only under the new id. After two syncs the record was still in `events/<old id>/`, unread and unsent.\n   - Fix: finish `.moving` files in `moveRuns` too.\n5. **The sync can push a tree that it then refuses to merge** (`derive.ts:159`, `tree.ts`; criterion 3).\n   - With 20,500 session files, within the limit, the first sync wrote a page for each and pushed 41,005 files. The next one failed: \"holds 41005 files, over the limit of 40000\". Nothing undoes this.\n   - By the same arithmetic, a real machine reaches the limit at about 20,000 sessions.\n   - Fix: check the limits before pushing too, and do not write pages past them.\n6. **A conflicting copy that is not that session replaces the person's real one** (`repository.ts:948`, `laterSession`; criteria 1 and 2).\n   - A valid session with another key and machine, placed at this machine's path with a later `lastAt`, won. The real file was overwritten, and the pages then ignore the impostor.\n   - Fix: a copy whose fields do not match its path must lose.\n\n**B. Already on the base, but they break blocking criteria here.** I ran each case marked \"both\" against the base and this head.\n\n7. **A remote can stop this machine from recording** (both; criteria 1 and 2).\n   - A submodule entry named `<id>/<day>.jsonl` becomes a folder. For today's file, one earlier record left the disk, the next run was never recorded, and every later sync failed.\n   - On the new code, a future day's entry merged without a message, and an append to that file then failed with `EISDIR`.\n   - Fix: `treeProblem` should accept only regular file modes on known paths.\n8. **1,000 small folders end the sync silently** (both; `runs.ts:64`, `repository.ts:1722`; criterion 3).\n   - Folders `000000000000` to `0000000003e7`, each with only `meta.json`, fill the 1,000 places that are read. This machine's records drop out, the report shows 0 runs, and `sync` returns without error and pushes nothing.\n   - Fix: always read this machine first, and do not count folders that have no run files.\n9. **Other small trees within the limits make every sync fail** (both; criterion 3):\n   - a root `.gitignore` containing `*`, which makes `git add` refuse;\n   - a root `.gitattributes` with `*.jsonl working-tree-encoding=UTF-16`;\n   - a link in place of today's file;\n   - a plain file named `<id>`;\n   - a 17 MiB copy of today's file.\n\n   Fix: add with `-f`, unset that attribute in `info/attributes`, and settle or ignore the other three for this machine's own folder.\n10. **Git trees and page merges can use unbounded time and memory** (criterion 3).\n    - *Expanding tree:* about 14 small Git objects listed as 1,000,000 files under `docs/`. They were accepted and left a 91 MB index. Each extra level multiplies that by ten, and `ls-tree` and the merge have no time limit. The unrestricted listing is new here. The merge already indexed the whole tree on the base, by reading.\n    - *Page merge (new here):* time grows with the square of the number of machines. With 1,000 keys each, 100, 200 and 400 machines took 0.6, 2.3 and 10.4 s, the last from 51 MiB. The limit allows 1 GiB, so I infer many minutes and several GB.\n    - Fix: count every entry while streaming the listing and stop at a cap. Merge summaries in one pass, with a small size limit for each.\n11. **The remote can write files that the sync does not know** (`repository.ts:339`; criterion 2).\n    - The pattern `/events/` lets through `events/run.sh`, `events/.gitignore` and `events/node_modules/a/index.js`. Seen on the new code; the base has the same pattern.\n    - With `core.ignorecase=true`, which I set to imitate macOS and Windows, `EVENTS/`, `ABCDEFABCDEF/` and `readme.md` were written too, and `treeProblem` does not count such folders.\n    - Fix: list only the known names below `events/`, and compare folder names without regard to case.\n\n**C. Tests**\n\n12. **Protections that can be removed without any test failing** (criterion 5):\n    - applying the new patterns to an old repository, which is where blocker 1 lives;\n    - the session check and the moved-path check when an open merge is finished;\n    - the file size limit in `moveEvents`;\n    - the check that a session is at its own path;\n    - the check that a summary belongs to its machine;\n    - repairing conflict markers in pages and sessions.\n\nquestions:\n- Should a remote be able to delete this machine's past notes? A commit that removes `<id>/<past day>.jsonl` merges cleanly and removes it from disk, on the base too. Git history keeps it. I recommend restoring this machine's own files after a merge.\n\nnotes:\n- **Criterion 6: not safe as it stands.** Refusing at 100 machines would be wrong, for the cloud reason the plan gives. Having no limit is safe only after blockers 8 and 10 are fixed.\n- `machine.ts:200`: a kill between the rename and the append leaves a `.joining-*` file that nothing reads again. I confirmed that such a file is never picked up. It is on the base too.\n- `repository.ts:806` and `machine.ts:197` check that the target is missing and then rename over it, so a record written in between is lost. This is by reading only, and the window is very short. Linking and then unlinking closes it.\n- Two summaries holding the largest safe integer stop the root pages with a note. The sync itself goes on.\n- After an id change, session files stay under the old id, and a run file whose name is not a day moves to a place that is no longer read.\n- Old agents beside an upgraded one do fail some syncs, as the guide says. I saw no loss from it.\n- `adoptFlatFiles`, separately and by reading only: a kill between its append and its delete doubles that day's lines on the next run. The new condition around its call looks sound.\n- Against the request: V4's scope is covered and `agy` is settled. The one departure from the plan is the machine limit, which the plan document explains.\n\nevidence:\n1: not met. Blockers 1, 4, 6 and 7 reproduced. The plain move, the mixed-version runs and the overlapping writes lost nothing.\n2: not met. Blockers 6, 7 and 11 reproduced. Sound: `machine.json` and the settings cannot be written, links are not created, hooks and filters are off, a hostile root README is replaced, and labels are checked and escaped. A session the remote puts under this machine's id does count as this machine's, and the design cannot tell it apart.\n3: not met. Blockers 3, 5, 8, 9 and 10 reproduced; the figures for the largest trees are inferred from smaller ones.\n4: met for the files the sync writes. Commits take only known paths, a stray `notes.txt` stayed local, and the record schemas allow only closed lists, numbers, times and checked names. By reading: any `.jsonl` a person puts under `events/` is still sent, as on the base.\n5: not met. Of 15 protections removed one at a time, 7 went unnoticed (blocker 12), and blockers 1 and 3 to 11 have no test.\nreproduction: `bun test` on `a`, `b`, `c` and `d.test.ts` with the repository's sync fixture, made-up records and the base code extracted beside it. The cases print what happened instead of asserting, so read the `##` lines.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Each blocker comes with a reproduction on made-up records; the repairs go into the same pull request",
+    "criteria": [
+      {
+        "criterion": "No path loses a record a person already has: the move from events/<id>/, a move cut short at any point, a machine id that changes, a merge that is settled, aborted or killed, an older version that still writes to events/, two agents of one machine, and a write that lands during any of these",
+        "support": "not met. Blockers 1, 4, 6 and 7 reproduced. The plain move, the mixed-version runs and the overlapping writes lost nothing."
+      },
+      {
+        "criterion": "A hostile remote cannot write outside the telemetry folder, put a file there that the sync does not know, change this machine's identity or settings, run anything, or get content of its own shown as a link or as this machine's data in the pages",
+        "support": "not met. Blockers 6, 7 and 11 reproduced. Sound: `machine.json` and the settings cannot be written, links are not created, hooks and filters are off, a hostile root README is replaced, and labels are checked and escaped. A session the remote puts under this machine's id does count as this machine's, and the design cannot tell it apart."
+      },
+      {
+        "criterion": "The limits hold before anything is written, and no tree within them can exhaust memory or time in the merge, in the derived pages or in the report, or stop the sync for good",
+        "support": "not met. Blockers 3, 5, 8, 9 and 10 reproduced; the figures for the largest trees are inferred from smaller ones."
+      },
+      {
+        "criterion": "Only files the sync knows leave the machine, and none of them can carry a path, a credential or text of a conversation",
+        "support": "met for the files the sync writes. Commits take only known paths, a stray `notes.txt` stayed local, and the record schemas allow only closed lists, numbers, times and checked names. By reading: any `.jsonl` a person puts under `events/` is still sent, as on the base."
+      },
+      {
+        "criterion": "The data loss and hostile remote cases that would break unseen have a test that fails without the code",
+        "support": "not met. Of 15 protections removed one at a time, 7 went unnoticed (blocker 12), and blockers 1 and 3 to 11 have no test."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "reproduction",
+        "support": "`bun test` on `a`, `b`, `c` and `d.test.ts` with the repository's sync fixture, made-up records and the base code extracted beside it. The cases print what happened instead of asserting, so read the `##` lines."
+      }
+    ]
+  },
+  "createdAt": "2026-12-28T20:02:11.189Z"
+}

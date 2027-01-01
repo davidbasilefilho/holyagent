@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0my7rsbw1-imwn",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 2,
+  "roleTask": "Worker.validation",
+  "role": {
+    "name": "independent metrics verifier",
+    "kind": "reader",
+    "focus": "package code and test counts"
+  },
+  "slug": "independently-count-production-code-and",
+  "objective": "Independently count production code and test code (files and lines, plus test-to-code ratio) for every package under packages/ in the repository checkout, without modifying anything in the repository.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Compute the numbers independently (for example with wc/find, Python, or a code counter like cloc/tokei) and report exact per-package numbers and rankings for both total code and test-to-code ratio."
+  ],
+  "criteria": [
+    {
+      "text": "Cover every package under packages/ (including packages/integrations/*) with production code lines/files, test code lines/files, and test-to-code ratio.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Exclude generated dist/ and dist-standalone/ build outputs from production counts, and explicitly report how non-TS/JS code (.css, .sql, .sh) and test fixtures were handled.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Read-only inspection only; make no edits to any file or git state.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A34d151fd-22af-4c10-a0cf-5a1ec9b06d79%3Adelegate-task%3A9010d43d-1511-469a-821c-4d5b80821c1b",
+    "model": "sonnet",
+    "effort": "low",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-28T21:09:04.177Z",
+    "finishedAt": "2026-12-28T21:11:15.901Z"
+  },
+  "result": "result: Counted all six packages on `main` at 4d7f3467c. `runtime` has the most total code (115,152 lines) and `integrations/claude` the highest test-to-code ratio (3.61).\nchanged: none\nchecks: `git ls-files -z packages` plus a Python line count run with `python3 -I` from a temporary directory outside the repository, exit 0; `git status --porcelain | wc -l`, exit 0, printed 0 before the report. No tests, build or lint were run, because nothing changed.\nblockers: none\nquestions: none\nnotes: |\n  Lines are physical lines in TS, TSX, JS and MJS files. The ratio is test lines divided by production lines. Rows are ranked by total lines.\n\n  | Rank | Package | Prod files / lines | Test files / lines | Total lines | Test:code |\n  |---|---|---|---|---|---|\n  | 1 | runtime | 200 / 44,314 | 211 / 70,838 | 115,152 | 1.60 |\n  | 2 | core | 190 / 42,683 | 37 / 8,129 | 50,812 | 0.19 |\n  | 3 | designbench-app | 117 / 15,235 | 30 / 5,569 | 20,804 | 0.37 |\n  | 4 | integrations/pi | 27 / 5,777 | 30 / 12,874 | 18,651 | 2.23 |\n  | 5 | integrations/claude | 6 / 1,316 | 10 / 4,750 | 6,066 | 3.61 |\n  | 6 | integrations/codex | 4 / 414 | 3 / 682 | 1,096 | 1.65 |\n  | | **All** | **544 / 109,739** | **321 / 102,842** | **212,581** | **0.94** |\n\n  By test-to-code ratio: claude 3.61, pi 2.23, codex 1.65, runtime 1.60, designbench-app 0.37, core 0.19.\n\n  Non-blank lines only (comments are still counted), production / test / ratio:\n  - runtime: 41,761 / 65,267 / 1.56\n  - core: 40,069 / 7,533 / 0.19\n  - designbench-app: 14,315 / 5,107 / 0.36\n  - integrations/pi: 5,426 / 12,121 / 2.23\n  - integrations/claude: 1,207 / 4,481 / 3.71\n  - integrations/codex: 386 / 643 / 1.67\n  - All: 103,164 / 95,152 / 0.92\n\n  Both rankings are the same with non-blank lines.\n\n  How things were handled:\n  - **Scope:** only files tracked by git. Anything under `dist/` or `dist-standalone/` is excluded.\n  - **Test code:** any file under a `tests/` directory, including helpers, or named `*.test.*` or `*.spec.*`. The latter covers `integrations/pi/publishing.test.ts`.\n  - **Production code:** everything else, including build scripts, config files and package `scripts/` folders.\n  - **CSS, SQL and shell:** not in the table.\n    - designbench-app has 1 CSS file (495 lines) and 6 SQL migrations (143 lines). Adding them gives 15,873 production lines and a ratio of 0.35.\n    - integrations/claude has 1 `.sh` file (44 lines). Adding it gives 1,360 production lines and a ratio of 3.49.\n  - **Fixtures:** TS fixtures are counted as test code: designbench-app 1 file (480 lines), pi 2 (734), runtime 1 (24). JSONL and Markdown fixtures are not counted.\n  - **Other files:** Markdown (including instruction prompts), JSON, CSV, TOML and TXT are not counted.\n  - **Generated source:** `designbench-app/src/routeTree.gen.ts` (229 lines) is counted as production. Without it, designbench-app has 116 files and 15,006 lines, a ratio of 0.37.\nevidence:\n1: The table above covers core, designbench-app, runtime and integrations/claude, codex and pi, which are all the directories listed under `packages/` and `packages/integrations/`.\n2: The script skipped every path with a `dist` or `dist-standalone` component. The handling of CSS, SQL, shell and fixtures is stated under \"How things were handled\" in `notes`.\n3: Only reads were run against the repository, the script was written to a temporary directory outside it, and `git status --porcelain | wc -l` printed 0.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Independent Python line count across all six packages matched the Bun count to the exact line on main (4d7f3467c) with zero repository modifications.",
+    "criteria": [
+      {
+        "criterion": "Cover every package under packages/ (including packages/integrations/*) with production code lines/files, test code lines/files, and test-to-code ratio.",
+        "support": "The table above covers core, designbench-app, runtime and integrations/claude, codex and pi, which are all the directories listed under `packages/` and `packages/integrations/`."
+      },
+      {
+        "criterion": "Exclude generated dist/ and dist-standalone/ build outputs from production counts, and explicitly report how non-TS/JS code (.css, .sql, .sh) and test fixtures were handled.",
+        "support": "The script skipped every path with a `dist` or `dist-standalone` component. The handling of CSS, SQL, shell and fixtures is stated under \"How things were handled\" in `notes`."
+      },
+      {
+        "criterion": "Read-only inspection only; make no edits to any file or git state.",
+        "support": "Only reads were run against the repository, the script was written to a temporary directory outside it, and `git status --porcelain | wc -l` printed 0."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T21:09:04.177Z"
+}

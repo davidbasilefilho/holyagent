@@ -1,0 +1,22 @@
+{
+  "id": "intent-0my7vjxic-1ppt",
+  "slug": "a-site-for-holyagent-with-its",
+  "objective": "A site for HolyAgent with its documentation for every version: the stable releases grouped by minor version with their patches inside, and a dev channel that follows the dev branch",
+  "requirements": [
+    "The stack, chosen by the maintainer on 2026-12-28: TanStack Start with the pages prerendered to static files, @tanstack/markdown and @tanstack/highlight, Tailwind and Base UI, MiniSearch with one index per version for the search, on Cloudflare Workers. No database and no TanStack DB: the text of a version does not change while it is read. The work itself is only recorded; the maintainer starts it later.",
+    "The versions list groups by minor version, each with its patch versions, and dev updates when the dev branch does.",
+    "The site reads the Markdown of docs directly, as it is; the pages do not become MDX."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Not started. Tried on 2026-12-28: @tanstack/markdown 1.2.4 rendered all 629 pages of the docs folders of the 16 stable tags and dev with no error, in 1.4 seconds, and every table came out. Not tried: links between pages, code highlighting, search, a build or a deploy. Weighed and left out: Starlight (0.43.4, on Astro; versions come from a third-party plugin that keeps a copy of the pages per version) and Fumadocs (made around MDX and its own page tree).\nSearch, looked up on 2026-12-28 and not tried: Pagefind (1.6.0) fits best; one index per version keeps the search in the version shown and nothing has to run on a server. Its known weak point is a misspelled word. MiniSearch is the way out if that matters.\nMeasured on 2026-12-28 on the 54 rewritten pages: a MiniSearch index of every section with its text is 288 KB compressed (119 KB with titles only) and finds telemtry, worktre and hillclmb. Pagefind writes 74 files, about 1 MB in all, and loads them in parts. At this size MiniSearch is now the recommendation; it needs its own search window, result excerpts and word endings, which Pagefind brings ready. The maintainer has not chosen.",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "The pages come from the docs folder of each release tag (16 stable tags on 2026-12-28) and of dev, so nothing is copied per version. Read, not tried: the Workers free plan takes 20,000 files per version."
+    ]
+  },
+  "createdAt": "2026-12-28T22:54:30.756Z"
+}

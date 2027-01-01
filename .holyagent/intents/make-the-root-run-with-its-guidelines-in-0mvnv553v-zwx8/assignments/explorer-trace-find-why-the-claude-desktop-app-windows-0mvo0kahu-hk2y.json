@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0mvo0kahu-hk2y",
+  "intentId": "intent-0mvnv553v-zwx8",
+  "intentRevision": 11,
+  "roleTask": "Explorer.trace",
+  "slug": "find-why-the-claude-desktop-app-windows",
+  "objective": "Find why the Claude desktop app (Windows, Code tab on this WSL checkout) lists holyagent as a user-added marketplace plugin and shows no plugin installed by the project, and what install records are duplicated.",
+  "state": "Succeeded",
+  "scope": [
+    "Project side: .claude/settings.json (extraKnownMarketplaces.holyagent directory path \".\", enabledPlugins holyagent@holyagent) and .claude-plugin/marketplace.json (source ./packages/integrations/claude/dist, version 0.1.1-2).",
+    "Command line side: known_marketplaces.json, installed_plugins.json, the plugin cache, the user settings and the project entries of Claude Code.",
+    "Desktop side: the same files of the other home folder and the desktop app's own data that mentions holyagent or plugins.",
+    "Report every record of a holyagent install or marketplace (file, scope, path, version, gitCommitSha), which records the desktop app reads (WSL or Windows home), and the likely reason the project install is not recognized (path mismatch, scope, trust, settings shape). Say which records are duplicates and which single install should remain."
+  ],
+  "constraints": [
+    "Read-only. Do not edit anything or touch .git or .holyagent.",
+    "Do not copy tokens, keys, cookies or other credentials into the report; name the file and field instead."
+  ],
+  "criteria": [
+    {
+      "text": "Every holyagent marketplace and install record found on the WSL and Windows sides is listed with file, scope, path and version.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The reason the desktop app does not show a project install is stated with evidence, or marked Unknown with what was searched.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The duplicate records to remove and the one install to keep are named.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "sources"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a9f5857fc2c6f291a",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-10-25T16:03:08.994Z",
+    "finishedAt": "2026-10-25T18:27:34.521Z"
+  },
+  "result": "result: The desktop app's \"user-added marketplace plugin\" is a separate account-level remote plugin record that is not the project install. The project install exists only in the files of the WSL home, and the desktop app does not read them for its plugin list. Cause is partly inferred (see Likely reason).\n\n## Records found\n\nProject side:\n- .claude/settings.json: extraKnownMarketplaces.holyagent = {source: directory, path: \".\"}, enabledPlugins \"holyagent@holyagent\": true. It also adds billion-context (github).\n- .claude-plugin/marketplace.json: plugin holyagent, source ./packages/integrations/claude/dist, version 0.1.1-2. Its dist plugin.json also says 0.1.1-2. Both plugin.json files declare dependencies billion-context@billion-context and exa@claude-plugins-official.\n\nWSL home:\n- known_marketplaces.json: holyagent -> {source: directory}, pointing at the checkout.\n- installed_plugins.json (version 2), key holyagent@holyagent, has exactly one entry: scope project, version 0.1.1-2, gitCommitSha ba1bb8de83dfc7a767ebb9f9acc867d258e97b2f, installPath in the plugin cache.\n- The dependencies are recorded with scope project (auto:true) and again with scope user, with the same installPath.\n- The project is trusted and the plugin loads there.\n\nWindows home:\n- No holyagent marketplace, no installed_plugins.json, no enabledPlugins and no holyagent folder in the plugin cache.\n\nDesktop app data (Claude/rpm in the roaming application data):\n- manifest.json is the \"user-added marketplace plugin\" record: installedBy \"user\", installationPreference \"available\". It has no gitCommitSha, scope or projectPath field.\n- The matching folder holds a full copy of the plugin, version 0.1.1-2, with settings.json {\"agent\":\"holyagent\"}.\n\n## Likely reason the project install is not recognized\n\n- Confirmed: the desktop app's plugin list reads its own remote plugin manager store, an account and organization sync of a marketplace entry. Its record says user-added and \"available\", not installed by a project. It has no projectPath, so it cannot be matched to the project install.\n- Confirmed: the project install lives only in the WSL home's installed_plugins.json. The desktop Code tab keys the project with a \"wsl:\" prefix, while the WSL CLI keys it as the plain path.\n- Confirmed: the WSL install works.\n- Unknown: I could not read the desktop app's code, so I did not verify that it ignores the WSL installed_plugins.json for display. The cause is inferred from the files above. I found no log line that says why the project install is hidden.\n- Not the cause: the path, version, trust and settings shape are all consistent in WSL. The directory marketplace path \".\" resolves to the same path that known_marketplaces.json records.\n- Hypothesis: the desktop copy comes from \"add marketplace\" in the app (installedBy user). It is an independent record, not a duplicate that the app would merge.\n\n## Duplicates and what to keep\n\nDuplicates:\n- The scope user entries for billion-context@billion-context and exa@claude-plugins-official duplicate the scope project entries, which have auto:true and the same installPath, version and sha.\n- The desktop app's copy of holyagent duplicates the project install.\n- The marketplace \"holyagent\" is declared in the project settings.json (directory \".\") and in known_marketplaces.json (absolute path). That pair is normal, and the project settings.json entry is the source of truth.\n\nKeep:\n- The single holyagent@holyagent entry with scope project, version 0.1.1-2, and the project .claude/settings.json entries that drive it.\n- One of the two dependency installs. The project-scope entries are auto-managed. Removing the user scope also needs the user-level enabledPlugins entries to be checked, since those enable the same two plugins.\n\n## Removal actions (I made no edits)\n\n- Remove the user-added holyagent marketplace plugin in the desktop app's plugin UI, which clears its record.\n- Remove the user-scope duplicate entries with the claude plugin CLI.\n- Credential-bearing fields were left alone.\n\nevidence:\n- Every holyagent marketplace and install record found on the WSL and Windows sides is listed with file, scope, path and version.: See \"Records found\".\n- The reason the desktop app does not show a project install is stated with evidence, or marked Unknown with what was searched.: See \"Likely reason\". The app's code was not read, so the reason is inferred.\n- The duplicate records to remove and the one install to keep are named.: See \"Duplicates and what to keep\".\n- sources: .claude/settings.json; .claude-plugin/marketplace.json; known_marketplaces.json; installed_plugins.json; the user settings of Claude Code; the desktop app's plugin store\n",
+  "acceptance": {
+    "revision": 11,
+    "rationale": "Records listed per file on both sides; cause stated with rpm manifest evidence, inference marked.",
+    "criteria": [
+      {
+        "criterion": "Every holyagent marketplace and install record found on the WSL and Windows sides is listed with file, scope, path and version.",
+        "support": "See \"Records found\": the marketplace, install and settings files of both home folders and the desktop app's plugin store."
+      },
+      {
+        "criterion": "The reason the desktop app does not show a project install is stated with evidence, or marked Unknown with what was searched.",
+        "support": "See \"Likely reason\". The app lists the account-level record (installedBy user, \"available\", no projectPath). The project install is recorded only in the WSL installed_plugins.json, and the Windows home has none. The app's code was not read, so the reason is inferred."
+      },
+      {
+        "criterion": "The duplicate records to remove and the one install to keep are named.",
+        "support": "See \"Duplicates and what to keep\". Remove the desktop holyagent record and the scope user entries for billion-context and exa, and keep the scope project holyagent@holyagent entry (0.1.1-2, sha ba1bb8de)."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "sources",
+        "support": ".claude/settings.json; .claude-plugin/marketplace.json; known_marketplaces.json; installed_plugins.json; the user settings of Claude Code; the desktop app's plugin store"
+      }
+    ]
+  },
+  "createdAt": "2026-10-25T15:59:57.474Z"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "intent-0myai9d8c-722r",
+  "slug": "holyagent-0-6-22-is-the-stable-release",
+  "objective": "HolyAgent 0.6.22 is the stable release",
+  "requirements": [
+    "Approved by the owner on 2026-12-30. npm latest is 0.6.8; 0.6.16 is on main but was never published, so 0.6.22 goes over it. Open the pull request from next to main, merge when its checks pass, see npm latest at 0.6.22 and the GitHub release, and that Reconcile ended well."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "0.6.22 is npm latest, installed fresh and started; GitHub release holyagent-0.6.22 exists; Reconcile succeeded and next holds main",
+  "ship": "whenever",
+  "createdAt": "2026-12-30T19:05:41.436Z"
+}

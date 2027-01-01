@@ -1,0 +1,17 @@
+{
+  "id": "intent-0my94m5z1-6mco",
+  "slug": "pi-has-everything-the-other-integrations",
+  "objective": "Pi has everything the other integrations have, done the way Pi does it best",
+  "requirements": [
+    "2026-12-29, the maintainer: whatever is asked for Claude Code, Codex and Antigravity is done for Pi too, from now on, in the same version and without being asked again. What exists only on the others is found and brought to Pi.",
+    "Pi can be extended much further, so a part does not copy the hook of another host: where Pi's own events, tools, commands and interface give a more elegant way, that one is used. Example: Pi already tells the model how long a pause and a slow call took, from its events and without a hook process.",
+    "First compare all hosts by feature, from the code: rules and brief of a specialist, the locks, the reminder at the end, light and default and heavy, settled work to light, records, leases, telemetry, setup and update, the screen, T3 Code. Each gap is either closed or gets a stated reason. A test keeps the comparison true, so a feature added to one host cannot silently miss another.",
+    "Pi's package stays TypeScript and is tried in a real Pi session before it ships.",
+    "What 0.6.8 waits for is Claude Code and Antigravity being equal, the two hosts in daily use. Codex and Pi are compared in the same table and closed as far as they are ready; what is left of them does not hold the version, and is written down with its reason.",
+    "The command line and Pi's tools keep one shared core, as today, so what one gains the other has."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "createdAt": "2026-12-29T19:55:57.757Z"
+}

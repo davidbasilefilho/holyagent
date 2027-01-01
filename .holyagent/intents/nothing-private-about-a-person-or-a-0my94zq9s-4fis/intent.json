@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my94zq9s-4fis",
+  "slug": "nothing-private-about-a-person-or-a",
+  "objective": "Nothing private about a person or a machine is in the records of any of the maintainer's projects, and the program keeps it out by itself",
+  "requirements": [
+    "2026-12-29, the maintainer: read the records of every project that has Intents, old and closed ones included, on the state branch and inside work branches; what still serves goes to local notes, the rest goes away, also from the published history of the state branches.",
+    "History of code branches is rewritten only on the maintainer's yes.",
+    "The program, not the agent's memory, keeps a home folder or an email address out: every command refuses it when written, and state sync takes it out of whatever is about to be published, whoever wrote it.",
+    "The text for judgment (what a person said, does or has) is rewritten in the clean room of 0.6.7, not here.",
+    "A lock given back while another process looks at it is not taken for a stale one (six commands at once failed in the Dev run of 0.6.5).",
+    "The scheduled collection of telemetry goes on right after an update: the program it needs is fetched by the update or by the job itself, not only when the next session opens (between 15:30 and 17:07 on 2026-12-29 nothing was read).",
+    "holyagent setup of another host works from inside Claude Code: the finished branch fix/setup-of-other-hosts goes in."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Records clean and published again; the program refuses private paths and addresses; code history stays by the maintainer's decision.",
+  "ship": "future",
+  "createdAt": "2026-12-29T20:06:30.592Z"
+}

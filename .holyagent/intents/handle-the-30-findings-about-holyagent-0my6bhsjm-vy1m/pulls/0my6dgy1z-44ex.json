@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my6dgy1z-44ex",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 571,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/571",
+  "branch": "release/0.5.2/fix/shared-machine",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-27T21:40:32.231Z"
+}

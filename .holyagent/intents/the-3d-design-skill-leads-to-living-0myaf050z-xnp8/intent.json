@@ -1,0 +1,17 @@
+{
+  "id": "intent-0myaf050z-xnp8",
+  "slug": "the-3d-design-skill-leads-to-living",
+  "objective": "The 3d-design skill leads to living, textured results: surfaces that do not look smooth and beings that do not stand still",
+  "requirements": [
+    "Judged on the first short film made with the skill before 0.6.19: beside the shark, the fish came out poor, the human stood still with smooth skin, and nearly every material looked too smooth.",
+    "What the skill teaches from this is general, with no case or subject recipe. 0.6.19 already says that real surfaces vary in roughness and that movement belongs to the whole body; look at the film and its scripts first to find what was missing in form, relief, material, light or movement, then rewrite the brief and the whole text in the clean room.",
+    "Published on dev and installed on the maintainer's machine before the next 3D scene run. The size of pictures (intent-0myae5xxd-wbzw) touches the same skill and goes in the same version.",
+    "Wanted now, not after the plan reset: this and the general judgment on picture size (intent-0myae5xxd-wbzw) go out together as 0.6.20, installed on the maintainer's machine.",
+    "Same care with fewer turns, in the root text of the same version: settle what the finished result has to show, do the known steps in one go, look once at the final result. Measured on one spreadsheet task, one run each, both right: without HolyAgent 82 s and 11 turns, with it 128 s and 15 turns, partly real care and partly the same thing checked again. Measure again after the release."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Released in 0.6.20 (pull request 681), installed on the maintainer's machine, film session told. The spreadsheet comparison is repeated under intent-0myag8hy8-e16r",
+  "ship": "whenever",
+  "createdAt": "2026-12-30T17:34:32.051Z"
+}

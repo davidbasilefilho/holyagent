@@ -1,0 +1,90 @@
+{
+  "id": "assignment-0my7uxtj8-le2j",
+  "intentId": "intent-0my7ukckd-dbet",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "rewrite-holyagent-s-documentation-so",
+  "objective": "Rewrite HolyAgent's documentation so that a person finds the right page in one try and every page says what version 0.5.2 does now. Aim and why: pages were added release after release, some describe older behavior, many are long, and docs/pi is a second manual that only exists because it began as research before the Pi integration. Scope: everything under docs, plus README.md and INSTALL.md at the root. Change nothing outside those (the root updates links in code and tests, and does all version control). Folders: dissolve docs/pi. Its pages go where a reader looks: installing in install, using in guide, how it is built in maintain, dated research in reference; merge into the page that already covers the subject instead of keeping two. Every directory under docs, nested ones too, gets a README.md that says in plain words what is in it, for whom, and links each page; docs/README.md stays the short way in and does not repeat the lists of the folders. Truth: the code is the source, never the old page. Check each command, flag, setting, default, path and number in packages/, scripts/, mise.toml and the help of the built command; the 0.5.2 release notes (gh release view holyagent-0.5.2) say what changed. What you cannot confirm is left out or marked as not checked, never guessed, and what is planned is said to be planned. Leave the text of docs/reference/research/videos/transcripts.md, the blocks between generated markers in docs/reference/routing-evidence.md and measured or dated results as they are; do not hand-edit generated tables. docs/reference/decisions.md keeps each decision and its reason, shorter. Writing: English, plain words, whole sentences, the answer first, one subject per page, no history of how a page came to be; cut what a reader would not miss. README.md stays concise, with emoji on section headings only. The pages are public: no quotes of the maintainer, no personal details, no paths of a person's machine. Work folder by folder in this order: install, guide with the pages from pi, maintain, reference, then the READMEs and the root pages, so that finished folders are usable if the work stops. Keep heavy test runs out; reading and link checks are enough.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "blocking:correctness:Every command, flag, setting, default and path in the text exists in the code of this work tree, and what no longer holds is gone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:completeness:docs/pi no longer exists, no fact a user or maintainer still needs was lost with it, and each directory under docs has a README.md",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:links:Every relative link and heading anchor in docs, README.md and INSTALL.md resolves, checked with a script",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:handoff:The report lists every moved, merged or removed page with its new place, the facts left out because they could not be confirmed, and links from outside docs that need the new place",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "advisory:clarity:A person new to HolyAgent gets from docs/README.md to the right page in one step, and pages are shorter than before without losing what they answer",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "docs",
+    "README.md",
+    "INSTALL.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A73110721-351b-492e-8614-8140b593123c%3Adelegate-task%3Adocs-rewrite-assignment-0my7uxtj8",
+    "host": "agy",
+    "model": "gemini-4-neon",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T22:37:19.172Z",
+    "finishedAt": "2026-12-28T22:57:15.909Z"
+  },
+  "result": "result: Rewrote HolyAgent's documentation across docs/, README.md, and INSTALL.md for 0.5.2/0.5.3, dissolved docs/pi/ into install, guide, maintain, and reference, added README.md to every docs directory, and cut total doc length from 11,968 to 5,183 lines with zero broken relative links or anchors.\nchanged: README.md, INSTALL.md, docs/README.md, docs/install/{README.md,antigravity.md,claude-code.md,codex-cloud.md,codex-native.md,devices.md,requirements.md,t3-pi.md}, docs/guide/{README.md,agent-cli-output.md,commit-authorship.md,components.md,council.md,hillclimbs.md,hooks.md,iteration-evidence.md,native-tools.md,operational-ownership.md,pi-providers.md,pi.md,routing.md,screen.md,settings.md,setup-surfaces.md,state.md,t3-code.md,telemetry.md,usage.md}, docs/maintain/{README.md,ablation.md,aot-builds.md,benchmark.md,core-api.md,development.md,history-metrics.md,instruction-audit.md,npm-publishing.md,owned-skills.md,pi-integration.md,pricing-refresh.md,routing-data-refresh.md,telemetry-v2.md,examples/README.md}, docs/reference/{README.md,attributions.md,cache-and-workflows.md,decisions.md,pi-research.md,routing-evidence.md,research/README.md}; removed docs/pi/ (15 files). Untouched as required: docs/reference/research/videos/transcripts.md, docs/maintain/examples/main-source-policy.yml, and all generated blocks in docs/reference/routing-evidence.md.\nchecks: bun fmt --no-script --check docs README.md INSTALL.md (exit 0: 57 files formatted cleanly); Bun link/anchor/README verification script across all 56 Markdown files and 8 docs dirs (exit 0: 372 relative links checked, 0 broken links/anchors, 0 missing READMEs, docs/pi absent); bun test scripts/install-guides.test.ts scripts/install-revision.test.ts packages/runtime/tests/routing-evidence.test.ts scripts/repo-paths.test.ts scripts/main-source-policy.test.ts (exit 0: 14 pass, 0 fail, 410 assertions); full verify/CI test suite left to CI per brief.\nblockers: none\nquestions: none\nnotes: Handoff mapping for dissolved docs/pi/ (15 pages): docs/pi/README.md -> dissolved into docs/README.md, docs/guide/pi.md, docs/install/t3-pi.md, and docs/reference/pi-research.md; docs/pi/installation.md -> merged into docs/install/t3-pi.md (dated 1.4.0 notes in docs/reference/pi-research.md); docs/pi/device-toolchains.md -> moved to docs/install/devices.md (with Windows x64 ZIP flow from docs/pi/t3-code.md); docs/pi/configuration.md -> merged into docs/guide/settings.md (maintainer CAPABILITIES registry -> docs/maintain/pi-integration.md, dated Pi 1.4.0/1.7.0 settings/trust -> docs/reference/pi-research.md); docs/pi/t3-code.md -> merged into docs/guide/t3-code.md (tool deactivation internals -> docs/maintain/pi-integration.md); docs/pi/providers.md -> moved to docs/guide/pi-providers.md (internals -> docs/maintain/pi-integration.md, dated Pi 1.4.0 provider layer -> docs/reference/pi-research.md); docs/pi/screen.md -> moved to docs/guide/screen.md (headless launcher internals -> docs/maintain/pi-integration.md); docs/pi/approval.md + docs/pi/auto-mode.md + docs/pi/extensions.md + docs/pi/orchestration.md + docs/pi/shell.md + docs/pi/search.md + docs/pi/caching-and-subagents.md + docs/pi/claude-parity.md -> user behavior merged into docs/guide/pi.md, maintainer internals merged into docs/maintain/pi-integration.md, dated Pi 1.4.0/1.5.0/1.7.0 upstream research consolidated in docs/reference/pi-research.md. Unconfirmed/unverified facts marked as not verified (or left out of guarantees rather than guessed): managed Codex Cloud activation/discovery; holyagent@synced: false disabling synced cloud plugin in claude.ai; live Codex threads in T3 Code; live Pi device_* reachability, specialist completion notices, and context meter with Billion Context in T3 Code; --approve passed via T3 launch args; live Pi on native Windows and real npx/uvx/cloud Chromium screen-server startup; pi.setActiveTools vs CLI flags equivalence and @juicesharp/rpiv-* on Pi 1.5+; whether Pi specialists share fff indices; Billion Context cache impact on Kimi/Windows; claude plugin eval --json live output schema; macOS/Windows AOT timings; planned items marked planned (Pi setup setting npmCommand to bun, macOS Cua permissions walkthrough, T3 live todo panel, automatic cache-rate measurement, Telemetry v2 steps V5-V9). External links outside docs/ that need updating to the new paths: packages/core/src/config/schema.ts:179 (docs/pi/providers.md -> docs/guide/pi-providers.md); packages/core/src/pi/journal.ts:269,288 (docs/pi/orchestration.md -> docs/maintain/pi-integration.md); packages/core/src/setup/t3-settings.ts:359 (docs/pi/t3-code.md -> docs/guide/t3-code.md); packages/runtime/src/cli/browser-server.ts:26 (docs/pi/screen.md -> docs/guide/screen.md); packages/runtime/src/cli/errors.ts:176 (docs/pi/configuration.md -> docs/guide/settings.md); packages/runtime/src/cli/setup.ts:781 (docs/pi/configuration.md -> docs/guide/settings.md); also pre-existing historical links in benchmark/rounds/2026-12-web-3/pilot/README.md:3 and benchmark/rounds/2026-12-web-4/rejudge-web-v3/README.md:3 still reference docs/benchmark.md (now docs/maintain/benchmark.md).\nevidence:\n1: Verified commands, flags, defaults, route tables, hooks, and paths against package.json (0.5.3), mise.toml, gh pr view 609 (0.5.2 release), built CLI help (bun packages/runtime/src/cli/main.ts --help and holyagent-public-bin.js help setup|doctor|update), packages/core/src/{config/capabilities.ts,config/pi-packages.json,config/pypi-packages.json,domain/goal.ts,domain/t3-room.ts,pi/domains.ts,pi/*/routes.ts,setup/settings.ts,setup/pi-settings.ts}, packages/integrations/claude/dist/holyagent/hooks/hooks.json, .claude-plugin/marketplace.json, .agents/plugins/marketplace.json, and packages/integrations/pi/dist-standalone/skills/ (7 skills); fixed stale items including threshold->target in docs/maintain/core-api.md, 10->7 Pi standalone skills in docs/reference/decisions.md, added 0.5.2 t3.plans thresholds in docs/guide/t3-code.md and lease/note commands in docs/guide/agent-cli-output.md, removed maintainer quotes in docs/install/codex-cloud.md, INSTALL.md, docs/maintain/benchmark.md, and docs/reference/decisions.md; routing-evidence.test.ts passed (6/6) confirming generated regions intact.\n2: Verification script confirmed docs/pi exists: false, 0 missing READMEs across all 8 docs directories (docs, docs/guide, docs/install, docs/maintain, docs/maintain/examples, docs/reference, docs/reference/research, docs/reference/research/videos), and every user, maintainer, and dated-research topic from all 15 former docs/pi/ files is preserved across docs/install/{t3-pi.md,devices.md}, docs/guide/{settings.md,t3-code.md,pi.md,pi-providers.md,screen.md}, docs/maintain/pi-integration.md, and docs/reference/pi-research.md.\n3: Link/anchor verification script checked all 56 Markdown files and 372 relative links across docs/, README.md, and INSTALL.md with 0 broken file paths and 0 broken heading anchors (exit 0); scripts/install-guides.test.ts and scripts/install-revision.test.ts passed (3/3).\n4: notes field above lists every moved, merged, and removed page from docs/pi/ with its new destination, every unconfirmed/planned fact marked or omitted, and all 6 code references under packages/ (plus 2 historical benchmark READMEs) outside docs/ that need updated paths.\n5: docs/README.md reduced to 22 lines linking the 4 top-level folders without repeating folder lists, every directory has a plain-language README.md linking its pages, and total docs + README.md + INSTALL.md size dropped from 11,968 lines to 5,183 lines (3,761 lines excluding untouched routing-evidence.md and transcripts.md).\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Checked by the root: links, flags and paths against the code, tests, and reading of the entry pages; merged as #615.",
+    "criteria": [
+      {
+        "criterion": "blocking:correctness:Every command, flag, setting, default and path in the text exists in the code of this work tree, and what no longer holds is gone",
+        "support": "Verified commands, flags, defaults, route tables, hooks, and paths against package.json (0.5.3), mise.toml, gh pr view 609 (0.5.2 release), built CLI help (bun packages/runtime/src/cli/main.ts --help and holyagent-public-bin.js help setup|doctor|update), packages/core/src/{config/capabilities.ts,config/pi-packages.json,config/pypi-packages.json,domain/goal.ts,domain/t3-room.ts,pi/domains.ts,pi/*/routes.ts,setup/settings.ts,setup/pi-settings.ts}, packages/integrations/claude/dist/holyagent/hooks/hooks.json, .claude-plugin/marketplace.json, .agents/plugins/marketplace.json, and packages/integrations/pi/dist-standalone/skills/ (7 skills); fixed stale items including threshold->target in docs/maintain/core-api.md, 10->7 Pi standalone skills in docs/reference/decisions.md, added 0.5.2 t3.plans thresholds in docs/guide/t3-code.md and lease/note commands in docs/guide/agent-cli-output.md, removed maintainer quotes in docs/install/codex-cloud.md, INSTALL.md, docs/maintain/benchmark.md, and docs/reference/decisions.md; routing-evidence.test.ts passed (6/6) confirming generated regions intact."
+      },
+      {
+        "criterion": "blocking:completeness:docs/pi no longer exists, no fact a user or maintainer still needs was lost with it, and each directory under docs has a README.md",
+        "support": "Verification script confirmed docs/pi exists: false, 0 missing READMEs across all 8 docs directories (docs, docs/guide, docs/install, docs/maintain, docs/maintain/examples, docs/reference, docs/reference/research, docs/reference/research/videos), and every user, maintainer, and dated-research topic from all 15 former docs/pi/ files is preserved across docs/install/{t3-pi.md,devices.md}, docs/guide/{settings.md,t3-code.md,pi.md,pi-providers.md,screen.md}, docs/maintain/pi-integration.md, and docs/reference/pi-research.md."
+      },
+      {
+        "criterion": "blocking:links:Every relative link and heading anchor in docs, README.md and INSTALL.md resolves, checked with a script",
+        "support": "Link/anchor verification script checked all 56 Markdown files and 372 relative links across docs/, README.md, and INSTALL.md with 0 broken file paths and 0 broken heading anchors (exit 0); scripts/install-guides.test.ts and scripts/install-revision.test.ts passed (3/3)."
+      },
+      {
+        "criterion": "blocking:handoff:The report lists every moved, merged or removed page with its new place, the facts left out because they could not be confirmed, and links from outside docs that need the new place",
+        "support": "notes field above lists every moved, merged, and removed page from docs/pi/ with its new destination, every unconfirmed/planned fact marked or omitted, and all 6 code references under packages/ (plus 2 historical benchmark READMEs) outside docs/ that need updated paths."
+      },
+      {
+        "criterion": "advisory:clarity:A person new to HolyAgent gets from docs/README.md to the right page in one step, and pages are shorter than before without losing what they answer",
+        "support": "docs/README.md reduced to 22 lines linking the 4 top-level folders without repeating folder lists, every directory has a plain-language README.md linking its pages, and total docs + README.md + INSTALL.md size dropped from 11,968 lines to 5,183 lines (3,761 lines excluding untouched routing-evidence.md and transcripts.md)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T22:37:19.172Z"
+}

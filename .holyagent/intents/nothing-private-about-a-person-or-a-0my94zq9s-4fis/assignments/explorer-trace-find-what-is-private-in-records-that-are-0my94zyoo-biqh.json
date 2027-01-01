@@ -1,0 +1,39 @@
+{
+  "id": "assignment-0my94zyoo-biqh",
+  "intentId": "intent-0my94zq9s-4fis",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "role": {
+    "name": "trace explorer",
+    "kind": "reader"
+  },
+  "slug": "find-what-is-private-in-records-that-are",
+  "objective": "Find what is private in records that are published with ten projects. ~/.local/share/project-tools/records-review/txt has all texts of the records, one file a project, each text after the name of its field, under a ## line with the record's file; cand has the sentences a pattern picked from them. Read cand/holyagent.txt whole, and txt of the other nine whole except [private-repo] and [private-repo], where cand is enough. Private is what tells of the maintainer or their machine and not of the project: what they said word for word, their routine, sleep, travel, mood, other programs, files and accounts they have, the hardware or limits of their plans, people they know, addresses inside a private network. A decision or requirement told as one, a product's own words about 'the person' or 'the user' who uses it, and a test machine's facts without an owner are not private. Report each find as project, record file, field, the exact text to replace, and what to put there (empty for remove), and say which are still useful to the maintainer's own sessions. Change nothing.",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every one of the named files was read to its end, and the report says so for each",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each find quotes the exact text of the file, so that a program can replace it",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "host": "agy",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T20:06:41.503Z",
+    "finishedAt": "2026-12-29T21:16:59.281Z"
+  },
+  "result": "interrupted",
+  "createdAt": "2026-12-29T20:06:41.496Z"
+}

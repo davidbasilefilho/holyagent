@@ -1,0 +1,13 @@
+{
+  "id": "intent-0my9c2wq9-2qko",
+  "slug": "the-macos-part-of-the-checks-takes-about",
+  "objective": "The macOS part of the checks takes about as long as the other parts, not twice as long",
+  "requirements": [
+    "Measured on pull request 671: macos-tests (1) took 8 min 32 s and the other three 2 min 25 s to 4 min 41 s. Running the steps of pkg/state/tests/place.test.ts in parallel did not help there: that one file holds about 5 minutes of it, first of all 'a Blood sync ended at any point' (82 s), hillclimbs on two clones (50 s), the choice of a mode (49 s) and a sync both ways (45 s). A shard gets whole files, so splitting that file by subject, with its shared part in a module, lets the shards share it. No case is dropped."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Shipped in 0.6.14; the macOS shards take about as long as the others.",
+  "ship": "future",
+  "createdAt": "2026-12-29T23:24:56.241Z"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mx2333r0-w3mm",
+  "intentId": "intent-0mx2332p5-4rdi",
+  "intentRevision": 1,
+  "roleTask": "Worker.debugging",
+  "slug": "capture-the-exact-windows-contention",
+  "objective": "Capture the exact Windows contention failure and validate the narrow fix or diagnostics",
+  "state": "Ready",
+  "scope": [
+    "Real Windows hook-locks test and isolated work PR to dev. No protected publication."
+  ],
+  "constraints": [
+    "Owner: root implements and verifies. Scoped independent root collaborators examine evidence and review exact final head. No runtime behavior change without causal evidence."
+  ],
+  "criteria": [
+    {
+      "text": "On failure report child identity, typed error where available, both output streams and elapsed time, and await and report timed lock release.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Preserve existing budgets, exit and timeout expectations, intents, assignment and state-worktree verification.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Record repeated native Windows validation and a negative-control diagnostic check without triggering protected publication.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "https://github.com/davidbasilefilho/holyagent/actions/runs/46272510023/job/141381507525"
+  ],
+  "ownershipPaths": [
+    "packages/integrations/claude/tests/hook-locks.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T16:59:03.228Z"
+}

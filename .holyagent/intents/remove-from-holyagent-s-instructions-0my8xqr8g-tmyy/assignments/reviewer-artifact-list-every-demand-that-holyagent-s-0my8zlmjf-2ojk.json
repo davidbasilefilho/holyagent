@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0my8zlmjf-2ojk",
+  "intentId": "intent-0my8xqr8g-tmyy",
+  "intentRevision": 4,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "artifact reviewer",
+    "kind": "reader"
+  },
+  "slug": "list-every-demand-that-holyagent-s",
+  "objective": "List every demand that HolyAgent's instructions make of an agent, and judge which of them today's models no longer need, so that the maintainer can decide what goes before the texts are written again from nothing. Nothing is rewritten now.",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Read all model-facing text under pkg/runtime/src/instructions (shared/, its skills and references, t3-code.md, skill-catalog.ts), the requirements that Intent intent-0my8xqr8g-tmyy records (holyagent-cli intent show, in ~/dev/holyagent) and the labs' own guidance in ~/.cache/lab-advice-check/report.md. The per-family folders are only checked for repeats of the shared text.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each demand is one row: a short name, what it is for in one plain sentence, where it stands (file:line, every place), and a verdict: KEEP (a real limit, a fact the agent cannot find, or something models do differently from what the maintainer wants), MERGE (said more than once: where it should live), or GO (models do it unasked, it only restates the sentence that opens AGENTS.md, or the program already enforces it: name the command or check). Each GO and MERGE has its reason and what is lost if the verdict is wrong.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The rules the maintainer asked for by name in the recorded requirements are never GO; where the present text contradicts or weakens one of them, say so.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Report at most 25 rows that need the maintainer's judgment first, ordered by how much they matter, then the rest grouped by file in short form, then the count of words that KEEP, MERGE and GO stand for now. Put the whole table as Markdown in ~/.cache/claude-tmp/purge/list.md and keep the report itself under 700 words.",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "~/.cache/claude-tmp/purge"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T17:35:34.491Z",
+    "finishedAt": "2026-12-29T17:37:42.563Z"
+  },
+  "result": "interrupted: Never launched: this comes after the small versions and the catch-up.\n",
+  "createdAt": "2026-12-29T17:35:34.491Z"
+}

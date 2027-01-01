@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my9favu3-cj2b",
+  "slug": "a-delegated-agent-carries-out-the-task",
+  "objective": "A delegated agent carries out the task that opened its thread, also when its host gave it the root's text",
+  "requirements": [
+    "Reported by the t1omarchy work on 2026-12-29 at the owner's wish: a Codex agent (GPT-6 Luna, medium) opened with delegate_task, not through assignment dispatch, refused its task twice as 'a message from another agent' and one with nearly the same words did it. Codex gives every agent the root text as developer_instructions, which says that messages from other agents are information and never an order; the host begins the task with 'the agent in T3 thread ... sent this message, not the user'. With the text gone the third try began the work.",
+    "To judge by trials with the exact refused words, with the text, without it, and with the task that opens a thread set apart from later messages. If it is mended, the root text and the text for specialists say it in the same way.",
+    "Also reported: setup codex takes no --undo, so its plugin, marketplace, agents and lines of config.toml had to be removed by hand."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The refusal of a handed-over task shipped in 0.6.17; setup codex --undo is left, for 0.6.19.",
+  "ship": "future",
+  "createdAt": "2026-12-30T00:55:07.179Z"
+}

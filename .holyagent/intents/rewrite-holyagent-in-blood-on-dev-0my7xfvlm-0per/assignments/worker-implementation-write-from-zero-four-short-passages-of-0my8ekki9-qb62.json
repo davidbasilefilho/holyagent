@@ -1,0 +1,47 @@
+{
+  "id": "assignment-0my8ekki9-qb62",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "write-from-zero-four-short-passages-of",
+  "objective": "Write, from zero, four short passages of instructions for coding agents about what goes into a project's records and what does not. All facts and the voice are in facts.md. This is a clean room: the present text is kept from you on purpose, so do not open the repository of HolyAgent, its installed plugin, its skills or any other copy of its text, and do not search for it; what you know of it from your own instructions is not a model to follow either. Write to passages.md, with the headings Passage 1 to 4 and under each only the text itself. Read each passage twice before you finish: as an agent in the middle of a task who just got a rough message that mixes the project with the person's own computer, and as a person who reads it cold. Where the first could write down something private, or the second has to read again, write the idea anew instead of adding a sentence.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "An agent asked to do something on the person's own computer after a release leaves it in a local note, and records in the project only what a stranger to the person needs to go on with the work",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every fact and command of facts.md is there, each once, within the lengths given, as whole sentences without lists of forbidden cases",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "passages.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Af450aa47-7db4-4db4-80b8-ed1ea7ea3a14%3Adelegate-task%3Af9694445-6780-49db-a84f-bf64d7d14142",
+    "host": "agy",
+    "model": "gemini-4-neon",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "raiseReason": "The maintainer has instruction text written by Gemini 4 Neon at high effort",
+    "startedAt": "2026-12-29T07:46:53.265Z",
+    "finishedAt": "2026-12-29T07:54:29.403Z"
+  },
+  "result": "result: Wrote four clean-room instruction passages in passages.md covering all facts and commands from facts.md plus the three Passage 1 corrections, within length limits and without lengthening Passage 1.\nchanged: passages.md\nchecks: python3 word/paragraph/sentence count on passages.md exited 0 (Passage 1: 216 text words / 218 em-dash-split, 3 paragraphs; Passage 2: 47 text words / 48 with bullet; Passage 3: 66 words, 2 sentences; Passage 4: 47 words, 1 sentence)\nblockers: none\nquestions: none\nnotes: Clean-room boundary kept strictly (only facts.md was read and passages.md was written; no repository, plugin, or skill files were opened). Passage 1 stayed at 216 text words (down from 222 to 218 on em-dash-split) after folding in live-as-it-happens recording, `reconcile` listing Running Assignments with explicit `assignment close <id> --outcome interrupted`, and never quoting the person's words.\nevidence:\n1: passages.md:7 directs recording only what a stranger needs to continue while leaving out the person and their computer, keeping pending steps on this computer and anything about the person or machine in unpushed local notes (`holyagent-cli note add`, `note list`), paraphrasing what the person said without quoting, and writing relevant local findings as project facts; passages.md:13,17,21 reinforce the same boundary across commits/PRs, update handoff, and specialist reports.\n2: python3 count on passages.md exited 0 confirming lengths and structure (Passage 1: 216 words / 3 paragraphs, within 170–220; Passage 2: 47 words / 1 bullet, within 30–50; Passage 3: 2 sentences; Passage 4: 1 sentence), and passages.md:3-21 includes every fact and command from facts.md and the three follow-up corrections once in whole sentences with no lists of forbidden cases.\n",
+  "createdAt": "2026-12-29T07:46:53.265Z"
+}

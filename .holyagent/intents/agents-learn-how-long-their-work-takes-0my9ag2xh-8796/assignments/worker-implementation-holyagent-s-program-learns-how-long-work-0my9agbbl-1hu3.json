@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0my9agbbl-1hu3",
+  "intentId": "intent-0my9ag2xh-8796",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "engineer",
+    "kind": "writer",
+    "focus": "command-line programs in Blood and TypeScript"
+  },
+  "slug": "holyagent-s-program-learns-how-long-work",
+  "objective": "HolyAgent's program learns how long work takes. Two parts, in both versions of the program (TypeScript in pkg/runtime and pkg/core, Blood in apps/holyagent and pkg/state), which must answer alike.\n\n1. An aim of the session's own work: a command that starts one (what will be delivered, in how many minutes) and one that ends it. The program takes the times itself. Starting answers with how the last few aims went, said beside taken, so that the next number is better; ending answers with said and taken. The aims are kept per machine beside the local notes, never in the project's records, because they describe the person's use.\n2. An aim for every specialist: assignment dispatch without minutes takes it from how long finished Assignments of the same role task took, a little above the usual one. A number that is given wins; with too few finished ones there is no aim. The answer says where the number came from. aim.ts and aim.blood hold what exists today.\n\nAn intent on this work with its reasons is intent-0my9ag2xh-8796. The clock shown during the work is not part of this.\n\nLeft to you to decide: the names of the commands, how many finished Assignments are enough, which middle to take and how far above it, and what an aim nobody ended means\n\nTime aim: about 25 minutes. If it takes longer, do not rush or skip checks: report what is done and what is left.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "pkg/runtime/src/instructions is not edited: its texts are written in a clean room. Say in the report which facts they need."
+  ],
+  "criteria": [
+    {
+      "text": "An aim is started, ended and shown in the next one, with times the program took itself, and a second session on the machine sees it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A dispatch without minutes carries an aim when enough similar work is finished, and none otherwise",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Blood and TypeScript versions get the same calls and answer the same, as apps/holyagent/tests/records.test.ts does; type check and lint pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "apps/holyagent",
+    "pkg/state",
+    "pkg/core",
+    "pkg/runtime",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A56508364-0556-452e-b33f-ef47cb710c5d%3Adelegate-task%3Ad8bca810-0358-4107-a6f0-e72825e74db7",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T22:39:22.451Z",
+    "finishedAt": "2026-12-29T23:01:29.820Z"
+  },
+  "result": "Both parts are done in TypeScript and Blood. All three criteria hold. One impacted test fails, and it fails the same way on a clean export of HEAD without this change.\n\n**That failure:** `pkg/integrations/pi/tests/scoped-skills.test.ts:113` fails under `mise`. npm 12.2.3 prints `npm pack --json` as an object keyed by package name, and the test reads an array. I left it alone, but `mise run verify` will not pass here until it is fixed.\n\n**Session aims**\n- **Commands:** `holyagent-cli aim start <text> --minutes <n>` and `holyagent-cli aim end [<id>]`.\n- **`aim start`** prints `id`, then `last` with the last 5 ended aims of the machine (`text,saidMinutes,tookMinutes`, newest first, any session or project). It also prints `open`, the aims this session has not ended.\n- **`aim end`** without an id ends the aim this session began last. Where the host names no session, the id is needed.\n- **Storage:** `~/.holyagent/aims/<id>.json`, beside the notes. The last 20 ended aims are kept.\n- **An aim nobody ended** counts for nothing. The next `aim start` removes it once it is over a day old.\n- **Limit:** the time taken is clock time, so waiting for the person counts.\n\n**Specialist aims**\n- **Rule:** the middle time of the last 20 Succeeded Assignments of the same role task plus a quarter, rounded up to a whole minute, once at least 5 exist. Closed Intents count. Failed, cancelled and direct work does not.\n- **Why the middle time:** some records here run to hundreds of minutes. For Worker.implementation the last 20 had a middle of about 31 minutes, so the aim would be about 39.\n- **`dispatch --id`** also gets an aim when the Assignment has none.\n- **The answer** has an `aim` line: `14 min, as the last 5 finished Explorer.trace took about 11 min`, or `3 min, as the Assignment says`. With too little past work the line is absent.\n- **No room on the machine:** a new draft is kept Ready without the aim, and its start works it out again.\n- **Limit:** the time ends at the recorded `finishedAt`. I did not check whether a late close by the root makes it longer.\n\n**Facts the instruction texts need** (I did not edit `pkg/runtime/src/instructions`)\n- The two `aim` commands and what they print. The agent writes no time by hand and corrects its next number from `last`.\n- End an aim when the work is delivered or given up.\n- `--minutes` on a dispatch is now only for overriding the learned aim.\n- `root.md` still tells the root to write the real time to a local note. `aim end` replaces that.\n\n**For the commit**\n- I ran `mise run build`, so `pkg/integrations/{claude,pi}/dist` changed, with renamed chunk files to add and delete.\n- New source files: `pkg/state/session_aim.blood`, `apps/holyagent/aim_commands.blood`, `pkg/core/src/state/aims.ts`, `pkg/runtime/src/cli/aim.ts`.\n- `notes.ts` now shares its folder reading and file removal with aims, through `files.ts`.\n- The guides `routing.md` and `agent-cli-output.md` are updated.\n\n**Checks**\n- `mise run verify:static` passed.\n- `mise run test:impact -- --base HEAD`: 4649 passed, 1 failed (the one above).\n- I ran the built JavaScript CLI by hand with two sessions. The Blood program ran only through the comparison tests.\n- Not checked: macOS, and a real dispatch against this repository's own records.\n\nevidence:\n1: `apps/holyagent/tests/records.test.ts` \"an aim of a session is ended and shown in the next one, also to another session\" passes in both versions; by hand, session b's `aim start` printed session a's ended aim as `work of a,10,0`\n2: `apps/holyagent/tests/dispatch.test.ts` \"a dispatch without minutes takes its aim from finished work of the same role task\" passes: no aim with 4 finished, 14 min with 5, none for another role task, a given 3 min wins, and the brief carries the aim\n3: both tests use `both()`, which gives the two versions the same calls and compares output and files; `mise run verify:static` (type check, lint, format, Blood and Node tests) passed\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Both versions compared by the same calls; static checks pass; the one failing test fails without the change and is fixed beside it.",
+    "criteria": [
+      {
+        "criterion": "An aim is started, ended and shown in the next one, with times the program took itself, and a second session on the machine sees it",
+        "support": "`apps/holyagent/tests/records.test.ts` \"an aim of a session is ended and shown in the next one, also to another session\" passes in both versions; by hand, session b's `aim start` printed session a's ended aim as `work of a,10,0`"
+      },
+      {
+        "criterion": "A dispatch without minutes carries an aim when enough similar work is finished, and none otherwise",
+        "support": "`apps/holyagent/tests/dispatch.test.ts` \"a dispatch without minutes takes its aim from finished work of the same role task\" passes: no aim with 4 finished, 14 min with 5, none for another role task, a given 3 min wins, and the brief carries the aim"
+      },
+      {
+        "criterion": "The Blood and TypeScript versions get the same calls and answer the same, as apps/holyagent/tests/records.test.ts does; type check and lint pass",
+        "support": "both tests use `both()`, which gives the two versions the same calls and compares output and files; `mise run verify:static` (type check, lint, format, Blood and Node tests) passed"
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T22:39:22.449Z"
+}

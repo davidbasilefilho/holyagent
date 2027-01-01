@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx96zp33-hbg5",
+  "slug": "remove-the-leftover-advice-to-migrate",
+  "objective": "Remove the leftover advice to migrate from Claude Code to T3 Code in the docs.",
+  "requirements": [
+    "docs/usage.md 'Migrate to T3 Code' still has 'From standalone Claude Code or claude.ai' (0.4.1). Claude Code is officially supported (closed intent-0mx6ypz2t-74ji, issue #132 not planned): remove that item, and the whole section if nothing else justifies it, plus any other doc that still frames Claude Code as something to migrate away from; keep links and anchors working.",
+    "Weigh efficiency (cost, cache, latency), precision and review, security, performance and adaptation without inefficient ceremony."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged in PR 219 (404d6971 on dev): the Claude Code migration advice is gone; the section keeps only the standalone Pi move so anchors work",
+  "createdAt": "2026-12-04T16:22:45.952Z"
+}

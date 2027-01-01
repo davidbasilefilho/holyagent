@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0mxonoc98-fspm",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 8,
+  "roleTask": "Reviewer.visual",
+  "role": {
+    "name": "blind heavy judge",
+    "kind": "inspector",
+    "focus": "benchmark round 2026-12-web-2"
+  },
+  "slug": "judge-two-anonymous-builds-a-and-b-of",
+  "objective": "Judge two anonymous builds, A and B, of the same brief (the Tide day planner, five distinct visions each), by using them in a real browser, and report which is better and why, per vision and overall. Each build is a static site under /home/user/holyagent-benchmark/2026-12-web-2/judge/A/site and /home/user/holyagent-benchmark/2026-12-web-2/judge/B/site (serve each folder with a small static server on a free port, for example bun's Bun.serve or python3 -m http.server, and open /vision/1/ to /vision/5/ with Playwright's preinstalled Chromium). The brief is /home/user/holyagent-benchmark/2026-12-web-2/judge/prompt.md. Their capture screenshots and an interaction video are in /home/user/holyagent-benchmark/2026-12-web-2/judge/A/captures and /home/user/holyagent-benchmark/2026-12-web-2/judge/B/captures.",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "Read-only: write nothing outside the system temp area; return the full report in your reply",
+    "Judge blind: do not try to find out which tool built A or B"
+  ],
+  "criteria": [
+    {
+      "text": "Each of the 10 visions is opened at 375, 768 and 1280 px and actually used (add, edit, complete and reorder tasks, run the timer or whatever the brief's core flows are, keyboard navigation and focus), and every finding names the vision, size, interaction and visible result",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each vision gets a 1-10 score on each axis of the web-design skill's named quality axes plus brief fit and distinctness from the other four visions of the same build, with one line of evidence per score; then a per-build total and an overall verdict (A, B or tie) with the three decisive reasons",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The report ends with a ranked list of concrete defects per build that a fixer could repair, each with vision, size, steps to reproduce and expected versus actual",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "judge-report"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "xhigh",
+    "startedAt": "2026-12-15T12:06:29.295Z",
+    "finishedAt": "2026-12-15T12:07:05.246Z"
+  },
+  "result": "stopped: Relaunched under a reader role: the inspector agents have no command runner, and this headless machine offers no browser tools, so the judge drives Playwright from Bash.\n",
+  "createdAt": "2026-12-15T12:06:22.221Z"
+}

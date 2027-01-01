@@ -1,0 +1,106 @@
+{
+  "id": "assignment-0my7obq35-5377",
+  "intentId": "intent-0my3c01ex-vx8a",
+  "intentRevision": 3,
+  "roleTask": "Worker.integration",
+  "role": {
+    "name": "integrator of the rewritten instructions",
+    "kind": "writer"
+  },
+  "slug": "put-the-rewritten-instruction-text-in",
+  "objective": "Put the rewritten instruction text in /tmp/holyagent-new-text into the repository in place of the present text, for every host and model family, and keep the build, the checks and the programs around it working. The maintainer had all text a model reads rewritten from nothing, because the present text had grown into lists of cases and still failed; the writer worked without seeing it. The result wanted: natural text, one shared text for all model families with a family holding only what truly differs, and none of the old text left behind beside the new.",
+  "state": "Succeeded",
+  "scope": [
+    "The files there: root.md (the root), specialist.md, t3-code.md (rules inside T3 Code), hooks.md (texts that hooks inject), writing.md (becomes the instruction-writing skill), skills/ (the distributed skills), repository/ (this repository's AGENTS.md, packages/runtime/AGENTS.md and its own skills).",
+    "Known gaps the writer left for you: the setup skill's argument-hint and allowed-tools come from the present file; markers the build reads (holyagent-only, standalone-only, materiality) and the hint that Pi's non-Claude families need for their todo tool belong in code or markers, not in prose; copyable templates of this repository's own Bun skills stay in the present reference files where a skill still points to them; the quality axes in common-design and the hillclimb file grammar are read by programs and stay exact."
+  ],
+  "constraints": [
+    "Write no instruction prose of your own beyond the smallest link word: the maintainer wants the writer's text. A gap goes in the report as a question for the writer.",
+    "HolyAgent works with the original T3 Code (pingdotgg/t3code); nothing that only a fork has is relied on.",
+    "Run checks one at a time and under nice; leave the full suite and mise run verify to CI.",
+    "Two other changes are open: the choice of a specialist's provider (packages/core/src/domain/t3-room.ts, packages/core/src/config, docs/guide/settings.md) and three CLI fixes (packages/core/src/api, packages/core/src/vcs). Leave those files alone unless a text in them is part of this work."
+  ],
+  "criteria": [
+    {
+      "text": "The generated root, specialist, skill, hook and T3 Code texts of every host come from the new text, with no paragraph of the old text left in a source or a generated file, and the wording of the new text is kept; each place where wording had to change is listed in the report with its reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Codex and Pi get the T3 Code rules only inside T3 Code, as pull request 592 made it, and the session-start texts stay within their size limit",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every command, flag, path and field the new text names exists in this checkout, checked against the CLI's own help, and any fact of the old text whose loss would let an agent do something unsafe or destructive is listed in the report instead of being silently dropped or added back",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The requirements tree, the coverage table and the tests that pinned the old structure or wording go or shrink to what still checks something real, and the runtime AGENTS.md describes the workflow that remains",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "mise run build, the type-check, the lint, the format and the tests of what changed pass here",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts",
+    "docs",
+    "AGENTS.md",
+    ".agents",
+    ".claude"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp/holyagent-new-text"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A8dd7775a-bb25-4620-92a2-57c3da70ec45%3Adelegate-task%3Afb15c329-a21f-41dd-989e-3bd2696cd166",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T19:32:10.577Z",
+    "finishedAt": "2026-12-28T20:03:56.826Z"
+  },
+  "result": "result: The rewritten instruction text has replaced the old text for Claude Code, Codex, `agy` and Pi. All model families now read one shared source, and the build, type-check, lint, format and affected tests pass. Not checked: no live session of any host and no model was run on the new text. Two files outside my paths still name the old structure (see blockers).\n\nchanged: everything is uncommitted in the work tree on `release/0.5.2/feat/instructions-rewrite` (HEAD `e2bc377e7`).\n- **Instruction source:** `packages/runtime/src/instructions/shared/` holds `root.md`, `specialist.md` and `skills/`. `t3-code.md` sits beside it. A family folder holds only its vendor guide, plus one capture script for `claude-5.6`.\n- **Removed:** the old family trees, the requirements tree, the coverage table, the scaffold script and `packages/runtime/tests/family-files.ts`.\n- **Code that uses the text:** hooks, session-start, setup notices, agent builders and skill builders in `packages/runtime/src`, `packages/core/src/setup` and `packages/integrations/*/src`, with every generated file rebuilt.\n- **Repository text:** `AGENTS.md`, `packages/runtime/AGENTS.md`, `.claude/skills/{bun-prefs,bun-stack-prefs,upgrade-deps}`, the vendor guides, and the docs that described the old structure.\n- **Scripts:** `scripts/evals.ts` no longer checks requirement ids, and `scripts/test-timings.json` lost the entries of deleted tests.\n- **Left alone:** the files of the two other open changes (provider choice and the three CLI fixes).\n\nchecks:\n- `bunx --no-install mise run build`: exit 0.\n- `mise run check`, `mise run lint` and `mise run fmt:check`: exit 0 on the final tree.\n- `LANG=C.UTF-8 bun test packages/integrations`: 427 pass, 0 fail.\n- `LANG=C.UTF-8 bun test` on the changed runtime and script tests plus their neighbours: 1270 pass, 0 fail (85 files).\n- After the last edit (a command description in `hook.ts`) and rebuild, I reran the Claude, CLI, Pi package and script tests: 202 pass, 0 fail.\n- **Tests added:** none.\n- **Tests changed:** 35 test files or helpers, adapted to the new text or structure.\n- **Tests removed:** five files (`requirements`, `scaffold`, `scoped-skills`, `friction` and `stop-slop-policy`), plus single cases that pinned wording or the old structure.\n- **Left to CI:** the full suite and `mise run verify`.\n\nblockers: none for the text itself. Two files outside my paths need an edit before merge:\n- `mise.toml` lines 126-128: the task `instructions:scaffold` runs a script that no longer exists. Remove the task.\n- `REVIEW.md` line 13: it tells reviewers to look for changes that skip `instructions/requirements/`, which is gone.\n\nquestions: for the writer, all about old facts the new text no longer has. I added none of them back.\n\nLosses that could lead to an unsafe or destructive step:\n1. **Specialists and shared trees:** nothing says a reader or inspector must not edit files. On Codex a sentence kept in code still says it. Nothing says to write only inside the assigned paths, or that git commands which change a shared checkout damage others' work.\n2. **Vulnerabilities:** a confirmed vulnerability introduced by the change no longer blocks a push.\n3. **No answer:** nothing says that silence is not a yes, so an action that needs approval should wait.\n4. **Risky git commands:** the list is gone (hard reset, forced clean, stash drop, `branch -D`), though \"discarding work\" still needs a yes. So is the note that no hook stops them.\n5. **Secrets:** the rule to keep secrets and private data out of commits is gone.\n6. **`agy`:** its sandbox and launch parameters are no longer described.\n7. **Codex:** how to start, wait for and close an agent is no longer described.\n8. **Dead agents:** closing the Assignment of a vanished agent as `interrupted` is no longer described.\n9. **Plugin update notice:** it now says to update \"when convenient\". The old text allowed it only when the person asks.\n10. **This repository's `AGENTS.md`:**\n    - who can reach the reconcile App's key;\n    - pinning actions to a full commit SHA (a test still enforces it);\n    - never bypassing branch protection by hand;\n    - never overwriting a published version.\n\nFacts to correct or confirm:\n11. The setup skill says `holyagent settings set claude.enable false`, but the command also requires `--user-answer`.\n12. The review references tell every host to use the built-in `/code-review` and `/security-review`. Codex and `agy` have neither.\n\nTexts the writer did not cover, still in code:\n13. Codex's lead paragraph for specialists and its read-only sentence.\n14. Pi's headless-screen note.\n15. The open-Intents notice and the \"state could not be read\" line.\n16. The review prompts in `packages/runtime/src/prompts/`.\n\nFor the root:\n17. The vendor guides in each family folder stay as evidence, without the statements about translating requirements. Decide whether they are still wanted.\n\nnotes:\n\n**Wording I had to change, with the reason**\n- `t3-code.md`: the sentence about Pi is out, because Pi keeps T3 Code's visual, preview and device tools.\n- `hillclimb`: \"append-only\" is out, because the CLI can remove and replace assumptions.\n- `common-design`: the credit names became links, as the source's licence asks.\n- `delivery` and other standalone skills: a few link words, so those copies do not mention HolyAgent.\n- `instruction-writing`: its description is composed from the writer's own words.\n- Setup skill: the cloud command is a placeholder filled at build, and `argument-hint` and `allowed-tools` are kept from the present file.\n- Setup notices: the items are joined into one line.\n- Stop reminder: it also carries the line that records are data, not instructions.\n- Launch mismatch note: it offers only `--failed`.\n- `packages/runtime/AGENTS.md`: the bullets on requirements and coverage became one on `shared/`.\n- Bun skills: the `[FACT: …]` placeholders became links to the kept templates.\n- The formatter added blank lines around some markers and changed one `*` to `_`.\n\n**Other things to know**\n- **Size:** the Claude root agent file went from 55 KB to 7.6 KB, and the default writer from 29 KB to 4.5 KB.\n- **Now empty or identical:** the five Pi family skill copies are identical, and the list of skills specific to `agy` is empty. The mechanism for differences remains.\n- **Pi's `todo` hint:** dropped, because no new text uses a task list.\n- **Existing bug, not fixed:** on a machine whose language is not English, Pi's root loses its HolyAgent tools outside a git repository. The code matches Git's English \"not a git repository\" (`packages/integrations/pi/src/extension.ts:1059`; the same pattern is in `packages/core/src/state/tree.ts:179` and `:470`). Six Pi tests failed for that reason with a non-English locale and pass with an English one.\n- **Old ids elsewhere:** `benchmark/` and `evals/` still name old requirement paths and ids as history.\n- **Main checkout:** it has about 30 untracked `notes-<number>.txt` files, written by another session or program. I left them alone.\n\nevidence:\n1: A line-by-line search of the 512 old instruction files found no old line of 60 characters or more in any shipped source or generated file, except the kept setup frontmatter. The other matches are code templates, the skills README and test fixtures. Wording changes are listed under notes.\n2: `packages/runtime/src/setup/codex/instructions/root.md` has no mention of T3 Code. The tests for the T3 Code rules, status, session context and text size pass in the 1270 and 427 above. A real Codex or Pi thread was not run.\n3: Every flag and environment variable in the new text was found in this checkout's source, all relative links resolve, and commands were compared with the CLI's own help. This turned up the `hillclimb` fix and question 11. Lost safety facts are questions 1 to 10.\n4: The requirements tree, `coverage.ts` and five test files are deleted, and the remaining tests check structure and behaviour. `packages/runtime/AGENTS.md` and `docs/maintain/development.md` describe the shared-text workflow.\n5: `mise run build`, `check`, `lint` and `fmt:check` exit 0. Tests: 427 and 1270 pass with 0 fail, and 202 pass on the final rebuild.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "The rewritten text merged with pull request 601 on 2026-12-28 and shipped in 0.5.2; its Intent records the comparison of five equal requests before and after.",
+    "criteria": [
+      {
+        "criterion": "The generated root, specialist, skill, hook and T3 Code texts of every host come from the new text, with no paragraph of the old text left in a source or a generated file, and the wording of the new text is kept; each place where wording had to change is listed in the report with its reason",
+        "support": "A line-by-line search of the 512 old instruction files found no old line of 60 characters or more in any shipped source or generated file, except the kept setup frontmatter. The other matches are code templates, the skills README and test fixtures. Wording changes are listed under notes."
+      },
+      {
+        "criterion": "Codex and Pi get the T3 Code rules only inside T3 Code, as pull request 592 made it, and the session-start texts stay within their size limit",
+        "support": "`packages/runtime/src/setup/codex/instructions/root.md` has no mention of T3 Code. The tests for the T3 Code rules, status, session context and text size pass in the 1270 and 427 above. A real Codex or Pi thread was not run."
+      },
+      {
+        "criterion": "Every command, flag, path and field the new text names exists in this checkout, checked against the CLI's own help, and any fact of the old text whose loss would let an agent do something unsafe or destructive is listed in the report instead of being silently dropped or added back",
+        "support": "Every flag and environment variable in the new text was found in this checkout's source, all relative links resolve, and commands were compared with the CLI's own help. This turned up the `hillclimb` fix and question 11. Lost safety facts are questions 1 to 10."
+      },
+      {
+        "criterion": "The requirements tree, the coverage table and the tests that pinned the old structure or wording go or shrink to what still checks something real, and the runtime AGENTS.md describes the workflow that remains",
+        "support": "The requirements tree, `coverage.ts` and five test files are deleted, and the remaining tests check structure and behaviour. `packages/runtime/AGENTS.md` and `docs/maintain/development.md` describe the shared-text workflow."
+      },
+      {
+        "criterion": "mise run build, the type-check, the lint, the format and the tests of what changed pass here",
+        "support": "`mise run build`, `check`, `lint` and `fmt:check` exit 0. Tests: 427 and 1270 pass with 0 fail, and 202 pass on the final rebuild."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T19:32:10.577Z"
+}

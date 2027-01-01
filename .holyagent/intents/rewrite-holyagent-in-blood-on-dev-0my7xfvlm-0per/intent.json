@@ -1,0 +1,43 @@
+{
+  "id": "intent-0my7xfvlm-0per",
+  "slug": "rewrite-holyagent-in-blood-on-dev",
+  "objective": "Rewrite HolyAgent in Blood on dev, keeping in Bun only what belongs to the web and what has to run as JavaScript.",
+  "requirements": [
+    "Decided by the maintainer on 2026-12-28, in place of an earlier decision of that day: start now. The work gathers on the branch blood as a clean room, by pull requests, and goes from there to dev once it is proven.",
+    "What is web and the like stays in Bun as it is today.",
+    "Platforms that Blood does not support are removed, Windows first. Code, tests, CI jobs, packages, docs and setup for them go too.",
+    "Work reaches dev through pull requests with passing checks; publishing to main still needs the maintainer's yes.",
+    "What people and agents rely on keeps working: the commands and their output, the hooks, the settings and the saved records, which older sessions and other machines share.",
+    "The Blood skill of anomalyco/blood (skills/blood) is installed in this repository first and used for the rewrite.",
+    "2026-12-28, the maintainer's answer: of the paused 0.5.3 work, only what makes the rewrite smaller is resumed and done first: the removal of Pi's mixed provider routing (intent-0my7rtklu-4wnf) and the migrations in one place with deadlines (intent-0my073y2q-dl5w). The rest of the telemetry and of the lease is finished in Blood; everything else of 0.5.3 stays paused.",
+    "2026-12-28: TOON, which the records and the output of the commands use, needs a Blood implementation. jimmystridh/toon-blood exists but is at spec 3.0 and the records are written by @toon-format/toon 4.4, so HolyAgent gets its own, in pkg/toon.",
+    "2026-12-28: the repository is one workspace for Blood and for what stays in Bun and Node.js, with Blood's names for both: programs in apps/, parts in pkg/, and no packages/. Both toolchains work side by side: install, check, lint, test, build, hooks and CI.",
+    "2026-12-28: pkg/toon covers the whole library @toon-format/toon in its newest version (4.4.0), with every option and function, and not only what HolyAgent uses.",
+    "2026-12-28: code in Blood is written the way Blood is, by its own style and naming guides (blood guide style, naming), and not translated from JavaScript: derived JSON, Option in place of empty text, typed failures, priv for what is internal.",
+    "2026-12-28: pkg/toon is compared with @toon-format/toon on Node.js LTS, Bun 1.5 and Blood, in CI.",
+    "2026-12-28: two reusable hillclimbs, speed and cleanup, are saved for HolyAgent and both are run on the finished rewrite before the next stable release is published. They cover Linux and macOS on Apple silicon; Windows is not supported for now.",
+    "2026-12-29, the maintainer: HolyAgent has one core package, and the CLI package and Pi's tools both work on it. That stays so in Blood.",
+    "2026-12-29, the maintainer: the paused rest of 0.5.3 goes into this release too: new models, headless mode, the price of a plan, the two small instruction rules and issue 522.",
+    "2026-12-29, the maintainer: the required windows check may go from the ruleset of dev and next on GitHub when blood goes into dev.",
+    "2026-12-29, the maintainer: the channels stand one version apart, dev the newest, next the one before, main the one before that, and each new version moves all three. The saved hillclimbs no longer hold a stable release back.",
+    "Order, the maintainer, 2026-12-29: the other projects resume when two things are true: t1omarchy has published its urgent fixes, and 0.6.8 is on dev with at least Claude Code and Antigravity equal in features. Then they go on in the order already given: the urgent fixes of the T3 Code fork, the hillclimbs cleanup and speed of Worker App (not before 2027-01-02), and the rest.",
+    "2026-12-29, the maintainer: nothing private stays in the public records of any of the projects. The catch-up session reads them, moves what is still useful to local notes (later to the state of the person) and removes the rest, history included. The program then keeps home folder paths and emails out of what briefs and reports write to the records.",
+    "The check for private things covers every project of the maintainer that has Intents, old projects and closed Intents included, whether or not it is cloned here."
+  ],
+  "revision": 4,
+  "state": "Open",
+  "status": "The program is written in Blood and out since 0.6.0; 0.6.6 is stable, 0.6.7 is on next and dev. Still JavaScript: the setup of Codex, Antigravity and Pi with its screens, doctor, and Pi's extension, which has to be. That is the whole of what is left here; it waits behind 0.6.8 and the same features on every host.",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Read, not checked by a trial here: Blood is an early pre-alpha with no stability before 1.0, its ownership checker has known gaps, its cryptography and TLS are not audited, and Windows is experimental.",
+      "Pi loads its extension in process as JavaScript, so that part probably stays in Bun with the web parts.",
+      "Another project was rewritten in Blood on 2026-12-28 (t1omarchy, pull request 8) and its layout, mise and hk setup and Blood skill are an example. It pinned Blood 0.0.25 because of the minimum release age.",
+      "2026-12-29: the required check windows was removed from the rulesets of main, next and dev on GitHub, with the maintainer's yes; everything else in them was compared and is unchanged.",
+      "2026-12-29: all required checks of #653 passed on 37155a9; macos and the documentation for 0.6.0 are still open before it merges into next. The optional setting for small versions is intent-0my8y0wru-mecx."
+    ]
+  },
+  "createdAt": "2026-12-28T23:47:20.890Z"
+}

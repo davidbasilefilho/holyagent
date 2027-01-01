@@ -1,0 +1,50 @@
+{
+  "id": "assignment-0my88ijqy-oyra",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "a-new-package-pkg-vcs-does-in-blood-what",
+  "objective": "A new package pkg/vcs does in Blood what pkg/core/src/vcs and the vcs commands of pkg/runtime/src/cli do in TypeScript: commit named paths with the configured identity, clean and check the messages (author, agent attribution, mentions of the user or an agent, secrets as today), create and update a pull request on GitHub with the same checks, and the notice about settings. It is the base for 'holyagent-cli vcs commit' and 'vcs pr' in Blood. Never weaken a check, never skip a hook or signing, never show or store a credential. Recording the commit or the pull request on an Intent is not part of it: another specialist writes that in pkg/state now, so give the caller what it needs to record. Facts: the project pins Blood 0.0.25 (run it through mise, the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript: pkg/lease and pkg/state show the house style. Every conversion of data from an older version stays in JavaScript: say with a typed failure or a flag that it is needed, so the caller can hand over. pkg/toon reads and writes TOON as @toon-format/toon does. Work only in this package; the commands in apps/holyagent are wired later, because another specialist edits that program now, so expose what they will need with the smallest public surface and describe it in the README of the package as the others do. Run nothing heavy outside 'holyagent-cli lease run', set HOLYAGENT_TELEMETRY=off, keep few processes at once. Test only on made-up projects in temporary folders, never on this repository's records. No version control writes in this repository; never edit generated files by hand. Tests use repositories in temporary folders and a fake forge on this machine; nothing goes to GitHub.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "For the same repository, message and flags, the Blood and the TypeScript code make the same commit or the same request to the forge, or refuse with the same tag, message and hint, shown by tests that run both, with every check of the TypeScript tests covered.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Hooks, signing, the identity checks and the cloud session case behave as today, and no credential reaches output, errors or files.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "blood check, blood lint, blood test, bun check and bun lint pass, and the tests of the package run in the project's test task and CI like those of pkg/lease.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/vcs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A5ba758d6-ccc5-4793-8850-30d87440d27d%3Adelegate-task%3Ab885b0b7-4625-4a0c-9596-a01be39bba98",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T04:57:21.274Z",
+    "finishedAt": "2026-12-29T05:30:03.218Z"
+  },
+  "result": "result: `pkg/vcs` now commits named paths, sets a clone's author, and opens or updates pull requests in Blood. In 94 side-by-side tests it matches the TypeScript version, apart from the differences listed in notes. Nothing is wired into `apps/holyagent` yet.\nchanged: pkg/vcs (new: `package.blood`, `error.blood`, `text.blood`, `message.blood`, `git.blood`, `author.blood`, `settings.blood`, `commit.blood`, `pull.blood`, `README.md`, `tests/both.test.ts`, `tests/trial/main.blood`, `tests/trial/package.blood`)\nchecks: All ran on Linux with Blood 0.0.25 (through mise) and Bun 1.5.0.\n- `blood check`: exit 0.\n- `blood lint`: exit 0, 0 findings.\n- `blood test`: exit 0, 42 of 42 passed. These are the workspace's existing tests; `pkg/vcs` has no `*_tests.blood` of its own.\n- `bun check --no-script`: no type errors in 1,042 files.\n- `bun lint --no-script pkg/vcs`: exit 0. The rest of the repository was not linted with it.\n- `bun fmt --no-script --check pkg/vcs`: exit 0.\n- `bun test pkg/vcs/tests/both.test.ts`, under the lease: 94 passed, 0 failed, 776 assertions, 11 s.\n- While I was writing it, the comparison caught real bugs in the Blood code. One was an agent `Co-authored-by` trailer that was kept when a carriage return followed the colon. They failed before the fix and pass after.\n- Left to CI: the full suite and macOS.\nblockers: none\nquestions: none\nnotes:\n- **For wiring:** the public functions are `commit`, `send_pull`, `set_author`, `clean_message`, `forbidden_phrases` and `allowed_words`. `Error` gives the tag, message, hint and exit code. `Committed` and `Pulled` carry what an Intent records.\n- **Left to the caller:**\n  - parsing the flags\n  - setting `is_cloud` only for Claude Code with `CLAUDE_CODE_REMOTE=true`\n  - refusing `set_author` on other hosts\n  - putting messages on one line with control characters made visible\n  - hiding the state folder from Git, as the TypeScript command does before it commits\n- **Hand-over:** `HandOver` means TypeScript should do the whole request, for example with faulty settings or an unknown state mode. Nothing has been committed or sent by then, though the named paths may already be staged.\n- **Known differences from TypeScript:**\n  - A wrong value in a config section other than `vcs` does not stop a Blood commit, while TypeScript refuses with `ConfigInvalid`. Matching it means porting the whole config schema, and handing over for every such file would leave most real setups on TypeScript. The README says so.\n  - `pkg/state` reads a null `vcs` or `stateMode` in the default branch's config as unset, where TypeScript refuses. I saw this only in the source, and the fix belongs in `pkg/state`.\n  - A \"Generated with\" footer that has a lone combining mark next to it is kept.\n  - Interrupting the Blood command does not stop a Git process that is already running. I did not test this.\n- **TypeScript faults I met and did not touch:**\n  - A notice value cut in the middle of an emoji makes the TypeScript command crash while printing its result, after the commit step.\n  - Both versions keep an agent's `Co-authored-by` trailer when its line ends in a carriage return and more text follows.\n- **Outside my paths:** add `pkg/vcs/tests/both.test.ts` to `scripts/os-sensitive-tests.txt`, beside the `pkg/lease` one, or the macOS job will not run it. `scripts/test-timings.json` has no entry for it yet.\nevidence:\n1: `bun test pkg/vcs/tests/both.test.ts` passes 94 of 94. Commits from both versions in copies of one repository have the same hash, a fake `gh` receives the same call, and refusals have the same tag, message, hint and exit code. 40,000 generated texts are cleaned and checked the same. The cases come from the TypeScript tests for commits, messages, pull requests, identity, state modes and the settings notice. The exceptions are the known differences in notes.\n2: The same run covers `pre-commit` and `commit-msg` hooks that run and refuse, a signed commit and a failing signer, agent and human identities, and the cloud session author with its committer kept. A password in the `origin` address and a `GH_TOKEN` never appear in the result, the error or the call to `gh`. The package itself writes no files; it only runs `git` and `gh`.\n3: `blood check`, `blood lint`, `blood test`, `bun check` and `bun lint` (on `pkg/vcs`) pass. `pkg/vcs/tests/both.test.ts` has the same layout as the `pkg/lease` test, so `mise run test` and the Linux CI jobs find it by name; I did not run either. The macOS job needs the line in `scripts/os-sensitive-tests.txt` named in notes.\n",
+  "createdAt": "2026-12-29T04:57:21.274Z"
+}

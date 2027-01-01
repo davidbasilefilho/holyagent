@@ -1,0 +1,79 @@
+{
+  "id": "assignment-0my7vqzl6-pebp",
+  "intentId": "intent-0my7ukckd-dbet",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "second-pass-over-the-rewritten",
+  "objective": "Second pass over the rewritten documentation, on top of the text already in the work tree. First, fix the review findings given with this task, each checked in the code. Second, make the pages people use (README.md, INSTALL.md, docs/README.md, docs/install, docs/guide) read as written for people: the first pass squeezed facts into dense lines to get short. Someone who uses HolyAgent and never saw its code should understand each paragraph on the first read: whole sentences, one idea at a time, a term explained where it first appears, a list or a table only where it helps, no strings of facts in brackets, no names of internal files, functions or safety checks unless the reader acts on them. Start each page with what the reader can do or needs, then the usual case, then the exceptions. A page may grow to become clear; short is no goal in itself, and nothing true that a user needs is lost. Third, order: users first, developers after, everywhere. In README.md the Development section comes after everything a user reads, just before License; docs/README.md lists install, guide, reference and then maintain; a user page with details for maintainers puts them in a last section or moves them to docs/maintain. docs/maintain may stay technical, but its steps are whole sentences with their warnings.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "blocking:behavior:Every review finding is fixed in the text and matches the code",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:style:Each user page reads easily for a person who does not know the code, and no page got there by losing a fact that a user needs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:scope:User content comes before developer content in README.md, the docs index and inside each page",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blocking:regressions:All relative links and anchors resolve, generated blocks are untouched, and links used by packages, AGENTS.md and the package READMEs still work",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "docs",
+    "README.md",
+    "INSTALL.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:docs-pass2-assignment-0my7vqzl6",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T23:00:00.042Z",
+    "finishedAt": "2026-12-28T23:16:23.951Z"
+  },
+  "result": "result: Completed the second pass over the rewritten documentation, fixing all 16 review findings against the code and workflows, rewriting user-facing pages for clarity with user content before maintainer details, and keeping README.md's section order while ordering docs/README.md users-first.\nchanged: README.md, INSTALL.md, docs/README.md, docs/install/README.md, docs/install/requirements.md, docs/install/t3-pi.md, docs/install/claude-code.md, docs/install/codex-native.md, docs/install/codex-cloud.md, docs/install/antigravity.md, docs/install/devices.md, docs/guide/README.md, docs/guide/usage.md, docs/guide/settings.md, docs/guide/t3-code.md, docs/guide/telemetry.md, docs/guide/pi.md, docs/guide/pi-providers.md, docs/guide/screen.md, docs/guide/routing.md, docs/guide/council.md, docs/guide/components.md, docs/guide/commit-authorship.md, docs/guide/setup-surfaces.md, docs/guide/hillclimbs.md, docs/guide/iteration-evidence.md, docs/guide/state.md, docs/guide/hooks.md, docs/guide/native-tools.md, docs/guide/agent-cli-output.md, docs/guide/operational-ownership.md, docs/maintain/development.md, docs/maintain/npm-publishing.md, docs/maintain/pi-integration.md, docs/maintain/routing-data-refresh.md\nchecks: `bunx --no-install mise run fmt -- README.md INSTALL.md docs/` (exit 0, formatted 57 files); `bunx --no-install mise run fmt:check` (exit 0, 1437 files clean); relative link and anchor check script across 59 Markdown files including README.md, INSTALL.md, AGENTS.md, docs/**/*.md, and package READMEs (exit 0, 396 relative links/anchors checked, 0 broken); `bun test scripts/readme.test.ts scripts/install-guides.test.ts packages/runtime/tests/routing-evidence.test.ts scripts/repo-paths.test.ts` (exit 0, 12 pass, 0 fail, 395 assertions). Full test suite and `mise run verify` left to CI / root verification per standing rule.\nblockers: none\nquestions: none\nnotes: Followed the maintainer's follow-up correction: `README.md` keeps its original section order (verified by `scripts/readme.test.ts`), while `docs/README.md` lists `install/`, `guide/`, `reference/`, and then `maintain/` with contributing last in its start-here list, and user pages place user guidance first and maintainer/implementation details last. No files under `packages/` or generated regions in `docs/reference/routing-evidence.md` were edited, and no version-control writes were performed.\nevidence:\n1: All 16 findings checked in source/workflows and fixed: telemetry deletion/folders (`docs/guide/telemetry.md:46-52`), `.holyagent-telemetry` override (`docs/guide/telemetry.md:36,126`), `--telemetry-remote none` (`docs/guide/telemetry.md:15,75,91`), `launcher refused` fix (`docs/guide/telemetry.md:108`), T3 `cleanup` on merge + 14/30/14 days (`docs/guide/t3-code.md:72`), Pi setup turning on T3 storage cleanup (`docs/install/t3-pi.md:52-54`), Pi outcome-to-Assignment status table (`docs/maintain/pi-integration.md:54-64`), reconcile failure recovery (`docs/maintain/development.md:191-198`), `gh api` checks + `.pem` deletion + stop App + `settings.yml` App (`docs/maintain/development.md:178-181,202-222`), bypass-only `always-ask: true` (`docs/maintain/development.md:176`), `deps:update` build/verify/restore (`docs/maintain/development.md:82`), split machine-limit and CI bullets (`docs/maintain/development.md:122-163`), stable npm release recovery / untried `release`-only rerun / 6-minute indexing delay (`docs/maintain/npm-publishing.md:47,53`), trusted publisher environments / pre-push setup / rename / 2-day drop (`docs/maintain/npm-publishing.md:25-39`), AA method update checklist (`docs/maintain/routing-data-refresh.md:29-31`), and `mise install` before `bun install` (`README.md:54-55`).\n2: Rewrote `README.md`, `INSTALL.md`, `docs/README.md`, all 7 pages in `docs/install/`, and all 20 pages in `docs/guide/` in plain whole sentences with terms explained on first use, internal mechanics moved out of user workflows (e.g. `docs/guide/telemetry.md:97-110` vs `138-145`), and all user-facing options, flags, caveats, and verification notes preserved.\n3: `README.md` retains its maintainer-specified section order (`scripts/readme.test.ts` passed); `docs/README.md:5-19` orders `install/`, `guide/`, `reference/`, `maintain/` with contributing last; user pages place user workflows first and technical/maintainer sections last (e.g. `docs/install/t3-pi.md:107-115`, `docs/install/requirements.md:77-80`, `docs/install/codex-native.md:94-96`, `docs/guide/telemetry.md:138-145`, `docs/guide/t3-code.md:112-121`, `docs/guide/usage.md:187-191`, `docs/guide/settings.md:142-147`, `docs/guide/pi.md:97-101`, `docs/guide/routing.md:62-68`, `docs/guide/hooks.md:81-98`, `docs/guide/state.md:61-71`).\n4: `bun test scripts/readme.test.ts scripts/install-guides.test.ts packages/runtime/tests/routing-evidence.test.ts scripts/repo-paths.test.ts` exited 0 (12 pass, confirming generated blocks in `docs/reference/routing-evidence.md` are untouched and install/codex links resolve), and the Markdown link validator checked 396 relative links and anchors across 59 files (`README.md`, `INSTALL.md`, `AGENTS.md`, `docs/**/*.md`, and `packages/**/README.md`) with 0 broken links.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Checked by the root: links, flags and paths against the code, tests, and reading of the entry pages; merged as #615.",
+    "criteria": [
+      {
+        "criterion": "blocking:behavior:Every review finding is fixed in the text and matches the code",
+        "support": "All 16 findings checked in source/workflows and fixed: telemetry deletion/folders (`docs/guide/telemetry.md:46-52`), `.holyagent-telemetry` override (`docs/guide/telemetry.md:36,126`), `--telemetry-remote none` (`docs/guide/telemetry.md:15,75,91`), `launcher refused` fix (`docs/guide/telemetry.md:108`), T3 `cleanup` on merge + 14/30/14 days (`docs/guide/t3-code.md:72`), Pi setup turning on T3 storage cleanup (`docs/install/t3-pi.md:52-54`), Pi outcome-to-Assignment status table (`docs/maintain/pi-integration.md:54-64`), reconcile failure recovery (`docs/maintain/development.md:191-198`), `gh api` checks + `.pem` deletion + stop App + `settings.yml` App (`docs/maintain/development.md:178-181,202-222`), bypass-only `always-ask: true` (`docs/maintain/development.md:176`), `deps:update` build/verify/restore (`docs/maintain/development.md:82`), split machine-limit and CI bullets (`docs/maintain/development.md:122-163`), stable npm release recovery / untried `release`-only rerun / 6-minute indexing delay (`docs/maintain/npm-publishing.md:47,53`), trusted publisher environments / pre-push setup / rename / 2-day drop (`docs/maintain/npm-publishing.md:25-39`), AA method update checklist (`docs/maintain/routing-data-refresh.md:29-31`), and `mise install` before `bun install` (`README.md:54-55`)."
+      },
+      {
+        "criterion": "blocking:style:Each user page reads easily for a person who does not know the code, and no page got there by losing a fact that a user needs",
+        "support": "Rewrote `README.md`, `INSTALL.md`, `docs/README.md`, all 7 pages in `docs/install/`, and all 20 pages in `docs/guide/` in plain whole sentences with terms explained on first use, internal mechanics moved out of user workflows (e.g. `docs/guide/telemetry.md:97-110` vs `138-145`), and all user-facing options, flags, caveats, and verification notes preserved."
+      },
+      {
+        "criterion": "blocking:scope:User content comes before developer content in README.md, the docs index and inside each page",
+        "support": "`README.md` retains its maintainer-specified section order (`scripts/readme.test.ts` passed); `docs/README.md:5-19` orders `install/`, `guide/`, `reference/`, `maintain/` with contributing last; user pages place user workflows first and technical/maintainer sections last (e.g. `docs/install/t3-pi.md:107-115`, `docs/install/requirements.md:77-80`, `docs/install/codex-native.md:94-96`, `docs/guide/telemetry.md:138-145`, `docs/guide/t3-code.md:112-121`, `docs/guide/usage.md:187-191`, `docs/guide/settings.md:142-147`, `docs/guide/pi.md:97-101`, `docs/guide/routing.md:62-68`, `docs/guide/hooks.md:81-98`, `docs/guide/state.md:61-71`)."
+      },
+      {
+        "criterion": "blocking:regressions:All relative links and anchors resolve, generated blocks are untouched, and links used by packages, AGENTS.md and the package READMEs still work",
+        "support": "`bun test scripts/readme.test.ts scripts/install-guides.test.ts packages/runtime/tests/routing-evidence.test.ts scripts/repo-paths.test.ts` exited 0 (12 pass, confirming generated blocks in `docs/reference/routing-evidence.md` are untouched and install/codex links resolve), and the Markdown link validator checked 396 relative links and anchors across 59 files (`README.md`, `INSTALL.md`, `AGENTS.md`, `docs/**/*.md`, and `packages/**/README.md`) with 0 broken links."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T23:00:00.042Z"
+}

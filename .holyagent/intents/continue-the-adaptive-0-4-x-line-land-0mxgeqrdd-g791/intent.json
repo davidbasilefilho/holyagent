@@ -1,0 +1,49 @@
+{
+  "id": "intent-0mxgeqrdd-g791",
+  "slug": "continue-the-adaptive-0-4-x-line-land",
+  "objective": "Continue the adaptive 0.4.x line: land #253, audit and trim HolyAgent's instructions against the unhobbling principles, remove friction, generalize hillclimb and instruction-writing, small performance tweaks, reviewer fixes H1-H6 (separate PR) and compaction/1M setup for Claude Code.",
+  "requirements": [
+    "Merging, publishing and pushing to dev/main only with the maintainer's yes.",
+    "No mandatory step, record or review for a simple request. Delegation to cheaper specialists is the point of HolyAgent on complex tasks (takes weight off the root), but adaptive.",
+    "What is already in dev stays; change only what needs adjusting.",
+    "Do not introduce friction that worsens the result or process. Nothing in the agents' context that makes them check or manage usage, token or word limits during the task. Harness logic outside the agent's context is fine (#245 and #246 stay as they are).",
+    "Code, docs, commits and PRs in English.",
+    "OUT of scope: the sol loop and models of other labs as a base. No HolyAgent rule goes in the AGENTS.md of target repositories.",
+    "Reviewers H1-H6 in a separate PR; H3 without a word limit."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Landed and released in 0.5.0 (29c79de8): #253 (b286070f), #254, #256, #280, #220, #255, #278; audited 2026-12-16 (assignment-0mxq47vze-kd8v).",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Audits measuring before and after: prompt-audit and harness-audit of the claude-api skill; fix by the findings, the claude-api skill and the article",
+        "source": "user",
+        "kind": "observation"
+      },
+      {
+        "id": "c2",
+        "text": "A guard in instruction-writing against bringing friction back, as an audit criterion and, if possible, in a test",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "mise run verify passes on each PR head",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": [],
+    "baseline": {
+      "summary": "dev 11a78eb: root_words=8158 agents_words=41076 all_words=56932 boosters=0 budget_mentions=1; audits not yet run",
+      "evidence": "/tmp/baseline.txt",
+      "revision": 1,
+      "at": "2026-12-09T17:34:39.103Z"
+    }
+  },
+  "createdAt": "2026-12-09T17:34:09.169Z"
+}

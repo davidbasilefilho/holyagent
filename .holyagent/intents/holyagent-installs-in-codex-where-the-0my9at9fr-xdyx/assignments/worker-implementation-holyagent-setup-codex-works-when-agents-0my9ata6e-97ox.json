@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0my9ata6e-97ox",
+  "intentId": "intent-0my9at9fr-xdyx",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "setup engineer",
+    "kind": "writer",
+    "focus": "Codex"
+  },
+  "slug": "holyagent-setup-codex-works-when-agents",
+  "objective": "holyagent setup codex works when AGENTS.md in the Codex home is a symbolic link. On systems such as Omarchy that link leads to one file shared by every coding agent, so HolyAgent's Codex text must not be written into it, and the link stays. Codex reads AGENTS.override.md in its home in place of AGENTS.md when it is there (check this against the current Codex documentation or source for 0.180): that would let setup leave the link alone and keep the shared text beside its own block. The shared text changes over time, and Codex must not go on with an old copy unnoticed. The code is pkg/runtime/src/setup/codex/setup.ts and its neighbours; the refusal of links elsewhere in the profile protects against writes outside it and stays.\n\nLeft to you to decide: whether AGENTS.override.md or something simpler is right, and how a change of the shared text reaches Codex\n\nTime aim: about 20 minutes. If it takes longer, do not rush or skip checks: report what is done and what is left.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "The real ~/.codex of this computer is only read; every trial uses a Codex home in a temporary folder.",
+    "Texts under pkg/runtime/src/instructions are not edited; docs may be."
+  ],
+  "criteria": [
+    {
+      "text": "With a linked AGENTS.md, setup, a second setup, an update, doctor and undo work; the shared file and the link are byte for byte as before, and Codex's effective instructions hold both texts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A profile with a regular AGENTS.md or none behaves as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The tests of the Codex setup cover it, and type check and lint pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/runtime",
+    "pkg/integrations/codex",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A56508364-0556-452e-b33f-ef47cb710c5d%3Adelegate-task%3A4c840a74-d202-49a4-a6e3-57a0e7ff068d",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T22:49:27.517Z",
+    "finishedAt": "2026-12-29T23:09:50.168Z"
+  },
+  "result": "`holyagent setup codex` now works when `AGENTS.md` is a link, and the link and the file it leads to stay byte for byte as they were. No file has changed since you staged them, and nothing else is open except the setup skill text below, which needs your decision.\n\n**Choice: `developer_instructions` in the profile's `config.toml`, not `AGENTS.override.md`.**\n- In the Codex 0.180.0 source, a non-empty override replaces `AGENTS.md`. It would need a copy of the shared text, and that copy goes stale.\n- With `developer_instructions`, Codex follows the link itself and gets HolyAgent's text beside it. A changed shared file reaches the next session without running setup again.\n- T3 Code's current upstream source passes its own text separately and does not set this key.\n\n**Behaviour to know**\n- Setup writes one commented line at the top of `config.toml` and records its digest in the receipt as `config.toml#developer-instructions`. Update and undo touch that line only while it matches the record.\n- If the person already has their own `developer_instructions`, setup stops with nothing written, even with `--force`, and says how to resolve it.\n- If the link later becomes a regular file, or the reverse, the next setup moves the text to the right place.\n- With a link, a non-empty `AGENTS.override.md` no longer stops setup, because it cannot hide HolyAgent's text there. Without a link it still stops setup.\n- A `developer_instructions` in a project's `.codex/config.toml` or on the command line replaces HolyAgent's for those sessions. This is in the docs.\n- In such a profile, specialists no longer read the root text, because their own `developer_instructions` replace it (read in the source only).\n\n**Left for you: `pkg/runtime/src/setup/codex/setup-skill.md`.** I did not edit it because only `mise run write:clean` may write it. Two statements are now wrong for a linked profile:\n- It says undo \"does not touch `config.toml`\". Undo now removes HolyAgent's `developer_instructions` line there.\n- It says a new Codex process loads HolyAgent's text from `AGENTS.md`. With a link, that text is in `config.toml`.\n\n**Checks**\n- **Real Codex 0.180.0, temporary home:** I ran preview, setup, second setup, doctor, an edit of the shared file, and undo. `codex debug prompt-input` showed both texts, then the edited shared text, and only the shared text after undo.\n- **Doctor:** it has no Codex profile check, before or now. It ran and exited 1 in the temporary home, only because ctx7 was missing there (Pi was switched off for that run).\n- **Update:** tested as an older recorded text being replaced, not with two published versions.\n- **`mise run verify:static`:** passed.\n- **`mise run test:impact -- --base HEAD`:** 4651 passed and 1 failed. The failure is the npm 12.2 scoped-skills test you said to leave.\n- **Not checked:** a live model session, or a Codex thread in T3 Code.\n\nThe real `~/.codex` was only listed.\n\nevidence:\n1: Real Codex 0.180.0 in a temporary home: link and shared file hash unchanged after setup, second setup, doctor and undo; `codex debug prompt-input` held both texts. The update is covered by \"setup, a second setup, an update and turning Codex off leave the link and the shared file\" in pkg/runtime/tests/setup-codex-tui-profile.test.ts, which passed. Doctor exited 1 only for the missing ctx7.\n2: The existing Codex setup and undo tests for a regular or absent AGENTS.md passed unchanged in `mise run test:impact -- --base HEAD` (4651 pass, 1 unrelated npm 12.2 failure).\n3: Four new tests under \"a profile whose AGENTS.md is a link\" in pkg/runtime/tests/setup-codex-tui-profile.test.ts passed; `mise run verify:static` exited 0, with no type errors in 1,083 files and lint passing.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Tried with the real Codex 0.180 in a temporary home; static checks and the Codex setup tests pass.",
+    "criteria": [
+      {
+        "criterion": "With a linked AGENTS.md, setup, a second setup, an update, doctor and undo work; the shared file and the link are byte for byte as before, and Codex's effective instructions hold both texts",
+        "support": "Real Codex 0.180.0 in a temporary home: link and shared file hash unchanged after setup, second setup, doctor and undo; `codex debug prompt-input` held both texts. The update is covered by \"setup, a second setup, an update and turning Codex off leave the link and the shared file\" in pkg/runtime/tests/setup-codex-tui-profile.test.ts, which passed. Doctor exited 1 only for the missing ctx7."
+      },
+      {
+        "criterion": "A profile with a regular AGENTS.md or none behaves as before",
+        "support": "The existing Codex setup and undo tests for a regular or absent AGENTS.md passed unchanged in `mise run test:impact -- --base HEAD` (4651 pass, 1 unrelated npm 12.2 failure)."
+      },
+      {
+        "criterion": "The tests of the Codex setup cover it, and type check and lint pass",
+        "support": "Four new tests under \"a profile whose AGENTS.md is a link\" in pkg/runtime/tests/setup-codex-tui-profile.test.ts passed; `mise run verify:static` exited 0, with no type errors in 1,083 files and lint passing."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T22:49:27.494Z"
+}

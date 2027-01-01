@@ -1,0 +1,20 @@
+{
+  "id": "intent-0myad0k07-mjdc",
+  "slug": "holyagent-leads-agents-to-question-the",
+  "objective": "HolyAgent leads agents to question the choices in architecture and code by themselves: what is slow, what waits or pauses without need, what keeps work from running side by side, and what was built heavier than the need (a central service for something that needs none), and to prefer the most efficient, fast and precise choice",
+  "requirements": [
+    "Asked for later, not now",
+    "The user, 2026-12-30: visuals are still left out in T3 Code. Seen that day in another project's thread on Opus 5.6 low: after a compaction, three answers of several paragraphs in a row (two through send_to_user, one final) had no visual, although html_preview and html_render had been loaded before the last one. Find why the rule and the reminder did not act, mid-turn answers included."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "It is an idea stated generally, with proof that agents act differently with the text than without it; first look for existing text that leads to heavy designs"
+    ]
+  },
+  "createdAt": "2026-12-30T16:38:52.231Z"
+}

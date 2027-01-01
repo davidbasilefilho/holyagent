@@ -1,0 +1,31 @@
+{
+  "id": "assignment-0mx2b8u3k-59iu",
+  "intentId": "intent-0mx2b8tee-pd6f",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "repair-explicit-windows-t3-android",
+  "objective": "Repair explicit Windows T3 Android provisioning and readiness",
+  "state": "Cancelled",
+  "scope": [
+    "Only selected T3 device setup, its integration and tests."
+  ],
+  "constraints": [
+    "No UAC, license automation, mutation of existing SDK choices, or false AVD readiness."
+  ],
+  "criteria": [
+    {
+      "text": "Verify available tools, missing prerequisites, selected versus inherited consent and failure using isolated Windows fixtures.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/device-toolchains.ts",
+    "packages/core/src/setup/t3-settings.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. #193 shipped selected existing-SDK provisioning. Clean SDK import/resume and real AVD/video stay in intent-0mx2ck4qm-4257 and #194. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-29T20:47:27.585Z"
+}

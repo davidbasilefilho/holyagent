@@ -1,0 +1,82 @@
+{
+  "id": "assignment-0my7yyftx-jq5i",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "instruction writer",
+    "kind": "writer",
+    "focus": "the Blood rules"
+  },
+  "slug": "write-the-rules-for-blood-code-into",
+  "objective": "Write the rules for Blood code into AGENTS.md of this repository. Why: HolyAgent is being rewritten in Blood (github.com/anomalyco/blood), and the first code carried JavaScript habits over. The maintainer wants every session to write Blood the way Blood is written, never a translation of the TypeScript it replaces.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Open the instruction-writing skill first. Edit AGENTS.md only. Make no Git writes."
+  ],
+  "criteria": [
+    {
+      "text": "An agent that reads only AGENTS.md knows to open the blood skill (.claude/skills/blood) before writing, to follow the guides that ship with the compiler (blood guide style, naming, traps), and to design from what the old code does for people and agents, not from its shape",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The text names the habits that were carried over and what Blood uses instead: JSON put together or read by hand (derive std.Json on a struct), empty text or a flag for nothing (Option), a failure swallowed or turned into a default (named failures in fails), a struct whose fields can contradict each other (an enum), items not marked (priv for internal, pub for exported), a helper written by hand that std or a Blood package already has",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "It says how the two languages share the repository: programs in apps/ and parts in pkg/ for both languages, the mise tasks check and lint cover both, and a rewritten part is proven by a test that gives the Blood and the JavaScript version the same input and compares what they do, as apps/holyagent/tests/prompt.test.ts does",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "It fits the voice and density of the file, adds about four to six bullets at most in one place, repeats nothing the blood skill already teaches beyond those habits, and quotes nobody",
+      "blocking": true,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "AGENTS.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A7d3e2d35-1997-4985-9666-ff2334091bbf%3Adelegate-task%3A604d0193-bdcf-40d6-8cb9-80a74b38f0c8",
+    "host": "agy",
+    "model": "gemini-4-neon",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T00:29:46.533Z",
+    "finishedAt": "2026-12-29T00:32:23.287Z"
+  },
+  "result": "result: Added a five-bullet Blood section to AGENTS.md covering the blood skill, compiler guides, behavior-first rewrites, Blood replacements for carried-over JavaScript habits, shared repository layout, mise check/lint coverage, and equivalence testing.\nchanged: AGENTS.md\nchecks: `nice -n 10 bunx --no-install mise run fmt:check -- AGENTS.md` (exit 0: matched file uses the correct format); `mise exec -- blood guide list`, `style`, `naming`, `traps` (exit 0: verified exact guide topic names against installed Blood 0.0.25); `git diff -- AGENTS.md` (exit 0: only AGENTS.md modified by this assignment). Full `mise run verify` was not run because only AGENTS.md changed and other files in the worktree have concurrent edits; left to root/CI.\nblockers: none\nquestions: none\nnotes: Read the instruction-writing skill, packages/runtime/AGENTS.md, .claude/skills/blood/SKILL.md, mise.toml, workspace.blood, and apps/holyagent/tests/prompt.test.ts before editing so the added section stays accurate without repeating what the blood skill already teaches.\nevidence:\n1: AGENTS.md:25-26 directs agents to open the blood skill (.claude/skills/blood/SKILL.md), follow `blood guide style`, `blood guide naming`, and `blood guide traps`, and design from what the existing code does for people and agents rather than from its shape.\n2: AGENTS.md:27-28 lists all six carried-over habits and their Blood replacements: `@derive(std.Json)` on a struct instead of hand-built/hand-read JSON, `Option` instead of empty text or flags, named failures in `fails` instead of swallowed errors or defaults, `enum` instead of contradictory struct fields, `priv`/`pub` instead of unmarked items, and `std`/Blood packages instead of hand-written helpers.\n3: AGENTS.md:29 documents programs in `apps/` and parts in `pkg/` shared by both languages, `mise run check` and `mise run lint` covering both, and equivalence tests comparing Blood and JavaScript on the same input as `apps/holyagent/tests/prompt.test.ts` does.\n4: AGENTS.md:23-29 adds five bullets in one `## Blood` section matching the file's voice and density, quotes nobody, repeats nothing from `.claude/skills/blood/SKILL.md` beyond those habits, and passed `bunx --no-install mise run fmt:check -- AGENTS.md` (exit 0).\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "The section Blood of AGENTS.md was read in full and is in #619, whose checks run",
+    "criteria": [
+      {
+        "criterion": "An agent that reads only AGENTS.md knows to open the blood skill (.claude/skills/blood) before writing, to follow the guides that ship with the compiler (blood guide style, naming, traps), and to design from what the old code does for people and agents, not from its shape",
+        "support": "AGENTS.md:25-26 directs agents to open the blood skill (.claude/skills/blood/SKILL.md), follow `blood guide style`, `blood guide naming`, and `blood guide traps`, and design from what the existing code does for people and agents rather than from its shape."
+      },
+      {
+        "criterion": "The text names the habits that were carried over and what Blood uses instead: JSON put together or read by hand (derive std.Json on a struct), empty text or a flag for nothing (Option), a failure swallowed or turned into a default (named failures in fails), a struct whose fields can contradict each other (an enum), items not marked (priv for internal, pub for exported), a helper written by hand that std or a Blood package already has",
+        "support": "AGENTS.md:27-28 lists all six carried-over habits and their Blood replacements: `@derive(std.Json)` on a struct instead of hand-built/hand-read JSON, `Option` instead of empty text or flags, named failures in `fails` instead of swallowed errors or defaults, `enum` instead of contradictory struct fields, `priv`/`pub` instead of unmarked items, and `std`/Blood packages instead of hand-written helpers."
+      },
+      {
+        "criterion": "It says how the two languages share the repository: programs in apps/ and parts in pkg/ for both languages, the mise tasks check and lint cover both, and a rewritten part is proven by a test that gives the Blood and the JavaScript version the same input and compares what they do, as apps/holyagent/tests/prompt.test.ts does",
+        "support": "AGENTS.md:29 documents programs in `apps/` and parts in `pkg/` shared by both languages, `mise run check` and `mise run lint` covering both, and equivalence tests comparing Blood and JavaScript on the same input as `apps/holyagent/tests/prompt.test.ts` does."
+      },
+      {
+        "criterion": "It fits the voice and density of the file, adds about four to six bullets at most in one place, repeats nothing the blood skill already teaches beyond those habits, and quotes nobody",
+        "support": "AGENTS.md:23-29 adds five bullets in one `## Blood` section matching the file's voice and density, quotes nobody, repeats nothing from `.claude/skills/blood/SKILL.md` beyond those habits, and passed `bunx --no-install mise run fmt:check -- AGENTS.md` (exit 0)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T00:29:46.533Z"
+}

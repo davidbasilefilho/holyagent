@@ -1,0 +1,167 @@
+{
+  "id": "intent-0mxdhjgpv-w5re",
+  "slug": "apply-the-agreed-proposals-from-the",
+  "objective": "Apply the agreed proposals from the reviewed videos and make open work from other sessions visible at session start: end-to-end delivery in babysit, briefs and final report format, telemetry in a tracked repository outside the work, cache affinity in Pi mixed routing, and continuation of open Intents",
+  "requirements": [],
+  "revision": 7,
+  "state": "Closed",
+  "closeReason": "Landed: #240, #241, #244, #245, #246, #249, #250, #262 and #331 are in dev and shipped through 0.5.0; audited 2026-12-16 (assignment-0mxq47vze-kd8v). The c7 continuation question has no code path and joins the 0.5.1 queue.",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "1. Entrega ponta a ponta: expands babysit (proves the change, opens the PR and leaves it ready to merge; only merges when the user's words authorize it; takes over another's PR with credit), loading on its own and also by name; the agent must know from the description what it does and when to use it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "4. Briefs with a goal, what counts as done and when to stop; perguntas no fim em tarefas de várias fases; report in three parts: needs your decision, changed, found; without think carefully and without max",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "5. Hook and CLI telemetry out of the way of real work, in a git repository on the installation that the user can track on a git server",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "6. Cache affinity and sooner-renewing quota in Pi's mixed-routing",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "the point of a state branch is continuation and collaboration: if work is started and another work is continued elsewhere, that agent must see the open work and ask whether it may continue, or, if it is the same work, notice and continue it; and ask right at the start, not in the middle of the task",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "Telemetry lives in the plugin's persistent data folder, which survives plugin updates, not in the versioned install folder, records metadata only with secrets removed, and leaves the machine only after the user sets a remote",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "The continuation question goes through the host's question tool before the first work step, names each open Intent not used by this session with its objective and last activity, and recommends continue, park or close",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "a hook was proposed to remind about an open task from the same session. Do the same at the start of a conversation, telling the agent to ask about open ones: whether to continue that work too or whether it was already superseded or landed (the agent has autonomy to verify whether the work already landed), and then close it on the spot",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c9",
+        "text": "describing what it is and when to use it already covers the explicit part too",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "if it can be done in parallel without conflicts and with worktrees, the HolyAgent instructions are wrong when they do not properly reinforce orchestration based on the mix of: minimum latency; do not overload the machine it is running on; no merge conflicts;",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "as said, anything that uses another subscription must not be included. As for limited rounds, the maintainer disagrees that they be limited but agrees they be incremental/diff-based",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c12",
+        "text": "3 Mark what is unconfirmed: each finding says whether it was verified by running or only reading, and which tool was missing",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c13",
+        "text": "4 telemetry report: slowest commands and hooks (p50/p95), failures, and a comparison between versions",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c14",
+        "text": "also the accumulated and distributed number of tokens of each model/provider, telling apart cached, uncached and cache-write where available, images, videos, etc. besides that, the average per turn, the accumulated amount per turn, etc",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c15",
+        "text": "5 Context meter: size of each part injected per family and harness, against the budget",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c16",
+        "text": "6 'What was missing': the final report lists the tools, accesses or checks that were missing",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c17",
+        "text": "7 Idle Intents: those idle for 7 days or more appear flagged in the notice, with a recommendation to close or park them",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c18",
+        "text": "8 Precise takeover: original commits imported intact, corrections in separate commits, authorship and co-authors preserved",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c19",
+        "text": "9 Design: what to avoid: design briefs with a concrete list of patterns not to use",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c20",
+        "text": "usage and context belong in telemetry",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c21",
+        "text": "holyagent must encourage using dynamic workflows correctly and efficiently in the new orchestration rules",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c22",
+        "text": "also adaptively",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c23",
+        "text": "A workflow is chosen when it coordinates two or more Assignments (parallel writers, writer then review, fan-out over a list) and sized to the work and the machine (writer budget, heavy-check lease); a single Assignment still launches directly",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c24",
+        "text": "in pi, give everything the same naming scheme if possible. SubagentWorkflow does not seem to follow the naming scheme of the rest of its pi equivalents",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 24,
+    "assumptions": [
+      "Incremental review keeps a findings ledger in the Assignment so each round sees which findings are open; there is no cap on rounds",
+      "Token accounting reads usage the host already records (Claude Code transcripts, Pi session data) at turn end; no other subscription or provider is added",
+      "c4 (cache affinity and soonest-reset routing in Pi's mixed routing) is consistent with c11: it reorders only providers the owner already subscribes to and configured in Pi; it was confirmed that it goes in"
+    ]
+  },
+  "createdAt": "2026-12-07T16:29:09.091Z"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "intent-0myae5xxd-wbzw",
+  "slug": "agents-judge-the-size-of-every-picture",
+  "objective": "Agents judge the size of every picture they look at, not only in 3D work",
+  "requirements": [
+    "The judgment on picture size that 0.6.19 put only in the 3d-design skill becomes general, wherever an agent looks at pictures (interfaces, pages, documents, video frames, 3D): each picture read stays in the conversation and costs again, so the agent chooses its size and part by what has to be judged; detail that decides something is never saved on.",
+    "One general source; 3d-design keeps only what is particular to 3D. The text is written in the clean room.",
+    "Computer and browser use are included, where a task takes many screenshots: the part of the window that matters instead of the whole screen when that is enough, and text instead of a picture when looks do not matter. A shrunk or cut picture must not lead to clicks at wrong positions."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Released in 0.6.20 (pull request 681), installed on the maintainer's machine, film session told. The spreadsheet comparison is repeated under intent-0myag8hy8-e16r",
+  "ship": "future",
+  "createdAt": "2026-12-30T17:11:03.169Z"
+}

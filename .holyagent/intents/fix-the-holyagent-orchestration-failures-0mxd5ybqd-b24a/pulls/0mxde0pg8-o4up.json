@@ -1,0 +1,10 @@
+{
+  "id": "pull-0mxde0pg8-o4up",
+  "intentId": "intent-0mxd5ybqd-b24a",
+  "number": 234,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/234",
+  "branch": "fix/orchestration-and-cloud-setup",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-07T14:50:35.097Z"
+}

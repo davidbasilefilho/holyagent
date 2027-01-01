@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my7rtklu-4wnf",
+  "slug": "remove-the-mixed-provider-routing-of-pi",
+  "objective": "Remove the mixed provider routing of Pi almost whole, since T3 Code already chooses the provider of each specialist.",
+  "requirements": [
+    "Decided by the maintainer on 2026-12-28: HolyAgent is made to be used locally with T3 Code, so what T3 Code already gives is not kept a second time for Pi alone.",
+    "Goes: the choice among several providers inside one Pi session, with its evidence and scores, rests of a refusing provider, affinity and quota records, and their settings and docs.",
+    "Stays, read in the source at af5f8f4b8: DOMAIN_ORDER in packages/core/src/pi/domains.ts, which the choice in T3 Code uses (packages/core/src/domain/t3-room.ts), and the routes of each single provider, which a Pi thread runs on. Someone with several providers in pi.providers needs a move that breaks nothing, by the rules of the migrations Intent."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into the branch blood as #618: a Pi session runs on one provider. The move of the old routing section of the config belongs to the migrations (intent-0my073y2q-dl5w).",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-28T21:10:02.130Z"
+}

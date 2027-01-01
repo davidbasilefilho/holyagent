@@ -1,0 +1,14 @@
+{
+  "id": "intent-0my8r0nay-6j2u",
+  "slug": "a-record-that-names-a-home-folder-an",
+  "objective": "A record that names a home folder, an email address or the owner of the machine is refused with the reason before it is written, by every command and tool that writes text into the shared records",
+  "requirements": [
+    "The rule that records hold the project alone is text only today, and a status with machine details was published again after it. vcs commit already checks messages this way; the records use the same check, in the one core in Blood and in the TypeScript beside it.",
+    "Names the owner has allowed and public project paths pass. A refusal says which words, and that local notes (note add) take such facts."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into next and dev with #653 as part of 0.6.0; all checks passed on 36c7da4.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-29T13:35:18.778Z"
+}

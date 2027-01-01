@@ -1,0 +1,56 @@
+{
+  "id": "assignment-0my8fpy7l-8k4t",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "holyagent-has-one-core-the-command-line",
+  "objective": "HolyAgent has one core: the command line and the tools of Pi both work on it. The command line already does so in Blood (pkg/core/blood holds the operations; apps/holyagent parses the arguments and prints), but Pi's tools (pkg/integrations/pi/src/native-tools.ts over pkg/runtime/src/native/catalog.ts) still run the TypeScript core inside Pi. (1) Give the program one entry that takes the name of an operation and its JSON input on stdin and answers JSON on stdout, on the same operations and request structs as the command line, with no second set of rules. (2) Let Pi's tools ask it first, and run the TypeScript operation in process only for what the program says it does not know, for which it must have changed nothing, or when no program is there for the system. The names, input schemas, results, error texts, grant of the capability and cancelling of Pi's tools stay as they are; a cancelled call must end the program, and one that already wrote says so as today. (3) Move the hillclimb commands (save, list, show, approve, remove, start) into pkg/core/blood and serve both the command line and Pi with them, keeping the approval of the maintainer where it is needed today. (4) The lease commands' operations, which now sit in apps/holyagent/heavy_work.blood, move to the core only if that makes the code simpler; say so if it does not. Leave plan, dispatch, usage and prices for later work. Facts: the project pins Blood 0.0.25 (run it through mise: check, lint, test:blood, build:blood; the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript, as pkg/lease, pkg/state and pkg/core/blood do. Older versions read and write the same records at the same time. Set HOLYAGENT_TELEMETRY=off, run heavy work only through 'holyagent-cli lease run', keep few processes at once (the machine is shared). Test only on made-up projects in temporary folders, remove those folders at the end, and never touch real records. Never edit generated files by hand; 'mise run build' writes them. Records and files hold facts of the project only. No version control writes. End with what you left out and why.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Pi's tools and the command line give the same result as the TypeScript ones on the same made-up project for each operation moved, shown by a test that calls the real tool, and a call the program does not know falls back with nothing written twice",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "One operation has one implementation in pkg/core/blood; neither the command line nor Pi's side repeats a rule of it",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Types, lint, Blood tests and the Pi, native and command tests pass, and the time of a Pi tool call before and after is reported",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/core",
+    "pkg/state",
+    "pkg/integrations",
+    "pkg/runtime",
+    "apps/holyagent",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Aa746d513-59ce-4e06-944d-1a3ce5ac30f2%3Adelegate-task%3A19dddfc1-e1bb-4dba-9ef6-fa5dfaeca431",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T08:19:03.921Z",
+    "finishedAt": "2026-12-29T13:31:22.366Z"
+  },
+  "result": "result: Done. Pi's tools now ask the Blood program first. They run the TypeScript operation only when the program answers `unknown`, cannot start, or is not on the machine. The hillclimb commands live in `pkg/core/blood` and serve both the command line and Pi. On Node, a Pi tool call that took 8–44 ms now takes 3–15 ms.\n\nchanged:\n- **Program entry:** `apps/holyagent/operation.blood` and `pkg/core/blood/operation.blood` add `holyagent operation <host> <name>`. It reads the JSON input on stdin and answers `done`, `failed` or `unknown`, using the same request structs and operations as the command line. It covers:\n  - `intent`: create, show, list, update, baseline, close, reopen, use\n  - `assignment`: create, update, start, record, show, list, close, accept\n  - `hillclimb`: save, list, show, remove, start\n  - `status`, `reconcile`, and reading `state mode` and `state branch`\n- **Hillclimbs:** `pkg/core/blood/hillclimb.blood` holds save, list, show, approve, remove and start. `apps/holyagent/hillclimb_commands.blood` only parses and prints, and `wrapper.sh` now sends the group to the program. `hillclimb approve` stays CLI-only and still needs the person's words.\n- **State package:** `pkg/state` (hillclimb_change, intent_change, link, text) got small changes so that refusals come before the first write and any later failure is reported as a failure.\n- **Pi side:** `pkg/runtime/src/native/program.ts` asks the program, and `catalog.ts` falls back. `pkg/integrations/pi/src/program.ts` finds the program; `native-tools.ts`, `extension.ts` and `generate.ts` are wired to it.\n- **Tests:** new `pkg/integrations/pi/tests/native-program.test.ts` and `apps/holyagent/tests/steady.ts`; hillclimb cases added to `records.test.ts`.\n- **Docs and generated files:** `aot-builds.md`, `native-tools.md` and `pi-integration.md` are updated. The Claude and Pi `dist` files were written by `mise run build`.\n\nchecks:\n- `mise run build`: exit 0; only the expected `dist` files changed.\n- `mise run check`: exit 0; no type errors, Blood check ok.\n- `mise run lint`: exit 0; 0 Blood findings.\n- `mise run fmt:check`: exit 0.\n- `mise run test:blood`: exit 0; 42 passed.\n- `mise run test:node`: exit 0; 33 passed on Node.\n- `bun test pkg/integrations/pi/tests pkg/integrations/claude/tests/aot.test.ts` plus the runtime native-state-settings, portable-records, hillclimb and bundle tests: exit 0; 342 passed.\n- `bun test pkg/state/tests apps/holyagent/tests`: exit 0; 243 passed.\n- Timing with `lease run --measure`: median of 31 alternating calls on Node through Pi's SDK, on a made-up project with 21 Intents, on Linux, TypeScript → program:\n\n| Tool | `local` | `branch` |\n|---|---|---|\n| `intent list` | 13.4 → 3.7 ms | 29.1 → 6.3 ms |\n| `status` | 15.7 → 3.7 ms | 32.1 → 6.2 ms |\n| `hillclimb list` | 7.7 → 2.9 ms | 22.6 → 5.5 ms |\n| `intent update` | 15.6 → 3.7 ms | 44.3 → 15.4 ms |\n\n- Not run: the full suite, `lint:workflows` and macOS; these are left to CI.\n\nblockers: none\n\nquestions: Should Pi download the program itself? For now it only uses the copy that the Claude Code plugin of the same build has downloaded and checked. A machine with Pi alone keeps running TypeScript and gets no speedup. I did not add a download because it brings new network and trust behaviour that the brief did not ask for.\n\nnotes:\n- **Lease commands (part 4):** not moved, because it would not simplify the code. The operations are already in `pkg/lease`; `heavy_work.blood` only parses arguments and prints.\n- **Refusals:** any refused input is answered `unknown`, and the TypeScript operation gives its own error text, so refused calls get no faster. Only a held lock, a failed commit or another failure after a possible write is answered as `failed`; the TypeScript operation then does not run.\n- **No answer:** if the program ends without an answer, the tool says a write may have completed and does not redo the work.\n- **Cancelling:** a cancelled call or a revoked grant ends the program and waits for its exit. A git command it already started runs to its own end.\n- **Left out:** `plan`, dispatch, usage and prices, as the brief says. Reminder snooze and park, mode and branch changes, and `hillclimb approve` are not in the new entry because they need a person's approval and are not Pi tools. `migrate` and reports remain in TypeScript.\n- **Cleanup:** temporary projects and helper scripts are removed. I made no version control writes.\n\nevidence:\n1: `native-program.test.ts` calls the real tools in Pi SDK sessions in the `local`, `work` and `branch` modes. Results, record files, skills, approvals, settings and commits are equal with and without the program. An unknown call leaves exactly one Intent, and a program that ends without an answer leaves none. `records.test.ts` shows the same equality for the command line, including hillclimbs.\n2: Each moved operation is one `Context.*` function in `pkg/core/blood`, called by both the command line and `operation.blood`. The Pi side only checks the tool's input schema and grant, asks, and falls back. The blank-`cancel` rule moved from the command line into the core.\n3: Types, lint, format, Blood tests, Node tests and the Pi, native, state and command tests all exit 0, as listed under checks. The time of a Pi tool call before and after is in the table there.\n",
+  "createdAt": "2026-12-29T08:19:03.921Z"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my7vzwv8-72bq",
+  "slug": "every-question-to-the-person-can-be",
+  "objective": "Every question to the person can be answered without having read anything else in the conversation.",
+  "requirements": [
+    "The question itself carries what it is about, why it is asked, what each choice leads to and which one is recommended, in plain words: people often read only the question, since most of the other text is about the process and not for them.",
+    "The T3 Code rules offer sending the context in a message before the question; that is no substitute, because the message may go unread. That sentence changes.",
+    "What still needs the person at the end of a turn goes through the question tool as well, not as a paragraph in the reply.",
+    "The instruction text is written by Gemini 4 Neon at high effort, as the smallest change that does it."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into dev as #614.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-28T23:06:56.420Z"
+}

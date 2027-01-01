@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my6fobwa-bolc",
+  "slug": "in-a-t3-code-thread-run-every-holyagent",
+  "objective": "In a T3 Code thread, run every HolyAgent specialist as a T3 Code thread of its own that behaves as that specialist, on any provider the person is signed in to.",
+  "requirements": [
+    "Every specialist started from a T3 Code thread is an agent of T3 Code, short work included, so the person sees it in the sidebar, follows, steers and stops it, and can mix models of several providers.",
+    "A thread opened this way works as the specialist it is: its role, its rules, its scope and its report, and not as a second root that plans, delegates, commits and talks to the person.",
+    "The rules say what each is for and are no list of cases; hooks and code do what a rule would otherwise ask. Smallest change that gives this.",
+    "Say what each such thread loads and how much, and take out what a specialist does not need where the host allows it.",
+    "Shown with one real small thread on Claude Code and one on agy; what cannot be shown before the version is installed is named. Pi stays as it is and Codex gets a small part, checked in CI only.",
+    "Second part, in its own pull request stacked on the first: a dispatch in T3 Code names the signed-in providers that can take the work, what is left of each plan and when it resets, and recommends one by what the role needs and the room left. Strong judgment stays with the model that does it well, a provider near its limit gets small work or none, the person's own choice comes first, and a provider turned off in T3 Code is never suggested. Of T3 Code's cache only the usage limits are read; a missing or old file means unknown.",
+    "The pull requests go into next, open and ready for review, and are not merged here."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: #579, #580 and #593 are merged and published in 0.5.2. A real Antigravity specialist started from a Claude Code thread through dispatch on 2026-12-28 opened as a T3 Code child and read its role and brief. Not run: a provider other than Claude chosen by dispatch itself, and Pi's plans.",
+  "ship": "0.5.2",
+  "createdAt": "2026-12-27T22:42:15.994Z"
+}

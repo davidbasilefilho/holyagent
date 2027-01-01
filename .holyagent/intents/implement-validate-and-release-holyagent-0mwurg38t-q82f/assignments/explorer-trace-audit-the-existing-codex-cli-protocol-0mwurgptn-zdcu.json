@@ -1,0 +1,30 @@
+{
+  "id": "assignment-0mwurgptn-zdcu",
+  "intentId": "intent-0mwurg38t-q82f",
+  "intentRevision": 1,
+  "roleTask": "Explorer.trace",
+  "slug": "audit-the-existing-codex-cli-protocol",
+  "objective": "Audit the existing Codex CLI protocol and hosted bootstrap contracts for HolyAgent",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Verify actual available version and upstream native questions and delegation capability; separate Cloud acceptance.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-11-24T13:59:19.739Z",
+    "finishedAt": "2026-11-30T16:33:30.082Z"
+  },
+  "result": "stopped: Administrative retirement during the state audit. This record is for obsolete release Intent revision 1. No specialist launch id or worktree was recorded, and no report was accepted or recovered for this Assignment. Retire the placeholder, not any independently verified artifact. The active revision 2 and its proven implementation and verification records remain separate.\n",
+  "createdAt": "2026-11-24T13:59:19.739Z"
+}

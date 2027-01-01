@@ -1,0 +1,61 @@
+{
+  "id": "assignment-0my8d28ub-uu1n",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "the-program-apps-holyagent-already",
+  "objective": "The program apps/holyagent already answers 'holyagent-cli lease ...' (command.blood, heavy_work.blood) and becomes the JavaScript for all it does not know. Now it answers the other commands agents run at every task, on the packages that are ready: Intents, Assignments, notes, hillclimbs, state (mode, sync), status, reconcile and the other overviews, and vcs commit and vcs pr with the record of the commit or pull request on the Intent in use. The aim: an agent waits a few ms per command in place of hundreds, and no Bun stays in memory; nobody notices a change otherwise. The behavior is that of pkg/runtime/src/cli and pkg/runtime/src/vcs with pkg/core/src/api: output, exit codes, messages and hints, telemetry, and changes to the files are the same. Wrong calls, help, --input forms or options that are not worth having twice, records that need a conversion, and every HandOver go to the JavaScript before anything was read from the standard input, printed or changed. Commands that need the choice of a provider, prices or usage (plan, assignment dispatch, assignment close where it measures what an agent spent) may stay in JavaScript if they need much that no Blood package has yet; say which and what they lack. Start with the most used: status, intent show, update, use and create, assignment close, accept, record and start, state sync, vcs commit, vcs pr. Read command.blood, heavy_work.blood, apps/holyagent/tests/lease.test.ts and the README of pkg/state, pkg/vcs and pkg/toon first. A command that JavaScript answers must cost no more than now. Keep one concern per file and the parsing of arguments in one place instead of once per command. Facts: the project pins Blood 0.0.25 (run it through mise, the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript. After a change to a Blood source, 'mise run build' refreshes generated files; never edit those by hand. bloodProgram in pkg/runtime/tests/run-cli.ts builds the program for a test. Run nothing heavy outside 'holyagent-cli lease run', set HOLYAGENT_TELEMETRY=off, keep few processes at once, check often with 'blood check' alone, and run the tests rarely, with 'bun test --timeout 30000'. Test only on made-up projects in temporary folders that each test removes, with a fake forge on this machine; never on this repository's records, and nothing reaches GitHub. No version control writes in this repository. If the whole does not fit well in one change, finish complete commands and say exactly what is left.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "For each command that Blood answers, the same calls on equal projects give the same output, exit code, files and commits as the JavaScript, but for times and random ids, in the three state modes, and wrong calls give the JavaScript's own answer, shown by tests that run both.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No call is half done by both: whatever goes to the JavaScript had no effect, its standard input is unread, and hooks, signing and the author and secret checks of vcs hold as today.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The report gives the time of status, intent update, assignment close, state sync and vcs commit before and after, measured on a made-up project.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blood check, blood lint, blood test, bun check, bun lint and the tests of the parts changed pass.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "apps/holyagent",
+    "pkg/state",
+    "pkg/vcs",
+    "pkg/lease",
+    "pkg/integrations/claude/src",
+    "pkg/integrations/claude/tests",
+    "pkg/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A871baa13-ee4f-48ef-b7ea-afb46afb41ea%3Adelegate-task%3Ae53d22da-e09a-45e9-b96d-4745b412f139",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T07:04:38.723Z",
+    "finishedAt": "2026-12-29T07:57:44.105Z"
+  },
+  "result": "result: Partly complete. Every command on the \"start with these\" list is now answered in Blood, with the operations in a new package `core` that `apps/holyagent` only parses for and prints. Two parts are not done: hillclimbs, and moving the `lease` operations into `core`. Nothing is committed.\n\nMedian time in ms of 15 runs each, on a made-up project (branch mode, 10 Intents, 40+ Assignments), through the built plugin wrapper. \"Before\" is the plain JavaScript (`HOLYAGENT_AOT=off`); I did not measure against an installed Bun AOT build, which starts faster than that.\n\n| Command | Before | After |\n|---|---|---|\n| status | 114.1 | 6.6 |\n| intent show | 107.0 | 6.4 |\n| intent update | 124.2 | 16.6 |\n| assignment close | 123.0 | 17.4 |\n| state sync (one new record) | 118.1 | 50.7 |\n| vcs commit | 146.4 | 32.9 |\n\nHanded-over calls, 60 runs each:\n\n| Call | Before | After |\n|---|---|---|\n| plan show (never enters the program) | 61.3 | 61.5 |\n| assignment dispatch | 62.4 | 62.9 |\n| assignment brief | 61.2 | 62.5 |\n| intent show of an unknown id (refused after reading the records) | 89.3 | 94.3 |\n\n**Answered in Blood**\n- Intents: create, show, list, update, baseline, close, reopen, use, snooze, park, resume.\n- Assignments: create, update, start, record, raise, snooze, show, list, close, accept.\n- The rest: status, reconcile, state mode, state branch, state sync, note, vcs commit, vcs pr.\n\n**Left in JavaScript, and what is missing**\n- `plan` and `assignment dispatch`: choice of provider, budget, briefs and profiles.\n- `assignment close` and `accept` where an agent's spend is measured: reading of transcripts and the price table.\n- `close` and `accept` where the evidence of a criterion is missing or named in other words: matching by meaning.\n- Hillclimbs: `pkg/state` has the operations, but the `core` operations and commands are not written.\n- Rare forms:\n  - options: `--from-agent`, `--report-json`, `--input`, `record --type/--effort`, `state mode --choose`\n  - words and ids: synonyms of outcomes and roles, `raise` with several ids\n  - agents and paths: thread, workflow and Pi agents, operational paths\n- Other commands: council, assignment reports and brief, `vcs identity`, migrate, settings, telemetry, render.\n- Situations: status in a cloud session, the first use of a place that is not prepared, calls outside a git repository.\n- Most refusals. The JavaScript checks the shape of the whole input first and may refuse for another reason. `core` still has the same tags, hints and exit codes for Pi.\n\nchanged:\n- `pkg/core/package.blood`, `pkg/core/blood/*.blood` (new): the operations, with typed inputs, results and failures that derive JSON.\n- `apps/holyagent`: one parser (`arguments.blood`), one file per command group, `record_view.blood` for the views, dispatch in `command.blood`, and `tests/records.test.ts`. Small edits in `heavy_work`, `session_start`, `telemetry` and `package.blood`.\n- `pkg/state`:\n  - `report.blood` (new) reads the evidence of a report.\n  - Added `Place.read`, `Place.follow`, `Project.chosen`, `Project.spend` and `Project.left_rows`.\n  - `NoCommit` now names the path, and also covers a write that failed after the first file.\n  - README and trial programs updated.\n- `pkg/vcs`: git gets the environment the program sets, so git and its hooks ask an agent nothing.\n- `pkg/integrations/claude`: `src/wrapper.sh` sends the new groups to the program. `src/aot-source.ts` counts `pkg/*/blood/*.blood` as sources, or a change in `core` would not make a new build. `tests/aot.test.ts` adapted.\n- Generated by `mise run build`: scripts in the Claude and Pi `dist`.\n\nchecks:\n- `blood check`: exit 0.\n- `blood lint`: exit 0, 0 findings.\n- `blood test`: exit 0, 42 passed.\n- `mise run check` (`bun check`): exit 0, no type errors in 1,049 files.\n- `bun lint --no-script`: exit 0. `bun fmt --no-script --check`: all files correct.\n- `bun test --timeout 30000` on the tests of `pkg/state`, `pkg/vcs`, `pkg/lease`, `apps/holyagent` and `aot.test.ts`: exit 0, 392 pass, 0 fail.\n- After that run I added one call (a commit with an agent as author) and ran only the commit scenario again: 3 pass, 0 fail.\n- `aot.test.ts` and `plugin.test.ts` after the last build: 32 pass, 0 fail.\n- Left to CI: the full `mise run verify`, including the rest of `pkg/runtime/tests`, and other platforms.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Place of the package:** the Blood files are in `pkg/core/blood/`, not directly in `pkg/core/`, because Blood refuses a source folder that holds the symlinks of `node_modules`.\n- **`lease` is not in `core`:** its command still calls `pkg/lease` from `apps/holyagent`. If Pi needs the same operations, they have to move first.\n- **Handed-over calls:** they cost about 0.5 to 1.3 ms more, and a refusal found only after reading the records about 5 ms more. This misses \"no more than now\" by that much.\n- **Known difference:** `vcs commit` and the ship rule check only their own section of the config files. The JavaScript also refuses when another section is invalid, so with such a file Blood may commit where JavaScript would not. This limit of `pkg/vcs` is in its README, and it now reaches users.\n- **Documentation outside my paths:** `docs/maintain/aot-builds.md`, lines 5 and 13, still say the program answers only `lease` besides the hooks.\n\nevidence:\n1: `records.test.ts` runs both versions on equal projects in local, work and branch mode and compares output, exit codes, files and commits; about 50 wrong calls are compared in local mode; the known config-section difference is in notes.\n2: `records.test.ts` shows handed-over calls change nothing and leave stdin unread, that hooks run and can refuse, and that an agent author gives the same result in both; the `pkg/vcs` tests cover the author check, signing and secrets; the config-section difference is in notes.\n3: The first table has before and after for status, intent update, assignment close, state sync and vcs commit, measured under `lease run --measure` on a made-up project.\n4: `blood check`, `blood lint`, `blood test`, `bun check` and `bun lint` exit 0 on the final code; the tests of the changed parts pass (392, then 3 and 32 after the last edits).\n",
+  "createdAt": "2026-12-29T07:04:38.723Z"
+}

@@ -1,0 +1,93 @@
+{
+  "id": "assignment-0my6eivme-nhaw",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "instruction text reviewer",
+    "kind": "reader",
+    "focus": "rules said as lists of cases"
+  },
+  "slug": "find-the-rules-of-holyagent-s",
+  "objective": "Find the rules of HolyAgent's instruction text that say when they apply by listing cases instead of by what they are for, and write the better text for each. The reason: a model reads a list of cases as complete. A rule that asked for a picture when an answer compares things, gives numbers or explains how parts fit was not followed when the answer told what had happened, although a picture helped there just as much. Rewritten, it says what a picture is for and that an answer normally has one. The same mistake can be anywhere in the text, on any subject. Read in full, in the family packages/runtime/src/instructions/claude-5.5, the folders skills and design-core, and the skill descriptions in packages/runtime/src/instructions/skill-catalog.ts, which decide when a model loads a skill. Where packages/runtime/src/instructions/claude-5.6 has its own copy of a file, review that copy too when the sentence differs.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Change no file of the repository. The root applies the changes to every model family.",
+    "The maintainer wants rules said naturally: by what they are for, so that the reader sees by itself when they apply. A new rule, a step or a ritual is never the answer.",
+    "Name no private conversation and quote no person."
+  ],
+  "criteria": [
+    {
+      "text": "Every rule that says when to do something through a list of situations, objects or examples that a reader can take as the only ones, so that the rule would be missed in a case its reason also covers, is in /tmp/review-skills.json as JSON [{file, old, new, why}]. `old` is the exact text (one or more whole sentences, found once in the file), `new` the text that replaces it, said by its purpose, and `why` names one real case the old text misses",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every new text keeps each limit, approval gate, command, number and fact of the old one, and is not longer unless it has to be. A list stays where it is really closed (approvals the user reserved, the values of a flag, steps in order, a file format, a permission) or where an example is needed to understand the rule",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The report names the closed lists that look open and were kept, with the reason, in a line each",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "The files read in full, and the number of rules changed and kept"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "aa92a828234ce3fa4",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "reader",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:10:02.006Z",
+    "finishedAt": "2026-12-27T22:21:52.003Z"
+  },
+  "result": "result: 72 rules listed cases where they should say their purpose. The rewrites are in `review-skills.json` as 100 entries: 11 for the skill catalog, 58 for claude-5.5 and 31 for the claude-5.6 copies. No repository file was changed.\n\nchanged: none in the repository. The deliverable is `/tmp/review-skills.json`. The script that builds and checks it is `review-skills-src/gen.py`, in the same folder.\n\nchecks:\n- `python3 -I gen.py <out> catalog.ts` -> exit 0. Every `old` was found exactly once in the working tree as it stood during the run, and all edits to one file apply together without overlapping.\n- Importing the edited catalog with Bun -> it loads, and the longest description is `hillclimb` at 973 characters (it was 1,003).\n- Not run: the build, the type-check and the tests, because no source changed. Whether models follow the new texts better was not measured; the `why` cases come from reading.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Coverage table:** `coverage.ts` pins phrases that these edits replace, so its test will fail until they are updated. For both Claude families:\n  - Catalog: \"Use when the user asks to catch up on, resume or check in on earlier work\" and \"Use before creating a branch or worktree, committing, … planning a stack\".\n  - `design-core/core.md`: \"Controls inside a dialog or popover fit inside it at every width\", \"A marker or badge never covers the label beneath it\" and \"Tables, lists, form fields and controls of the same kind share one component and one style\".\n  - `web-design`: \"fixed and sticky chrome (…) together leave most of the viewport to content\", \"along the edges and baselines that elements share\" and \"reads the clock in the browser, after it loads\".\n  - `desktop-design` and `mobile-design`: \"along the edges and baselines that elements share\".\n  - `tui-design`: \"along the edges that elements share\".\n- **Moving tree:** you were editing the same tree while I read it. If an `old` no longer matches, rerun `gen.py`; it reports each text it cannot find.\n- **Edits that add something, so judge them:**\n  - The reviewer rule in `orchestration` now names `Reviewer.security`. The list left it out, so a login change went to `Reviewer.code`.\n  - `catch-up` now has the user decide when the only sign that work is obsolete is one the list does not name. Nothing more is closed unasked than before.\n  - In `security-review.md` of 5.6, a repair that loosens a check now also reruns the built-in review.\n  - The desktop and mobile context-menu rules now cover any item with actions of its own, as the web rule already does, including its exception for a single button in view.\n  - The four platform design skills now load for bug fixes that change how something looks or is used, which matches what `dev-server` already says.\n- **Tests, outside this Assignment:** two texts still ask for a test per bug, which the recorded test policy wants gone. `hillclimb/references/qualities.md` step 3 says \"met when it is fixed with a test that fails without the fix\". `hillclimb/references/cleanup.md` says \"a bug you find is a separate change with its own test\".\n- **Temporary file:** I wrote one diff to `/tmp/x` by mistake and removed it in the same command.\n\nevidence:\n1: `review-skills.json` holds 100 entries `{file, old, new, why}` for 72 distinct rules. Each `old` is found once, and each `why` names a case the old text misses. This rests on one full reading, so an overlooked rule is possible.\n2: I compared the old and new text of each rewrite by reading, and kept the limits, approval gates, commands and numbers. Some example words were merged into a wider one, for instance \"optimizing, tuning\" in `hillclimb`. All edits together add about 5,600 characters over both families, and the largest single rewrite adds 182. The growth is the stated purpose or the missing case; the `hillclimb` and `instruction-writing` descriptions and the two `hillclimb` body rules got shorter.\n3: These lists look open and were kept, each with its reason:\n- `methods` description and router, `hillclimb` reference list: each item is one existing file.\n- `state-mode` choice steps 1 to 6, and the fork or no-access test in step 2: an order, and a complete definition. Only step 5 was opened.\n- `state-mode` description: \"a record needs a change\" already covers any case.\n- `catch-up` opening (which requests allow the clean-up), Drop steps and the four Continue labels: a permission, steps in order and an output format.\n- `version-control` approvals (force push, merge, protected branches) and \"an answer, a plan, a draft or an edit to look at\": reserved to the user.\n- `version-control` sources of the branch convention, and the merge-ready conditions: a lookup order, and a complete gate.\n- `version-control` \"mechanical changes (renames, formatting, dependency bumps)\": examples after a general word.\n- `orchestration` blocking criteria, when to go up a tier, review depths and agent kinds: definitions. The Critical depth already ends with \"anything hard to undo\".\n- `orchestration` proof per kind of finding: \"Match proof to the finding\" stands above it as the purpose.\n- `orchestration` shared resources and hot files: examples after a general word.\n- `workflow-scripts` conditions for running without a prompt, and allowed options: a permission.\n- `council` roles, and how much council a request gets: fixed roles, and conditions stated by purpose.\n- `dev-server` target record fields and the per-platform tool list: a format, and tools already called interchangeable. A sentence now covers other targets.\n- `hillclimb` steps, stop conditions and when the full procedure applies: an order, and conditions stated by purpose.\n- `history-evals` record fields: a format.\n- `reviewing` \"two quality problems\": a deliberate limit on what is reported there.\n- `code-review` and `security-review` built-in options and targets: command values.\n- Few-state controls \"(two or three, such as …)\" in the four design skills: the number and the reason decide, not the examples.\n- Refuse lists of the design skills: known faults that the brief may override. The core already says each one fixes a problem.\n- Capture checklists: a deliberate minimum, already tied to what the change can affect.\n- Windows, macOS, GNOME, iOS and Android sections, and color and locale precedence: platform figures and orders.\n- \"Only transform and opacity animate\": a closed technical limit.\n- Web route transitions: the rule states its purpose (\"a new main view\") before its exceptions.\n- Core \"Symptom:\" sentences and quality axes: examples of a stated rule, and names used in reports.\n- Core remote-data rule: showing a change before it is confirmed only makes sense for remote data, and other waits fall under the loading state.\n- `web-design` hero forms: a choice of means, not a condition for when the rule applies.\nThe files read in full, and the number of rules changed and kept: I read `skill-catalog.ts`, claude-5.5 `design-core/core.md`, and all 11 `SKILL.md` files and 21 reference files under claude-5.5 `skills`. For claude-5.6 I read every difference from 5.5 in its own copies of `core.md`, six skills and three `methods` references. I did not read `web-design/scripts/capture.mjs`, which is code. 72 rules changed; 27 groups of lists were kept, as named above.",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Report read with its checks; the shared lists and the whole-tree checks are the root's next step",
+    "criteria": [
+      {
+        "criterion": "Every rule that says when to do something through a list of situations, objects or examples that a reader can take as the only ones, so that the rule would be missed in a case its reason also covers, is in /tmp/review-skills.json as JSON [{file, old, new, why}]. `old` is the exact text (one or more whole sentences, found once in the file), `new` the text that replaces it, said by its purpose, and `why` names one real case the old text misses",
+        "support": "`review-skills.json` holds 100 entries `{file, old, new, why}` for 72 distinct rules. Each `old` is found once, and each `why` names a case the old text misses. This rests on one full reading, so an overlooked rule is possible."
+      },
+      {
+        "criterion": "Every new text keeps each limit, approval gate, command, number and fact of the old one, and is not longer unless it has to be. A list stays where it is really closed (approvals the user reserved, the values of a flag, steps in order, a file format, a permission) or where an example is needed to understand the rule",
+        "support": "I compared the old and new text of each rewrite by reading, and kept the limits, approval gates, commands and numbers. Some example words were merged into a wider one, for instance \"optimizing, tuning\" in `hillclimb`. All edits together add about 5,600 characters over both families, and the largest single rewrite adds 182. The growth is the stated purpose or the missing case; the `hillclimb` and `instruction-writing` descriptions and the two `hillclimb` body rules got shorter."
+      },
+      {
+        "criterion": "The report names the closed lists that look open and were kept, with the reason, in a line each",
+        "support": "These lists look open and were kept, each with its reason:"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The files read in full, and the number of rules changed and kept",
+        "support": "I read `skill-catalog.ts`, claude-5.5 `design-core/core.md`, and all 11 `SKILL.md` files and 21 reference files under claude-5.5 `skills`. For claude-5.6 I read every difference from 5.5 in its own copies of `core.md`, six skills and three `methods` references. I did not read `web-design/scripts/capture.mjs`, which is code. 72 rules changed; 27 groups of lists were kept, as named above."
+      }
+    ]
+  },
+  "usage": {
+    "input": 18,
+    "cacheRead": 868274,
+    "cacheWrite": 154272,
+    "output": 32704,
+    "calls": 9,
+    "apiEquivalentUsd": 2.061983
+  },
+  "createdAt": "2026-12-27T22:10:02.006Z"
+}

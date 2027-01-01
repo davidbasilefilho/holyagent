@@ -1,0 +1,47 @@
+{
+  "id": "assignment-0my8ycvfx-ka3i",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "add-an-optional-setting-intents",
+  "objective": "Add an optional setting, intents.smallVersions (off by default), that keeps versions small: finished work is published instead of waiting for more. WHY: the maintainer puts too much into each patch version, so finished work waits for days; the tool should push back. The setting is personal: only the person's own config turns it on (as leftovers.enable and council.enable work), a project's config cannot turn it on for others. Its description in the settings list carries a small joke: made for the maintainer, who has trouble with scope. Where it is off, nothing changes, --ship with a version included. WHERE IT IS ON, three things: (1) work takes no version number: intent create and intent update refuse --ship <version> and still take future and whenever, also where intents.requireShip is set; Intents that already hold a version keep it and stay usable. (2) an Intent that has a finished part (an Assignment that Succeeded or was accepted, or done work recorded in its status in a way the code can already tell) refuses a new requirement in intent update; the refusal says to put the new wish in an Intent of its own and publish what is done, and that a flag lets it through once the person was told what the wait costs and still wants it (choose a clear name such as --person-insists). Rewording or removing a requirement is not adding one. (3) session start shows, in one short line, each branch beside the main line whose own oldest commit is more than a day old (branches of this clone with commits that are on no default/dev/next branch; not holyagent/state; newest few with a count of the rest), so it must be cheap: no network and at most a few git calls, only when the setting is on. TypeScript and Blood both answer these commands today: change both and keep them the same (pkg/core and pkg/runtime in TypeScript; pkg/core/blood, pkg/state, pkg/hook or where session start lives, apps/holyagent in Blood; apps/holyagent/tests compares them). Follow the nearby code of requireShip and leftovers. An older HolyAgent refuses a config with a key it does not know: that is accepted, do not solve it here. Keep it the smallest change; the wording of messages is placeholder text that the root replaces, so keep each message in one constant. Add tests only for what matters: off changes nothing, on refuses and lets through, a project config cannot turn it on. Update docs/guide/settings.md and the page on Intents in a line or two. Do not bump versions. Rules: read AGENTS.md; use the blood skill in .agents/skills/blood; make no VCS writes and no edits in .git or .holyagent; set HOLYAGENT_TELEMETRY=off for everything you run; tests use made-up HOME folders and repositories only; builds and tests through holyagent-cli lease run. End with mise run build, check, lint, fmt:check, test:blood and the tests you touched passing.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "With the setting on, versions in --ship and new requirements on an Intent with a finished part are refused with a way through, and session start names branches older than a day, the same in TypeScript and Blood.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "With the setting off or set only by a project, every output is what it was.",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "docs/guide"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ae9065081-a0c1-4b45-ad56-a71de8455bb6%3Adelegate-task%3A30b9da54-bace-4db2-a827-d114e506ccb0",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T17:00:46.509Z",
+    "finishedAt": "2026-12-29T17:14:02.585Z"
+  },
+  "result": "result: `intents.smallVersions` works the same in TypeScript and Blood, is off by default, and only the person's own config turns it on. It uses your final wording, counts only branches checked out in a work tree, and includes the new Sessions text for T3 Code.\nchanged: in `pkg/core`, `pkg/state`, `pkg/runtime` and `apps/holyagent`: the setting, both refusals, `--person-insists` and the session-start line. New files are `pkg/core/src/vcs/waiting-branches.ts`, `pkg/runtime/src/hooks/waiting-branches.ts` and `pkg/state/waiting.blood`. Also changed: `pkg/runtime/src/instructions/t3-code.md`, `docs/guide/settings.md`, `docs/guide/state.md`, `pkg/state/README.md`, and three files in `apps/holyagent/tests` (`starts.ts`, `hooks.test.ts`, `records.test.ts`). `mise run build` regenerated `apps/holyagent/t3_rules.blood` and the tracked `dist` folders of the Claude and Pi packages; their new, renamed and deleted chunk files belong in the commit.\nchecks: all ran on this work tree, with builds and tests through `lease run`.\n- `mise run build`: ran to the end; its exit code was hidden by a pipe.\n- `mise run check`, `lint`, `fmt:check` and `test:blood`: each exit 0. Lint printed only advice about `pkg/telemetry`, which I did not touch. `test:blood` passed 61 of 61.\n- `bun test` on `records.test.ts` and `hooks.test.ts`: 174 pass, 0 fail.\n- `bun test` on the related settings, Intent, CLI input, help, instruction, Pi native tool and `pkg/state` tests: 200 pass, 0 fail.\n- After these I only added one row to `pkg/state/README.md` and ran the format check again, which was clean.\n- The full test suite is left to CI. I did not run the new tests against the old code.\nblockers: none\nquestions: none\nnotes:\n- **Finished part:** this means a Succeeded Assignment of any role, so a finished review or exploration counts too. The status is free text that the code cannot read as done work, so it is not used.\n- **New requirement:** any added requirement counts, and so does a whole list that is longer than before. Goal criteria (`--criterion`, `--addition`) are not guarded.\n- **Help text:** `--person-insists` is not in the command help, so help stays as it was with the setting off. The refusal and `state.md` name it. With the setting off, the flag is accepted and does nothing.\n- **Visible with the setting off:** the settings list has the new row, and I extended the title of its Intents group to mention small versions.\n- **Hints:** I wrote the short hint under each refusal myself: \"Nothing was written. In JSON input the field is ship.\" and \"Nothing was written. In JSON input the flag is personInsists: true.\"\n- **Session-start line:** it names up to 5 branches and counts the rest. Age is the author date of the oldest commit, so a rebase does not reset it. The main line is the default branch of `origin` plus `main`, `master`, `dev` and `next`. Pi builds its session context elsewhere and does not show the line.\n- **Unreadable config:** if the person's own config has an unknown key, TypeScript treats the setting as off while Blood still reads it, as already happens with `requireShip`.\nevidence:\n1: `records.test.ts`, \"where versions stay small, work takes no version and a finished part no new wish\", passes: both languages refuse a version and a new requirement, let `--person-insists`, rewording and removal through, and keep a version already held. `hooks.test.ts` passes with equal output from both for \"a start with branches that wait, where versions stay small\", and checks the named branches, the count of the rest, and that an old branch without a work tree is not named.\n2: `records.test.ts`, \"a project alone keeps nobody's versions small\", passes: versions and new requirements go through in both languages. `hooks.test.ts` checks that a project's config alone brings no branch line, and the existing comparison cases with the setting off still pass. The only visible differences are the settings list ones in the notes.\n",
+  "createdAt": "2026-12-29T17:00:46.509Z"
+}

@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "name": "cleanup",
+  "title": "Clean and idiomatic HolyAgent",
+  "trigger": "before a stable release is published, after a rewrite or several features landed, or when the code, tests, scripts, workflows, or documents have grown",
+  "objective": "Keep only what the repository needs while behavior stays the same: what stays reads clearly as idiomatic Blood rather than translated JavaScript, and what stays in Bun (the web parts and what a host only loads as JavaScript) follows its own idioms. Supported platforms are Linux and macOS on Apple silicon; nothing is measured, kept, or added for Windows.",
+  "criteria": [
+    {
+      "text": "The code is cleaned up and what is not needed is removed: every remaining file, setting, workflow step, dependency, and compatibility path has a use that can be named, with migrations kept only until their stated deadline.",
+      "source": "user",
+      "kind": "metric",
+      "checks": [
+        "k1",
+        "k2",
+        "k3"
+      ]
+    },
+    {
+      "text": "What stays reads clearly: idiomatic Blood rather than translated JavaScript, idiomatic Bun for web parts and host-required JavaScript, nothing said twice, and no layer without a use.",
+      "source": "user",
+      "kind": "rubric",
+      "checks": [
+        "k4"
+      ]
+    },
+    {
+      "text": "Security stays at least as strong: every protection (input checks, permission limits, verified downloads, pinned versions, secrets kept to the step that needs them) is still there, or the change shows where the same protection now is.",
+      "source": "user",
+      "kind": "rubric",
+      "checks": [
+        "k7"
+      ]
+    },
+    {
+      "text": "Behavior stays the same: commands, their output and exit codes, saved records, and licenses and notices are unchanged, and the project's gate passes.",
+      "source": "addition",
+      "why": "guardrail",
+      "kind": "check",
+      "checks": [
+        "k5"
+      ]
+    },
+    {
+      "text": "No test is removed unless another test catches the same failure.",
+      "source": "addition",
+      "why": "guardrail",
+      "kind": "check",
+      "checks": [
+        "k6"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "k1",
+      "judges": "Lines of code, tests, scripts, workflows, and docs, leaving out generated files, lockfiles, and `dist`.",
+      "how": "command",
+      "command": "git ls-files -- '*.blood' '*.ts' '*.tsx' '*.js' '*.mjs' '*.sh' '*.yml' '*.toml' '*.md' ':!*.generated.*' ':!*/dist/*' | xargs cat | wc -l",
+      "cost": "Seconds."
+    },
+    {
+      "id": "k2",
+      "judges": "Unreached Blood definitions.",
+      "how": "command",
+      "command": "mise x -- blood lint --dead --entry holyagent.main",
+      "cost": "Seconds."
+    },
+    {
+      "id": "k3",
+      "judges": "Each file, setting, workflow step, dependency, and compatibility path has a use that can be named, and any migration is kept only until its stated deadline.",
+      "how": "rubric"
+    },
+    {
+      "id": "k4",
+      "judges": "Someone who did not write the code reviews the diff and finds nothing said twice, no layer without a use, Blood following `blood guide style` and `blood guide naming`, and remaining Bun code idiomatic.",
+      "how": "rubric"
+    },
+    {
+      "id": "k5",
+      "judges": "The project's gate passes.",
+      "how": "command",
+      "command": "mise run verify"
+    },
+    {
+      "id": "k6",
+      "judges": "For each removed test, the change names the test that catches the same failure.",
+      "how": "rubric"
+    },
+    {
+      "id": "k7",
+      "judges": "Someone who did not make the change reviews the diff for a protection removed, loosened, or skipped for speed, starting with workflows, scripts that publish, and code that runs what comes from outside.",
+      "how": "rubric"
+    }
+  ],
+  "levers": [
+    "JavaScript or TypeScript that the Blood program has replaced.",
+    "Code, scripts, or workflow steps for unsupported platforms (only Linux and macOS on Apple silicon are supported; Windows is not).",
+    "Unreached definitions, settings nothing reads, unused dependencies, and compatibility paths or migrations past their stated deadline.",
+    "Two parts doing the same thing, layers without a use, and code translated from JavaScript instead of idiomatic Blood.",
+    "Documents telling history instead of the present."
+  ],
+  "frozen": [
+    "Commands, their output, and their exit codes.",
+    "Saved record formats, licenses, and notices.",
+    "What the tests check."
+  ],
+  "stop": {
+    "noGain": 3
+  },
+  "record": "benchmark/history/cleanup.md",
+  "revision": 2,
+  "createdAt": "2026-12-29T02:40:06.093Z",
+  "updatedAt": "2026-12-29T18:05:19.933Z"
+}

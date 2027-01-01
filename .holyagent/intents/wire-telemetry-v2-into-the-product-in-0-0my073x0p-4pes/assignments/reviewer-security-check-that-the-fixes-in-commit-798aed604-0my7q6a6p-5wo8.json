@@ -1,0 +1,87 @@
+{
+  "id": "assignment-0my7q6a6p-5wo8",
+  "intentId": "intent-0my073x0p-4pes",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader",
+    "focus": "the telemetry sync fixes"
+  },
+  "slug": "check-that-the-fixes-in-commit-798aed604",
+  "objective": "Check that the fixes in commit 798aed604 (pull request #599) resolve the 12 blockers of assignment-0my7pebg5-1vfi, and that they add no new way for a remote or an old version to lose, replace or block a machine's telemetry records.",
+  "state": "Succeeded",
+  "scope": [
+    "The diff c5cd8787d..798aed604 under packages/runtime/src/telemetry and its tests; the rest of that folder only as far as a fix depends on it. The earlier reproductions are in /tmp/v4-review-WfFO: run them, or adapted copies, against the new code."
+  ],
+  "constraints": [
+    "Do not touch any real telemetry folder: never run an installed HolyAgent CLI, export HOLYAGENT_TELEMETRY=off in every shell, and use made-up data in new folders under the system temp area, as packages/runtime/tests/telemetry-sync-fixture.ts does",
+    "The migration must not lose anything a person already has, and its limits are a security setting",
+    "adoptFlatFiles in packages/runtime/src/telemetry/repository.ts belongs to other work: report on it, but do not ask for a change to it here",
+    "Read only: no edits in the repository and no version-control writes. Use no real person's telemetry or transcript",
+    "Run tests one file at a time at low priority and leave the full suite to CI. Start no other agent",
+    "Report as blocking only what can lose, replace or expose records, stop syncs for good without a reason shown, or break the build; by design, whoever can write to the remote can still make a sync fail with a clear reason and no loss"
+  ],
+  "criteria": [
+    {
+      "text": "Each of the 12 earlier blockers no longer reproduces; report each one as resolved or not, with the command and its output",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No record a person already has is lost or doubled by a move, a merge, keepHeld, keepOwn or an interrupted run",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The limits and refusals in limits.ts and tree.ts bound the work a hostile remote can cause, and nothing outside the known names reaches the disk or the remote",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each protection added here has a test that fails when it is removed",
+      "blocking": false,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0my7pebg5-1vfi",
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A03fbe888-d909-4c1d-a964-6e835e47617b%3Adelegate-task%3A13656cf1-9b26-4e1d-a4fb-dede1c5b564c",
+    "model": "opus",
+    "effort": "medium",
+    "tier": "heavy",
+    "kind": "reader",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-28T20:23:55.921Z",
+    "finishedAt": "2026-12-28T20:37:13.936Z"
+  },
+  "result": "result: **Do not merge yet.** Ten of the 12 earlier blockers are resolved and two only in part. The fixes also leave five ways to lose or double records, block recording, or exhaust the machine's memory. One of them, the race in blocker 1, is new in this commit.\n\nchanged: none. The work tree is clean at `b039ccb1e`, which differs from `798aed604` only in two documentation files. New reproductions are beside the earlier ones in `/tmp/v4-review-WfFO`: `f.test.ts`, `race.ts`, `move-race.ts` and `mutate2.py`.\n\nchecks:\n- `bun run check`, `bun run lint` -> exit 0 each.\n- Six telemetry test files, one at a time -> 87 pass, 0 fail. `open-intents.test.ts` and `node-runtime.test.ts`, which failed in CI before -> 11 pass, 0 fail.\n- CI on `798aed604` -> the build, `check` and every test job pass. The two \"fail\" lines (`tests`, `windows-tests`) belong to run 52378367227, which was cancelled.\n- Format check and full suite -> not run here; the full suite is left to CI.\n- The built-in `/security-review` -> not run. It reviews the session's own folder, which is another checkout that had to stay untouched.\n\nblockers:\n\n1. **Two processes that move the same day file at once double records, and can lose them** (`machine.ts:174-200`, `moveDay`; criterion 2). This is a regression for a changed machine id.\n   - **Cause:** every process now uses the same `<day>.jsonl.moving` name. Before, `moveRun` gave each process a claim name of its own. Two processes can now both read and append one claim, or one can delete or overwrite a claim the other has not joined.\n   - **Id change, 4 processes at once, 40 rounds (`race.ts`):** 20 rounds had a problem and 1,050 of 36,000 records were doubled. The previous head had 0.\n   - **Two movers beside a recorder (`move-race.ts`):** 12 of 9,026 records lost and 341 doubled. One mover alone lost and doubled none.\n   - **Likelihood:** this is a stress test, so it will be rare in real use. Nothing prevents it, though: recording also calls `ensureMachineId`, and overlapping syncs have no lock.\n   - **Fix:** rename to a name unique to the process, and take over a leftover claim by renaming it to such a name first, so that only one process gets it.\n\n2. **An interrupted sync makes a remote's deletion of this machine's records stick** (`repository.ts:1563`, `:1579`, `:1246`; criterion 2).\n   - **Cause:** `keepOwn` runs only in the process that made the merge. `finishOpenMerge` never calls it.\n   - **Result:** the remote deleted a past day. I killed the sync once between the merge and `keepOwn`, and once during a conflicted merge. Both times the next two syncs reported success, and 0 of the 2 records were left on disk or on `main`. Only Git history has them.\n   - **Fix:** write the commit from before the merge to a file under `.git`, and clear it only after `keepOwn` finishes. Run `keepOwn` from that file at the start of a sync and after `finishOpenMerge`.\n\n3. **A remote can replace a past day with a file over 16 MiB, and the own lines are gone** (`repository.ts:1351`, `keepHeld`; criterion 2).\n   - **Cause:** `keepHeld` returns early when the file on disk is too large, which is exactly the case where the remote replaced it.\n   - **Result:** two syncs succeeded with no note, and 0 of 2 own lines were left in the 17 MB file. By reading, a session file has the same gap.\n   - **Fix:** for this machine's own folder, restore the earlier copy when the merged one is over the limit, or refuse such a file in `treeProblem`.\n\n4. **A submodule entry that an older version already merged blocks recording after the upgrade** (`repository.ts:387`, `applyPatterns`, and `:1823`; criteria 2 and 3). This is the rest of earlier blocker 7.\n   - **Cause:** the old version accepts `<id>/<day>.jsonl` as a submodule and never writes it to disk. After the upgrade, `read-tree -u HEAD` writes it as a folder, before any `treeProblem` check.\n   - **Result:** the next run was not recorded. Every sync failed with \"Telemetry move failed: UnknownError: An error occurred in Effect.try\", also after the remote was repaired. By reading, this failure is outside `kept`, so `telemetry` does not show it either.\n   - **Origin:** the previous head blocked recording too, but its message named the cause (`EISDIR`).\n   - **Fix:** run `treeProblemAt` on `HEAD` before applying the patterns, and drop such entries from this machine's folder. Give `moveDay` errors their real cause, and put the move inside `kept`.\n\n5. **A small remote history can still use all memory, with no time limit** (`repository.ts:1476` and `:1553`; criterion 3). This is the rest of earlier blocker 10.\n   - **Cause:** only the tip's tree is checked. A remote can put the expanding tree in an older commit that becomes the merge base, and `git merge` then walks it.\n   - **Result:** the tips passed the check and the syncs succeeded:\n\n     | Files the old tree stands for | Time | Largest process |\n     | --- | --- | --- |\n     | 1,000,000 | 1.6 s | 922 MiB |\n     | 10,000,000 | 37.2 s | 8,268 MiB |\n\n     Each further factor of ten costs the attacker one more small Git object. I stopped there because the machine is shared.\n   - **Fix:** run `treeProblemAt` on every merge base (`git merge-base --all`) before merging, and give the merge a time limit that ends in a clear reason.\n\n**The 12 earlier blockers** (`bun test` on `a`, `b`, `c`, an adapted `d`, and `perf.ts`; all exit 0):\n\n| # | Status | What the rerun showed |\n| --- | --- | --- |\n| 1. Staggered upgrade | Resolved | `main` went from 5 records to 6; both agents hold all 6 on disk |\n| 2. CI failures | Resolved | Both files pass here, and CI passes |\n| 3. Impossible date | Resolved | Both syncs pushed |\n| 4. Cut move, then new id | Resolved | The record is under the new id and on the remote |\n| 5. Pushes what it then refuses | Resolved | With 20,500 sessions, both syncs pushed (13 s and 4 s) |\n| 6. False session wins | Resolved | \"mine kept: true\" |\n| 7. Remote stops recording | **In part** | Refused with a reason and 0 lost, but see blocker 4 |\n| 8. 1,000 small folders | Resolved | Both syncs pushed |\n| 9. Small trees that fail syncs | Resolved | `.gitignore` and encoding sync normally. A link, a file for a folder and an oversized file for today fail with a reason and no loss, as the design allows |\n| 10. Unbounded work | **In part** | An expanding tip is refused in 0.4 s and 400 machines take 2.8 s instead of 10.4 s, but see blocker 5 |\n| 11. Unknown files on disk | Resolved | Nothing from `events/run.sh` and the like. With `core.ignorecase=true`, `readme.md` and `ABCDEFABCDEF/meta.json` are still written; they are known names and are now counted |\n| 12. Untested protections | Resolved | Those that still exist each fail a test when removed |\n\nquestions: none\n\nnotes:\n- **An older version that syncs the same folder hides records (optional, recommended).** It rewrites the sparse patterns and Git takes `<id>/` files off the disk. The new version then skips `applyPatterns`, because `.git/holyagent-patterns` still matches (`repository.ts:391`). Past days stayed missing from disk through two syncs and came back only when the remote brought something new. Git and `main` kept them. Fix: apply the patterns again whenever `writeInfoFiles` had to change the file.\n- **Protections with no failing test (criterion 4).** Of 24 removed one at a time, 10 went unnoticed:\n  - `keepOwn` after a settled merge\n  - the check before a push\n  - the cut of the tree listing\n  - catching a defect in the page step\n  - the encoding attribute\n  - the room for session pages\n  - the size limit of one summary\n  - the size limit of all summaries\n  - the real-day check\n  - not counting empty folders\n\n  The real-day check and the defect catch cover each other, so removing one alone shows nothing.\n- `adoptFlatFiles` is unchanged. The earlier remark stands, by reading only: a kill between its append and its delete doubles that day.\n- Against the request: I found nothing in this diff that it does not ask for, and nothing missing beyond the blockers.\n- My largest merge-base run used about 8 GB on the shared machine for up to 37 seconds.\n\nevidence:\n1: not met. Ten of 12 are resolved; 7 and 10 are resolved in part (blockers 4 and 5). Commands and results are in the table above.\n2: not met. Blockers 1 to 4 reproduced with `race.ts`, `move-race.ts` and `f.test.ts` (F1, F2, F3, F5). Sound: 15 random mixes of old and new versions on two machines, now recording before the first sync, lost and doubled nothing, and neither did 750 records during one sync. With two overlapping syncs, none of 750 was lost.\n3: not met. Blocker 5 reproduced with `f.test.ts` (F6), and blocker 4 puts a folder on disk without the check. Sound: the limits on the tip, links and submodules at the tip, unknown names under `events/`, and commits that take only known paths.\n4: partly met (non-blocking). `mutate2.py`: 14 of 24 removed protections fail a test, 10 do not.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "The work it covers is merged, published and in daily use.",
+    "criteria": [
+      {
+        "criterion": "Each of the 12 earlier blockers no longer reproduces; report each one as resolved or not, with the command and its output",
+        "support": "not met. Ten of 12 are resolved; 7 and 10 are resolved in part (blockers 4 and 5). Commands and results are in the table above."
+      },
+      {
+        "criterion": "No record a person already has is lost or doubled by a move, a merge, keepHeld, keepOwn or an interrupted run",
+        "support": "not met. Blockers 1 to 4 reproduced with `race.ts`, `move-race.ts` and `f.test.ts` (F1, F2, F3, F5). Sound: 15 random mixes of old and new versions on two machines, now recording before the first sync, lost and doubled nothing, and neither did 750 records during one sync. With two overlapping syncs, none of 750 was lost."
+      },
+      {
+        "criterion": "The limits and refusals in limits.ts and tree.ts bound the work a hostile remote can cause, and nothing outside the known names reaches the disk or the remote",
+        "support": "not met. Blocker 5 reproduced with `f.test.ts` (F6), and blocker 4 puts a folder on disk without the check. Sound: the limits on the tip, links and submodules at the tip, unknown names under `events/`, and commits that take only known paths."
+      },
+      {
+        "criterion": "Each protection added here has a test that fails when it is removed",
+        "support": "partly met (non-blocking). `mutate2.py`: 14 of 24 removed protections fail a test, 10 do not."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T20:23:55.921Z"
+}

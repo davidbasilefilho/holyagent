@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my6f91em-2bg1",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 577,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/577",
+  "branch": "release/0.5.2/chore/needless-tests",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-27T22:30:22.558Z"
+}

@@ -1,0 +1,92 @@
+{
+  "id": "intent-0mxoogpup-luaa",
+  "slug": "extract-the-squash-reconcile-into-its",
+  "objective": "Extract the squash reconcile into its own generic repository that other people can use, with a README in the same structure as HolyAgent's; the HolyAgent migration waits until after 0.5.1.",
+  "requirements": [
+    "2026-12-15: the reconcile app should have its own repository and be generic. Its README follows the same structure as HolyAgent's.",
+    "2026-12-15: do it now, using the maintainer's Chrome if needed. HolyAgent's own migration to the new app waits until after 0.5.1.",
+    "2026-12-15: generic means that it works for other people too.",
+    "Relayed limits: do not migrate HolyAgent to the new repository or App now; never log in from a cloud browser; docs, commits and PRs in English with Conventional Commits; copy as little third-party code as possible; merging to main, publication and platform configuration changes (renaming the App, making it or the repository public) need the maintainer's yes.",
+    "Default (decided by the root): the repository is davidbasilefilho/squash-reconcile, created private with squash as the only merge method and main plus dev as its long-lived branches; the work goes in one PR from release/0.1.0/feat/action into dev. Making it public, which uses: by other owners requires, waits for the maintainer's yes.",
+    "Default (decided by the root): a composite action that installs Bun with oven-sh/setup-bun and runs its own locked code, so no third-party code is vendored; each adopter brings their own GitHub App, because an App's private key cannot be shared between owners.",
+    "2026-12-15: it has to work in organizations too, and the README covers them after checking the claims made in the channel: an org-owned App, the key and Client ID as org secrets shared with several repositories, the bypass in an org ruleset, and that the repository must be public for other accounts to call the action.",
+    "2026-12-15: the new session, if it can, also runs a hillclimb on this app to lower latency and the number of steps and raise performance, and reviews its security.",
+    "Status (2026-12-15): PR davidbasilefilho/squash-reconcile#1 (release/0.1.0/feat/action -> dev, head 9c577a8) is open and ready for review. Local gates pass (94 tests). Hillclimb result: release run 180 -> 108 ms, 25 -> 16 Git, 5 -> 2 fetch/push; five-PR run 523 -> 230 ms, 64 -> 36 Git, 18 -> 6 fetch/push, 7 -> 6 API. Both reviews closed with their findings fixed. CI did not start: GitHub reports failed account payments or a spending limit for Actions on the private repository. Next: the maintainer fixes billing or makes the repository public, then CI runs; merging into dev, the v0.1.0 tag, rulesets on main/dev and the HolyAgent migration after 0.5.1 wait for the maintainer."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "Done: the reconcile is a public action of its own (davidbasilefilho/worker-app, squash-reconcile, now v0.3.0), and this repository's reconcile workflow uses it.",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "A separate repository holds the reconcile logic as an action any repository can call with uses:, with its release and integration branches configurable",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "The README has exactly HolyAgent's README sections, in order, adapted to the new project",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "The ported logic keeps its safety checks and its tests pass in the new repository's gates",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Lower latency of a run",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "Fewer steps in a run",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c6",
+        "text": "Higher performance",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "Security of the app reviewed",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "Latency and steps are measured on fixed local scenarios (a release reconcile, and an integration run with five open pull requests that merge cleanly) by wall time, Git subprocesses, network round trips (fetch and push) and GitHub API calls, plus the action's own steps",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c9",
+        "text": "All existing tests and every safety guard keep passing; no change weakens a check to gain speed",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 9,
+    "assumptions": [
+      "Others cannot share the maintainer's App private key, so each adopter creates their own GitHub App with the documented permissions; a hosted App service is out of scope."
+    ],
+    "baseline": {
+      "summary": "bench/run.ts in squash-reconcile, 5 trials, local bare remote: release reconcile median 180 ms, 25 Git commands, 5 fetch/push round trips, 1 API call; integration run with 5 open PRs median 523 ms, 64 Git commands, 18 round trips, 7 API calls. The action has 3 steps (setup-bun, bun install, run).",
+      "evidence": "bench/run.ts",
+      "revision": 2,
+      "at": "2026-12-15T12:41:59.606Z"
+    }
+  },
+  "createdAt": "2026-12-15T12:28:26.209Z"
+}

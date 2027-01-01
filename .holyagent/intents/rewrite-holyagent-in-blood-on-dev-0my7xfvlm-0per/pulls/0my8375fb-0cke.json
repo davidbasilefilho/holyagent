@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my8375fb-0cke",
+  "intentId": "intent-0my7xfvlm-0per",
+  "number": 626,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/626",
+  "branch": "release/0.5.3/perf/start-blood-hooks",
+  "base": "blood",
+  "created": true,
+  "recordedAt": "2026-12-29T02:28:31.415Z"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my98wp15-39o0",
+  "slug": "agents-keep-a-mistake-from-reaching-the",
+  "objective": "Agents keep a mistake from reaching the person's desktop, and correct exactly what was objected to",
+  "requirements": [
+    "Seen: a measured run used another tool's screen inside the person's desktop session with no memory limit, though the project has its own; stopping it left a child program alive, which took the memory and the desktop with it.",
+    "Seen: after the tools came back from a sudden loss, the next command was the same heavy work again, before finding out what had happened.",
+    "Seen: an objection was answered with a new idea nobody asked for, then with the opposite extreme, then with a question already answered.",
+    "The root text and the specialists' text cover these as general facts, written again whole in the clean room."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The root and specialist texts cover it since 0.6.10 (pull request 669). Three recorded requests were run with the old and the new text and came out right. Left: see over the next days that corrections are taken as meant.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:56:07.481Z"
+}

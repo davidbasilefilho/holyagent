@@ -1,0 +1,23 @@
+{
+  "id": "intent-0my8y0wru-mecx",
+  "slug": "an-optional-setting-that-keeps-versions",
+  "objective": "An optional setting that keeps versions small, so finished work is published instead of waiting for more",
+  "requirements": [
+    "2026-12-29, the maintainer: it is optional and off by default, since other people may not want it.",
+    "Its description carries a small joke: made for the maintainer, who has trouble with scope.",
+    "Where it is on: work takes no version number; an Intent with a finished part refuses a new requirement unless the person insisted after hearing what the wait costs; a branch beside the main line for more than a day is shown at session start. Where it is off, everything stays as it is today, --ship with a version included.",
+    "The daily job that opens a release belongs to the repositories of the maintainer and is not distributed with HolyAgent."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: the setting intents.smallVersions is there, off by default.",
+  "ship": "whenever",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "It holds for all repositories of the person who turns it on, and a project cannot turn it on for others."
+    ]
+  },
+  "createdAt": "2026-12-29T16:51:28.362Z"
+}

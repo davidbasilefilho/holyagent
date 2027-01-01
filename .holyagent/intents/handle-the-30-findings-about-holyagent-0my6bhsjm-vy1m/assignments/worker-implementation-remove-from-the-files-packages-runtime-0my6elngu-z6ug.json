@@ -1,0 +1,142 @@
+{
+  "id": "assignment-0my6elngu-z6ug",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "remover of tests that catch nothing",
+    "kind": "writer",
+    "focus": "runtime setup"
+  },
+  "slug": "remove-from-the-files-packages-runtime",
+  "objective": "Remove from the files packages/runtime/tests/setup*.test.ts every test that catches nothing worth its cost, so that the suite holds only what protects the program. The suite has 379 files and 123,514 lines, more than the source it tests, and the maintainer has asked several times for the needless ones to go. A test is there to catch a break that would matter and that nothing else here would show: not the type-check, the lint, the build (which compares the generated files) or another test. Whoever changes the code later has to run it, read it and repair it. Judge each test by the break it would catch and by whether someone would care, and merge the ones that check one behavior value by value.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "The machine is in use. Run tests one file group at a time as `systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 -- nice -n 19 bun test --timeout 30000 <files>`, with LC_ALL=C and MISE_TRUSTED_CONFIG_PATHS set to the work tree. The full suite runs in CI.",
+    "scripts/codex-cloud-install.test.ts and the npm pack test of packages/integrations/pi/tests/scoped-skills.test.ts fail for local reasons only. A failure that was there before is not yours.",
+    "Leave scripts/os-sensitive-tests.txt, scripts/test-timings.json and other files that several writers would touch to the root, and name in the report what they need."
+  ],
+  "criteria": [
+    {
+      "text": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+      "blocking": true,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "The final run of the changed test files"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/tests/setup-browse-public.test.ts",
+    "packages/runtime/tests/setup-browse-terminal.test.ts",
+    "packages/runtime/tests/setup-browse.test.ts",
+    "packages/runtime/tests/setup-browser-default-windows.test.ts",
+    "packages/runtime/tests/setup-browser-discovery.test.ts",
+    "packages/runtime/tests/setup-capabilities.test.ts",
+    "packages/runtime/tests/setup-channel.test.ts",
+    "packages/runtime/tests/setup-check.test.ts",
+    "packages/runtime/tests/setup-chromium.test.ts",
+    "packages/runtime/tests/setup-cli.test.ts",
+    "packages/runtime/tests/setup-cloud.test.ts",
+    "packages/runtime/tests/setup-codex-browser-handoff.test.ts",
+    "packages/runtime/tests/setup-codex-cloud-route.test.ts",
+    "packages/runtime/tests/setup-codex-cloud.test.ts",
+    "packages/runtime/tests/setup-codex-host.test.ts",
+    "packages/runtime/tests/setup-codex-instruction-options.test.ts",
+    "packages/runtime/tests/setup-codex-managed-conflicts.test.ts",
+    "packages/runtime/tests/setup-codex-marketplace-upgrade.test.ts",
+    "packages/runtime/tests/setup-codex-tui-profile.test.ts",
+    "packages/runtime/tests/setup-context7.test.ts",
+    "packages/runtime/tests/setup-ctx7-anonymous.test.ts",
+    "packages/runtime/tests/setup-device-toolchains.test.ts",
+    "packages/runtime/tests/setup-files.test.ts",
+    "packages/runtime/tests/setup-fixture.ts",
+    "packages/runtime/tests/setup-form.test.ts",
+    "packages/runtime/tests/setup-integration-off.test.ts",
+    "packages/runtime/tests/setup-pi-launchers.test.ts",
+    "packages/runtime/tests/setup-pi-registration.test.ts",
+    "packages/runtime/tests/setup-pi-settings.test.ts",
+    "packages/runtime/tests/setup-pi.test.ts",
+    "packages/runtime/tests/setup-progress.test.ts",
+    "packages/runtime/tests/setup-schedule.test.ts",
+    "packages/runtime/tests/setup-scope.test.ts",
+    "packages/runtime/tests/setup-status.test.ts",
+    "packages/runtime/tests/setup-t3-choice.test.ts",
+    "packages/runtime/tests/setup-t3-no-clobber.test.ts",
+    "packages/runtime/tests/setup-t3-settings.test.ts",
+    "packages/runtime/tests/setup-telemetry.test.ts",
+    "packages/runtime/tests/setup-tui-capabilities.test.ts",
+    "packages/runtime/tests/setup-tui-cli.test.ts",
+    "packages/runtime/tests/setup-tui-entry.test.ts",
+    "packages/runtime/tests/setup-tui-harness.ts",
+    "packages/runtime/tests/setup-tui-load.test.ts",
+    "packages/runtime/tests/setup-tui-session.test.ts",
+    "packages/runtime/tests/setup-tui-theme.test.ts",
+    "packages/runtime/tests/setup-tui.test.ts",
+    "packages/runtime/tests/setup.test.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "aa52bf6e0f5a7b14a",
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:12:11.406Z",
+    "finishedAt": "2026-12-27T22:21:53.906Z"
+  },
+  "result": "result: The `setup*.test.ts` suite went from 868 to 588 test definitions (280 fewer) and from 23,493 to 18,302 lines. One remaining test fails here, and its original version fails here too.\n\nchanged (all under `packages/runtime/tests/`):\n- Deleted whole: `setup-tui-theme.test.ts`. Its one kept test, a terminal that stays silent about its background, moved to `setup-tui-entry.test.ts`.\n- Edited helper: `setup-tui-harness.ts`, 274 to 230 lines. I dropped the options and methods only removed tests used, such as `spanListing`, `wheel`, `resize` and `background`.\n- Edited tests:\n  - `setup.test.ts`\n  - `setup-{browse-public,browse-terminal,browse,browser-default-windows,browser-discovery,capabilities,channel,check,chromium,cli,cloud}.test.ts`\n  - `setup-{codex-browser-handoff,codex-cloud-route,codex-cloud,codex-host,codex-instruction-options,codex-marketplace-upgrade,codex-tui-profile,context7,ctx7-anonymous,device-toolchains,files}.test.ts`\n  - `setup-{integration-off,pi-launchers,pi-registration,pi-settings,pi,schedule,scope,status,t3-choice,t3-settings,telemetry}.test.ts`\n  - `setup-{tui-capabilities,tui-cli,tui-entry,tui-load,tui-session,tui}.test.ts`\n- Judged and left as they were: `setup-{codex-managed-conflicts,form,progress,t3-no-clobber}.test.ts` and `setup-fixture.ts`.\n\nchecks:\n- `bun check` -> 0, no type errors in 1,050 files.\n- `bun lint` -> 0.\n- `bun fmt --check` -> 0. It ran on the owned files, and again on `setup-files.test.ts` after its last edit.\n- All 45 remaining `setup*.test.ts` files, in 8 groups with the prescribed `systemd-run` command -> 733 cases run, 1 failure, 3 skipped. Seven groups exit 0 and the first exits 1.\n- `setup-files.test.ts` rerun after its last edit -> 0, 8 pass.\n- `bun test scripts/source-policy.test.ts` -> 1, 6 pass and 1 fail. It still lists `packages/integrations/pi/tests/contract.test.ts` and `pi.test.ts` as starting processes, and they no longer do. Those files are outside my ownership.\n- `mise run build` not run, because no source changed. The build, the full suite and the Windows and macOS runs are left to CI.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Existing failure in this environment:** \"named Codex opens the official store if needed only after reviewed apply and terminal restore\" in `setup-browse-public.test.ts`. It finds the system's installed browser instead of its fixture. The unmodified file from HEAD fails at the same line.\n- **Shared files for the root:**\n  - `scripts/test-timings.json` line 75 still names the deleted `setup-tui-theme.test.ts`.\n  - `scripts/os-sensitive-tests.txt` and `.oxlintrc.json` need nothing from this work.\n  - `scripts/source-policy.test.ts` needs its two Pi entries removed once that writer's work is final.\n  - `benchmark/history/baseline-2026-12-19.json` also names the deleted file, but it is a historical record.\n- **Kept on purpose:** the submodule test in `setup-scope.test.ts`. It protects against writing personal settings into a committed submodule, and removing it would also need edits to `.oxlintrc.json` and the source policy.\n- **Environment-gated tests:** four native Codex tests ran only with `HOLYAGENT_TEST_CODEX` or `HOLYAGENT_TEST_CODEX_ROOT_ONLY_CATALOG` set, which no workflow does. They are gone, so nothing in the suite runs a real Codex binary for those paths, as was already true in CI.\n- **Changed tests that stay:**\n  - The `install` alias test now compares only help and a refusal.\n  - `-f` and `--force` share one test.\n  - The Codex relink table lost its two development-build layouts.\n  - The Codex ZIP test no longer pins skill wording.\n  - The git-instructions test no longer pins counts.\n  - The browser-use menu test runs at one width and checks no colour.\n\nevidence:\n1: Every test in the 46 test files was judged. A script and lint then cleared the empty `describe` blocks, unused imports, constants and helpers the removals left (`bun lint` -> 0).\n2: What still shows each removed group's break, or why nobody would care. The cover comes from reading the tests; I did not break the source to prove it.\n- **User settings overwritten:** `setup.test.ts` keeps \"never changes a user setting that is already set\", the keep-effort test and the missing-agent test. `setup-scope.test.ts` keeps the `--undo` tests for changed and unrecorded values. `setup-t3-settings.test.ts` keeps the \"key the user set stays\", concurrent-save, restore and undo tests.\n- **File permissions:** the removed Pi settings test was the only one I found checking that a rewrite keeps a file's mode. That check is now in `setup-files.test.ts`. I did not see it fail against broken code.\n- **Wrong scope or committed files:** the tests for a tracked local file, a folder that is not a work tree, a git that cannot answer, a nested repository, a submodule and symlinks all stay. The rarer identity cases, such as another letter case or a hard link, are no longer tested.\n- **Telemetry leaking or being shared:** the tests for a refused remote-independent choice stay: `--telemetry-remote none`, a non-private repository never being offered, creating only a private repository, and declining to share. The setup-level test that a bad remote URL is refused stays too.\n- **Harness or system support:** Pi host probing, Codex versions and missing commands, marketplace ownership and concurrent edits, the Windows SDK ZIP import, Windows browser discovery and the cloud exit-0 test all stay.\n- **Security of the installed interface:** the tests for cache folder ownership, permissions, links, the lock contents and terminal escape sequences stay in `setup-tui-load.test.ts`.\n- **Dry runs, refused flag values and on/off spellings:** one test per behaviour stays instead of one per flag.\n- **Old compaction window migration:** the tests that keep a user's own value stay. Failing to remove the old recorded value loses nothing.\n- **Interface look (contrast, palettes, wrapping, scroll counters, glyph tables):** no longer tested. A break is cosmetic and visible at once. ASCII output, 40 columns, cancel, review before apply, and mouse use stay covered.\n3: `git status` shows only test files and `setup-tui-harness.ts` changed within my ownership. Other changes in the tree belong to other writers. The remaining tests pass except the machine-dependent one in the notes.\n4: Lines went from 23,493 to 18,302 and test definitions from 868 to 588. One file was deleted whole. The kinds removed are:\n- behaviour another test already covers\n- exact wording and counts\n- one test per flag for the same dry run or refusal\n- environment-gated tests that never run\n- interface look\n- clean-up of retired versions that loses nothing\n\nThe final run of the changed test files: 733 cases across 45 files, 1 failure that also occurs on HEAD, 3 skipped. `setup-files.test.ts` was rerun after its last edit with 8 passing. The log is `/tmp/tests.log`.",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Report read with its checks; the shared lists and the whole-tree checks are the root's next step",
+    "criteria": [
+      {
+        "criterion": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+        "support": "Every test in the 46 test files was judged. A script and lint then cleared the empty `describe` blocks, unused imports, constants and helpers the removals left (`bun lint` -> 0)."
+      },
+      {
+        "criterion": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+        "support": "What still shows each removed group's break, or why nobody would care. The cover comes from reading the tests; I did not break the source to prove it."
+      },
+      {
+        "criterion": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+        "support": "`git status` shows only test files and `setup-tui-harness.ts` changed within my ownership. Other changes in the tree belong to other writers. The remaining tests pass except the machine-dependent one in the notes."
+      },
+      {
+        "criterion": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+        "support": "Lines went from 23,493 to 18,302 and test definitions from 868 to 588. One file was deleted whole. The kinds removed are:"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The final run of the changed test files",
+        "support": "733 cases across 45 files, 1 failure that also occurs on HEAD, 3 skipped. `setup-files.test.ts` was rerun after its last edit with 8 passing. The log is `/tmp/tests.log`."
+      }
+    ]
+  },
+  "usage": {
+    "input": 72,
+    "cacheRead": 5920215,
+    "cacheWrite": 558335,
+    "output": 42195,
+    "calls": 36,
+    "apiEquivalentUsd": 6.494911
+  },
+  "createdAt": "2026-12-27T22:12:11.406Z"
+}

@@ -1,0 +1,67 @@
+{
+  "id": "assignment-0my92j6zs-j4ug",
+  "intentId": "intent-0my91z6f3-ttwt",
+  "intentRevision": 1,
+  "roleTask": "Worker.mechanical",
+  "role": {
+    "name": "mechanical worker",
+    "kind": "writer"
+  },
+  "slug": "a-specialist-that-t3-code-opens-gets-a",
+  "objective": "A specialist that T3 Code opens gets a prompt of one line, the role line (`Role: … Assignment: …`), and the hook that already tells it so and which rules to follow gives it the brief too. Today the prompt also carries the brief command, the records folder and the rules file, and the brief repeats rules the specialist has: together they cost tokens on every launch and bury what matters.\n\nThe hook has to find the brief when the thread starts in another project's folder, so dispatch notes on this machine where the brief and records of the Assignment are. After a resume or a compaction the thread gets the brief again. The longer prompt stays only where no HolyAgent hook will run: Codex, and a provider without the plugin. Launches made by older versions, with the longer prompt, are still understood. Native subagents outside T3 Code keep reading the brief from its file.\n\nThe brief becomes: the role line; `Intent: <id>`; the objective; the work tree and branch in one short sentence that still says to stay in it; the T3 Code worktree exception, shortened; the paths it may write only when another writer runs in the same work tree; then criteria, evidence and the other sections as today. The paragraph about checks and the closing one about `evidence:` go away, because specialist.md has both. Leave instructions and dist alone.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Tests at the dispatch command and at the Claude Code and Antigravity hooks show the one-line prompt, the brief arriving through the hook from another project's folder and after a resume, and the longer prompt where no hook runs",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Blood and JavaScript programs print the same",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/core",
+    "pkg/state",
+    "pkg/route",
+    "pkg/runtime/src",
+    "pkg/runtime/tests",
+    "pkg/integrations/claude/tests",
+    "apps/holyagent"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3A7e084173-8853-4562-bd44-22c8c2211a3e",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "light",
+    "kind": "writer",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-29T18:57:39.880Z",
+    "finishedAt": "2026-12-29T19:08:07.891Z"
+  },
+  "result": "result: T3 Code specialists on Claude Code and plugin-installed Antigravity now get a one-line role prompt and receive the brief (and self-record on the Assignment) through SessionStart/UserPromptSubmit on Claude Code and SessionStart on Antigravity, with the Work tree line included only when the thread starts in another folder, and both Blood and TypeScript emit the shortened brief (Intent line, shortened Work tree and T3 exception, ownership paths only when another writer shares the work tree, no standing checks or closing evidence paragraphs).\nchanged: pkg/core/src/domain/t3.ts, pkg/core/src/state/delivery.ts, pkg/core/src/api/report.ts, pkg/core/src/api/assignment.ts, pkg/runtime/src/cli/t3-child.ts, pkg/runtime/src/cli/root-rules-hook.ts, pkg/runtime/src/cli/hook.ts, pkg/runtime/src/cli/agy-session-hook.ts, pkg/state/readiness.blood, pkg/core/blood/brief.blood, pkg/core/blood/dispatch.blood, apps/holyagent/command.blood, apps/holyagent/sessions.blood, apps/holyagent/dispatch_commands.blood, apps/holyagent/session_start.blood, pkg/runtime/tests/assignment-work-tree.test.ts, pkg/runtime/tests/cli.test.ts, pkg/runtime/tests/cli/brief.test.ts, pkg/runtime/tests/t3-specialist.test.ts, apps/holyagent/tests/dispatch.test.ts\nchecks: bunx --no-install mise run check (exit 0: blood check ok, bun check 0 errors across 1,082 files); bunx --no-install mise run lint (exit 0: blood lint had only pre-existing large_copy_struct advice in pkg/telemetry/, bun lint 0 problems across 1,098 files); bun fmt --no-script on 4 modified TS files (exit 0); bun test pkg/runtime/tests/cli/brief.test.ts pkg/runtime/tests/cli.test.ts pkg/runtime/tests/assignment-work-tree.test.ts pkg/runtime/tests/t3-specialist.test.ts (exit 0: 64 pass, 0 fail); bun test apps/holyagent/tests/dispatch.test.ts (exit 0: 6 pass, 0 fail, Blood vs JS parity); bun test apps/holyagent/tests/hooks.test.ts -t \"specialist|thread another\" (exit 0: 5 pass, 0 fail, Blood vs JS parity); bun test pkg/runtime/tests/cli/report.test.ts pkg/runtime/tests/host.test.ts pkg/runtime/tests/host-launch.test.ts pkg/runtime/tests/dispatch-decides.test.ts pkg/runtime/tests/dispatch-many.test.ts pkg/runtime/tests/council-command.test.ts (exit 0: 41 pass, 0 fail); bun test pkg/integrations/agy/tests/plugin.test.ts (exit 0: 17 pass, 0 fail). Full suite and dist rebuild left to CI / root.\nblockers: none\nquestions: none\nnotes: Did not touch instructions or dist as instructed; pkg/runtime/src/instructions/shared/root.md and pkg/runtime/src/instructions/shared/skills/instruction-writing/SKILL.md were already modified in the work tree before this task. Because dist/ was left untouched, apps/holyagent/tests/hooks.test.ts compared Blood against the previously built JS bundle in dist/, which passes for existing cases without a dispatch note; rebuilding dist/ will be needed before adding a Blood-vs-JS hook test that expects the new brief delivery in hooks.test.ts. Nothing new depends on PreToolUse, PostToolUse, agent-launch, stop-reminder, or agy-stop.\nevidence:\n1: pkg/runtime/tests/t3-specialist.test.ts (64/64 pass across brief, cli, assignment-work-tree, t3-specialist tests) tests the one-line prompt on Claude Code and plugin-installed agy, brief delivery via Claude Code UserPromptSubmit and SessionStart (compact/resume) and agy SessionStart both from the Assignment's work tree (Work tree line omitted) and from another project's folder (Work tree line included), self-recording on the Assignment without agent-launch while preserving richer agent-launch metadata, and the longer prompt on Codex and Pi (and agy without the plugin).\n2: apps/holyagent/tests/dispatch.test.ts (exit 0, 6 pass, 0 fail) and apps/holyagent/tests/hooks.test.ts -t \"specialist|thread another\" (exit 0, 5 pass, 0 fail) compare Blood and JavaScript outputs and brief files for equality, asserting one-line prompts for agy (with plugin) and Claude and longer prompts for Codex and unknown provider grok.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Report read; one-line prompt, delivery by hook and parity shown by tests; the live check follows after install",
+    "criteria": [
+      {
+        "criterion": "Tests at the dispatch command and at the Claude Code and Antigravity hooks show the one-line prompt, the brief arriving through the hook from another project's folder and after a resume, and the longer prompt where no hook runs",
+        "support": "pkg/runtime/tests/t3-specialist.test.ts (64/64 pass across brief, cli, assignment-work-tree, t3-specialist tests) tests the one-line prompt on Claude Code and plugin-installed agy, brief delivery via Claude Code UserPromptSubmit and SessionStart (compact/resume) and agy SessionStart both from the Assignment's work tree (Work tree line omitted) and from another project's folder (Work tree line included), self-recording on the Assignment without agent-launch while preserving richer agent-launch metadata, and the longer prompt on Codex and Pi (and agy without the plugin)."
+      },
+      {
+        "criterion": "The Blood and JavaScript programs print the same",
+        "support": "apps/holyagent/tests/dispatch.test.ts (exit 0, 6 pass, 0 fail) and apps/holyagent/tests/hooks.test.ts -t \"specialist|thread another\" (exit 0, 5 pass, 0 fail) compare Blood and JavaScript outputs and brief files for equality, asserting one-line prompts for agy (with plugin) and Claude and longer prompts for Codex and unknown provider grok."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T18:57:39.880Z"
+}

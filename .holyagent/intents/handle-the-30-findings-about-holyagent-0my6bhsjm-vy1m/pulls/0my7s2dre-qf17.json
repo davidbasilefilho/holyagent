@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7s2dre-qf17",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 605,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/605",
+  "branch": "release/0.5.2/fix/windows-acl-wait",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-28T21:16:53.163Z"
+}

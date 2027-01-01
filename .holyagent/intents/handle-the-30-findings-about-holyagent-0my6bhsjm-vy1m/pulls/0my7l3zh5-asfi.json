@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7l3zh5-asfi",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 587,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/587",
+  "branch": "release/0.5.2/fix/memory-temp",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-28T18:02:10.649Z"
+}

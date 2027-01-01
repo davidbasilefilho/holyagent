@@ -1,0 +1,115 @@
+{
+  "id": "assignment-0mxvyw27u-kp0f",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "intentRevision": 32,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "benchmark engineer",
+    "kind": "writer",
+    "focus": "accessibility scans"
+  },
+  "slug": "add-accessibility-scans-to-the-design",
+  "objective": "Add accessibility scans to the design benchmark's web capture with @axe-core/playwright (unless a more modern maintained library does the same job better), including the target-size rule that covers mobile touch targets, so each round's results carry the scan findings for both conditions.",
+  "state": "Succeeded",
+  "scope": [
+    "First check whether a more modern maintained alternative to @axe-core/playwright exists for automated accessibility scanning in Playwright (read primary sources: the Playwright accessibility-testing docs, the axe-core and candidate project pages); @axe-core/playwright is accepted if there is no more modern dependency. Report what you compared and pick.",
+    "Run the scan in the web capture (scripts/benchmark/types/web/capture.ts and related code) on each captured page and state the capture already drives, at desktop and mobile viewports, with axe-core's target-size rule enabled for the mobile viewport; store the findings with the round's artifacts in the existing result format, and surface a count per condition where the round summary or judge input already lists measurements (see docs/benchmark.md).",
+    "Add the dependency to the right package.json as a zeroed-caret devDependency per AGENTS.md Dependencies and refresh bun.lock with bun install; do not hand-edit bun.lock.",
+    "Tests with a tiny local page served on a random port show a violation is reported and a clean page reports none; document the scan in docs/benchmark.md."
+  ],
+  "constraints": [
+    "Requirement: PRs merge into dev when merge ready; merging dev into main, publishing and pushing to a base branch wait for the maintainer's yes.",
+    "Standing rule: validation runs in CI; locally run only the targeted tests of what you changed, never the full suite.",
+    "Follow AGENTS.md (code rules, requirements skill for instruction changes, JSDoc, Effect, Schema, behavior-phrase tests with real objects).",
+    "Make no version-control writes (no commit, branch, push, stash or checkout) and no edits under .git/ or .holyagent/; report changed paths.",
+    "Decided: if there is no more modern dependency, this one may be used.",
+    "Do not build any browser-use integration: the maintainer wants it proposed first.",
+    "Chromium and Playwright are preinstalled; do not run playwright install."
+  ],
+  "criteria": [
+    {
+      "text": "The web capture runs the chosen accessibility scan at desktop and mobile viewports with the target-size rule on mobile, and stores findings with the round artifacts",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The choice of library is justified from primary sources against at least one alternative",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Tests on a local page show a violation found and a clean page clean; bun check, bun lint and bun fmt --check pass on changed files",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The dependency is a zeroed caret with bun.lock refreshed by bun install, and docs/benchmark.md describes the scan",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "scripts/benchmark",
+    "docs/benchmark.md",
+    "package.json",
+    "bun.lock",
+    "packages/designbench"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a834894799173df0c",
+    "model": "sonnet",
+    "effort": "xhigh",
+    "tier": "default",
+    "kind": "writer",
+    "startedAt": "2026-12-20T14:54:41.466Z",
+    "finishedAt": "2026-12-20T15:11:13.222Z"
+  },
+  "result": "result: The web capture runs axe at 375, 768 and 1280 px and after the interaction, with target-size on at 375 px; every scan is stored under accessibility in capture.json and counted per condition in the comparison; the gate keeps its rounds 1-3 strictness.\nevidence:\n1: scanPage, photograph (15 loaded scans) and interact (5 interacted scans) in scripts/benchmark/capture.ts; capture.test.ts asserts 20 scans with targetSize only at 375 px; 124 targeted tests pass.\n2: @axe-core/playwright 4.14.1 compared with Siteimprove Alfa, IBM accessibility-checker, Lighthouse, Pa11y and axe-playwright from Playwright docs, npm metadata and rule sources.\n3: local-page tests on a random port: broken page reports image-alt and target-size at 375 px, clean page none; gate tests show target-size-only and interacted-only findings leave it passing; check, lint and fmt pass.\n4: @axe-core/playwright ^4.0.0 already declared; bun.lock unchanged at 4.14.1; docs/benchmark.md \"The axe scan\" describes it.\nchecks-run: targeted bun test 124 pass; bun check, lint and fmt --check exit 0; full suite left to CI.\nchanged-paths: scripts/benchmark/{schema,capture,compare,testing}.ts, their tests, docs/benchmark.md\n",
+  "acceptance": {
+    "revision": 32,
+    "rationale": "Every criterion evidenced; gate kept comparable at the root's request",
+    "criteria": [
+      {
+        "criterion": "The web capture runs the chosen accessibility scan at desktop and mobile viewports with the target-size rule on mobile, and stores findings with the round artifacts",
+        "support": "scanPage, photograph (15 loaded scans) and interact (5 interacted scans) in scripts/benchmark/capture.ts; capture.test.ts asserts 20 scans with targetSize only at 375 px; 124 targeted tests pass."
+      },
+      {
+        "criterion": "The choice of library is justified from primary sources against at least one alternative",
+        "support": "@axe-core/playwright 4.14.1 compared with Siteimprove Alfa, IBM accessibility-checker, Lighthouse, Pa11y and axe-playwright from Playwright docs, npm metadata and rule sources."
+      },
+      {
+        "criterion": "Tests on a local page show a violation found and a clean page clean; bun check, bun lint and bun fmt --check pass on changed files",
+        "support": "local-page tests on a random port: broken page reports image-alt and target-size at 375 px, clean page none; gate tests show target-size-only and interacted-only findings leave it passing; check, lint and fmt pass."
+      },
+      {
+        "criterion": "The dependency is a zeroed caret with bun.lock refreshed by bun install, and docs/benchmark.md describes the scan",
+        "support": "@axe-core/playwright ^4.0.0 already declared; bun.lock unchanged at 4.14.1; docs/benchmark.md \"The axe scan\" describes it."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "targeted bun test 124 pass; bun check, lint and fmt --check exit 0; full suite left to CI."
+      },
+      {
+        "label": "changed-paths",
+        "support": "scripts/benchmark/{schema,capture,compare,testing}.ts, their tests, docs/benchmark.md"
+      }
+    ]
+  },
+  "usage": {
+    "input": 166,
+    "cacheRead": 12795219,
+    "cacheWrite": 232314,
+    "output": 73316,
+    "calls": 81,
+    "apiEquivalentUsd": 2.94227
+  },
+  "createdAt": "2026-12-20T14:54:41.466Z"
+}

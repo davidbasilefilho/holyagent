@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0my8xexaa-6i61",
+  "intentId": "intent-0my2gh640-dcfw",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "start-moving-the-setup-of-holyagent-to",
+  "objective": "Start moving the setup of HolyAgent to Blood, first stage: the engine that every host uses, with Claude Code as the first host on it. Codex, agy and Pi follow as their own pieces in parallel right after, so what they need has to be shared and easy to add to; the interactive screens (pkg/runtime/src/setup/tui) come last and stay in TypeScript for now, as do all other hosts.\nWhy: the whole program goes to Blood, and the headless mode is built on this engine. That mode is one command that sets up every supported agent found on a machine without asking anything, for systems such as T3 OS and t1omarchy, run over SSH or by their own setup. Shape the engine so this is only a loop over the hosts: detect, make a plan of changes, show it, apply it, undo it, status, doctor, each a function without a terminal or a question. Questions belong to the one who calls.\nScope now: reading and writing settings of HolyAgent ('settings show|get|set|unset' with its scopes, user-only keys and checks; pkg/core/src/setup/settings.ts, scope.ts, pkg/runtime/src/cli/settings.ts); edits of a person's JSON and TOML files that keep comments, order, unknown keys and links and are atomic; the record of what was changed so undo gives back exactly what was there (record.ts, json-file.ts, atomic-file.ts); and setup, status, undo and the doctor's part for Claude Code (find them from pkg/runtime/src/cli/setup.ts). Records written by older versions still undo. The catalogue of settings keeps one source. Same words, exit codes and --json output as today, compared in tests with the TypeScript while both exist; then the TypeScript that nobody else uses goes. Pi's tools and the other hosts keep working.\nIf all of it is too much for one change that can be reviewed, finish 'settings' and the file edits whole, then the Claude Code host, and say where you stopped; never leave a half in use.\nAnother specialist writes pkg/machine at the same time in another work tree (what the machine has: browsers, tools, a screen); do not move those files (pkg/core/src/setup/browser-discovery.ts, chromium.ts, device-toolchains.ts, capabilities.ts, package-runner.ts, check.ts, browse*.ts).\nFacts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood, the guides it names, and AGENTS.md; write Blood's own idioms, not translated JavaScript, as pkg/usage, pkg/leftovers and pkg/state do; small files with one concern, and look for what can be left out before moving it. A new tagged error is also listed in pkg/runtime/src/telemetry/errors.ts, every new command is classified in CAPABILITIES of pkg/runtime/src/native/catalog.ts, and tests that depend on the system are listed in scripts/os-sensitive-tests.txt; at the end run 'bun test --timeout 60000 scripts pkg/runtime/tests/telemetry-error.test.ts pkg/integrations/pi/tests/native-direct.test.ts' besides the related tests. HOLYAGENT_TELEMETRY=off; tests only with made-up HOME and config folders, never the real settings of this machine; heavy work through 'holyagent-cli lease run', few processes at once. Generated files only by 'mise run build'. Linux and macOS on Apple silicon only. No version control writes. Report briefly: what is done, what is left and what the next steps need.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "settings and the Claude Code setup in Blood give the same files, output and exit codes as the TypeScript on made-up homes, with comments, links, unknown keys and broken files among them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A stop at any point leaves each file whole, undo gives back what was there also from records of older versions, and the other hosts work as before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Types, lint, Blood tests, and the setup, settings, doctor, command and policy tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ae9065081-a0c1-4b45-ad56-a71de8455bb6%3Adelegate-task%3A50737b4f-e6d1-4d21-bb00-b21ee6efaf89",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T16:34:22.594Z",
+    "finishedAt": "2026-12-29T16:58:35.741Z"
+  },
+  "result": "result: partial. The settings commands and the safe editing of a person's JSON files now run in Blood, tested and whole. The Claude Code setup is not started. It is about 5,000 lines of TypeScript, too much to review in the same change, so I stopped at the point the brief allows. Nothing is half in use.\n\nchanged:\n- `pkg/setup` (new):\n  - `document.blood` reads and replaces one JSON file: whole or not at all, through links, keeping permissions, key order and unknown keys, and only if nobody changed it meanwhile. It knows nothing about settings, so any host can use it.\n  - `config.blood`, `setting.blood` and `rule.blood` hold the settings, which value counts, and the checks. None of them asks, prints or needs a terminal.\n  - It also has a README and Blood tests.\n- `pkg/setup/catalogue.blood` is generated by the new `pkg/runtime/scripts/settings-catalogue.ts`, added to `mise run build`. The TypeScript schema stays the only source. The build stops if the schema gains a kind of check that Blood does not have.\n- `apps/holyagent/settings_commands.blood` answers `holyagent-cli settings` (bare, help, list, get, set, unset).\n- `pkg/runtime/src/cli/settings.ts` exports its menu and help for the generator. The words are unchanged.\n- `apps/holyagent/tests/settings.test.ts` compares both versions, and is listed in `scripts/os-sensitive-tests.txt`.\n- `docs/maintain/aot-builds.md` is updated, and the plugin files are regenerated with `mise run build`.\n\nchecks:\n- `mise run check`, `lint`, `fmt:check` and `test:blood` pass (45 Blood tests).\n- Settings, doctor, command and policy tests, most setup tests, all of `scripts`, `telemetry-error` and `native-direct`: 1215 pass, 7 skipped, 0 fail.\n- `pkg/integrations/claude/tests` and `apps/holyagent/tests`: 337 pass, 0 fail.\n- 400 `settings set` runs on a made-up home, 395 of them killed at a random moment: the file was valid JSON every time and its other settings were untouched.\n- Ten `settings list` calls took 0.05 s in Blood and 0.82 s with the JavaScript bundle.\n- Left to CI: the full suite, including the setup screen, Pi, Codex and T3 setup tests, and macOS. Everything here ran on Linux only.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Not done:**\n  - Claude Code's setup, undo, status and doctor in Blood.\n  - The record of what setup changed.\n  - TOML editing. Nothing in this change needs it, and `pkg/toml` can be added with the Codex piece.\n- **Shared record:** Codex, agy and Pi may need the record too, so build it once before those pieces each write their own. Its format is in `pkg/core/src/setup/record.ts`.\n- **Suggested next change:** the record, plus merge and undo of Claude Code's `settings.json`, on `document.blood`. `setup claude` also installs ctx7 and handles telemetry, the release channel and cloud runs, so those need to move or be handed over.\n- **Still answered by the TypeScript, before anything changes:**\n  - wrong calls, and files with comments, unknown keys or broken JSON, which it refuses and leaves as they are\n  - turning an integration on or off, and `--dry-run`\n  - Pi routes once a provider, profile or route is set\n  - `vcs.stateMode` and `vcs.stateBranch` for the user\n  - linked project folders\n- **No TypeScript removed:** the public `holyagent` command, the setup screens and the other hosts still use all of it.\n- **Leftover file:** a run killed mid-write can leave one small `.holyagent-*.tmp` file beside the config.\n- **Existing oddity, kept:** settings of group `t3` have no menu, so they are listed first.\n\nevidence:\n1: partial. For settings, `apps/holyagent/tests/settings.test.ts` compares files, output and exit codes with the TypeScript on made-up homes, including links, permissions, comments, unknown keys and broken files; 7 of 7 pass. The Claude Code setup is not moved.\n2: partial. For settings, files stayed whole in the kill test, and a Blood test shows that a file changed meanwhile is left alone. Undo and older records are untouched TypeScript. The setup tests I ran for the other hosts pass, and the rest are left to CI.\n3: partial. Types, lint, Blood tests and the settings, doctor, command and policy tests pass. The setup tests I ran pass, and the rest (setup screen, Pi, Codex, T3) are left to CI.\n",
+  "createdAt": "2026-12-29T16:34:22.594Z"
+}

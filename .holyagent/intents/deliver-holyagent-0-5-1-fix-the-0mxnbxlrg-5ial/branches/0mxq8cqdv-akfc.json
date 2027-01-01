@@ -1,0 +1,7 @@
+{
+  "id": "branch-0mxq8cqdv-akfc",
+  "intentId": "intent-0mxnbxlrg-5ial",
+  "branch": "fix/telemetry-machine-id-race",
+  "commit": "863dd53929deea60d8051799eea19be613c66e1a",
+  "committedAt": "2026-12-16T14:32:58.771Z"
+}

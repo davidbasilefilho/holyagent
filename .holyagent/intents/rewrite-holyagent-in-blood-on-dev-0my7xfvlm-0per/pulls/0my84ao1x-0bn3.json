@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my84ao1x-0bn3",
+  "intentId": "intent-0my7xfvlm-0per",
+  "number": 629,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/629",
+  "branch": "release/0.5.3/fix/shared-memory-ceiling",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-29T02:59:15.141Z"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "intent-0my9at9fr-xdyx",
+  "slug": "holyagent-installs-in-codex-where-the",
+  "objective": "HolyAgent installs in Codex where the global AGENTS.md is a link",
+  "requirements": [
+    "Seen on 2026-12-29: Omarchy links one shared file into every agent's folder, so ~/.codex/AGENTS.md is a symbolic link, and setup codex stops with 'Not a real profile path'. Setup works there, the shared file and the link stay as they are, and undo leaves no trace."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Shipped in 0.6.12 (pull request 671) and set up on a machine whose AGENTS.md is a link: the link stayed, and a real Codex 0.180.0 session named HolyAgent, its commit command and the 14 skills.",
+  "ship": "future",
+  "createdAt": "2026-12-29T22:49:26.535Z"
+}

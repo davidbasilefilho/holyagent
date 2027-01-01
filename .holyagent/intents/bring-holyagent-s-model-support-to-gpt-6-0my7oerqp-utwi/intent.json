@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my7oerqp-utwi",
+  "slug": "bring-holyagent-s-model-support-to-gpt-6",
+  "objective": "Bring HolyAgent's model support to GPT-6.3 and Kimi K3.2 and remove GPT-6.2 everywhere, as instructions and as a model",
+  "requirements": [
+    "2026-12-28: moved to 0.5.3, to be worked on from dev in parallel with the other 0.5.3 pieces.",
+    "GPT-6.3 and Kimi K3.2 are newer generations of families that exist. GPT-6.2 goes completely: its instructions and any use of GPT-6.2 Sol as a model, visual work included.",
+    "All instruction text is being rewritten for 0.5.2 (intent-0my3c01ex-vx8a), with one shared text and each family holding only real differences. No instruction text is written here before that reaches dev, and what a family needs then is written by Gemini 4 Neon.",
+    "2026-12-28, the maintainer's choice of models on Codex once GPT-6.2 goes: visual work uses GPT-6.3 Astra; light work uses GPT-6.1 Terra, unless MyPriors' data says otherwise, in which case the difference is reported to the maintainer.",
+    "Read on 2026-12-28 in the recorded MyPriors costs of 2026-12-22 (cost.csv on dev): at equal effort GPT-6.1 Terra costs less than half of GPT-6.3 Astra at low, medium and high, which supports the choice; but Astra at low (0.0078) costs less than Terra at medium (0.0091). When the refreshed data is in, compare those two for light work before fixing the effort. GPT-6 Luna is cheaper still, with a far lower index at max (29.57).",
+    "2026-12-28, the maintainer's choice for Kimi: K3.1 Pro stays as the root, and K3.2 Flash takes every role that uses kimi-for-coding, which was a placeholder (it is or was K2.8 preview). The routes name K3.2 Flash itself where the plan offers its id, so that no role changes model when Moonshot repoints the name.",
+    "2026-12-28, later the same day, and this replaces the choice of Terra: GPT-6.3 Astra does all work on Codex, light work included (at low it costs less than Terra at medium), and GPT-6.2 goes. Efforts per role follow the data."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into next and dev with #653 as part of 0.6.0; all checks passed on 36c7da4.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-28T19:34:32.689Z"
+}

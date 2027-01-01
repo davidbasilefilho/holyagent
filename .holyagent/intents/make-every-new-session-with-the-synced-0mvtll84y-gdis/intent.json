@@ -1,0 +1,22 @@
+{
+  "id": "intent-0mvtll84y-gdis",
+  "slug": "make-every-new-session-with-the-synced",
+  "objective": "Make every new session with the synced holyagent plugin start and work as the holyagent root by default, and find why one cloud session did not.",
+  "requirements": [
+    "Reported: a new session with the synced plugin, for an unrelated task, did not follow HolyAgent's way by default. That way is mandatory. Session: cloud-session-g, created 2026-10-29 13:42 UTC from claude.ai web; it only followed holyagent after the user asked for the holyagent way.",
+    "The plugin sync date shown is 2026-10-27 (the day #28-#34 merged).",
+    "Read other sessions only; never message, interrupt or archive them.",
+    "Reported: a session finished, saw problems and did not fix them automatically. That is the point of visual review: fix automatically. To be solved in HolyAgent.",
+    "Tested on Windows. Billion Context is removed completely.",
+    "Decided: that plugin is removed and the connector is used. Drop the exa@claude-plugins-official plugin dependency and do web work through the claude.ai Exa connector; check whether it works in Claude Code outside claude.ai.",
+    "Decided: API keys are not supported in the project -- holyagent supports only claude.ai account login, so API-key, Bedrock and Vertex setups need no fallback.",
+    "Decided: the branch for intents/assignments/state is only for projects that use PR stacks and as the default behavior, but mergeability is required and it must follow the project's standard.",
+    "Decision (AskUserQuestion, chosen 'Seguir o projeto'): in a project that does not use stacked PRs, state records follow the project: if the repository already tracks .holyagent/ or its conventions allow it, they ride the work branch's commits; otherwise they stay local, ignored by git and out of every PR. The holyagent/state branch stays the default for stacked-PR projects. A PR never carries files the project does not accept.",
+    "Open problem: how the agent knows that the project does not use PR stacks and must not use the default behavior of the holyagent/state branch. Decision: the root picks the mode once per clone, stored in local git config, from these signals in order: (1) the user's words; (2) the repository already tracks .holyagent/ -> work; (3) the project's written conventions (CONTRIBUTING, AGENTS.md, CLAUDE.md) ask for independent PRs from the base, or the repository is not the account owner's (a fork or third-party repository without push access or with another owner) -> local, no extra branch on the remote; (4) no signal -> holyagent/state (the default).",
+    "Requirement: nothing is left pending; fix this behavior; whatever is left pending that the agent can resolve must be resolved. Resolve every leftover the agent can: the review nits (README link label, docs/components.md comma splice, duplicated visual material definition, exclude-file edge cases), cleanup of Billion Context leftovers on machines that ran the old setup, a CI parse check of both installers, and the third-party-repository edge (ownership is checked before the tracked-.holyagent signal, the safer order). Change holyagent so the root resolves every open item it can before finishing, non-blocking review findings included (visual preference excepted), and reports only what needs the user."
+  ],
+  "revision": 5,
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: unclear, no record of remaining work; closed as stale on request",
+  "createdAt": "2026-10-29T13:47:23.891Z"
+}

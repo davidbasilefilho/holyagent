@@ -1,0 +1,59 @@
+{
+  "id": "intent-0mxj58nft-ngdi",
+  "slug": "hillclimb-holyagent-s-machine-awareness",
+  "objective": "Hillclimb HolyAgent's machine awareness (writer admission, the heavy-check lease and what parallel work costs) so parallel work finishes sooner without oversubscribing the machine.",
+  "requirements": [
+    "2026-12-11: this is done in the same session. But do a hillclimb to improve machine-aware holyagent. Earlier the same day: run more independent tracks in parallel; no extra hillclimb rounds or independent reviews just to spend budget. Standing: no friction or mandatory ceremony that worsens results; generalization is essential; HolyAgent stays a system on top of existing harnesses (Claude Code, Pi, Codex).",
+    "Starting observation (2026-12-11, this cloud container, 4 cores, 15 GiB): with 2 writers admitted the one-minute load sat at 14 to 17 while one heavy check held the lease, and a read-mostly Worker.operations extraction was refused a slot."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "PR #279 merged into dev (871d5fe8): CPU-sample admission; makespan 368s->257s (-30%), dispatch-to-report -16% against the recorded baseline; c3 partly met (gate load per core rises with the extra admitted work, peak 1.44/core vs 3.5-4.3 in the incident; lease-priority trial dropped for slowing the gate); c4 fallbacks tested; c5 verify passed",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "do a hillclimb to improve machine-aware holyagent",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Wall time from dispatch to report for a fixed set of parallel Assignments on this machine falls against the recorded baseline",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c3",
+        "text": "Gate wall time (mise run verify) of a writer while another writer works falls or holds, and load per core during it falls",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c4",
+        "text": "Admission stays adaptive and general: no new setting is required, Windows (no load average) and machines of other sizes keep a sane budget, and Claude Code, Pi and Codex behave the same",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "mise run verify passes and existing budget and lease tests keep passing or are updated to the new rule with a reason",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      }
+    ],
+    "issued": 5,
+    "assumptions": [],
+    "baseline": {
+      "summary": "Observed load 14-17 on 4 cores with 2 writers and one lease holder; a light extraction refused for load; gate wall times not yet measured",
+      "evidence": "/home/user/holyagent-work/baseline-machine.txt",
+      "revision": 1,
+      "at": "2026-12-11T15:32:17.069Z"
+    }
+  },
+  "createdAt": "2026-12-11T15:31:26.249Z"
+}

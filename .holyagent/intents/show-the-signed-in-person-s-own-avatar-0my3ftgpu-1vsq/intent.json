@@ -1,0 +1,13 @@
+{
+  "id": "intent-0my3ftgpu-1vsq",
+  "slug": "show-the-signed-in-person-s-own-avatar",
+  "objective": "Show the signed-in person's own avatar in the account menu of the designbench site.",
+  "requirements": [
+    "Asked on 2026-12-25, for 0.5.2 and not before: the site shows the signed-in person's own avatar. As another session described the screenshot: the account menu at the top of the site shows a generic person icon beside the login, and the open panel has only the name, the line about maintaining the benchmark and Sign out."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done in #542, merged into dev and deployed from there: the account menu shows the GitHub avatar of the signed-in person. Not looked at with a signed-in account.",
+  "ship": "0.5.2",
+  "createdAt": "2026-12-25T20:22:56.994Z"
+}

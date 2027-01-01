@@ -1,0 +1,74 @@
+{
+  "id": "assignment-0my6e3hzp-xfxo",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "role": {
+    "name": "audit reviewer",
+    "kind": "reader"
+  },
+  "slug": "draft-the-completed-records-of-the",
+  "objective": "Draft the completed records of another project, so that a new session goes on from them alone",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Change no repository, record or session: the draft goes to the file named in the message"
+  ],
+  "criteria": [
+    {
+      "text": "Every missing item of the earlier report is in the draft, every stale statement is corrected or removed, and nothing else that the record held is lost: numbers, conditions, exceptions, reasons, commits and branches included",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No field quotes the maintainer: each request is paraphrased in English, and nothing personal or tied to one machine is in a shared record",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "The number of requirements before and after for each Intent, with what was merged or dropped and why"
+  ],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0my6dvxbi-6soo",
+  "specialist": {
+    "agentId": "abf2a290c67ca2402",
+    "model": "sonnet",
+    "effort": "low",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-27T21:58:04.501Z",
+    "finishedAt": "2026-12-27T22:06:12.329Z"
+  },
+  "result": "result: The draft of all eight records is written and parses as valid JSON. It adds the missing items except the personal and session-only ones, and corrects or removes the stale statements.\nchanged: a draft file outside the repository\nchecks: a script compared the current records with the draft: no number, commit or branch was lost, and a search for non-English words and machine paths found none.\nblockers: none\nnotes: Nothing was merged or dropped. The requirement counts went 6 to 6, 57 to 62, 3 to 3, 7 to 7, 7 to 7, 5 to 5, 6 to 6 and 6 to 12. One requirement changed in substance, because a newer permission replaced it.\n\nHow the drafts were made: each was built from the live `intent.json` records, with untouched text carried over unchanged. The counts before come from the live records and the counts after from a script that read the draft files.\n\nItems that are personal, or that concern one computer or one session, were left out of the shared records and are only in local notes.\nevidence:\n1: nine of the ten missing items are in the draft; the tenth is not about the project and was left out\n2: every requirement and every criterion, objective and assumption that quoted someone is paraphrased in English\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "The drafts were compared with the live records by count and content, applied through the CLI and read back equal",
+    "criteria": [
+      {
+        "criterion": "Every missing item of the earlier report is in the draft, every stale statement is corrected or removed, and nothing else that the record held is lost: numbers, conditions, exceptions, reasons, commits and branches included",
+        "support": "nine of the ten missing items are in the draft, as requirements and status lines; the tenth is not about the project. Stale points are corrected, and the search for lost numbers, commits and branches found nothing lost."
+      },
+      {
+        "criterion": "No field quotes the maintainer: each request is paraphrased in English, and nothing personal or tied to one machine is in a shared record",
+        "support": "every requirement, status, objective and criterion of the draft is paraphrased in English, with no local paths; the quoted strings left are technical ones"
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The number of requirements before and after for each Intent, with what was merged or dropped and why",
+        "support": "nothing was merged or dropped: 6 to 6, 57 to 62, 3 to 3, 7 to 7, 7 to 7, 5 to 5, 6 to 6 and 6 to 12 requirements. One requirement changed in substance, because a newer permission replaced it."
+      }
+    ]
+  },
+  "usage": {
+    "input": 44,
+    "cacheRead": 3788803,
+    "cacheWrite": 268638,
+    "output": 52154,
+    "calls": 21,
+    "apiEquivalentUsd": 1.97506
+  },
+  "createdAt": "2026-12-27T21:58:04.501Z"
+}

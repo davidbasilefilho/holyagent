@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7x9g4s-dsn0",
+  "intentId": "intent-0my7wdhed-hxi3",
+  "number": 616,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/616",
+  "branch": "release/0.5.3/fix/lease-memory",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-28T23:42:20.908Z"
+}

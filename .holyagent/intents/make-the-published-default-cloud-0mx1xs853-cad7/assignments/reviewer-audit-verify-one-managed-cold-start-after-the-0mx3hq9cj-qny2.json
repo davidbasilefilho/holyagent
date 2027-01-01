@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0mx3hq9cj-qny2",
+  "intentId": "intent-0mx1xs853-cad7",
+  "intentRevision": 2,
+  "roleTask": "Reviewer.audit",
+  "slug": "verify-one-managed-cold-start-after-the",
+  "objective": "Verify one managed cold start after the exact personal Cloud candidate is prepared and authorized for the test",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "The environment owner authorizes and controls editor save/publish. Use the authorized disposable personal environment, not the live Default Cloud or an unchanged snapshot. Do not claim a disposable pass proves an untested named Default Cloud."
+  ],
+  "criteria": [
+    {
+      "text": "Use a different authorized repository without the HolyAgent checkout catalog, no plugin selection, manual installation, nested Codex or manual PATH edits. Produce one managed task only after a material published change is confirmed.",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Capture host inventory and skill source first, before reading files or invoking shell. Verify CLI by name on the initial PATH, v2 receipt and exact package, effective native CODEX_HOME, one harmless natively loaded skill and one named native role. Report each unavailable signal.",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [
+    "PR #198 3b86fd2cb2b475c43bf27e0db723885799c99cf3; Validation 46457628361; preparation and native offline debug proved in isolation, not on the managed launcher."
+  ],
+  "ownershipPaths": [],
+  "dependencies": [
+    "assignment-0mx3hbvfo-zc7m"
+  ],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx3c91ec-iu97",
+  "result": "stopped",
+  "createdAt": "2026-11-30T16:36:44.372Z"
+}

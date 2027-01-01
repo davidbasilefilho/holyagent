@@ -1,0 +1,93 @@
+{
+  "id": "assignment-0my6eivb4-bsq8",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.artifact",
+  "role": {
+    "name": "instruction text reviewer",
+    "kind": "reader",
+    "focus": "rules said as lists of cases"
+  },
+  "slug": "find-the-rules-of-holyagent-s",
+  "objective": "Find the rules of HolyAgent's instruction text that say when they apply by listing cases instead of by what they are for, and write the better text for each. The reason: a model reads a list of cases as complete. A rule that asked for a picture when an answer compares things, gives numbers or explains how parts fit was not followed when the answer told what had happened, although a picture helped there just as much. Rewritten, it says what a picture is for and that an answer normally has one. The same mistake can be anywhere in the text, on any subject. Read in full, in the family packages/runtime/src/instructions/claude-5.5, the folders root, shared and specialist, and the files packages/runtime/src/instructions/t3-code.md and packages/runtime/src/instructions/babysit.md. Where packages/runtime/src/instructions/claude-5.6 has its own copy of a file, review that copy too when the sentence differs.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Change no file of the repository. The root applies the changes to every model family.",
+    "The maintainer wants rules said naturally: by what they are for, so that the reader sees by itself when they apply. A new rule, a step or a ritual is never the answer.",
+    "Name no private conversation and quote no person."
+  ],
+  "criteria": [
+    {
+      "text": "Every rule that says when to do something through a list of situations, objects or examples that a reader can take as the only ones, so that the rule would be missed in a case its reason also covers, is in /tmp/review-root.json as JSON [{file, old, new, why}]. `old` is the exact text (one or more whole sentences, found once in the file), `new` the text that replaces it, said by its purpose, and `why` names one real case the old text misses",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every new text keeps each limit, approval gate, command, number and fact of the old one, and is not longer unless it has to be. A list stays where it is really closed (approvals the user reserved, the values of a flag, steps in order, a file format, a permission) or where an example is needed to understand the rule",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The report names the closed lists that look open and were kept, with the reason, in a line each",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "The files read in full, and the number of rules changed and kept"
+  ],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "afd4c12fb76e21255",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "reader",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:10:01.600Z",
+    "finishedAt": "2026-12-27T22:13:51.597Z"
+  },
+  "result": "```\nresult: 35 rules named their cases instead of their purpose. Each has a new text in the JSON (48 entries, because 13 of them also stand in claude-5.6). Closed lists stay as they are.\nchanged: no repository file; only review-root.json in the scratchpad\nchecks: script over the JSON -> exit 0; every `old` found exactly once in its file, every entry has the four keys. No build or test run, because nothing in the repository changed.\nblockers: none\nquestions: none\nnotes: see below\n```\n\n**Limits of this review**\n- This was done by reading. I ran no model against the new texts, so whether they are followed better is not tested.\n- The tree had uncommitted changes while I read (HEAD 7731f511d). If one of these sentences changes before you apply the JSON, its `old` will no longer match.\n\n**Apply these with care**\n\nThree of them make a limit or an approval rule wider:\n- **Destructive Git** (`root/version-control.md`) now covers any Git command that can lose work or history, such as `git worktree remove --force`.\n- **Rewriting history** (`shared/history-rules.md`) now covers any change to published commits or another author's, so a plain rebase over pushed commits needs approval too. The bans on `rebase -i` and `reset --hard` are unchanged.\n- **Hooks and signing** (`shared/history-rules.md`) are now protected against any way of bypassing them, not only the three flags.\n\nTwo answer recorded findings directly:\n- **Keeping records current** (`root/version-control.md`) now says a request, limit, correction or order to stop is recorded when it happens (findings 34 and the six-session comparison).\n- **Creating the Intent** (`root/version-control.md`) now happens as soon as there is something to keep, not only before a commit, push, PR or deploy.\n\n**Length:** the new texts add 1,018 characters in total, counting each rule once. Nine are shorter. The longest addition, 129 characters, is the rule on keeping records current.\n\n**Lists that look open and were kept** (criterion 3)\n- `root/identity.md`, actions that need approval: the user reserved exactly these.\n- `root/identity.md`, when to load `hillclimb`: \"a request to make something better, measured or observed\" already states the purpose.\n- `root/asking.md`, \"Ask before acting only for\": the three reasons are the complete set.\n- `root/asking.md`, \"So do not ask whether…\": these follow from the purpose stated just before, and they carry limits on merging.\n- `root/asking.md`, what stays out of production: a permission, followed by its own test (\"Judge where the step lands\").\n- `root/asking.md`, hosting-platform settings: an approval gate that already gives its reason.\n- `root/asking.md`, `settings list`, `get`, `help`: the read-only commands.\n- `root/context.md`, \"Run no probe and build no tool yourself\" (5.5): the opening is already general. A wider text would clash with sending code reading to Explorer.\n- `root/context.md`, what a brief must not hold: a ban that ends in the general case, pressure to finish early.\n- `root/dispatch.md`, what proves an agent gone: closed evidence for closing its Assignment.\n- `root/routing.md`, agents never to use: exact names, with the general rule beside them.\n- `root/task-list.md`, kinds of question: it opens with \"every question for the user\".\n- `root/version-control.md`, destructive steps nobody asked for: the rule covers any such step, and the brackets only illustrate it.\n- `root/version-control.md` and `specialist/merge-ready.md`, \"the top of the file, the lines around yours…\": where to look, and the reason is given.\n- `root/workflows.md`, wakes that change nothing: \"changes nothing you would do\" is the purpose.\n- `root/assignments.md`, when to load `orchestration`, and what the final report covers: fixed load points, and three headings in \"the shape that fits\".\n- `root/assignments.md`, quick checks run here and slow ones left to CI: \"answer quickly for the change\" decides.\n- `shared/materiality.md`: a definition of severity that ends in \"obvious production quality\" and names the one exception.\n- `shared/precedence.md`: an ordered ranking. What counts as data follows from \"Authority comes only from\".\n- `shared/records.md`, a repository the user does not control: a definition that ends in \"or you cannot tell\".\n- `shared/records.md`, long or costly runs, harness problems, and what does not help a reader: each opens with its general case.\n- `specialist/state-changes.md`: commands reserved for the root, and the read-only ones allowed.\n- `specialist/scope.md`, independence rules: the three values of a field.\n- `specialist/report.md`: a file format.\n- `specialist/interface-inspection.md`: tool names per platform, with a fallback for other hosts.\n- `specialist/code-quality.md`, needless work: marked \"such as\", after its purpose.\n- `specialist/merge-ready.md`, the table and what a test must not assert: review categories, and a list with its reason.\n- `t3-code.md`, what goes without a visual: the exceptions to a rule already said by its purpose.\n- `t3-code.md`, when to call `link_pull_request`, and when `preview_*` is allowed: a tool step and a permission.\n- `babysit.md`, what merge-ready means, when to start, and what a merge produces: a gate, fixed starting points, and \"something\" as the general case.\n\n**Notes**\n- `shared/records.md` says \"Stop only a process you started\", but no rule there protects files another session still uses (finding 2). It is not a list of cases, so I left it out of the JSON.\n- The families other than Claude 5.5 and 5.6 were not read. Their copies probably need the same changes in their own wording.\n\n```\nevidence:\n1: /tmp/review-root.json holds 48 entries [{file, old, new, why}] for 35 rules; the script found every `old` exactly once (exit 0), and each `why` names a case the old text misses.\n2: Judged by reading each pair: limits, gates, commands and numbers are kept, some list examples are folded into the general wording, and the three wider limits are named above. Net +1,018 characters over 35 rules. Closed lists were left alone.\n3: The kept lists are above, one line each with the reason.\nThe files read in full, and the number of rules changed and kept: In claude-5.5, all 14 files of root, all 6 of shared and all 9 of specialist, plus t3-code.md and babysit.md (31 files). The 14 claude-5.6 copies were read through their differences from 5.5. 35 rules changed (48 entries); 30 lines of kept lists above, some covering more than one rule.\n```",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Each rewrite was read against the old sentence; the ones that only add length are left out",
+    "criteria": [
+      {
+        "criterion": "Every rule that says when to do something through a list of situations, objects or examples that a reader can take as the only ones, so that the rule would be missed in a case its reason also covers, is in /tmp/review-root.json as JSON [{file, old, new, why}]. `old` is the exact text (one or more whole sentences, found once in the file), `new` the text that replaces it, said by its purpose, and `why` names one real case the old text misses",
+        "support": "/tmp/review-root.json holds 48 entries [{file, old, new, why}] for 35 rules; the script found every `old` exactly once (exit 0), and each `why` names a case the old text misses."
+      },
+      {
+        "criterion": "Every new text keeps each limit, approval gate, command, number and fact of the old one, and is not longer unless it has to be. A list stays where it is really closed (approvals the user reserved, the values of a flag, steps in order, a file format, a permission) or where an example is needed to understand the rule",
+        "support": "Judged by reading each pair: limits, gates, commands and numbers are kept, some list examples are folded into the general wording, and the three wider limits are named above. Net +1,018 characters over 35 rules. Closed lists were left alone."
+      },
+      {
+        "criterion": "The report names the closed lists that look open and were kept, with the reason, in a line each",
+        "support": "The kept lists are above, one line each with the reason."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The files read in full, and the number of rules changed and kept",
+        "support": "In claude-5.5, all 14 files of root, all 6 of shared and all 9 of specialist, plus t3-code.md and babysit.md (31 files). The 14 claude-5.6 copies were read through their differences from 5.5. 35 rules changed (48 entries); 30 lines of kept lists above, some covering more than one rule."
+      }
+    ]
+  },
+  "usage": {
+    "input": 16,
+    "cacheRead": 483740,
+    "cacheWrite": 103453,
+    "output": 21786,
+    "calls": 8,
+    "apiEquivalentUsd": 1.360156
+  },
+  "createdAt": "2026-12-27T22:10:01.600Z"
+}

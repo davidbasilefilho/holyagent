@@ -1,0 +1,14 @@
+{
+  "id": "intent-0my974kfv-zh9l",
+  "slug": "a-finished-version-reaches-people",
+  "objective": "A finished version reaches people without waiting for runs that no longer matter",
+  "requirements": [
+    "Seen on 2026-12-29: each release makes a reconcile commit and then the new version on next and dev within a minute. The Dev run of the first holds the line of the second for about 30 minutes, though it can publish nothing new. A run whose branch has moved on stops by itself before it publishes.",
+    "The macOS tests take 12 to 19 minutes of every run on a push that the pull request already passed with the same tree; a tree that passed is not tested again."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "In 0.6.9: its Dev run reused the pull request's tests and published in 7.5 minutes. 0.6.11 (pull request 670) splits the macOS tests in four. Left: the time of the four parts, and whether a superseded run still needs to stop earlier.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:06:15.547Z"
+}

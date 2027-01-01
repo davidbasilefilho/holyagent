@@ -1,0 +1,68 @@
+{
+  "id": "assignment-0my91pie2-zu3m",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 4,
+  "roleTask": "Librarian.research",
+  "role": {
+    "name": "research librarian",
+    "kind": "reader"
+  },
+  "slug": "find-what-used-most-of-the-owner-s",
+  "objective": "Find what uses most of a Claude plan in long sessions, so that it can be spent better. Source: Claude Code transcripts in ~/.claude/projects (main sessions, and specialists under */subagents/). A draft script is ~/.cache/claude-tmp/usage.py; check it before trusting it (its output is ~/.cache/claude-tmp/usage.out; duplicate messages, model names, price columns, titles of sessions). It weighs tokens by API price as a stand-in, because the real weight of the limit is not published. Read only; the transcripts are private: put nothing of them in the repository, in records or in a web search, and quote no message in the report; describe sessions by project and subject. T3 Code's threads each match a Claude session. Heavy scans go through holyagent-cli lease run.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Shares of the week by project, by session or thread with its subject, by model, by day, and by kind of token (reading the kept context again, writing it, output), and specialists against main sessions",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The two or three causes that explain most of it, with numbers such as calls and context size, and what would lower each",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Says what is measured, what is estimated, and what use outside these transcripts cannot be seen",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3Af794f794-f152-4a3d-8af2-ad81f81a7fa6",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "default",
+    "kind": "reader",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T18:34:34.970Z",
+    "finishedAt": "2026-12-29T18:41:53.724Z"
+  },
+  "result": "result: Found what fills the context of Claude Code sessions run with HolyAgent and which levers are HolyAgent's; figures about the person's own use stay out of the record.\nchanged: none\nchecks: a read-only scan of local transcripts, checked against Claude Code's own cost totals (equal in six sessions)\nblockers: none\nquestions: none\nnotes: Ordered by estimated gain: default specialists on a cheaper model (largest, needs a quality trial); smaller command output; compaction at 250000 tokens in place of 400000; a new session once a piece of work ends; a shorter session start, skills and CLI answers. Keep the 1-hour prompt cache: 5 minutes would cost about 12% more. In Antigravity, `holyagent-cli lease run -- true` ended with exit 4, RuntimeUnavailable, while other commands worked.\nevidence:\n1: The shares by project, session, model, day, token kind and specialists were given to the maintainer, and are left out here because they describe his use\n2: Cache writes and re-reading of long conversations explain about 80%, output about 19%; command output is 88% of all tool results; each cause has its lever in the notes\n3: Token counts are measured; weights use API prices because those of the plan are not published; use in the cloud and in other apps leaves no local transcript and cannot be seen\n",
+  "acceptance": {
+    "revision": 4,
+    "rationale": "The full breakdown reached the maintainer; causes and levers are measured, estimates and blind spots are named",
+    "criteria": [
+      {
+        "criterion": "Shares of the week by project, by session or thread with its subject, by model, by day, and by kind of token (reading the kept context again, writing it, output), and specialists against main sessions",
+        "support": "The shares by project, session, model, day, token kind and specialists were given to the maintainer, and are left out here because they describe his use"
+      },
+      {
+        "criterion": "The two or three causes that explain most of it, with numbers such as calls and context size, and what would lower each",
+        "support": "Cache writes and re-reading of long conversations explain about 80%, output about 19%; command output is 88% of all tool results; each cause has its lever in the notes"
+      },
+      {
+        "criterion": "Says what is measured, what is estimated, and what use outside these transcripts cannot be seen",
+        "support": "Token counts are measured; weights use API prices because those of the plan are not published; use in the cloud and in other apps leaves no local transcript and cannot be seen"
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T18:34:34.970Z"
+}

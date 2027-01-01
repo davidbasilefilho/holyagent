@@ -1,0 +1,20 @@
+{
+  "id": "intent-0my7ukckd-dbet",
+  "slug": "bring-the-documentation-up-to-date-with",
+  "objective": "Bring the documentation up to date with 0.5.2 and make it easy to find your way in: rewritten where it is stale, with a README.md in every directory of docs",
+  "requirements": [
+    "Every page under docs, plus README.md and INSTALL.md, says what the code does now; what no longer holds is corrected or removed.",
+    "Each directory of docs has a README.md that says what is in it and for whom.",
+    "docs/pi began as research before the Pi integration existed and has no reason to stand apart: its pages go to install, guide, maintain or reference, and every link to them is updated, those in the code and its messages too.",
+    "The text is written by Gemini 4 Neon at high effort; the root gives it the facts, checks them against the code and does the version control.",
+    "It starts right after 0.5.2, written by an Antigravity child of the root session; check first that the child runs the new version. The rest of 0.5.3 stays paused.",
+    "Inside a page, what a user needs comes first and details for maintainers last; the same goes for docs/README.md, which lists maintain last, and the README.md of each folder. Only the project's README.md keeps the order of its sections. The other README.md files are shown to the maintainer when the second pass is done.",
+    "The pages for users read easily for someone who does not know the code: whole sentences, a term explained where it first appears, no pile of facts in brackets, internals kept out or at the end. Being short is no goal in itself.",
+    "Found by the review, for a decision and not only for the text: a .holyagent-telemetry folder in a cloned repository records runs even when the person turned recording off (reproduced; nothing is synced)."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Merged into dev as #615 (documentation) and #612 (telemetry off is off everywhere). The maintainer got the README files to read and approved the merge.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-28T22:26:50.653Z"
+}

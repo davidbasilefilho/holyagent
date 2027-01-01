@@ -1,0 +1,15 @@
+{
+  "id": "intent-0myaidcyv-h7l1",
+  "slug": "a-pause-or-a-small-doubt-stops-only-what",
+  "objective": "The agent understands what each message means for the work under way from the whole conversation, and only what is truly undecided waits",
+  "requirements": [
+    "Principle: a message says what the person wants to happen now, read from its moment, what was going on and what came before and after, never from its words alone. No word or kind of message has a fixed meaning or its own rule. A state it created lasts as long as its reason.",
+    "Principle: a doubt holds only what would turn out differently by its answer; everything else goes on, with the likeliest reading where that is cheap to correct.",
+    "The text must name no case. What it came from, only as a test of the result: on 0.6.19 an agent went on waiting after the addition it had been told to wait for had arrived, and asked about a clear typo while the step was the same either way.",
+    "See first whether the present rules on stopping, corrections and new messages in the root text become one principle, so the text gets shorter instead of gaining a rule. Not urgent; clean room as always."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "whenever",
+  "createdAt": "2026-12-30T19:08:47.720Z"
+}

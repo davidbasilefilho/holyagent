@@ -1,0 +1,26 @@
+{
+  "id": "assignment-0mx36ygzz-k5p6",
+  "intentId": "intent-0mx36ygb0-uh8w",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "prepare-and-verify-the-approved-cli",
+  "objective": "Prepare and verify the approved CLI release idempotently",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Write an exact-version receipt only after both intended launchers verify",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts/codex-cloud-install.mjs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. The exact #198 package preparation supersedes #196 as the install candidate, not proof of a published snapshot or loaded runtime. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-30T11:35:11.759Z"
+}

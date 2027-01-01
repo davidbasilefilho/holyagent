@@ -1,0 +1,15 @@
+{
+  "id": "intent-0mx7kgxrr-txx2",
+  "slug": "decouple-assignments-from-delegation-so",
+  "objective": "Decouple Assignments from delegation so every unit of work, whether delegated or done directly by the root, is recorded as an Assignment.",
+  "requirements": [
+    "Since 0.4.0 the root may handle small, low-risk work directly, so an Assignment must no longer be tied 1:1 to a specialist dispatch.",
+    "Every delegation still has an Assignment.",
+    "Work the root performs directly also gets an Assignment, recorded with the root as owner, with its criteria, evidence and outcome, so state shows all work and not only delegated work.",
+    "Update the root instructions, the CLI (assignment create, record and close) and the docs so a root-owned Assignment can be created, recorded and closed without a specialist launch."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest.",
+  "createdAt": "2026-12-03T13:04:33.015Z"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "assignment-0my86w8ws-4oie",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "the-commands-of-the-heavy-work-line",
+  "objective": "The commands of the heavy-work line, 'holyagent-cli lease run|status|reserve|order' and what else pkg/runtime/src/cli/lease.ts offers, are answered by the Blood program apps/holyagent with the package pkg/lease (already in this work tree), so that a command waiting beside each heavy job no longer keeps a Bun process of about 40 MB, and 'lease status' answers in a few ms instead of about 330. The launcher reaches the program the way the hooks already do (apps/holyagent/main.blood, plugin_copy.blood, pkg/integrations/claude and its aot code): a native program that is present and approved takes the command, and in every other case (no program, a flag or case it does not know, macOS without a build) the same command goes on in JavaScript with nothing lost: nothing printed twice, no input read, no slot taken. People and agents rely on the output, notes, exit codes, stderr wording and signals, and sessions of older versions share the folder, so all of that stays the same. Weigh the simplest way for the launcher to hand over, for the plugin wrapper pkg/integrations/claude/src/wrapper.sh first and the npm package after it, and say in the report what you chose, why and what it costs; the wrapper must not get slower for the other commands. Facts: Blood 0.0.25; read .claude/skills/blood and the guides it names, and AGENTS.md; pkg/toon encodes the TOON output. Run nothing heavy outside 'holyagent-cli lease run', set HOLYAGENT_TELEMETRY=off, keep few processes at once. Another specialist edits apps/holyagent for session-start in another work tree: put new code in new files and keep edits to main.blood small. No version control writes; never edit generated dist files by hand (report which build regenerates them). Do not change the machine's installed plugin.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "For every lease subcommand and flag, stdout, stderr and exit code of the Blood program match the JavaScript CLI on the same folder and machine state, shown by running both; the existing pkg/runtime/tests/lease-cli.test.ts passes against the program too.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "When the program is missing, not approved or does not know the call, the JavaScript answers the same command with no difference the caller can see, and a SIGINT, SIGTERM or SIGHUP ends the command and frees the slot on both paths.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Measured with the plugin wrapper as entry: time of lease status, memory of a waiting and of a running lease run, before and after, and that other commands of the wrapper are not slower.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blood check, blood lint, blood test, bun check, bun lint and the tests of the changed code pass.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "apps/holyagent",
+    "pkg/lease",
+    "pkg/integrations/claude",
+    "pkg/runtime",
+    "pkg/core/src/lease",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ac4b7323a-5a66-4cad-930b-fad4cf8ea296%3Adelegate-task%3Af4c5e40e-20bf-437c-b621-17b6cf41736a",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T04:12:01.181Z",
+    "finishedAt": "2026-12-29T05:41:31.187Z"
+  },
+  "result": "result: The Blood program now answers every correct `holyagent-cli lease run|status|reserve|order` call that comes through the Claude plugin wrapper, and JavaScript takes over in every other case. `lease status` takes 22 ms (was 271 ms), and a waiting or running `lease run` holds about 4 MiB (was about 40 MiB). \"A few ms\" is not reached for `lease status`, because it watches the processor for 20 ms. Generated plugin files still have to be rebuilt.\n\nchanged:\n- New: `apps/holyagent/command.blood`, `apps/holyagent/heavy_work.blood`, `apps/holyagent/tests/lease.test.ts`, `pkg/integrations/claude/src/native.sh`\n- `apps/holyagent`: `main.blood` (4 lines), `package.blood`, `telemetry.blood`\n- `pkg/lease`: `run.blood`, `machine.blood`, `README.md`, `tests/both.test.ts`, `tests/trial/main.blood`\n- `pkg/core/src/lease`: `lease.ts`, `ceiling.ts`\n- `pkg/integrations/claude/src`: `wrapper.sh`, `start-hook.sh`, `generate.ts`, `aot.ts`, `aot-source.ts`\n- `pkg/integrations/claude/tests`: `aot.test.ts`, `hooks.test.ts`\n- `pkg/runtime/tests`: `lease-cli.test.ts`, `run-cli.ts`\n- `scripts/speed.ts`\n\nchecks (Blood 0.0.25, Bun 1.5.0, Linux x64):\n- `blood check`: ok\n- `blood lint`: 0 findings\n- `blood test`: 42 passed\n- `bun check`: no type errors\n- `bun lint`: its last output, after the last TypeScript edit, showed no errors\n- `bun fmt --check`: clean\n- `bun test` on `lease.test.ts`, `lease-cli.test.ts` and `pkg/integrations/claude/tests`, on the final code: exit 0, 177 pass, 0 fail\n- `bun test` on `apps/holyagent/tests`, `pkg/lease/tests`, `lease-cli.test.ts`, `aot.test.ts` and other tests that touch the lease code, before the last fix to `aot-source.ts`: 245 pass, 1 skip, 0 fail\n- Left to CI: the full suite and macOS\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Hand-over, what I chose:** `wrapper.sh` looks at its first argument, and only for `lease` looks for the approved program and replaces itself with it. The program gets the JavaScript command line and turns into that command (`exec`, same process) for anything it does not know. That covers wrong calls, help, unknown ids, a program that is not found, telemetry that is not set up, and read or write failures before anything started.\n- **Why:** nothing has been printed, read or taken at that point, and all error wording stays in one place.\n- **Cost:** wrong calls and help stay at JavaScript speed (about 62 ms), and the wrapper has about 20 more lines. Starting from `launch.ts` instead would have paid for a Bun start on every call.\n- **npm package:** it stays on JavaScript. It ships no native program and downloads none, so it would need a build channel of its own.\n- **Rebuild needed:** I did not touch the committed generated files. `mise run build` regenerates them. The `lease.ts` and `ceiling.ts` changes may also reach the Codex, agy and Pi bundles.\n- **Bug fixed, build id:** the id of the ahead-of-time build ignored every Blood source, because Bun 1.5.0's `Glob` finds nothing for a pattern with `/` inside braces. A changed Blood program would have kept its old id. It is fixed with a test, and the id changes once.\n- **Bug fixed, `$` in commands:** under the systemd ceiling, JavaScript `lease run` changed `$$` to `$` in the command. The installed version printed `$ $` for `sh -c 'echo \"$$ $0\"' '$$'`. JavaScript now passes `--expand-environment=no`, as Blood already did, with a test.\n- **Order of `running`:** JavaScript now lists running jobs by file name, as Blood does. Before, the order was whatever the system gave.\n- **Processor sample:** I cut it from 100 to 20 ms in Blood (JavaScript uses 250). In 40 readings of each length the spread was similar, with one outlier at 20 ms. A longer window is one constant in `machine.blood`.\n- **Not tested:** the error printed when the lease folder fails after the waiting note was shown, and the one for a command the system stops reporting on. Both were only checked by the compiler.\n- **Merge risk:** `recording()` and `record()` in `telemetry.blood` have new parameters, which may touch the session-start work.\n- **Docs:** `docs/maintain/aot-builds.md` is outside my paths. It should say that the Blood program also answers `holyagent-cli lease`, and that `native.sh` finds the program.\n\nevidence:\n1: `apps/holyagent/tests/lease.test.ts` runs both versions on the same folder for all four subcommands and every flag. It compares stdout, stderr, exit code and the files left; live machine figures and times are masked, and switches that are off are ignored in turn and order files. `lease-cli.test.ts` now runs once per version, and its Blood side has no JavaScript to fall back on. Both pass in the final run (177 pass, 0 fail).\n2: In `lease.test.ts`, 21 wrong or unknown calls and an unusable lease folder give the same result through JavaScript. In `aot.test.ts`, the wrapper uses JavaScript with `HOLYAGENT_AOT=off`, with no program in the data folder, and for an unknown call. SIGINT, SIGTERM and SIGHUP end the command and free the slot for both versions in `pkg/lease/tests/both.test.ts`; `lease-cli.test.ts` covers SIGTERM and SIGHUP through the command line for both.\n3: Measured under `lease run --measure`, median of 30 runs, wrapper as entry. `lease status`: 270.9 ms installed plugin, 317.9 ms JavaScript bundle, 22.2 ms Blood. Resident memory of a running / waiting `lease run`: 40.9 / 40.0 MiB installed, 46.4 / 45.8 MiB JavaScript bundle, 4.0 / 4.0 MiB Blood. Other commands, old and new wrapper: 1.64 and 1.45 ms for the wrapper alone, 60.3 and 60.7 ms for `--version`. Hook start, 200 runs outside the measuring lease: 1.72 and 1.75 ms.\n4: `blood check` ok, `blood lint` 0 findings, `blood test` 42 passed, `bun check` no type errors, `bun lint` no errors shown, and the tests of the changed code pass (177 pass, 0 fail on the final code).\n",
+  "createdAt": "2026-12-29T04:12:01.181Z"
+}

@@ -1,0 +1,93 @@
+{
+  "id": "assignment-0my95h621-dt90",
+  "intentId": "intent-0my92onqu-7onc",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "hook remover",
+    "kind": "writer"
+  },
+  "slug": "holyagent-runs-as-few-hooks-as-possible",
+  "objective": "HolyAgent runs as few hooks as possible, because each one costs every session time and is one more thing that can fail. Take out six of them and move what they gave, as the requirements of Intent intent-0my92onqu-7onc say (`holyagent-cli intent show intent-0my92onqu-7onc`): workflow, cloud-child, work-tree, agent-launch and push-check on Claude Code, and agy-stop on Antigravity. Claude Code keeps session-start, root-rules on the prompt of the person, root-rules before only the tools that a specialist may not use, and stop-reminder; Antigravity keeps its session start and its tool gate. The programs of the removed hooks go in both languages with their tests, bundles, native-build entries and lines in the docs. Settled: `vcs commit` writes the note of a linked work tree that the work-tree hook wrote; `vcs pr` prints who else has the pull request in hand, with the facts push-check looked at, and blocks nothing; a native Agent launch that nobody recorded is found and recorded by `assignment close --from-agent` in the transcripts of the sessions (a later `record` stays possible); the check of workflow scripts stays where Pi uses it; the recording code stays where Pi uses it. The time aim (requirements 6 to 13) is done already.\n\nTime aim: about 60 minutes. If it takes longer, do not rush or skip checks: report what is done and what is left.\n\nLeft to you to decide: how the parts that stay are cut and named, where in both languages the moved parts live, and whether the first prompt of a cloud session gives the root rules reliably enough to drop the check before other tools (if not, say what is missing instead of keeping the check silently)",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Never edit generated files by hand; mise run build makes them. No commits and no git index changes.",
+    "Upgrades: a session that still runs the older plugin copy while the new one is installed must not break."
+  ],
+  "criteria": [
+    {
+      "text": "The generated Claude plugin has exactly SessionStart, UserPromptSubmit, one PreToolUse limited to the tools a specialist may not use, and Stop; the Antigravity one has its session start and its tool gate",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Work tree note, the pull request facts and the record of a native launch come from vcs commit, vcs pr and assignment close, in Blood and JavaScript alike where both answer the command",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "bun run check, bun run lint and the tests of what changed pass (heavy runs through holyagent-cli lease run)",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "No program, test, bundle, doc line or option is left that served only a removed hook",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths"
+  ],
+  "ownershipPaths": [
+    "."
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A9a1c6b0c-e824-48e1-b757-be32fc4a09b7%3Adelegate-task%3A438f8a6a-5cdb-498a-8d59-8314b6a5ec8f",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T20:20:04.203Z",
+    "finishedAt": "2026-12-29T20:46:06.690Z"
+  },
+  "result": "result: Done. The six hooks are gone in both languages. The Claude Code plugin now has SessionStart, UserPromptSubmit, one PreToolUse limited to the tools a specialist may not use, and Stop. Antigravity has `agy-session-start` and `agy-tool-gate`. What the removed hooks gave now comes from `vcs commit`, `vcs pr` and `assignment close --from-agent`. No commits and no index changes were made.\n\nchanged:\n- **Hooks:** removed workflow, cloud-child, work-tree, agent-launch, push-check and agy-stop, with their programs, tests, bundles, native-build entries, lint and test-list entries, and doc lines. `rules-gate.sh` became `specialist-lock.sh`.\n- **Work tree note:** the Blood `vcs commit` writes it before it commits or hands over to JavaScript.\n- **Pull request facts:** `vcs pr --update` prints labels, auto-merge and the last comments of others in the project, in both languages, and blocks nothing (`pkg/core/src/vcs/in-hand.ts`, `pkg/vcs/in_hand.blood`).\n- **Native launch:** `assignment close --from-agent` finds an unrecorded launch by its prompt in the session transcripts and records it, in both languages.\n- **agy threads:** they record themselves with the model of their tier. Without that fix they lost it once the hook was gone.\n- **Existing bug fixed:** the Blood `vcs commit` did not know the `leftovers` section of the settings and always handed over to JavaScript when it was set (`pkg/vcs/settings.blood`).\n- **Text:** docs, the `workflow-scripts.md` instruction and the description of `leftovers.enable` now match. Generated files come from `mise run build`.\n\nchecks:\n- `holyagent-cli lease run -- bunx --no-install mise run build`: exit 0.\n- `bun check`: exit 0, no type errors in 1,080 files.\n- `bun lint`: exit 0. It prints Blood advice in `pkg/telemetry` and `pkg/lease`, which I did not touch.\n- `blood check`: ok.\n- `blood test`: 54 passed, 0 failed.\n- `holyagent-cli lease run -- bun test --timeout 30000 --parallel` (whole suite): exit 0, 4646 pass, 10 skip, 0 fail. It ran on the final code; only two docs sentences changed after it.\n- `bun test` of the 7 `scripts/*.test.ts` files that mention docs or the README, after those edits: 150 pass, 0 fail.\n- Search for the names of the removed hooks and their files: only `benchmark/history` data still has them.\n- Not run: `mise run verify` as one command, macOS, and a real Claude Code, Antigravity or cloud session.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Cloud sessions:** I dropped the check before other tools. If the hooks join after the first prompt, the root rules arrive only with the second prompt, and never in a one-prompt session, unless setup's `agent: holyagent:holyagent` makes the root the main agent. I could not test this here.\n- **Specialist lock:** Bash is no longer refused to inspectors in T3 threads, because that needed a hook before every command.\n- **Workflow scripts:** Claude Code now asks before a workflow as its own settings say. Only Pi still checks the script.\n- **stop-reminder:** it no longer waits for child cloud sessions.\n- **Raise notice:** a native Claude Code launch above its dispatched tier gets no notice at launch. The record still keeps both tiers.\n- **`vcs pr`:** the facts appear only with `--update`, so a plain `git push` to an open pull request shows nothing.\n- **Work tree note, when it is missing:** nothing is noted without the Blood program (the cleanup exists only there), for trees with only plain Git commits, or while telemetry is on but not yet set up on the machine.\n- **Work tree note, when it is wider than before:** a person's own linked work tree is noted if an agent commits there. It is removed only when merged, clean, quiet for 3 days and its session has ended, and its branch stays. The note is written even if the commit is then refused.\n- **Upgrades:** I read this in the source and did not try it. An older Claude Code copy uses its own scripts, a missing Antigravity hook fails open, and older launch notes are still read.\n- **Minimum Claude Code version:** the docs still say 2.1.295. The only table row that needed it was for the workflow hook; the highest left is 2.1.288. I left the minimum because I did not test an older version.\n- **Still open, outside this work:** the T3 rules sentence on `target.projectId` does not say that it also needs `environmentId`.\n\nevidence:\n1: the built `hooks.json` has one entry each for SessionStart, UserPromptSubmit, PreToolUse and Stop. The PreToolUse matcher is `Agent|Workflow|AskUserQuestion|Edit|Write|NotebookEdit` and the T3 tools that launch threads. `pkg/runtime/src/setup/agy/assets.ts` lists only `agy-session-start` and `agy-tool-gate`. The plugin tests pass.\n2: `apps/holyagent/tests/leftovers.test.ts` goes from `vcs commit` in a linked work tree to its removal with the built program. The tests in `pkg/vcs/tests`, `pkg/usage/tests` and `apps/holyagent/tests/records.test.ts` give both languages the same input for the pull request facts and the launch record. The note is written by Blood only, also when JavaScript then answers the commit.\n3: `bun check` and `bun lint` exit 0, and the whole suite has 4646 pass and 0 fail, run through `lease run`.\n4: the search for the removed hooks and their files finds only `benchmark/history` data. Their entries in `.oxlintrc.json`, `scripts/os-sensitive-tests.txt` and `scripts/test-timings.json` are gone too.\nchecks-run: build, `bun check`, `bun lint`, `blood check`, `blood lint`, `blood test`, the full `bun test`, the 7 script tests that mention docs, and the search for removed names, with the results under checks.\nchanged-paths: `.oxlintrc.json`; `apps/holyagent` (Blood files and tests); `docs/{guide,install,maintain,reference}`; `pkg/core/blood`; `pkg/core/src/{api,config,domain,state,usage,vcs}`; `pkg/integrations/{agy/README.md,claude,pi}` with their `dist`; `pkg/leftovers`; `pkg/runtime/src/{cli,instructions,native,setup}`; `pkg/runtime/tests`; `pkg/setup/catalogue.blood`; `pkg/state`; `pkg/usage`; `pkg/vcs`; `scripts/{source-policy.test.ts,os-sensitive-tests.txt,test-timings.json}`\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Six hooks removed as the Intent asks; merged in pull request 666 (0.6.8) after the full suite passed on Linux and macOS.",
+    "criteria": [
+      {
+        "criterion": "The generated Claude plugin has exactly SessionStart, UserPromptSubmit, one PreToolUse limited to the tools a specialist may not use, and Stop; the Antigravity one has its session start and its tool gate",
+        "support": "the built `hooks.json` has one entry each for SessionStart, UserPromptSubmit, PreToolUse and Stop. The PreToolUse matcher is `Agent|Workflow|AskUserQuestion|Edit|Write|NotebookEdit` and the T3 tools that launch threads. `pkg/runtime/src/setup/agy/assets.ts` lists only `agy-session-start` and `agy-tool-gate`. The plugin tests pass."
+      },
+      {
+        "criterion": "Work tree note, the pull request facts and the record of a native launch come from vcs commit, vcs pr and assignment close, in Blood and JavaScript alike where both answer the command",
+        "support": "`apps/holyagent/tests/leftovers.test.ts` goes from `vcs commit` in a linked work tree to its removal with the built program. The tests in `pkg/vcs/tests`, `pkg/usage/tests` and `apps/holyagent/tests/records.test.ts` give both languages the same input for the pull request facts and the launch record. The note is written by Blood only, also when JavaScript then answers the commit."
+      },
+      {
+        "criterion": "bun run check, bun run lint and the tests of what changed pass (heavy runs through holyagent-cli lease run)",
+        "support": "`bun check` and `bun lint` exit 0, and the whole suite has 4646 pass and 0 fail, run through `lease run`."
+      },
+      {
+        "criterion": "No program, test, bundle, doc line or option is left that served only a removed hook",
+        "support": "the search for the removed hooks and their files finds only `benchmark/history` data. Their entries in `.oxlintrc.json`, `scripts/os-sensitive-tests.txt` and `scripts/test-timings.json` are gone too."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "checks-run",
+        "support": "build, `bun check`, `bun lint`, `blood check`, `blood lint`, `blood test`, the full `bun test`, the 7 script tests that mention docs, and the search for removed names, with the results under checks."
+      },
+      {
+        "label": "changed-paths",
+        "support": "`.oxlintrc.json`; `apps/holyagent` (Blood files and tests); `docs/{guide,install,maintain,reference}`; `pkg/core/blood`; `pkg/core/src/{api,config,domain,state,usage,vcs}`; `pkg/integrations/{agy/README.md,claude,pi}` with their `dist`; `pkg/leftovers`; `pkg/runtime/src/{cli,instructions,native,setup}`; `pkg/runtime/tests`; `pkg/setup/catalogue.blood`; `pkg/state`; `pkg/usage`; `pkg/vcs`; `scripts/{source-policy.test.ts,os-sensitive-tests.txt,test-timings.json}`"
+      }
+    ]
+  },
+  "createdAt": "2026-12-29T20:20:04.201Z"
+}

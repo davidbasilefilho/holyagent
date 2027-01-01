@@ -1,0 +1,28 @@
+{
+  "id": "intent-0my2gh640-dcfw",
+  "slug": "give-holyagent-a-headless-mode-in-0-5-2",
+  "objective": "Give HolyAgent a headless mode in 0.5.3 that installs what it needs and works the same across the supported agents, computer use and browser use included.",
+  "requirements": [
+    "2026-12-28: moved to 0.5.3, to be worked on from dev in parallel with the other 0.5.3 pieces.",
+    "2026-12-28: the headless mode is for systems like T3 OS and t1omarchy, which has an interactive and a headless mode. It was thought of because of T3 OS. A first proposal took generic servers and CI as the case and was refused for that; its scope and Pi questions stay unanswered until the research starts from these two systems.",
+    "2026-12-28: the maintainer doubts that the same mode fits the Claude and Codex clouds. Reading so far: it does not. There the platform prepares the machine, gives the sign-ins, throws it away or keeps an image, and has no screen per agent. Only setup without questions is shared, and setup --cloud already does it, so the clouds keep their own route.",
+    "2026-12-28, requirements of t1omarchy which the headless mode of HolyAgent has to fit: agents reach their screen and the browser through commands of the system (as omarchy agent computer), with an MCP server only where the system offers nothing else (T3 OS); no browser extension; any agent and any browser. HolyAgent adds no second screen or browser of its own where the system gives one."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Waiting for telemetry, which goes first in 0.5.3. The second proposal waits for the maintainer's corrections. Next: apply them, then build from dev.\nPAUSED on 2026-12-28 with the whole of 0.5.3.\n2026-12-29: no longer paused; it goes into this release. Next: fit the second proposal to the commands t1omarchy 0.3.0 has now, then build from blood.\nDecided 2026-12-29: it is built together with the setup in Blood, not before in JavaScript, so that it is written once. READ in t1omarchy dev that day (not run): 't1omarchy setup headless' installs Claude Code, Codex and T3 Code as a service, sudo for agents and a screen of their own that agents use by command ('t1omarchy screen open|use|type|listen', skill t1omarchy-screen), also without a monitor. So HolyAgent has to: set up every agent it finds in one command without questions; take a machine with such a screen as one that has a screen, though DISPLAY is missing; and let the visual specialists and inspectors reach the screen by command.",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "Which browser tool to use with the credentials of the user on several machines is not decided yet.",
+      "Second proposal, sent to the maintainer on 2026-12-28 and open to correction: one command for a machine that only agents use, run over SSH or by the system's own setup, covering every supported agent found there and asking nothing. The system keeps what it already does (agents installed, sign-ins, sudo, full access, sleep, screens).",
+      "Found in t3os 0.0.8 and HolyAgent dev: t3os gives screens through an MCP server named desktop; the visual specialists of the Claude integration list no such tool and the inspectors have no shell, so inside Claude Code they can reach neither that screen nor omarchy agent computer. Pi calls a machine without DISPLAY headless and turns computer use off, which is wrong where the system gives a screen on demand. HolyAgent sets no automatic update for its plugin, while t3os updates Claude Code and Codex every hour. Texts that assume a person at the machine need the machine's mode.",
+      "Approvals for main, publishing and deleting stay in the headless mode, because the person still answers through T3 Code; only questions about the machine go away.",
+      "The three open questions of the first proposal are answered by the plans of t1omarchy and T3 OS and are not asked again. Sign-ins: a headless machine has its own, made by the person taking over the agent's screen; on a computer that a person uses, agents use that person's browser through Omarchy; no rented browser. Size: the system gives the screens, so programs with windows need no separate stage. Pi alone: T3 Code is on both systems, so Pi through T3 Code is enough.",
+      "Not solved by the systems: T3 OS gives each screen a new browser profile, so a sign-in there does not last, and the agent screens of t1omarchy are planned for its 0.3.0 and not built. Build against T3 OS first and add t1omarchy when its commands exist."
+    ]
+  },
+  "createdAt": "2026-12-25T03:53:36.816Z"
+}

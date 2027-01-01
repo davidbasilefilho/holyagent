@@ -1,0 +1,100 @@
+{
+  "id": "assignment-0my8zhr6c-rwec",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "a-pull-request-runs-only-the-tests-its",
+  "objective": "A pull request runs only the tests its change can reach, for Blood as for TypeScript, on Linux and on macOS: a package that did not change, and that uses nothing that changed, is not tested. Today any .blood file and any generated file makes scripts/test-impact.ts run the full suite, so nearly every pull request runs all 4,600 tests, and macOS (12 min on one runner) reuses nothing between pushes.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A change in Blood is followed through the deps of the package.blood files to the packages and programs that use it, and from the built program to the Bun tests that run it; only those run. The Blood tests are chosen the same way, or left whole if choosing saves nothing (they take 12 s with compiling).",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Generated files (dist folders, manifests, copies of the version) do not call for the full suite by themselves: what counts is the source they are built from, plus the tests that read the generated files. A change of the version alone runs only what reads the version.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "macOS chooses the same way and reuses results between pushes of one pull request, as the Linux jobs do. If it stays the slowest job, it is split over two runners.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "What cannot be judged still runs the full suite, and so do pushes to dev, next and main and pull requests into main. Shown by a check that takes real past commits of this repository and compares what is chosen with the tests that truly depend on the change; no test that would fail is left out.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The tests of these scripts cover the new choices. Report for the changes of the last ten merged pull requests how many tests run before and after.",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "AGENTS.md is followed; docs/maintain/development.md and the workflow comments say how it is now.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "scripts",
+    "tests",
+    ".github/workflows",
+    "mise.toml",
+    "docs/maintain"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3A742ccdf8-b0e9-4b53-8571-c41c6ba33b18",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T17:32:33.876Z",
+    "finishedAt": "2026-12-29T18:03:10.918Z"
+  },
+  "result": "result: done. A pull request into `dev` or `next` now runs only the tests its change can reach, for Blood as for TypeScript, on Linux and macOS. No workflow run has happened yet, so everything about CI times and macOS is still unproven.\n\nchanged:\n- `scripts/test-graph.ts` (new): the map of what every file uses. It covers imports, named files and folders, document links, mise tasks and Blood packages.\n- `scripts/blood-packages.ts`, `scripts/mise-tasks.ts`, `scripts/settled-change.ts` (new): these read `package.blood`, read the tasks of `mise.toml`, and recognise a version-only change.\n- `scripts/test-impact.ts`: chooses the tests from that map.\n- `scripts/test-cache.ts`, `scripts/test-os.ts`: macOS now takes `--shard` and `--reuse`. A test that passed is skipped until a file it can reach changes.\n- `scripts/validated-tree.ts`: one comment.\n- `.github/workflows/validation.yml`:\n  - `macos-tests` runs in two shards with saved results, and the `macos` job name stays as the gate over them.\n  - A new `record` job runs after `check` and `macos`.\n- `scripts/test-impact.test.ts`, `scripts/test-cache.test.ts`, `scripts/workflows.test.ts`, `scripts/validation-gates.test.ts`: updated and extended.\n- `mise.toml` (comments only) and `docs/maintain/development.md` (new section \"Which tests run\").\n\nchecks:\n- `bunx --no-install mise run check`: exit 0, no type errors in 1,080 files.\n- `bunx --no-install mise run lint`: exit 0.\n- `bunx --no-install mise run lint:workflows`: exit 0.\n- `bunx --no-install mise run fmt:check`: exit 0.\n- `bun test` on `scripts/{test-impact,test-cache,workflows,validation-gates,validated-tree,source-policy,npm-preview,dev-prerelease-recovery}.test.ts`: exit 0, 307 pass, 0 fail.\n- Recording run of all 362 test files with Vite+, before the final edits: exit 0. It gave the list of files each test really reads.\n- Choice on 11 real past commits, compared with those recorded reads, on the final code: described under criterion 4.\n- Left to CI: the full suite, the two macOS shards, saving and restoring results on macOS, and the `record` job.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Equal tree after #654:** I took this in only in part.\n  - The push to `dev` reran every job, not only macOS, because no pull request run had recorded that tree. I infer the cause from the code and the job list: a run that repeats saved results never records its tree.\n  - A tree is now recorded only when Linux and macOS both ran the full suite fresh. A pull request that chose its tests still leads to a full run on `dev`, because criterion 4 requires that. Publication therefore still waits for macOS, now split over two runners.\n- **Shards are uneven:** `scripts/test-timings.json` lacks many test files, and an unlisted file counts as 1 s.\n  - By the Linux recording, the two macOS shards hold about 91 s and 256 s of tests. `pkg/state/tests/place.test.ts` alone is 184 s.\n  - I did not refresh the file, because that needs a full local run. `mise run test:timings` does it.\n- **Known limit:** a test that builds a path from outside data cannot be followed by the map. The docs say so, and the full run on `dev` is the safety net.\n- **This pull request runs the full suite itself**, because it changes the test runner scripts.\n- **The comparison with past commits was a one-off** and is not kept as a script. The temporary scripts and data are deleted.\n\nevidence:\n1: Tests cover a package change reaching only the programs that use it, a manifest change, one program leaving the others alone, and a `*_tests.blood` change choosing no Bun test. The Blood tests stay whole in `static`, because choosing among them saves nothing (12 s with compiling).\n2: Generated files select only the tests that read them. A test shows a version-only change running only the test that reads the version, and a dependency change in the lockfile running everything. The real version bump 1e449bc61 selects 99 of 360 test files.\n3: macOS uses the same choice, reuses results between pushes of one pull request, and is split over two runners. A local test on Linux shows a result is reused until a reachable file changes, and that a failure is never saved. Not run on macOS.\n4: Tests cover the full suite for pushes, for pull requests into `main` and for what cannot be judged, and the fallback when the choice fails.\n   - Of the 11 past commits, #653 runs everything, and 6 of the other 10 match the recorded reads with no test missed.\n   - The other 4 (#650, #648, #647, #645) showed 6 mismatches, because the reads were recorded on newer code. With changed files deliberately broken at those commits, the omitted tests still passed (19 of 19 at three commits, 37 of 37 at the fourth). Not every changed file was broken.\n   - For the current code, an earlier audit found 350 pairs of a file and a test the map does not link. They are `workspace.blood`, which runs everything anyway, and files the Blood compiler only walks past. I judged those harmless from the pattern and did not prove each one.\n5: The script tests cover the new choices. For the last ten merged pull requests, the old code chose the full suite every time (confirmed by running it). The table shows what runs now. Counts and seconds use today's figure for each file, with 4,628 tests and 1,079 s as the full suite.\n\n| Pull request | Test files now | Tests now | Seconds of tests now |\n| --- | --- | --- | --- |\n| #654 | 270 of 359 | 3,674 | 940 |\n| #653 | all | all | 1,079 |\n| #651 | 186 of 359 | 2,745 | 896 |\n| #650 | 84 of 360 | 1,570 | 580 |\n| #649 | 250 of 358 | 3,478 | 927 |\n| #648 | 89 of 357 | 1,614 | 579 |\n| #647 | 230 of 362 | 3,272 | 914 |\n| #646 | 179 of 355 | 2,682 | 856 |\n| #645 | 50 of 354 | 932 | 262 |\n| #644 | 265 of 354 | 3,551 | 882 |\n\n6: The four static checks above pass. `docs/maintain/development.md`, the workflow comments and the `mise.toml` comments describe the new behaviour. No generated file, lockfile or version was edited, and I made no version control writes in the project's checkouts.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "Its work is in 0.6.3 (#656); checks passed on the final code there.",
+    "criteria": [
+      {
+        "criterion": "A change in Blood is followed through the deps of the package.blood files to the packages and programs that use it, and from the built program to the Bun tests that run it; only those run. The Blood tests are chosen the same way, or left whole if choosing saves nothing (they take 12 s with compiling).",
+        "support": "Tests cover a package change reaching only the programs that use it, a manifest change, one program leaving the others alone, and a `*_tests.blood` change choosing no Bun test. The Blood tests stay whole in `static`, because choosing among them saves nothing (12 s with compiling)."
+      },
+      {
+        "criterion": "Generated files (dist folders, manifests, copies of the version) do not call for the full suite by themselves: what counts is the source they are built from, plus the tests that read the generated files. A change of the version alone runs only what reads the version.",
+        "support": "Generated files select only the tests that read them. A test shows a version-only change running only the test that reads the version, and a dependency change in the lockfile running everything. The real version bump 1e449bc61 selects 99 of 360 test files."
+      },
+      {
+        "criterion": "macOS chooses the same way and reuses results between pushes of one pull request, as the Linux jobs do. If it stays the slowest job, it is split over two runners.",
+        "support": "macOS uses the same choice, reuses results between pushes of one pull request, and is split over two runners. A local test on Linux shows a result is reused until a reachable file changes, and that a failure is never saved. Not run on macOS."
+      },
+      {
+        "criterion": "What cannot be judged still runs the full suite, and so do pushes to dev, next and main and pull requests into main. Shown by a check that takes real past commits of this repository and compares what is chosen with the tests that truly depend on the change; no test that would fail is left out.",
+        "support": "Tests cover the full suite for pushes, for pull requests into `main` and for what cannot be judged, and the fallback when the choice fails.; Of the 11 past commits, #653 runs everything, and 6 of the other 10 match the recorded reads with no test missed.; The other 4 (#650, #648, #647, #645) showed 6 mismatches, because the reads were recorded on newer code. With changed files deliberately broken at those commits, the omitted tests still passed (19 of 19 at three commits, 37 of 37 at the fourth). Not every changed file was broken.; For the current code, an earlier audit found 350 pairs of a file and a test the map does not link. They are `workspace.blood`, which runs everything anyway, and files the Blood compiler only walks past. I judged those harmless from the pattern and did not prove each one."
+      },
+      {
+        "criterion": "The tests of these scripts cover the new choices. Report for the changes of the last ten merged pull requests how many tests run before and after.",
+        "support": "The script tests cover the new choices. For the last ten merged pull requests, the old code chose the full suite every time (confirmed by running it). The table shows what runs now. Counts and seconds use today's figure for each file, with 4,628 tests and 1,079 s as the full suite."
+      },
+      {
+        "criterion": "AGENTS.md is followed; docs/maintain/development.md and the workflow comments say how it is now.",
+        "support": "The four static checks above pass. `docs/maintain/development.md`, the workflow comments and the `mise.toml` comments describe the new behaviour. No generated file, lockfile or version was edited, and I made no version control writes in the project's checkouts."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T17:32:33.876Z"
+}

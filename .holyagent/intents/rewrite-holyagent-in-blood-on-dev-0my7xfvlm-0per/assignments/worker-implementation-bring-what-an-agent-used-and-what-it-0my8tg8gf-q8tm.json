@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0my8tg8gf-q8tm",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "bring-what-an-agent-used-and-what-it",
+  "objective": "Bring what an agent used, and what it would cost by the price lists, into the one core in Blood. Closing a finished Assignment measures its agent from the transcripts of the host, and that, the command 'usage' and the hooks beside them still start Bun and read files that can be hundreds of megabytes. In scope: pkg/runtime/src/usage, pkg/core/src/pricing with what is not moved yet, 'assignment close --from-agent' and 'assignment reports' (finding and reading the report of an agent on Claude Code, Codex, agy and T3 Code), the command 'usage', the spend shown by 'intent show' and 'status', and every hook that reads a transcript (find which hooks the program still hands over, list them, and move those whose work is mostly reading a transcript). Pi's tools use the same operations. Map first what belongs to it; what belongs to one host alone and is long may be answered with NotHere, which hands over to TypeScript before anything is written, as the other commands do. If moving a part would mean two sources of one rule for long, say so and leave it.\nAim for memory and time that do not grow with the size of a transcript where the format allows it: read in pieces, skip lines that cannot matter without parsing them, and take only the end when only the end is needed. A line that is cut off, malformed or of an unknown version must be handled as TypeScript does. The price tables keep one source and are generated into Blood as the route tables are (pkg/runtime/scripts/route-tables.ts, pkg/route).\nShape it as its own small package under pkg/ (for example pkg/usage, beside pkg/state, pkg/lease, pkg/route) and not one large file. Facts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood, the guides it names, and AGENTS.md; write Blood's own idioms, not translated JavaScript, as pkg/state and pkg/lease do. Older versions read and write the same records at the same time. Transcripts on this machine are private: you may run the finished program and the TypeScript read-only over some of them to compare the numbers, but never copy, print or quote their text, and no number of them goes into a file of the repository; tests use made-up transcripts. Two other writers work in other work trees, on pkg/leftovers and on a check of texts in pkg/state/store.blood: keep changes there small. A new tagged error is also listed in pkg/runtime/src/telemetry/errors.ts; every new command is classified in CAPABILITIES of pkg/runtime/src/native/catalog.ts; at the end run 'bun test --timeout 60000 scripts pkg/runtime/tests/telemetry-error.test.ts pkg/integrations/pi/tests/native-direct.test.ts' besides the related tests. HOLYAGENT_TELEMETRY=off; heavy work through 'holyagent-cli lease run', few processes at once; made-up projects in temporary folders only, removed at the end. Generated files only by 'mise run build'. No version control writes. End with what still runs in TypeScript and why.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "On the same transcripts of every host served, both sides give the same tokens, calls, cost, report text, records and printed text, also for cut-off, malformed, resumed and unknown ones",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each rule and price has one source on the Blood side, serves the command line, the hooks and Pi, and reads as Blood rather than translated TypeScript",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Types, lint, Blood tests and the usage, close, hook, state and Pi tests pass; time and peak memory of close and usage before and after are measured with lease run --measure on a small and a very large made-up transcript",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Aca6cc1e9-b48f-4d7f-9a17-d54cee6439ad%3Adelegate-task%3A95402895-1d3b-43f5-a979-6c173f98ccf1",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T14:43:25.263Z",
+    "finishedAt": "2026-12-29T15:20:21.371Z"
+  },
+  "result": "result: done. Closing an Assignment, `assignment close --from-agent`, `assignment reports` and `telemetry usage` now run in the Blood program without starting Bun. They read files in pieces, so memory no longer grows with the size of a transcript. The brief's command \"usage\" is `telemetry usage`.\nchanged: New package `pkg/usage`: line and field readers, Claude Code and `agy` transcripts, workflow journal, prices, session totals, README, and a comparison test with its trial program. New files `pkg/runtime/scripts/price-table.ts` (writes `pkg/usage/prices.blood` from the price CSV, part of the `build` task), `pkg/core/blood/reports.blood`, `apps/holyagent/telemetry_commands.blood` and `apps/holyagent/tests/usage.test.ts`. Edited in `pkg/core`: `package.blood` and `blood/` (`assignment.blood`, `assignment_end.blood`, `dispatch.blood`, `operation.blood`). Edited in `apps/holyagent`: `package.blood`, `assignment_commands.blood`, `command.blood` and tests `calls.ts`, `dispatch.test.ts`, `records.test.ts`. Edited `pkg/route/agent.blood`; in `pkg/state` `names.blood`, `report.blood`, `status.blood` and `README.md` (`store.blood` and `pkg/leftovers` untouched). Edited `pkg/integrations/claude/src/wrapper.sh` (the group `telemetry` now reaches the program), `pkg/integrations/pi/tests/native-program.test.ts`, `mise.toml`, `docs/maintain/aot-builds.md` and `docs/maintain/pricing-refresh.md`. The Claude and Pi `dist` files were written only by `mise run build`. No version control writes.\nchecks: `check`, `lint` (0 findings), `fmt:check`, `test:blood` (42 passed), `build` and `build:blood` pass. The command named in the brief: 955 passed, 7 skipped, 0 failed. Usage, close, dispatch, record, hook, state, route, price and report tests: 282 passed. Claude and Pi integration and CLI tests: 285 passed. After those runs I only added one Pi test case and tidied one function in `assignment_end.blood`; then type-check, lint, Blood tests, build and 44 related tests passed again. Left to CI: the full suite and other platforms, macOS included.\nblockers: none\nquestions: none\nnotes: **Still in TypeScript, because it belongs to one host or needs the TypeScript wording:** (1) refusals: a success with no report or a blank one, and evidence that only matches by meaning; (2) `assignment reports` for a damaged journal or a result that is not text, and on Pi, which has two journal formats of its own; (3) rare transcript content: a fraction of a token or over 10^12 in one call, half a character, a time in an unusual form, equal totals with unusual model names, a relative or `file://` `PI_CODING_AGENT_DIR`; (4) every other `telemetry` command; (5) all of Codex and `agy`, which have no Blood program.\n**Hooks:** none needed moving. `root-rules` and `stop-reminder` already read their transcripts in Blood. Still handed over are both of these in a T3 Code child thread, `stop-reminder` in the cloud with telemetry on, and some `session-start` cases; none of them mostly reads a transcript. `agent-launch`, `cloud-child`, `workflow` and `commit-msg` are not in the program. `agy-stop` reads a transcript, but `agy` has no Blood program.\n**Two sources of one rule:** the reading rules, the price arithmetic and the short check that a model name is no credential (`pkg/usage/name.blood`) exist in both languages while Codex, `agy` and the fallback need TypeScript. The comparison test holds them together, and it fails if `prices.blood` differs from the CSV in a price it uses.\n**Possible difference:** Blood reads session files by name and Bun in no fixed order, so turns with the same time, or conflicting copies of one call in two files, could be ordered differently. No comparison showed this.\n**Limits kept from TypeScript:** an agent transcript over 64 MiB is not measured or read for a report, and a session file over 128 MiB counts as unreadable.\n**No new tagged error or command** had to be listed: `Unclear` stays inside the program, and both commands were already in CAPABILITIES.\nevidence:\n1: Both sides gave the same results in `pkg/usage/tests/both.test.ts` (every listed price in each speed, place and length; cut-off, malformed, resumed, copied and unknown lines; `agy` threads) and in the `apps/holyagent` tests, which compare printed text, records and saved reports. Those tests also show who answers: the measured close was marked as handed to JavaScript before and now has to be answered by Blood. A read-only comparison on this machine's real transcripts found no difference: 97 agents (tokens, calls, cost, report) and every field of the overview.\n2: Each rule sits once in `pkg/usage`, and `pkg/core` offers it to the command line and to Pi's tools through the same operations; the hooks needed none of it. Prices are generated from the one CSV, rounding, account folders and the evidence heading are shared from `pkg/state` and `pkg/route`, and `blood lint` has no findings.\n3: All checks above pass. Measured with `lease run --measure` on made-up transcripts, median time and highest peak memory, \"before\" being the JavaScript command run directly. Close with `--from-agent`, 100 kB: 106 ms and 69.7 MB before, 3.7 ms and 6.3 MB after; 60 MB: 190 ms and 192 MB before, 23 ms and 6.8 MB after. `telemetry usage`, 100 kB: 64 ms and 47.8 MB before, 1.5 ms and 5.7 MB after; three files of 120 MB: 836 ms and 929 MB before, 371 ms and 9.7 MB after.\n",
+  "createdAt": "2026-12-29T14:43:25.263Z"
+}

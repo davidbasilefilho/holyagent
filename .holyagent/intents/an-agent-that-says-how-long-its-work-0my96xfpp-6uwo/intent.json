@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my96xfpp-6uwo",
+  "slug": "an-agent-that-says-how-long-its-work",
+  "objective": "Agents have a sense of time, and of their own: how fast they work, what is waiting, and how long things really took",
+  "requirements": [
+    "The number counts the agent's own speed (minutes of writing) plus the waits (rounds of checks times their length, and repairs); pieces that run side by side are not added up.",
+    "Seen on 2026-12-29: 40 min said and 15 taken; 60 and 24; 2 h for what was written in 20 min. A number far too long costs the person as well, who plans around it.",
+    "After 0.6.8 is out and its estimate is compared with the real time, everything the instructions say about time is written again from nothing as one whole, for the root and the specialists, in place of a sentence added to what is there: time in general (the hour, how long things take, what grows old) and the agent's own time (its speed, waits, work side by side, an estimate corrected as soon as something shows it wrong, and learning from what earlier work took)."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The text on time is in the root since 0.6.9 and 0.6.10. Compared on 2026-12-29: 0.6.9 was said for 19:12 and installed at 19:11; 0.6.10 is compared when it is installed. 0.6.11 shows the time of a note in local time, because an agent wrote a wrong hour by hand.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:00:42.829Z"
+}

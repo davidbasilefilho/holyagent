@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my9gg5qo-d28d",
+  "slug": "page-reading-on-claude-code-runs-on",
+  "objective": "Page reading on Claude Code runs on Sonnet 5.6 low or in the root, never on the built-in web-fetch agent's Haiku",
+  "requirements": [
+    "Reported by the t1omarchy work on 2026-12-29, not urgent, asked for by the owner: a root on 0.6.16 without a WebFetch tool of its own started Claude Code's built-in web-fetch agent, whose definition says claude-haiku-5-5. Two runs used 84k and 108k tokens for two short questions.",
+    "Wanted: the root reads a page or two itself, and page reading that needs an agent goes to the light tier (Sonnet 5.6 low).",
+    "To check first: why the root has no WebFetch (its tools list in the agent file or the host), whether holyagent:light-reader has it, and whether passing a model or a hook that names light-reader is enough. The effort Haiku ran at was not checked. Prefer a program over a rule in the text."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Released in 0.6.21 (pull request 682) and installed; the page reader was seen on Sonnet 5.6 with the installed plugin",
+  "ship": "whenever",
+  "createdAt": "2026-12-30T01:27:12.912Z"
+}

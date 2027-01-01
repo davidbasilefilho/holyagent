@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0my7n7v9v-zx4y",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader"
+  },
+  "slug": "find-what-could-let-a-pull-request-or-a",
+  "objective": "Find what could let a pull request, or a file it uploads, reach the GitHub App's key or change something other than the generated files of its own branch, in the reconcile workflow of pull request #591",
+  "state": "Succeeded",
+  "scope": [
+    "git diff origin/next...HEAD in this work tree, and the action it calls: https://github.com/davidbasilefilho/worker-app at commit f1137c4820a0e41faa199094cf4a56d8bec6f869, squash-reconcile/ (action.yml, generated.ts, reconcile.ts, context.ts) with docs/squash-reconcile.md; read it with gh api"
+  ],
+  "constraints": [
+    "Reading only: run no workflow, push nothing, and build or run no code of the action or the pull request on this machine"
+  ],
+  "criteria": [
+    {
+      "text": "No code or file of a pull request can read the App key or token, or any secret of the reconcile environment",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The push job writes only files the protected base branch marks as generated, and only to the branch of the same pull request",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The build job cannot change what a later trusted job runs or reads (caches, artifacts of other pull requests, runner files, tools)",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The build command works in the action's sandbox: mise, its tools and the dependencies are reachable by the build user with an empty home and a read-only system",
+      "blocking": false,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ae44641b2-d519-4314-991f-591da75c2da4%3Adelegate-task%3A65025a4e-1ea0-4421-92df-1da5a441f190",
+    "host": "agy",
+    "model": "gemini-4-neon",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "reader",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-28T19:01:11.059Z",
+    "finishedAt": "2026-12-28T19:15:51.461Z"
+  },
+  "result": "result: The three blocking security criteria pass by inspection. The action pinned at f1137c48 fails its push when a single pull request was rebuilt.\nchanged: none\nchecks: read-only inspection of the diff, the action and the branch protections; nothing was run\nblockers: none\nquestions: none\nnotes: The Worker App repairs the single-artifact case in its pull request 18. A pull request that changes a tool version in mise.lock fails its build and gets the comment.\nevidence:\n1: the build job has no environment, no secret and contents: read; the push job runs no command of a pull request (.github/workflows/reconcile.yml)\n2: the push job reads linguist-generated from the protected base commit, checks every path of the final tree and pushes to the same pull request's branch only (squash-reconcile/generated.ts at f1137c48)\n3: the build runs as a new unprivileged user under systemd-run on a machine of its own, and only the manifest and the blobs are uploaded (squash-reconcile/generated.ts at f1137c48)\n4: mise, its tools and the dependencies are reachable while the pull request keeps the versions of mise.lock; not run\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "The blocking criteria hold by inspection. The merge waits for the repaired commit of the action.",
+    "criteria": [
+      {
+        "criterion": "No code or file of a pull request can read the App key or token, or any secret of the reconcile environment",
+        "support": "the build job has no environment, no secret and contents: read; the push job runs no command of a pull request (.github/workflows/reconcile.yml)"
+      },
+      {
+        "criterion": "The push job writes only files the protected base branch marks as generated, and only to the branch of the same pull request",
+        "support": "the push job reads linguist-generated from the protected base commit, checks every path of the final tree and pushes to the same pull request's branch only (squash-reconcile/generated.ts at f1137c48)"
+      },
+      {
+        "criterion": "The build job cannot change what a later trusted job runs or reads (caches, artifacts of other pull requests, runner files, tools)",
+        "support": "the build runs as a new unprivileged user under systemd-run on a machine of its own, and only the manifest and the blobs are uploaded (squash-reconcile/generated.ts at f1137c48)"
+      },
+      {
+        "criterion": "The build command works in the action's sandbox: mise, its tools and the dependencies are reachable by the build user with an empty home and a read-only system",
+        "support": "mise, its tools and the dependencies are reachable while the pull request keeps the versions of mise.lock; not run"
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T19:01:11.059Z"
+}

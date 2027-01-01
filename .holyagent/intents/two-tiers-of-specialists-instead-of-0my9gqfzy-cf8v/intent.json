@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my9gqfzy-cf8v",
+  "slug": "two-tiers-of-specialists-instead-of",
+  "objective": "Two tiers of specialists instead of three: default and heavy",
+  "requirements": [
+    "Decided by the maintainer on 2026-12-29: on Claude Code default is Sonnet 5.6 at low (lookup, reading, checks, settled work) and heavy is Opus 5.6 at low (work with something to judge: implementation with decisions, debugging, visual work, research, review, security). The light tier goes. The root also runs at low in his installation, to be evaluated.",
+    "The kind of work chooses the tier, and going up needs a reason. Records and agents with the three old names are still read right. Pi, Codex and agy follow in the same version.",
+    "On Codex, native and on Pi, default is GPT-6.2 Sol at low and heavy GPT-6.3 Astra at medium; the root stays at xhigh. On Antigravity default is Gemini Helium and heavy Gemini Neon, both at high through T3 Code.",
+    "HolyAgent work pauses after 0.6.18 is installed and open sessions are caught up; it goes on from 2 January 2027 with 0.6.19 and the evaluation of the root at low."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Shipped in 0.6.18 and installed",
+  "ship": "whenever",
+  "createdAt": "2026-12-30T01:35:12.766Z"
+}

@@ -1,0 +1,86 @@
+{
+  "id": "assignment-0my7xwi0q-1ctz",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "Blood library author",
+    "kind": "writer",
+    "focus": "TOON"
+  },
+  "slug": "write-a-toon-encoder-and-decoder-in",
+  "objective": "Write a TOON encoder and decoder in Blood, as the package pkg/toon of this repository. Why: HolyAgent moves from TypeScript to Blood; its saved records and the output of its commands are TOON, and today @toon-format/toon 4.4.0 reads and writes them, so older sessions and other machines must read what the new code writes and the other way round. The only Blood library, jimmystridh/toon-blood, is at spec 3.0. Follow spec 4.4 of github.com/toon-format/spec and match the output of @toon-format/toon 4.4.0 byte for byte with its default options. The library works on an ordered JSON-like value of its own (null, bool, number, text, array, object with keys in insertion order), can turn JSON text into that value and back, and offers a strict decode that fails with the line of the fault. Also give the encoder what packages/runtime/src/toon.ts does: no DEL or C1 control character in the output, such text quoted and escaped. Leave out options HolyAgent never uses (look at the callers), and the fixtures that need them.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Open the skill in .claude/skills/blood and use mise's pinned Blood 0.0.25, not a newer one on PATH. Create workspace.blood with exactly: Workspace { members: [\"apps/*\", \"pkg/*\"] }. Touch nothing else outside pkg/toon.",
+    "Run blood build, blood test and long comparisons through holyagent-cli lease run. Export HOLYAGENT_TELEMETRY=off. No version control writes."
+  ],
+  "criteria": [
+    {
+      "text": "Every official fixture of spec 4.4 that applies with the options kept passes, encode and decode, and the ones left out are named with the reason",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "For a few thousand generated values, and for the real records on the branch origin/holyagent/state (read them with git show, copy none into the repository), the Blood encoder gives the same bytes as @toon-format/toon 4.4.0 and each decoder reads what the other wrote",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blood check, blood lint and blood test pass with the pinned Blood 0.0.25; the fixtures are in the package with their license",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The code reads like the Blood skill asks: small, no hand-rolled helper that std has, exact public names, one short doc comment for each public item",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "https://github.com/toon-format/spec (SPEC.md, tests/fixtures); packages/runtime/src/toon.ts and its callers; node_modules/.bun/@toon-format+toon@4.4.0; jimmystridh/toon-blood (MIT) as an example only"
+  ],
+  "ownershipPaths": [
+    "pkg/toon",
+    "workspace.blood"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A7d3e2d35-1997-4985-9666-ff2334091bbf%3Adelegate-task%3A2b6a0c0f-5cde-4fcc-8e62-048ca3f3efed",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T00:00:16.442Z",
+    "finishedAt": "2026-12-29T00:24:43.525Z"
+  },
+  "result": "result: The Blood package `pkg/toon` encodes and decodes TOON 4.4. Its output matched `@toon-format/toon` 4.4.0 byte for byte on every value compared, and both decoders gave the same values.\n\nchanged: `workspace.blood`, and `pkg/toon/` with `package.blood`, `value.blood`, `text.blood`, `encode.blood`, `header.blood`, `decode.blood`, `toon_tests.blood`, `fixtures_tests.blood`, `README.md` and `fixtures/` (23 case files and `LICENSE`)\n\nchecks:\n- `blood check` (0.0.25): exit 0, ok.\n- `blood lint`: exit 0, 0 findings.\n- `blood test`, through the lease: exit 0, 7 passed, 0 failed. Two of these tests run the official fixtures.\n- `mise run fmt:check`: exit 0 after formatting the copied fixtures. A script confirmed their JSON content is unchanged.\n- Comparison with the reference, through the lease, on the final code (seed 1, 5,000 generated values plus the state branch): exit 0, no difference.\n- The same comparison with seed 777 and 8,000 values: exit 0, no difference. It ran before the last edits, which only wrapped lines and formatted files.\n- Not run: `mise run verify`, the repository's TypeScript tests, and macOS or Windows. These are left to CI.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **API:**\n  - `toon.Value`, with `from_json` and `to_json`\n  - `toon.encode`\n  - `toon.encode_printable`, which does what `encodeRecord` in `toon.ts` does\n  - `toon.decode`, which fails with `toon.Error { line, message }`\n  - `toon.MAX_DEPTH`\n- **Two encoders:** two official fixtures require DEL and U+0085 to stay literal, so escaping them everywhere would break the specification. Callers of `encodeRecord` should use `encode_printable`.\n- **Options left out:** the callers only use the defaults, so there are none. The decoder still reads headers that declare tabs or pipes.\n- **State branch:** its current tip has no `.toon` file, only JSON records. I compared the values of all 2,728 JSON records as TOON, but no TOON file written by an older session was available there.\n- **Known differences from JavaScript:**\n  - Keys like `\"1\"` keep their place, while JavaScript moves them to the front. None of the state records has such a key.\n  - Documents more than 128 levels deep are refused.\n- **Fault lines:** of 27,313 randomly damaged documents, 11,752 were refused by both decoders. Only 2 named a different line, because both documents had two faults and the decoders reported different ones. With seed 777, none of the 18,431 refused documents differed.\n- **CI:** I added no CI step or mise task for the Blood checks, since that is outside the owned paths.\n- **Comparison script:** it is not in the repository, because it needs the TypeScript package. The temporary copies of the state records are deleted.\n\nevidence:\n1: `blood test` passes \"encodes the specification's cases\" (139 run) and \"decodes the specification's cases\" (348 run), out of 564 in tag v4.4.0. The 77 left out need a missing option. Decode with `strict: false`, 54: arrays-nested 2, arrays-primitive 3, arrays-tabular 4, blank-lines 4, comments 2, indentation-errors 13, objects-keyed 4, objects 3, root-form 4, validation-errors 15. Decode with `indentSize: 4`, 2: indentation-errors. Encode with a tab or pipe delimiter, 19: arrays-tabular 1, delimiters 17, objects-keyed 1. Encode with `indentSize: 4`, 2: whitespace.\n2: Seed 1 (5,000 generated values), seed 777 (8,000), and all 2,728 JSON records of `origin/holyagent/state` at 5a9530669 gave no difference. That covers `encode` against `encode`, `encode_printable` against `encodeRecord`, `to_json` against `JSON.stringify`, the reference decoding Blood's output, and Blood decoding the reference's output.\n3: `blood check` ok, `blood lint` 0 findings and `blood test` 7 passed, all with 0.0.25. The fixtures are in `pkg/toon/fixtures` with the specification's MIT `LICENSE`.\nhttps://github.com/toon-format/spec (SPEC.md, tests/fixtures); packages/runtime/src/toon.ts and its callers; node_modules/.bun/@toon-format+toon@4.4.0; jimmystridh/toon-blood (MIT) as an example only: I read most of SPEC.md (skipping sections 8 to 11), `toon.ts`, its callers in `sessioncontext.ts` and `legacy.ts` (the others only as search results), and the source of 4.4.0. The reference itself passes all 564 fixtures of tag v4.4.0. I read `toon-blood` as an example and copied no file from it.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "pkg/toon gives the bytes of @toon-format/toon 4.4.0 on 13,000 generated values and 2,728 records of the state; in #620",
+    "criteria": [
+      {
+        "criterion": "Every official fixture of spec 4.4 that applies with the options kept passes, encode and decode, and the ones left out are named with the reason",
+        "support": "`blood test` passes \"encodes the specification's cases\" (139 run) and \"decodes the specification's cases\" (348 run), out of 564 in tag v4.4.0. The 77 left out need a missing option. Decode with `strict: false`, 54: arrays-nested 2, arrays-primitive 3, arrays-tabular 4, blank-lines 4, comments 2, indentation-errors 13, objects-keyed 4, objects 3, root-form 4, validation-errors 15. Decode with `indentSize: 4`, 2: indentation-errors. Encode with a tab or pipe delimiter, 19: arrays-tabular 1, delimiters 17, objects-keyed 1. Encode with `indentSize: 4`, 2: whitespace."
+      },
+      {
+        "criterion": "For a few thousand generated values, and for the real records on the branch origin/holyagent/state (read them with git show, copy none into the repository), the Blood encoder gives the same bytes as @toon-format/toon 4.4.0 and each decoder reads what the other wrote",
+        "support": "Seed 1 (5,000 generated values), seed 777 (8,000), and all 2,728 JSON records of `origin/holyagent/state` at 5a9530669 gave no difference. That covers `encode` against `encode`, `encode_printable` against `encodeRecord`, `to_json` against `JSON.stringify`, the reference decoding Blood's output, and Blood decoding the reference's output."
+      },
+      {
+        "criterion": "blood check, blood lint and blood test pass with the pinned Blood 0.0.25; the fixtures are in the package with their license",
+        "support": "`blood check` ok, `blood lint` 0 findings and `blood test` 7 passed, all with 0.0.25. The fixtures are in `pkg/toon/fixtures` with the specification's MIT `LICENSE`."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "https://github.com/toon-format/spec (SPEC.md, tests/fixtures); packages/runtime/src/toon.ts and its callers; node_modules/.bun/@toon-format+toon@4.4.0; jimmystridh/toon-blood (MIT) as an example only",
+        "support": "I read most of SPEC.md (skipping sections 8 to 11), `toon.ts`, its callers in `sessioncontext.ts` and `legacy.ts` (the others only as search results), and the source of 4.4.0. The reference itself passes all 564 fixtures of tag v4.4.0. I read `toon-blood` as an example and copied no file from it."
+      }
+    ]
+  },
+  "createdAt": "2026-12-29T00:00:16.442Z"
+}

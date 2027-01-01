@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my8zd7g9-025n",
+  "slug": "state-of-the-person-beside-the-state-of",
+  "objective": "State of the person beside the state of a project: what belongs to no project, or only to a machine, kept in a private repository of the person and shared between their machines",
+  "requirements": [
+    "2026-12-29, the maintainer: opt-in, kept apart per machine in a private repository on GitHub, and suggested to those it helps. It must never conflict.",
+    "It also carries messages to a session of another project or machine that is not open yet. A running session is reached by the host's own messages.",
+    "Design to weigh first: the private repository and sync that telemetry already has, where each machine writes only its own folder and reads the others; the local notes of today are the first content.",
+    "Nothing from it ever enters the shared records of a project.",
+    "Setup creates the private repository for the person after one yes, checks that it is private before anything is sent, and stops if it ever is not.",
+    "2026-12-29, the maintainer: the state of the person lives in the same folder as the person's settings (~/.holyagent) and both go to the person's machines together through the one private repository. What belongs to one machine only (paths, installed tools, limits of its hardware) stays apart per machine, so a synced setting never breaks another one, and a version that does not know a setting must not stop because of it.",
+    "2026-12-29, the maintainer: sending it by itself (autosync) is a choice of its own, off until the person turns it on, as telemetry.autosync is.",
+    "2026-12-29, the maintainer: machines never conflict. Records are written only in the folder of their own machine. Settings are shared by all, so a change is kept per setting with its machine and time and the latest wins for each setting, instead of a merge of one file by Git."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "future",
+  "createdAt": "2026-12-29T17:29:01.689Z"
+}

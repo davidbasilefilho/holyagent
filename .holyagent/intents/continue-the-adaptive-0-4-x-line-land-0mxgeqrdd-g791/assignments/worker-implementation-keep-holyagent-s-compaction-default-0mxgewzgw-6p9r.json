@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0mxgewzgw-6p9r",
+  "intentId": "intent-0mxgeqrdd-g791",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "keep-holyagent-s-compaction-default",
+  "objective": "Keep HolyAgent's compaction default effective in Claude Code without writing it into a repository's shared settings unasked, and tell the user how to restore it when an override defeats it.",
+  "state": "Ready",
+  "scope": [
+    "Worktree /home/user/holyagent-compaction (branch feat/compaction-setup, from dev); paths relative to it: packages/core/src/setup/** (settings.ts userSettingsDefaults, missingSettingKeys, the setup report), packages/runtime/src/cli/setup.ts, the SessionStart setup check (find where missingSettingKeys or the setup-incomplete notice is used under packages/runtime/src/hooks or cli), packages/integrations/claude/src/setup-skill.md, docs that describe setup's compaction default, and their tests."
+  ],
+  "constraints": [
+    "Facts from the Claude Code docs (code.claude.com settings-reference, model-config, commands): top-level autoCompactWindow and env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE are what setup writes today (400000 and 97). /autocompact [auto|<tokens>] writes modelSettings.<model>.autoCompactWindow in user settings, which overrides the top-level key for that model; CLAUDE_CODE_AUTO_COMPACT_WINDOW (env) outranks both; autoCompactEnabled false turns auto-compaction off. Opus 5.5, Sonnet 5.5 and Haiku 5.5 run with the 1M window by default and have no non-1M variant, so pinning the root to a model without [1m] is not possible without downgrading; do not pin it.",
+    "1. User scope keeps today's behavior (written directly, a value the user set stays). 2. In --scope project (the shared .claude/settings.json) the compaction keys are written only when the user answered yes to a question, the same way the git-instructions choice works (an answer flag such as --compaction apply|keep, recorded like the git answer); unanswered it is a recommendation, never a missing key. --scope local may follow user scope. 3. When the effective compaction for the user would exceed HolyAgent's window (a modelSettings.*.autoCompactWindow larger than 400000 in user settings, autoCompactEnabled false, or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the env block), the setup report and the SessionStart setup notice say so in one line and suggest typing /autocompact auto (the /autocompact command takes auto or a size; it has no 'all' argument). Only then: no notice when the default holds, because a notice every session is friction.",
+    "Update setup-skill.md: ask before writing compaction to a project's shared settings, and relay the /autocompact suggestion. Follow AGENTS.md code rules (Effect, Schema at boundaries, JSDoc on exports, Bun APIs). No boosters. Do not commit; report changed paths."
+  ],
+  "criteria": [
+    {
+      "text": "--scope project writes no compaction key unless the compaction answer is apply, and --undo still removes only what setup recorded",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A larger per-model /autocompact window, autoCompactEnabled false or a larger CLAUDE_CODE_AUTO_COMPACT_WINDOW in the settings env produces one report and SessionStart line suggesting /autocompact auto; the default case produces none",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Tests cover project scope with and without the answer, each override case and the silent default case, and fail without the change",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "bunx --no-install mise run verify passes in the worktree (PATH needs $HOME/.local/bin for mise)",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "docs"
+  ],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/home/user/holyagent-compaction"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-12-09T17:38:59.600Z"
+}

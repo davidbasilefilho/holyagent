@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0my8ytigv-pcbe",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "prepare-on-this-machine-only-the",
+  "objective": "Prepare, on this machine only, the repository toon-blood: the TOON package written in Blood as a repository of its own, which HolyAgent and t1omarchy will take as a dependency. Make it in the new folder ~/dev/toon-blood; do not create anything on GitHub and make no VCS writes there (no git init): the root does both. SOURCE: copy (never edit) ~/dev/holyagent-060/pkg/toon and apps/toon-bench, with its tests, fixtures, the comparison with @toon-format/toon on Node.js, Bun and Blood, and how CI runs it (mise tasks and .github/workflows of that repository; look for toon). WHAT DONE MEANS: a small repository in which `mise run check`, lint, fmt:check, test and the benchmark work from a clean clone, with Blood pinned by mise as HolyAgent does; the package can be taken as a dependency by another Blood project from Git, proven with a made-up project in a temporary folder that depends on this folder (find out in the Blood guide and in `blood --help` how a dependency from Git is written, and tell what the root must know: tag, path, name); version 0.1.0 (ZeroVer) in one place. FOLLOW THE CONVENTIONS of the maintainer's own repositories instead of inventing any: README style, LICENSE, AGENTS.md, commit titles, .github/settings.json with its rulesets, the branches main and dev, and the workflows built on the actions of ~/dev/worker-app (check-pull-request, release, apply-settings, squash-reconcile, clean-branches; its docs/ say what each needs). Look at HolyAgent, ~/dev/t1omarchy and ~/dev/omarchy-flowpaper as examples, reading only. Take only what a package this small needs, and leave out whatever would need a second maintainer or guards nothing. README: what it is, how to add it, the examples that pkg/toon/README.md has, the measured comparison with its conditions; concise, in English. The spec and @toon-format/toon are the work of others: keep their licence notes for the fixtures. Everything is public: no personal data, no paths of this machine. Read the blood skill in ~/dev/holyagent-060/.agents/skills/blood. Run builds and tests through `holyagent-cli lease run` and set HOLYAGENT_TELEMETRY=off. In the report, list what the root must do on GitHub afterwards (repository, secrets, environments, apps, order) and what of it needs the person.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "From a clean copy of the folder all tasks pass, and a made-up project that depends on it builds and runs.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The files follow the conventions of the maintainer's other repositories, with nothing a package this small does not need.",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "~/dev/toon-blood"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3Ac89a86fa-bac3-4805-afe7-86fa83cf6adc",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T17:13:42.847Z",
+    "finishedAt": "2026-12-29T17:23:03.663Z"
+  },
+  "result": "result: The toon-blood repository is ready on this machine at version 0.1.0. All its tasks pass from a clean clone, and a made-up project that takes it from Git by tag builds and runs. Nothing was created on GitHub, and there is no `git init` in the folder.\n\nchanged: ~/dev/toon-blood (all files are new). `src/` is the package, `fixtures/` is unchanged from the source with its MIT licence, and `apps/toon-bench/` is the benchmark. The rest is README, LICENSE, AGENTS.md, `.github/` (`settings.json` and five workflows), `mise.toml` and `mise.lock`, `hk.pkl`, and the Bun configuration. No other checkout was edited.\n\nchecks:\n- `mise install`, `bun install --frozen-lockfile` and `mise run prepare` in a temporary clean clone: all completed.\n- `holyagent-cli lease run -- mise run verify` in the clone: exit 0. It ran check, lint, lint:workflows and fmt:check, and 12 of 12 tests passed, which include the 564 cases of the specification.\n- `mise run lint:title`: exit 0 for `:wrench: fix: x`, exit 1 for `fix: x`.\n- `holyagent-cli lease run --measure -- mise run bench` in the clone: exit 0. Node.js, Bun and Blood gave the same text, and Blood was fastest in all 12 rows.\n- `blood pkg add file://<clone> --tag v0.1.0 --name toon`, then `blood check`, `blood build` and running the program: exit 0 with the expected output. The program covers encode, decode, `replace`, `encode_lines` and `Decoder` from the README, but not `next_from`.\n- `hk validate`: valid.\n- After those runs I corrected one README comment (`source` is an `Option`) and ran only `mise run fmt:check` again: passes.\n- Not run: the GitHub workflows, anything on macOS, and `blood pkg add` from GitHub, because the repository does not exist there yet. A dry run did resolve to `https://github.com/davidbasilefilho/toon-blood.git`.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **How to depend on it:** `blood pkg add github:davidbasilefilho/toon-blood@v0.1.0 --name toon`.\n  - `--name toon` is required, because the package is `toon` and the repository is `toon-blood`.\n  - No `--path` is needed, because the package is at the root.\n  - The manifest line is `Dep { name: \"toon\", source: .Git { url: \"https://github.com/davidbasilefilho/toon-blood.git\", tag: \"v0.1.0\" } }`. `package.lock` pins the commit.\n  - HolyAgent has to remove its own `pkg/toon` when it adds this.\n- **Version:** only in `package.json`, because the Worker App actions read a JSON file or a `Cargo.toml`. `package.blood` has none, and Blood takes the version from the tag.\n- **Left out:**\n  - `clean-branches`, because GitHub's own deletion of merged branches is on and I found no other local repository of the maintainer with a workflow for it.\n  - The copy of the Blood skill, because AGENTS.md points to `blood guide`, which always matches the pinned version.\n  - Bump tasks and a separate development document.\n- **README speed table:** it uses the Linux job of HolyAgent's latest successful \"TOON benchmark\" run (52571453343), whose package and benchmark code match the copied source. The benchmark differs only in how it imports the library.\n- **`lint:workflows` needs a Git repository.** It fails in the folder until `git init`.\n- **What to do on GitHub, in this order:**\n  1. Create the public repository `davidbasilefilho/toon-blood`, empty, with `main` as the default branch. This needs the person's yes.\n  2. The person installs two existing GitHub Apps on it: the reconcile App (`worker-app-code`, id 6406838, already in the `dev` bypass list) and the separate settings App.\n  3. Create the environment `reconcile`, limited to the branches `main` and `dev`, with no reviewer. Create `settings`, limited to `main`, with the person as required reviewer and \"Prevent self-review\" off.\n  4. The person adds the secrets: `APP_CLIENT_ID` and `APP_PRIVATE_KEY` in `reconcile`, `SETTINGS_APP_CLIENT_ID` and `SETTINGS_APP_PRIVATE_KEY` in `settings`. GitHub does not show stored secrets, so each App may need a new private key.\n  5. Run `git init -b main`, commit (for example `:tada: feat: read and write TOON in Blood`) and push `main`. This needs the person's yes, because it publishes `v0.1.0` once Validation passes.\n  6. The Settings run then lists the merge settings and rulesets, and the person approves it. Reconcile is skipped until `main` is protected.\n  7. Create `dev` from `main` and push it. That push also makes a `0.1.0-dev…` pre-release of the same commit, which is harmless.\n  8. The first pull request into `dev` must come from `release/0.*/…` and raise the version in `package.json`.\n- Actions need no further secrets, and nothing is published to npm.\n\nevidence:\n1: In a clean temporary clone, `mise run verify` and `mise run bench` both exited 0. A made-up project that depends on tag `v0.1.0` through Git passed `blood check` and `blood build`, and its program exited 0 with the expected TOON and JSON.\n2: The workflows follow t1omarchy: `reconcile.yml`, `settings.yml` and `pull-request.yml` are copies, and `validation.yml` has the same structure. `.github/settings.json` is t1omarchy's with the required checks `pull-request` and `verify`. LICENSE is identical to HolyAgent's and worker-app's, README and AGENTS.md follow the same sections and title rules, and `clean-branches`, the skill copy and the bump tasks were left out as unneeded.\n",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "Its work is in 0.6.3 (#656); checks passed on the final code there.",
+    "criteria": [
+      {
+        "criterion": "From a clean copy of the folder all tasks pass, and a made-up project that depends on it builds and runs.",
+        "support": "In a clean temporary clone, `mise run verify` and `mise run bench` both exited 0. A made-up project that depends on tag `v0.1.0` through Git passed `blood check` and `blood build`, and its program exited 0 with the expected TOON and JSON."
+      },
+      {
+        "criterion": "The files follow the conventions of the maintainer's other repositories, with nothing a package this small does not need.",
+        "support": "The workflows follow t1omarchy: `reconcile.yml`, `settings.yml` and `pull-request.yml` are copies, and `validation.yml` has the same structure. `.github/settings.json` is t1omarchy's with the required checks `pull-request` and `verify`. LICENSE is identical to HolyAgent's and worker-app's, README and AGENTS.md follow the same sections and title rules, and `clean-branches`, the skill copy and the bump tasks were left out as unneeded."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T17:13:42.847Z"
+}

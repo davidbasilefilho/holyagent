@@ -1,0 +1,76 @@
+{
+  "id": "assignment-0mxdi8lfp-1i2p",
+  "intentId": "intent-0mxdewz74-r1mr",
+  "intentRevision": 5,
+  "roleTask": "Worker.implementation",
+  "slug": "cut-the-per-call-latency-of-the",
+  "objective": "Cut the per-call latency of the HolyAgent hooks and CLI measured in /home/user/holyagent-perf-bench/baseline.md, and remove the holyagent-cli handoff command",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Six specialists work in parallel on this 4-core machine, each in its own worktree. Run gates as PATH=$HOME/.local/bin:$PATH bunx --no-install mise run <task>. Run only the tests of the files you change (bun test <paths>), plus mise run check and mise run lint, and mise run build when plugin or instruction sources change. Never run mise run verify or the full mise run test: the root runs the full suite once per branch, one at a time. Leave no background process.",
+    "Candidates from the baseline: hooks and CLI load the 1.8 MB holyagent.js bundle (150-180 ms each), so split or lazy-load so each entry loads only what it runs; cloud-gate.ts should not load holyagent.js; state-reading commands spawn 6-16 git processes (packages/core/src/state/tree.ts around lines 385, 405, 426), so cache the state-branch resolution; the state lock polls every 25 ms. Keep only changes the measurement supports.",
+    "Other specialists own in parallel: packages/runtime/src/instructions (including the handoff rules' text and coverage entries), packages/runtime/src/cli/hook.ts and packages/core/src/domain/reminder.ts (session-start notice and telemetry), packages/core/src/domain and packages/runtime/src/cli/assignment.ts (dispatch budget), packages/core/src/state/layout.ts and migration-*.ts (state file names). Report any change you need there instead of making it. The word handoff elsewhere (specialist handoff, browser handoff) is a different thing: leave it."
+  ],
+  "criteria": [
+    {
+      "text": "Hook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/cli",
+    "packages/runtime/src/native",
+    "packages/core/src/state/tree.ts",
+    "packages/core/src/state/lock.ts",
+    "packages/integrations/claude/src",
+    "packages/integrations/claude/scripts",
+    "packages/runtime/build",
+    "scripts",
+    "docs/handoff.md",
+    "docs/cli.md",
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a27d207ddc61f85af",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-12-07T16:48:41.605Z",
+    "finishedAt": "2026-12-07T18:03:33.309Z"
+  },
+  "result": "Split the hook and agent bundles and removed the handoff command at 4ddd7d9, opened as PR #243.\nevidence:\nHook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report: alternating warm runs, N=15 (21 under load), medians; the cloud gate went from 145 to 51 ms, root-rules from 140 to 49 ms, agent-launch from 147 to 111 ms, and CLI vcs commit from 233 to 186 ms; the full table is in PR #243.\nThe holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone: removed from the commands, catalog, help, docs and tests; the core handoff API remains as a follow-up.\nEvery hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass: the parity test matches the full CLI for 11 payloads across 5 hooks; exit codes and outputs are identical except help; the targeted suites, check, lint and the format check pass.\n",
+  "acceptance": {
+    "revision": 5,
+    "rationale": "Its work landed in merged PRs of this Intent (#235 CI split, #239 test purge, #243 hook and CLI latency); accepted at close of the Intent.",
+    "criteria": [
+      {
+        "criterion": "Hook and CLI per-call wall time, measured with the same method and workloads as /home/user/holyagent-perf-bench/baseline.md, falls against that baseline, with before and after numbers and run counts in the report",
+        "support": "alternating warm runs, N=15 (21 under load), medians; the cloud gate went from 145 to 51 ms, root-rules from 140 to 49 ms, agent-launch from 147 to 111 ms, and CLI vcs commit from 233 to 186 ms; the full table is in PR #243."
+      },
+      {
+        "criterion": "The holyagent-cli handoff command, docs/handoff.md, the command's tests and its mentions in CLI help, catalogs and docs are gone",
+        "support": "removed from the commands, catalog, help, docs and tests; the core handoff API remains as a follow-up."
+      },
+      {
+        "criterion": "Every hook and CLI command keeps its output and exit codes; the tests of the changed files, mise run check and mise run lint pass",
+        "support": "the parity test matches the full CLI for 11 payloads across 5 hooks; exit codes and outputs are identical except help; the targeted suites, check, lint and the format check pass."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-07T16:48:41.605Z"
+}

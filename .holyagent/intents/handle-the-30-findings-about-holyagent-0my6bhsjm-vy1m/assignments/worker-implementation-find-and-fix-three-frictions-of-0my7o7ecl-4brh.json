@@ -1,0 +1,85 @@
+{
+  "id": "assignment-0my7o7ecl-4brh",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "CLI engineer",
+    "kind": "writer",
+    "focus": "work in linked work trees"
+  },
+  "slug": "find-and-fix-three-frictions-of",
+  "objective": "Find and fix three frictions of holyagent-cli that show when work happens in linked git work trees and in T3 Code threads of Antigravity. (a) assignment dispatch for several parallel writers names the parent checkout in the brief instead of the checkout each writer works in, when a T3 Code thread gives each its own work tree. (b) assignment close --from-agent finds no report when the specialist ran as an Antigravity thread, so the report has to be passed by hand. (c) vcs commit and vcs pr in a linked work tree of the clone say that no Intent is in use, although one is in use in the checkout the work came from. They were seen with the installed build of commit 212d22be4; check each on this branch first, because later commits may have fixed it. An earlier specialist ran out of quota while reading and changed nothing.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Follow AGENTS.md and packages/runtime/AGENTS.md of the repository. No instruction or skill text is changed: another writer is rewriting all of it.",
+    "Another change is being made at the same time in packages/core/src/domain/t3-room.ts, packages/core/src/config and the place-choosing part of packages/core/src/api/assignment.ts (launchPlace and where places is built): leave those alone.",
+    "Run the type-check, the lint, the format and only the tests of what changed, one at a time and under nice; leave the full suite and mise run verify to CI. Rebuild the generated files with mise run build when a source they copy changed.",
+    "Read no conversation, credential or account file of any provider; where the format of a stored conversation matters, use the repository's own fixtures and the product's source."
+  ],
+  "criteria": [
+    {
+      "text": "Each friction that still exists on this branch is fixed at its cause, and each that no longer exists is named with the commit that fixed it",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Two sessions that use different Intents in different work trees never record work in each other's Intent",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Nothing relies on a feature only a fork of T3 Code has; the original pingdotgg/t3code is the reference",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A fix whose break nobody would notice has one test that fails before it and passes after it, added to the test that already covers the area where there is one",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A8dd7775a-bb25-4620-92a2-57c3da70ec45%3Adelegate-task%3A726b2f2e-d479-4a9f-b98a-0a94a6b87aef",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T19:28:48.741Z",
+    "finishedAt": "2026-12-28T19:38:02.080Z"
+  },
+  "result": "```\nresult: All three frictions still happened on this branch and are now fixed. None had been fixed by the 8 commits after 212d22be4. Not run in a real T3 Code or Antigravity thread.\n```\n\n**What changed**\n\n- **(a) The brief names the wrong checkout.** T3 Code creates a thread's own work tree only after the brief is written, so dispatch cannot know its path.\n  - In a T3 Code thread, when no `--work-tree` was given, the brief now lists the work trees that already exist. A specialist that starts in one not on the list works there, and reads the ownership paths under it.\n  - With `--work-tree`, the brief is as before. The `workTree` line that dispatch prints mentions the same possibility.\n- **(b) `--from-agent` finds no report from an Antigravity thread.** The report is saved only by HolyAgent's `agy-stop` hook.\n  - An Antigravity folder without the HolyAgent plugin, or with a copy too old to have that hook, saves no report.\n  - When nothing was saved, `close --from-agent` now reads the thread's transcript in T3 Code's folder. It accepts only a finished thread whose first message handed over this Assignment, after its dispatch.\n  - Antigravity shortens long messages in its main transcript, which would have cut long reports. Both the hook and the new route now take the full text.\n- **(c) `vcs commit` and `vcs pr` say no Intent is in use.** An Intent followed a session to another work tree only if that session had chosen it itself.\n  - A session now also takes along the Intent it finds in use where it starts, or where it runs `status`, `plan` or most Intent and Assignment commands. Its own choice always wins.\n  - Codex and Antigravity sessions had no session id here, and now do.\n\n```\nchanged:\n  packages/core/package.json (exports usage/*)\n  packages/core/src/api/{assignment,context,overview,report}.ts\n  packages/core/src/setup/agy-folders.ts\n  packages/core/src/state/{artifacts,local,reminders}.ts\n  packages/core/src/usage/agy-thread.ts (new)\n  packages/runtime/src/cli/{agy-session-hook,core,hook}.ts\n  packages/runtime/tests/{assignment-work-tree,state-branch,t3-specialist}.test.ts\n  scripts/source-policy.test.ts\n  packages/integrations/{claude,pi}/dist (rebuilt; 2 chunk files are new and 2 are deleted)\nchecks:\n  the 3 new tests before the fix -> 3 fail, 15 pass\n  mise run build -> completed\n  mise run check, lint, fmt:check -> exit 0 each\n  bun test on 87 related files, after the build -> 1039 pass, 0 fail, 1041 run (the other 2 not looked into)\n  full suite and mise run verify -> left to CI\nblockers: none\nquestions: none\nnotes:\n  - Tests: 3 added, each in the file that covers its area; none removed. The transcript entries in source-policy.test.ts changed because that code moved to agy-thread.ts.\n  - The brief gains one sentence in report.ts. No instruction or skill file changed.\n  - Not checked: a real Antigravity transcript, since conversations were off limits. The format comes from upstream T3 Code's source and fixtures and the text inside agy 1.6.4. CODEX_THREAD_ID is known only from a comment in T3 Code's source.\n  - `holyagent setup agy --t3-code true` installs the missing plugin. Without it, Antigravity threads also miss their specialist rules and the refusal of tools. `--provider agy` does not check for the plugin.\n  - (c) also means a session that starts other work where an Intent is in use, and commits from a new work tree before creating its own, records on that Intent, as it already did in the first checkout.\n  - Dispatch still treats writers with the same paths as overlapping, even if each will get its own work tree.\n  - docs/guide/t3-code.md and packages/integrations/agy/README.md describe only the saved report. The guide is outside my paths; I left the README as it is.\nevidence:\n1: All three new tests failed on the unfixed branch and pass now, so no earlier commit had fixed any of them. The causes are fixed in report.ts and assignment.ts (a), agy-thread.ts (b), and context.ts and reminders.ts (c).\n2: state-branch.test.ts, \"a commit in another worktree goes on the Intent of the worktree its session came from\": sessions a and b each commit on their own Intent, b keeps its choice after the main checkout switches to the other one, and session c, which never ran in the main checkout, records on none. The existing tests for one Intent per work tree still pass.\n3: Read in pingdotgg/t3code upstream/main at 21a757d241: `isolation: \"worktree\"` in orchestratorMcp.ts and OrchestratorMcpService.ts, the Antigravity folder in antigravityAuthSupport.ts, and the transcript path and fields in AntigravityChildWork.ts. Nothing from the fork is used.\n4: One test per fix, each seen failing before and passing after, in assignment-work-tree.test.ts (a), t3-specialist.test.ts (b) and state-branch.test.ts (c).\n```\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "The diff was read whole: each fix is at its cause, the session's own choice of Intent wins, and only a finished conversation that opened with this Assignment is read. Tests of the area pass on the merge with next.",
+    "criteria": [
+      {
+        "criterion": "Each friction that still exists on this branch is fixed at its cause, and each that no longer exists is named with the commit that fixed it",
+        "support": "All three new tests failed on the unfixed branch and pass now, so no earlier commit had fixed any of them. The causes are fixed in report.ts and assignment.ts (a), agy-thread.ts (b), and context.ts and reminders.ts (c)."
+      },
+      {
+        "criterion": "Two sessions that use different Intents in different work trees never record work in each other's Intent",
+        "support": "state-branch.test.ts, \"a commit in another worktree goes on the Intent of the worktree its session came from\": sessions a and b each commit on their own Intent, b keeps its choice after the main checkout switches to the other one, and session c, which never ran in the main checkout, records on none. The existing tests for one Intent per work tree still pass."
+      },
+      {
+        "criterion": "Nothing relies on a feature only a fork of T3 Code has; the original pingdotgg/t3code is the reference",
+        "support": "Read in pingdotgg/t3code upstream/main at 21a757d241: `isolation: \"worktree\"` in orchestratorMcp.ts and OrchestratorMcpService.ts, the Antigravity folder in antigravityAuthSupport.ts, and the transcript path and fields in AntigravityChildWork.ts. Nothing from the fork is used."
+      },
+      {
+        "criterion": "A fix whose break nobody would notice has one test that fails before it and passes after it, added to the test that already covers the area where there is one",
+        "support": "One test per fix, each seen failing before and passing after, in assignment-work-tree.test.ts (a), t3-specialist.test.ts (b) and state-branch.test.ts (c)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T19:28:48.741Z"
+}

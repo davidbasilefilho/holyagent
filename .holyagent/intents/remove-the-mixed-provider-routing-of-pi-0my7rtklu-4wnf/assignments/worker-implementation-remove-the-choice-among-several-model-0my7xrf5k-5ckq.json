@@ -1,0 +1,63 @@
+{
+  "id": "assignment-0my7xrf5k-5ckq",
+  "intentId": "intent-0my7rtklu-4wnf",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "remove-the-choice-among-several-model",
+  "objective": "Remove the choice among several model providers inside one Pi session, almost whole. Why: HolyAgent is used with T3 Code, which already chooses the provider of each specialist, and the code that stays is about to be rewritten in Blood, so every line removed here is one not rewritten. Goes: the scoring and evidence behind that choice, the rest given to a refusing provider, the affinity and quota records, and their settings, tests and docs. Stays: DOMAIN_ORDER (packages/core/src/pi/domains.ts), which the choice in T3 Code uses through packages/core/src/domain/t3-room.ts, and the routes of each single provider, which a Pi thread runs on. Follow the callers before you delete: what T3 Code's choice, Claude Code, Codex or agy still uses stays. A person whose config lists several providers in pi.providers must keep a working setup: pick the plainest rule that breaks nothing, and say which. Leave Windows branches as they are, another change removes them.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Export HOLYAGENT_TELEMETRY=off for every command that runs this code. run test files related to the change, through holyagent-cli lease run, never the whole suite; CI runs that.",
+    "Never edit files under packages/integrations/*/dist by hand; mise run build writes them. No version control writes."
+  ],
+  "criteria": [
+    {
+      "text": "A Pi thread on one provider gets the same model and effort for each role as before, and the choice of provider in T3 Code is unchanged",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "An existing config with several providers in pi.providers or with settings that go away loads without an error",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The type check, the lint, mise run build and the tests of the changed code pass; tests of removed behavior are deleted, not weakened",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No settings, docs, records or code of the removed choice is left without a caller",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [
+    "packages/core/src/routing, packages/core/src/pi, packages/runtime/src/pi, packages/integrations/pi/src, docs/maintain/pi-integration.md"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A7d3e2d35-1997-4985-9666-ff2334091bbf%3Adelegate-task%3Aaa03ac8e-f6ad-4e17-b39c-5de5f3936eea",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T23:56:19.448Z",
+    "finishedAt": "2026-12-29T00:09:59.086Z"
+  },
+  "result": "Removed multi-provider selection, scoring/evidence ranking, provider cooldowns, cache affinity, and quota-reset routing from single-session Pi while preserving `DOMAIN_ORDER` (for T3 Code), `orchestrationOrder` (for configs listing multiple `pi.providers`), single-provider route tables/profiles, and compatibility with existing configs containing `pi.providers` or removed `routing` settings.\n\nresult: Removed multi-provider Pi session routing, evidence scoring, cooldowns, affinity, quota records, mixed-provider checks, and their tests and docs; kept single-provider routes/profiles, T3 Code `DOMAIN_ORDER` selection, and backward-compatible config loading.\nchanged: docs/guide/pi-providers.md, docs/guide/routing.md, docs/guide/settings.md, docs/maintain/pi-integration.md, docs/reference/routing-evidence.md, packages/core/src/api/assignment.ts, packages/core/src/api/construct.ts, packages/core/src/api/context.ts, packages/core/src/api/overview.ts, packages/core/src/config/load.ts, packages/core/src/config/schema.ts, packages/core/src/config/settings.ts, packages/core/src/pi/domains.ts, packages/core/src/pi/provider.ts, packages/core/src/routing/evidence.ts (deleted), packages/core/src/routing/selection.ts (deleted), packages/core/src/state/affinity.ts (deleted), packages/core/src/state/cooldowns.ts (deleted), packages/core/src/state/quota.ts (deleted), packages/integrations/pi/src/extension.ts, packages/integrations/pi/src/native-tools.ts, packages/integrations/pi/src/profile-gate.ts, packages/integrations/pi/tests/failover.test.ts (deleted), packages/integrations/pi/tests/routing.test.ts, packages/runtime/src/cli/core.ts, packages/runtime/src/pi/catalog.ts, packages/runtime/src/pi/cli-catalog.ts, packages/runtime/src/pi/mixed-check.ts (deleted), packages/runtime/tests/pi/mixed-check.test.ts (deleted), packages/runtime/tests/pi/new-providers.test.ts, packages/runtime/tests/pi/provider.test.ts, packages/runtime/tests/routing-affinity.test.ts (deleted), packages/runtime/tests/routing-dispatch.test.ts (deleted), packages/runtime/tests/routing-quality.test.ts, packages/runtime/tests/routing.test.ts (deleted), packages/runtime/tests/settings.test.ts, plus rebuilt generated outputs under packages/integrations/claude/dist and packages/integrations/pi/dist\nchecks: bunx --no-install mise run check (exit 0: no type errors in 1,045 files); bunx --no-install mise run lint (exit 0: no problems in 1,061 files); bun fmt --no-script docs/guide/settings.md packages/core/src/config/load.ts packages/core/src/pi/domains.ts && bunx --no-install mise run fmt:check (exit 0: all 1,427 files formatted); holyagent-cli lease run -- bunx --no-install mise run build (exit 0: built 20 Codex marketplace, 12 agy plugin, 133 Claude, and 306 Pi package files); holyagent-cli lease run -- bun test --timeout 30000 packages/core/tests/routing-primary-data.test.ts packages/core/tests/coding-index.test.ts packages/runtime/tests/routing-quality.test.ts packages/runtime/tests/routing-evidence.test.ts packages/runtime/tests/pi/provider.test.ts packages/runtime/tests/pi/new-providers.test.ts packages/runtime/tests/pi/catalog.test.ts packages/runtime/tests/settings.test.ts packages/runtime/tests/t3-specialist.test.ts packages/integrations/pi/tests/routing.test.ts packages/integrations/pi/tests/extension.test.ts packages/integrations/pi/tests/pi.test.ts packages/integrations/pi/tests/bundles.node.test.ts packages/runtime/tests/setup-tui-cli.test.ts (exit 0; full summary line was not captured in the background task log); bun test packages/runtime/tests/pi/provider.test.ts 2>&1 (exit 0: 4 pass, 0 fail, 12 expect() calls); full test suite, lint:workflows, and test:node left to CI.\nblockers: none\nquestions: none\nnotes: For existing configs with multiple providers in pi.providers, pi.providers stays in the config schema for setup, package installation, provider MCP servers, and env vars, and primaryProvider(config) picks orchestrationOrder(config.pi.providers)[0] ?? config.pi.provider as the single default provider for a Pi session (preserving the exact root provider chosen before). Legacy top-level routing settings are stripped in current(value) in packages/core/src/config/load.ts so existing files load without error. Windows branches were left unchanged. packages/core/src/routing/{coding-index.ts,primary-data.ts,csv.d.ts,data/*.csv} and packages/core/src/pi/role-evidence.ts stay because pricing CSV parsing (prices.ts), Claude Code tier derivation, Codex route evidence, and scripts/routing-data/ still import them. scripts/test-timings.json still has historical timing entries for deleted test files (left untouched).\nevidence:\n1: Single-provider Pi routes and profiles still resolve identically via routeModel, enabledProviderRoute, and profiledRoute (packages/core/src/pi/provider.ts, packages/core/src/api/assignment.ts, packages/integrations/pi/src/profile-gate.ts), while packages/core/src/domain/t3-room.ts and packages/core/src/pi/domains.ts (DOMAIN_ORDER) are unchanged; verified by packages/runtime/tests/pi/provider.test.ts (4 pass, 0 fail), packages/runtime/tests/routing-quality.test.ts, packages/runtime/tests/t3-specialist.test.ts, and packages/integrations/pi/tests/routing.test.ts in the exit-0 lease run.\n2: Legacy config files with removed top-level routing are accepted via withoutRemovedSettings in packages/core/src/config/load.ts, and configs listing multiple pi.providers keep loading and enabling setup/packages/MCP/env with orchestrationOrder picking the default provider; verified by the new regression test in packages/runtime/tests/settings.test.ts (\"load a legacy config with removed routing settings and several pi.providers without error\") and packages/runtime/tests/pi/new-providers.test.ts in the exit-0 lease run.\n3: mise run check (0 errors, 1,045 files), mise run lint (0 problems, 1,061 files), mise run fmt:check (exit 0, 1,427 files), mise run build (exit 0), and the 14 related test files (exit 0) all passed; tests of removed behavior were deleted (routing.test.ts, routing-dispatch.test.ts, routing-affinity.test.ts, pi/mixed-check.test.ts, failover.test.ts, cooldowns block in new-providers.test.ts, increments a/b/c in routing-quality.test.ts, mixed catalog tests in integrations/pi/tests/routing.test.ts), with the 2 single-provider routeModel tests moved to packages/runtime/tests/pi/provider.test.ts and the 2 non-failover tests moved to packages/integrations/pi/tests/routing.test.ts.\n4: Deleted packages/core/src/routing/{evidence,selection}.ts, packages/core/src/state/{affinity,cooldowns,quota}.ts, and packages/runtime/src/pi/mixed-check.ts; removed REVIEWS and providersFor from packages/core/src/pi/domains.ts, providerRoutedModels from packages/core/src/pi/provider.ts, cliPiModelCatalog from packages/runtime/src/pi/cli-catalog.ts, provider param from checkModelCatalog in packages/runtime/src/pi/catalog.ts, piModels from Context/ContextOptions/cli/core.ts/native-tools.ts, recordProviderFailure/recordProviderQuota and after_provider_response from profile-gate.ts/extension.ts, and routing.* from schema.ts/settings.ts; repo-wide rg for all removed symbols returned only line 461 of docs/reference/routing-evidence.md (subsequently removed) and scripts/test-timings.json (historical timing entry).\npackages/core/src/routing: Deleted evidence.ts and selection.ts; retained coding-index.ts, primary-data.ts, csv.d.ts, and data/*.csv for prices.ts (parseCsv), role-evidence.ts (Claude Code tiers/Codex records), and scripts/routing-data/.\npackages/core/src/pi: Removed providersFor and REVIEWS from domains.ts (kept DOMAIN_ORDER, ROLE_DOMAIN, and orchestrationOrder); removed providerRoutedModels and added single-provider profiledRoute in provider.ts.\npackages/runtime/src/pi: Deleted mixed-check.ts; removed cliPiModelCatalog from cli-catalog.ts (kept signedInPiModels for t3Places); removed optional provider parameter and providerRoutedModels import from catalog.ts.\npackages/integrations/pi/src: Rewrote profile-gate.ts to validate single-provider routes via profiledRoute without cooldowns, quotas, affinity, or selectConfiguredRoute; removed mixedProviderCheck, piRoutingProfile, recordProviderFailure, recordProviderQuota, and after_provider_response from extension.ts; removed piModels from native-tools.ts.\ndocs/maintain/pi-integration.md: Removed REVIEWS and quota-reset-header notes; updated the \"Providers, routing, and auto-review\" bullet to describe DOMAIN_ORDER (T3 Code), orchestrationOrder (default provider for pi.providers), and single-provider profiledRoute.\n",
+  "createdAt": "2026-12-28T23:56:19.448Z"
+}

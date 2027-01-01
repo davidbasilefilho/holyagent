@@ -1,0 +1,49 @@
+{
+  "id": "intent-0my2ab4bq-a8ps",
+  "slug": "revise-the-test-rules-holyagent-gives",
+  "objective": "Revise the test rules HolyAgent gives every model family, then prune this repository's own tests by them",
+  "requirements": [
+    "Review the test policy: the distributed default, with mergeability first.",
+    "prune HolyAgent's own tests",
+    "review all of this in the repository under the new policies"
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "The test rules, the pruning and the quick-check rule are merged into dev (#518, #519, #520).",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "The distributed rules put the target project's practice first and ask for no test by default where that is open",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "The repository keeps only tests that catch a failure of their own",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c3",
+        "text": "No source line that a test file ran in its own process before is left without one, except where the loss is named",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "metric"
+      },
+      {
+        "id": "c4",
+        "text": "A sample of faults put into the source that the tests caught before is still caught after",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "metric"
+      }
+    ],
+    "issued": 4,
+    "assumptions": [
+      "Tests, not coverage of source, are what is cut; no source behavior changes"
+    ]
+  },
+  "createdAt": "2026-12-25T01:00:56.870Z"
+}

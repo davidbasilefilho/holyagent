@@ -1,0 +1,189 @@
+{
+  "id": "intent-0mxd5ybqd-b24a",
+  "slug": "fix-the-holyagent-orchestration-failures",
+  "objective": "Fix the HolyAgent orchestration failures seen in a claude.ai cloud session (questions asked in prose, the takeover file not read, search and research routing, setup that does nothing in the cloud) and clarify every instruction so it cannot be ignored or misread.",
+  "requirements": [
+    "Every question to the user goes through the host's question tool (AskUserQuestion in Claude Code); prose questions are not allowed where the tool exists.",
+    "Remove holyagent-cli rg and fd and every rg/fd distribution, check and instruction from HolyAgent; agents search with whatever the platform provides (rg, fd, grep, find, host search tools).",
+    "Cloud setup: a claude.ai cloud environment setup script runs holyagent setup before Claude Code starts; probes showed cloud sessions read ~/.claude/settings.json written there. In cloud mode setup writes no marketplace or enabledPlugins entry (the platform syncs the plugin). Implemented in holyagent setup, its skill and docs, not in this repository's files.",
+    "Compaction: new cloud sessions got Claude Code's model default (window 980000, threshold 784000) while Auto's ~400K came from an experiment (window 380000, threshold 367000). The user wants the new default in every HolyAgent session, so setup writes the window that matches Auto (probe 3 checks the value).",
+    "Standalone plugins (design, iteration) carry no Intent, Assignment, holyagent-cli, root or specialist wording on every host; the holyagent copies of the same skills integrate with Intents and Assignments; one generator produces both with a parity test. User's choice: Codex gets design and iteration plugins in its marketplace, and Pi gets a standalone package that is also published to npm under its own name through the release workflow (the publish itself happens only in an approved release).",
+    "A Stop hook reminds the root of Intents, Assignments and goals opened or used in the session and still open, only when Claude Code reports no background task and no session cron (subagents, workflows, shells, child cloud sessions included); absent fields mean no reminder. Snooze for N stops and park with a reason are recorded only after the user approves them through the question tool.",
+    "user-busy announces on entry that pending questions will be asked when the user says they are back, and asks them all through the question tool when the user returns.",
+    "Work on a dev-based branch in a worktree with one PR to dev; behavior changes start in requirements/ and reach every family with coverage."
+  ],
+  "revision": 15,
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #234 merged to dev 2026-12-07 (for 0.4.5) )",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "do a hillclimb to fix everything in the orchestration",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "holyagent-cli rg is not mandatory, and holyagent-cli fd is not either if it exists. It is a fallback for environments without rg or fd; using grep is no problem.",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "any question must use the question tool",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "test and implement",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "in hillclimb also review all instructions and clarify them so they cannot be ignored or misunderstood",
+        "source": "user",
+        "kind": "rubric"
+      },
+      {
+        "id": "c6",
+        "text": "A root whose main thread is not the holyagent agent reads the root file before its first action",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c7",
+        "text": "Library and product documentation lookups go to a holyagent librarian, not a non-holyagent agent",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c8",
+        "text": "In a cloud session the root does not tell the user setup is complete when doctor reports it incomplete",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c9",
+        "text": "mise run verify passes and the plugin is rebuilt",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c10",
+        "text": "actually, if possible, remove holyagent-cli rg/fd completely and let it use what the platform has. rg/fd are not to be distributed",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c11",
+        "text": "nothing had been listed for the maintainer. this kind of behavior is to be fixed",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c12",
+        "text": "An answer to a user question, including one asked mid-turn, appears in full in the turn's final message, because the app condenses text written between tool calls",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c13",
+        "text": "updating of intents/assignments must be reinforced",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c14",
+        "text": "standalone claude plugins should not integrate with intents/assignments or holyagent-cli, while the same skills in the holyagent plugin must. This separation is required. Do the same for Codex and pi if possible, and also give everything parity",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c15",
+        "text": "whether a hook can remind that an intent, assignment or goal opened in the agent's session is still open, that is, remind the item's owner that things are not yet closed, but only when the session really ends and there is no subagent or task running in the background or foreground",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c16",
+        "text": "not only hillclimb, but HolyAgent in general, so that nothing can be forgotten open. Also a snooze function that the agent asks the user's permission to set, allowing N more session stops (N chosen then) without the reminder, or a better solution for truly unresolved problems that the user lets stay open",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c17",
+        "text": "Snooze and park are recorded only after the user approves them through the question tool; a parked item carries the user's reason and leaves reminders until resumed",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c18",
+        "text": "in user-busy, when the user says they are no longer busy the agent asks its questions, and when it starts user-busy it mentions that it will ask any questions once the user says they are back or no longer busy",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c19",
+        "text": "this kind of thing defeats the busy mode",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c20",
+        "text": "While the user is busy, the root calls no tool that opens an approval prompt (environment updates, credential forms, permission-gated actions); it parks them for the user's return",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      },
+      {
+        "id": "c21",
+        "text": "all packages of this repository have the same version, always from one source of truth",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c22",
+        "text": "the meaning was that something was asked for, and the reply talked about it but neither answered the request nor said it would check and list it there",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c23",
+        "text": "easier to do it per harness, right? A claude code cloud session would use claude code and codex cloud would use codex. there is no Pi cloud",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c24",
+        "text": "update all dependencies and, if possible, do not pin a pi version, because pi 1.5.0 is already old",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c25",
+        "text": "the same for the other harnesses if they are pinning",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 25,
+    "assumptions": [
+      "Running work that suppresses the reminder includes the session's own foreground and background tasks and its children (subagents, workflows, child cloud sessions); user: but in that session or as a child of that session and it is important not to give this reminder while a task is running.",
+      "Binding: all packages of this repository have the same version, always from one source of truth - every new package or plugin (the standalone Pi npm package and Codex plugins included) takes its version from the root package.json through mise run build, and scripts/bump-version.test.ts covers it.",
+      "User, binding for user-busy: anything that solely and explicitly needs the user's permission must be left for their return - while busy, every action that needs the user's explicit permission (approval prompts, reserved approvals) is parked for the return.",
+      "Codex gets design and iteration plugins and Pi gets a standalone package that is also published to npm",
+      "User, 2026-12-07: version bump for this release is bump:patch (0.4.5), not minor.",
+      "User, 2026-12-07: Default environment probe script removed now; the final setup command goes in after the release, with approval."
+    ]
+  },
+  "createdAt": "2026-12-07T11:04:47.078Z"
+}

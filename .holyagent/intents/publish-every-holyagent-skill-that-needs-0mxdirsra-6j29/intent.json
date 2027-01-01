@@ -1,0 +1,36 @@
+{
+  "id": "intent-0mxdirsra-6j29",
+  "slug": "publish-every-holyagent-skill-that-needs",
+  "objective": "Publish every HolyAgent skill that needs no HolyAgent CLI or state as standalone skills, in thematic plugins for Claude Code and Codex and in pi-holyagent-skills, and add a setup skill to Codex",
+  "requirements": [
+    "Starts after PRs 236 and 237 merge: they change skills.ts, standalone.ts, babysit.md and the parity tests (hot files)."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Landed in dev (#251) after independent review and green required checks",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "pi-holyagent-skills must have all holyagent skills except those that depend on the holyagent CLI or something else from holyagent, so that the user can disable the ones they do not want to use",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "4 plugins temáticos: design (4 de design + dev-server), iteration (hillclimb), delivery (babysit + user-busy), prompting (instruction-writing)",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "codex needs a setup skill too",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-07T17:03:37.558Z"
+}

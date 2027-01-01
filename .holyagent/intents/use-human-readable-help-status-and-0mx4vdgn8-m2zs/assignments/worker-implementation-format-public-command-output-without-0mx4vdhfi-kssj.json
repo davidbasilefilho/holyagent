@@ -1,0 +1,27 @@
+{
+  "id": "assignment-0mx4vdhfi-kssj",
+  "intentId": "intent-0mx4vdgn8-m2zs",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "format-public-command-output-without",
+  "objective": "Format public command output without changing agent or script protocols",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Verify the public packed executable through TTY and captured streams and preserve direct internal machine-output coverage.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/runtime/src/cli/program.ts",
+    "packages/runtime/src/cli/public-help.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "result": "stopped: Administrative retirement during state reconciliation. Direct work is recorded in the live Intent and in #201 / Validation 46684895115. Integration remains pending. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-12-01T15:46:29.118Z"
+}

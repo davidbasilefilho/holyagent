@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my95at5m-wb11",
+  "intentId": "intent-0my94zq9s-4fis",
+  "number": 663,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/663",
+  "branch": "release/0.6.6/fix/private-records",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-29T20:15:07.546Z"
+}

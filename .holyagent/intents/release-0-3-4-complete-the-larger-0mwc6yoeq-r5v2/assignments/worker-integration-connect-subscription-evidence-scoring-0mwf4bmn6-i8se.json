@@ -1,0 +1,78 @@
+{
+  "id": "assignment-0mwf4bmn6-i8se",
+  "intentId": "intent-0mwc6yoeq-r5v2",
+  "intentRevision": 15,
+  "roleTask": "Worker.integration",
+  "slug": "connect-subscription-evidence-scoring",
+  "objective": "Connect subscription evidence scoring and normal/fast profiles to actual launch routing across Pi and Claude.",
+  "state": "Succeeded",
+  "scope": [
+    "Existing partialrouting source: actual selection beforeCLI/hostlaunch, explicitoverrides/profileactivation, meaningfultests/docs."
+  ],
+  "constraints": [
+    "Workonly /workspace/work/holyagent-034-routing existinguncommittedpartialsourcefromacceptedA c3, no otherwriter here. Originalwriter nowEvents elsewhere, do noteditotherworktree. Read routing-report.json/diff, routing-setup-repair-report.json (170lifecycletestsresolved16fullfailures), /workspace/work/034/routing-profiles.md/research.md. UmbrellaCURRENT15recordsrootclarification. Preserveprevioussource, don'treset/overwrite. Userauthorizedfull0.3.4/Terra low-xhigh;0.4nativeCodex/setup/orchestrationplanningonly.",
+    "CurrentpureselectRoute/scorer isDISCONNECTED fromactualmodelchoice. Finishit. Rootchooses simplestsharedconfigured-evidence pre-launch selection: explicitlyoptedin versioned/strictschema comparabledata anddeclaredrequiredcapabilities, highesteligible0..1modelperrole entersACTUAL CLIassignmentdispatch model/provider/effort orsupportedadapterlaunch. Purehelperunitpassaloneisnotcompletion. Wire into existing shared route resolution beforeCLI printslaunchchoices so no forcedpost-launch setModel isneeded. Preserveexplicit perrole/root model/effort/provider overrides; no preset =>existingrootselection. Bothharnesses effectiveper-rolelaunchbehavior, rootfastCodexTerra/ClaudeSonnet onlyonexplicitactivation. Existingnormalmodelsretained; fastnamed20tiernotlatencyguarantee.",
+    "Do notover-scopeproof: registry/authpresence isn'tliveentitlement andmustbelabelleddeclared/configured/unknown. Actualprovider auth andtool/screenpermissions stayenforced independently; ranking data cannotgrantthem. UnknownREQUIREDrolecapabilityexcludesrank; sourceddeclaredcapabilityvalidiftruthfullydeclarednotmeasuredruntimeproof. Userconfiguredallowlistedproviders/modelsandexplicitoptin governselection, don't silently addpaidprovider/credentials. Runtimeauth/backendfailuresvisible,noautomaticweakerfallback. Nonew cross-processattestation or handshake merelytochoosemodels. Importvalidatedevidenceinconfigorread-onlyexplicitdataset ifneeded; nosynthetic benchmarkdata shippedasreal.",
+    "Subscriptionrequirements: exactharness/rolebenchmark/model/effort/100or20plan/date/provenance, samecomparablequalityscale andpositivecost, freshness; missing/stale/APIpricefallbackrows excludedNOscore, notfakezero. Explicitunscoredpolicyfallbackdistinctfromrankedwinner withreason. Existingpublicdata lacks severalexactrows: keepitunresolved, nofabrication. Codecanfullywire withdeterministicvalidfixtureswithoutclaimingrealrankingsavailable. Allconsideredeligiblecandidatesfinite[0,1],pickhighest role-suitable. Show auditable reason/assumptions/incomplete coveragewithoutbloatingrootcontext.",
+    "Actualprofiles: supportedroot launch flags suchas claude --agent holyagent:holyagent --model sonnet/PicodexTerra mayactivateexplicitrootpreference perofficialcontract, retainhookidentity. Effectiveprofileperrolesmustbeconsumed bydispatch/generation, notonlydocs/unconsumedfields. Ifrootprovenancecannotbedistinguished, useexplicitlaunchactivationanddon'tsilentlysetModel. Newrootagentvariantnotneeded. Specialistsindependentfromrootmodel. Allproviders/harnesses have explicitnormal/fast20semantics evenifdata gaps/policyfallback remains. NativeCodexharness0.4only.",
+    "Preservealreadyfixednative-searchdiscoveryrolepermissionsandsetupoff/on/legacyundo. Don'trenameallrolepermissionsbasedmutablePisimplesessionnameasstrongauthority; toolhostgatesoriginalpipeline preserved. CurrentKimi toolsactualexecute ctx.model-independent withOAuth opt-in, knownregistered/active notentitlement; Exaexplicitfallback no autherror-as-absence. Sourceshaveexactcodepaths. Additionalinstructionchanges ifneededaskrootcoordinateC/F/Gsamefamilies; do noteditinstructionsnow.",
+    "No actualVCS/.git/.holyagentwrites, generatededits, extraagents, paidmodels/livePiCLI/userPCinstalls, deps/pinchanges. TempSDK/Git/configfixturesallowed. RepoAGENTS/.claude/role/Effectstrictschema rulesapply. Env MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Focusedmeaningfulintegrationtests assertactualdispatchchoices+overrideprecedence+permissionfailures+missingdata, type/lint/fmt; no build/fullverifyuntilroot.",
+    "Keepworkinguntilrequestedwireandcheckscomplete; amount/complexityisnotterminalblocker. Genuineunsupportedhostcontractreportexactsourceand2optionswithoutfakingfeature. JSON /workspace/work/034/routing-wiring-report.json correctCLIshape/exactkeys; fullupdated /workspace/work/034/routing.diff, wiringdiff /workspace/work/034/routing-wiring.diff. Final<=350words/logsexternal."
+  ],
+  "criteria": [
+    {
+      "text": "Evidence ranking selects the highest eligible role model through actual Pi and Claude launch resolution",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Normal and fast activation preserves explicit overrides and requested root preferences without granting permissions",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Missing subscription evidence and unverified account capabilities remain explicit without fabricated scores",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Actual dispatch profile eligibility and preserved search setup tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "remaining-data"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/src/config",
+    "packages/runtime/src/routing",
+    "packages/runtime/src/pi",
+    "packages/runtime/src/domain/route.ts",
+    "packages/runtime/src/cli/config.ts",
+    "packages/runtime/tests",
+    "packages/integrations/pi/src/agents.ts",
+    "packages/integrations/pi/src/codex.ts",
+    "packages/integrations/pi/src/extension.ts",
+    "packages/integrations/pi/tests",
+    "packages/integrations/claude/src/agents.ts",
+    "packages/integrations/claude/src/generate.ts",
+    "packages/integrations/claude/tests",
+    "docs/routing.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mwf1kijn-fn5o",
+  "specialist": {
+    "agentId": "/root/r034_native_tools",
+    "model": "sonnet",
+    "effort": "medium",
+    "startedAt": "2026-11-13T15:14:58.530Z",
+    "finishedAt": "2026-11-13T16:44:43.218Z"
+  },
+  "result": "{\n  \"status\": \"complete\",\n  \"changed_paths\": [\n    \"packages/integrations/pi/src/agents.ts\",\n    \"packages/integrations/pi/src/codex.ts\",\n    \"packages/integrations/pi/src/extension.ts\",\n    \"packages/integrations/pi/tests/extension.test.ts\",\n    \"packages/runtime/src/cli/assignment.ts\",\n    \"packages/runtime/src/cli/config.ts\",\n    \"packages/runtime/src/config/load.ts\",\n    \"packages/runtime/src/config/packages.ts\",\n    \"packages/runtime/src/config/schema.ts\",\n    \"packages/runtime/src/domain/assignment.ts\",\n    \"packages/runtime/src/domain/directive.ts\",\n    \"packages/runtime/src/domain/lifecycle.ts\",\n    \"packages/runtime/src/domain/route.ts\",\n    \"packages/runtime/src/domain/specialists.ts\",\n    \"packages/runtime/src/pi/codex/context-management.ts\",\n    \"packages/runtime/src/pi/provider.ts\",\n    \"packages/runtime/src/pi/tools.ts\",\n    \"packages/runtime/tests/pi/codex-provider.test.ts\",\n    \"packages/runtime/tests/pi/tools.test.ts\",\n    \"packages/runtime/tests/setup-pi-settings.test.ts\",\n    \"docs/routing.md\",\n    \"packages/integrations/pi/tests/routing.test.ts\",\n    \"packages/runtime/src/routing/evidence.ts\",\n    \"packages/runtime/src/routing/selection.ts\",\n    \"packages/runtime/tests/routing-dispatch.test.ts\",\n    \"packages/runtime/tests/routing.test.ts\"\n  ],\n  \"checks\": [\n    {\n      \"command\": \"mise run test -- focused 13 runtime/Pi routing, CLI, state, search and setup suites; /workspace/work/034/routing-wiring-tests.log\",\n      \"exit\": 0\n    },\n    {\n      \"command\": \"mise run test -- packages/integrations/pi/tests/routing.test.ts after lint repair; /workspace/work/034/routing-wiring-sdk.log\",\n      \"exit\": 0\n    },\n    {\n      \"command\": \"mise run check; /workspace/work/034/routing-wiring-check.log\",\n      \"exit\": 0\n    },\n    {\n      \"command\": \"mise run lint; /workspace/work/034/routing-wiring-lint.log\",\n      \"exit\": 0\n    },\n    {\n      \"command\": \"mise run fmt:check -- owned wiring files; /workspace/work/034/routing-wiring-fmt.log\",\n      \"exit\": 0\n    }\n  ],\n  \"blockers\": [],\n  \"notes\": [\n    \"Generated dist artifacts are preexisting builder outputs and excluded from both diffs. No build/full verify performed per assignment.\",\n    \"No live entitlement, subscription availability, model account access, or capability is inferred from declarations or registry entries. Pi profiled workflows are refused because the pinned upstream resolver can fall back across providers; direct Agent calls require exact available registry match. Profiled workers cannot be reused without trusted observed model identity.\",\n    \"Current Claude AgentInput in node_modules/@anthropic-ai/claude-code/sdk-tools.d.ts:763-783 permits model aliases sonnet, opus, haiku, fable and per-call effort. The ranked path enforces these aliases.\",\n    \"Benchmark harness is a declared comparable proxy, separately from production runtime harness.\"\n  ],\n  \"evidence\": [\n    {\n      \"key\": \"Evidence ranking selects the highest eligible role model through actual Pi and Claude launch resolution\",\n      \"support\": \"routing-dispatch.test.ts exercises in-process assignment dispatch for both hosts and checks selected model/effort and intended launch; SDK/codemode gate tests exact registry behavior.\"\n    },\n    {\n      \"key\": \"Normal and fast activation preserves explicit overrides and requested root preferences without granting permissions\",\n      \"support\": \"routing-dispatch tests both profiles and explicit provider/model/effort; docs/routing.md documents explicit root launch flags; candidates and registry cannot grant provider credentials or permissions.\"\n    },\n    {\n      \"key\": \"Missing subscription evidence and unverified account capabilities remain explicit without fabricated scores\",\n      \"support\": \"routing.test.ts and dispatch tests cover missing/stale/API-cost/unknown-capability rows and unscored policy; diagnostics say entitlement unknown; no actual evidence rows shipped.\"\n    },\n    {\n      \"key\": \"Actual dispatch profile eligibility and preserved search setup tests pass\",\n      \"support\": \"803 tests pass across 13 focused files (4171 assertions), including setup, provider/search, CLI, state, Pi extension, and direct/nested codemode.\"\n    },\n    {\n      \"key\": \"checks-run\",\n      \"support\": \"routing-wiring-tests.log, routing-wiring-sdk.log, routing-wiring-check.log, routing-wiring-lint.log, routing-wiring-fmt.log\"\n    },\n    {\n      \"key\": \"changed-paths\",\n      \"support\": \"changed_paths above; generated dist excluded\"\n    },\n    {\n      \"key\": \"diff-file\",\n      \"support\": \"/workspace/work/034/routing.diff (all routing source); /workspace/work/034/routing-wiring.diff (this assignment)\"\n    },\n    {\n      \"key\": \"remaining-data\",\n      \"support\": \"Public sources lack comparable exact subscription task-cost/plan/effort rows for multiple requested combinations; user must supply current provenance-backed rows and declared capabilities. No real ranking or live entitlement is asserted.\"\n    }\n  ]\n}\n",
+  "createdAt": "2026-11-13T15:14:58.530Z"
+}

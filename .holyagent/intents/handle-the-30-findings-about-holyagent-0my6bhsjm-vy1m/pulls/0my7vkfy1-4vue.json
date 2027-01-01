@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7vkfy1-4vue",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 611,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/611",
+  "branch": "release/0.5.3/fix/lease-order",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-28T22:54:54.649Z"
+}

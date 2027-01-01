@@ -1,0 +1,28 @@
+{
+  "id": "intent-0my91850o-9k6d",
+  "slug": "remove-the-frictions-with-holyagent-s",
+  "objective": "Remove the frictions with HolyAgent's commands that a check of every reported one still found on 0.6.3",
+  "requirements": [
+    "The start text cuts the status in the middle of a step, and status and intent show both print all of it. Cut at a line end, say 'rest: intent show --status', and let status print only the first lines.",
+    "The status has no time of its own. Store when it was changed and print it beside it.",
+    "A commit is recorded on the only open Intent even when another session chose it (intentInUse in pkg/core/src/api/context.ts). Leave it unrecorded and name intent use.",
+    "The npm holyagent-cli drops what a leased command writes to stderr and why it waits (pkg/integrations/pi/src/launcher.js). Pass it through.",
+    "The npm command starts with env node and fails where a shim of node comes first on PATH. setup agy installs a launcher with the absolute path found at setup.",
+    "A graphics card job waits behind processor jobs for memory that is free (obstacle in pkg/lease/wait.blood). Compare it only with the memory really free.",
+    "lease status does not tell a stuck holder from a slow one. Show the processor time of its process group in the last seconds.",
+    "A job without --minutes shows no length to those who wait. Say that the length is unknown and name --minutes.",
+    "Hosts other than Claude Code give no session id, so with two open Intents none is in use in another work tree. Pass the id of their thread or conversation.",
+    "A measurement does not say that programs outside the lease disturbed it. Say at its end how many cores they used.",
+    "holyagent update --dry-run on a dev or next install speaks only of the stable version. Name the install's channel and its npm command.",
+    "The report of an accepted Assignment cannot be reworded. Let accept --report replace it while the evidence holds.",
+    "holyagent assignment close <id> --outcome stopped hangs while stdin is an open pipe; holyagent-cli does not.",
+    "After state mode goes from branch to local, another work tree of the clone shows no Intent.",
+    "The T3 Code text names target.projectId, which the records say only a fork has. Check it in the original T3 Code and take it out if it is not there.",
+    "2026-12-29, the maintainer, asked before and left out of 0.6.3 by mistake: work goes ahead on what the agent recommends and is corrected later, and a correction is always clean, never a patch over the first version. The affected piece is redone so the result reads and works as if it had been asked that way from the start, and what served only the old choice goes. It holds for code, instructions, documents and designs, for the main agent and for specialists. The passage is rewritten whole by a writer that does not see the present text."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Shipped to dev as 0.6.4 in pull request 659 (fdf65c74), all required checks green; installed on the maintainer's machine from the dev channel on 2026-12-29.",
+  "ship": "0.6.4",
+  "createdAt": "2026-12-29T18:21:04.488Z"
+}

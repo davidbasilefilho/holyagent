@@ -1,0 +1,52 @@
+{
+  "id": "assignment-0my6fx1e0-l82z",
+  "intentId": "intent-0my6fobwa-bolc",
+  "intentRevision": 1,
+  "roleTask": "Explorer.lookup",
+  "role": {
+    "name": "lookup explorer",
+    "kind": "reader"
+  },
+  "slug": "say-in-which-file-the-hooks-of-the",
+  "objective": "Say in which file the hooks of the Antigravity plugin are written and which three events they answer",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Read only; run no test and no build"
+  ],
+  "criteria": [
+    {
+      "text": "The file and the three events are named with the line they were read at",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A21cd971b-542b-480d-b4fa-77fc770bd39d%3Adelegate-task%3Ab58640b2-a0a1-4608-b508-681b45a8a1d8",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "light",
+    "kind": "reader",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-27T22:49:02.280Z",
+    "finishedAt": "2026-12-27T22:49:49.883Z"
+  },
+  "result": "result: The Antigravity plugin hooks are defined in `packages/runtime/src/setup/agy/assets.ts` (generating `hooks.json`) and answer `SessionStart`, `PreToolUse`, and `Stop`.\nchanged: none\nchecks: read-only lookup; no tests or builds run (per Assignment constraint)\nblockers: none\nquestions: none\nnotes:\n- The hook command handlers are implemented in `packages/runtime/src/cli/agy-session-hook.ts` (`AGY_SESSION_START` at line 112, `AGY_TOOL_GATE` at line 178, `AGY_STOP` at line 210).\n- Stale documentation: `packages/integrations/agy/README.md` (lines 3, 37, 77) and `docs/guide/hooks.md` (line 105) still mention only the `SessionStart` hook and omit `PreToolUse` and `Stop`.\nevidence:\n1: `packages/runtime/src/setup/agy/assets.ts` lines 160-173 define `hooks.json` in `agyPluginFiles` with `SessionStart` (line 164: `holyagent-cli hook agy-session-start`), `PreToolUse` (lines 165-170, `matcher: LAUNCH_AND_ASK`, line 168: `holyagent-cli hook agy-tool-gate`), and `Stop` (line 171: `holyagent-cli hook agy-stop`).\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "The file and the three events match assets.ts",
+    "criteria": [
+      {
+        "criterion": "The file and the three events are named with the line they were read at",
+        "support": "`packages/runtime/src/setup/agy/assets.ts` lines 160-173 define `hooks.json` in `agyPluginFiles` with `SessionStart` (line 164: `holyagent-cli hook agy-session-start`), `PreToolUse` (lines 165-170, `matcher: LAUNCH_AND_ASK`, line 168: `holyagent-cli hook agy-tool-gate`), and `Stop` (line 171: `holyagent-cli hook agy-stop`)."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-27T22:49:02.280Z"
+}

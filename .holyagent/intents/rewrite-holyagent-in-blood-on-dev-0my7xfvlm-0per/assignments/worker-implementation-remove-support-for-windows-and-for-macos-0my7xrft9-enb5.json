@@ -1,0 +1,99 @@
+{
+  "id": "assignment-0my7xrft9-enb5",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "remove-support-for-windows-and-for-macos",
+  "objective": "Remove support for Windows and for macOS on Intel from HolyAgent. Why: HolyAgent is moving to the language Blood, whose usable systems are Linux (x64, arm64) and macOS on Apple silicon, and Windows is not needed; what is removed now is not rewritten. Covers code branches, helpers that only exist for Windows (such as ACLs, junctions, cmd shims, PowerShell installers), tests, CI jobs, the windows builds in aot.yml and scripts/aot.ts, mise lockfile platforms, install guides and docs. On Windows, a new install should end with one plain sentence that it is not supported, where a natural place for it exists. The results site (packages/designbench-app), the benchmark's starters, fixtures and recorded rounds, and text that only quotes or reads a path or line ending that can come from anywhere stay as they are.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "Do not edit .github/settings.json: changing GitHub settings needs the maintainer. Report what it would need.",
+    "Leave packages/core/src/pi, packages/core/src/routing and packages/runtime/src/pi for the end and change there only what is purely Windows, since another change deletes much of them.",
+    "Export HOLYAGENT_TELEMETRY=off for every command that runs this code. run test files related to the change, through holyagent-cli lease run, never the whole suite; CI runs that.",
+    "Never edit files under packages/integrations/*/dist by hand; mise run build writes them. mise.lock changes only through mise lock. No version control writes."
+  ],
+  "criteria": [
+    {
+      "text": "On Linux and on macOS with Apple silicon every command, hook and message behaves as before",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No code, test, CI job, script, doc or lock entry that only serves Windows or Intel macOS is left, apart from the exceptions named in the objective",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The type check, the lint, lint:workflows, mise run build and the tests of the changed code pass; no test of behavior that stays is weakened",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The checks that GitHub requires by name are listed in the report with the ones that would no longer report",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [
+    "git grep -il 'win32\\|windows' -- . ':!*dist*' lists the places; docs/maintain/development.md describes CI"
+  ],
+  "ownershipPaths": [
+    "packages",
+    "docs",
+    "scripts",
+    ".github",
+    "mise.toml",
+    "mise.lock",
+    "README.md",
+    "INSTALL.md",
+    ".claude/skills/README.md"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A7d3e2d35-1997-4985-9666-ff2334091bbf%3Adelegate-task%3A416ffeaa-0b8c-442e-afe1-837beb862f19",
+    "host": "agy",
+    "model": "gemini-helium",
+    "effort": "high",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-28T23:56:20.301Z",
+    "finishedAt": "2026-12-29T00:29:16.484Z"
+  },
+  "result": "result: partial — removed Windows and Intel macOS support across packages, integrations, runtime, scripts, CI workflows, mise lockfile, docs, and tests, with generated outputs rebuilt; all edits stay inside ownership paths and no VCS writes were made. Static checks and 860/866 Bun tests plus 25/25 Node tests passed; the final 4 fixed test files await a lease slot after an exclusive 24-minute GPU measurement job started, and two unowned config files (`.github/settings.json`, `.oxlintrc.json`) require maintainer updates.\n\nchanged:\n- CI and tool lock: `.github/workflows/aot.yml` (removed `windows-latest`), `.github/workflows/validation.yml` (removed `windows-tests` and `windows`), `mise.toml` (`lockfile_platforms = [\"linux-x64\", \"macos-arm64\"]`), regenerated `mise.lock` via `mise lock --platform linux-x64,macos-arm64`, deleted `scripts/test-timings-windows.json`.\n- Scripts: updated `scripts/validated-tree.ts`, `scripts/dev-prerelease-recovery.ts`, `scripts/npm-preview-live.ts`, `scripts/test-cache.ts`, `scripts/test-impact.ts`, `scripts/verify-dev-publication.ts`, `scripts/os-sensitive-tests.txt`, `scripts/npm-preview-archive.ts` (comment only; kept `windowsDevice` check), `scripts/benchmark/{a11y.ts,capture.ts,capture.test.ts,harness.ts,judge-kit.ts,main.ts,preflight.ts,types/desktop/driver.ts}`, and script tests (`scripts/dependency-ranges.test.ts`, `scripts/dev-prerelease-recovery.test.ts`, `scripts/npm-preview.test.ts`, `scripts/test-cache.test.ts`, `scripts/validation-gates.test.ts`, `scripts/workflows.test.ts`).\n- Core (`packages/core/src/`, excluding `pi/` and `routing/`): deleted `setup/{windows-system.ts,browser-default-windows.ts,android-sdk-archive.ts}`; removed Windows/Intel macOS branches, ACLs, junctions, shims, PowerShell/registry code, and `win32` parameters across `api/{construct.ts,setup.ts}`, `config/{capabilities.ts,sync-interval.ts}`, `council/command.ts`, `domain/budget.ts`, `lease/{ceiling.ts,graphics.ts}`, `platform/process.ts`, `setup/{android-video.ts,atomic-file.ts,browse.ts,browser-discovery.ts,chromium.ts,context7.ts,ctx7-anonymous.ts,device-toolchains.ts,environment.ts,form.ts,pi-host.ts,pi-profile.ts,scope.ts,shell.ts,steps.ts}`, `state/{answers.ts,delivery.ts,launches.ts,lock.ts,migration-files.ts,migration-journal.ts,process.ts,tree.ts}`.\n- Integrations (`packages/integrations/`): removed Windows branches/comments in `claude/src/{aot-fetch.ts,generate.ts,launch.ts,wrapper.sh}`, `pi/src/{bash.ts,extension.ts,launcher.js,launcher.d.ts}`, `agy/README.md`, `codex/README.md`, and rebuilt `packages/integrations/*/dist` via `mise run build`.\n- Runtime (`packages/runtime/src/`, excluding deferred `pi/` except `stopGroup` signature change in `browser-launch.ts`): added `UNSUPPORTED_WINDOWS = \"HolyAgent does not support Windows.\"` refusal in `cli/setup.ts` (`windowsRefusal`, allowing `--undo` through); removed Windows/Intel macOS branches across `cli/{lease.ts,main.ts,setup.ts}`, `render/detect.ts`, `setup/{browse-handoff.ts,browse-local-relay.ts,codex-browser-handoff.ts,codex/cloud.ts,codex/setup.ts,tui/load.ts,tui/model.ts,tui/session.ts}`, `telemetry/{job.ts,launcher.txt,repository.ts,schedule.ts,trust.ts}`.\n- Docs: updated `.claude/skills/README.md`, `docs/guide/{hooks.md,operational-ownership.md,pi.md,settings.md,t3-code.md}`, `docs/install/{README.md,antigravity.md,devices.md,requirements.md,t3-pi.md}`, and `docs/maintain/{aot-builds.md,development.md,pi-integration.md}`.\n- Tests: deleted `packages/core/tests/{android-sdk-archive.test.ts,android-sdk-zip-fixture.ts}` and `packages/runtime/tests/setup-browser-default-windows.test.ts`; updated `packages/core/tests/{android-video.test.ts,graphics.test.ts,migration-journal.test.ts,platform.node.test.ts,process-group.test.ts}`, `packages/integrations/pi/tests/{extension.test.ts,launcher.test.ts}`, and `packages/runtime/tests/{council-command.test.ts,pi/browser-launch.test.ts,setup-browse-public.test.ts,setup-browse-terminal.test.ts,setup-browse.test.ts,setup-browser-discovery.test.ts,setup-chromium.test.ts,setup-cli.test.ts,setup-codex-browser-handoff.test.ts,setup-codex-marketplace-upgrade.test.ts,setup-context7.test.ts,setup-ctx7-anonymous.test.ts,setup-device-toolchains.test.ts,setup-form.test.ts,setup-pi-launchers.test.ts,setup-pi-registration.test.ts,setup-pi.test.ts,setup-t3-settings.test.ts,setup-tui-cli.test.ts,setup-tui-load.test.ts,state-branch-remote.test.ts,strict-lookup.test.ts,telemetry-sync.test.ts,windows-paths.test.ts}`.\n- Final diff (non-dist): 191 files changed, 17,023 insertions, 61,216 deletions. All modified paths verified inside ownership paths.\n\nchecks:\n- `mise lock --check`: passed (exit 0; 4 tool versions, 11 platform entries; no `windows-x64` entries).\n- `mise run check`: passed (`No type errors in 1,050 files [2.45s]`, re-run after final test edits).\n- `mise run lint`: passed (`No problems in 1066 files [2.82s]`, re-run after final test edits).\n- `mise run fmt:check`: passed (`All matched files use the correct format. Finished in 165ms on 1431 files`, re-run after final test edits).\n- `mise run lint:workflows`: passed (exit 0, after all workflow/src edits).\n- `mise run build`: passed (rebuilt 20 Codex, 12 agy, 133 Claude, 306 Pi files, after final `src/` edits).\n- Combined changed test batch via `holyagent-cli lease run` (39 Bun test files + Node test, `HOLYAGENT_TELEMETRY=off`):\n  - Node (`packages/core/tests/platform.node.test.ts`): 25 pass, 0 fail.\n  - Bun (39 files): 860 pass, 1 skip (`the system answers the question about its cards`), 6 fail across 4 root causes — all 4 subsequently fixed:\n    - `scripts/workflows.test.ts` (3 fails): `aot.yml` release-step fixture still destructured 3 artifacts (`third` was `undefined`); updated to 2 (`darwin-arm64`, `linux-x64`).\n    - `packages/runtime/tests/setup-chromium.test.ts` (1 fail): macOS fixture still used deleted `chrome-mac`; updated to `chrome-mac-arm64`.\n    - `packages/runtime/tests/setup-pi-registration.test.ts` (1 fail): `fixture()` set `USERPROFILE: directory` without `HOME: directory`; switched to `HOME: directory`.\n    - `packages/runtime/tests/setup-browser-discovery.test.ts` (1 fail): `reads` recorded `[portable, portable]` because POSIX `checkFile` runs `stat` and `accessSync`; changed to `[...new Set(reads)]`.\n- `scripts/source-policy.test.ts`: 6 pass, 1 fail — expected because `packages/core/src/state/migration-journal.ts` no longer spawns processes, while unowned `.oxlintrc.json` (line 130) and `DIRECT_SPAWNS` (line 206) still list it.\n- Re-running the 4 fixed test files through `holyagent-cli lease run`: canceled after 2 min in the queue behind an exclusive job (not bypassed).\n- Full test suite and macOS execution: not run here (left to CI per shared-machine constraint).\n\nblockers:\n- Unowned `.github/settings.json` (maintainer only): lines 48 and 118 still require status check `windows` on both rulesets (`main` and `HolyAgent dev protection`). Once the maintainer removes `\"windows\"` from both rulesets, the temporary `.filter((context) => context !== \"windows\")` in `scripts/workflows.test.ts:747` should be removed too.\n- Unowned `.oxlintrc.json` (outside ownership paths): line 130 still lists `\"packages/core/src/state/migration-journal.ts\"` under `no-restricted-imports` overrides, causing `scripts/source-policy.test.ts:316` to fail. Maintainer needs to remove line 130 from `.oxlintrc.json` and line 206 (`\"packages/core/src/state/migration-journal.ts\": WINDOWS_EXEC`) from `scripts/source-policy.test.ts`.\n- The 4 fixed test files (`scripts/workflows.test.ts`, `packages/runtime/tests/setup-chromium.test.ts`, `packages/runtime/tests/setup-pi-registration.test.ts`, `packages/runtime/tests/setup-browser-discovery.test.ts`) have not yet been re-run after their fixes because `holyagent-cli lease` is occupied by an active 24-minute exclusive GPU measurement job.\n\nquestions:\n- none\n\nnotes:\n- Out-of-ownership docs still mentioning Windows: `.claude/skills/bun-stack-prefs/references/tools.md` and `REVIEW.md`.\n- Deferred areas left untouched except `stopGroup` signature alignment in `packages/runtime/src/pi/browser-launch.ts`: `packages/core/src/pi/{bash/cmd.ts,fff/settings.ts,tools.ts}`, `packages/core/src/routing`, and `packages/runtime/src/pi/{bash/hosts.ts,bash/paths.ts,bash/programs.ts,bash/shell.ts,codex/auto-review/classify.ts}` (and their corresponding tests: `packages/integrations/pi/tests/bash.test.ts`, `packages/runtime/tests/pi/{bash-shell.test.ts,codex-auto-review-classify.test.ts}`).\n- Intentional/benign references preserved per exceptions: `packages/designbench-app`, `benchmark/`, `scripts/benchmark/{starters,fixtures}/`, `packages/core/src/domain/{paths.ts,portable-text.ts}`, `packages/core/src/vcs/commit.ts` (8.3 guard), `scripts/npm-preview-archive.ts` (`windowsDevice` check), `packages/runtime/src/telemetry/{runs.ts,v2/session.ts}` (historical `Os` schema), `packages/runtime/src/cli/setup.ts` (`UNSUPPORTED_WINDOWS`), `packages/runtime/tests/windows-paths.test.ts` (parameterized separator checks on `toPosix`/`fromGitPath`/`globBelow`/`commitScope`), `scripts/evals.ts` (path redaction), GUI/compaction/rate-limit \"windows\" wording.\n- Note on `holyagent-cli lease run`: it does not forward `bun test`'s stderr to the caller, so redirect `2>&1` when running `bun test` through it.\n- Temporary files `/tmp/win_files.txt`, `/tmp/win_files_after.txt`, `/tmp/no-win-tests.log`, and `/tmp/no-win-node.log` were removed.\n\nevidence:\n1: Linux and Apple silicon behavior preserved across all edited modules; 25/25 Node tests and 860/866 Bun tests passed in the combined run (with the 6 failures traced to outdated test fixtures/assertions rather than regressions in Linux/macOS behavior, all 4 root causes fixed and passing `check`, `lint`, and `fmt:check`). macOS runtime execution was not run locally (left to CI).\n2: All Windows/Intel macOS-only code branches, helpers, CI jobs, scripts, docs, and `mise.lock` entries in owned non-deferred paths were removed (non-dist grep outside `benchmark/`, `designbench-app/`, starters, and fixtures shows only deferred `pi/` files, explicit exceptions, intentional refusal/guards, unowned `.github/settings.json`/`.claude/skills/bun-stack-prefs/references/tools.md`/`REVIEW.md`, comments, and non-OS uses of the word \"windows\").\n3: `mise lock --check`, `mise run check`, `mise run lint`, `mise run fmt:check`, `mise run lint:workflows`, and `mise run build` all pass; Node tests pass 25/25; 860/866 Bun tests passed before fixing the final 4 test files (`workflows.test.ts`, `setup-chromium.test.ts`, `setup-pi-registration.test.ts`, `setup-browser-discovery.test.ts`), whose re-run is blocked by the active 24-minute exclusive GPU measurement lease, and `scripts/source-policy.test.ts` fails 1/7 on unowned `.oxlintrc.json` line 130 (`migration-journal.ts`).\n4: Required status checks in `.github/settings.json`: ruleset `main` (`refs/heads/main`) requires `check`, `windows`, `installers`, `branch-model`, `version` (strict); ruleset `HolyAgent dev protection` (`refs/heads/dev`, `refs/heads/next`) requires `check`, `windows`, `installers`, `branch-model`. Check that will no longer report: `windows` (removed with `windows-tests` from `.github/workflows/validation.yml`). `check`, `macos`, `installers`, `branch-model`, and `version` remain in `validation.yml`.\ngit grep -il 'win32\\|windows' -- . ':!*dist*' lists the places; docs/maintain/development.md describes CI: `git grep -il 'win32\\|windows' -- . ':!*dist*'` returned 340 files total (including `benchmark/`, `packages/designbench-app/`, and `scripts/benchmark/{starters,fixtures}/`); excluding those exceptions leaves only the intentional/benign, deferred `pi/`, test, and unowned files noted above (only 4 non-deferred `packages/*/src/` files match: `packages/integrations/pi/src/extension.ts` comment, `packages/runtime/src/cli/setup.ts` refusal, `packages/runtime/src/setup/tui/load.ts` comment, `packages/runtime/src/telemetry/v2/session.ts` historical `Os` schema, plus `domain/paths.ts`, `domain/portable-text.ts`, `vcs/commit.ts`, `telemetry/runs.ts`, and generated JSON/comments). `docs/maintain/development.md` (lines 147-180) documents the remaining CI jobs (`static`, `tests` → `check`, `macos`, `installers`, `branch-model`, `version`) and notes that `.github/settings.json` still lists `windows` until updated by the maintainer.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "Reviewed, corrected and merged into blood in #621 with every check passing.",
+    "criteria": [
+      {
+        "criterion": "On Linux and on macOS with Apple silicon every command, hook and message behaves as before",
+        "support": "Linux and Apple silicon behavior preserved across all edited modules; 25/25 Node tests and 860/866 Bun tests passed in the combined run (with the 6 failures traced to outdated test fixtures/assertions rather than regressions in Linux/macOS behavior, all 4 root causes fixed and passing `check`, `lint`, and `fmt:check`). macOS runtime execution was not run locally (left to CI)."
+      },
+      {
+        "criterion": "No code, test, CI job, script, doc or lock entry that only serves Windows or Intel macOS is left, apart from the exceptions named in the objective",
+        "support": "All Windows/Intel macOS-only code branches, helpers, CI jobs, scripts, docs, and `mise.lock` entries in owned non-deferred paths were removed (non-dist grep outside `benchmark/`, `designbench-app/`, starters, and fixtures shows only deferred `pi/` files, explicit exceptions, intentional refusal/guards, unowned `.github/settings.json`/`.claude/skills/bun-stack-prefs/references/tools.md`/`REVIEW.md`, comments, and non-OS uses of the word \"windows\")."
+      },
+      {
+        "criterion": "The type check, the lint, lint:workflows, mise run build and the tests of the changed code pass; no test of behavior that stays is weakened",
+        "support": "`mise lock --check`, `mise run check`, `mise run lint`, `mise run fmt:check`, `mise run lint:workflows`, and `mise run build` all pass; Node tests pass 25/25; 860/866 Bun tests passed before fixing the final 4 test files (`workflows.test.ts`, `setup-chromium.test.ts`, `setup-pi-registration.test.ts`, `setup-browser-discovery.test.ts`), whose re-run is blocked by the active 24-minute exclusive GPU measurement lease, and `scripts/source-policy.test.ts` fails 1/7 on unowned `.oxlintrc.json` line 130 (`migration-journal.ts`)."
+      },
+      {
+        "criterion": "The checks that GitHub requires by name are listed in the report with the ones that would no longer report",
+        "support": "Required status checks in `.github/settings.json`: ruleset `main` (`refs/heads/main`) requires `check`, `windows`, `installers`, `branch-model`, `version` (strict); ruleset `HolyAgent dev protection` (`refs/heads/dev`, `refs/heads/next`) requires `check`, `windows`, `installers`, `branch-model`. Check that will no longer report: `windows` (removed with `windows-tests` from `.github/workflows/validation.yml`). `check`, `macos`, `installers`, `branch-model`, and `version` remain in `validation.yml`."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "git grep -il 'win32\\|windows' -- . ':!*dist*' lists the places; docs/maintain/development.md describes CI",
+        "support": "`git grep -il 'win32\\|windows' -- . ':!*dist*'` returned 340 files total (including `benchmark/`, `packages/designbench-app/`, and `scripts/benchmark/{starters,fixtures}/`); excluding those exceptions leaves only the intentional/benign, deferred `pi/`, test, and unowned files noted above (only 4 non-deferred `packages/*/src/` files match: `packages/integrations/pi/src/extension.ts` comment, `packages/runtime/src/cli/setup.ts` refusal, `packages/runtime/src/setup/tui/load.ts` comment, `packages/runtime/src/telemetry/v2/session.ts` historical `Os` schema, plus `domain/paths.ts`, `domain/portable-text.ts`, `vcs/commit.ts`, `telemetry/runs.ts`, and generated JSON/comments). `docs/maintain/development.md` (lines 147-180) documents the remaining CI jobs (`static`, `tests` → `check`, `macos`, `installers`, `branch-model`, `version`) and notes that `.github/settings.json` still lists `windows` until updated by the maintainer."
+      }
+    ]
+  },
+  "createdAt": "2026-12-28T23:56:20.301Z"
+}

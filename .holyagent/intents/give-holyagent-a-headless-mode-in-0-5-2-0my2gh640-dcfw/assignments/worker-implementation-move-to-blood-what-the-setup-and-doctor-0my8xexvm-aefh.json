@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0my8xexvm-aefh",
+  "intentId": "intent-0my2gh640-dcfw",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "move-to-blood-what-the-setup-and-doctor",
+  "objective": "Move to Blood what the setup and doctor of HolyAgent find out about a machine, as a package pkg/machine: which agents (Claude Code, Codex, agy, Pi, T3 Code) and which versions are installed, which browsers, Chromium builds, device toolchains (Android, Xcode) and package runners there are, and whether agents have a screen. Sources: pkg/core/src/setup/browser-discovery.ts, chromium.ts, device-toolchains.ts, capabilities.ts, package-runner.ts, check.ts, environment.ts and what calls them. Everything here only looks; it changes nothing on the machine, never hangs (limits on every process it starts, looks at the same time where that saves waiting) and says \"unknown\" rather than guess.\nWhy: the whole program goes to Blood, and the headless mode is built on this: one command that sets up every agent on a machine only agents use, such as T3 OS and t1omarchy, over SSH and without questions. Today a machine without DISPLAY counts as one without a screen, and computer use is turned off there, which is wrong. The new part is an answer to 'what screen can an agent use here, and how': the desktop of the person, one the system gives by command, or none. Two systems give one. t1omarchy: the command 't1omarchy screen open|use|type|listen' (its repository is beside this one, ../t1omarchy, read only; also its skill t1omarchy-screen), which works without a monitor. T3 OS: an MCP server named 'desktop' in the settings of the agents (public repository; look for the present state). Omarchy itself has 'omarchy agent computer'. Prefer how a system says of itself that it has this over a list of systems, so another system can take part. HolyAgent adds no screen or browser of its own where the system gives one.\nThen use the answer where a machine without DISPLAY is called headless today: Pi's computer use must not be turned off where the system gives a screen, and doctor and status name the screen that agents will use. Offer the package's answers as 'holyagent-cli machine --json' with a plain view (or a better place among the existing commands, if one fits), and let the TypeScript setup ask the program for them where that replaces code, with the TypeScript kept only where the program cannot be there. Say what in the instructions of the specialists should change so that visual specialists and inspectors reach such a screen (the inspectors of Claude Code have no shell); do not edit instruction text.\nAnother specialist moves settings, file edits and the setup of Claude Code at the same time in another work tree (pkg/core/src/setup/settings.ts, scope.ts, record.ts, json-file.ts, pkg/runtime/src/cli/settings.ts, and the Claude Code part of pkg/runtime/src/cli/setup.ts); leave those files, and keep changes in setup.ts small.\nFacts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood, the guides it names, and AGENTS.md; write Blood's own idioms, not translated JavaScript, as pkg/usage, pkg/leftovers and pkg/state do; small files with one concern, and look for what can be left out before moving it. A new tagged error is also listed in pkg/runtime/src/telemetry/errors.ts, every new command is classified in CAPABILITIES of pkg/runtime/src/native/catalog.ts, and tests that depend on the system are listed in scripts/os-sensitive-tests.txt; at the end run 'bun test --timeout 60000 scripts pkg/runtime/tests/telemetry-error.test.ts pkg/integrations/pi/tests/native-direct.test.ts' besides the related tests. HOLYAGENT_TELEMETRY=off; tests only with made-up HOME and config folders, never the real settings of this machine; heavy work through 'holyagent-cli lease run', few processes at once. Generated files only by 'mise run build'. Linux and macOS on Apple silicon only. No version control writes. Report briefly: what is done, what is left and what the next steps need.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "On made-up machines the answers equal those of the TypeScript, and a machine without DISPLAY whose system gives a screen by command or MCP counts as having one",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Nothing is changed or left running on the machine by looking, a tool that hangs does not hold the command, and machines without the program keep working",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Types, lint, Blood tests, and the setup, settings, doctor, command and policy tests pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ae9065081-a0c1-4b45-ad56-a71de8455bb6%3Adelegate-task%3A9e1fab53-693b-4eb1-8b78-2de3c88899ad",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T16:34:23.363Z",
+    "finishedAt": "2026-12-29T17:16:06.560Z"
+  },
+  "result": "result: done. `holyagent-cli machine [--json]` reports what agents find on this machine, and doctor and `setup status` name the screen agents can use. Following the correction, Pi's code and settings are unchanged.\nchanged: new package `pkg/machine` (screen, agents with versions, browsers, Chromium, package runners, Android, iOS; README and tests); the Blood command in `apps/holyagent/machine_commands.blood`, with `command.blood`, `package.blood` and a test; the TypeScript side in `pkg/core/src/setup/screen.ts` and `pkg/runtime/src/cli/machine.ts`, registered in both command lists and `catalog.ts`; a `screen` line in `doctor.ts` and a `screen` field in `pkg/runtime/src/setup/status.ts`; `setup.ts` and the other specialist's files untouched; docs, `scripts/os-sensitive-tests.txt`, `scripts/source-policy.test.ts` (reason for the three lenient decodes in `screen.ts`), and dist files from `mise run build`\nchecks: on the final code, `mise run build`, `check`, `lint`, `fmt:check`, `test:blood` and `build:blood` pass, and a rebuild changes no file. Related setup, settings, doctor, command, Pi and machine tests: 1385 pass, 0 fail. The brief's final `bun test` command: 958 pass, 7 skip, 0 fail. The full suite is left to CI.\nblockers: none\nquestions: none\nnotes: Screen order is the MCP server `desktop` (user settings of Claude Code or Codex), then a command, then the person's desktop, then none. The JSON field `screen.kind` is `server`, `command`, `desktop` or `none`, so setup can decide on it later.\nnotes: A system declares its command with `agent-screen: <command>` in a skill header. Neither t1omarchy nor Omarchy does so yet, so both are also in a short built-in list; adding that line to t1omarchy's skill would let its entry go.\nnotes: The answer says a screen is provided, not that it works at that moment. T3 OS was only read in source and imitated in tests. The macOS code (iOS, Mac browsers) is type-checked but never run; the new test is listed for the macOS job, but it does not check the iOS result.\nnotes: No TypeScript was replaced. Setup, doctor and Pi must work where the program is missing, so the screen lookup exists twice and a test compares the two. Without the program, `machine` fails with a clear message that still names the screen.\nnotes: The Intent `status` does not show the screen, only `setup status` does, to keep it short.\nnotes: Next, separate change: turn off Pi's Cua Driver, OpenCode Browse and browser-use where the system gives a screen. Until then, doctor on such a machine without DISPLAY names the screen but still says of Pi's computer use that \"this machine has none\".\nnotes: Instruction text to change (not edited): `HEADLESS_SCREEN_NOTE` and `HEADLESS_SCREEN_DESCRIPTION` in `pkg/integrations/pi/src/screen.ts` and `HEADLESS_SCREEN_LINE` in `pkg/core/src/api/report.ts` say there is no desktop, which is wrong where the system gives a screen. Briefs for visual specialists should name the screen from `holyagent-cli machine`.\nnotes: Claude Code inspectors have no shell, so they cannot use a command screen; they need captures from another specialist. For an MCP screen, the `tools:` of Claude Code's inspector and visual agents need `mcp__desktop__*`.\nevidence:\n1: `pkg/machine/tests/both.test.ts` compares both versions on made-up machines: 17 screen cases plus a program brought by the project, browsers and Chromium, and all eight Android states. Without DISPLAY, a command or an MCP server counts as a screen. Agent versions, runners and iOS have no TypeScript answer compared: the first two are checked against fixed values, iOS is not checked. Built program run here without DISPLAY: \"Screen for agents: the commands of `t1omarchy screen`\".\n2: the same file has an agent that hangs with a background child: the look ends within its limit (10 s per program), the version is null, no process of its group is left, and the file list is the same before and after. `apps/holyagent/tests/machine.test.ts` covers the command with and without the program; the existing setup and doctor tests pass, with two files adjusted for the new `screen` line.\n3: the results under `checks`, all run on the final code.\n",
+  "createdAt": "2026-12-29T16:34:23.363Z"
+}

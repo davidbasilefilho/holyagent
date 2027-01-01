@@ -1,0 +1,33 @@
+{
+  "id": "intent-0my7sv0dx-w0u5",
+  "slug": "make-a-saved-hillclimb-hold-one-goal-and",
+  "objective": "Make a saved hillclimb hold one goal, and leave the targets and stretches to each run that uses it.",
+  "requirements": [
+    "Asked for on 2026-12-28: a reusable hillclimb has no target or stretch with metrics; it has a single goal. Each run that uses it holds the metrics or observable things, each with its own target and stretch.",
+    "Found by that session: threshold and stretch are accepted in the Criteria and Additions of a saved definition, saved-hillclimbs.md lists them in the required shape, and hillclimb start copies the criteria into the run as they are.",
+    "Its suggestion, not decided: the saved file keeps the goal, how it is judged, what stays fixed and when to stop; threshold and stretch leave the format; start asks for them or reminds the agent to set them once the baseline is known. Files saved in the old shape need a way in, which touches the migrations work (intent-0my073y2q-dl5w).",
+    "2026-12-28, how a run sets its goals: the target is a large improvement, the stretch is the fault gone or not noticeable. The mistake was to put the ideal end in the target and to widen the scope to invent a stretch, so a run that improved everything greatly would count as missed.",
+    "For the hillclimb text, suggested by that session: the target is a large gain that is realistic from the baseline and the stretch is the ideal, on the same measure and the same scope; for what is looked at and not counted, much reduced and then not noticeable, with a line on how much is judged; when the person named no target, say which was chosen and why.",
+    "2026-12-28: the person gives the direction of a goal that is looked at or felt, and working out how to judge it is left to the agent. Suggested for the hillclimb text: the agent proposes the way in one or two plain lines, records it with the target, goes on without waiting, and corrects it when the first real comparison shows it too easy or impossible. A fault only reduced meets the target and stays on the list until it is gone or not noticed. Example in use there: the same scene before and after, plain to see at normal size, and a number, where one exists, falls by at least half (that session's own choice).",
+    "2026-12-28, the maintainer: the rule on goals must be general, not one project's case. For any hillclimb, whatever it improves (time, cost, quality, looks, reliability): the target is the result that already makes the work worth it, a clear and realistic gain over the baseline; the stretch goes further on the same measure, towards the best result that can be had. The wording about faults, pictures and falling by half in the notes above is only the example that led here and stays out of the text.",
+    "2026-12-28: the target and the stretch are both goals, a target goal and a stretch goal. No text calls only the target the goal; the single thing a saved hillclimb holds is its objective, kept apart from these two.",
+    "2026-12-28, the maintainer: this goes in now, so it ships in 0.5.2, before that release is published."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: #608 (goals set by each run) and #610 (threshold renamed to target) are merged and published in 0.5.2.",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "A saved hillclimb states one goal and no target or stretch, and each run sets its own metrics with target and stretch.",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-28T21:39:08.853Z"
+}

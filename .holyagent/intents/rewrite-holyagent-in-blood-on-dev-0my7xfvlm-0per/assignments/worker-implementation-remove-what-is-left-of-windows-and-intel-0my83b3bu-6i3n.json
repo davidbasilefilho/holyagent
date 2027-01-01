@@ -1,0 +1,60 @@
+{
+  "id": "assignment-0my83b3bu-6i3n",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "remove-what-is-left-of-windows-and-intel",
+  "objective": "Remove what is left of Windows and Intel macOS from HolyAgent. Neither is supported any more, and the code is about to be rewritten in Blood, so every branch that stays is one more thing to carry over. Work in the work tree named by this brief; its dependencies are installed.",
+  "state": "Succeeded",
+  "scope": [
+    "Kept as they are: records and history formats that older files already hold (the Os literals in pkg/runtime/src/telemetry/v2/session.ts, scripts/history), scripts/benchmark, vendored or retired fixtures, CHANGELOG, and text that names Windows as unsupported"
+  ],
+  "constraints": [
+    "Run one test file or a few at a time with nice, never the whole suite, and no heavy build",
+    "No version-control writes, and no edits below .git or .holyagent",
+    "Generated files are rebuilt with 'bunx --no-install mise run build', never edited"
+  ],
+  "criteria": [
+    {
+      "text": "Linux and Apple silicon macOS behave exactly as before; what guards the bash tool and the automatic review of commands keeps every check that applies on them",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "No code path, parameter, option, type member, test or doc of the maintained product exists only for Windows (win32, cmd.exe, PATHEXT, PowerShell hooks and tools, .exe) or for darwin-x64; a platform parameter that has only POSIX left is removed together with what passed it",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Tests that only covered Windows are gone, the rest pass, and type check and lint pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "Start from: grep -rnE 'win32|cmd\\.exe|PATHEXT|PowerShell|pwsh|darwin-x64' pkg scripts docs. The main parts are pkg/runtime/src/pi/bash, pkg/runtime/src/pi/codex/auto-review, pkg/core/src/pi/bash/cmd.ts, pkg/core/src/pi/fff/settings.ts, pkg/integrations/claude/src/{agents,generate}.ts and pkg/runtime/src/cli/setup.ts"
+  ],
+  "ownershipPaths": [
+    "pkg",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A3b6bc861-b0d4-48bc-8fdb-4ea5117bc3e4%3Adelegate-task%3A7a1957ab-ee16-464d-9d2a-e2bae8941225",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T02:31:35.322Z",
+    "finishedAt": "2026-12-29T02:59:36.405Z"
+  },
+  "result": "result: partial. The Windows and Intel macOS code is gone from the maintained product, but one test fails until a line is deleted from `.oxlintrc.json`, which is outside my ownership paths. All changes are uncommitted in the work tree.\nchanged:\n- **Bash tool and command review:** `pkg/runtime/src/pi/bash` and `pkg/runtime/src/pi/codex/auto-review/classify.ts` are POSIX only. `pkg/core/src/pi/bash/cmd.ts` and `pkg/runtime/src/pi/bash/paths.ts` are deleted.\n- **Pi:** the Windows-only `powershell` tool is gone from Pi's tool lists. darwin-x64 and win32 are gone from the fff host list. Launcher and Bun lookup have no platform path parameters left.\n- **Core and setup:** platform, separator and path-module parameters that had only POSIX left are removed with their callers, across config, setup, state, vcs, lease, telemetry and the terminal interface loader. `USERPROFILE` fallbacks and drive paths are gone too.\n- **Tests:** Windows-only tests, branches and fixtures are removed. `state-long-path.test.ts` and its fixture are deleted. `windows-paths.test.ts` is replaced by `claude-config-directory.test.ts`, which holds its one still useful group.\n- **Scripts, docs and skill text:** updated in `scripts`, `docs/reference/decisions.md`, `docs/guide/setup-surfaces.md` and the documentation-lookup skill (one variable name dropped).\n- **Generated files:** rebuilt with the build task. Git shows changes only under `pkg`, `scripts` and `docs`.\nchecks:\n- `nice bun check --no-script`: exit 0, no type errors in 1,038 files.\n- `bun lint --no-script`: exit 0.\n- `bun fmt --no-script --check`: all files correctly formatted.\n- `nice bunx --no-install mise run build`: exit 0.\n- `nice bun test --timeout 30000`, up to five files at a time: the changed test files and related setup, state, telemetry and vcs files. All pass except `scripts/source-policy.test.ts` (exit 1), test \"the lint override frees those files from the ban and no others\". After the last source edits I reran only the files closest to them.\n- `state-settings.test.ts`: two tests failed once in a batch that took 405 s. It then passed alone (1.7 s) and in the same batch (7 s). I did not find the cause of the stall.\n- `node --test` on `platform.node.test.ts` and `bundles.node.test.ts`: 31 pass, 0 fail. The bundles file was rerun after the final build: 6 pass, 0 fail.\n- Left to CI: the full suite, `mise run verify` and everything on macOS.\nblockers: `.oxlintrc.json` line 173 still lists `pkg/runtime/tests/state-long-path.test.ts`, which no longer exists. Deleting that line should make the failing test pass; the stale entry is the only difference it reports.\nquestions: none\nnotes:\n- **`PowerShell` kept for Claude Code:** in `pkg/integrations/claude/src/agents.ts` and `generate.ts`. According to the message of commit 90d36bcb7 (#621), that tool also exists on Linux and macOS, and the push check guards it.\n- **Pi's `powershell` tool:** Pi's own tool refuses to run off Windows. A tool with that name would now go through the general tool review.\n- **Refusals and old formats kept:** setup's \"does not support Windows\" refusal, the `Os` literals, the device-name check for old telemetry runs, and privacy checks that spot Windows home paths in text.\n- **Short-name check kept:** the 8.3 name refusal in `pkg/core/src/vcs/commit.ts` already ran on every system, so removing it would change Linux behavior.\n- **Backslashes:** a few safety checks still treat a backslash as a separator. Four other places no longer do: the project settings key, Pi local sources, temporary launcher detection and work tree lookup. On Linux and macOS this matters only for a path or remote URL that contains a backslash, or a remote written like `C:/…`.\n- **Skill advice kept:** the desktop design and dev-server skills still mention Windows, because that is advice about users' own apps.\nevidence:\n1: The diff of `classify.ts` removes only drive paths, `~\\`, 8.3 and stream aliases, and the platform parameter. Checks for `@`, `~`, file URLs, links, paths outside the root and protected folders in any letter case remain. The bash shell, Pi bash, extension and review tests pass on Linux. Apple silicon macOS was not run. The backslash cases in the notes are the known exceptions to identical behavior.\n2: The final search leaves `win32` only in the setup refusal and the `Os` literals, `PowerShell` only in the two Claude files, and otherwise only `scripts/benchmark`. No `darwin-x64`, `cmd.exe` or `PATHEXT` remains in maintained source, tests or docs. Bundled third-party code in the built output still contains some of these words.\n3: Windows-only tests are removed, and type check and lint pass. Every test file I ran passes except the one `source-policy` test in blockers, so this criterion is not fully met yet.\nStart from: grep -rnE 'win32|cmd\\.exe|PATHEXT|PowerShell|pwsh|darwin-x64' pkg scripts docs. The main parts are pkg/runtime/src/pi/bash, pkg/runtime/src/pi/codex/auto-review, pkg/core/src/pi/bash/cmd.ts, pkg/core/src/pi/fff/settings.ts, pkg/integrations/claude/src/{agents,generate}.ts and pkg/runtime/src/cli/setup.ts: I started from this search and reran it at the end, leaving out dependencies and built output. Four of the listed parts were cleaned or deleted. The two Claude files and `pkg/runtime/src/cli/setup.ts` keep their matches for the reasons in the notes.\n",
+  "createdAt": "2026-12-29T02:31:35.322Z"
+}

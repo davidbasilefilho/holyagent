@@ -1,0 +1,19 @@
+{
+  "id": "intent-0my97mbkn-wlj9",
+  "slug": "a-skill-for-3d-modelling-in-holyagent",
+  "objective": "A skill for 3D modelling in HolyAgent",
+  "requirements": [
+    "Agents model objects and characters in 3D well, with what is known of how current strong models do it (GPT 6.3 Astra, Opus 5.6), taken from published videos of people who tried it and checked by real use in Blender.",
+    "The name is open: 3d-design was proposed, and whether the -design suffix fits is still to be judged.",
+    "The text is written in the clean room from facts, like the other skills.",
+    "Before it is written, these videos are watched, pictures and words: Ben Davis 'Things Are Really Getting Insane...' (youtube lsEJcimkcTo, from 15:30), Nerd Snipe 'Anthropic's Response to Astra (Again)' (EQF75BPLQkA, from 36:00, and the trailer at 48:00), Theo 'holy sh*t, they're back' (yvVo3eq0UKE, game development from 2:39, engine porting from 13:55).",
+    "Models fall back on favourites of their own (GPT-6.3 Astra tends towards bells). The skill stimulates creativity and experimenting without the result getting too strange, and everything serves the aim: the game, the scene, whatever it is for.",
+    "Reported from the videos by another session, still to be checked: they show whole games made by models, none made in Blender on screen, and their makers improve them by playing, recording the screen with their voice and giving that back as feedback.",
+    "The three videos named are the start and not the whole: more good videos on current models doing 3D are looked for, from the same channels and others, and watched for picture and speech."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The skill is named 3d-design and is in pull request 670 (0.6.11), written from eight videos watched. Left: an agent builds a model with it in real use.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:20:03.863Z"
+}

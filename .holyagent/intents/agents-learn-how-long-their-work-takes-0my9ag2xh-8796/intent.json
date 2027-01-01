@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my9ag2xh-8796",
+  "slug": "agents-learn-how-long-their-work-takes",
+  "objective": "Agents learn how long their work takes: the program measures each aim, shows how the last ones went, and gives every specialist its aim and the time spent",
+  "requirements": [
+    "The root says what it will deliver and in how many minutes with one command; the program keeps the start and the end by itself, on this machine and out of the public records, and each new aim is answered with how the last ones went (said and taken). The agent writes no time by hand.",
+    "Every specialist gets a time aim without the root having to think of it: from how long finished work of the same kind took, somewhat above it; a number the root gives wins. Too little past work gives no aim rather than a guess.",
+    "The time spent beside the aim during the work (like 340s / 1200s) is not added for now. Tried on 2026-12-29 with Opus 5.6 at low effort. Small task, two runs each: 128 and 131 s with the clock, 173 and 165 s without it, but the runs without it had no aim either. Longer real task with the aim in the text of both: 639 s with, 780 s without, one run each, the same model time (130 s), about the same cost, checks no weaker. Most of the gain comes from the aim, which every specialist now gets. Look again when several agents share one long piece. Not tried on Codex, agy or Pi.",
+    "Seen on 2026-12-29: the aim existed only as an option and one specialist of the day got it (aim 60, took 26); estimates of the root were 2 times too long whenever the work was more than a few minutes, and one estimate was not made again when another showed it was wrong."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Merged into dev as 0.6.12 (pull request 671). Left: install, then see whether estimates get closer.",
+  "ship": "future",
+  "createdAt": "2026-12-29T22:39:11.573Z"
+}

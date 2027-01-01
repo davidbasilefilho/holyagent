@@ -1,0 +1,40 @@
+{
+  "id": "intent-0mxyowzr9-4sgd",
+  "slug": "experimental-support-for-the-antigravity",
+  "objective": "Experimental support for the Antigravity CLI (agy) running HolyAgent on Gemini 4 Neon and Gemini Helium",
+  "requirements": [
+    "For 0.5.2: experimental support for agy, to use Gemini 4 Neon and Gemini Helium. Neon is also very good at finding performance gains.",
+    "Neon runs the root and the heavy agents; Helium runs the default and light ones."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "Done: #511 is in next and dev, and with a signed-in account Helium and Neon agents did real work in this repository on 2026-12-27 (#574 and #576).",
+  "ship": "0.5.2",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Experimental support for agy, to use Gemini 4 Neon and Gemini Helium",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Neon runs the root and the heavy agents; Helium runs the default and light ones",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Performance work goes to Neon, which is also very good at finding performance gains",
+        "source": "user",
+        "kind": "observation"
+      }
+    ],
+    "issued": 3,
+    "assumptions": [
+      "That Neon is very good at finding performance gains is read as: performance-focused work under agy routes to Neon, matching R-PERFORMANCE-TIER."
+    ]
+  },
+  "createdAt": "2026-12-22T12:38:47.302Z"
+}

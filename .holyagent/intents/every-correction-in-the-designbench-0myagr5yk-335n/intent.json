@@ -1,0 +1,25 @@
+{
+  "id": "intent-0myagr5yk-335n",
+  "slug": "every-correction-in-the-designbench",
+  "objective": "Every correction in the Designbench evaluations holds as a general principle of interface design, applied as each place needs",
+  "requirements": [
+    "Read from the human evaluations of rounds web-4, web-10, web-11 and web-21. Added to common-design and gui-design: controls look like what they are, actions sit by what they act on, every width uses its room, several colors, icons for repeated words, movement for every change, no sideways page scroll, a correction is never made absolute. An open look starts with many quick versions side by side; the agent picks one, goes on, and shows the sheet."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "Principles written for 0.6.21, not measured. Next, agreed with the owner: a new Designbench round after the plan reset on 2 January 2027, compared with the notes of web-21",
+  "ship": "whenever",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "A next round shows fewer of these faults",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 1,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-30T18:23:32.588Z"
+}

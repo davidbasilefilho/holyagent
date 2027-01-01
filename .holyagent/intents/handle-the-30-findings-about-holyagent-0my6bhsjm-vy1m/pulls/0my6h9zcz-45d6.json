@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my6h9zcz-45d6",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 582,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/582",
+  "branch": "release/0.5.2/fix/cli-friction",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-27T23:27:05.795Z"
+}

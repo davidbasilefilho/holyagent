@@ -1,0 +1,72 @@
+{
+  "id": "assignment-0my8sc8v5-jd4u",
+  "intentId": "intent-0my8fe3ag-4i9r",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "make-the-daily-cleanup-of-what-agent",
+  "objective": "Make the daily cleanup of what agent sessions leave (pkg/leftovers, apps/holyagent/leftovers.blood) smaller and safe, after a safety review found ways to lose work: read its report first ('holyagent-cli assignment show assignment-0my8rzla1-l321 --full' in the HolyAgent repository). The answer is to do less, not to guard more. Only two things are removed from now on. (1) A work tree an agent made and the hook wrote down, when GitHub merged a pull request of its branch at exactly its head, with the checks that are there (clean, no stash, in no use, quiet for some days); a pushed branch alone keeps it. (2) Folders that a tool makes again without anybody's work: node_modules, __pycache__, an environment named .venv or venv with its pyvenv.cfg, and a folder that says so with a valid CACHEDIR.TAG; in the scratch folder of an ended session, and in a merged work tree that cannot go as a whole. No clone is removed, no git runs in a scratch folder, and what only served that (asking remotes for commits, fetching, comparing logs of clones, tags, Python folder names) is taken out, tests included. An ignored dist, build, target, coverage or out keeps its work tree, though its node_modules may go. Close findings 1 to 8, 11 and those of 12 that still apply, each the simplest way, among them: a repository with a content filter other than Git LFS keeps its work tree; nothing crosses to another file system; another process namespace or host than the one that wrote the tree down leaves it; after the last check a removal is finished later and never put back half; a clock that jumps skips the run; a missing sessions folder counts as unknown; a folder with a .git in it is never removed by rule 2. Say in the README, briefly, what it does, what stays and the limits that remain. A result clearly shorter than the 606 lines of Blood it was at first is the sign that this went right. Tests: keep the way they are built, one real case for each thing that must stay and each that must go, and one for each finding; take a safeguard out to see its test fail. They make made-up repositories only below a temporary folder of their own, HOME included, as before, and end only processes they started, by their id and never by name. If a command is refused, stop and report it. Facts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood; HOLYAGENT_TELEMETRY=off; heavy work through 'holyagent-cli lease run'; generated files only by 'mise run build'; no version control writes in this repository.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each finding 1 to 12 of the review is closed, no longer applies because that part is gone, or is named in the README as a limit, and each closed one has a test that fails without its safeguard",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only the two things named are ever removed, no git command runs in a scratch folder, and the package is clearly smaller than before",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "Types, lint, the tests of the package, the hooks, settings, Pi native inventory and the scripts pass on the final code",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Afd05ba56-2aaa-48b5-956b-56350e555a6a%3Adelegate-task%3A1290f4c5-0fb2-47ba-b1ea-b200150a3305",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T14:12:19.553Z",
+    "finishedAt": "2026-12-29T14:57:29.466Z"
+  },
+  "result": "result: The daily cleanup now removes only merged work trees that agents made, and folders that a tool makes again. Every finding of the review is closed, gone with the removed part, or named as a limit in the README. All checks pass. The Blood is shorter, but only by about a tenth: 549 lines, against 619 before this change and the 606 in the brief.\n\nchanged:\n- `pkg/leftovers`: README, `clean`, `extent`, `git`, `scratch`, `users`, `work_tree`, the tests; new `rebuilt.blood` and `removal.blood`; `aside.blood` and `repository.blood` removed\n- `apps/holyagent/leftovers.blood` and `apps/holyagent/tests/leftovers.test.ts`\n- `docs/guide/hooks.md` and `docs/guide/settings.md`\n- `pkg/core/src/config/settings.ts`: the description of the setting. This path is outside the brief's four only in name, as it is under `pkg`.\n- generated files under `pkg/integrations/claude/dist` and `pkg/integrations/pi/dist`, only through `mise run build`\n\nchecks:\n- `mise run check`, `lint`, `fmt:check`, `test:blood`: exit 0 each, on the final code.\n- `mise run build` and `build:blood`: exit 0; a second build changed no file.\n- `bun test` on the package, the program's leftovers and hooks tests, the runtime hook, push-hook and settings tests, Pi `native-direct` and `native-default`, `pkg/integrations/claude/tests` and `scripts`: 1315 pass, 7 skip, 0 fail.\n- An earlier run that also had all of `pkg/core/tests` had one failure: my test file used `Bun.spawn`, which the source policy forbids. That is fixed. `pkg/core/tests` was not run again after it, and only test code changed since.\n- Safeguards taken out one at a time, 36 in all: each now makes at least one test fail. Two passed at first (mounted folders, and names ending in `.holyagent-removing`), so I made those tests stricter.\n- Left to CI: the full suite and macOS.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Choices to check:**\n  - Clones in a scratch folder keep their `node_modules` too. Git may not run there, so nothing can tell whether the folder is part of a commit.\n  - Work trees inside a scratch folder, or of a repository in one, are not written down, so they are never removed.\n  - A `target` with a valid `CACHEDIR.TAG` counts as made again; without the tag it keeps its work tree.\n  - The first run after an update, and one after more than 30 days, only starts the count, so cleaning begins a day later.\n- **How a removal works now:** each item is written down before it gets its other name. After the last check that note says the removal is certain, and the next run finishes it.\n- **Limits in the README:** programs of another account or a hidden container are not seen, a clock that jumps ahead 3 to 30 days is not noticed, and without a signed-in `gh` no work tree is touched.\n- **Not run on macOS:** the machine's identity there comes from `sysctl -n kern.uuid`, which I have not run.\n- **Tests that depend on the machine:** the mount and process-list tests are skipped where `unshare` is not allowed. The other-file-system test checks nothing where Btrfs is missing. All three ran here.\n- **Processes and files:** I ended one leftover helper of my own test by its id, and removed two temporary folders my tests had left.\n\nevidence:\n1: Findings 1 to 8, 11 and those of 12 that still apply each have a test in `pkg/leftovers/tests/leftovers.test.ts` that failed with its safeguard taken out. Findings 9, 10 and the clone cases of 12 no longer apply, as no clone is removed. What remains of 7 and 11 is under \"Limits\" in `pkg/leftovers/README.md`.\n2: `rebuilt.blood` and `clean_tree` in `work_tree.blood` are the only sources of something to remove. `scratch.blood` and `rebuilt.blood` call no git, and the test \"repositories, in which git never runs\" checks that with a git that records each call. The package went from 619 to 549 lines, and from 448 to 389 without comments and blank lines.\n3: `mise run check`, `lint`, `fmt:check` and `test:blood` exit 0 on the final code; the package, hooks, settings, Pi `native-direct` and scripts tests gave 1315 pass, 7 skip, 0 fail.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Its result was read and merged with pull request #653, whose checks passed.",
+    "criteria": [
+      {
+        "criterion": "Each finding 1 to 12 of the review is closed, no longer applies because that part is gone, or is named in the README as a limit, and each closed one has a test that fails without its safeguard",
+        "support": "Findings 1 to 8, 11 and those of 12 that still apply each have a test in `pkg/leftovers/tests/leftovers.test.ts` that failed with its safeguard taken out. Findings 9, 10 and the clone cases of 12 no longer apply, as no clone is removed. What remains of 7 and 11 is under \"Limits\" in `pkg/leftovers/README.md`."
+      },
+      {
+        "criterion": "Only the two things named are ever removed, no git command runs in a scratch folder, and the package is clearly smaller than before",
+        "support": "`rebuilt.blood` and `clean_tree` in `work_tree.blood` are the only sources of something to remove. `scratch.blood` and `rebuilt.blood` call no git, and the test \"repositories, in which git never runs\" checks that with a git that records each call. The package went from 619 to 549 lines, and from 448 to 389 without comments and blank lines."
+      },
+      {
+        "criterion": "Types, lint, the tests of the package, the hooks, settings, Pi native inventory and the scripts pass on the final code",
+        "support": "`mise run check`, `lint`, `fmt:check` and `test:blood` exit 0 on the final code; the package, hooks, settings, Pi `native-direct` and scripts tests gave 1315 pass, 7 skip, 0 fail."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T14:12:19.553Z"
+}

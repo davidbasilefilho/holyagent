@@ -1,0 +1,80 @@
+{
+  "id": "assignment-0mwfjz2zt-dk83",
+  "intentId": "intent-0mwc6vsv1-fxrs",
+  "intentRevision": 9,
+  "roleTask": "Worker.implementation",
+  "slug": "implement-journaled-migration",
+  "objective": "Implement journaled migration publication and recovery so cancellation is bounded and preexisting edits survive.",
+  "state": "Succeeded",
+  "scope": [
+    "SOLEWRITER /workspace/work/holyagent-034-core branchrelease/0.3.4/feat/shared-core HEAD6ebdf1e pluspreservedredtests. DiagnosisisCOMPLETE. Read /workspace/work/034/core-migration-recovery-complete-report.json/diff and core-migration-recovery-red.log. Fourpass/THREEred realGitregressions: stalledcommitcancellationhangs; commitalreadyadvancesHEADthenstall/killstillambiguous; successfulmigrationconsumesunrelatedstagedtargetedit. No safeproductionrepairyet. Previousdebuggersstoppedatdiagnosis; yourroleistoimplementthefix, notreturnanotheroptions-onlyhandoff.",
+    "Chosen design: private migration tree/commit plus strict durable recovery journal, followedbyconflict-checkedref/index/worktreepublication. InternalversionedrecoverymetadataandlargerreversibleimplementationareAUTHORIZEDwithintheexistingbugfixscope; no artificialone-line/small-diffrestriction ornewuserapprovalneeded. Keepallpriorredtests/probes and adaptinstrumentationtotheactualnewcommitpointwhennecessary; do notweakenassertions.",
+    "1. Underappropriateinitialization/domainlocksandliveoperation+state.initializegrant, preflightsource/target/HEAD/indexandplannedownedfiles. Preservepreexistingstaged/unstagedentries. Buildmigrationdelta inPRIVATEindex/worktree seededfromexistingHEAD, withouttouchingrealindex/worktree. Commitonlymigration-ownednew/approvedpaths; skipalready-representedidenticalpathswithoutaccidentallycommittingtheirpreexistingedits. UseGitcommitobject/treeconstruction; sign/hooks/normalVCSbehavioroutsidemetadataareunchanged. Snapshotparent/expectedtree/commitandper-pathpre/postimagesneededforrecovery.",
+    "2. Writeversionedstrict-schemajournalatomicallybeforelivepublication; recordexpectedparent/commit and ownedpaths/preimages/sourceindexfacts. Deriveallpathsfromtrustedroot/canonicalrelativepaths; nofollowchecks, nojournal-payload/secretsinlogs, ignored/privateownershipmetadata, refuseunexpectedunowned/corruptjournalinstead ofoverwriting. Persistenceatomicsmallfilewritecanfinishonceauthorized; no unboundedGitunderEffect.uninterruptible.",
+    "3. PublishrefusingCASexpectedparent→knowncommit. Gitexit/abortdoesNOTdecidewhetherrefadvanced. Onretry,reconcileactualHEADagainstknownparent/expectedcommit (orotherwiseconflict) andvalidatedpre/postimages. Publishonlymigration-ownedindexentries/fileswithproperGitindex.lock/CAS/conflictchecks, preservingallunrelatedindex/worktreeedits. Realindexmustnotbeoverwrittenfromabeforeimageifuserchangedit. Idempotentper-pathpublication/recoveryacceptsonlyexpectedpre/poststate; unexpectedexternalchangesfailactionablywithoutguessedreset.",
+    "4. Cleanupsourceonlyafterverifiedcommitandcompletecoherenttargetpublication. Preservepreexistingsource/indexedits; refuseorretainconflictingownedsourcepathswithactionablerecoveryratherthandiscardingthem. Keepjournaluntilsafecompletion; interrupt/timeoutcanleavepreciserecoverablejournal/originalsource, neverfalselycompleteorcontinuedchildwrites. Protectpeek/readersfrompartialpublicationviaexistinglockpluspending-journalcheck/recovery-neededview; readonlyhostsneverinitialize/mutate. Nextauthorizedretrymustrecoverfrombefore-CAS,after-CAS-before-response,andpartialpublicationwithoutdataloss.",
+    "Maintainallnewmutationauthoritychecksafterpreparatoryasyncreads/fetch/waits. Keepcheckoutinterruptible+retrytest. Bound/killownGitprocesseswhereappropriateusingbackward-compatiblemigration-onlyoptionsinstate/process.ts; do notgloballytimeoutsetuporotherlonglegitimatecommands. PreferinterruptibleGitwithjournalrecoveryoverunboundedcriticalregion. Already-startedboundedatomicOSunitmayfinish, noinstantaneousrollbackclaim. Normalcancelmustreturnwithprovedbound.",
+    "ImplementactualproductioncodeandmeaningfuldeterministicrealGitstalled/ambiguous-success/retry/indexpreservation/readOnly/revocationtests. Preserveexistingdomain/state/CLI/nativeSDKsemanticsorcorrectanolddata-lossassumptionwithstrongerproof. No actualrepo/account/network/paidmodel/PCoperations. AllfixturesoutsideactualGitancestry. No additionalagentsneeded.",
+    "Runfocusedstate/migration/cancellation/NodeSDKchecks,build/staticandonefinalsupervisedfullverifyaftercandidatereallyworks. Nevermutatewhilegatesrunning. Ifarchitecturehasspecificnewcontradiction,sendrootconcretealternativeswhilecontinuingindependentimplementation; stoppingmerelybecausesolutionneedsjournal/indexreconciliationdoesnotcompleteauthorizedtask.",
+    "OtherworktreeCore-hostalreadyportedcompleteNodeSDKsetup/VCS/FSports; usesexistingstate/process.ts. Preserveoldfunctionsignatureswithoptionalextensionsandcontextfuturecapabilityliterals(setup,doctor.read/fix,vcs.commit/identity/pr)whenparentmerges. No crossworktreewrites.",
+    "Save /workspace/work/034/core-migration-journal-implementation-report.json and completeincremental.diff from6ebdf1eincludingexistingredtests. Explaintransaction/recovery/boundsandactualred-greenproofunder400wordspluspaths/logs. Keeppriorpartialreportsunaltered. Neverclaimsuccesswithoutrealtests."
+  ],
+  "constraints": [
+    "User authorizes development/release0.3.4 then automatically0.4only afteractual0.3.4publication. Stable0.3.3isactuallypublished; persistentpublicbinerrorbelongs0.3.4, no03republish. UserrequiresGPT6.1Terraagentslow–xhigh.",
+    "ReadapplicableAGENTS andGPT6directives underpackages/runtime/src/instructions/gpt-6/roles. Youaredelegatedspecialist; rootownsallacceptance/state/VCS. NoVCSwrites/commits/merges/Gitindex/config/.git/.holyagentedits; read-onlyGit allowed. Nolivepaidmodel/Pi sessions, realaccount/PCoperationsorpublishing. Preserveexistingauthoredcheckpointanduntrackedfiles.",
+    "AllfixturesoutsideactualGitancestry via/tmp/mkdtemp andindependenthostmoduleresolution; rejectanenclosingGitroot. Nevermutaterealsharedstateinaprobetest.",
+    "Toolchainenv: MISE_DATA_DIR=/workspace/work/tools/mise/data MISE_CACHE_DIR=/workspace/work/tools/mise/cache MISE_STATE_DIR=/workspace/work/tools/mise/state MISE_CONFIG_DIR=/workspace/work/tools/mise/config PATH=/workspace/work/tools/mise/bin:/workspace/work/tools/bun/bin:$PATH. Gates via bunx --no-install mise run. ALLfullLinuxverify: python3 /workspace/work/cancel-supervisor.py mise exec -- bunx --no-install mise run verify (PID1tailcannotreaporphans). No deadline/assertionrelaxationtohidefailures. No source/buildmutationswhilegatesongoing.",
+    "Buildgeneratedassetsfromsource, nodirectgeneratededits. Preserveexternalpins; nohandlockchanges/dependencyupdates. ExistingpackagepreparehookinstallationviafrozeninstallispermittedperAGENTS, nomanualGitconfig/hookwrites.",
+    "ReportJSONschema {status:done|partial|blocked,changed_paths:[],checks:[{command,exit:number}],blockers:[],notes:[],evidence:[{key,support}]}; answercriterion/evidencelabelsexactly. Preservefailed/Unknownandpartialreports; nofabricatedpasses. Reportunder400wordspluspathinventory/logsoutside/workspace/work/034."
+  ],
+  "criteria": [
+    {
+      "text": "Journaled migration returns within proven cancellation bounds and recovers correctly before and after an ambiguous committed ref update",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Preexisting source target index and worktree edits readonly authority and revocation constraints remain safe without destructive guessed rollback",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Real stalled ambiguous success and staged edit regressions pass alongside current focused build static full verification",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [
+    "checks-run",
+    "changed-paths",
+    "diff-file",
+    "red-green-proof",
+    "transaction-and-recovery",
+    "integration-seams"
+  ],
+  "ownershipPaths": [
+    "packages/core/src/api",
+    "packages/core/src/state",
+    "packages/core/tests",
+    "packages/runtime/tests/state-branch.test.ts",
+    "packages/runtime/tests/state-hook-locks.test.ts",
+    "packages/runtime/tests/migrate.test.ts",
+    "packages/runtime/tests/cli.test.ts",
+    "docs/core-api.md",
+    "docs/native-tools.md",
+    "packages/integrations/pi/dist",
+    "packages/integrations/claude/dist"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mwfjc6py-nqqr",
+  "specialist": {
+    "agentId": "/root/core_migration_journal_implementation",
+    "model": "sonnet",
+    "effort": "high",
+    "startedAt": "2026-11-13T22:33:07.050Z",
+    "finishedAt": "2026-11-13T22:50:47.431Z"
+  },
+  "result": "status: partial\nchanged:\n- packages/core/src/state/tree.ts\n- packages/core/tests/revocation.test.ts\n- packages/runtime/tests/state-branch.test.ts\nchecks:\n- bunx --no-install mise run test -- packages/core/tests/revocation.test.ts -t \"migration retains|migration refuses\" -> exit 0\n- bunx --no-install mise run test -- packages/core/tests/revocation.test.ts -> exit 1\n- bunx --no-install mise run test -- packages/runtime/tests/state-branch.test.ts -t \"moving the state found in a work tree\" -> exit 0\n- bunx --no-install mise run check -> exit 0\n- bunx --no-install mise run fmt:check -- packages/core/src/state/tree.ts packages/core/tests/revocation.test.ts packages/runtime/tests/state-branch.test.ts -> exit 0\n- git diff --check -> exit 0\nblockers:\n- Private journaled publication, concurrency-safe reconciliation, bounded cancellation and recovery are not implemented. The current guard refuses supported migrations and is not acceptance-ready.\nnotes:\n- evidence: Journaled migration returns within proven cancellation bounds and recovers correctly before and after an ambiguous committed ref update: Not met: migration still uses an uninterruptible live commit; no journal or recovery is implemented. Preexisting source target index and worktree edits readonly authority and revocation constraints remain safe without destructive guessed rollback: Not met: two new tests demonstrate retained staged/unstaged source and refusal of a dirty target, but refusal does not meet required successful migration and checks cannot protect concurrent edits. Real stalled ambiguous success and staged edit regressions pass alongside current focused build static full verification: Not met: revocation suite 6 pass, 3 fail; build, SDK, and full verification not run. checks-run: Focused safeguard tests 2 pass; runtime moving-state tests 3 pass after correcting old cleanup expectation; check, format, diff-check pass. Full revocation suite exit 1; logs /workspace/work/034/core-migration-journal-*.log. changed-paths: packages/core/src/state/tree.ts; packages/core/tests/revocation.test.ts; packages/runtime/tests/state-branch.test.ts. diff-file: /workspace/work/034/core-migration-journal-implementation-incremental.diff red-green-proof: Two new preflight checks pass; prior three regressions remain red. Ambiguous-success fixture times out waiting for a commit now refused by preflight. transaction-and-recovery: No transaction or recovery yet. This candidate is a partial, conservative guard, not a merge-ready fix; source tracked edits remain, dirty target migrations are refused. integration-seams: No process or public API change. Must add private commit, durable strict journal, index.lock reconciliation, pending-reader protection, authority rechecks, and bounded Git before integration.\nevidence:\n- Journaled migration returns within proven cancellation bounds and recovers correctly before and after an ambiguous committed ref update: Not met: migration still uses an uninterruptible live commit; no journal or recovery is implemented.\n- Preexisting source target index and worktree edits readonly authority and revocation constraints remain safe without destructive guessed rollback: Not met: two new tests demonstrate retained staged/unstaged source and refusal of a dirty target, but refusal does not meet required successful migration and checks cannot protect concurrent edits.\n- Real stalled ambiguous success and staged edit regressions pass alongside current focused build static full verification: Not met: revocation suite 6 pass, 3 fail; build, SDK, and full verification not run.\n- checks-run: Focused safeguard tests 2 pass; runtime moving-state tests 3 pass after correcting old cleanup expectation; check, format, diff-check pass. Full revocation suite exit 1; logs /workspace/work/034/core-migration-journal-*.log.\n- changed-paths: packages/core/src/state/tree.ts; packages/core/tests/revocation.test.ts; packages/runtime/tests/state-branch.test.ts.\n- diff-file: /workspace/work/034/core-migration-journal-implementation-incremental.diff\n- red-green-proof: Two new preflight checks pass; prior three regressions remain red. Ambiguous-success fixture times out waiting for a commit now refused by preflight.\n- transaction-and-recovery: No transaction or recovery yet. This candidate is a partial, conservative guard, not a merge-ready fix; source tracked edits remain, dirty target migrations are refused.\n- integration-seams: No process or public API change. Must add private commit, durable strict journal, index.lock reconciliation, pending-reader protection, authority rechecks, and bounded Git before integration.",
+  "createdAt": "2026-11-13T22:33:07.050Z"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7w0d9v-06la",
+  "intentId": "intent-0my7ukckd-dbet",
+  "number": 612,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/612",
+  "branch": "release/0.5.3/fix/telemetry-off",
+  "base": "dev",
+  "created": true,
+  "recordedAt": "2026-12-28T23:07:17.683Z"
+}

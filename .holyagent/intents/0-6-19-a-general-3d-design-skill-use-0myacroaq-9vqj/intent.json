@@ -1,0 +1,32 @@
+{
+  "id": "intent-0myacroaq-9vqj",
+  "slug": "0-6-19-a-general-3d-design-skill-use",
+  "objective": "0.6.19: a general 3d-design skill (use decides, form before surface, one level of finish), newest Blood (0.0.28) with the rule to keep it newest, and no repeated T3 Code rules when a conversation is resumed",
+  "requirements": [
+    "When this version is out, install it on this machine and catch up every session that is running at that moment",
+    "The 3d-design skill leaves the size of each picture to the agent's judgment: detail that decides something is never saved on"
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "0.6.19 published on dev and installed on this machine for Claude Code, the global command and Antigravity; a new session loads the new 3d-design skill; running sessions told. The skill was not tried on a real 3D work.",
+  "ship": "whenever",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "a new session on this machine gets the new skill",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "tests, check and lint pass",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 2,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-30T16:31:57.890Z"
+}

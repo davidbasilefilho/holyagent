@@ -1,0 +1,111 @@
+{
+  "id": "assignment-0my6elnyp-hizd",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "remover of tests that catch nothing",
+    "kind": "writer",
+    "focus": "runtime telemetry and Pi"
+  },
+  "slug": "remove-from-packages-runtime-tests",
+  "objective": "Remove from packages/runtime/tests/telemetry*.test.ts and packages/runtime/tests/pi/ every test that catches nothing worth its cost, so that the suite holds only what protects the program. The suite has 379 files and 123,514 lines, more than the source it tests, and the maintainer has asked several times for the needless ones to go. A test is there to catch a break that would matter and that nothing else here would show: not the type-check, the lint, the build (which compares the generated files) or another test. Whoever changes the code later has to run it, read it and repair it. Judge each test by the break it would catch and by whether someone would care, and merge the ones that check one behavior value by value.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [
+    "The machine is in use. Run tests one file group at a time as `systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 -- nice -n 19 bun test --timeout 30000 <files>`, with LC_ALL=C and MISE_TRUSTED_CONFIG_PATHS set to the work tree. The full suite runs in CI.",
+    "scripts/codex-cloud-install.test.ts and the npm pack test of packages/integrations/pi/tests/scoped-skills.test.ts fail for local reasons only. A failure that was there before is not yours.",
+    "Leave scripts/os-sensitive-tests.txt, scripts/test-timings.json and other files that several writers would touch to the root, and name in the report what they need."
+  ],
+  "criteria": [
+    {
+      "text": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+      "blocking": true,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "The final run of the changed test files"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/tests/telemetry-config-lock.test.ts",
+    "packages/runtime/tests/telemetry-directory.test.ts",
+    "packages/runtime/tests/telemetry-error.test.ts",
+    "packages/runtime/tests/telemetry-limits.test.ts",
+    "packages/runtime/tests/telemetry-machine.test.ts",
+    "packages/runtime/tests/telemetry-report.test.ts",
+    "packages/runtime/tests/telemetry-security.test.ts",
+    "packages/runtime/tests/telemetry-sync-fixture.ts",
+    "packages/runtime/tests/telemetry-sync-history.test.ts",
+    "packages/runtime/tests/telemetry-sync-merge.test.ts",
+    "packages/runtime/tests/telemetry-sync.test.ts",
+    "packages/runtime/tests/telemetry-v2-aggregate.test.ts",
+    "packages/runtime/tests/telemetry-v2-readme.test.ts",
+    "packages/runtime/tests/telemetry-v2-schema.test.ts",
+    "packages/runtime/tests/telemetry.test.ts",
+    "packages/runtime/tests/pi"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a6d627854f8f50bae",
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:12:12.049Z",
+    "finishedAt": "2026-12-27T22:21:52.640Z"
+  },
+  "result": "```\nresult: The owned tests went from 629 to 486 and from 12,867 to 10,813 lines. All 486 pass.\nchanged: packages/runtime/tests/ (28 files)\n  deleted whole: telemetry-limits.test.ts\n  edited: telemetry-error, telemetry-machine, telemetry-report, telemetry-security, telemetry-sync-history, telemetry-sync-merge, telemetry-sync, telemetry, telemetry-v2-aggregate, telemetry-v2-readme, telemetry-v2-schema (.test.ts); telemetry-sync-fixture.ts\n  edited in pi/: bash-shell, browser-launch, catalog, codex-apply-patch, codex-auto-review-classify, codex-auto-review-gate, codex-auto-review-request, codex-provider, devices, journal, new-providers, provider, readiness, root-prompt, tools (.test.ts)\n  read, no change needed: telemetry-config-lock, telemetry-directory; pi/bash-atomics, bash-capability, codex-auto-review-client, codex-context-management, codex-luna-reserve, mixed-check\nchecks (tree holyagent-needless-tests):\n  bun test --timeout 30000 tests/telemetry tests/pi (in packages/runtime, 2 GB limit, nice 19) -> exit 0, 486 pass, 0 fail, 36 files, 25.9 s\n  the same files before the edits -> 255 pass, 1 skip, 0 fail (telemetry); 373 pass, 0 fail (pi)\n  bun check, bun lint and bun fmt --check, on the owned paths only -> exit 0 each\n  bun test scripts/source-policy.test.ts -> 6 pass, 1 fail, not from these paths (see notes)\n  full suite, and repository-wide type-check and lint -> left to CI; other writers' unfinished edits in the shared tree fail them now\nblockers: none\nquestions: none\nnotes:\n- For the root: remove the \"packages/runtime/tests/telemetry-limits.test.ts\" entry from scripts/test-timings.json. scripts/os-sensitive-tests.txt needs nothing from this change.\n- For the root: the source-policy failure is the count of direct process starts, now lower in files of other writers: integrations/pi contract, extension and pi tests; runtime agent-cli-state, cli-output, launcher and setup-scope tests. The table in scripts/source-policy.test.ts needs the final counts. The telemetry-security count is still 1.\n- I made the removals and edits with small throwaway scripts of exact, reported matches instead of one Edit call each. The result is an ordinary diff.\n- Some source exports may now have no user outside their own module, such as `nullDevice` and `seekSequence`. I did not search for this or change any source.\nevidence:\n1: I read every test in the owned files. The kinds removed, with what still shows the break or why nobody would care, are under 2. Helpers only they used are gone too: the 60-file remote and git process counter, the \"always\" and \"when\" options of the git stand-ins, the per-harness table, and unused imports.\n2: Removed groups.\n  SYNC RECOVERY (telemetry-sync-merge)\n  - Settled merge committed after a kill: shown by the test that does it with the remote unreachable.\n  - Merge that cannot be settled, aborted by the next sync: shown by \"can be neither committed nor aborted\", which ends that way.\n  - Merge git cannot abort, reset with runs kept: shown by the failing-reset test and the one with a folder this machine lacks.\n  - The index.lock test is now a row of the lock-file test.\n  - Second copy of the bounded error text: the other copy stays.\n  - No test left: one rescued file that cannot be written, a failed commit of a recovered merge, runs arriving at every retry, an unrecorded merge that is aborted or equals HEAD, and the number of git processes. Each needs two or three failures at once; the worst result is a few lost run-timing rows, or a sync that is slow or keeps failing.\n  SYNC HISTORY AND REMOTE (telemetry-sync-history, telemetry-sync)\n  - Branch-ahead and reinstall ran for three harnesses through the same code; they now run for Pi. Claude Code's branch stays covered by the squash and protected-main tests. The Codex branch name has no test left.\n  - Diverged remote and aborted conflict: shown by the behind-push and clashing-merge tests.\n  - Refused remote set by hand: shown by the pushurl and insteadOf tests. Unusual URLs: shown by the URL table.\n  - PATH filtering: shown by the test that plants programs in the remote.\n  - Flat files from a remote: shown by the two flat-file tests that stay. NUL file: the clashing-merge tests depend on it.\n  - \"gh missing\" and \"gh signed out\" are one test now.\n  - No test left: the file-count limit (the byte limit stays), an oversized meta.json or flat file, a run file named \"*.jsonl\", flat files of a version that only pushed, one upgrade order of old ids, the note for a remote not on GitHub, and the null device name. They concern the person's own private remote or very old versions.\n  RECORDING AND SETTINGS (telemetry, telemetry-error, telemetry-directory unchanged)\n  - 39 CLI runs of URL cases are now one table on the rule plus one CLI test. Shell injection, option injection and stored passwords are still refused there.\n  - Exit code and no arguments recorded: shown by telemetry-error. Hook failure text: the recorder never receives it.\n  - Per-harness opt-out: shown by the comparison with the settings command and the Codex on/off test. The old \"off\" marker: shown by \"records nothing once telemetry is off\".\n  - One sync a minute: shown by the claim test.\n  - No test left: three races whose cost is an extra or later background sync or adoption, Pi starting no sync in a container, a 5 ms timing check, and the counts of the status page.\n  MACHINE ID, REPORT AND V2\n  - Shared-id race and seeding: shown by the three-process test and the upgrade test. Legacy files: shown by telemetry-sync.\n  - Custom model names: shown by the model id table, the privacy sentinel and a new row in the refusal test. Models named like object properties become \"other\" before they are summed.\n  - V2 page headings were wording checks; the numbers stay checked. The page is not in use yet.\n  - No test left: very long day names, the join size limit, `lease run` listed apart, record order, 70,000 commands, the line-length, machine-count and total-size limits when reading.\n  SECURITY\n  - Environment not saved, and refusal of a foreign home: shown by the tests beside them and by schedule.test.ts.\n  - No test left: a link at the \"sent\" marker, a link with nothing wanted, a pipe in the folder, a root-only case, the second length limit on the failure line, and how long the refusal line stays. The first two need someone who can already write in the person's folder.\n  PI\n  - Apply-patch matching helpers: shown through applyPatch. No test left for a folder named \"..x\" or for putting back a link that was deleted and added again before a later failure.\n  - Auto-review: safe commands repeated an earlier list; the write-through programs and the sibling folder moved into the lists that stay. An expired approval, turn resets and the list of ten denials have no test; the call is still reviewed or denied.\n  - Copied constants are gone: Codex model per role, MiniMax and Z.ai server definitions, region variable, tool argument text, Chromium arguments. The check that DevTools listens on 127.0.0.1 moved into the launch test.\n  - Shell: Windows path, PATHEXT and cmd.exe tests stay. Repeats of platform path rules, subshell exit and `declare` went.\n  - Journal: the status table went; \"stopped\" is now checked in the record test, beside error, aborted and running.\n  - Browser launch: repeated failure and signal cases went; cleanup, signals and process-group tests stay. Exit codes 130 and 129 have no test.\n  - Device guard, catalog, readiness and tools: only repeats, message lengths and pass-through cases went.\n3: git diff shows only the 28 test and fixture files above for this work, and the final run passes. Existing tests changed only to merge cases, simplify a fixture, or drop a wording check (pi/root-prompt).\n4: 12,867 -> 10,813 lines; 629 -> 486 tests as bun counts them (telemetry 256 -> 173, pi 373 -> 313); 186 insertions, 2,240 deletions. Deleted whole: telemetry-limits.test.ts. Kinds: repeats of a test that stays, one behavior checked value by value, copied constants and wording, timing and process counts, and failures that need several rare faults at once.\nThe final run of the changed test files: bun test --timeout 30000 tests/telemetry tests/pi -> exit 0, 486 pass, 0 fail, 2,980 expect() calls, 36 files.\n```",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Report read with its checks; the shared lists and the whole-tree checks are the root's next step",
+    "criteria": [
+      {
+        "criterion": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+        "support": "I read every test in the owned files. The kinds removed, with what still shows the break or why nobody would care, are under 2. Helpers only they used are gone too: the 60-file remote and git process counter, the \"always\" and \"when\" options of the git stand-ins, the per-harness table, and unused imports."
+      },
+      {
+        "criterion": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+        "support": "Removed groups.; SYNC RECOVERY (telemetry-sync-merge); Settled merge committed after a kill: shown by the test that does it with the remote unreachable.; Merge that cannot be settled, aborted by the next sync: shown by \"can be neither committed nor aborted\", which ends that way.; Merge git cannot abort, reset with runs kept: shown by the failing-reset test and the one with a folder this machine lacks.; The index.lock test is now a row of the lock-file test.; Second copy of the bounded error text: the other copy stays.; No test left: one rescued file that cannot be written, a failed commit of a recovered merge, runs arriving at every retry, an unrecorded merge that is aborted or equals HEAD, and the number of git processes. Each needs two or three failures at once; the worst result is a few lost run-timing rows, or a sync that is slow or keeps failing.; SYNC HISTORY AND REMOTE (telemetry-sync-history, telemetry-sync); Branch-ahead and reinstall ran for three harnesses through the same code; they now run for Pi. Claude Code's branch stays covered by the squash and protected-main tests. The Codex branch name has no test left.; Diverged remote and aborted conflict: shown by the behind-push and clashing-merge tests.; Refused remote set by hand: shown by the pushurl and insteadOf tests. Unusual URLs: shown by the URL table.; PATH filtering: shown by the test that plants programs in the remote.; Flat files from a remote: shown by the two flat-file tests that stay. NUL file: the clashing-merge tests depend on it.; \"gh missing\" and \"gh signed out\" are one test now.; No test left: the file-count limit (the byte limit stays), an oversized meta.json or flat file, a run file named \"*.jsonl\", flat files of a version that only pushed, one upgrade order of old ids, the note for a remote not on GitHub, and the null device name. They concern the person's own private remote or very old versions.; RECORDING AND SETTINGS (telemetry, telemetry-error, telemetry-directory unchanged); 39 CLI runs of URL cases are now one table on the rule plus one CLI test. Shell injection, option injection and stored passwords are still refused there.; Exit code and no arguments recorded: shown by telemetry-error. Hook failure text: the recorder never receives it.; Per-harness opt-out: shown by the comparison with the settings command and the Codex on/off test. The old \"off\" marker: shown by \"records nothing once telemetry is off\".; One sync a minute: shown by the claim test.; No test left: three races whose cost is an extra or later background sync or adoption, Pi starting no sync in a container, a 5 ms timing check, and the counts of the status page.; MACHINE ID, REPORT AND V2; Shared-id race and seeding: shown by the three-process test and the upgrade test. Legacy files: shown by telemetry-sync.; Custom model names: shown by the model id table, the privacy sentinel and a new row in the refusal test. Models named like object properties become \"other\" before they are summed.; V2 page headings were wording checks; the numbers stay checked. The page is not in use yet.; No test left: very long day names, the join size limit, `lease run` listed apart, record order, 70,000 commands, the line-length, machine-count and total-size limits when reading.; SECURITY; Environment not saved, and refusal of a foreign home: shown by the tests beside them and by schedule.test.ts.; No test left: a link at the \"sent\" marker, a link with nothing wanted, a pipe in the folder, a root-only case, the second length limit on the failure line, and how long the refusal line stays. The first two need someone who can already write in the person's folder.; PI; Apply-patch matching helpers: shown through applyPatch. No test left for a folder named \"..x\" or for putting back a link that was deleted and added again before a later failure.; Auto-review: safe commands repeated an earlier list; the write-through programs and the sibling folder moved into the lists that stay. An expired approval, turn resets and the list of ten denials have no test; the call is still reviewed or denied.; Copied constants are gone: Codex model per role, MiniMax and Z.ai server definitions, region variable, tool argument text, Chromium arguments. The check that DevTools listens on 127.0.0.1 moved into the launch test.; Shell: Windows path, PATHEXT and cmd.exe tests stay. Repeats of platform path rules, subshell exit and `declare` went.; Journal: the status table went; \"stopped\" is now checked in the record test, beside error, aborted and running.; Browser launch: repeated failure and signal cases went; cleanup, signals and process-group tests stay. Exit codes 130 and 129 have no test.; Device guard, catalog, readiness and tools: only repeats, message lengths and pass-through cases went."
+      },
+      {
+        "criterion": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+        "support": "git diff shows only the 28 test and fixture files above for this work, and the final run passes. Existing tests changed only to merge cases, simplify a fixture, or drop a wording check (pi/root-prompt)."
+      },
+      {
+        "criterion": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+        "support": "12,867 -> 10,813 lines; 629 -> 486 tests as bun counts them (telemetry 256 -> 173, pi 373 -> 313); 186 insertions, 2,240 deletions. Deleted whole: telemetry-limits.test.ts. Kinds: repeats of a test that stays, one behavior checked value by value, copied constants and wording, timing and process counts, and failures that need several rare faults at once."
+      }
+    ],
+    "evidence": [
+      {
+        "label": "The final run of the changed test files",
+        "support": "bun test --timeout 30000 tests/telemetry tests/pi -> exit 0, 486 pass, 0 fail, 2,980 expect() calls, 36 files."
+      }
+    ]
+  },
+  "usage": {
+    "input": 24,
+    "cacheRead": 2339230,
+    "cacheWrite": 327992,
+    "output": 36497,
+    "calls": 12,
+    "apiEquivalentUsd": 3.821818
+  },
+  "createdAt": "2026-12-27T22:12:12.049Z"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "intent-0myah2t78-i92d",
+  "slug": "holyagent-uses-blood-s-own-packages",
+  "objective": "HolyAgent uses Blood's own packages where they replace code written by hand",
+  "requirements": [
+    "Clear gain: package toml in place of the two readers of Codex's TOML, pkg/route/agent.blood (about line 93) and codex_server in pkg/machine/screen.blood. They read line by line and miss valid TOML such as an args list over several lines. toml reads the whole language, needs no extra permission and is in the pinned Blood 0.0.26.",
+    "Small gain, look only when the code is touched: yaml for the skill frontmatter, semver for the version format. Not worth it: watch (whole trees; the queue waits for one name or process), walk (cleanup needs times and disk of each file), git (reads only)."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "On dev as 0.6.22 (pull request 684) and installed here. Stable release waits for the owner: 0.6.16 is merged to main but unpublished (Stable run 52816374980 cancelled), npm latest stays 0.6.8; nothing is published to main without a new yes",
+  "ship": "future",
+  "goal": {
+    "criteria": [],
+    "issued": 0,
+    "assumptions": [
+      "From reading the code on 2026-12-30; no replacement was tried. Blood is pre-alpha, and its docs say not to use its cryptography or TLS in production."
+    ]
+  },
+  "createdAt": "2026-12-30T18:32:35.924Z"
+}

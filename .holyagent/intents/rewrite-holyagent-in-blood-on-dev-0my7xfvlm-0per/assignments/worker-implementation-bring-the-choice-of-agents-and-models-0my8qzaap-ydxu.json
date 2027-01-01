@@ -1,0 +1,54 @@
+{
+  "id": "assignment-0my8qzaap-ydxu",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "bring-the-choice-of-agents-and-models",
+  "objective": "Bring the choice of agents and models into the one core in Blood: 'plan', 'assignment dispatch', 'assignment raise' and 'assignment brief' of holyagent-cli, and the same operations for Pi's tools (apps/holyagent/operation.blood, pkg/core/blood/operation.blood), as pkg/core/src/api/{assignment,overview,host-route}.ts, pkg/core/src/{routing,pricing,domain,pi,config} and the CLI beside them do now in TypeScript. That is: the route of a role to an agent, model and effort for each host and provider, the room left in the plans of the person and the balance between them, the budget of writers, the brief that is written, and what is printed. The tables (pkg/core/src/routing/data and pricing/data, refreshed by scripts) keep one source: the program is built from the same files and a test shows that both sides choose the same for every role, host and provider. Keep the order of work sensible: first map what is used by those four commands and by nothing else, and move only that; what belongs to one host alone and is long (council runs, Pi's own model catalog where only Pi has it) may be answered with NotHere, which hands over to TypeScript before anything is written, as the other commands do. If moving a part would mean two sources of one rule for long, say so and leave it. Shape it as its own small packages under pkg/ where that is natural, and not as one large file. Facts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood and the guides it names, and AGENTS.md; write Blood's own idioms, not translated JavaScript, as pkg/state, pkg/lease and pkg/core/blood do. Older versions read and write the same records at the same time. The room in a plan is read from files and answers of the hosts: never print, store or copy a credential, and never call a paid model. HOLYAGENT_TELEMETRY=off; heavy work through 'holyagent-cli lease run', few processes at once; made-up projects in temporary folders only, removed at the end, never real records; generated files only by 'mise run build'. No version control writes. End with what still runs in TypeScript and why.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "On the same made-up project, tables and plan limits, both sides choose the same agent, model and effort, write the same brief and records and print the same, for every role, host and provider they serve, also when a limit is used up, unknown or stale and when the person names a provider",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Each rule and table has one source on the Blood side, serves the command line and Pi, and reads as Blood rather than translated TypeScript",
+      "blocking": true,
+      "dimension": "repo-standards"
+    },
+    {
+      "text": "Types, lint, Blood tests and the command, routing, state and Pi tests pass, and the time of plan and dispatch before and after is measured with lease run --measure and reported",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs",
+    "mise.toml"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A2875f6fe-b660-4e6c-84ff-6dace32c60dd%3Adelegate-task%3A9f98c4ba-c68b-4293-8004-31cd6f78edec",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T13:34:15.265Z",
+    "finishedAt": "2026-12-29T14:12:40.416Z"
+  },
+  "result": "result: `plan` and `assignment dispatch` now run in the Blood program, for the Claude command line and for Pi's operations. `assignment raise` already did on the command line. Both sides chose, wrote and printed the same in every compared case. Special cases still go to TypeScript, listed under notes. Nothing is committed.\nchanged: New package `pkg/route` (hosts, agents, Pi routes, providers, room in the plans, choice of place, generated `tables.blood`, tests, README). New `pkg/state/{budget,plan}.blood`, `pkg/core/blood/{config,plan,brief,dispatch}.blood`, `apps/holyagent/{dispatch_commands,dispatch_view}.blood`, `apps/holyagent/tests/{calls.ts,dispatch.test.ts}` and the table generator `pkg/runtime/scripts/route-tables.ts`, which is part of `mise run build`. Edited: other Blood files, tests and `README.md` of `pkg/state`, `pkg/lease/{machine,package}.blood` (load average and spare room), `pkg/core/package.blood` and `pkg/core/blood`, `apps/holyagent`, `pkg/integrations/claude/src/wrapper.sh` and `pkg/runtime/src/native/catalog.ts` (both for `plan`), the Pi program test, `scripts/speed.ts`, `scripts/os-sensitive-tests.txt`, `docs/maintain/aot-builds.md`, `mise.toml`, and the `dist` files of Claude and Pi, written by `mise run build`.\nchecks: All run on Linux with Blood 0.0.25 and Bun 1.5.0, on HEAD 02b398d67 plus this change.\n- `mise run check:blood`, `lint:blood`, `check`, `lint`, `fmt:check`, `build`: exit 0 each. A repeated build changed no tracked file.\n- `mise run test:blood`: 42 of 42 passed.\n- `bun test` of records, dispatch, hooks, `pkg/route/tests` and Pi native-program: 188 passed, 3 failed. The 3 were one records test, in three storage modes, that still expected TypeScript to answer a dispatch. I corrected that line and the records file then passed 23 of 23.\n- `bun test` of 11 runtime test files (assignment, budget, plan, route, routing and state), `routing-primary-data`, `pkg/state/tests` and `pkg/lease/tests`: 141 passed, 4 failed. All 4 were lease tests that hit bun's default 5 s limit. `pkg/lease/tests` alone with `--timeout 60000` (the project's own task uses 30000) passed 42 of 42.\n- `bun test` of `assignment-role`, `assignment-update` and `council-command`: 25 passed. Claude `plugin`, `aot` and `standalone`: 34 passed. A `pkg/runtime` native/catalog selection: 2 passed.\n- `holyagent-cli lease run --measure --minutes 4 -- bun scripts/speed.ts 15`, before and after: figures under evidence 3.\n- Left to CI: the full suite in one run, and macOS, where the load-average call has not been run.\nblockers: none\nquestions: none\nnotes: Still in TypeScript, handed over before anything is written:\n- Council runs, `screen` Assignments, operational resources and `--file`: long, or belonging to one host.\n- A person's own `pi.routes`, and Pi used as a T3 Code provider: the second needs the catalog of models Pi is signed in to, which only Pi has.\n- The Claude plan's price when only other plans have one: it needs a lookup outside the files that are read.\n- Dispatch to a T3 Code thread through the operation path.\n- Invalid settings or environment, a missing brief, and the wording of most refusals: this keeps one source for those texts.\n- The Codex and Antigravity command lines, and any install without the Blood program: they do not start it.\nThe TypeScript implementation therefore stays beside the Blood one. The tables have one source, but the rules for the choice, the room in a plan, the budget and the brief exist in both languages until those cases move. Only the comparison tests hold them together.\nThe routing and price CSV files are not built into the program. The Blood tables are generated from the TypeScript route tables, which these commands already used.\nThe Claude test helper `built.ts` leaves its copies of built files in the temporary folder. I left the `holyagent-*` folders there, because I could not tell mine from those of other sessions. No other temporary files I know to be mine remain.\nNo credential was printed, stored or copied, no paid model was called, and no version control writes were made.\nevidence:\n1: `pkg/route/tests` compares 120 random plan states × 18 roles × 3 sessions, including named providers and damaged settings or caches, plus every Pi provider and profile. `dispatch.test.ts` and `records.test.ts` compare output, records, briefs and reports on made-up projects. The Pi test covers `plan` and `dispatch` for every role, provider and profile. All pass. The comparisons found and led to fixes for differences in enum words, single-quoted Codex profiles, T3 settings of `null`, and the budget refusal's wording.\n2: `pkg/route/tables.blood` is generated from the TypeScript tables by `mise run build`. The command line and Pi's operations use the same `pkg/core/blood` functions. Blood check and lint report 0 findings. That it reads as Blood is my own judgement; nobody else has reviewed it.\n3: Types, lint, Blood tests and the command, routing, state and Pi tests pass, counting the two re-runs above. Median / slowest time in ms: `plan` 79.2 / 83.1 before, 3.9 / 5.5 after; on a busy machine 252.1 / 304.0 before, 10.9 / 14.8 after. `assignment dispatch --id` 349.0 / 356.4 before, 4.8 / 8.3 after; on a busy machine 578.4 / 641.3 before, 14.8 / 21.0 after. The measurement was taken before the last edits, which touched only tests and READMEs.\n",
+  "createdAt": "2026-12-29T13:34:15.265Z"
+}

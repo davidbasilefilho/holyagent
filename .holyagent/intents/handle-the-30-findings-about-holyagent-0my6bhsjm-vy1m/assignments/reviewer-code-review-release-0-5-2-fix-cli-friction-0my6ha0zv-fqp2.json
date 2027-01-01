@@ -1,0 +1,36 @@
+{
+  "id": "assignment-0my6ha0zv-fqp2",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.code",
+  "role": {
+    "name": "code reviewer",
+    "kind": "reader"
+  },
+  "slug": "review-release-0-5-2-fix-cli-friction",
+  "objective": "Review release/0.5.2/fix/cli-friction against origin/next: find defects in what the change does, above all in packages/runtime/src/cli/sessioncontext.ts, packages/core/src/api/status-views.ts and the help of command groups",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "Read only: change no file and run no full test suite; other sessions share the machine"
+  ],
+  "criteria": [
+    {
+      "text": "Each finding names the file and line, a concrete input that shows it and what goes wrong, or the report says that none was found and what was checked",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "host": "agy",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T23:27:07.915Z",
+    "finishedAt": "2026-12-27T23:41:19.312Z"
+  },
+  "result": "stopped",
+  "createdAt": "2026-12-27T23:27:07.915Z"
+}

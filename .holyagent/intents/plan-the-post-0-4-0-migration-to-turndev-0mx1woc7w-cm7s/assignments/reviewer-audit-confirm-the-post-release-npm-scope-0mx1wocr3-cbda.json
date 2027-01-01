@@ -1,0 +1,25 @@
+{
+  "id": "assignment-0mx1wocr3-cbda",
+  "intentId": "intent-0mx1woc7w-cm7s",
+  "intentRevision": 1,
+  "roleTask": "Reviewer.audit",
+  "slug": "confirm-the-post-release-npm-scope",
+  "objective": "Confirm the post-release npm scope migration is authorized",
+  "state": "Ready",
+  "scope": [],
+  "constraints": [
+    "Owner: release reviewer. Do not dispatch before verified 0.4.0 stable publication and explicit separate migration authorization; no registry mutation."
+  ],
+  "criteria": [
+    {
+      "text": "Stable 0.4.0 publication and separate migration authorization are recorded",
+      "blocking": true,
+      "dimension": "scope"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "createdAt": "2026-11-29T13:59:37.359Z"
+}

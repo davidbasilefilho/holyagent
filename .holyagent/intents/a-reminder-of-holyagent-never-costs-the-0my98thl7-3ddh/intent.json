@@ -1,0 +1,14 @@
+{
+  "id": "intent-0my98thl7-3ddh",
+  "slug": "a-reminder-of-holyagent-never-costs-the",
+  "objective": "A reminder of HolyAgent never costs the person a second final message",
+  "requirements": [
+    "Seen: a person said that every session must stop because the computer restarts; the session stopped, the Stop hook woke it over messages without a record, and a second final message came. An order to stop wins over a reminder.",
+    "An agent that is told to stop, or is being corrected, marks its session as paused with holyagent-cli session pause; no reminder wakes it, and the pause ends by itself when the next message arrives. On Pi the same."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "In 0.6.10 (pull request 669, merged on 2026-12-29), with tests of the Blood and JavaScript hooks. Left: see it once in a live Claude Code session.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:53:37.867Z"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "intent-0mx975yx2-gcic",
+  "slug": "make-every-holyagent-state-branch-hold",
+  "objective": "Make every holyagent/state branch hold only HolyAgent state (.holyagent/), in any repository: new state branches start from an empty tree, and an existing state branch that carries project files is cleaned automatically.",
+  "requirements": [
+    "The state branch holds only the state. This is not only for this repository.",
+    "Today a new state branch starts from the project's base commit (baseStart in packages/core/src/state/tree.ts), so it carries a full stale copy of the project; this repository's holyagent/state holds a 2026-10-29 snapshot (packages, docs, AGENTS.md, lefthook.yml) beside .holyagent/.",
+    "A new state branch starts from a root commit with an empty tree (no project files); an existing local or remote state branch with paths outside .holyagent/ gets one commit removing them, made by HolyAgent itself on the next state commit or state worktree setup, keeping all history and every .holyagent record; the state worktree then checks out only .holyagent/.",
+    "The folder of an Intent does not repeat the word intent, since being in the intents folder already says it, and the same goes for assignments. Record paths drop the kind prefix of the id: .holyagent/intents/<slug>-<id without 'intent-'>/ and assignments/<role>-<slug>-<id without 'assignment-'>.json (likewise any other per-kind folder such as branches/); ids inside the records keep their prefix; existing records are moved to the new paths automatically (a rename commit, history kept), and every reader finds records under old and new paths during the move.",
+    "No force-push, no history rewrite, no loss of state records; works offline, with concurrent worktrees and on Windows; this repository's state branch is cleaned and renamed by running the released fix, not by hand.",
+    "Status 2026-12-07: not delivered. The Worker.implementation Assignment was closed interrupted; nothing reached GitHub (no branch fix/state-branch-only-state, no PR), dev still uses baseStart and the remote state branch still holds project files and kind-prefixed paths. Next action: start again from dev. The interrupted attempt was never pushed, so a fresh clone has nothing of it to resume."
+  ],
+  "revision": 2,
+  "state": "Open",
+  "ship": "future",
+  "createdAt": "2026-12-04T16:27:38.630Z"
+}

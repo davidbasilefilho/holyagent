@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7n7puk-2q99",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 591,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/591",
+  "branch": "release/0.5.2/ci/rebuild-generated",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-28T19:01:04.028Z"
+}

@@ -1,0 +1,53 @@
+{
+  "id": "assignment-0my8fpz2o-8b2y",
+  "intentId": "intent-0my8fe3ag-4i9r",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "what-agent-sessions-leave-on-the-disk",
+  "objective": "What agent sessions leave on the disk must go away by itself, with nobody asking or remembering. Read the Intent first (holyagent-cli intent show intent-0my8fe3ag-4i9r): it has the causes that were found and what must never be removed. Build the smallest design that does it, in Blood, in a package of its own under pkg/ which the session start of apps/holyagent starts in the background at most once a day, so that the session does not wait for it: (a) work trees of a repository that an agent made: HolyAgent has to know they are its own, by the work tree of an Assignment or a record made when an agent's command creates one through the hooks that already look at commands; remove one only when it is clean, has no stash of its own branch, every commit is on a remote or its pull request was merged with that same head, no process works in it, and nothing changed in it for some days. Use 'git worktree remove' without force, and never delete a branch. (b) scratch folders of sessions that ended some days ago: of these only what is big and can be made again (clones that have everything on a remote, dependency folders, Python environments, build output, files above 1 MB), while notes and scripts stay. Find out from the hosts' own documentation and behavior where Claude Code, Codex, agy and Pi keep them, and what they already clean by themselves; do not repeat what a host does. (c) in this repository, scripts/blood-program.ts keeps about 100 MB of Blood store for each work tree: use one store when Blood supports that safely, or remove the store with its work tree. When anything is in doubt it stays. A setting turns it off in the way other settings do, what was removed is kept in a local log, and the root agent hears of it only when something needs the person. Never test on the real folders of this machine: make sample ones. If a part of this costs more than it brings, leave it out and say why. Facts: the project pins Blood 0.0.25 (run it through mise: check, lint, test:blood, build:blood; the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript, as pkg/lease, pkg/state and pkg/core/blood do. Older versions read and write the same records at the same time. Set HOLYAGENT_TELEMETRY=off, run heavy work only through 'holyagent-cli lease run', keep few processes at once (the machine is shared). Test only on made-up projects in temporary folders, remove those folders at the end, and never touch real records. Never edit generated files by hand; 'mise run build' writes them. Records and files hold facts of the project only. No version control writes. End with what you left out and why.",
+  "state": "Failed",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Tests on made-up folders show that each thing the Intent says is never removed stays, including when a file is changed or a process enters between the check and the removal, when the remote cannot be reached, and with symbolic links that lead out of the folder",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The leftovers of each cause are removed on the made-up folders, the session start is not slower in a measured comparison, and two sessions starting at once do not clash",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The design is small, says in its README what it removes, when and why, works on Linux and macOS, and types, lint and tests pass",
+      "blocking": true,
+      "dimension": "repo-standards"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Aa746d513-59ce-4e06-944d-1a3ce5ac30f2%3Adelegate-task%3A9b7c4b72-b235-436e-86af-bbb6fa485eb6",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T08:19:05.040Z",
+    "finishedAt": "2026-12-29T08:35:40.615Z"
+  },
+  "result": "failure: result: The daily cleanup is written and wired in, but no removal code has ever run. The system refused the step that would have written and run its tests, so criteria 1 and 2 are not met. **Do not merge yet: it is on by default and deletes files.**\n\nchanged:\n- New: `pkg/leftovers/` (9 Blood files and a README) and `apps/holyagent/leftovers.blood`.\n- App: `apps/holyagent/{main,package,prompt,push,session_start,telemetry}.blood` and `apps/holyagent/tests/hooks.test.ts`, whose comparison now ignores the cleanup's own folder.\n- Setting `leftovers.enable` (user only, on by default): `pkg/core/src/config/{load,schema,settings}.ts`.\n- New `work-tree` hook after `git worktree add`: `pkg/runtime/src/cli/hook.ts` and `pkg/integrations/claude/src/generate.ts`.\n- Docs: `docs/guide/{hooks,settings}.md`.\n- Generated files under `pkg/integrations/{claude,pi}/dist`, written by `mise run build`.\n\nchecks:\n- `blood check` (0.0.25 through mise): ok.\n- `blood lint`: exit code not captured, 0 findings.\n- `bun check --no-script`: no type errors.\n- `bun lint --no-script`: printed nothing, exit code not captured.\n- `mise run build` through the lease: exit 0.\n- `mise run fmt:check`: all files formatted.\n- `bun test` on the app's hook tests, the runtime settings tests and the Claude hook tests, through the lease: exit 0, 198 pass, 0 fail. These cover existing hooks and settings, not the removal, the new hook or the background start.\n- Not run: `test:blood`, the full suite, anything on macOS.\n\nblockers:\n- One command that would have created `pkg/leftovers/leftovers_tests.blood` and run `blood test pkg/leftovers` was denied, with no reason given. I did not try another way, and the file does not exist. It used made-up repositories in temporary folders, but its text included a forced push, a remote branch deletion, `kill` and `rm`, which may be why.\n- Part (c), the Blood store, needs `mise.toml`, which is outside my paths. In `build:blood` and `bench:toon`, set `BLOOD_DB = \"{{config_root}}/dist/blood-store\"`. `dist/` is ignored by git, so the store should go with its work tree. I have not tried this. I ruled out one shared store because the repository's own notes say Blood ends one of two builds of a project at once.\n\nquestions: May the tests be written and run, by me or by you? They should come before any merge.\n\nnotes:\n- **Left out, work trees of an Assignment:** that record shows where work was given out, not who made the tree, so it could be the person's own. Only trees written down by the new hook count, so existing trees are never removed.\n- **Left out, other hosts:** Antigravity's 47 scratch folders here hold 96 KB in total. Codex's docs describe a limit of 15 on its app's work trees. I found no per-session scratch folder for Codex or Pi, but did not confirm this for Pi.\n- **Left out, a message to the root:** nothing in this design needs the person.\n- **Left out, `dist` or `build` folders outside a repository:** they could be handwritten. Their files above 1 MB still go.\n- **Claude Code** already removes a scratch folder together with its transcript (30 days by default). This takes the large part after 3 days.\n- **Limits:** without the Blood program nothing is recorded or removed. Paths that only the shell can expand are not recorded. SSH remotes that need a key agent count as unreachable, so those trees stay unless GitHub shows the pull request as merged.\n- **Existing stores:** about 1.6 GB is already in the user cache under `holyagent-blood`. I did not touch it.\n- **To verify:** that the program finds its own path when it starts the cleanup, and the macOS `lsof` and `ps` flags.\n\nevidence:\n1: NOT MET. The safeguards are only written, in `pkg/leftovers/aside.blood`, `repository.blood`, `users.blood` and `work_tree.blood`. No test has run them, because the test step was denied.\n2: NOT MET. No removal on made-up folders, no timing of the session start and no test of two starts at once. The lock and the once-a-day check are only written, in `pkg/leftovers/clean.blood`. The Blood store part is not done.\n3: PARTLY MET. The README says what is removed, when and why; types, lint and format are clean, and 198 existing tests pass. The package has no tests of its own, and macOS was not run.\n",
+  "createdAt": "2026-12-29T08:19:05.040Z"
+}

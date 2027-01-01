@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my7zko9w-wp34",
+  "slug": "the-delivery-skill-keeps-a-pull-request",
+  "objective": "The delivery skill keeps a pull request to somebody else's project from repeating a fix that already exists there.",
+  "requirements": [
+    "Right before announcing or opening the pull request, and not only before the work starts, search that project's open issues and pull requests for the same bug: time passes between the two.",
+    "When somebody else's fix exists, compare it with one's own and keep the better one; follow the project's guide on supporting an existing pull request instead of opening a second.",
+    "Seen working on 2026-12-28 in a contribution to T3 Code: nothing was opened, and the fix made there turned out better. The skill said nothing of it as read on dev that day.",
+    "Written by Gemini 4 Neon at high effort, as the smallest change that does it."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: #640 is merged into blood, which goes into 0.5.3.",
+  "ship": "0.5.3",
+  "createdAt": "2026-12-29T00:47:03.908Z"
+}

@@ -1,0 +1,13 @@
+{
+  "id": "intent-0mx1xs853-cad7",
+  "slug": "make-the-published-default-cloud",
+  "objective": "Make the published Default Cloud environment usable with native HolyAgent",
+  "requirements": [
+    "Decision 2026-12-03: the Codex Cloud route is not tested by the maintainer. It is marked as untested, with pull requests welcome; the reason for not testing it is included; testing it is not worth the effort; earlier builds worked in local Codex.",
+    "Mark Codex Cloud as untested with pull requests welcome at the top of docs/install/codex-cloud.md and wherever INSTALL.md, README.md or docs/usage.md present it as supported. State the reason plainly: testing Codex Cloud setup is not worth the effort. State that earlier builds worked in local (native) Codex, so the native Codex route keeps its support while only the Cloud route is untested. No cloud validation, Default Cloud change or retest is pursued. Delivered on the consolidated 0.4.0 PR, then this Intent closes."
+  ],
+  "revision": 4,
+  "state": "Closed",
+  "closeReason": "Delivered in HolyAgent 0.4.0 (#208, #209, release #210), published to npm as latest. The Codex Cloud route ships marked untested, contributions welcome, per the owner's decision.",
+  "createdAt": "2026-11-29T14:30:37.623Z"
+}

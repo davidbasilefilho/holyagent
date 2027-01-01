@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0my88iijl-m870",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "pkg-state-which-today-only-reads-the",
+  "objective": "pkg/state, which today only reads the records of a project, can also write them: create, change, use and close Intents, the life of an Assignment (create, plan, dispatch, record, raise, close, accept, carry forward), hillclimbs, notes, the commits and pull requests recorded on an Intent, the choice of the state mode, and the state branch with its work tree and sync. The behavior is that of pkg/core/src/state, pkg/core/src/domain and pkg/core/src/api in TypeScript. It is the base for holyagent-cli in Blood, so that agents wait a few ms per command instead of hundreds. Versions of HolyAgent in TypeScript in other sessions and on other machines read and write the same folders at the same time: locks, journals, file names, bytes of the files and the way of writing them must work together with theirs, and no record may be lost when a process ends in the middle. Facts: the project pins Blood 0.0.25 (run it through mise, the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript: pkg/lease and pkg/state show the house style. Every conversion of data from an older version stays in JavaScript: say with a typed failure or a flag that it is needed, so the caller can hand over. pkg/toon reads and writes TOON as @toon-format/toon does. Work only in this package; the commands in apps/holyagent are wired later, because another specialist edits that program now, so expose what they will need with the smallest public surface and describe it in the README of the package as the others do. Run nothing heavy outside 'holyagent-cli lease run', set HOLYAGENT_TELEMETRY=off, keep few processes at once. Test only on made-up projects in temporary folders, never on this repository's records. No version control writes in this repository; never edit generated files by hand. Start with what holyagent-cli uses at every task (Intents, Assignments, status) and then sync; if the whole does not fit well in one change, finish a complete part and say in the report exactly what is left.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "The same sequence of changes made by the TypeScript and by the Blood code on equal projects leaves equal files byte for byte, but for times and random ids, and refuses the same wrong changes, shown by tests that run both.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Writers in both languages at once on one project lose no change, and a writer killed at any point leaves records both versions read and repair, shown by tests.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "What needs a conversion from an older version is left unchanged and named, so that JavaScript can take over.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blood check, blood lint, blood test, bun check and bun lint pass, and the tests of the package run in the project's test task and CI like those of pkg/lease.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/state"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A5ba758d6-ccc5-4793-8850-30d87440d27d%3Adelegate-task%3Ab0d66d46-0124-45ce-bb6f-3c5800eed613",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T04:57:19.713Z",
+    "finishedAt": "2026-12-29T05:41:31.868Z"
+  },
+  "result": "result: done for Intents, Assignments, council steps, commits and pull requests, in local and branch mode. Not done, and still only in TypeScript: sync, saving hillclimbs, writing notes, choosing the state mode or branch, and making the state folder or state work tree. `pkg/state` now makes these changes through a `Writer`. It takes the same lock as TypeScript, checks the whole change, writes each file whole, and commits on the state branch. The brief allowed stopping at a complete part.\nchanged: only `pkg/state`. Edited: `README.md`, `files.blood`, `link.blood`, `place.blood`, `text.blood`. New sources: `assignment_change`, `commit`, `goal_change`, `intent_change`, `key`, `lifecycle`, `list_edit`, `lock`, `names`, `portable`, `readiness`, `refused`, `reminder_change`, `route`, `specialist_change`, `store` (all `.blood`). New tests: `tests/both.test.ts`, `tests/change.ts` (the TypeScript side), `tests/trial/{main,package}.blood` (the Blood side). The README has a new section, \"Changes\", with the public functions, the failures and what the caller still does.\nchecks: all on the final code.\n- `blood check`: exit 0.\n- `blood lint`: exit 0, 0 findings.\n- `blood test`: exit 0, 42 passed. None of these are new; the new tests are the ones that run both languages.\n- `bun check --no-script`: exit 0, no type errors.\n- `bun lint --no-script`: exit 0.\n- `bun fmt --no-script --check`: all files formatted.\n- `bun test pkg/state/tests` under `holyagent-cli lease run`: exit 0, 16 passed in 21 s.\n- `bun test apps/holyagent/tests` under the lease: exit 0, 144 passed, so the existing readers still work.\n- Without the lock, both tests with several writers at once failed (lost changes, failed commits). With the lock restored they pass.\n- Not run: `mise run verify`, the full suite, macOS, Windows.\nblockers: none for this part.\nquestions: none.\nnotes:\n- Temporary folders stay behind. A safety check refused the command that would have written and run the test file, because its cleanup code deletes temporary folders. I left all removal out. Each run therefore leaves `holyagent-state-trial-*` (about 2 MB) and small `holyagent-state-both-*` folders in the temporary folder. 84 are there now, and several from my earlier runs are about 109 MB each. `/tmp/st`, `/tmp/slugt.ts`, `/tmp/table.ts` and `/tmp/table.txt` are also mine. All of these can be deleted. Someone should add an `afterAll`/`afterEach` cleanup like the one in `pkg/lease/tests/both.test.ts`.\n- The compiler store for the test is reused, in the user cache folder under `holyagent-blood/<checkout>-state-trial`.\n- `scripts/os-sensitive-tests.txt` is outside my ownership. It lists the lease test for the macOS job, and `pkg/state/tests/both.test.ts` probably belongs there too.\n- The program that uses `Writer` must allow process, random and environment access besides files and clock.\n- The caller still has to write the brief, choose the agent, apply the writer limit, turn a report into an `AcceptanceDraft`, measure usage, and check that a session name is safe in a file name.\n- Input that does not even have the right shape is refused by both versions, but in different words.\n- To clear the ship timing, pass `clearsShip`; `ship: null` is not read.\n- Folder names treat unusual letters such as circled or mathematical ones, and signs such as ℠ and ℡, as separators, where TypeScript folds them. The name is stored in the record.\n- The lock needs hard links. On a file system without them, a change fails with an I/O error; TypeScript has a fallback there.\n- If git is still finishing a killed writer's commit, the next change can answer `NoCommit`. The record is written, and the next change commits it.\nevidence:\n1: The same changes, about 100 steps over the life of the work and about 25 with paths, a second work tree, launch notes and a Codex launch, ran in TypeScript, in Blood and alternating between them, in both modes. Files, commit history and refusals were equal, except for times, random ids and the wording for badly shaped input. Clearing the ship timing, `requires_ship` and stored usage were not compared.\n2: Four Blood and four TypeScript processes at once made 48 changes on one project, and none was lost, in both modes. Blood writers were killed 40 times (local) and 16 times (branch), and TypeScript writers 6 times in each mode, at varied moments rather than at every single step. Every change that had been confirmed was still there, and changes made after each kill, by the two versions in turn, succeeded.\n3: Records with old names, a criterion with the old `threshold` field and a project without a state each gave `HandOver` and left every file unchanged. For the first two, TypeScript then made the change and Blood went on from there. `HandOver` for Assignments with paths outside the repository is written but was not tested.\n4: The five named checks exit 0. `both.test.ts` is a normal `bun test` file in the same place as the one of `pkg/lease`, so the project's test task and CI should pick it up; I did not run that task or CI.\n",
+  "createdAt": "2026-12-29T04:57:19.713Z"
+}

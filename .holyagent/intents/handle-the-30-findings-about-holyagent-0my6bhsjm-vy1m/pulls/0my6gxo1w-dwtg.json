@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my6gxo1w-dwtg",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 581,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/581",
+  "branch": "release/0.5.2/fix/launcher-signals",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-27T23:17:31.268Z"
+}

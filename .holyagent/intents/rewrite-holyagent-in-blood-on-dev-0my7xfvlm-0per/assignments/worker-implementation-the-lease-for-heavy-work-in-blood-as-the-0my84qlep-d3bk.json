@@ -1,0 +1,65 @@
+{
+  "id": "assignment-0my84qlep-d3bk",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer",
+    "focus": "the lease"
+  },
+  "slug": "the-lease-for-heavy-work-in-blood-as-the",
+  "objective": "The lease for heavy work, in Blood, as the package pkg/lease: the line that sessions of every project share on one machine. Each call of 'holyagent-cli lease status' takes about 330 ms today and 'lease run' keeps a whole Bun process waiting beside each heavy command, on a machine where memory is what runs short. This package holds the logic; wiring it to the commands of the program comes after it, in another change.",
+  "state": "Succeeded",
+  "scope": [
+    "Start from pkg/core/src/lease/ (lease.ts, ceiling.ts, conversation.ts, graphics.ts, worktree.ts), pkg/core/src/domain/budget.ts for the slots, and pkg/runtime/src/cli/lease.ts for what run, status, order, reserve and the other subcommands do and print. pkg/state and apps/holyagent show how the code in Blood is written here.",
+    "Deliver functions for: reading the line, taking a place and waiting without polling, taking and releasing a slot, heartbeat and stale holders, order and reservations, what a command took last time, the readings of the machine, the ceiling through systemd, and running a command under all of it with its signals and exit code."
+  ],
+  "constraints": [
+    "The folder of the lease is shared at the same time with sessions that run the version in JavaScript, older ones included: same place, same files, same formats, same rules on who is live and who goes first. A mistake here stops the work of every session, so a job in either program must see and respect the other.",
+    "Blood in its own idioms, not translated JavaScript: run 'mise x -- blood guide style', 'blood guide naming' and read the Blood skill in .agents/skills. No option, layer or fallback that nothing needs.",
+    "Only Linux and macOS on Apple silicon. What only one of them has stays in one place.",
+    "Never test on a machine's real lease: set TMPDIR to a folder of the test. Set HOLYAGENT_TELEMETRY=off. Builds and test runs go through 'holyagent-cli lease run -- <command>', one at a time. Trials of the memory ceiling stay small (tens of MB) and use a slice of their own name.",
+    "Other specialists work on apps/holyagent and pkg/state in other work trees: change nothing there. If the package needs something from pkg/state or a change in workspace files, say so in the report. No version control writes, no generated files by hand."
+  ],
+  "criteria": [
+    {
+      "text": "A test runs jobs of both programs in one folder and shows that slots, places in line, measurements, card and disk jobs, reservations, stale holders and signals are respected both ways",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "A waiter uses no processor while it waits, and its memory is stated in the report beside that of the version in JavaScript",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The tests of the package, 'blood check', 'blood lint' and 'blood fmt' pass",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "The new Blood reads like pkg/state",
+      "blocking": false,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/lease"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A8dc0d163-98ab-47c4-a310-b2b79a286041%3Adelegate-task%3A58a65ffa-d75c-43a1-9f2a-280ab023152a",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T03:11:38.209Z",
+    "finishedAt": "2026-12-29T04:10:44.394Z"
+  },
+  "result": "result: `pkg/lease` is written in Blood and covers every function the brief asks for. Jobs of it and of the JavaScript version see and respect each other in one folder. All its tests pass on Linux. `blood fmt` does not exist in Blood 0.0.25, so that part of criterion 3 could not be run. Nothing was compiled for or run on macOS.\n\nchanged (everything is new, under `pkg/lease`):\n- `job.blood`, `folder.blood`, `line.blood`, `conversation.blood`: the files and formats of the folder, who is live, taking and releasing a slot, the heartbeat, the order, reservations, and what a command took last time.\n- `wait.blood`: the wait without polling. One thread sleeps on the folder, the signals and the end of the command. It wakes every 5 s to show it is alive and to look for holders that died.\n- `run.blood`: `run`, with the signals, the exit code and the low priority. A command started inside another job's slot runs under that slot.\n- `ceiling.blood`: the ceiling through systemd, Linux only.\n- `machine.blood`, `cards.blood`: the readings of the machine and of the graphics cards.\n- `linux.blood`, `macos.blood`: what only one system has.\n- `lease_tests.blood`, `tests/both.test.ts`, `tests/job.ts`, `tests/trial/`, `README.md`, `package.blood`.\n\nchecks:\n- `blood check` (whole workspace): exit 0.\n- `blood lint` (whole workspace): exit 0, 0 findings.\n- `blood fmt`: exit 2, \"unknown command 'fmt' / formatting is not implemented yet\".\n- `blood test pkg/lease`: exit 0, 10 passed. One of them runs a real command under a slice of its own name, holding about 30 MB.\n- `bun test --timeout 60000 pkg/lease`: exit 0, 42 passed in 55 s. The first run had 3 failures, because the test misread the table that the JavaScript `lease status` prints; I corrected the test.\n- `bun lint --no-script pkg/lease`: no findings on its last run.\n- `bun check --no-script`: no type errors on its last run.\n- `bun fmt --no-script --check pkg/lease`: exit 0.\n- `bun test` on `dependency-ranges`, `test-impact` and `source-policy` in `scripts/`: 82 passed.\n- Speed: reading the line takes about 1 ms and reading the machine about 100 ms, against about 295 ms for `holyagent-cli lease status`.\n- Left to CI: the full suite, and everything on macOS (kqueue, mach calls, `ioreg`). Only the reading of `ioreg` text has a test here.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Bug in the JavaScript `lease run`:** under the ceiling, `systemd-run` changes `$` in the words of a command. On systemd 263, `lease run -- sh -c 'kill -TERM $$'` gets a single `$` and fails. The Blood version passes `--expand-environment=no` on systemd 254 and later when a word has a `$`, and a test covers it. `ceiling.ts` still needs the same fix.\n- **For the app that uses it:** it needs `Dep { name: \"lease\", allow_ffi: true }` and `ffi: Ffi {}`, and its `main` provides `lease.System` beside `std.sys.Host`. `apps/holyagent/spoken.blood` has its own copy of the git directory logic and could use `lease.conversation_of` and `lease.line_folder`.\n- **Outside my paths:** `pkg/lease/tests/both.test.ts` probably belongs in `scripts/os-sensitive-tests.txt`, and in the test timings.\n- **How the shared test builds:** it copies the package and the trial program into a temporary workspace, since a package nested in a member cannot be built where it is. No workspace file has to change.\n- **Limits of the shared test:** most of its cases use a fixed number of slots and amount of memory in both programs, and start the JavaScript jobs through `withLease`. The signals, exit codes, reservations, order and remembered times go through the real `holyagent-cli` bundle. It runs without the ceiling.\n- **Not tested between the two programs:** holding a job back for memory or for a busy disk. The Blood tests cover those rules alone.\n- **Left on the machine:** the trial of the ceiling sets a runtime limit on `app-holyagentleasetest.slice`, which goes at the next restart.\n- **Refused command:** the safety check refused one shell command that only edited `lease_tests.blood`, as it could not parse the quoting. I made the same edit with the edit tool; nothing was deleted by it.\n\nevidence:\n1: `pkg/lease/tests/both.test.ts`, 42 passed, exit 0. It covers slots, places in line, measurements, card and disk jobs, reservations, stale holders and signals, with Blood first and with JavaScript first.\n2: Over 60 s a Blood waiter used about 0.6 ms of processor time in 4 wakes, and a JavaScript one about 14 ms in 170. Memory: 3.2 MB resident (0.7 MB proportional) for Blood, 39 to 42 MB resident (12 to 14 MB proportional) for JavaScript.\n3: `blood test pkg/lease` 10 passed, `bun test pkg/lease` 42 passed, `blood check` exit 0 and `blood lint` 0 findings. `blood fmt` could not be run, because Blood 0.0.25 has no such command.\n",
+  "createdAt": "2026-12-29T03:11:38.209Z"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "assignment-0mx2dtk7f-fdu0",
+  "intentId": "intent-0mx2ck4qm-4257",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "slug": "add-and-verify-the-android-emulator",
+  "objective": "Add and verify the Android emulator video prerequisite independently of first-run SDK preparation",
+  "state": "Cancelled",
+  "scope": [
+    "Keep the original SDK assignment active. This follow-up extends its validation gate without reopening the merged Chrome/Helium handoff."
+  ],
+  "constraints": [
+    "Do not use the maintainer machine, automate AVD controls or license consent, or alter virtualization or server settings. No publication."
+  ],
+  "criteria": [
+    {
+      "text": "Verify advertised libx264 on a trusted local ffmpeg, honoring the effective SERVE_EMU_FFMPEG override and distinguishing the setup environment from the T3 server",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "On an authorized disposable Windows x64 host with virtualization, start an AVD, list and open it in the T3 Device panel, and confirm changing live video. Record exact T3 and device hub versions; if unavailable, keep the native gate pending independently of SDK preparation",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "Missing or unusable video prerequisites must not report Android emulator stream readiness,  override user device preferences, or block the independent iOS path",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "packages/core/src/setup/android-video.ts"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "followUpOf": "assignment-0mx2clomk-jr4p",
+  "result": "stopped: Administrative retirement during state reconciliation. Prerequisite probing is in candidate #194 and the real video test is explicitly unperformed in assignment-0mx3hsndx-y1so. No specialist was launched or accepted from this record.\n",
+  "createdAt": "2026-11-29T21:59:33.771Z"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "intent-0my8zd72t-4gph",
+  "slug": "a-setting-for-whether-a-hillclimb-has-a",
+  "objective": "A stretch goal in a hillclimb is something a person opts into: without it the run stops at the target",
+  "requirements": [
+    "2026-12-29, the maintainer: the stretch is opt-in. The decision of 2026-12-25 already said that both goals are optional (intent-0my3c01ex-vx8a); the skill lost that word and now asks for a target and a stretch in every run. A setting, off by default, turns the stretch on for every hillclimb, and a person can ask for it in one run.",
+    "The skill and the saved hillclimbs follow it; the text is written in a clean room.",
+    "A small version of its own, among the next ones."
+  ],
+  "revision": 2,
+  "state": "Closed",
+  "closeReason": "Merged into dev in pull request 666 (0.6.8), full checks green on Linux and macOS.",
+  "ship": "future",
+  "createdAt": "2026-12-29T17:29:01.205Z"
+}

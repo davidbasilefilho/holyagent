@@ -1,0 +1,45 @@
+{
+  "id": "assignment-0my8emzq1-clhn",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "clean-the-project-records-of-holyagent",
+  "objective": "Clean the project records of several repositories so that they hold the project only and nothing private, before their state branch starts anew.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "A stranger who reads the cleaned records learns all about the work and nothing private",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Every file still parses with the same keys, ids, states and dates, checked by a script, and no fact about the project was lost",
+      "blocking": true,
+      "dimension": "regressions"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "clean/holyagent"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Af450aa47-7db4-4db4-80b8-ed1ea7ea3a14%3Adelegate-task%3A1c7f3e13-6f82-4340-86b5-0058b16520b2",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T07:48:46.297Z",
+    "finishedAt": "2026-12-29T08:11:25.542Z"
+  },
+  "result": "result: The records hold the project only. A script found the same keys, ids, states and dates as before, and every file parses.",
+  "createdAt": "2026-12-29T07:48:46.297Z"
+}

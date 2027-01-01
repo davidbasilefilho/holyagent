@@ -1,0 +1,14 @@
+{
+  "id": "intent-0my97tbje-dh14",
+  "slug": "agents-choose-the-right-means-for-each",
+  "objective": "Agents choose the right means for each piece of information by themselves",
+  "requirements": [
+    "Without a tool being named, an agent picks the means that carries what the request needs. Example: asked to look at videos on 3D modelling, it watches pictures and speech in the browser, because what is shown matters as much as what is said, and does not settle for the subtitles.",
+    "The rule is general, written once where it governs everything, in the clean room with the other texts of 0.6.9, and is judged for the person using it, for the agent and for the developer."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "In the root text rewritten for 0.6.10. Left: see it in real use.",
+  "ship": "future",
+  "createdAt": "2026-12-29T21:25:30.410Z"
+}

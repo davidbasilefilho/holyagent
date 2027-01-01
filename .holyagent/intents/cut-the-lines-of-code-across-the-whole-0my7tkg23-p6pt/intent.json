@@ -1,0 +1,39 @@
+{
+  "id": "intent-0my7tkg23-p6pt",
+  "slug": "cut-the-lines-of-code-across-the-whole",
+  "objective": "Cut the lines of code across the whole project without changing clear behavior: the packages, the integrations, the scripts, the tests and the site.",
+  "requirements": [
+    "2026-12-28: part of 0.5.3, which is paused. Nothing starts before that.",
+    "Behavior a person can see stays the same; a doubtful cut is listed for the maintainer instead of made.",
+    "Start: 0.5.2 at df4aa47d9 has about 123,600 lines of source in packages and scripts, and 94,200 lines in 354 test files (3,267 written tests), against 122,600 lines and 4,986 tests in 0.5.1. The rounds kept under benchmark/ are recorded results, not code of the product.",
+    "The largest files: packages/runtime/src/cli/workflow-check.ts (2,571 lines), packages/integrations/pi/src/extension.ts (2,462), packages/core/src/state/tree.ts (2,245), packages/runtime/src/setup/codex/setup.ts (2,210), packages/runtime/src/cli/setup.ts (1,785), packages/runtime/src/telemetry/repository.ts (1,695).",
+    "Cut first what is leaving anyway: the mixed routing of Pi (intent-0my7rtklu-4wnf) and the old migrations (intent-0my073y2q-dl5w), so nothing is cleaned twice.",
+    "The tests get a third pass with the same question: after #519 and #577 it was not checked one by one that every remaining test catches a break nothing else would show.",
+    "2026-12-28, the maintainer: a purge is not a pile. It ends with less code than it started with: no new layer, helper, rule or test added to do the cutting, and a rewrite counts only when what is left is smaller.",
+    "2026-12-28, the maintainer: the tests are part of the clean-up like any other code, cut and not only reviewed.",
+    "2026-12-28, the maintainer: the instruction texts are not purged, because the rewrite of 0.5.2 already took them from about 53,000 to 9,600 words of skills and from 48,300 to 9,300 of agents. In 0.5.3 they only get a look that everything is right, such as text repeated in several places (the two goals of a hillclimb stand in three) or left over from code that was removed."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "RESUMES right after 0.6.0 is published, 2026-12-29: the cleanup of code, with the tests in it, asked for again by the maintainer. It runs as the saved hillclimb cleanup, and each cut goes out in a small version instead of one large one. Not started: no branch.",
+  "ship": "whenever",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "Lines of source and of tests, compared with 0.5.2",
+        "source": "user",
+        "kind": "metric"
+      },
+      {
+        "id": "c2",
+        "text": "Behavior stays the same",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 2,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-28T21:58:55.563Z"
+}

@@ -1,0 +1,55 @@
+{
+  "id": "assignment-0my8axiy1-i5ts",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 2,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "pkg-state-in-blood-writes-intents-and",
+  "objective": "pkg/state in Blood writes Intents and Assignments. This adds what only TypeScript still does with a project's records, so that every state command of holyagent-cli can later run in Blood: choosing and switching the state mode (branch, work, local), making the state folder and the work tree of the state branch, sending and taking the state branch to and from a remote ('state sync'), saving hillclimbs and their skill files, and notes. The behavior is that of pkg/core/src/state (choose, mode, settings, tree, sync, hillclimbs, hillclimb-skills, notes, layout) and the api and cli files that use it. Older versions in TypeScript, in other sessions and on other machines, read and write the same folders and the same remote branch at the same time: no record may be lost, and a sync never rewrites what is already on the remote. Another branch of work changes no file of pkg/state now, but keep changes to its existing files small. Facts: the project pins Blood 0.0.25 (run it through mise, the shell may find 0.0.26); read .claude/skills/blood and the guides it names, and AGENTS.md; write in Blood's own idioms, not translated JavaScript: pkg/lease and pkg/state show the house style. Every conversion of data from an older version stays in JavaScript: say with a typed failure or a flag that it is needed, so the caller can hand over. pkg/toon reads and writes TOON as @toon-format/toon does. Work only in this package; the commands in apps/holyagent are wired later, because another specialist edits that program now, so expose what they will need with the smallest public surface and describe it in the README of the package as the others do. Run nothing heavy outside 'holyagent-cli lease run', set HOLYAGENT_TELEMETRY=off, keep few processes at once. Test only on made-up projects in temporary folders, never on this repository's records. No version control writes in this repository; never edit generated files by hand. Remotes in tests are bare repositories in temporary folders, and every test removes the folders it makes; nothing reaches a real remote. A few heavy jobs of other projects are in the line, so check often with 'blood check' alone, which is light, and run the tests rarely. If the whole does not fit well in one change, finish complete parts and say exactly what is left.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each of these operations, made by TypeScript and by Blood on equal projects, leaves equal files, branches and remotes but for times and random ids, and refuses the same wrong uses, shown by tests that run both.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Two machines, one with each version, that change records and sync in any order lose nothing, and a sync ended at any point leaves a state both versions continue from, shown by tests.",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "What needs a conversion from an older version is left unchanged and named, so that JavaScript can take over.",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "blood check, blood lint, blood test, bun check and bun lint pass, and the tests of the package run in the project's test task and CI like those of pkg/lease.",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg/state"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Abc961f77-87de-4d02-8f40-3126b372ac5f%3Adelegate-task%3A7aabb8e4-0292-4968-a0e7-07fe1f1a1578",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T06:04:59.305Z",
+    "finishedAt": "2026-12-29T07:02:43.559Z"
+  },
+  "result": "result: complete within pkg/state. Blood now does the state modes, the state folder and the work tree of the state branch, sync with a remote, hillclimbs with their skill files, and notes. Moving records found in work trees into the state branch stays in TypeScript and is handed over with `HandOver`. The commands in apps/holyagent are not wired, as the brief asked.\nchanged:\n- New in pkg/state: tree.blood, mode.blood, sync.blood, choose.blood, exclude.blood, note.blood, hillclimb_change.blood, hillclimb_skill.blood, hillclimb_text.blood, tests/build.ts, tests/place.ts, tests/place.test.ts, tests/trial/place.blood\n- Edited in pkg/state: place.blood, lock.blood, refused.blood, README.md (Modes, Sync, Hillclimbs, Notes), tests/both.test.ts, tests/trial/main.blood\nchecks:\n- `blood check` (0.0.25): exit 0, whole workspace, apps/holyagent included.\n- `blood lint`: 0 findings.\n- `blood test` (through the lease): exit 0, 42 passed.\n- `bun test ./pkg/state/tests/` (through the lease): exit 0, 33 passed, 0 failed, 849 assertions, about 74 s. An earlier run failed 6 tests. Two causes were faults in the Blood code, now fixed: making a new state branch with another name was refused, and an outdated skill was taken for one edited by hand. The rest were test-side differences in wording and JSON form.\n- `bun check`: exit 0, no type errors.\n- `bun lint` (runs `blood lint` too): exit 0.\n- `bun fmt --no-script --check pkg/state`: all files correctly formatted.\n- Left to CI: `mise run verify`, the full test suite, and macOS and Windows. Everything above ran on Linux only.\nblockers: none\nquestions: none\nnotes:\n- For the root to do: add `pkg/state/tests/place.test.ts` to `scripts/os-sensitive-tests.txt`, next to `pkg/state/tests/both.test.ts`. I left it because it is outside my ownership.\n- Still in TypeScript:\n  - moving existing work-tree records into the state branch, and finishing such a move that was interrupted\n  - merging diverged branches with git older than 2.38 (handed over)\n  - the CLI's own texts, such as next steps and the warning for more than 20 hillclimbs\n  - the offline option of the hook path\n- Different from TypeScript: a registered work tree whose folder is missing is skipped, not refused.\n- The tests do not compare the wording where an input or a setting cannot be read. Each version words that its own way, so only the refusal itself is compared.\n- `choose_mode` does not contact GitHub. The caller asks about the repository that `repository_to_ask` names and passes the answer in.\n- No version control writes were made in this repository. My scratch folders and the test folders are removed.\nevidence:\n1: tests/place.test.ts runs the same steps in TypeScript, in Blood and in both by turns. It compares the answers, files, exclude and config files, branch histories, status and remote, with times, random ids and commit ids masked. It covers modes and branch names, making the place, sync, hillclimbs and skills with a table of wrong inputs, notes, and the choice of mode for 11 kinds of origin. All pass.\n2: tests/place.test.ts has two clones, one per version, that change records and sync in mixed order, sometimes at once, and checks that no record is lost. Other tests end a sync of each version partway and continue with both, and use a remote that does not respond. All pass. Blood merges with a new commit, moves the local branch only fast-forward, and never force-pushes.\n3: Whenever Blood answers with a hand-over, the tests check that files, branches and remote are the same as before, and that JavaScript then completes the change. Unfinished moves and records in work trees are covered. `HandOver` names the path and the reason.\n4: `blood check`, `blood lint`, `blood test`, `bun check` and `bun lint` all pass. The new test file sits beside both.test.ts, which is where the project's tests of pkg/lease and pkg/state are kept. I did not run the test task or CI, and the line in scripts/os-sensitive-tests.txt is still to be added by the root.\n",
+  "createdAt": "2026-12-29T06:04:59.305Z"
+}

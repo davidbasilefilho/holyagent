@@ -1,0 +1,41 @@
+{
+  "id": "intent-0my223n1g-59oj",
+  "slug": "follow-one-set-of-rules-in-a-t3-code",
+  "objective": "Follow one set of rules in a T3 Code thread in Claude Code, Codex and agy, and offer T3 Code's settings as a choice",
+  "requirements": [
+    "2026-12-25: in T3 Code, a request is sometimes better served by the session creating another T3 Code thread for it, to separate the work. It has to depend on the context. Only recorded at the time: this work waited for 0.5.1 on main.",
+    "Findings so far on opening another T3 Code thread, reported with that request, to check before building on them: T3 Code's own instructions (packages/provider-core/src/server/orchestrationInstructions.ts in its repository, commit 450315e7) say that t3_thread_launch and create_threads apply only when the user asks for a new thread; PR #511 at edd462f1 has no rule on when to open another thread; in Pi these tools are off.",
+    "2026-12-25, completing the request on other T3 Code threads: an agent in T3 Code can create another thread; whether this could work outside T3 Code is open. The sign is probably another subject, not necessarily another pull request, and the agent judges it at the moment, naturally. This answered a suggestion to separate a request that has its own result and does not depend on what the thread is doing.",
+    "2026-12-25, on whether the session opens the other T3 Code thread by itself or only suggests it: opening it by itself is good, but it also depends on the context, so the agent judges each time. T3 Code's own instruction, which is reported to allow a new thread only when the user asks, has to be reconciled with this.",
+    "2026-12-25, a good example of when to open another T3 Code thread, and not the whole rule: in a thread about the performance of one project, a comment comes in about a defect in another app, which has its own repository. Investigating it in that same thread is the mistake; another thread should be opened when no session is running in that app's repository. When one is already running there, the request goes to that session."
+  ],
+  "revision": 6,
+  "state": "Closed",
+  "closeReason": "Done: #640 is merged into blood, which goes into 0.5.3.",
+  "ship": "0.5.3",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "One table in the docs shows each T3 rule and how Claude Code, Codex, agy and Pi apply it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Setup offers the T3 settings, writes only the ones chosen and can undo them",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "Nothing of this work reaches dev before 0.5.1 is on main",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 3,
+    "assumptions": []
+  },
+  "createdAt": "2026-12-24T21:11:10.948Z"
+}

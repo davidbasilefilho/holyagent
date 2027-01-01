@@ -1,0 +1,75 @@
+{
+  "id": "assignment-0my548hm9-i5yh",
+  "intentId": "intent-0my4o3kda-g09d",
+  "intentRevision": 3,
+  "roleTask": "Reviewer.security",
+  "role": {
+    "name": "security reviewer",
+    "kind": "reader"
+  },
+  "slug": "review-the-committed-range-origin-next",
+  "objective": "Review the committed range origin/next..HEAD (one commit, PR #565; skip dist, which is generated) at Critical depth. Goal, asked for by the maintainer: someone who only has write access to the repository, or a stolen token with it, must no longer be able to make the plugin run a program CI did not build. The design: aot.yml creates the tag holyagent-aot-<id> with a token of the GitHub App (id 6406838), whose key is in the environment 'reconcile', limited to the branches main and dev; right before the merge a new tag ruleset on refs/tags/holyagent-aot-* will have the rule 'creation' with that App as the only bypass actor, beside the existing ruleset 'release tags' (update and deletion refused on holyagent-*, no bypass). The compile options also join the build id. Judge whether that closes the gap, whether the App's key or token is exposed more than before (docs/maintain/development.md says what it can do), whether the run on dev and main still publishes for every version people install, and whether anything breaks between the merge and the rule. The environment and its branch policy cannot be read from here: say what you infer. Create, change or delete nothing on GitHub, and start no other agent.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "With the planned rule, write access without the App's key or a merge into dev or main cannot make the plugin accept a program CI did not build",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Builds are still published for each version installed from dev and main, and the App's key is no easier to reach than before",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "The tests would fail if the token, the environment or the branches went back",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "a6275c09c674c1f8c",
+    "model": "opus",
+    "effort": "high",
+    "tier": "heavy",
+    "kind": "reader",
+    "dispatchedTier": "heavy",
+    "startedAt": "2026-12-27T00:34:14.961Z",
+    "finishedAt": "2026-12-27T00:40:41.208Z"
+  },
+  "result": "result: One blocker, in the tests: putting the trigger of `aot.yml` back to `[dev, next]` passes the whole `scripts/workflows.test.ts` file. I found no security hole in the design with the planned rule. Two security points need an answer or better wording; neither is proven to block.\nchanged: none in the work tree. I mutated `aot.yml` only in a scratch copy.\n\nchecks:\n- Reviewed `origin/next` (8de6f84fc)..HEAD (c89d6b5bb), without `dist`. The work tree is clean before and after.\n- `bun scripts/aot.ts source <scratch>` (Bun 1.5.0) -> 1.5.0-a41ae8360952, the id carried by the committed `dist/.../aot-fetch.js`. The base carries 1.5.0-d9312f98108c.\n- `bun test packages/integrations/claude/tests/aot.test.ts scripts/workflows.test.ts` in the work tree (Bun 1.5.0) -> 142 pass, 1 skip, 0 fail.\n- CI on c89d6b5bb: `check`, `windows`, `macos`, `installers`, `branch-model` and `static` succeeded.\n- Mutations of `aot.yml`, against `workflows.test.ts` (Bun 1.4.5):\n\n| Mutation | Result |\n| --- | --- |\n| `GH_TOKEN` back to `github.token` | fails |\n| `environment: reconcile` removed | fails |\n| `if` back to `next` | fails |\n| `contents: write` back on the job | fails (the job-permissions test) |\n| `on.push.branches` back to `[dev, next]` | **130 pass, 0 fail** |\n| `permission-workflows: write` added to the token | 130 pass, 0 fail |\n\n- The built-in `/security-review` was not run. It would diff the session's own checkout, which is not this work tree, and I expected it to start other agents, which the brief forbids. I followed sources to sinks by hand instead.\n- Not readable from here (403): the `reconcile` environment, its branch policy, and the App's own page.\n\nblockers:\n1. **Nothing tests the branches that start the workflow (criterion 3).**\n   - Place: `.github/workflows/aot.yml:12`, `on.push.branches: [dev, main]`. The test at `scripts/workflows.test.ts:1128` checks only the `if` of `source`.\n   - Failure: with the trigger back at `[dev, next]`, every run on `next` is skipped by the `if`, and a push to `main` starts nothing. `main` is the default branch, which `claude plugin marketplace add davidbasilefilho/holyagent` installs. A release whose scripts `dev` never had would then have no build, with every test green.\n   - Fix: in the same test, assert that `on.push.branches` equals `[\"dev\", \"main\"]`, as the `reconcile.yml` test does at line 681.\n   - Basis: verified by running the mutation.\n\nquestions:\n1. **Does raw.githubusercontent.com ever prefer a branch named exactly `refs` over the full tag name?**\n   - Why it matters: the plugin and the `published` check read `.../refs/tags/holyagent-aot-<id>/builds.json` (`aot-record.ts`, `recordUrl`). Someone with write access could push a branch `refs` holding `tags/holyagent-aot-<id>/builds.json`. GitHub documents a ban only on names that begin with `refs/`, and no ruleset I read covers that branch.\n   - If the branch won over an existing tag, the gap would stay open: the record would be the attacker's, and the release's files can be replaced with write access.\n   - If the branch is used only while the tag is missing, I see no way to run a program. The record must point to the release of that tag, and publishing that release needs the tag the rule refuses (inferred).\n   - What I saw: the host also accepts short names (`heads/main/package.json` gives 200), and a missing tag gives 404 today. I looked in about 150 public repositories for a branch named `refs` to test with and found none.\n   - To settle it: in a throwaway repository with a branch `refs`, request `/refs/heads/main/README.md`. A 200 means the full name wins. Or refuse creation of `refs/heads/refs` and `refs/tags/refs` with a ruleset, which closes it either way.\n   - This is a suspicion, not a proven hole.\n\nnotes:\n- **The page promises more than the settings give (optional, but I would fix it before the merge).** `docs/maintain/aot-builds.md`, \"Who can publish a build\", says write access or a stolen token with it \"is not enough\".\n  - The rulesets of `dev`/`next` (27644379) and of `main` require 0 approving reviews, and the required checks run from the pull request's own files. So someone with write access can probably merge their own pull request into `dev` and reach the key, as `development.md` already says under \"What you trust with it\".\n  - A merge into `next` counts too, because the App moves `dev` to it by itself. The page names only `dev` and `main`.\n  - I did not establish what `require_extra_approval_for_unattributed_changes: true` adds.\n  - What this change removes is the silent route that leaves no merge. Suggested wording: \"Write access alone cannot take the tag; it takes a merge into `dev`, `next` or `main`, which today needs no review.\" The maintainer should hear this too, since the goal is to close the gap for anyone with write access. Requiring a review is the maintainer's decision.\n  - Basis: rulesets read through the API; the merge itself was not tried.\n- **Order around the merge.** Create the rule first, then confirm that no tag `holyagent-aot-1.5.0-a41ae8360952` exists, then merge. The id is already public in the pull request. A tag taken before the rule could not be deleted or changed without editing the \"release tags\" ruleset. It does not exist now (404, 0 matching refs). If the pull request gets another commit that changes the scripts, check the new id.\n- **Write access can still block a build, but not replace it (optional).** A tag such as `holyagent-aot-<id>/x` should not match `holyagent-aot-*`, because `*` stops at `/`, and Git then cannot create `holyagent-aot-<id>`. The plugin would stay on JavaScript. Adding `holyagent-aot-*/**/*` to the new rule's target should prevent it. By reading, not tried.\n- **The token's scope is not tested (optional).** Adding `permission-workflows: write` in `aot.yml` passes every test. The `reconcile.yml` test already pins its mint step's inputs, so the same assertion fits here.\n- **Defect outside this change, already on the base.** `reconcile.yml` skips the App's own pushes to `dev` by the actor `holyagent-reconcile[bot]` (the concurrency group and the job's `if`). Since 2026-12-26T19Z or so the pushes come from `davidbasilefilho-squash-reconcile[bot]`, so the skip no longer applies. Run 52025918863 ran the whole reconcile job for such a push. That is an extra run per move, which the maintainer asked to avoid. The test at line 706 pins the old name.\n- **Against the recorded requests:** nothing in the diff goes beyond the goal. The compile options in the id are part of the stated design.\n\nevidence:\n1: Holds with the planned rule, by reading and inference, with question 1 open. \"Restrict creations\" lets only bypass actors create matching tags (GitHub's documentation). Ruleset 26614691 refuses update and deletion on `refs/tags/holyagent-*` with no bypass. The plugin asks for the full tag name, refuses a record whose id or file address differs, and checks size and SHA-256 before it runs anything (`aot-record.ts` `decodeRecord`, `aot-fetch.ts` `download`), so a replaced release file is refused. The pinned Squash Reconcile action pushes only to `refs/heads/<branch>` (`src/git.ts:574`) and `next-and-dev.ts` patches only `heads/next` or `heads/dev`, so the App cannot be led to create a tag for someone. The three existing tags are verified commits by `github-actions[bot]`, and each names a successful `aot.yml` run on `next`.\n2: Holds, by reading and inference; the App creating a tag can only be seen after the merge. Publishing: `dev` and `main` trigger the workflow and pass its `if`; the App's pushes to `dev` already start `aot.yml` (run of 2026-12-26T23:36:48Z); a release whose id already exists stops early, and one that `dev` never had is built on `main`. Between the merge and the rule nothing breaks in either order: the App can create the tag with or without it, and only the gap stays open until the rule exists. The key: the environment's last 100 deployments are 99 from `dev` and 1 from `main`, and the mint step succeeded on both, which fits a policy of those two branches but does not prove that others are refused. The only bypass actor on `dev` is App 6406838 and the App's pushes there succeed, so I infer the environment holds that App's key. The new job has the same environment and branches, no checkout, pinned actions, `permissions: {}` and a token with Contents alone, less than `reconcile.yml` takes. That token can still push to `dev` and `next` past their rules, but no repository code runs beside it.\n3: Not met. The tests fail when the token, the environment, the `if` or the job permission goes back, but `on.push.branches` back to `[dev, next]` gives 130 pass, 0 fail (blocker 1).",
+  "acceptance": {
+    "revision": 3,
+    "rationale": "Its one blocker, a missing test of the trigger, is fixed and seen failing",
+    "criteria": [
+      {
+        "criterion": "With the planned rule, write access without the App's key or a merge into dev or main cannot make the plugin accept a program CI did not build",
+        "support": "Holds with the planned rule, by reading and inference, with question 1 open. \"Restrict creations\" lets only bypass actors create matching tags (GitHub's documentation). Ruleset 26614691 refuses update and deletion on `refs/tags/holyagent-*` with no bypass. The plugin asks for the full tag name, refuses a record whose id or file address differs, and checks size and SHA-256 before it runs anything (`aot-record.ts` `decodeRecord`, `aot-fetch.ts` `download`), so a replaced release file is refused. The pinned Squash Reconcile action pushes only to `refs/heads/<branch>` (`src/git.ts:574`) and `next-and-dev.ts` patches only `heads/next` or `heads/dev`, so the App cannot be led to create a tag for someone. The three existing tags are verified commits by `github-actions[bot]`, and each names a successful `aot.yml` run on `next`."
+      },
+      {
+        "criterion": "Builds are still published for each version installed from dev and main, and the App's key is no easier to reach than before",
+        "support": "Holds, by reading and inference; the App creating a tag can only be seen after the merge. Publishing: `dev` and `main` trigger the workflow and pass its `if`; the App's pushes to `dev` already start `aot.yml` (run of 2026-12-26T23:36:48Z); a release whose id already exists stops early, and one that `dev` never had is built on `main`. Between the merge and the rule nothing breaks in either order: the App can create the tag with or without it, and only the gap stays open until the rule exists. The key: the environment's last 100 deployments are 99 from `dev` and 1 from `main`, and the mint step succeeded on both, which fits a policy of those two branches but does not prove that others are refused. The only bypass actor on `dev` is App 6406838 and the App's pushes there succeed, so I infer the environment holds that App's key. The new job has the same environment and branches, no checkout, pinned actions, `permissions: {}` and a token with Contents alone, less than `reconcile.yml` takes. That token can still push to `dev` and `next` past their rules, but no repository code runs beside it."
+      },
+      {
+        "criterion": "The tests would fail if the token, the environment or the branches went back",
+        "support": "Not met. The tests fail when the token, the environment, the `if` or the job permission goes back, but `on.push.branches` back to `[dev, next]` gives 130 pass, 0 fail (blocker 1)."
+      }
+    ],
+    "evidence": []
+  },
+  "usage": {
+    "input": 22,
+    "cacheRead": 958389,
+    "cacheWrite": 132708,
+    "output": 28425,
+    "calls": 11,
+    "apiEquivalentUsd": 1.82193
+  },
+  "createdAt": "2026-12-27T00:34:14.961Z"
+}

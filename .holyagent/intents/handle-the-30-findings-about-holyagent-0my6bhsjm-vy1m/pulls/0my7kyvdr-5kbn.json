@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7kyvdr-5kbn",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 586,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/586",
+  "branch": "release/0.5.2/feat/hillclimb-measurements",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-28T17:58:12.063Z"
+}

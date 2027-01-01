@@ -1,0 +1,13 @@
+{
+  "id": "intent-0my907drb-l9xn",
+  "slug": "antigravity-s-copy-of-holyagent-inside",
+  "objective": "Every installed integration of HolyAgent moves to the new version by one update, or by itself, so no session has to look after it",
+  "requirements": [
+    "2026-12-29, the maintainer: sessions keep looking into this during a catch-up though it should happen by itself. Today the copy is written by holyagent setup agy and goes stale after an update; doctor names the command.",
+    "It covers Claude Code, Codex, Antigravity (its own folder and the one inside T3 Code) and Pi. Seen 2026-12-29: Claude Code's plugin was on 0.6.1 while the npm package that Antigravity's hooks call was still on 0.5.3."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "ship": "whenever",
+  "createdAt": "2026-12-29T17:52:29.543Z"
+}

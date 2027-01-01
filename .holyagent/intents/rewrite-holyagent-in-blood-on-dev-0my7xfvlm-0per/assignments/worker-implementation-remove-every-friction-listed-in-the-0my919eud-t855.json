@@ -1,0 +1,81 @@
+{
+  "id": "assignment-0my919eud-t855",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 4,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "remove-every-friction-listed-in-the",
+  "objective": "Remove every friction listed in the requirements of intent-0my91850o-9k6d (read them with `holyagent-cli intent show intent-0my91850o-9k6d`), so that none is left, in the work tree ~/dev/holyagent-064 (branch release/0.6.4/fix/frictions, on top of 0.6.3). Each requirement names the cause and a proposed fix; the fix is a suggestion, and the smallest change that removes the cause wins. The report that found them, with how to reproduce each, is the result of assignment-0my90y3yw-ao84 (`holyagent-cli assignment show assignment-0my90y3yw-ao84` or its report).\n\nLimits: read AGENTS.md first. Many commands have a Blood program and a TypeScript path that must answer the same; change both where both exist, in idiomatic Blood (.claude/skills/blood). Records stay readable by 0.5.3 and 0.6.0 to 0.6.2 sessions, which refuse unknown configuration keys: add no configuration key, and check that a new field in a record is accepted by them, else keep the time of the status in a place they ignore. For the T3 Code item, check target.projectId in the source of pingdotgg/t3code (gh api is available) and only report what is there; do not edit files under pkg/runtime/src/instructions, because instruction text is written elsewhere. Do not bump the version. The machine has 16 GB and is in use: heavy work through `holyagent-cli lease run --minutes <n> --`, few parallel processes, HOLYAGENT_TELEMETRY=off. Test in made-up repositories in temporary folders with HOME set there. Make no commit or other version control write. A new test only where nothing else would show a breakage that matters. Rebuild generated files with `bunx --no-install mise run build` at the end.\n\nYour report: for each requirement, what changed and the command that shows it is gone.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Each of the 15 requirements is shown gone by running its case, or for the T3 Code one, answered from the source",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "The Blood program and the TypeScript path give the same answer wherever both exist",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Records and settings stay readable by sessions on 0.5.3 to 0.6.2",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "mise run check, lint, lint:blood, fmt:check, test:blood and the Bun tests of what changed pass",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "apps",
+    "pkg",
+    "scripts",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3A4e221b86-ba1e-413a-95bc-09a9cbe73748%3Adelegate-task%3A64567bd7-50ae-4053-ba18-62d2bdd10c86",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T18:22:03.877Z",
+    "finishedAt": "2026-12-29T19:07:52.645Z"
+  },
+  "result": "result: 14 of the 15 frictions are fixed in the work tree. Number 15 was report-only and is answered under notes. The flaky lease test no longer depends on when each run starts. Two leftovers, on 5 and 9, are under notes. Nothing is committed.\nchanged:\n- 1: `status` and the start text cut a long status at a line end and add \"(rest: `holyagent-cli intent show --status`)\". `intent show` and `intent show --status` still print all of it.\n- 2: The time a status was changed is kept in `notes/status.json` below the Intent and printed as `statusAt`. It disappears if an older version changes the status, until this version writes it again.\n- 3: A commit or pull request stays unrecorded when the only open Intent is used by another session; the answer names `intent use <id>`.\n- 4: `pkg/integrations/pi/src/launcher.js` passes stdout and stderr of `lease run` through, including why it waits. A silent leased command is no longer reported as RuntimeUnavailable.\n- 5: The npm commands `holyagent` and `holyagent-cli` find the real Node and Bun behind mise's shims themselves (`pkg/integrations/pi/src/node.sh`, `launcher.js`). I did this instead of a launcher written by `setup agy`, because it removes the cause for every host and does not break when Node is updated. The doctor hint now appears only in the leftover case under notes.\n- 6: A graphics card job is compared only with the memory that is really free.\n- 7: Running rows of `lease status` have `busyCores`, the cores used while watched for one second.\n- 8: A job without `--minutes` shows \"length unknown, as it was started without --minutes\".\n- 9: Codex, Pi and Antigravity ids were already known; `T3CODE_THREAD_ID` is now the fallback in both languages.\n- 10: `lease run --measure` ends with \"other programs used X of N cores while this measured\".\n- 11: On a dev or next install, `holyagent update` names the channel and `npm install -g holyagent@<channel>`. Without `--dry-run` it now stops with exit 1 instead of moving to stable unasked; `--version` still moves it.\n- 12: `assignment accept --report` or `--report-file` replaces the report of an accepted Assignment while the evidence holds.\n- 13: `holyagent assignment close --outcome stopped` waits at most 2 s for a report on an open stdin pipe. This applies to every outcome except success.\n- 14: Going from `branch` to `local` puts the records in every work tree of the clone. Going back keeps the newer ones.\n- Lease test: `apps/holyagent/tests/lease.test.ts` moves all times to each run's own start and ignores only what the run itself took.\n- Tests added: long status, commit of another session, accept again, records in all work trees, card memory, mise shims and dev-channel update. Two old wait texts were updated.\n- Docs: `docs/guide/{usage,state,agent-cli-output}.md`, `docs/install/{antigravity,t3-pi}.md`, `pkg/lease/README.md`, `pkg/state/README.md`.\n- Generated files were rebuilt and include the coordinating agent's edits to `root.md` and `specialist.md`, which I left as they are.\nchecks:\n- `bunx --no-install mise run build`: exit 0.\n- `mise run fmt:check`: exit 0.\n- `mise run check`: exit 0, no type errors in 1,083 files.\n- `mise run lint`: exit 0.\n- `mise run lint:blood`: exit 0.\n- `mise run test:blood`: exit 0, 57 passed.\n- `bun test --parallel=3 apps/holyagent/tests pkg/state pkg/lease pkg/core/tests pkg/integrations`: exit 0, 1,093 pass, 0 fail.\n- `bun test --parallel=3 pkg/runtime scripts`: exit 0, 3,240 pass, 0 fail.\n- `node --test \"pkg/**/*.node.test.ts\"`: 33 pass, 0 fail.\nblockers: none\nquestions: none\nnotes:\n- 15: `target.projectId` does exist in the original T3 Code (main and v0.1.18, `packages/contracts/src/orchestratorMcp.ts`), but only together with `environmentId`. Without that, `OrchestratorMcpService.ts` refuses another project: \"A local task runs in this thread's project. Omit target.projectId, or pass target.environmentId…\". So line 28 of `pkg/runtime/src/instructions/t3-code.md` does not work there for another project on the same machine. I did not edit it.\n- 5, leftover: if npm installed into mise's own Node and PATH has only mise's shims, mise starts `holyagent-cli` itself and still refuses in an untrusted folder. The doctor hint and `docs/install/antigravity.md` say so.\n- 9, leftover: a host that gives none of these ids still has no Intent in use in another work tree when two are open.\n- 13: a report that takes longer than 2 s to arrive on stdin is not stored, and the answer does not say so.\n- Other comparison tests: I read `dispatch`, `hooks` and `records` in `apps/holyagent/tests` and `both.test.ts` of `pkg/state`, `pkg/lease`, `pkg/route` and `pkg/usage` for the same rounding mistake and found none. Their times are masked, fixed or far from a boundary.\n- Not checked: macOS, including its way of reading processor time; `lease run --measure` in JavaScript without Bun, which cannot measure this; a live Codex, Pi, Antigravity or T3 Code session. Ids were set by hand.\nevidence:\n1: Each case was run in made-up repositories with HOME in a temporary folder. Seen failing before the change: 4 (stderr lost, exit 4), 5 (all four commands refused in an untrusted folder), 7, 8 and 10 (output absent), 13 (still hanging after 12 s; now exit 0 after 2.3 s) and the lease test (`until` 123 against 124 with 7 s between runs). After the change, 5 prints the version in all four, the lease test passes with 7 s between runs, and a length wrong by 2 s still fails. For 6, a wait for memory was seen earlier; the card job now starts after 23 ms in Blood and 89 ms in JavaScript. 1, 2, 3, 9, 12 and 14 were run after the change in both languages. 11 is shown by `pkg/runtime/tests/public-maintenance.test.ts`. 15 was answered from source.\n2: `apps/holyagent/tests/{records,lease,hooks,dispatch}.test.ts` and the `both.test.ts` files give both programs the same input and pass, with new cases for 1, 2, 3, 12 and 14. 6, 7, 8, 9 and 10 were also run by hand in both. 4, 5, 11 and 13 exist only in JavaScript.\n3: The installed builds 0.5.3, 0.6.0, 0.6.1 and 0.6.2 read and updated records written by this version. No configuration key was added, and the status time is in a file they ignore.\n4: `mise run check`, `lint`, `lint:blood`, `fmt:check`, `test:blood` and the Bun tests above all ended with exit 0 on the final code.\n",
+  "acceptance": {
+    "revision": 4,
+    "rationale": "Report read against the diff; both programs compared by test and the older versions read the records",
+    "criteria": [
+      {
+        "criterion": "Each of the 15 requirements is shown gone by running its case, or for the T3 Code one, answered from the source",
+        "support": "Each case was run in made-up repositories with HOME in a temporary folder. Seen failing before the change: 4 (stderr lost, exit 4), 5 (all four commands refused in an untrusted folder), 7, 8 and 10 (output absent), 13 (still hanging after 12 s; now exit 0 after 2.3 s) and the lease test (`until` 123 against 124 with 7 s between runs). After the change, 5 prints the version in all four, the lease test passes with 7 s between runs, and a length wrong by 2 s still fails. For 6, a wait for memory was seen earlier; the card job now starts after 23 ms in Blood and 89 ms in JavaScript. 1, 2, 3, 9, 12 and 14 were run after the change in both languages. 11 is shown by `pkg/runtime/tests/public-maintenance.test.ts`. 15 was answered from source."
+      },
+      {
+        "criterion": "The Blood program and the TypeScript path give the same answer wherever both exist",
+        "support": "`apps/holyagent/tests/{records,lease,hooks,dispatch}.test.ts` and the `both.test.ts` files give both programs the same input and pass, with new cases for 1, 2, 3, 12 and 14. 6, 7, 8, 9 and 10 were also run by hand in both. 4, 5, 11 and 13 exist only in JavaScript."
+      },
+      {
+        "criterion": "Records and settings stay readable by sessions on 0.5.3 to 0.6.2",
+        "support": "The installed builds 0.5.3, 0.6.0, 0.6.1 and 0.6.2 read and updated records written by this version. No configuration key was added, and the status time is in a file they ignore."
+      },
+      {
+        "criterion": "mise run check, lint, lint:blood, fmt:check, test:blood and the Bun tests of what changed pass",
+        "support": "`mise run check`, `lint`, `lint:blood`, `fmt:check`, `test:blood` and the Bun tests above all ended with exit 0 on the final code."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T18:22:03.877Z"
+}

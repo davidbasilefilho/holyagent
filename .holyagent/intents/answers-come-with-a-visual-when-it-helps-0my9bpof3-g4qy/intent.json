@@ -1,0 +1,16 @@
+{
+  "id": "intent-0my9bpof3-g4qy",
+  "slug": "answers-come-with-a-visual-when-it-helps",
+  "objective": "Answers come with a visual when it helps, because the program tells the agent how it has been doing",
+  "requirements": [
+    "Goal of the maintainer: half of the longer answers (400 characters or more, sent by a root in T3 Code) come with a visual. Measured on 2026-12-29 over 1,470 of them: 0.4% on 0.5.1, 5% on 0.5.2, 9% on 0.5.3; later versions have too few to say.",
+    "The text already asks for it and is forgotten, so more text is not the way: a hook that runs already counts longer answers without a visual and says so with the person's message. No new hook.",
+    "Passages that seem to be read against the aim (456 answers of 400 characters or more from roots in T3 Code, versions 0.5.3 to 0.6.10, read 2026-12-29): the exception for an answer clear in a line or two is taken as any short answer (3% of answers of 400-800 characters have a visual, 7% of 800-1500, 22% above); an answer given while work goes on is sent as text because it seems sooner, and html_render's own description says it shows above the final reply (3% when a finished task or check woke the agent); a quarter of the answers without a visual used a table; T3 Code's own instructions ask for a chart only for data with a trend or comparison (a suspicion, not shown). The reasons rest on a few thoughts in the transcripts. The text is written whole again in the clean room from these facts, and tried on the same requests in long sessions, since short fresh ones already draw.",
+    "The same count reaches Pi, which gets everything the other hosts get; pkg/integrations/pi/src/session-clock.ts already adds the line on a pause. Codex and Antigravity have no hook on a message."
+  ],
+  "revision": 1,
+  "state": "Open",
+  "status": "The count is in 0.6.13 for Claude Code and in 0.6.14 for Pi, both installed. On Pi it was checked by tests, not in a live thread. Left: measure the share of longer answers with a visual again after some days (8% before, half is the aim).",
+  "ship": "future",
+  "createdAt": "2026-12-29T23:14:38.943Z"
+}

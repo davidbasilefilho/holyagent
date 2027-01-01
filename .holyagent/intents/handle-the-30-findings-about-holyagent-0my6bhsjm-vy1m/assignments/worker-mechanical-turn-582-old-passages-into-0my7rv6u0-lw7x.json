@@ -1,0 +1,64 @@
+{
+  "id": "assignment-0my7rv6u0-lw7x",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 2,
+  "roleTask": "Worker.mechanical",
+  "role": {
+    "name": "mechanical worker",
+    "kind": "writer"
+  },
+  "slug": "turn-582-old-passages-into",
+  "objective": "Turn 582 old passages into neutral English that quotes nobody, so that the public records can carry them. Read /tmp/holyagent-old-records/pt.json, a list of {id, text}, and write /tmp/holyagent-old-records/en.json in the same shape. Write only that file. The passages were cut out of longer English records, and a program puts each one back in the exact place, so the text around it must still read well. Say what was asked or decided, impersonally or as 'the maintainer asked for ...', without quotation marks and without tone or slang, and leave out anything personal that the work does not need. Keep names of commands, files, flags, ids, URLs, versions, numbers and dates exactly. A passage caught by mistake (already English, or a list of names) comes back unchanged. An opening quote or bracket without its pair belongs to the text around the passage: keep that one character where it was, so the whole stays balanced.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "en.json is valid JSON with one {id, text} for every id of the input, and every text is in English",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "every fact, limit and decision of a passage is still there, and nothing was added",
+      "blocking": true,
+      "dimension": "behavior"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [],
+  "operationalResources": [
+    {
+      "kind": "local-path",
+      "target": "/tmp/holyagent-old-records/en.json"
+    }
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ab6e8b082-7012-470e-be81-a4b49fe440fb%3Adelegate-task%3A4757bd3b-eaba-401a-aa99-ff12c4813e68",
+    "model": "sonnet",
+    "effort": "low",
+    "tier": "light",
+    "kind": "writer",
+    "dispatchedTier": "light",
+    "startedAt": "2026-12-28T21:11:17.592Z",
+    "finishedAt": "2026-12-28T21:19:02.292Z"
+  },
+  "result": "I wrote all 582 passages in neutral English to `/tmp/holyagent-old-records/en.json`. I changed no other file.\n\n- **Structure:** the file parses as JSON, holds 582 entries, and has the same ids in the same order as `pt.json`.\n- **Exact strings:** an automated check found every URL, backticked command, `--` flag, `#` number and dotted version from the originals in the matching English text.\n- **Leftover non-English text:** a word and accent search matched only `.com` domain names.\n- **Passages kept as they were:** those already in English and the lists of URLs or names are unchanged.\n- **Quote marks:** I removed the quotation marks around the maintainer's words and tried to keep the unpaired ones that belong to the surrounding text. Part of this was done by script, so a few single quotes may sit at the wrong spot. Spot-check them after the passages are put back.\n- **Translated placeholder:** in entry 395 (index 394 counting from zero), `{modelo}` became `{model}`.\n\nI did not reread every translation against its original to check that no fact was dropped or added. That rests on one pass as I wrote them. Some passages are fragments, so their wording is an interpretation that would be worth a review by someone else.\n\nThe type-check, lint, build and tests do not apply, since nothing in the repository changed.\n\nevidence:\n1: Parsed `en.json`: 582 entries, ids equal to `pt.json` in order, 582 unique. The word and accent search matched only `.com` domains.\n2: Each passage was translated once by hand. The automated check of URLs, backticked commands, flags, `#` numbers and dotted versions reported nothing missing. Plain integers, dates and meaning were not checked independently.\n",
+  "acceptance": {
+    "revision": 2,
+    "rationale": "All 582 passages checked: same ids, every number kept, no first-person wording left after three small edits; put back in 229 state files and synced, and a new search finds only English.",
+    "criteria": [
+      {
+        "criterion": "en.json is valid JSON with one {id, text} for every id of the input, and every text is in English",
+        "support": "Parsed `en.json`: 582 entries, ids equal to `pt.json` in order, 582 unique. The word and accent search matched only `.com` domains."
+      },
+      {
+        "criterion": "every fact, limit and decision of a passage is still there, and nothing was added",
+        "support": "Each passage was translated once by hand. The automated check of URLs, backticked commands, flags, `#` numbers and dotted versions reported nothing missing. Plain integers, dates and meaning were not checked independently."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-28T21:11:17.592Z"
+}

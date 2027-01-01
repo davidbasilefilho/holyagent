@@ -1,0 +1,19 @@
+{
+  "id": "intent-0mw6lz68m-7i26",
+  "slug": "remove-the-vendored-frontend-design",
+  "objective": "Remove the vendored frontend-design skill from HolyAgent and carry its directives in HolyAgent's own design skills, released as 0.2.2.",
+  "requirements": [
+    "Request: the frontend design skill is still in the codebase and is removed. Its directives move to other skills, in 0.2.2.",
+    "Remove frontend-design everywhere it is vendored, embedded, generated, licensed, tested or documented: packages/integrations/claude/vendor/frontend-design, the worker-visual and reviewer-visual frontend-design.md role sections, dist/licenses/frontend-design, the generator code in packages/integrations/claude/src, tests, README and docs.",
+    "Every directive frontend-design gives must be present in HolyAgent's own skills afterwards (the shared design core and web-design, or the platform skill it fits), in HolyAgent's own words and structure, without duplicating what those skills already say; the visual agents load or name those skills instead of the removed section.",
+    "Credit and licensing follow frontend-design's license: if carrying its directives over requires a notice, keep that notice and the attribution in docs/attributions.md; otherwise keep it credited as an inspiration in the README's Special thanks.",
+    "Do not change .claude/CLAUDE.md; keep the README's fixed section structure; follow .claude/CLAUDE.md code rules (JSDoc, Effect, skill descriptions start with the situation).",
+    "Release model (repository convention): release/0.2.2/integration cut from main; one release/0.2.2/<type>/<change> branch and PR per reviewable change into it, the first PR carrying the bump to 0.2.2 made with mise run bump:patch as its own commit; then an integration to main PR.",
+    "Done means mise run verify passes with the build in sync and CI green on every PR including Windows.",
+    "Default (standing instruction from 0.2.1: merge when merge ready): the root squash-merges each reviewed, green PR, the integration to main PR included, once it is merge-ready."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Audit 2026-12-07: landed ( PR #68 merged; release PR #69 merged to main 2026-11-07; plugin.test.ts:198 asserts no frontend-design file )",
+  "createdAt": "2026-11-07T16:19:14.902Z"
+}

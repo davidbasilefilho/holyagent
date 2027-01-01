@@ -1,0 +1,51 @@
+{
+  "id": "intent-0mxjfqq9y-d3al",
+  "slug": "hillclimb-holyagent-s-agentic-process-by",
+  "objective": "Hillclimb HolyAgent's agentic process by comparing 0.4.5 and 0.5.0 on the same medium tasks in headless runs, fixing what makes either take steps a correct first attempt would not need.",
+  "requirements": [
+    "2026-12-11: a more efficient agentic process does not necessarily mean token efficiency. Unnecessary extra steps, or default agent steps that are inefficient but can be refined, matter much more now; if possible, run test sessions of HolyAgent's agentic process on 0.4.5 and 0.5.0, see what went wrong in each and in both, fix it and test, with tasks neither too simple nor too complex, so as not to use up the plan's quota while still getting a good view; problems, errors and misunderstandings are inefficiency, because they add a step compared with doing it right the first time; This is a hillclimb. The handling of implicit hillclimbs is to be improved: a goal said implicitly should have become a hillclimb, done iteratively. Approved in this session through the ask tool: run claude -p headless in this container with plugin 0.4.5 and dev's 0.5.0 on 3 medium tasks, compare, fix and repeat while there is a gain; no cloud session, main repository untouched."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Three headless rounds against the round 1 baseline. c4 met: hillclimb loaded on its own in 3/3 T4 runs with no false positive. c2: extra steps fell from 33 (0.5.0 r1, T1-T3) to 24 (r2) to 6 (r3); against 0.4.5, T3 13->1 and T4 15->3-6 fall outside noise, T1 6->5 within noise. c3 met: every outcome independently verified. Instruction-caused extras found in round 3 fixed in #289; what remains is environmental (missing /usr/bin/time), so no supported gain is left for another round. Fixes: #284, #285, #287, #289.",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "problems, errors and misunderstandings are inefficiency, because they add a step compared with doing it right the first time",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "Steps beyond what a correct first attempt needs (extra tool calls, retries, wrong turns, unneeded questions or ceremony) per task fall for 0.5.0 against the 0.4.5 baseline and against the previous round",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "metric"
+      },
+      {
+        "id": "c3",
+        "text": "Each task's outcome stays correct (the fix passes its test, the answer matches the source, the change passes review and gates)",
+        "source": "addition",
+        "why": "guardrail",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "A request that implies iterating against a baseline without naming hillclimb loads the hillclimb skill on its own",
+        "source": "addition",
+        "why": "checkable",
+        "kind": "check"
+      }
+    ],
+    "issued": 4,
+    "assumptions": [],
+    "baseline": {
+      "summary": "Round 1 (n=1 per cell, claude -p, Opus 5.5): extra steps 0.4.5 T1 6, T2 2, T3 13 (21); 0.5.0 T1 17, T2 0, T3 16 (33). T3-050 stuck 43 min on a nested lease run deadlock (CLI, same text in both). Main causes: lease run not re-entrant; worktree created after reading files (9 failed Edits); vcs commit syntax not in root; PR and branch-convention probes. c4 not exercised.",
+      "evidence": "/home/user/holyagent-work/eval/results.tsv",
+      "revision": 1,
+      "at": "2026-12-11T22:55:34.476Z"
+    }
+  },
+  "createdAt": "2026-12-11T20:25:25.895Z"
+}

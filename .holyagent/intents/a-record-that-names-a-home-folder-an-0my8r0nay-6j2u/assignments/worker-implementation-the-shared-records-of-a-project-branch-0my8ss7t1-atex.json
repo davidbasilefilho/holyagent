@@ -1,0 +1,71 @@
+{
+  "id": "assignment-0my8ss7t1-atex",
+  "intentId": "intent-0my8r0nay-6j2u",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "the-shared-records-of-a-project-branch",
+  "objective": "The shared records of a project (branch and work modes) are published with the repository, and agents have written home folders, email addresses and the name of the owner of the machine into them. Make HolyAgent refuse such text before anything is written, so nobody has to remember it. Every operation that puts text into shared records goes through it: Intents, Assignments, reports, statuses, baselines, resume notes, branch and pull request records, saved hillclimbs, subjects of commits, for the command line and for Pi. Blood's place is the one path every change takes in pkg/state (store.blood and what writes beside it); beside it the same rule goes into the TypeScript that still writes (pkg/core/src/state), with one table of cases both are tested on. Not in the mode local, whose records stay on the machine, and not for 'note', which is for exactly such facts.\nWhat counts: a path inside a home folder of a person (/home/<name>/, /Users/<name>/, and the home folder of this process; not /home/runner and the like of public CI, nor '~/'), an email address that is not one made for examples or for no reply, and the name or email git knows the person by here when it stands as whole words. The login that is part of the repository's own remote address is public and may stand. Judge only text that this change adds: a record that already holds such text can still be read, updated and closed by any version, with the old text left as it was. Paths inside the project's own work trees that HolyAgent itself records (work tree of an Assignment, ownership paths) must keep working: find out how they are saved now, whether an absolute one gets into shared records, and if it does, propose in the report what to save instead rather than changing the format.\nThe refusal names the field, says what was found by its kind without repeating the text, and says what to write instead in one plain sentence. Reports of specialists that come in with --from-agent or a file are long and may quote a path of the machine: refusing would block the close, so there the found text is replaced (a home folder by '~', an address or name by a neutral word) and one line of the answer says so. False alarms cost more than a rare miss, so when unsure let it pass, and measure: run the rule read-only over the records on the branch holyagent/state of this repository with git show or git cat-file and report the number and kinds of findings, without quoting them.\nFacts: Blood 0.0.25 through mise (check, lint, test:blood, build:blood); read .claude/skills/blood, the guides it names, and AGENTS.md; write Blood's own idioms as pkg/state does. Older versions read and write the same records at the same time. A new tagged error is also listed in pkg/runtime/src/telemetry/errors.ts; run 'bun test --timeout 60000 scripts pkg/runtime/tests/telemetry-error.test.ts pkg/integrations/pi/tests/native-direct.test.ts' at the end besides the related tests. HOLYAGENT_TELEMETRY=off; heavy work through 'holyagent-cli lease run', few processes at once; made-up projects in temporary folders only, removed at the end. Generated files only by 'mise run build'. No version control writes.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "Every operation that writes shared text refuses or, for incoming reports, replaces the three kinds of facts, the same in Blood and TypeScript, before anything is written; mode local and notes are untouched",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Old records that hold such text stay readable and changeable, and the paths HolyAgent itself records keep working",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "One table of cases runs on both sides, types, lint, Blood tests and the state, command and Pi tests pass, and the cost added to a status update is measured",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "pkg",
+    "apps/holyagent",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Afd05ba56-2aaa-48b5-956b-56350e555a6a%3Adelegate-task%3A26b45903-52ad-4d28-9508-fd92f886bc40",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T14:24:44.677Z",
+    "finishedAt": "2026-12-29T15:07:29.470Z"
+  },
+  "result": "result: Done. In modes `branch` and `work`, HolyAgent now refuses a home folder, an email address or the person's Git name before it writes anything. This covers every record operation, in Blood and TypeScript, from the CLI and Pi. Incoming reports are cleaned instead of refused, and the answer says so in one line. Mode `local` and `note` are untouched.\n\nchanged:\n- **Rule:** `pkg/state/fact.blood` and its TypeScript twin `pkg/core/src/domain/personal-fact.ts`, with `pkg/core/src/state/person.ts`. One table, `pkg/state/tests/facts.json`, tests both sides and compares their word lists.\n- **Where it applies:** the shared write path in `pkg/state` (store, lifecycle, reminder and hillclimb changes) and in `pkg/core/src` (state, api, vcs, domain). The new failure is `PersonalFact`, exit code 2. It names the field, the kind and what to write instead, never the text.\n- **Answers:** `assignment close` and `assignment accept` carry a `notice` when text was replaced. The code is in `pkg/core/blood`, `apps/holyagent/assignment_commands.blood` and `pkg/runtime/src/cli`.\n- **Tests, docs and builds:** `both.test.ts`, `records.test.ts`, `personal-fact.test.ts` and `state_tests.blood`; `docs/guide/state.md` and `pkg/state/README.md`. The Claude and Pi bundles come from `mise run build` only, and their chunk files changed names.\n\nchecks: Exit codes marked \"not captured\" were filtered through a pipe, so I read the result from the output.\n- `mise run check:blood`, `lint:blood`, `test:blood`: exit not captured; ok, 0 findings, 43 passed.\n- `bun check --no-script`, `mise run fmt:check`: exit not captured; no type errors, formatting correct.\n- `bun lint --no-script`: exit 0 before the last edit (order of characters in two strings); no findings printed after it.\n- `git diff --check`: exit 0.\n- `mise run build`: exit not captured; finished.\n- `bun test` on the fact table, `records.test.ts`, `both.test.ts` and `pkg/integrations`, on the final code: exit not captured; 483 pass, 0 fail.\n- `bun test --timeout 60000 scripts pkg/runtime/tests/telemetry-error.test.ts pkg/integrations/pi/tests/native-direct.test.ts`, on the final code: exit not captured; 955 pass, 7 skip, 0 fail.\n- `bun test pkg/state/tests pkg/core/tests`, before the last build and that string edit: exit not captured; 353 pass, 1 skip, 0 fail.\n- `bun test` on the runtime state, assignment, intent, council, hillclimb and vcs tests plus `apps/holyagent/tests`, also before them: exit not captured; 576 pass, 0 fail.\n- **Fails before:** on an unchanged copy of the base, the new `records.test.ts` case fails because the old program accepts the status and the hillclimb with personal text.\n- **Not run:** the full suite and `mise run verify`; left to CI.\n\nblockers: none\n\nquestions: none\n\nnotes:\n- **Cost of a status update** (median of 200 paired runs, built programs): about 0.7 ms more in `work` (2.6 to 3.3 ms) and in `branch` (12.8 to 13.5 ms), and no measurable change in `local`.\n- **Measured on `holyagent/state`** (2849 records, read only): the first version found 19 matches in 13 records, 15 home folders and 4 emails. By my reading, essentially all were invented examples. I then let placeholder accounts pass: names of one or two letters and a short list such as `me` and `claude`. That leaves 3 matches in 2 records, all emails in report text, where they would be replaced, not refused.\n- **Name kind not tried on real data:** this machine's Git name and email count as public under the rule. Only the shared table tests names.\n- **Paths HolyAgent records:** an Assignment's work tree stays in the clone's `local/`, and ownership paths must be relative. Operational resources must be absolute and do reach shared records, so I left them unjudged. The branch has over 100, none in a person's home folder.\n- **Proposal, not implemented:** keep the absolute operational path in the clone's `local/`, as work trees are, and save a portable label in the record.\n- **Existing behaviour kept:** many fields already turn the person's own home path into `~`, so those are cleaned rather than refused.\n- **Not covered:**\n  - Moving records out of `local`, the old-format migration and `state sync` copy existing text unjudged.\n  - I found no code that writes resume notes, apart from the migration copying them.\n  - Windows home paths are not recognised.\n  - `vcs commit` judges the record, not the message of the project's own commit.\n- **Side effects of a late refusal:** a refused dispatch may leave its brief in the Git directory. An old saved hillclimb holding an email or name is refused at start until it is saved clean.\n\nevidence:\n1: The same change sequences run through both versions in `both.test.ts` and `records.test.ts`, covering refusals, cleaned reports, the notice, and an untouched note; both files pass on the final code, and the new `records.test.ts` case fails on the unchanged base.\n2: The old-record test in `both.test.ts` passes: a record already holding such text can still be read and changed. Work trees and ownership paths hold no absolute path in shared records, and operational paths are saved as before.\n3: `facts.json` runs in `test:blood` (43 passed) and `personal-fact.test.ts` (1 pass). Types, lint, and the state, command and Pi tests pass as listed under checks. The added cost of a status update is about 0.7 ms in `work` and `branch`.\n",
+  "acceptance": {
+    "revision": 1,
+    "rationale": "Its result was read and merged with pull request #653, whose checks passed.",
+    "criteria": [
+      {
+        "criterion": "Every operation that writes shared text refuses or, for incoming reports, replaces the three kinds of facts, the same in Blood and TypeScript, before anything is written; mode local and notes are untouched",
+        "support": "The same change sequences run through both versions in `both.test.ts` and `records.test.ts`, covering refusals, cleaned reports, the notice, and an untouched note; both files pass on the final code, and the new `records.test.ts` case fails on the unchanged base."
+      },
+      {
+        "criterion": "Old records that hold such text stay readable and changeable, and the paths HolyAgent itself records keep working",
+        "support": "The old-record test in `both.test.ts` passes: a record already holding such text can still be read and changed. Work trees and ownership paths hold no absolute path in shared records, and operational paths are saved as before."
+      },
+      {
+        "criterion": "One table of cases runs on both sides, types, lint, Blood tests and the state, command and Pi tests pass, and the cost added to a status update is measured",
+        "support": "`facts.json` runs in `test:blood` (43 passed) and `personal-fact.test.ts` (1 pass). Types, lint, and the state, command and Pi tests pass as listed under checks. The added cost of a status update is about 0.7 ms in `work` and `branch`."
+      }
+    ],
+    "evidence": []
+  },
+  "createdAt": "2026-12-29T14:24:44.677Z"
+}

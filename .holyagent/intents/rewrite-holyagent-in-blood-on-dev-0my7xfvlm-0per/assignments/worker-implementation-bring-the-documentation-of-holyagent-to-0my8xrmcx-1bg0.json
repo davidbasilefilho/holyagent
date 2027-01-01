@@ -1,0 +1,46 @@
+{
+  "id": "assignment-0my8xrmcx-1bg0",
+  "intentId": "intent-0my7xfvlm-0per",
+  "intentRevision": 3,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "implementation worker",
+    "kind": "writer"
+  },
+  "slug": "bring-the-documentation-of-holyagent-to",
+  "objective": "Bring the documentation of HolyAgent to what version 0.6.0 is, for the people who install and use it and those who work on it: README.md and docs/ (not docs/reference/research, docs/designbench or recorded benchmark rounds).\nWhat changed since 0.5.2 is in 'git log --oneline origin/main..HEAD' and the pull requests its titles name; read the code where a page and a title disagree, and correct the page to the code. The large ones: the commands, hooks, records, version control, lease, routing, usage and Pi's tools run in a program written in Blood, fetched for Linux and macOS on Apple silicon, with the JavaScript used where it is absent; Windows and Intel macOS are no longer supported, so say where somebody on them can stay (0.5.2) and take out steps that were only for them; the repository has apps/ and pkg/ and two toolchains side by side; Pi's mixed provider routing is gone; GPT-6.3 Astra and Kimi K3.2 Flash came and GPT-6.2 went; the daily cleanup of leftovers is on by default (and leaves the folder of T3 Code alone); records refuse personal facts; the price of a Claude plan; 'telemetry collect'; the new benchmark of TOON.\nWhat good looks like: a reader never meets a claim that is false in 0.6.0, finds within one page how to upgrade from 0.5.2 and what breaks, and meets nothing twice. README stays concise with emoji on section headings only, detail goes to docs/ with links; delete what no longer helps rather than adding notes about the past. Plain US English, no agents, sessions or private details in the text. Try every command you write down where it can run harmlessly (HOLYAGENT_TELEMETRY=off, made-up folders).\nDo not edit instruction text, AGENTS.md, generated files or code. Check at the end: 'bunx --no-install mise run fmt:check' and 'bun test --timeout 60000 scripts' through 'holyagent-cli lease run'. No version control writes. Report briefly what was wrong and what you could not verify.",
+  "state": "Succeeded",
+  "scope": [],
+  "constraints": [],
+  "criteria": [
+    {
+      "text": "README and docs say what 0.6.0 does, checked against the code, with the upgrade from 0.5.2 and what breaks on one page",
+      "blocking": true,
+      "dimension": "behavior"
+    },
+    {
+      "text": "Format and the tests in scripts pass",
+      "blocking": true,
+      "dimension": "tests"
+    }
+  ],
+  "evidence": [],
+  "ownershipPaths": [
+    "README.md",
+    "docs"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "agentId": "thread:delegated-task:command%3Amcp%3Ae9065081-a0c1-4b45-ad56-a71de8455bb6%3Adelegate-task%3Ac049d279-70c4-441d-8cd8-d5aafa850b1f",
+    "model": "opus",
+    "effort": "low",
+    "tier": "default",
+    "kind": "writer",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-29T16:44:14.961Z",
+    "finishedAt": "2026-12-29T17:01:46.618Z"
+  },
+  "result": "result: README and docs now match 0.6.0, and the new page `docs/install/upgrade.md` covers what breaks, the upgrade steps for each host, and staying on 0.5.2. One bug outside my paths needs a decision: `holyagent update` fails with npm 12 (see blockers).\n\nchanged: README.md; docs/README.md; docs/guide/{components,hooks,native-tools,routing,settings,setup-surfaces,state,t3-code,telemetry,usage}.md; docs/install/{README,claude-code,codex-native,requirements,t3-pi}.md; docs/install/upgrade.md (new); docs/maintain/{README,aot-builds,benchmark,core-api,development}.md; docs/reference/{attributions,decisions}.md\n\nWhat was wrong:\n- **Upgrade and platforms:** no page covered the upgrade, and nobody on Windows or Intel macOS was told where to stay.\n- **Native program:** no user page explained it, where it exists (Linux x64, macOS on Apple silicon), or that the daily cleanup and session collection need it. Its download size was given as under 1 MB; a local build compresses to about 2.4 MB.\n- **Development page:** the memory rule for heavy work was out of date. The Blood packages, Clang, the speed benchmark and the TOON benchmark were missing or incomplete.\n- **Smaller false claims:**\n  - Only engineering and review specialists were said to run GPT-6.3 Astra on Codex; all of them do.\n  - Telemetry steps V1–V4 were listed as built; V5 is too.\n  - The old telemetry layout was dated to \"pre-0.5.3\".\n  - The Claude plan price lookup was missing from the T3 Code page.\n  - One link pointed to the removed mixed-provider section.\n- **Repeated or outdated text:** I removed the second copy of the four terms and the notes on old per-role agent names, except the one in the native Codex guide.\n\nchecks:\n- `bunx --no-install mise run fmt:check` through `holyagent-cli lease run`: exit 0. Run again after a last one-sentence edit: all files formatted.\n- `bun test --timeout 60000 scripts` through the same lease: exit 0, 951 pass, 7 skip, 0 fail. It ran before that last edit to `docs/install/upgrade.md`.\n- A throwaway script over the relative links and anchors in README, INSTALL.md and docs: no broken ones.\n- With made-up home folders and telemetry off, on the 0.6.0 package built in the tree:\n  - Settings: `list`, `get`, `set` and `unset`.\n  - Dry runs: `setup claude`, `codex`, `agy` and `pi`. The Pi one stopped because T3 Code had never been opened there.\n  - `doctor` ran. `telemetry collect` ran but read no session, because the native program was not there.\n- With Claude Code 2.1.358 and a separate config folder: pinning the plugin to `holyagent-0.5.2` works for a new and an existing install.\n\nblockers: none for the docs. For the release: with npm 12.2.3, `holyagent update` stops with \"npm did not return the requested stable HolyAgent version\", in 0.5.2 and 0.6.0 alike. npm 12 answers `npm view … --json` with a list, and `pkg/runtime/src/cli/public-maintenance.ts` expects a single text. `docs/install/t3-pi.md` gives the manual commands; remove that paragraph once the code is fixed.\n\nquestions: Should the npm 12 fix go into 0.6.0? I recommend yes, since it affects people upgrading.\n\nnotes:\n- **Shared config:** 0.5.2 refuses the whole config file once it holds `leftovers.enable`. The upgrade page therefore says to upgrade every agent on the machine before turning the cleanup off.\n- **Outside my paths:** `INSTALL.md` still uses `0.5.2` as its example version and does not link the upgrade page. `benchmark/hillclimb.md` line 75 still names `packages/`.\n- **Not verified:**\n  - Anything on macOS, Windows or Linux arm64.\n  - The download of the native program; the newest published build I looked at has no Blood file yet.\n  - The real `pi install` and `npm install -g` commands, and a live upgrade in T3 Code, Codex, `agy` or the cloud.\n  - `bench:toon` and `bench:speed`, which I only read. Speed figures come from the pull requests.\n- The tree already had uncommitted changes to `bun.lock`, `package.json` and generated bundles. I did not touch them.\n\nevidence:\n1: `docs/install/upgrade.md` has the upgrade and what breaks on one page. Claims were checked against `pkg/runtime/src/cli/setup.ts` (Windows refusal), `pkg/core/src/config/load.ts` (`routing` dropped), `pkg/lease/ceiling.blood` and `machine.blood` (memory), `pkg/integrations/claude/src/native.sh` (systems) and `apps/holyagent/command.blood` (commands), and by running 0.5.2 and 0.6.0 side by side. Limits are under \"Not verified\".\n2: `mise run fmt:check` exit 0; `bun test --timeout 60000 scripts` exit 0 with 951 pass, 7 skip, 0 fail.\n",
+  "createdAt": "2026-12-29T16:44:14.961Z"
+}

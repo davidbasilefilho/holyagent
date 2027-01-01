@@ -1,0 +1,59 @@
+{
+  "id": "assignment-0my6elf8r-yae5",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "intentRevision": 1,
+  "roleTask": "Worker.implementation",
+  "role": {
+    "name": "remover of tests that catch nothing",
+    "kind": "writer",
+    "focus": "runtime other"
+  },
+  "slug": "remove-from-packages-runtime-except-the",
+  "objective": "Remove from packages/runtime, except the files setup*.test.ts and telemetry*.test.ts and the folder tests/pi, which other writers own every test that catches nothing worth its cost, so that the suite holds only what protects the program. The suite has 379 files and 123,514 lines, more than the source it tests, and the maintainer has asked several times for the needless ones to go. A test is there to catch a break that would matter and that nothing else here would show: not the type-check, the lint, the build (which compares the generated files) or another test. Whoever changes the code later has to run it, read it and repair it. Judge each test by the break it would catch and by whether someone would care, and merge the ones that check one behavior value by value.",
+  "state": "Cancelled",
+  "scope": [],
+  "constraints": [
+    "The machine is in use. Run tests one file group at a time as `systemd-run --user --scope -q -p MemoryMax=2G -p MemorySwapMax=0 -- nice -n 19 bun test --timeout 30000 <files>`, with LC_ALL=C and MISE_TRUSTED_CONFIG_PATHS set to the work tree. The full suite runs in CI.",
+    "scripts/codex-cloud-install.test.ts and the npm pack test of packages/integrations/pi/tests/scoped-skills.test.ts fail for local reasons only. A failure that was there before is not yours.",
+    "Leave scripts/os-sensitive-tests.txt, scripts/test-timings.json and other files that several writers would touch to the root, and name in the report what they need."
+  ],
+  "criteria": [
+    {
+      "text": "Every test in the owned files was judged by the break it would catch, and those that catch none worth the cost are gone, with the helpers, fixtures and files that only they used",
+      "blocking": true,
+      "dimension": "tests"
+    },
+    {
+      "text": "No break that would lose data, leak a secret, publish something wrong, damage a person's settings or stop a supported system or harness from working became invisible: for each removed group the report names what still shows its break, or why nobody would care",
+      "blocking": true,
+      "dimension": "regressions"
+    },
+    {
+      "text": "Only test code, its helpers and its fixtures changed, and the tests that stay in the changed files pass",
+      "blocking": true,
+      "dimension": "scope"
+    },
+    {
+      "text": "The report gives the lines and tests before and after, the test files deleted whole, and the kinds of tests removed",
+      "blocking": true,
+      "dimension": "style"
+    }
+  ],
+  "evidence": [
+    "The final run of the changed test files"
+  ],
+  "ownershipPaths": [
+    "packages/runtime/tests"
+  ],
+  "dependencies": [],
+  "independentFrom": [],
+  "specialist": {
+    "model": "opus",
+    "effort": "low",
+    "dispatchedTier": "default",
+    "startedAt": "2026-12-27T22:12:00.747Z",
+    "finishedAt": "2026-12-27T22:12:10.974Z"
+  },
+  "result": "stopped",
+  "createdAt": "2026-12-27T22:12:00.747Z"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "pull-0my7ow42w-ut1o",
+  "intentId": "intent-0my6bhsjm-vy1m",
+  "number": 598,
+  "url": "https://github.com/davidbasilefilho/holyagent/pull/598",
+  "branch": "release/0.5.2/fix/worker-app-pins",
+  "base": "next",
+  "created": true,
+  "recordedAt": "2026-12-28T19:48:01.832Z"
+}

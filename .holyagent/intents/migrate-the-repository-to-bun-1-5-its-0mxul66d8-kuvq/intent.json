@@ -1,0 +1,65 @@
+{
+  "id": "intent-0mxul66d8-kuvq",
+  "slug": "migrate-the-repository-to-bun-1-5-its",
+  "objective": "Migrate the repository to Bun 1.5, its built-in toolchain (bun check, bun lint, bun fmt, bun test) and TypeScript 7.1, keeping the Node fallback covered.",
+  "requirements": [
+    "Bun 1.5 has been released, so the Bun code is switched to it, in mise too, keeping the Node fallback. Any bun-specific code must also be tested so the node fallback does not lack coverage",
+    "bun@1.4 becomes bun@1.5",
+    "Use bun check in place of tsrs, and bun lint, bun fmt, etc. This replaces tsrs and oxc. if require-jsdoc can be used, perfect; otherwise find some way to get those benefits; update the repo and adapt the code to take full advantage; if the repo uses vitest it migrates to bun test. This does not need a Node fallback.",
+    "The same way as with oxlint is approved (require-jsdoc runs through eslint-plugin-jsdoc as a bun lint JS plugin)",
+    "TypeScript 7.1 has been released. The repository takes advantage of it.",
+    "Confirm that bun check keeps up with TypeScript 7.1 before it replaces the checker.",
+    "This session does only this migration; the paused 0.5.1 work stays paused.",
+    "Validation runs in CI; merge the PR into dev when merge ready; merging to main, publishing and pushes to the base branch wait for the maintainer's yes; questions for the maintainer do not stop the session."
+  ],
+  "revision": 1,
+  "state": "Closed",
+  "closeReason": "Done: #374 migrated to Bun 1.5, bun check/lint/fmt/test and TypeScript 7.1 with Node fallback coverage (merged as 41f055297, CI green); #386 removed the temporary mise release-age exception, moved @types/bun to 1.5.0 and dropped the test await-thenable exemption (merged as 46fa95d24, CI green).",
+  "ship": "0.5.1",
+  "goal": {
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "mise.lock resolves Bun 1.5 and CI runs on it",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c2",
+        "text": "check, lint, fmt and fmt:check run bun check, bun lint and bun fmt; tsrs, oxlint and oxfmt are no longer dependencies",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c3",
+        "text": "require-jsdoc still fails an undocumented export through bun lint",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c4",
+        "text": "Every Bun-specific path of the runtime layer has a node:test case that runs on Node",
+        "source": "user",
+        "kind": "check"
+      },
+      {
+        "id": "c5",
+        "text": "The code adopts what Bun 1.5 and TypeScript 7.1 bring where it helps, and the Bun 1.5 breaking changes are handled",
+        "source": "user",
+        "kind": "rubric"
+      },
+      {
+        "id": "c6",
+        "text": "The PR's CI checks pass on its head",
+        "source": "user",
+        "kind": "check"
+      }
+    ],
+    "issued": 6,
+    "assumptions": [
+      "The mise.lock move is limited to Bun with mise lock rather than the full updater, which would also move unrelated majors (@babel/core 8, wa-sqlite 2, react-hotkeys 1, Pi packages).",
+      "The one-day release-age gates of mise and bunfig.toml are respected, not overridden."
+    ]
+  },
+  "createdAt": "2026-12-19T15:42:52.604Z"
+}
