@@ -24243,7 +24243,7 @@ var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 var isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false));
-var names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => []));
+var names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(map5((entries) => entries.toSorted()), orElseSucceed2(() => []));
 var sessionFolders = (env) => gen2(function* () {
   const projects = join25(claudeConfigDirectory(env), "projects");
   const folders = (yield* names2(projects)).map((folder) => join25(projects, folder));
@@ -43241,7 +43241,7 @@ var nativeApproval = (program) => `${program}.any.ok`;
 var readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join52(data, "aot"), "1.5.0-c6dc6f4e0dd8", NATIVE);
+  const program = programFile(join52(data, "aot"), "1.5.0-772c9d9a3b9a", NATIVE);
   return existsSync4(program) && existsSync4(nativeApproval(program)) ? program : undefined;
 };
 

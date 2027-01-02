@@ -23349,7 +23349,7 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
 
 `).trim();
   return working || joined === "" ? undefined : joined;
-}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => [])), sessionFolders = (env) => gen2(function* () {
+}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(map5((entries) => entries.toSorted()), orElseSucceed2(() => [])), sessionFolders = (env) => gen2(function* () {
   const projects = join28(claudeConfigDirectory(env), "projects");
   const folders = (yield* names2(projects)).map((folder) => join28(projects, folder));
   const session = env.CLAUDE_CODE_SESSION_ID?.trim();

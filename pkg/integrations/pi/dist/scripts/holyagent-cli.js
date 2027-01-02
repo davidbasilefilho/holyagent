@@ -23349,7 +23349,7 @@ var Tokens, Name, Line, decodeLine, SYNTHETIC = "<synthetic>", count = (value) =
 
 `).trim();
   return working || joined === "" ? undefined : joined;
-}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(orElseSucceed2(() => [])), sessionFolders = (env) => gen2(function* () {
+}, MAX_TRANSCRIPT_BYTES, MAX_SEARCHED_SESSIONS = 5000, SAFE_ID, isFile = (path) => tryPromise2(() => stat6(path)).pipe(map5((found) => found.isFile()), orElseSucceed2(() => false)), names2 = (folder) => tryPromise2(() => readdir9(folder)).pipe(map5((entries) => entries.toSorted()), orElseSucceed2(() => [])), sessionFolders = (env) => gen2(function* () {
   const projects = join28(claudeConfigDirectory(env), "projects");
   const folders = (yield* names2(projects)).map((folder) => join28(projects, folder));
   const session = env.CLAUDE_CODE_SESSION_ID?.trim();
@@ -40923,7 +40923,7 @@ import { join as join82 } from "path";
 var SYSTEM, NATIVE, AOT_VARIABLE = "HOLYAGENT_AOT", programFile = (folder, id, program = SYSTEM) => join82(folder, `${id}.${program}.aot`), nativeApproval = (program) => `${program}.any.ok`, readyProgram = (data, env) => {
   if (env[AOT_VARIABLE]?.trim().toLowerCase() === "off")
     return;
-  const program = programFile(join82(data, "aot"), "1.5.0-c6dc6f4e0dd8", NATIVE);
+  const program = programFile(join82(data, "aot"), "1.5.0-772c9d9a3b9a", NATIVE);
   return existsSync15(program) && existsSync15(nativeApproval(program)) ? program : undefined;
 };
 var init_aot = __esm(() => {

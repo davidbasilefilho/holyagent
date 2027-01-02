@@ -5193,7 +5193,7 @@ var MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
 var MAX_SEARCHED_SESSIONS = 5000;
 var SAFE_ID = /^[A-Za-z0-9_-]{1,128}$/;
 var isFile = (path) => tryPromise(() => stat4(path)).pipe(map3((found) => found.isFile()), orElseSucceed(() => false));
-var names = (folder) => tryPromise(() => readdir7(folder)).pipe(orElseSucceed(() => []));
+var names = (folder) => tryPromise(() => readdir7(folder)).pipe(map3((entries) => entries.toSorted()), orElseSucceed(() => []));
 var sessionFolders = (env) => gen(function* () {
   const projects = join14(claudeConfigDirectory(env), "projects");
   const folders = (yield* names(projects)).map((folder) => join14(projects, folder));
@@ -11285,7 +11285,7 @@ var scopeOf = fn(function* (call, usage) {
   const { SettingScope: scope } = yield* loadSettings();
   return yield* choiceFlag(scope, "scope", stringFlag(call.args, "scope") ?? "user", usage);
 });
-var setupCommands = () => promise(() => import("./z28hjzys.js"));
+var setupCommands = () => promise(() => import("./hv9hfvbn.js"));
 var clearSwitch = (call, integration) => gen(function* () {
   const settings = yield* loadSettings();
   const key = yield* settings.requireSetting(integrationSwitch(integration));

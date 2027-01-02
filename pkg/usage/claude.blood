@@ -32,7 +32,11 @@ priv fn is_file(path: str) -> bool needs { std.sys.Fs } {
     info.kind == .File
 }
 
-priv fn listed(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } { std.sys.Fs.list(folder) ?? [] }
+priv fn listed(folder: str) -> Vec<std.sys.DirEntry> needs { std.sys.Fs } {
+    let entries = std.sys.Fs.list(folder) ?? []
+    entries.sort_by { a, b => std.Ord.cmp(a.name, b.name) }
+    entries
+}
 
 /// The folders of the sessions here: of the one in use, or of the others, as a resumed session may have a new id.
 priv fn session_folders(is_current: bool) -> Vec<str> needs { std.sys.Fs, std.sys.Env } {
