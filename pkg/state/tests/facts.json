@@ -120,7 +120,49 @@
           "`/home/me/.bun`, /Users/a/x, C:/Users/u/x and /home/claude/.ssh of claude@anthropic.com",
           "",
           ""
-        ]
+        ],
+        [
+          "see C:\\Users\\grace.h\\AppData and /mnt/c/Users/grace.h/.claude",
+          "home home",
+          "see ~\\AppData and ~/.claude"
+        ],
+        [
+          "in C:/Users/grace/work and C:\\\\Users\\\\grace\\\\.claude",
+          "home home",
+          "in ~/work and ~\\\\.claude"
+        ],
+        [
+          "C:\\Users\\runner\\work and C:\\Users\\me\\pkg and /mnt/c/Users/alice/a and C:\\Users\\Grace",
+          "",
+          ""
+        ],
+        [
+          "token ghp_1234567890abcdef1234567890abcdef and key sk-ant-api03-abcdefghijklmnopqrstuv",
+          "secret secret",
+          "token [secret] and key [secret]"
+        ],
+        [
+          "aws AKIAIOSFODNN7EXAMPLE and -----BEGIN OPENSSH PRIVATE KEY-----",
+          "secret secret",
+          "aws [secret] and [secret]"
+        ],
+        ["ghp_short and AKIA1234 and sk-ant-short and -----BEGIN CERTIFICATE-----", "", ""],
+        [
+          "thread mcp:launch:512962b3254f85114dbf37a6dff927a1 and conversation://650e8826-edd0-406b-8d01-ceea74e50f51",
+          "session session",
+          "thread [session] and [session]"
+        ],
+        [
+          "diff /tmp/claude-0/-home-user-app/6d301693-1f05-56b7-955a-cbe3996284b5/a.diff and .claude/projects/-home-user-app/6d301693-1f05-56b7-955a-cbe3996284b5/out",
+          "session session",
+          "diff [session]/a.diff and [session]/out"
+        ],
+        [
+          "open antigravity-acp/brain/650e8826-edd0-406b-8d01-ceea74e50f51/notes.md",
+          "session",
+          "open [session]/notes.md"
+        ],
+        ["mcp:launch:1234 and /tmp/claude-0/test.log and ~/.t3/userdata/settings.json", "", ""]
       ]
     },
     {

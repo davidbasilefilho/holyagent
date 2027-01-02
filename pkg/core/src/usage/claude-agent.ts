@@ -236,6 +236,7 @@ const isFile = (path: string) =>
 
 const names = (folder: string) =>
   Effect.tryPromise(() => readdir(folder)).pipe(
+    Effect.map((entries) => entries.toSorted()),
     Effect.orElseSucceed((): ReadonlyArray<string> => []),
   )
 

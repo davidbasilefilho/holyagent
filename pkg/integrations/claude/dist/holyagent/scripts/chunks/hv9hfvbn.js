@@ -65,7 +65,7 @@ import {
   CACHE_TTLS,
   DEFAULT_CACHE_TTL,
   ROOT_EFFORT_WORDS
-} from "./m2tnc3ne.js";
+} from "./1xkn01ch.js";
 import"./as2t3r26.js";
 import"./8w9dhenj.js";
 import {
@@ -88,10 +88,10 @@ import {
   setRecording,
   clearSwitch,
   writeSwitchOff
-} from "./qt9ss754.js";
+} from "./hsv0r8ch.js";
 import {
   enabledPiProviders
-} from "./xvh8rfsf.js";
+} from "./kmb0kyj9.js";
 import {
   sha256Hex,
   stripAnsi,
@@ -142,7 +142,7 @@ import {
   offerT3Settings,
   previewT3Settings,
   undoChosenT3Settings
-} from "./77ckqbh4.js";
+} from "./dx2dy310.js";
 import {
   Usage
 } from "./d72zj83a.js";
@@ -153,13 +153,13 @@ import {
   memberStatuses,
   sessionRoot,
   councilConfig
-} from "./a78kvpv4.js";
+} from "./0873qgj8.js";
 import {
   SCOPES,
   installedScope,
   scopeNotices,
   describeScope
-} from "./9h3e7h80.js";
+} from "./zsnh9q4h.js";
 import {
   booleanFromText
 } from "./jr9k398a.js";
@@ -176,11 +176,11 @@ import {
   codexTwoCategoryMarketplaceFiles,
   codexRoleFiles,
   CODEX_REPLACED_PROFILES
-} from "./c164nhxc.js";
+} from "./cahayfra.js";
 import {
   AGY_ROOT_TEXT,
   agySpecialistInstructions
-} from "./j24bjpxz.js";
+} from "./dddsn0df.js";
 import"./v2352s3h.js";
 import"./eca3fntv.js";
 import {
@@ -201,18 +201,18 @@ import {
   gh,
   LOGIN,
   discoverTelemetryRepository
-} from "./t255cg3c.js";
+} from "./2j33bane.js";
 import {
   DEFAULT_CONFIG,
   launchedAgent
-} from "./wwz4emmp.js";
+} from "./x8hgndqa.js";
 import {
   AGY_PLUGIN,
   agyUserTarget,
   agyT3Targets,
   cachePlace,
   pluginVersion
-} from "./dzpn6qx3.js";
+} from "./1pphcgfe.js";
 import {
   HARNESSES,
   harnessOf,
@@ -5261,7 +5261,7 @@ var oneLine2 = (cause) => (cause instanceof Error ? cause.message : String(cause
 `)[0] ?? "";
 
 import { createInterface } from "readline";
-var repository = () => promise(() => import("./s2s96zfb.js"));
+var repository = () => promise(() => import("./v8y31a15.js"));
 var hasTelemetryChoices = (choices) => choices.enable !== undefined || choices.remote !== undefined || choices.autosync !== undefined;
 var TAKEN = /already exists|already taken|name already/i;
 var createRepository = (env) => gen(function* () {

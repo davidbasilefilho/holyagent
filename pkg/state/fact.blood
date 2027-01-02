@@ -4,7 +4,7 @@
 namespace state
 
 @derive(Copy, Eq, Show)
-pub enum Fact { HomeFolder, Email, Name }
+pub enum Fact { HomeFolder, Email, Name, Secret, Session }
 
 /// Whom this machine works for, without what is public anyway.
 struct Person {
@@ -85,12 +85,143 @@ priv fn goes_on(text: str, at: u64) -> bool {
     is_letter(next) || next == '-' || (next == '.' && (is_letter(byte_at(text, at + 1)) || byte_at(text, at + 1) == '-'))
 }
 
-/// The end of `/home/<name>` or `/Users/<name>` at `at`, where that may be a person's.
-priv fn home_end(text: str, at: u64) -> Option<u64> {
-    let from = if has_at(text, at, "/home/", true) { at + 6 } else if has_at(text, at, "/Users/", true) { at + 7 } else { return .None }
+priv fn is_ascii_hex(c: u8) -> bool {
+    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+priv fn is_upper_or_digit(c: u8) -> bool { (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') }
+
+priv fn is_path_seg(c: u8) -> bool { is_word(c) || c == '.' || c == '-' }
+
+priv fn user_folder_end(text: str, from: u64) -> Option<u64> {
     let to = from
     while is_word(byte_at(text, to)) || (to > from && is_byte_of(byte_at(text, to), ".-")) { to += 1 }
     if to < from + 3 || is_listed(ACCOUNTS, text[from..to]) || is_listed(EXAMPLES, text[from..to]) { .None } else { .Some(to) }
+}
+
+/// The end of `/home/<name>`, `/Users/<name>`, or `/mnt/<drive>/Users/<name>` at `at`.
+priv fn home_end(text: str, at: u64) -> Option<u64> {
+    let from = if has_at(text, at, "/home/", true) { at + 6 }
+        else if has_at(text, at, "/Users/", true) { at + 7 }
+        else if has_at(text, at, "/mnt/", true) && std.text.is_ascii_alpha(byte_at(text, at + 5)) && has_at(text, at + 6, "/users/", false) { at + 13 }
+        else { return .None }
+    user_folder_end(text, from)
+}
+
+/// The end of `<drive>:\Users\<name>` or `<drive>:/Users/<name>` (including `\\` in JSON) at `at`.
+priv fn windows_home_end(text: str, at: u64) -> Option<u64> {
+    if !std.text.is_ascii_alpha(byte_at(text, at)) || byte_at(text, at + 1) != ':' { return .None }
+    let before = byte_before(text, at)
+    if is_letter(before) || is_byte_of(before, ".~-})>:/\\") { return .None }
+    let cursor = at + 2
+    let sep = byte_at(text, cursor)
+    if sep != '\\' && sep != '/' { return .None }
+    let is_doubled = sep == '\\' && byte_at(text, cursor + 1) == '\\'
+    cursor += if is_doubled { 2 } else { 1 }
+    if !has_at(text, cursor, "users", false) { return .None }
+    cursor += 5
+    if is_doubled {
+        if byte_at(text, cursor) != '\\' || byte_at(text, cursor + 1) != '\\' { return .None }
+        cursor += 2
+    } else if byte_at(text, cursor) != sep { return .None }
+    else { cursor += 1 }
+    let end = user_folder_end(text, cursor) ?? return .None
+    if byte_at(text, end) == sep { .Some(end) } else { .None }
+}
+
+priv fn has_uuid_at(text: str, at: u64) -> bool {
+    if at + 36 > text.len() { return false }
+    for i in 0..36 {
+        let c = text.byte(at + i)
+        if i == 8 || i == 13 || i == 18 || i == 23 {
+            if c != '-' { return false }
+        } else if !is_ascii_hex(c) { return false }
+    }
+    !is_ascii_hex(byte_at(text, at + 36))
+}
+
+priv fn starts_token(text: str, at: u64) -> bool {
+    let before = byte_before(text, at)
+    !is_letter(before) && before != '-' && before != '_'
+}
+
+/// The end of an unambiguous secret or credential starting at `at`.
+priv fn secret_end(text: str, at: u64) -> Option<u64> {
+    if has_at(text, at, "-----BEGIN ", true) {
+        let start = at + 11
+        let to = start
+        while to < text.len() && to - start < 40 && (is_upper_or_digit(text.byte(to)) || text.byte(to) == ' ') { to += 1 }
+        if has_at(text, to, "-----", true) && text[start..to].contains("PRIVATE KEY") { return .Some(to + 5) }
+        return .None
+    }
+    if !starts_token(text, at) { return .None }
+    for prefix in ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"] {
+        if !has_at(text, at, prefix, true) { continue }
+        let start = at + prefix.len()
+        let to = start
+        while to < text.len() && is_word(text.byte(to)) { to += 1 }
+        return if to - start >= 20 { .Some(to) } else { .None }
+    }
+    for prefix in ["sk-ant-", "sk-proj-", "sk-live-", "sk-test-"] {
+        if !has_at(text, at, prefix, true) { continue }
+        let start = at + prefix.len()
+        let to = start
+        while to < text.len() && (is_word(text.byte(to)) || text.byte(to) == '-') { to += 1 }
+        return if to - start >= 16 { .Some(to) } else { .None }
+    }
+    if has_at(text, at, "AIza", true) {
+        let start = at + 4
+        let to = start
+        while to < text.len() && (is_word(text.byte(to)) || text.byte(to) == '-') { to += 1 }
+        return if to - start >= 30 { .Some(to) } else { .None }
+    }
+    if has_at(text, at, "AKIA", true) {
+        let start = at + 4
+        let to = start
+        while to < text.len() && is_upper_or_digit(text.byte(to)) { to += 1 }
+        return if to - start == 16 && !is_letter(byte_at(text, to)) { .Some(to) } else { .None }
+    }
+    for prefix in ["xoxb-", "xoxp-", "xoxa-", "xoxr-", "xoxs-"] {
+        if !has_at(text, at, prefix, true) { continue }
+        let start = at + prefix.len()
+        let to = start
+        while to < text.len() && (std.text.is_ascii_alpha(text.byte(to)) || std.text.is_ascii_digit(text.byte(to)) || text.byte(to) == '-') { to += 1 }
+        return if to - start >= 12 { .Some(to) } else { .None }
+    }
+    .None
+}
+
+/// The end of a live session, thread, or scratchpad identifier starting at `at`.
+priv fn session_end(text: str, at: u64) -> Option<u64> {
+    if has_at(text, at, "mcp:launch:", true) && !is_letter(byte_before(text, at)) {
+        let start = at + 11
+        let to = start
+        while to < text.len() && is_ascii_hex(text.byte(to)) { to += 1 }
+        return if to - start >= 16 { .Some(to) } else { .None }
+    }
+    if has_at(text, at, "conversation://", true) && !is_letter(byte_before(text, at)) && has_uuid_at(text, at + 15) {
+        return .Some(at + 51)
+    }
+    if has_at(text, at, "/tmp/claude-", true) && starts_path(text, at) {
+        let digits = at + 12
+        let digits_end = digits
+        while digits_end < text.len() && std.text.is_ascii_digit(text.byte(digits_end)) { digits_end += 1 }
+        if digits_end == digits || byte_at(text, digits_end) != '/' { return .None }
+        let seg_end = digits_end + 1
+        while seg_end < text.len() && is_path_seg(text.byte(seg_end)) { seg_end += 1 }
+        if seg_end == digits_end + 1 || byte_at(text, seg_end) != '/' { return .None }
+        return if has_uuid_at(text, seg_end + 1) { .Some(seg_end + 37) } else { .None }
+    }
+    if has_at(text, at, ".claude/projects/", true) {
+        let seg_end = at + 17
+        while seg_end < text.len() && is_path_seg(text.byte(seg_end)) { seg_end += 1 }
+        if seg_end == at + 17 || byte_at(text, seg_end) != '/' { return .None }
+        return if has_uuid_at(text, seg_end + 1) { .Some(seg_end + 37) } else { .None }
+    }
+    if has_at(text, at, "antigravity-acp/brain/", true) && has_uuid_at(text, at + 22) {
+        return .Some(at + 58)
+    }
+    .None
 }
 
 /// The address around the `@` at `at`, where it is one of a person.
@@ -199,12 +330,22 @@ priv fn Person.find(it: Person, text: str) -> Vec<Found> {
     let at: u64 = 0
     while at < text.len() {
         let next: Option<Found> = .None
-        if text.byte(at) == '/' && starts_path(text, at) {
-            if it.home is .Some(home) && has_at(text, at, home, true) && !goes_on(text, at + home.len()) {
-                next = .Some(Found { fact: .HomeFolder, from: at, to: at + home.len() })
-            } else if home_end(text, at) is .Some(end) && byte_at(text, end) == '/' {
-                next = .Some(Found { fact: .HomeFolder, from: at, to: end })
+        if text.byte(at) == '/' {
+            if session_end(text, at) is .Some(end) {
+                next = .Some(Found { fact: .Session, from: at, to: end })
+            } else if starts_path(text, at) {
+                if it.home is .Some(home) && has_at(text, at, home, true) && !goes_on(text, at + home.len()) {
+                    next = .Some(Found { fact: .HomeFolder, from: at, to: at + home.len() })
+                } else if home_end(text, at) is .Some(end) && byte_at(text, end) == '/' {
+                    next = .Some(Found { fact: .HomeFolder, from: at, to: end })
+                }
             }
+        } else if secret_end(text, at) is .Some(end) {
+            next = .Some(Found { fact: .Secret, from: at, to: end })
+        } else if session_end(text, at) is .Some(end) {
+            next = .Some(Found { fact: .Session, from: at, to: end })
+        } else if windows_home_end(text, at) is .Some(end) {
+            next = .Some(Found { fact: .HomeFolder, from: at, to: end })
         } else if text.byte(at) == '@' {
             if it.email is .Some(email) { next = known_address_at(text, at, email) }
             if next.is_none() { next = address_at(text, at) }
@@ -220,12 +361,35 @@ priv fn Person.find(it: Person, text: str) -> Vec<Found> {
 /// `text` with a neutral word for each fact, and which facts those were.
 fn Person.neutral(it: Person, text: str) -> (str, Vec<Fact>) { without(text, it.find(text)) }
 
+/// Replaces JSON `\n`, `\r`, `\t` escapes with two spaces while keeping `\\` intact.
+priv fn space_escapes(text: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(text.len())
+    let i: u64 = 0
+    while i < text.len() {
+        let c = text.byte(i)
+        if c == '\\' && i + 1 < text.len() {
+            let next = text.byte(i + 1)
+            if next == 'n' || next == 'r' || next == 't' {
+                out.push_str("  ")
+                i += 2
+                continue
+            }
+            if next == '\\' {
+                out.push_str("\\\\")
+                i += 2
+                continue
+            }
+        }
+        out.push_byte(c)
+        i += 1
+    }
+    (try out.to_str()).ok() ?? text.clone()
+}
+
 /// The same for the text of a file with records, or lines of one. A line break in a JSON text is `\n` there, which would
 /// make a word of what stands after it.
 fn Person.neutral_file(it: Person, text: str) -> (str, Vec<Fact>) {
-    let spaced = text.clone()
-    for escape in ["\\\\", "\\n", "\\r", "\\t"] { spaced = spaced.replace(escape, "  ") }
-    without(text, it.find(spaced))
+    without(text, it.find(space_escapes(text)))
 }
 
 priv fn without(text: str, found: Vec<Found>) -> (str, Vec<Fact>) {
@@ -234,7 +398,13 @@ priv fn without(text: str, found: Vec<Found>) -> (str, Vec<Fact>) {
     let from: u64 = 0
     for one in found {
         written.push(text[from..one.from])
-        written.push(match one.fact { .HomeFolder => "~", .Email => "[email]", .Name => "[name]" })
+        written.push(match one.fact {
+            .HomeFolder => "~"
+            .Email => "[email]"
+            .Name => "[name]"
+            .Secret => "[secret]"
+            .Session => "[session]"
+        })
         from = one.to
         facts.push(one.fact)
     }
@@ -308,6 +478,8 @@ fn Fact.words(it: Fact) -> str {
         .HomeFolder => "a home folder of a person"
         .Email => "an email address"
         .Name => "the name git has for the person here"
+        .Secret => "a secret or credential"
+        .Session => "a live session or conversation identifier"
     }
 }
 
@@ -317,6 +489,8 @@ fn Fact.advice(it: Fact) -> str {
         .HomeFolder => "write the path from the root of the project, or with ~ for the home folder"
         .Email => "leave it out, or say what the person does in the project"
         .Name => "leave it out, or write \"the maintainer\""
+        .Secret => "remove it, and rotate it if it was shared"
+        .Session => "leave out live thread, conversation, and scratchpad identifiers"
     }
 }
 

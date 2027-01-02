@@ -44,6 +44,7 @@ const github = (input: Input) =>
           )
         : Effect.succeed({
             fork: input.fork,
+            ...(input.private === undefined ? {} : { private: input.private }),
             ...(input.admin === undefined ? {} : { permissions: { admin: input.admin } }),
           }),
     view: () => Effect.die("no pull request is looked at here"),

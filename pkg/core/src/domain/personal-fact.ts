@@ -6,14 +6,16 @@ import { usableHome } from "./portable-text.ts"
 // A false alarm stops somebody's work and a miss is one line to correct, so what may be something
 // else passes.
 
-/** What a text can say of a person. */
-export type Fact = "home" | "email" | "name"
+/** What a text can say of a person, or carry from a live session or credential. */
+export type Fact = "home" | "email" | "name" | "secret" | "session"
 
 /** How a message names a fact. */
 export const FACT_WORDS: Readonly<Record<Fact, string>> = {
   home: "a home folder of a person",
   email: "an email address",
   name: "the name git has for the person here",
+  secret: "a secret or credential",
+  session: "a live session or conversation identifier",
 }
 
 /** What to write in the place of a fact. */
@@ -21,9 +23,17 @@ export const FACT_ADVICE: Readonly<Record<Fact, string>> = {
   home: "write the path from the root of the project, or with ~ for the home folder",
   email: "leave it out, or say what the person does in the project",
   name: 'leave it out, or write "the maintainer"',
+  secret: "remove it, and rotate it if it was shared",
+  session: "leave out live thread, conversation, and scratchpad identifiers",
 }
 
-const NEUTRAL: Readonly<Record<Fact, string>> = { home: "~", email: "[email]", name: "[name]" }
+const NEUTRAL: Readonly<Record<Fact, string>> = {
+  home: "~",
+  email: "[email]",
+  name: "[name]",
+  secret: "[secret]",
+  session: "[session]",
+}
 
 /** The words that tell what is nobody's from what is a person's, in lower case. */
 export const LISTS = {
@@ -100,17 +110,153 @@ const goesOn = (text: string, index: number) => {
   return isLetter(next) || next === "-" || (next === "." && (isLetter(after) || after === "-"))
 }
 
-/** The end of `/home/<name>` or `/Users/<name>` at `index`, where that may be a person's. */
+const isAsciiAlpha = (c: string) => /^[A-Za-z]$/.test(c)
+const isAsciiDigit = (c: string) => /^[0-9]$/.test(c)
+const isAsciiHex = (c: string) => /^[0-9A-Fa-f]$/.test(c)
+const isWordAscii = (c: string) => /^\w$/.test(c)
+
+const isListedUser = (name: string) =>
+  name.length < 3 || LISTS.accounts.includes(lower(name)) || LISTS.examples.includes(lower(name))
+
+/** The end of a user folder name starting at `from`, where that may be a person's. */
+const userFolderEnd = (text: string, from: number) => {
+  let to = from
+  while (
+    to < text.length &&
+    (isWordAscii(at(text, to)) || (to > from && ".-".includes(at(text, to))))
+  )
+    to += 1
+  return isListedUser(text.slice(from, to)) ? undefined : to
+}
+
+/** The end of `/home/<name>`, `/Users/<name>`, or `/mnt/<drive>/Users/<name>` at `index`. */
 const homeEnd = (text: string, index: number) => {
-  const pattern = /\/(?:home|Users)\/(\w[\w.-]*)/y
-  pattern.lastIndex = index
-  const name = pattern.exec(text)?.[1]
-  return name === undefined ||
-    name.length < 3 ||
-    LISTS.accounts.includes(lower(name)) ||
-    LISTS.examples.includes(lower(name))
-    ? undefined
-    : pattern.lastIndex
+  let from: number
+  if (text.startsWith("/home/", index)) from = index + 6
+  else if (text.startsWith("/Users/", index)) from = index + 7
+  else if (
+    text.startsWith("/mnt/", index) &&
+    isAsciiAlpha(at(text, index + 5)) &&
+    hasAt(text, index + 6, "/users/", false)
+  )
+    from = index + 13
+  else return undefined
+  return userFolderEnd(text, from)
+}
+
+/**
+ * The end of `<drive>:\Users\<name>` or `<drive>:/Users/<name>` (including `\\` in JSON) at
+ * `index`.
+ */
+const windowsHomeEnd = (text: string, index: number) => {
+  if (!isAsciiAlpha(at(text, index)) || at(text, index + 1) !== ":") return undefined
+  const before = at(text, index - 1)
+  if (isLetter(before) || ".~-})>:/\\".includes(before)) return undefined
+  let cursor = index + 2
+  const sep = at(text, cursor)
+  if (sep !== "\\" && sep !== "/") return undefined
+  const doubled = sep === "\\" && at(text, cursor + 1) === "\\"
+  cursor += doubled ? 2 : 1
+  if (!hasAt(text, cursor, "users", false)) return undefined
+  cursor += 5
+  if (doubled) {
+    if (at(text, cursor) !== "\\" || at(text, cursor + 1) !== "\\") return undefined
+    cursor += 2
+  } else if (at(text, cursor) !== sep) return undefined
+  else cursor += 1
+  const end = userFolderEnd(text, cursor)
+  if (end === undefined) return undefined
+  return at(text, end) === sep ? end : undefined
+}
+
+/** Whether `text` has a standard 8-4-4-4-12 UUID starting at `index`. */
+const hasUuidAt = (text: string, index: number) => {
+  if (index + 36 > text.length) return false
+  for (let i = 0; i < 36; i += 1) {
+    const c = text[index + i] ?? ""
+    if (i === 8 || i === 13 || i === 18 || i === 23) {
+      if (c !== "-") return false
+    } else if (!isAsciiHex(c)) return false
+  }
+  return !isAsciiHex(at(text, index + 36))
+}
+
+const startsToken = (text: string, index: number) => {
+  const before = at(text, index - 1)
+  return !isLetter(before) && before !== "-" && before !== "_"
+}
+
+const runWhile = (text: string, from: number, allow: (c: string) => boolean) => {
+  let to = from
+  while (to < text.length && allow(text[to] ?? "")) to += 1
+  return to
+}
+
+/** The end of an unambiguous secret or credential starting at `index`. */
+const secretEnd = (text: string, index: number) => {
+  if (text.startsWith("-----BEGIN ", index)) {
+    const start = index + 11
+    let to = start
+    while (to < text.length && to - start < 40 && /^[A-Z0-9 ]$/.test(text[to] ?? "")) to += 1
+    if (text.startsWith("-----", to) && text.slice(start, to).includes("PRIVATE KEY")) return to + 5
+    return undefined
+  }
+  if (!startsToken(text, index)) return undefined
+  for (const prefix of ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]) {
+    if (!text.startsWith(prefix, index)) continue
+    const to = runWhile(text, index + prefix.length, isWordAscii)
+    return to - (index + prefix.length) >= 20 ? to : undefined
+  }
+  for (const prefix of ["sk-ant-", "sk-proj-", "sk-live-", "sk-test-"]) {
+    if (!text.startsWith(prefix, index)) continue
+    const to = runWhile(text, index + prefix.length, (c) => isWordAscii(c) || c === "-")
+    return to - (index + prefix.length) >= 16 ? to : undefined
+  }
+  if (text.startsWith("AIza", index)) {
+    const to = runWhile(text, index + 4, (c) => isWordAscii(c) || c === "-")
+    return to - (index + 4) >= 30 ? to : undefined
+  }
+  if (text.startsWith("AKIA", index)) {
+    const to = runWhile(text, index + 4, (c) => /^[0-9A-Z]$/.test(c))
+    return to - (index + 4) === 16 && !isLetter(at(text, to)) ? to : undefined
+  }
+  for (const prefix of ["xoxb-", "xoxp-", "xoxa-", "xoxr-", "xoxs-"]) {
+    if (!text.startsWith(prefix, index)) continue
+    const to = runWhile(text, index + prefix.length, (c) => /^[0-9A-Za-z-]$/.test(c))
+    return to - (index + prefix.length) >= 12 ? to : undefined
+  }
+  return undefined
+}
+
+const isPathSegChar = (c: string) => isWordAscii(c) || c === "." || c === "-"
+
+/** The end of a live session, thread, or scratchpad identifier starting at `index`. */
+const sessionEnd = (text: string, index: number) => {
+  if (text.startsWith("mcp:launch:", index) && !isLetter(at(text, index - 1))) {
+    const to = runWhile(text, index + 11, isAsciiHex)
+    return to - (index + 11) >= 16 ? to : undefined
+  }
+  if (
+    text.startsWith("conversation://", index) &&
+    !isLetter(at(text, index - 1)) &&
+    hasUuidAt(text, index + 15)
+  )
+    return index + 51
+  if (text.startsWith("/tmp/claude-", index) && startsPath(text, index)) {
+    const digitsEnd = runWhile(text, index + 12, isAsciiDigit)
+    if (digitsEnd === index + 12 || at(text, digitsEnd) !== "/") return undefined
+    const segEnd = runWhile(text, digitsEnd + 1, isPathSegChar)
+    if (segEnd === digitsEnd + 1 || at(text, segEnd) !== "/") return undefined
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined
+  }
+  if (text.startsWith(".claude/projects/", index)) {
+    const segEnd = runWhile(text, index + 17, isPathSegChar)
+    if (segEnd === index + 17 || at(text, segEnd) !== "/") return undefined
+    return hasUuidAt(text, segEnd + 1) ? segEnd + 37 : undefined
+  }
+  if (text.startsWith("antigravity-acp/brain/", index) && hasUuidAt(text, index + 22))
+    return index + 58
+  return undefined
 }
 
 /** Whether mail to a person may go to the domain, which is in lower case. */
@@ -218,12 +364,20 @@ const find = (person: Person, text: string): ReadonlyArray<Found> => {
   const next = (index: number): Found | undefined => {
     const c = text[index]
     if (c === "/") {
+      const session = sessionEnd(text, index)
+      if (session !== undefined) return { fact: "session", from: index, to: session }
       if (!startsPath(text, index)) return undefined
       if (home !== undefined && text.startsWith(home, index) && !goesOn(text, index + home.length))
         return { fact: "home", from: index, to: index + home.length }
       const to = homeEnd(text, index)
       return to !== undefined && text[to] === "/" ? { fact: "home", from: index, to } : undefined
     }
+    const secret = secretEnd(text, index)
+    if (secret !== undefined) return { fact: "secret", from: index, to: secret }
+    const session = sessionEnd(text, index)
+    if (session !== undefined) return { fact: "session", from: index, to: session }
+    const winHome = windowsHomeEnd(text, index)
+    if (winHome !== undefined) return { fact: "home", from: index, to: winHome }
     if (c === "@")
       return (
         (email === undefined ? undefined : knownAddressAt(text, index, email)) ??
@@ -254,12 +408,35 @@ const without = (text: string, found: ReadonlyArray<Found>) => {
 /** A text with a neutral word for each fact, and which facts those were. */
 export const neutral = (person: Person, text: string) => without(text, find(person, text))
 
+/** Replaces JSON `\n`, `\r`, `\t` escapes with two spaces while keeping `\\` intact. */
+const spaceEscapes = (text: string) => {
+  let out = ""
+  for (let i = 0; i < text.length;) {
+    if (text[i] === "\\" && i + 1 < text.length) {
+      const next = text[i + 1]
+      if (next === "n" || next === "r" || next === "t") {
+        out += "  "
+        i += 2
+        continue
+      }
+      if (next === "\\") {
+        out += "\\\\"
+        i += 2
+        continue
+      }
+    }
+    out += text[i]
+    i += 1
+  }
+  return out
+}
+
 /**
  * The same for the text of a file with records, or lines of one. A line break in a JSON text is
  * `\n` there, which would make a word of what stands after it.
  */
 export const neutralFile = (person: Person, text: string) =>
-  without(text, find(person, text.replaceAll(/\\[\\nrt]/g, "  ")))
+  without(text, find(person, spaceEscapes(text)))
 
 /** The kinds of facts in words, each once. */
 export const factWords = (facts: Iterable<Fact>) =>
